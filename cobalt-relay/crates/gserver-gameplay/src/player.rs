@@ -78,8 +78,12 @@ define_bag_categories! {
 }
 
 impl BagCategory {
-    pub const fn grid_start(self) -> u32 { self.gid_range().0 }
-    pub const fn grid_end(self) -> u32 { self.gid_range().1 }
+    pub const fn grid_start(self) -> u32 {
+        self.gid_range().0
+    }
+    pub const fn grid_end(self) -> u32 {
+        self.gid_range().1
+    }
 
     pub fn from_gid(gid: u32) -> Option<Self> {
         Self::ALL.into_iter().find(|c| {
@@ -90,7 +94,10 @@ impl BagCategory {
 
     pub fn from_template_id(tid: u32) -> Self {
         match tid {
-            10_001..=40_000 | 1_100_001..=1_300_000 | 1_500_001..=1_600_000 | 1_800_001..=1_850_000 => Self::Item,
+            10_001..=40_000
+            | 1_100_001..=1_300_000
+            | 1_500_001..=1_600_000
+            | 1_800_001..=1_850_000 => Self::Item,
             50_001..=60_000 => Self::HeroFrag,
             100_001..=180_000 => Self::Arm,
             180_001..=200_000 => Self::Treasure,
@@ -140,7 +147,8 @@ impl BagCategory {
 fn default_va_item_text_dto(cat: BagCategory, tid: u32) -> DtoValue {
     match cat {
         BagCategory::GodAnimal | BagCategory::TopAnimal => {
-            let origin_q = u32::from(gserver_data::AuthenticGameDb::global().item_origin_quality(tid));
+            let origin_q =
+                u32::from(gserver_data::AuthenticGameDb::global().item_origin_quality(tid));
             DtoValue::map([
                 ("reinforce_level", DtoValue::from(1u32)),
                 ("reinforce_exp", DtoValue::from(0u32)),
@@ -190,7 +198,13 @@ impl BagItem {
             ("item_template_id", DtoValue::from(self.item_template_id)),
             ("item_num", DtoValue::from(self.item_num)),
             ("item_time", DtoValue::from(self.item_time)),
-            ("va_item_text", default_va_item_text_dto(BagCategory::from_template_id(self.item_template_id), self.item_template_id)),
+            (
+                "va_item_text",
+                default_va_item_text_dto(
+                    BagCategory::from_template_id(self.item_template_id),
+                    self.item_template_id,
+                ),
+            ),
         ])
     }
 }
@@ -209,19 +223,26 @@ pub struct BagState {
 }
 
 impl Default for BagState {
-    fn default() -> Self { Self::new() }
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl BagState {
     pub fn new() -> Self {
         Self {
             slots: BTreeMap::new(),
-            grid_max: BagCategory::ALL.into_iter().map(|c| (c, c.default_max_grids())).collect(),
+            grid_max: BagCategory::ALL
+                .into_iter()
+                .map(|c| (c, c.default_max_grids()))
+                .collect(),
             next_item_id: 90_000_001,
         }
     }
 
-    pub fn next_item_id(&self) -> u64 { self.next_item_id }
+    pub fn next_item_id(&self) -> u64 {
+        self.next_item_id
+    }
 
     pub fn set_next_item_id(&mut self, next_id: u64) {
         if next_id > self.next_item_id {
@@ -299,7 +320,9 @@ impl BagState {
                     surviving_consumed_tid
                 } else {
                     let (start, end) = cat.gid_range();
-                    self.slots.range(start..=end).any(|(_, it)| it.item_template_id == tid)
+                    self.slots
+                        .range(start..=end)
+                        .any(|(_, it)| it.item_template_id == tid)
                 };
                 if !exists_in_bag && first_new_tid != Some(tid) && !extra_new_tids.contains(&tid) {
                     if first_new_tid.is_none() {
@@ -332,7 +355,11 @@ impl BagState {
             let (start, range_end) = cat.gid_range();
             let cap_end = start.saturating_add(max_g.saturating_sub(1)).min(range_end);
             let eff_cap = cap_end - start + 1;
-            let (f_tot, f_cap) = if Some(cat) == consume_cat { (freed_total, freed_in_cap) } else { (0, 0) };
+            let (f_tot, f_cap) = if Some(cat) == consume_cat {
+                (freed_total, freed_in_cap)
+            } else {
+                (0, 0)
+            };
             let used_tot = self.used_grids(cat).saturating_sub(f_tot);
             if used_tot.saturating_add(needed) > max_g {
                 return false;
@@ -351,45 +378,80 @@ impl BagState {
     }
 
     fn max_grids(&self, cat: BagCategory) -> u32 {
-        self.grid_max.get(&cat).copied().unwrap_or(cat.default_max_grids())
+        self.grid_max
+            .get(&cat)
+            .copied()
+            .unwrap_or(cat.default_max_grids())
     }
 
     pub fn is_category_full(&self, cat: BagCategory) -> bool {
         self.used_grids(cat) >= self.max_grids(cat)
     }
 
-    fn allocate_single_slot(&mut self, cat: BagCategory, tid: u32, qty: u32, now_ts: u64) -> Result<BagItem, &'static str> {
+    fn allocate_single_slot(
+        &mut self,
+        cat: BagCategory,
+        tid: u32,
+        qty: u32,
+        now_ts: u64,
+    ) -> Result<BagItem, &'static str> {
         if self.is_category_full(cat) {
             return Err("bag_full");
         }
         let (start, range_end) = cat.gid_range();
-        let cap_end = start.saturating_add(self.max_grids(cat).saturating_sub(1)).min(range_end);
-        let gid = (start..=cap_end).find(|c| !self.slots.contains_key(c)).ok_or("bag_full")?;
+        let cap_end = start
+            .saturating_add(self.max_grids(cat).saturating_sub(1))
+            .min(range_end);
+        let gid = (start..=cap_end)
+            .find(|c| !self.slots.contains_key(c))
+            .ok_or("bag_full")?;
         let item_id = self.next_item_id;
         self.next_item_id += 1;
-        let item = BagItem { gid, item_id, item_template_id: tid, item_num: qty, item_time: now_ts };
+        let item = BagItem {
+            gid,
+            item_id,
+            item_template_id: tid,
+            item_num: qty,
+            item_time: now_ts,
+        };
         self.slots.insert(gid, item.clone());
         Ok(item)
     }
 
-    pub fn add_item(&mut self, tid: u32, qty: u32, now_ts: u64) -> Result<Vec<BagDelta>, &'static str> {
+    pub fn add_item(
+        &mut self,
+        tid: u32,
+        qty: u32,
+        now_ts: u64,
+    ) -> Result<Vec<BagDelta>, &'static str> {
         if qty == 0 {
             return Ok(Vec::new());
         }
         let cat = BagCategory::from_template_id(tid);
         if cat.is_stackable() {
             let (start, end) = cat.gid_range();
-            if let Some((_, existing)) = self.slots.range_mut(start..=end).find(|(_, it)| it.item_template_id == tid) {
+            if let Some((_, existing)) = self
+                .slots
+                .range_mut(start..=end)
+                .find(|(_, it)| it.item_template_id == tid)
+            {
                 existing.item_num = existing.item_num.saturating_add(qty);
                 existing.item_time = now_ts;
                 return Ok(vec![BagDelta::Upsert(existing.clone())]);
             }
-            return Ok(vec![BagDelta::Upsert(self.allocate_single_slot(cat, tid, qty, now_ts)?)]);
+            return Ok(vec![BagDelta::Upsert(
+                self.allocate_single_slot(cat, tid, qty, now_ts)?,
+            )]);
         }
         if self.used_grids(cat).saturating_add(qty) > self.max_grids(cat) {
             return Err("bag_full");
         }
-        (0..qty).map(|_| self.allocate_single_slot(cat, tid, 1, now_ts).map(BagDelta::Upsert)).collect()
+        (0..qty)
+            .map(|_| {
+                self.allocate_single_slot(cat, tid, 1, now_ts)
+                    .map(BagDelta::Upsert)
+            })
+            .collect()
     }
 
     pub fn consume_item(&mut self, tid: u32, qty: u32) -> Result<Vec<BagDelta>, &'static str> {
@@ -466,12 +528,18 @@ impl BagState {
         let map: BTreeMap<String, DtoValue> = deltas
             .iter()
             .map(|d| match d {
-                BagDelta::Upsert(item) if item.item_num > 0 => (item.gid.to_string(), item.to_dto()),
+                BagDelta::Upsert(item) if item.item_num > 0 => {
+                    (item.gid.to_string(), item.to_dto())
+                }
                 BagDelta::Upsert(item) => (item.gid.to_string(), DtoValue::Map(BTreeMap::new())),
                 BagDelta::Remove { gid } => (gid.to_string(), DtoValue::Map(BTreeMap::new())),
             })
             .collect();
-        Some(PushPacket::new(push::BAG_UPDATE, DtoValue::array([DtoValue::Map(map)]), now_ts))
+        Some(PushPacket::new(
+            push::BAG_UPDATE,
+            DtoValue::array([DtoValue::Map(map)]),
+            now_ts,
+        ))
     }
 }
 
@@ -547,7 +615,9 @@ impl HeroInstance {
         };
         let init_exp = gserver_data::authentic_exp_curve(curve_id)
             .map(|c| c.total_exp_for_level(lv_clamped))
-            .or_else(|| gserver_data::exp_curve_by_id(curve_id).map(|c| c.total_exp_for_level(lv_clamped)))
+            .or_else(|| {
+                gserver_data::exp_curve_by_id(curve_id).map(|c| c.total_exp_for_level(lv_clamped))
+            })
             .unwrap_or(0);
         let skills = gserver_data::resolve_hero_battle_skills_with_awake(htid, awake_rank);
         let mut inst = Self {
@@ -628,7 +698,8 @@ impl HeroInstance {
         self.speed = st.speed.max(1);
         self.final_dmg = st.final_dmg;
         self.final_avoid = st.final_avoid;
-        let skills = gserver_data::resolve_hero_battle_skills_with_awake(self.htid, self.awake_rank);
+        let skills =
+            gserver_data::resolve_hero_battle_skills_with_awake(self.htid, self.awake_rank);
         self.normal_skill_id = skills.normal_skill_id;
         self.rage_skill_id = skills.rage_skill_id;
     }
@@ -646,12 +717,21 @@ impl HeroInstance {
             ("level".to_owned(), DtoValue::from(self.level)),
             ("exp".to_owned(), DtoValue::from(self.exp)),
             ("evolve_level".to_owned(), DtoValue::from(self.evolve_level)),
-            ("upgrade_level".to_owned(), DtoValue::from(self.upgrade_level)),
+            (
+                "upgrade_level".to_owned(),
+                DtoValue::from(self.upgrade_level),
+            ),
             ("awake_rank".to_owned(), DtoValue::from(self.awake_rank)),
             ("awake_level".to_owned(), DtoValue::from(self.awake_level)),
             ("dress_id".to_owned(), DtoValue::from(self.dress_id)),
-            ("hero_star_level".to_owned(), DtoValue::from(self.hero_star_level.max(1))),
-            ("hero_star_pos".to_owned(), DtoValue::from(self.hero_star_pos)),
+            (
+                "hero_star_level".to_owned(),
+                DtoValue::from(self.hero_star_level.max(1)),
+            ),
+            (
+                "hero_star_pos".to_owned(),
+                DtoValue::from(self.hero_star_pos),
+            ),
             (
                 "va_hero".to_owned(),
                 DtoValue::map([
@@ -663,17 +743,38 @@ impl HeroInstance {
             ),
         ]);
         for k in [
-            "soul", "gold_rank", "gold_level", "gold_status", "dark_gold_rank",
-            "dark_gold_level", "purple_gold_rank", "purple_gold_level", "color_gold_rank",
-            "color_gold_level", "nirvana_gold_rank", "nirvana_gold_level", "gild_gold_rank",
-            "gild_gold_level", "iron_gold_rank", "iron_gold_level", "hero_pill_rank",
-            "hero_pill_level", "is_lock",
+            "soul",
+            "gold_rank",
+            "gold_level",
+            "gold_status",
+            "dark_gold_rank",
+            "dark_gold_level",
+            "purple_gold_rank",
+            "purple_gold_level",
+            "color_gold_rank",
+            "color_gold_level",
+            "nirvana_gold_rank",
+            "nirvana_gold_level",
+            "gild_gold_rank",
+            "gild_gold_level",
+            "iron_gold_rank",
+            "iron_gold_level",
+            "hero_pill_rank",
+            "hero_pill_level",
+            "is_lock",
         ] {
             m.insert(k.to_owned(), DtoValue::from(0u32));
         }
         for k in [
-            "va_fail_reward", "va_use_wash", "va_last_wash", "va_wash_count", "va_inlay",
-            "va_color_gold_gift", "va_nirvana_gold_gift", "va_gild_gold_gift", "va_iron_gold_gift",
+            "va_fail_reward",
+            "va_use_wash",
+            "va_last_wash",
+            "va_wash_count",
+            "va_inlay",
+            "va_color_gold_gift",
+            "va_nirvana_gold_gift",
+            "va_gild_gold_gift",
+            "va_iron_gold_gift",
         ] {
             m.insert(k.to_owned(), DtoValue::Map(BTreeMap::new()));
         }
@@ -716,7 +817,10 @@ impl HeroRoster {
     pub fn new_with_protagonist(protagonist_htid: u32, level: u32) -> Self {
         let main_hid = 10_000_001;
         let mut heroes = BTreeMap::new();
-        heroes.insert(main_hid, HeroInstance::from_template(main_hid, protagonist_htid, level));
+        heroes.insert(
+            main_hid,
+            HeroInstance::from_template(main_hid, protagonist_htid, level),
+        );
         Self {
             heroes,
             formation: [main_hid, 0, 0, 0, 0, 0],
@@ -733,16 +837,30 @@ impl HeroRoster {
         self.squad_base.0.clone()
     }
 
-    pub fn recruit_hero_to_bench(&mut self, htid: u32, level: u32, now_ts: u64) -> (HeroInstance, PushPacket) {
+    pub fn recruit_hero_to_bench(
+        &mut self,
+        htid: u32,
+        level: u32,
+        now_ts: u64,
+    ) -> (HeroInstance, PushPacket) {
         let hid = self.next_hid;
         self.next_hid += 1;
         let hero = HeroInstance::from_template(hid, htid, level);
         self.heroes.insert(hid, hero.clone());
-        let pkt = PushPacket::new(push::HERO_NEW, DtoValue::Map(BTreeMap::from([(hid.to_string(), hero.to_hero_dto())])), now_ts);
+        let pkt = PushPacket::new(
+            push::HERO_NEW,
+            DtoValue::Map(BTreeMap::from([(hid.to_string(), hero.to_hero_dto())])),
+            now_ts,
+        );
         (hero, pkt)
     }
 
-    pub fn recruit_hero(&mut self, htid: u32, level: u32, now_ts: u64) -> (HeroInstance, PushPacket) {
+    pub fn recruit_hero(
+        &mut self,
+        htid: u32,
+        level: u32,
+        now_ts: u64,
+    ) -> (HeroInstance, PushPacket) {
         let (hero, pkt) = self.recruit_hero_to_bench(htid, level, now_ts);
         if !self.formation.contains(&hero.hid) {
             if let Some(slot) = self.formation.iter_mut().skip(1).find(|&&mut h| h == 0) {
@@ -752,7 +870,11 @@ impl HeroRoster {
         (hero, pkt)
     }
 
-    pub fn remove_bench_heroes_by_htid(&mut self, htid: u32, count: u32) -> Result<Vec<u64>, &'static str> {
+    pub fn remove_bench_heroes_by_htid(
+        &mut self,
+        htid: u32,
+        count: u32,
+    ) -> Result<Vec<u64>, &'static str> {
         if count == 0 {
             return Ok(Vec::new());
         }
@@ -789,7 +911,9 @@ impl HeroRoster {
             .0
             .as_deref()
             .cloned()
-            .or_else(|| gserver_data::AuthenticGameDb::global().cached_player_squad_input(uid, is_tm))
+            .or_else(|| {
+                gserver_data::AuthenticGameDb::global().cached_player_squad_input(uid, is_tm)
+            })
             .unwrap_or_else(|| gserver_data::SquadCalcInput {
                 is_tm,
                 ..gserver_data::SquadCalcInput::default()
@@ -836,7 +960,11 @@ impl HeroRoster {
         squad
     }
 
-    pub fn compute_squad_combat_output(&self, uid: u64, is_tm: bool) -> gserver_data::SquadCalcOutput {
+    pub fn compute_squad_combat_output(
+        &self,
+        uid: u64,
+        is_tm: bool,
+    ) -> gserver_data::SquadCalcOutput {
         let input = self.build_squad_calc_input(uid, is_tm);
         gserver_data::AuthenticGameDb::global().compute_squad(&input)
     }
@@ -846,14 +974,22 @@ impl HeroRoster {
     }
 
     pub fn to_all_heroes_dto(&self) -> DtoValue {
-        DtoValue::Map(self.heroes.iter().map(|(&hid, h)| (hid.to_string(), h.to_hero_dto())).collect())
+        DtoValue::Map(
+            self.heroes
+                .iter()
+                .map(|(&hid, h)| (hid.to_string(), h.to_hero_dto()))
+                .collect(),
+        )
     }
 
     pub fn to_formation_position_info_dto(&self) -> DtoValue {
         let empty = || DtoValue::Map(BTreeMap::new());
         let zeros = |n| DtoValue::array((0..n).map(|_| DtoValue::from(0u32)));
         DtoValue::map([
-            ("position", DtoValue::array(self.formation.iter().copied().map(DtoValue::from))),
+            (
+                "position",
+                DtoValue::array(self.formation.iter().copied().map(DtoValue::from)),
+            ),
             ("partner", zeros(8)),
             ("buddy", DtoValue::Array(Vec::new())),
             ("buddyLevelInfo", DtoValue::Array(Vec::new())),
@@ -862,8 +998,14 @@ impl HeroRoster {
             ("allHeros", self.to_all_heroes_dto()),
             ("jointSkill", empty()),
             ("arming", DtoValue::array((0..6).map(|_| empty()))),
-            ("spirit", DtoValue::array((0..6).map(|_| DtoValue::array((0..6).map(|_| empty()))))),
-            ("yanWu", DtoValue::array((0..6).map(|_| DtoValue::array((0..4).map(|_| empty()))))),
+            (
+                "spirit",
+                DtoValue::array((0..6).map(|_| DtoValue::array((0..6).map(|_| empty())))),
+            ),
+            (
+                "yanWu",
+                DtoValue::array((0..6).map(|_| DtoValue::array((0..4).map(|_| empty())))),
+            ),
             ("brochure", empty()),
             ("soulSkill", empty()),
             ("bingfu", empty()),
@@ -927,7 +1069,10 @@ macro_rules! for_u64_currencies {
     };
 }
 
-fn squad_calc_inputs_eq(a: &gserver_data::SquadCalcInput, b: &gserver_data::SquadCalcInput) -> bool {
+fn squad_calc_inputs_eq(
+    a: &gserver_data::SquadCalcInput,
+    b: &gserver_data::SquadCalcInput,
+) -> bool {
     let gserver_data::SquadCalcInput {
         is_tm,
         slots,
@@ -1062,9 +1207,15 @@ fn tick_pool(val: &mut u32, ts: &mut u64, cap: u32, interval: u64, now_ts: u64) 
         if *val < cap {
             let ticks = (now_ts - *ts) / interval;
             if ticks > 0 {
-                let next = val.saturating_add(ticks.min(u32::MAX as u64) as u32).min(cap);
+                let next = val
+                    .saturating_add(ticks.min(u32::MAX as u64) as u32)
+                    .min(cap);
                 *val = next;
-                *ts = if next >= cap { now_ts } else { *ts + ticks * interval };
+                *ts = if next >= cap {
+                    now_ts
+                } else {
+                    *ts + ticks * interval
+                };
             }
         } else {
             *ts = now_ts;
@@ -1082,8 +1233,20 @@ impl PlayerState {
     pub fn tick_stamina_recovery(&mut self, now_ts: u64) {
         let exec_cap = self.execution_max.max(150);
         let energy_cap = self.energy_max.max(50);
-        tick_pool(&mut self.execution, &mut self.execution_time, exec_cap, 360, now_ts);
-        tick_pool(&mut self.energy, &mut self.energy_time, energy_cap, 900, now_ts);
+        tick_pool(
+            &mut self.execution,
+            &mut self.execution_time,
+            exec_cap,
+            360,
+            now_ts,
+        );
+        tick_pool(
+            &mut self.energy,
+            &mut self.energy_time,
+            energy_cap,
+            900,
+            now_ts,
+        );
     }
 
     pub fn vip_level_from_exp(vip_exp: u64) -> u32 {
@@ -1099,7 +1262,9 @@ impl PlayerState {
         if nb == 0 {
             return;
         }
-        self.gold = self.gold.saturating_add(i64::try_from(nb).unwrap_or(i64::MAX));
+        self.gold = self
+            .gold
+            .saturating_add(i64::try_from(nb).unwrap_or(i64::MAX));
         self.gold_recharge_accum_all = self.gold_recharge_accum_all.saturating_add(nb);
         self.vip_exp = self.vip_exp.saturating_add(nb);
         self.vip = self.vip.max(Self::vip_level_from_exp(self.vip_exp));
@@ -1179,7 +1344,8 @@ impl PlayerState {
     }
 
     pub fn compute_squad_combat_output(&self) -> gserver_data::SquadCalcOutput {
-        self.roster.compute_squad_combat_output(self.uid, self.is_tm)
+        self.roster
+            .compute_squad_combat_output(self.uid, self.is_tm)
     }
 
     pub fn recompute_fight_force(&self) -> u64 {
@@ -1340,7 +1506,10 @@ impl PlayerState {
             ("vip", DtoValue::from(self.vip)),
             ("vip_exp", DtoValue::from(self.vip_exp)),
             ("is_recharge", DtoValue::from(u32::from(self.is_recharge))),
-            ("gold_recharge_accum_all", DtoValue::from(self.gold_recharge_accum_all)),
+            (
+                "gold_recharge_accum_all",
+                DtoValue::from(self.gold_recharge_accum_all),
+            ),
             ("gold", DtoValue::from(self.gold)),
             ("gold_bind", DtoValue::from(self.gold_bind)),
             ("copper", DtoValue::from(self.copper)),
@@ -1358,7 +1527,10 @@ impl PlayerState {
             ("dress_id", DtoValue::from(self.dress_id)),
             ("title_id", DtoValue::from(self.title_id)),
             ("server_id", DtoValue::from(self.server_id.as_str())),
-            ("server_open_time", DtoValue::from(self.server_open_time.as_str())),
+            (
+                "server_open_time",
+                DtoValue::from(self.server_open_time.as_str()),
+            ),
             ("dress_info", DtoValue::Map(BTreeMap::new())),
             ("dress_expire", DtoValue::Map(BTreeMap::new())),
             ("va_user", DtoValue::Map(BTreeMap::new())),
@@ -1431,7 +1603,12 @@ mod tests {
         assert!(matches!(&d_frag[0], BagDelta::Upsert(it) if it.gid == 50_001));
         let d_rem = bag.consume_item(16_013, 300).unwrap();
         let pkt = BagState::build_update_push(&d_rem, 1_700_000_001).unwrap();
-        assert!(pkt.ret.as_array().unwrap()[0].get("30001").unwrap().as_map().unwrap().is_empty());
+        assert!(pkt.ret.as_array().unwrap()[0]
+            .get("30001")
+            .unwrap()
+            .as_map()
+            .unwrap()
+            .is_empty());
     }
 
     #[test]
@@ -1440,7 +1617,10 @@ mod tests {
         let (_, hero_push) = p.roster.recruit_hero_to_bench(102, 1, 1_700_000_000);
         assert_eq!(p.roster.formation[1..], [0, 0, 0, 0, 0]);
         let dto = hero_push.ret.get("10000002").expect("new hero dto");
-        assert_eq!(dto.get("hero_star_level").and_then(DtoValue::as_u32), Some(1));
+        assert_eq!(
+            dto.get("hero_star_level").and_then(DtoValue::as_u32),
+            Some(1)
+        );
         assert_eq!(dto.get("is_lock").and_then(DtoValue::as_u32), Some(0));
         assert!(dto.get("va_hero").and_then(DtoValue::as_map).is_some());
 
@@ -1450,9 +1630,18 @@ mod tests {
         let (_, val) = p.spend_currency_by_price_type(10, 1_200).unwrap().unwrap();
         assert_eq!(val.as_u64(), Some(3_800));
         let user_dto = p.to_user_dto();
-        assert_eq!(user_dto.get("tower_coin").and_then(DtoValue::as_u64), Some(3_800));
-        assert_eq!(user_dto.get("awakeArm_coin").and_then(DtoValue::as_u64), Some(2_000));
-        assert_eq!(user_dto.get("godarm_coin").and_then(DtoValue::as_u64), Some(800));
+        assert_eq!(
+            user_dto.get("tower_coin").and_then(DtoValue::as_u64),
+            Some(3_800)
+        );
+        assert_eq!(
+            user_dto.get("awakeArm_coin").and_then(DtoValue::as_u64),
+            Some(2_000)
+        );
+        assert_eq!(
+            user_dto.get("godarm_coin").and_then(DtoValue::as_u64),
+            Some(800)
+        );
     }
 
     #[test]
@@ -1469,7 +1658,11 @@ mod tests {
 
         let main_hid = p1.protagonist_hid();
         p1.roster.heroes.get_mut(&main_hid).unwrap().level = 50;
-        p1.roster.heroes.get_mut(&main_hid).unwrap().recalculate_stats();
+        p1.roster
+            .heroes
+            .get_mut(&main_hid)
+            .unwrap()
+            .recalculate_stats();
         let fc1 = p1.fight_force();
         assert!(fc1 > fc0);
         assert_eq!(p1.fight_force(), p1.recompute_fight_force());

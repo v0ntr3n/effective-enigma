@@ -356,9 +356,10 @@ async fn handle_axum_request<H: HttpHandler>(
     if let Some(hdrs) = builder.headers_mut() {
         for (k, v) in &http_resp.headers {
             if !k.eq_ignore_ascii_case("content-length") && !k.eq_ignore_ascii_case("connection") {
-                if let (Ok(hn), Ok(hv)) =
-                    (HeaderName::from_bytes(k.as_bytes()), HeaderValue::from_str(v))
-                {
+                if let (Ok(hn), Ok(hv)) = (
+                    HeaderName::from_bytes(k.as_bytes()),
+                    HeaderValue::from_str(v),
+                ) {
                     hdrs.insert(hn, hv);
                 }
             }

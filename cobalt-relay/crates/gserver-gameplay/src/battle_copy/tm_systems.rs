@@ -1,9 +1,9 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
+use super::*;
 use crate::mail::{grant_rewards_to_player, RewardEntry};
 use crate::player::{BagState, PlayerState};
 use crate::protocol::{DtoValue, PushPacket};
-use super::*;
 
 #[derive(Debug, Clone, Default)]
 pub struct TmProgressEngine {
@@ -16,16 +16,43 @@ impl TmProgressEngine {
         1200, 1500, 1500, 1500, 1500, 1500, 1500,
     ];
     const GOALS_TYPE1: [u64; 25] = [
-        2_000_000, 5_000_000, 10_000_000, 20_000_000, 50_000_000, 100_000_000, 200_000_000,
-        400_000_000, 600_000_000, 800_000_000, 1_000_000_000, 1_300_000_000, 1_600_000_000,
-        2_000_000_000, 2_500_000_000, 3_000_000_000, 3_500_000_000, 4_000_000_000, 4_500_000_000,
-        5_000_000_000, 6_000_000_000, 7_000_000_000, 8_000_000_000, 9_000_000_000, 10_000_000_000,
+        2_000_000,
+        5_000_000,
+        10_000_000,
+        20_000_000,
+        50_000_000,
+        100_000_000,
+        200_000_000,
+        400_000_000,
+        600_000_000,
+        800_000_000,
+        1_000_000_000,
+        1_300_000_000,
+        1_600_000_000,
+        2_000_000_000,
+        2_500_000_000,
+        3_000_000_000,
+        3_500_000_000,
+        4_000_000_000,
+        4_500_000_000,
+        5_000_000_000,
+        6_000_000_000,
+        7_000_000_000,
+        8_000_000_000,
+        9_000_000_000,
+        10_000_000_000,
     ];
 
-    pub fn new() -> Self { Self::default() }
+    pub fn new() -> Self {
+        Self::default()
+    }
 
     fn mht_progress_id(max_dota_layer: u32) -> u64 {
-        if max_dota_layer > 0 { 10_000 + u64::from(max_dota_layer) } else { 0 }
+        if max_dota_layer > 0 {
+            10_000 + u64::from(max_dota_layer)
+        } else {
+            0
+        }
     }
 
     fn lookup_reward(id: u32) -> Option<(u8, u64, Vec<RewardEntry>)> {
@@ -79,18 +106,33 @@ impl TmProgressEngine {
         Some((kind, goal, entries))
     }
 
-    pub fn get_info(&self, player: &PlayerState, max_copy_stage_id: u32, max_dota_layer: u32) -> DtoValue {
+    pub fn get_info(
+        &self,
+        player: &PlayerState,
+        max_copy_stage_id: u32,
+        max_dota_layer: u32,
+    ) -> DtoValue {
         let data_map = BTreeMap::from([
             ("1".to_owned(), DtoValue::from(player.fight_force())),
             ("2".to_owned(), DtoValue::from(max_copy_stage_id)),
-            ("3".to_owned(), DtoValue::from(Self::mht_progress_id(max_dota_layer))),
+            (
+                "3".to_owned(),
+                DtoValue::from(Self::mht_progress_id(max_dota_layer)),
+            ),
         ]);
         let status_map: BTreeMap<String, DtoValue> = self
             .claimed
             .get(&player.uid)
-            .map(|set| set.iter().map(|id| (id.to_string(), DtoValue::Bool(true))).collect())
+            .map(|set| {
+                set.iter()
+                    .map(|id| (id.to_string(), DtoValue::Bool(true)))
+                    .collect()
+            })
             .unwrap_or_default();
-        DtoValue::map([("data", DtoValue::Map(data_map)), ("status", DtoValue::Map(status_map))])
+        DtoValue::map([
+            ("data", DtoValue::Map(data_map)),
+            ("status", DtoValue::Map(status_map)),
+        ])
     }
 
     pub fn receive_reward(
@@ -110,7 +152,11 @@ impl TmProgressEngine {
         if cur < goal {
             return Err("goal_not_reached");
         }
-        if self.claimed.get(&player.uid).is_some_and(|s| s.contains(&id)) {
+        if self
+            .claimed
+            .get(&player.uid)
+            .is_some_and(|s| s.contains(&id))
+        {
             return Ok((DtoValue::from("received"), Vec::new()));
         }
         let pushes = grant_rewards_to_player(player, &rewards, now_ts)?;
@@ -120,7 +166,9 @@ impl TmProgressEngine {
 
     pub fn export_player_state(&self, uid: u64) -> Option<DtoValue> {
         let set = self.claimed.get(&uid).filter(|s| !s.is_empty())?;
-        Some(DtoValue::Array(set.iter().copied().map(DtoValue::from).collect()))
+        Some(DtoValue::Array(
+            set.iter().copied().map(DtoValue::from).collect(),
+        ))
     }
 
     pub fn import_player_state(&mut self, uid: u64, data: &DtoValue) {
@@ -140,14 +188,20 @@ pub struct TmTreasureBoxEngine {
 
 impl TmTreasureBoxEngine {
     const BOX_SPECS: [(u32, u64); 4] = [(19_178, 5), (19_179, 6), (19_180, 15), (19_181, 20)];
-    const LEVEL_EXP: [u64; 10] = [0, 4_000, 10_000, 18_000, 30_000, 50_000, 75_000, 100_000, 150_000, 250_000];
+    const LEVEL_EXP: [u64; 10] = [
+        0, 4_000, 10_000, 18_000, 30_000, 50_000, 75_000, 100_000, 150_000, 250_000,
+    ];
     const OPEN_CAPS_SMALL: [u32; 10] = [50, 100, 150, 200, 300, 350, 350, 400, 450, 500];
     const OPEN_CAPS_LARGE: [u32; 10] = [20, 40, 60, 100, 125, 150, 175, 200, 225, 250];
 
-    pub fn new() -> Self { Self::default() }
+    pub fn new() -> Self {
+        Self::default()
+    }
 
     fn ensure_player_mut(&mut self, uid: u64) -> &mut [(u32, u64); 4] {
-        self.boxes.entry(uid).or_insert([(1, 0), (1, 0), (1, 0), (1, 0)])
+        self.boxes
+            .entry(uid)
+            .or_insert([(1, 0), (1, 0), (1, 0), (1, 0)])
     }
 
     pub fn get_info(&mut self, uid: u64) -> DtoValue {
@@ -180,15 +234,25 @@ impl TmTreasureBoxEngine {
             return Err("not_enough_items");
         }
         let (cur_lv, cur_exp) = self.ensure_player_mut(player.uid)[idx];
-        let lv_idx = usize::try_from(cur_lv.saturating_sub(1)).unwrap_or(0).min(9);
+        let lv_idx = usize::try_from(cur_lv.saturating_sub(1))
+            .unwrap_or(0)
+            .min(9);
         let count = match explicit_count {
             Some(c) if c > 0 => c.min(owned),
             _ => {
-                let cap = if box_id <= 2 { Self::OPEN_CAPS_SMALL[lv_idx] } else { Self::OPEN_CAPS_LARGE[lv_idx] };
+                let cap = if box_id <= 2 {
+                    Self::OPEN_CAPS_SMALL[lv_idx]
+                } else {
+                    Self::OPEN_CAPS_LARGE[lv_idx]
+                };
                 let mut open_num = owned.min(cap).max(1);
-                if let Some(&next_req) = Self::LEVEL_EXP.get(cur_lv as usize).filter(|&&req| cur_exp < req) {
+                if let Some(&next_req) = Self::LEVEL_EXP
+                    .get(cur_lv as usize)
+                    .filter(|&&req| cur_exp < req)
+                {
                     if cur_exp + u64::from(open_num) * box_exp > next_req {
-                        open_num = u32::try_from((next_req - cur_exp).div_ceil(box_exp)).unwrap_or(open_num);
+                        open_num = u32::try_from((next_req - cur_exp).div_ceil(box_exp))
+                            .unwrap_or(open_num);
                     }
                 }
                 open_num.min(owned).max(1)
@@ -209,10 +273,41 @@ impl TmTreasureBoxEngine {
         };
 
         let pool: &[(u32, u32)] = match box_id {
-            1 => &[(10_010, 40), (17_004, 8), (10_029, 10), (10_031, 8), (10_204, 15), (10_021, 12)],
-            2 => &[(18_201, 10), (18_234, 8), (19_062, 6), (18_209, 2), (19_028, 2), (19_064, 2)],
-            3 => &[(50_101, 2), (50_102, 2), (50_201, 2), (50_202, 2), (50_301, 2), (50_302, 2), (50_401, 2), (50_402, 2)],
-            _ => &[(5_201_001, 2), (5_201_002, 2), (10_022, 6), (10_023, 6), (10_024, 6), (10_025, 6), (10_015, 15)],
+            1 => &[
+                (10_010, 40),
+                (17_004, 8),
+                (10_029, 10),
+                (10_031, 8),
+                (10_204, 15),
+                (10_021, 12),
+            ],
+            2 => &[
+                (18_201, 10),
+                (18_234, 8),
+                (19_062, 6),
+                (18_209, 2),
+                (19_028, 2),
+                (19_064, 2),
+            ],
+            3 => &[
+                (50_101, 2),
+                (50_102, 2),
+                (50_201, 2),
+                (50_202, 2),
+                (50_301, 2),
+                (50_302, 2),
+                (50_401, 2),
+                (50_402, 2),
+            ],
+            _ => &[
+                (5_201_001, 2),
+                (5_201_002, 2),
+                (10_022, 6),
+                (10_023, 6),
+                (10_024, 6),
+                (10_025, 6),
+                (10_015, 15),
+            ],
         };
 
         let mut rolled_items: BTreeMap<u32, u32> = BTreeMap::new();
@@ -222,24 +317,31 @@ impl TmTreasureBoxEngine {
         for i in 0..rolls {
             let (tid, base_qty) = pool[(next_u64() as usize) % pool.len()];
             let batches = mult + u32::from(i < rem);
-            let qty = u64::from(base_qty).saturating_mul(lv_scale).saturating_mul(u64::from(batches)).min(u64::from(u32::MAX)) as u32;
+            let qty = u64::from(base_qty)
+                .saturating_mul(lv_scale)
+                .saturating_mul(u64::from(batches))
+                .min(u64::from(u32::MAX)) as u32;
             let entry = rolled_items.entry(tid).or_insert(0);
             *entry = entry.saturating_add(qty.max(1));
         }
 
-        let copper_gain = i64::from(count).saturating_mul(i64::from(cur_lv.max(1))).saturating_mul(match box_id {
-            1 => 20_000,
-            2 => 25_000,
-            3 => 15_000,
-            _ => 30_000,
-        });
+        let copper_gain = i64::from(count)
+            .saturating_mul(i64::from(cur_lv.max(1)))
+            .saturating_mul(match box_id {
+                1 => 20_000,
+                2 => 25_000,
+                3 => 15_000,
+                _ => 30_000,
+            });
         let mut reward_entries = Vec::with_capacity(rolled_items.len() + 1);
         reward_entries.push(RewardEntry::Copper(copper_gain));
         for (&tid, &qty) in &rolled_items {
             reward_entries.push(RewardEntry::Item { tid, qty });
         }
 
-        let needs_new_slot = rolled_items.keys().any(|&tid| player.bag.count_by_tid(tid) == 0);
+        let needs_new_slot = rolled_items
+            .keys()
+            .any(|&tid| player.bag.count_by_tid(tid) == 0);
         let saved_bag = needs_new_slot.then(|| player.bag.clone());
 
         let mut pushes = Vec::with_capacity(3);
@@ -258,8 +360,17 @@ impl TmTreasureBoxEngine {
         }
 
         self.ensure_player_mut(player.uid)[idx].1 += u64::from(count) * box_exp;
-        let item_map = rolled_items.into_iter().map(|(tid, qty)| (tid.to_string(), DtoValue::from(qty))).collect();
-        Ok((DtoValue::map([("copper", DtoValue::from(copper_gain)), ("item", DtoValue::Map(item_map))]), pushes))
+        let item_map = rolled_items
+            .into_iter()
+            .map(|(tid, qty)| (tid.to_string(), DtoValue::from(qty)))
+            .collect();
+        Ok((
+            DtoValue::map([
+                ("copper", DtoValue::from(copper_gain)),
+                ("item", DtoValue::Map(item_map)),
+            ]),
+            pushes,
+        ))
     }
 
     pub fn box_level_up(&mut self, uid: u64, box_id: u32) -> Result<DtoValue, &'static str> {
@@ -268,7 +379,13 @@ impl TmTreasureBoxEngine {
         }
         let idx = (box_id - 1) as usize;
         let (lv, exp) = self.ensure_player_mut(uid)[idx];
-        let new_lv = Self::LEVEL_EXP.iter().enumerate().filter(|(_, &req)| req <= exp).map(|(i, _)| (i + 1) as u32).max().unwrap_or(lv);
+        let new_lv = Self::LEVEL_EXP
+            .iter()
+            .enumerate()
+            .filter(|(_, &req)| req <= exp)
+            .map(|(i, _)| (i + 1) as u32)
+            .max()
+            .unwrap_or(lv);
         if new_lv <= lv {
             return Err("not_enough_box_exp");
         }
@@ -277,12 +394,21 @@ impl TmTreasureBoxEngine {
     }
 
     pub fn export_player_state(&self, uid: u64) -> Option<DtoValue> {
-        let arr = self.boxes.get(&uid).filter(|a| *a != &[(1, 0), (1, 0), (1, 0), (1, 0)])?;
-        Some(DtoValue::Array(arr.iter().map(|&(lv, exp)| DtoValue::array([DtoValue::from(lv), DtoValue::from(exp)])).collect()))
+        let arr = self
+            .boxes
+            .get(&uid)
+            .filter(|a| *a != &[(1, 0), (1, 0), (1, 0), (1, 0)])?;
+        Some(DtoValue::Array(
+            arr.iter()
+                .map(|&(lv, exp)| DtoValue::array([DtoValue::from(lv), DtoValue::from(exp)]))
+                .collect(),
+        ))
     }
 
     pub fn import_player_state(&mut self, uid: u64, data: &DtoValue) {
-        let Some(arr) = data.as_array().filter(|a| a.len() == 4) else { return };
+        let Some(arr) = data.as_array().filter(|a| a.len() == 4) else {
+            return;
+        };
         let mut parsed = [(1u32, 0u64); 4];
         for (i, entry) in arr.iter().enumerate() {
             if let Some(pair) = entry.as_array() {
@@ -349,13 +475,21 @@ impl HeroBookEngine {
         (101, HeroUnlockCondition::FightForce(65_000_000)),
     ];
 
-    pub fn is_unlockable_htid(htid: u32) -> bool { Self::UNLOCKABLE_HERO_HTIDS.binary_search(&htid).is_ok() }
-
-    pub fn unlock_condition(htid: u32) -> Option<HeroUnlockCondition> {
-        Self::UNLOCKABLE_HERO_RULES.iter().find_map(|&(id, cond)| (id == htid).then_some(cond))
+    pub fn is_unlockable_htid(htid: u32) -> bool {
+        Self::UNLOCKABLE_HERO_HTIDS.binary_search(&htid).is_ok()
     }
 
-    const fn is_condition_met_with_fc(level: u32, player_fc: u64, cond: HeroUnlockCondition) -> bool {
+    pub fn unlock_condition(htid: u32) -> Option<HeroUnlockCondition> {
+        Self::UNLOCKABLE_HERO_RULES
+            .iter()
+            .find_map(|&(id, cond)| (id == htid).then_some(cond))
+    }
+
+    const fn is_condition_met_with_fc(
+        level: u32,
+        player_fc: u64,
+        cond: HeroUnlockCondition,
+    ) -> bool {
         match cond {
             HeroUnlockCondition::Level(req_lv) => level >= req_lv,
             HeroUnlockCondition::FightForce(req_ff) => player_fc >= req_ff,
@@ -369,7 +503,9 @@ impl HeroBookEngine {
         }
     }
 
-    pub fn new() -> Self { Self::default() }
+    pub fn new() -> Self {
+        Self::default()
+    }
 
     pub fn get_info(&self, player: &PlayerState) -> DtoValue {
         let act_set = self.activated.get(&player.uid);
@@ -390,7 +526,11 @@ impl HeroBookEngine {
         DtoValue::Map(out)
     }
 
-    pub fn collect_newly_unlockable_push(&mut self, player: &PlayerState, now_ts: u64) -> Option<PushPacket> {
+    pub fn collect_newly_unlockable_push(
+        &mut self,
+        player: &PlayerState,
+        now_ts: u64,
+    ) -> Option<PushPacket> {
         let act_set = self.activated.get(&player.uid);
         let notif_set = self.notified.entry(player.uid).or_default();
         let player_fc = player.fight_force();
@@ -405,10 +545,16 @@ impl HeroBookEngine {
                 delta.insert(htid.to_string(), DtoValue::from(1u32));
             }
         }
-        (!delta.is_empty()).then(|| PushPacket::new("re.tmHeroBook.notify", DtoValue::Map(delta), now_ts))
+        (!delta.is_empty())
+            .then(|| PushPacket::new("re.tmHeroBook.notify", DtoValue::Map(delta), now_ts))
     }
 
-    pub fn activate(&mut self, player: &mut PlayerState, htid: u32, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+    pub fn activate(
+        &mut self,
+        player: &mut PlayerState,
+        htid: u32,
+        now_ts: u64,
+    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
         let cond = Self::unlock_condition(htid).ok_or("invalid_htid")?;
         let already_owned = player.roster.heroes.values().any(|h| h.htid == htid);
         if !already_owned && !Self::is_condition_met(player, cond) {
@@ -423,13 +569,24 @@ impl HeroBookEngine {
     }
 
     pub fn export_player_state(&self, uid: u64) -> Option<DtoValue> {
-        let set: Vec<DtoValue> = self.activated.get(&uid)?.iter().copied().filter(|&h| Self::is_unlockable_htid(h)).map(DtoValue::from).collect();
+        let set: Vec<DtoValue> = self
+            .activated
+            .get(&uid)?
+            .iter()
+            .copied()
+            .filter(|&h| Self::is_unlockable_htid(h))
+            .map(DtoValue::from)
+            .collect();
         (!set.is_empty()).then_some(DtoValue::Array(set))
     }
 
     pub fn import_player_state(&mut self, uid: u64, data: &DtoValue) {
         if let Some(arr) = data.as_array() {
-            let set: BTreeSet<u32> = arr.iter().filter_map(DtoValue::as_u32).filter(|&h| Self::is_unlockable_htid(h)).collect();
+            let set: BTreeSet<u32> = arr
+                .iter()
+                .filter_map(DtoValue::as_u32)
+                .filter(|&h| Self::is_unlockable_htid(h))
+                .collect();
             if !set.is_empty() {
                 self.activated.insert(uid, set);
             }
@@ -443,7 +600,9 @@ pub struct SuperMapTaskEngine {
 }
 
 impl SuperMapTaskEngine {
-    pub fn new() -> Self { Self::default() }
+    pub fn new() -> Self {
+        Self::default()
+    }
 
     pub fn is_valid_task_id(task_id: u32) -> bool {
         (101..=110).contains(&task_id) || (151..=165).contains(&task_id)
@@ -456,7 +615,12 @@ impl SuperMapTaskEngine {
             .map(|m| {
                 m.iter()
                     .filter(|(&tid, _)| Self::is_valid_task_id(tid))
-                    .map(|(&tid, &(cur, claimed))| (tid.to_string(), DtoValue::array([DtoValue::from(cur), DtoValue::from(claimed)])))
+                    .map(|(&tid, &(cur, claimed))| {
+                        (
+                            tid.to_string(),
+                            DtoValue::array([DtoValue::from(cur), DtoValue::from(claimed)]),
+                        )
+                    })
                     .collect()
             })
             .unwrap_or_default();
@@ -465,7 +629,16 @@ impl SuperMapTaskEngine {
 
     pub fn export_player_state(&self, uid: u64) -> Option<DtoValue> {
         let map = self.tasks.get(&uid).filter(|m| !m.is_empty())?;
-        Some(DtoValue::Map(map.iter().map(|(&tid, &(c, cl))| (tid.to_string(), DtoValue::array([DtoValue::from(c), DtoValue::from(cl)]))).collect()))
+        Some(DtoValue::Map(
+            map.iter()
+                .map(|(&tid, &(c, cl))| {
+                    (
+                        tid.to_string(),
+                        DtoValue::array([DtoValue::from(c), DtoValue::from(cl)]),
+                    )
+                })
+                .collect(),
+        ))
     }
 
     pub fn import_player_state(&mut self, uid: u64, data: &DtoValue) {
@@ -473,9 +646,18 @@ impl SuperMapTaskEngine {
         let parsed: BTreeMap<u32, (u32, u32)> = m
             .iter()
             .filter_map(|(k, v)| {
-                let tid = k.parse::<u32>().ok().filter(|&t| Self::is_valid_task_id(t))?;
+                let tid = k
+                    .parse::<u32>()
+                    .ok()
+                    .filter(|&t| Self::is_valid_task_id(t))?;
                 let arr = v.as_array()?;
-                Some((tid, (arr.first().and_then(DtoValue::as_u32).unwrap_or(0), arr.get(1).and_then(DtoValue::as_u32).unwrap_or(0))))
+                Some((
+                    tid,
+                    (
+                        arr.first().and_then(DtoValue::as_u32).unwrap_or(0),
+                        arr.get(1).and_then(DtoValue::as_u32).unwrap_or(0),
+                    ),
+                ))
             })
             .collect();
         if !parsed.is_empty() {
@@ -536,25 +718,38 @@ pub struct SuperMapEngine {
 }
 
 impl SuperMapEngine {
-    pub fn new() -> Self { Self::default() }
+    pub fn new() -> Self {
+        Self::default()
+    }
 
     fn sync_single_player(&mut self, player: &PlayerState) {
         if let Some(existing) = self.player_snapshots.get_mut(&player.uid) {
             existing.update_from_player(player);
         } else {
-            self.player_snapshots.insert(player.uid, CombatPlayerSnapshot::from_player(player));
+            self.player_snapshots
+                .insert(player.uid, CombatPlayerSnapshot::from_player(player));
         }
     }
 
     pub fn sync_players(&mut self, all_players: &BTreeMap<u64, PlayerState>) {
-        self.player_snapshots.reserve(all_players.len().saturating_sub(self.player_snapshots.len()));
+        self.player_snapshots.reserve(
+            all_players
+                .len()
+                .saturating_sub(self.player_snapshots.len()),
+        );
         for p in all_players.values() {
             self.sync_single_player(p);
         }
     }
 
     fn effective_guild_id(p: &PlayerState) -> u64 {
-        if p.cross_guild_id > 0 { p.cross_guild_id } else if p.guild_id > 0 { p.guild_id } else { 10_000 + (p.uid % 10_000) }
+        if p.cross_guild_id > 0 {
+            p.cross_guild_id
+        } else if p.guild_id > 0 {
+            p.guild_id
+        } else {
+            10_000 + (p.uid % 10_000)
+        }
     }
 
     fn effective_guild_name(p: &PlayerState) -> String {
@@ -567,11 +762,27 @@ impl SuperMapEngine {
         }
     }
 
-    fn effective_guild_level(p: &PlayerState) -> u32 { if p.cross_guild_id > 0 { p.cross_guild_level.max(1) } else { 5 } }
-    fn effective_guild_icon(p: &PlayerState) -> u32 { if p.cross_guild_id > 0 { p.cross_guild_icon.max(1) } else { 1 } }
+    fn effective_guild_level(p: &PlayerState) -> u32 {
+        if p.cross_guild_id > 0 {
+            p.cross_guild_level.max(1)
+        } else {
+            5
+        }
+    }
+    fn effective_guild_icon(p: &PlayerState) -> u32 {
+        if p.cross_guild_id > 0 {
+            p.cross_guild_icon.max(1)
+        } else {
+            1
+        }
+    }
 
     fn build_march_dto(st: &SuperMapPlayerState) -> DtoValue {
-        let march_end = if st.march_need_sec > 0 { st.march_start_time + u64::from(st.march_need_sec) } else { 0 };
+        let march_end = if st.march_need_sec > 0 {
+            st.march_start_time + u64::from(st.march_need_sec)
+        } else {
+            0
+        };
         DtoValue::map([
             ("CurrentBuildId", DtoValue::from(st.current_build_id)),
             ("TargetBuildId", DtoValue::from(st.target_build_id)),
@@ -582,7 +793,11 @@ impl SuperMapEngine {
     }
 
     fn build_war_info_dto(st: &SuperMapPlayerState) -> DtoValue {
-        DtoValue::map([("State", DtoValue::from(st.state)), ("Energy", DtoValue::from(st.energy)), ("MarchData", Self::build_march_dto(st))])
+        DtoValue::map([
+            ("State", DtoValue::from(st.state)),
+            ("Energy", DtoValue::from(st.energy)),
+            ("MarchData", Self::build_march_dto(st)),
+        ])
     }
 
     fn build_base_user_info_dto_with_fc(p: &PlayerState, fc: u64) -> DtoValue {
@@ -590,7 +805,10 @@ impl SuperMapEngine {
             ("Uid", DtoValue::from(p.uid)),
             ("Pid", DtoValue::from(p.pid.as_str())),
             ("RoleName", DtoValue::from(p.uname.as_str())),
-            ("ServerId", DtoValue::from(parse_server_id_num(&p.server_id))),
+            (
+                "ServerId",
+                DtoValue::from(parse_server_id_num(&p.server_id)),
+            ),
             ("Power", DtoValue::from(fc)),
             ("GuildId", DtoValue::from(Self::effective_guild_id(p))),
             ("UtID", DtoValue::from(p.utid.max(1))),
@@ -607,7 +825,11 @@ impl SuperMapEngine {
         Self::build_base_user_info_dto_with_fc(p, p.fight_force())
     }
 
-    fn build_all_data_dto(&self, player: &PlayerState, all_players: &BTreeMap<u64, PlayerState>) -> DtoValue {
+    fn build_all_data_dto(
+        &self,
+        player: &PlayerState,
+        all_players: &BTreeMap<u64, PlayerState>,
+    ) -> DtoValue {
         let default_st = SuperMapPlayerState::default();
         let st = self.players.get(&player.uid).unwrap_or(&default_st);
         let my_gid = Self::effective_guild_id(player);
@@ -623,16 +845,29 @@ impl SuperMapEngine {
         ]);
 
         let mut user_list = Vec::with_capacity(all_players.len().saturating_sub(1));
-        let mut guild_map: BTreeMap<u64, (String, u32)> = BTreeMap::from([(my_gid, (Self::effective_guild_name(player), sid))]);
+        let mut guild_map: BTreeMap<u64, (String, u32)> =
+            BTreeMap::from([(my_gid, (Self::effective_guild_name(player), sid))]);
         for (&other_uid, other) in all_players {
             if other_uid != player.uid {
                 let ost = self.players.get(&other_uid).unwrap_or(&default_st);
-                guild_map.entry(Self::effective_guild_id(other)).or_insert_with(|| (Self::effective_guild_name(other), parse_server_id_num(&other.server_id)));
-                user_list.push(DtoValue::map([("UserWarInfo", Self::build_war_info_dto(ost)), ("UserInfo", Self::build_base_user_info_dto(other))]));
+                guild_map
+                    .entry(Self::effective_guild_id(other))
+                    .or_insert_with(|| {
+                        (
+                            Self::effective_guild_name(other),
+                            parse_server_id_num(&other.server_id),
+                        )
+                    });
+                user_list.push(DtoValue::map([
+                    ("UserWarInfo", Self::build_war_info_dto(ost)),
+                    ("UserInfo", Self::build_base_user_info_dto(other)),
+                ]));
             }
         }
         let rival_gid = 99_001u64;
-        guild_map.entry(rival_gid).or_insert_with(|| ("Bá Nghiệp Quân".to_owned(), sid));
+        guild_map
+            .entry(rival_gid)
+            .or_insert_with(|| ("Bá Nghiệp Quân".to_owned(), sid));
 
         let build = |bid: u32, hp: u32, gid: u64, tid: u32, pos: u64| {
             DtoValue::map([
@@ -668,7 +903,12 @@ impl SuperMapEngine {
         ])
     }
 
-    pub fn user_enter(&mut self, player: &PlayerState, all_players: &BTreeMap<u64, PlayerState>, now_ts: u64) -> (DtoValue, Vec<PushPacket>) {
+    pub fn user_enter(
+        &mut self,
+        player: &PlayerState,
+        all_players: &BTreeMap<u64, PlayerState>,
+        now_ts: u64,
+    ) -> (DtoValue, Vec<PushPacket>) {
         self.sync_players(all_players);
         self.sync_single_player(player);
         let st = self.players.entry(player.uid).or_default();
@@ -676,7 +916,11 @@ impl SuperMapEngine {
         if st.proceed_start_time == 0 {
             st.proceed_start_time = now_ts.saturating_sub(3_600);
         }
-        let pushes = vec![PushPacket::new("guildWar.PushUserMapAllData", self.build_all_data_dto(player, all_players), now_ts)];
+        let pushes = vec![PushPacket::new(
+            "guildWar.PushUserMapAllData",
+            self.build_all_data_dto(player, all_players),
+            now_ts,
+        )];
         let ret = DtoValue::map([
             ("err", DtoValue::from(0u32)),
             ("ret", DtoValue::from("ok")),
@@ -695,16 +939,45 @@ impl SuperMapEngine {
         let st = self.players.entry(uid).or_default();
         st.in_map = true;
         st.state = 3;
-        let push = PushPacket::new("guildWar.PushUserStateChange", DtoValue::map([("Uid", DtoValue::from(uid)), ("State", DtoValue::from(st.state))]), now_ts);
-        (DtoValue::map([("err", DtoValue::from(0u32)), ("ReviveReduction", DtoValue::from(0u32)), ("speed_up_cost", DtoValue::from(20u32))]), vec![push])
+        let push = PushPacket::new(
+            "guildWar.PushUserStateChange",
+            DtoValue::map([
+                ("Uid", DtoValue::from(uid)),
+                ("State", DtoValue::from(st.state)),
+            ]),
+            now_ts,
+        );
+        (
+            DtoValue::map([
+                ("err", DtoValue::from(0u32)),
+                ("ReviveReduction", DtoValue::from(0u32)),
+                ("speed_up_cost", DtoValue::from(20u32)),
+            ]),
+            vec![push],
+        )
     }
 
     pub fn pre_march(&self, _uid: u64, target_build_id: u32) -> DtoValue {
-        DtoValue::map([("err", DtoValue::from(0u32)), ("ret", DtoValue::from(if target_build_id > 0 { 5u32 } else { 0 }))])
+        DtoValue::map([
+            ("err", DtoValue::from(0u32)),
+            (
+                "ret",
+                DtoValue::from(if target_build_id > 0 { 5u32 } else { 0 }),
+            ),
+        ])
     }
 
-    pub fn march(&mut self, uid: u64, target_build_id: u32, now_ts: u64) -> (DtoValue, Vec<PushPacket>) {
-        let target = if target_build_id > 0 { target_build_id } else { 100_301 };
+    pub fn march(
+        &mut self,
+        uid: u64,
+        target_build_id: u32,
+        now_ts: u64,
+    ) -> (DtoValue, Vec<PushPacket>) {
+        let target = if target_build_id > 0 {
+            target_build_id
+        } else {
+            100_301
+        };
         let st = self.players.entry(uid).or_default();
         st.state = 2;
         st.target_build_id = target;
@@ -713,10 +986,21 @@ impl SuperMapEngine {
         st.energy = st.energy.saturating_sub(1);
         let push = PushPacket::new(
             "guildWar.PushUserMarch",
-            DtoValue::map([("Uid", DtoValue::from(uid)), ("State", DtoValue::from(st.state)), ("MarchData", Self::build_march_dto(st))]),
+            DtoValue::map([
+                ("Uid", DtoValue::from(uid)),
+                ("State", DtoValue::from(st.state)),
+                ("MarchData", Self::build_march_dto(st)),
+            ]),
             now_ts,
         );
-        (DtoValue::map([("err", DtoValue::from(0u32)), ("Uid", DtoValue::from(uid)), ("TargetBuildId", DtoValue::from(target))]), vec![push])
+        (
+            DtoValue::map([
+                ("err", DtoValue::from(0u32)),
+                ("Uid", DtoValue::from(uid)),
+                ("TargetBuildId", DtoValue::from(target)),
+            ]),
+            vec![push],
+        )
     }
 
     pub fn march_speed_up(&mut self, uid: u64, now_ts: u64) -> (DtoValue, Vec<PushPacket>) {
@@ -729,10 +1013,17 @@ impl SuperMapEngine {
         st.state = 3;
         let push = PushPacket::new(
             "guildWar.PushUserChangePos",
-            DtoValue::map([("Uid", DtoValue::from(uid)), ("State", DtoValue::from(st.state)), ("MarchData", Self::build_march_dto(st))]),
+            DtoValue::map([
+                ("Uid", DtoValue::from(uid)),
+                ("State", DtoValue::from(st.state)),
+                ("MarchData", Self::build_march_dto(st)),
+            ]),
             now_ts,
         );
-        (DtoValue::map([("err", DtoValue::from(0u32)), ("ret", DtoValue::from("ok"))]), vec![push])
+        (
+            DtoValue::map([("err", DtoValue::from(0u32)), ("ret", DtoValue::from("ok"))]),
+            vec![push],
+        )
     }
 
     pub fn reborn(&mut self, uid: u64, now_ts: u64) -> (DtoValue, Vec<PushPacket>) {
@@ -750,7 +1041,10 @@ impl SuperMapEngine {
             ]),
             now_ts,
         );
-        (DtoValue::map([("err", DtoValue::from(0u32)), ("ret", DtoValue::from("ok"))]), vec![push])
+        (
+            DtoValue::map([("err", DtoValue::from(0u32)), ("ret", DtoValue::from("ok"))]),
+            vec![push],
+        )
     }
 
     pub fn revive(&mut self, uid: u64, now_ts: u64) -> (DtoValue, Vec<PushPacket>) {
@@ -760,10 +1054,17 @@ impl SuperMapEngine {
         st.energy = st.energy.max(100);
         let push = PushPacket::new(
             "guildWar.PushUserRevive",
-            DtoValue::map([("Uid", DtoValue::from(uid)), ("State", DtoValue::from(st.state)), ("FreeReviveNum", DtoValue::from(st.free_revive_num))]),
+            DtoValue::map([
+                ("Uid", DtoValue::from(uid)),
+                ("State", DtoValue::from(st.state)),
+                ("FreeReviveNum", DtoValue::from(st.free_revive_num)),
+            ]),
             now_ts,
         );
-        (DtoValue::map([("err", DtoValue::from(0u32)), ("ret", DtoValue::from("ok"))]), vec![push])
+        (
+            DtoValue::map([("err", DtoValue::from(0u32)), ("ret", DtoValue::from("ok"))]),
+            vec![push],
+        )
     }
 
     pub fn challenge(
@@ -847,7 +1148,14 @@ impl SuperMapEngine {
                 let guard_fc = (my_fc * 4 / 5).max(1_000);
                 (
                     build_scaled_guard_team(90_000_001, 401, player.level.max(1), guard_fc),
-                    build_user_battle_dto(target_uid, "Đối Thủ Bá Nghiệp", player.level.max(1), 0, guard_fc, 0),
+                    build_user_battle_dto(
+                        target_uid,
+                        "Đối Thủ Bá Nghiệp",
+                        player.level.max(1),
+                        0,
+                        guard_fc,
+                        0,
+                    ),
                 )
             }
         } else {
@@ -863,8 +1171,12 @@ impl SuperMapEngine {
         copy_engine.record_battle(sim);
 
         let st = self.players.entry(player.uid).or_default();
-        st.points = st.points.saturating_add(if is_win && target_uid != 0 { 10 } else { 1 });
-        st.energy = st.energy.saturating_sub(if target_uid == 0 { 1 } else { 5 });
+        st.points = st
+            .points
+            .saturating_add(if is_win && target_uid != 0 { 10 } else { 1 });
+        st.energy = st
+            .energy
+            .saturating_sub(if target_uid == 0 { 1 } else { 5 });
         if is_win {
             if target_uid == 0 {
                 st.pve_kills = st.pve_kills.saturating_add(1);
@@ -872,12 +1184,26 @@ impl SuperMapEngine {
                 st.pvp_kills = st.pvp_kills.saturating_add(1);
             }
         }
-        st.battle_logs.push((player.uid, target_uid, st.current_build_id, u32::from(is_win), brid.to_string(), now_ts));
+        st.battle_logs.push((
+            player.uid,
+            target_uid,
+            st.current_build_id,
+            u32::from(is_win),
+            brid.to_string(),
+            now_ts,
+        ));
         if st.battle_logs.len() > 50 {
             st.battle_logs.drain(0..(st.battle_logs.len() - 50));
         }
 
-        let pts_push = PushPacket::new("guildWar.PushUserPointsChange", DtoValue::map([("Uid", DtoValue::from(player.uid)), ("Points", DtoValue::from(st.points))]), now_ts);
+        let pts_push = PushPacket::new(
+            "guildWar.PushUserPointsChange",
+            DtoValue::map([
+                ("Uid", DtoValue::from(player.uid)),
+                ("Points", DtoValue::from(st.points)),
+            ]),
+            now_ts,
+        );
         let ret = DtoValue::map([
             ("err", DtoValue::from(0u32)),
             ("ret", DtoValue::from("ok")),
@@ -895,12 +1221,25 @@ impl SuperMapEngine {
         st.registered = true;
         DtoValue::map([
             ("ret", DtoValue::from(ret_status)),
-            ("limit", DtoValue::map([("mem_num", DtoValue::from(15u32)), ("fight_force", DtoValue::from(player.fight_force().max(10_000_000))), ("sign_num", DtoValue::from(5u32))])),
+            (
+                "limit",
+                DtoValue::map([
+                    ("mem_num", DtoValue::from(15u32)),
+                    (
+                        "fight_force",
+                        DtoValue::from(player.fight_force().max(10_000_000)),
+                    ),
+                    ("sign_num", DtoValue::from(5u32)),
+                ]),
+            ),
         ])
     }
 
     fn default_build_info() -> DtoValue {
-        DtoValue::map([("1001", DtoValue::from(1u32)), ("1002", DtoValue::from(1u32))])
+        DtoValue::map([
+            ("1001", DtoValue::from(1u32)),
+            ("1002", DtoValue::from(1u32)),
+        ])
     }
 
     pub fn get_proceed_info(&mut self, uid: u64, now_ts: u64) -> DtoValue {
@@ -908,19 +1247,38 @@ impl SuperMapEngine {
         if st.proceed_start_time == 0 {
             st.proceed_start_time = now_ts.saturating_sub(3_600);
         }
-        DtoValue::map([("build_code", DtoValue::from(3u32)), ("start_time", DtoValue::from(st.proceed_start_time)), ("build_info", Self::default_build_info())])
+        DtoValue::map([
+            ("build_code", DtoValue::from(3u32)),
+            ("start_time", DtoValue::from(st.proceed_start_time)),
+            ("build_info", Self::default_build_info()),
+        ])
     }
 
-    pub fn receive_proceed(&mut self, player: &mut PlayerState, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+    pub fn receive_proceed(
+        &mut self,
+        player: &mut PlayerState,
+        now_ts: u64,
+    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
         let rewards = [RewardEntry::Copper(50_000)];
         let pushes = grant_rewards_to_player(player, &rewards, now_ts)?;
-        self.players.entry(player.uid).or_default().proceed_start_time = now_ts;
+        self.players
+            .entry(player.uid)
+            .or_default()
+            .proceed_start_time = now_ts;
         Ok((
             DtoValue::map([
                 ("build_code", DtoValue::from(3u32)),
                 ("start_time", DtoValue::from(now_ts)),
                 ("build_info", Self::default_build_info()),
-                ("reward", DtoValue::Array(rewards.into_iter().map(RewardEntry::to_triplet_dto).collect())),
+                (
+                    "reward",
+                    DtoValue::Array(
+                        rewards
+                            .into_iter()
+                            .map(RewardEntry::to_triplet_dto)
+                            .collect(),
+                    ),
+                ),
             ]),
             pushes,
         ))
@@ -934,27 +1292,51 @@ impl SuperMapEngine {
         now_ts: u64,
     ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
         let key = format!("{product_id}_{gift_index}");
-        if self.players.get(&player.uid).is_some_and(|st| st.claimed_guild_gifts.contains(&key)) {
+        if self
+            .players
+            .get(&player.uid)
+            .is_some_and(|st| st.claimed_guild_gifts.contains(&key))
+        {
             return Ok((DtoValue::from("busy"), Vec::new()));
         }
-        let pushes = grant_rewards_to_player(player, &[RewardEntry::Copper(25_000), RewardEntry::TmTreasureCoin(50)], now_ts)?;
-        self.players.entry(player.uid).or_default().claimed_guild_gifts.insert(key);
+        let pushes = grant_rewards_to_player(
+            player,
+            &[RewardEntry::Copper(25_000), RewardEntry::TmTreasureCoin(50)],
+            now_ts,
+        )?;
+        self.players
+            .entry(player.uid)
+            .or_default()
+            .claimed_guild_gifts
+            .insert(key);
         Ok((DtoValue::from("ok"), pushes))
     }
 
-    pub fn get_guild_rank_list(&self, player: &PlayerState, all_players: &BTreeMap<u64, PlayerState>) -> DtoValue {
+    pub fn get_guild_rank_list(
+        &self,
+        player: &PlayerState,
+        all_players: &BTreeMap<u64, PlayerState>,
+    ) -> DtoValue {
         let mut by_guild: BTreeMap<u64, (String, u32, u64, u32, u32, u32)> = BTreeMap::new();
         for p in all_players.values() {
             let gid = Self::effective_guild_id(p);
             let pts = self.players.get(&p.uid).map_or(0, |s| s.points);
             let entry = by_guild.entry(gid).or_insert_with(|| {
-                (Self::effective_guild_name(p), parse_server_id_num(&p.server_id), 0, 0, Self::effective_guild_level(p), Self::effective_guild_icon(p))
+                (
+                    Self::effective_guild_name(p),
+                    parse_server_id_num(&p.server_id),
+                    0,
+                    0,
+                    Self::effective_guild_level(p),
+                    Self::effective_guild_icon(p),
+                )
             });
             entry.2 = entry.2.saturating_add(p.fight_force());
             entry.3 = entry.3.saturating_add(pts);
         }
         let my_gid = Self::effective_guild_id(player);
-        let mut rows: Vec<(u64, (String, u32, u64, u32, u32, u32))> = Vec::with_capacity(by_guild.len());
+        let mut rows: Vec<(u64, (String, u32, u64, u32, u32, u32))> =
+            Vec::with_capacity(by_guild.len());
         rows.extend(by_guild);
         rows.sort_unstable_by(|a, b| (b.1).3.cmp(&(a.1).3).then_with(|| (b.1).2.cmp(&(a.1).2)));
 
@@ -991,10 +1373,18 @@ impl SuperMapEngine {
         ])
     }
 
-    pub fn get_personal_rank_list(&self, player: &PlayerState, all_players: &BTreeMap<u64, PlayerState>) -> DtoValue {
+    pub fn get_personal_rank_list(
+        &self,
+        player: &PlayerState,
+        all_players: &BTreeMap<u64, PlayerState>,
+    ) -> DtoValue {
         let mut entries: Vec<(&PlayerState, u32, u64)> = Vec::with_capacity(all_players.len());
         for p in all_players.values() {
-            entries.push((p, self.players.get(&p.uid).map_or(0, |s| s.points), p.fight_force()));
+            entries.push((
+                p,
+                self.players.get(&p.uid).map_or(0, |s| s.points),
+                p.fight_force(),
+            ));
         }
         entries.sort_unstable_by(|a, b| b.1.cmp(&a.1).then_with(|| b.2.cmp(&a.2)));
 
@@ -1029,24 +1419,41 @@ impl SuperMapEngine {
                     ("cross_guild_id", DtoValue::from(gid)),
                     ("guild_id", DtoValue::from(gid)),
                     ("guild_name", DtoValue::from(Self::effective_guild_name(p))),
-                    ("guild_level", DtoValue::from(Self::effective_guild_level(p))),
+                    (
+                        "guild_level",
+                        DtoValue::from(Self::effective_guild_level(p)),
+                    ),
                     ("guild_icon", DtoValue::from(Self::effective_guild_icon(p))),
                     ("guild_sid", DtoValue::from(sid)),
                 ]),
             );
         }
-        DtoValue::map([("rank_list", DtoValue::Map(rank_list)), ("self_rank", DtoValue::from(self_rank)), ("self_point", DtoValue::from(self_point))])
+        DtoValue::map([
+            ("rank_list", DtoValue::Map(rank_list)),
+            ("self_rank", DtoValue::from(self_rank)),
+            ("self_point", DtoValue::from(self_point)),
+        ])
     }
 
-    pub fn get_promoted(&self, player: &PlayerState, all_players: &BTreeMap<u64, PlayerState>) -> DtoValue {
+    pub fn get_promoted(
+        &self,
+        player: &PlayerState,
+        all_players: &BTreeMap<u64, PlayerState>,
+    ) -> DtoValue {
         let to_dto = |p: &PlayerState, gid: u64| {
             DtoValue::map([
                 ("cross_guild_id", DtoValue::from(gid)),
                 ("guild_name", DtoValue::from(Self::effective_guild_name(p))),
-                ("guild_sid", DtoValue::from(parse_server_id_num(&p.server_id))),
+                (
+                    "guild_sid",
+                    DtoValue::from(parse_server_id_num(&p.server_id)),
+                ),
                 ("fight_force", DtoValue::from(p.fight_force())),
                 ("guild_icon", DtoValue::from(Self::effective_guild_icon(p))),
-                ("guild_level", DtoValue::from(Self::effective_guild_level(p))),
+                (
+                    "guild_level",
+                    DtoValue::from(Self::effective_guild_level(p)),
+                ),
             ])
         };
         let mut guild_entries = Vec::with_capacity(all_players.len().max(1));
@@ -1071,14 +1478,22 @@ impl SuperMapEngine {
         DtoValue::map([("1", group(guild_entries)), ("2", group(Vec::new()))])
     }
 
-    pub fn get_joint_member_list(&self, target_guild_id: u64, fallback_player: &PlayerState, all_players: &BTreeMap<u64, PlayerState>) -> DtoValue {
+    pub fn get_joint_member_list(
+        &self,
+        target_guild_id: u64,
+        fallback_player: &PlayerState,
+        all_players: &BTreeMap<u64, PlayerState>,
+    ) -> DtoValue {
         let to_dto = |p: &PlayerState| {
             DtoValue::map([
                 ("uid", DtoValue::from(p.uid)),
                 ("pid", DtoValue::from(p.pid.as_str())),
                 ("uname", DtoValue::from(p.uname.as_str())),
                 ("fight_force", DtoValue::from(p.fight_force())),
-                ("server_id", DtoValue::from(parse_server_id_num(&p.server_id))),
+                (
+                    "server_id",
+                    DtoValue::from(parse_server_id_num(&p.server_id)),
+                ),
                 ("quality", DtoValue::from(p.quality.max(2))),
                 ("dress_id", DtoValue::from(p.dress_id.max(1))),
                 ("avatar_id", DtoValue::from(p.avatar_id)),
@@ -1099,7 +1514,11 @@ impl SuperMapEngine {
         DtoValue::Array(members)
     }
 
-    pub fn get_guild_battle_log(&self, player: &PlayerState, all_players: &BTreeMap<u64, PlayerState>) -> DtoValue {
+    pub fn get_guild_battle_log(
+        &self,
+        player: &PlayerState,
+        all_players: &BTreeMap<u64, PlayerState>,
+    ) -> DtoValue {
         let my_gid = Self::effective_guild_id(player);
         let mut guild_user_list = Vec::with_capacity(all_players.len());
         let mut user_ex_list = Vec::with_capacity(all_players.len());
@@ -1119,7 +1538,8 @@ impl SuperMapEngine {
                 ]));
                 if let Some(st) = st_opt {
                     battle_logs.reserve(st.battle_logs.len());
-                    for &(atk_uid, def_uid, build_id, is_atk_win, ref rid, btime) in &st.battle_logs {
+                    for &(atk_uid, def_uid, build_id, is_atk_win, ref rid, btime) in &st.battle_logs
+                    {
                         battle_logs.push(DtoValue::map([
                             ("AtkUid", DtoValue::from(atk_uid)),
                             ("DefUid", DtoValue::from(def_uid)),
@@ -1154,7 +1574,15 @@ impl SuperMapEngine {
 
     pub fn export_player_state(&self, uid: u64) -> Option<DtoValue> {
         let st = self.players.get(&uid)?;
-        if !st.registered && !st.in_map && st.points == 0 && st.dead_num == 0 && st.free_revive_num == 0 && st.proceed_start_time == 0 && st.claimed_guild_gifts.is_empty() && st.battle_logs.is_empty() {
+        if !st.registered
+            && !st.in_map
+            && st.points == 0
+            && st.dead_num == 0
+            && st.free_revive_num == 0
+            && st.proceed_start_time == 0
+            && st.claimed_guild_gifts.is_empty()
+            && st.battle_logs.is_empty()
+        {
             return None;
         }
         let mut logs = Vec::with_capacity(st.battle_logs.len());
@@ -1179,7 +1607,15 @@ impl SuperMapEngine {
             ("proceed_start_time", DtoValue::from(st.proceed_start_time)),
             ("pvp_kills", DtoValue::from(st.pvp_kills)),
             ("pve_kills", DtoValue::from(st.pve_kills)),
-            ("claimed_guild_gifts", DtoValue::Array(st.claimed_guild_gifts.iter().map(|k| DtoValue::from(k.as_str())).collect())),
+            (
+                "claimed_guild_gifts",
+                DtoValue::Array(
+                    st.claimed_guild_gifts
+                        .iter()
+                        .map(|k| DtoValue::from(k.as_str()))
+                        .collect(),
+                ),
+            ),
             ("battle_logs", DtoValue::Array(logs)),
         ]))
     }
@@ -1189,7 +1625,10 @@ impl SuperMapEngine {
         let u32_or = |k: &str, def: u32| m.get(k).and_then(DtoValue::as_u32).unwrap_or(def);
         let u64_or = |k: &str, def: u64| m.get(k).and_then(DtoValue::as_u64).unwrap_or(def);
         let mut st = SuperMapPlayerState {
-            registered: m.get("registered").and_then(DtoValue::as_bool).unwrap_or(false),
+            registered: m
+                .get("registered")
+                .and_then(DtoValue::as_bool)
+                .unwrap_or(false),
             points: u32_or("points", 0),
             energy: u32_or("energy", 100),
             dead_num: u32_or("dead_num", 0),
@@ -1202,7 +1641,10 @@ impl SuperMapEngine {
             ..Default::default()
         };
         if let Some(arr) = m.get("claimed_guild_gifts").and_then(DtoValue::as_array) {
-            st.claimed_guild_gifts = arr.iter().filter_map(|v| v.as_str().map(str::to_owned)).collect();
+            st.claimed_guild_gifts = arr
+                .iter()
+                .filter_map(|v| v.as_str().map(str::to_owned))
+                .collect();
         }
         if let Some(arr) = m.get("battle_logs").and_then(DtoValue::as_array) {
             let mut logs = Vec::with_capacity(arr.len());
@@ -1211,8 +1653,13 @@ impl SuperMapEngine {
                     item.get("atk_uid").and_then(DtoValue::as_u64).unwrap_or(0),
                     item.get("def_uid").and_then(DtoValue::as_u64).unwrap_or(0),
                     item.get("build_id").and_then(DtoValue::as_u32).unwrap_or(0),
-                    item.get("is_atk_win").and_then(DtoValue::as_u32).unwrap_or(1),
-                    item.get("rid").and_then(DtoValue::as_str).unwrap_or_default().to_owned(),
+                    item.get("is_atk_win")
+                        .and_then(DtoValue::as_u32)
+                        .unwrap_or(1),
+                    item.get("rid")
+                        .and_then(DtoValue::as_str)
+                        .unwrap_or_default()
+                        .to_owned(),
                     item.get("btime").and_then(DtoValue::as_u64).unwrap_or(0),
                 ));
             }

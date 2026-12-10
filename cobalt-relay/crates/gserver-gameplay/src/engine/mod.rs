@@ -145,10 +145,19 @@ fn normalize_gameplay_method(method: &str) -> (std::borrow::Cow<'_, str>, bool) 
         return (Cow::Owned(format!("copy_daily.{rest}")), true);
     }
     if method.starts_with("timeMachine")
-        || matches!(method, "tmChat.sendCrossGuild" | "tmChat.getCrossGuildLastMsgs")
-        || ["tmMail.", "tmReward.", "tmArena.", "traderShop.", "ployGift."]
-            .iter()
-            .any(|p| method.starts_with(p))
+        || matches!(
+            method,
+            "tmChat.sendCrossGuild" | "tmChat.getCrossGuildLastMsgs"
+        )
+        || [
+            "tmMail.",
+            "tmReward.",
+            "tmArena.",
+            "traderShop.",
+            "ployGift.",
+        ]
+        .iter()
+        .any(|p| method.starts_with(p))
     {
         return (Cow::Borrowed(method), true);
     }
@@ -181,7 +190,10 @@ pub(super) fn dto_to_u32_vec(val: Option<&DtoValue>) -> Vec<u32> {
     }
 }
 
-fn parse_dto_opt_i64(val: Option<&DtoValue>, err_code: &'static str) -> Result<Option<i64>, &'static str> {
+fn parse_dto_opt_i64(
+    val: Option<&DtoValue>,
+    err_code: &'static str,
+) -> Result<Option<i64>, &'static str> {
     let Some(v) = val else { return Ok(None) };
     if matches!(v, DtoValue::Null) {
         return Ok(None);
@@ -203,7 +215,10 @@ fn parse_dto_opt_i64(val: Option<&DtoValue>, err_code: &'static str) -> Result<O
     parsed.map(Some).ok_or(err_code)
 }
 
-pub(crate) fn parse_optional_positive_dto_u32(val: Option<&DtoValue>, err_code: &'static str) -> Result<Option<u32>, &'static str> {
+pub(crate) fn parse_optional_positive_dto_u32(
+    val: Option<&DtoValue>,
+    err_code: &'static str,
+) -> Result<Option<u32>, &'static str> {
     match parse_dto_opt_i64(val, err_code)? {
         None => Ok(None),
         Some(n) if n > 0 => u32::try_from(n).map(Some).map_err(|_| err_code),
@@ -211,7 +226,10 @@ pub(crate) fn parse_optional_positive_dto_u32(val: Option<&DtoValue>, err_code: 
     }
 }
 
-pub(crate) fn parse_optional_nonneg_dto_u32(val: Option<&DtoValue>, err_code: &'static str) -> Result<Option<u32>, &'static str> {
+pub(crate) fn parse_optional_nonneg_dto_u32(
+    val: Option<&DtoValue>,
+    err_code: &'static str,
+) -> Result<Option<u32>, &'static str> {
     match parse_dto_opt_i64(val, err_code)? {
         None => Ok(None),
         Some(n) if n >= 0 => u32::try_from(n).map(Some).map_err(|_| err_code),
@@ -219,7 +237,10 @@ pub(crate) fn parse_optional_nonneg_dto_u32(val: Option<&DtoValue>, err_code: &'
     }
 }
 
-pub(crate) fn parse_optional_positive_dto_u64(val: Option<&DtoValue>, err_code: &'static str) -> Result<Option<u64>, &'static str> {
+pub(crate) fn parse_optional_positive_dto_u64(
+    val: Option<&DtoValue>,
+    err_code: &'static str,
+) -> Result<Option<u64>, &'static str> {
     match parse_dto_opt_i64(val, err_code)? {
         None => Ok(None),
         Some(n) if n > 0 => Ok(Some(n as u64)),
@@ -227,7 +248,10 @@ pub(crate) fn parse_optional_positive_dto_u64(val: Option<&DtoValue>, err_code: 
     }
 }
 
-pub(crate) fn parse_optional_nonneg_dto_u64(val: Option<&DtoValue>, err_code: &'static str) -> Result<Option<u64>, &'static str> {
+pub(crate) fn parse_optional_nonneg_dto_u64(
+    val: Option<&DtoValue>,
+    err_code: &'static str,
+) -> Result<Option<u64>, &'static str> {
     match parse_dto_opt_i64(val, err_code)? {
         None => Ok(None),
         Some(n) if n >= 0 => Ok(Some(n as u64)),
@@ -238,7 +262,10 @@ pub(crate) fn parse_optional_nonneg_dto_u64(val: Option<&DtoValue>, err_code: &'
 pub(super) fn parse_positive_id_arg_or_default(val: Option<&DtoValue>, default: u32) -> u32 {
     match val {
         None => default,
-        Some(v) => parse_optional_positive_dto_u32(Some(v), "").ok().flatten().unwrap_or(0),
+        Some(v) => parse_optional_positive_dto_u32(Some(v), "")
+            .ok()
+            .flatten()
+            .unwrap_or(0),
     }
 }
 
@@ -253,26 +280,47 @@ pub(super) fn parse_nonneg_u32_or_default(val: Option<&DtoValue>, default: u32) 
 }
 
 pub(super) fn clamp_i32_arg(val: Option<&DtoValue>) -> Option<i32> {
-    val.and_then(DtoValue::as_i64).map(|v| v.clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32)
+    val.and_then(DtoValue::as_i64)
+        .map(|v| v.clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32)
 }
 
 #[inline]
-pub(super) fn req_pos_u32(req: &RpcRequest, i: usize, def: u32, err: &'static str) -> Result<u32, &'static str> {
+pub(super) fn req_pos_u32(
+    req: &RpcRequest,
+    i: usize,
+    def: u32,
+    err: &'static str,
+) -> Result<u32, &'static str> {
     parse_optional_positive_dto_u32(req.args.get(i), err).map(|o| o.unwrap_or(def))
 }
 
 #[inline]
-pub(super) fn req_nonneg_u32(req: &RpcRequest, i: usize, def: u32, err: &'static str) -> Result<u32, &'static str> {
+pub(super) fn req_nonneg_u32(
+    req: &RpcRequest,
+    i: usize,
+    def: u32,
+    err: &'static str,
+) -> Result<u32, &'static str> {
     parse_optional_nonneg_dto_u32(req.args.get(i), err).map(|o| o.unwrap_or(def))
 }
 
 #[inline]
-pub(super) fn req_pos_u64(req: &RpcRequest, i: usize, def: u64, err: &'static str) -> Result<u64, &'static str> {
+pub(super) fn req_pos_u64(
+    req: &RpcRequest,
+    i: usize,
+    def: u64,
+    err: &'static str,
+) -> Result<u64, &'static str> {
     parse_optional_positive_dto_u64(req.args.get(i), err).map(|o| o.unwrap_or(def))
 }
 
 #[inline]
-pub(super) fn req_nonneg_u64(req: &RpcRequest, i: usize, def: u64, err: &'static str) -> Result<u64, &'static str> {
+pub(super) fn req_nonneg_u64(
+    req: &RpcRequest,
+    i: usize,
+    def: u64,
+    err: &'static str,
+) -> Result<u64, &'static str> {
     parse_optional_nonneg_dto_u64(req.args.get(i), err).map(|o| o.unwrap_or(def))
 }
 
@@ -361,12 +409,20 @@ impl GameplayEngine {
 
     #[inline]
     pub fn players_map(&self, is_tm: bool) -> &BTreeMap<u64, PlayerState> {
-        if is_tm { &self.tm_players } else { &self.players }
+        if is_tm {
+            &self.tm_players
+        } else {
+            &self.players
+        }
     }
 
     #[inline]
     pub fn players_map_mut(&mut self, is_tm: bool) -> &mut BTreeMap<u64, PlayerState> {
-        if is_tm { &mut self.tm_players } else { &mut self.players }
+        if is_tm {
+            &mut self.tm_players
+        } else {
+            &mut self.players
+        }
     }
 
     pub fn register_player(&mut self, player: PlayerState) {
@@ -412,7 +468,14 @@ impl GameplayEngine {
         now_ts: u64,
     ) -> DispatchOutcome {
         let (norm_method, wire_is_tm) = normalize_gameplay_method(&req.method);
-        self.dispatch_in_realm_normalized(uid, session_tm_realm, req, &norm_method, wire_is_tm, now_ts)
+        self.dispatch_in_realm_normalized(
+            uid,
+            session_tm_realm,
+            req,
+            &norm_method,
+            wire_is_tm,
+            now_ts,
+        )
     }
 
     fn dispatch_in_realm_normalized(
@@ -431,7 +494,11 @@ impl GameplayEngine {
             return DispatchOutcome {
                 response: RpcResponse::error(
                     req,
-                    if use_tm_realm { "tm_user_not_created" } else { "user_not_found" },
+                    if use_tm_realm {
+                        "tm_user_not_created"
+                    } else {
+                        "user_not_found"
+                    },
                     now_ts,
                 ),
                 client_pushes: Vec::new(),
@@ -472,10 +539,23 @@ impl GameplayEngine {
             .unwrap_or(Err("unsupported_method"));
 
         if is_tm {
-            if res.is_ok() && !matches!(req.method.as_str(), "tmHeroBook.getInfo" | "heroBook.getInfo") {
+            if res.is_ok()
+                && !matches!(
+                    req.method.as_str(),
+                    "tmHeroBook.getInfo" | "heroBook.getInfo"
+                )
+            {
                 let notify_pkt = {
-                    let active_players = if use_tm_realm { &self.tm_players } else { &self.players };
-                    let active_book = if use_tm_realm { &mut self.tm_hero_book } else { &mut self.hero_book };
+                    let active_players = if use_tm_realm {
+                        &self.tm_players
+                    } else {
+                        &self.players
+                    };
+                    let active_book = if use_tm_realm {
+                        &mut self.tm_hero_book
+                    } else {
+                        &mut self.hero_book
+                    };
                     active_players
                         .get(&uid)
                         .and_then(|p| active_book.collect_newly_unlockable_push(p, now_ts))
@@ -498,6 +578,10 @@ impl GameplayEngine {
             Ok(ret) => RpcResponse::ok(req, ret, now_ts),
             Err(code) => RpcResponse::error(req, code, now_ts),
         };
-        DispatchOutcome { response, client_pushes, peer_pushes }
+        DispatchOutcome {
+            response,
+            client_pushes,
+            peer_pushes,
+        }
     }
 }

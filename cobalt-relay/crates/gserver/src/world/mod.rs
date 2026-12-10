@@ -196,7 +196,10 @@ impl ServerWorld {
 
         let bxh_snapshot = if let Some(ref snap_path) = config.bxh_snapshot_path {
             BxhSnapshot::load_optional(snap_path).unwrap_or_else(|e| {
-                eprintln!("[gserver] warning: ignoring BXH snapshot {:?}: {e}", snap_path);
+                eprintln!(
+                    "[gserver] warning: ignoring BXH snapshot {:?}: {e}",
+                    snap_path
+                );
                 BxhSnapshot::default()
             })
         } else {
@@ -584,16 +587,17 @@ impl ServerWorld {
                     | io::ErrorKind::WouldBlock
             )
         };
-        let write_peer_bounded = |stream_arc: &Arc<Mutex<TcpStream>>, payload: &[u8]| -> io::Result<()> {
-            let mut guard = stream_arc
-                .lock()
-                .map_err(|_| io::Error::other("poisoned TCP stream mutex"))?;
-            let prev = guard.write_timeout().ok().flatten();
-            let _ = guard.set_write_timeout(Some(std::time::Duration::from_millis(250)));
-            let res = guard.write_all(payload).and_then(|()| guard.flush());
-            let _ = guard.set_write_timeout(prev);
-            res
-        };
+        let write_peer_bounded =
+            |stream_arc: &Arc<Mutex<TcpStream>>, payload: &[u8]| -> io::Result<()> {
+                let mut guard = stream_arc
+                    .lock()
+                    .map_err(|_| io::Error::other("poisoned TCP stream mutex"))?;
+                let prev = guard.write_timeout().ok().flatten();
+                let _ = guard.set_write_timeout(Some(std::time::Duration::from_millis(250)));
+                let res = guard.write_all(payload).and_then(|()| guard.flush());
+                let _ = guard.set_write_timeout(prev);
+                res
+            };
         for (streams, env) in deliveries {
             if let Some((_, bytes)) = encoded_cache
                 .iter()
@@ -737,8 +741,7 @@ impl ServerWorld {
                 || req.method.starts_with("traderShop.")
                 || req.method.starts_with("ployGift."));
         let is_tm_realm = !is_mainline_or_cross_server_rpc
-            && (session.is_tm
-                || ((explicit_tm_char_rpc || chat_has_tm_prefix) && has_tm_profile));
+            && (session.is_tm || ((explicit_tm_char_rpc || chat_has_tm_prefix) && has_tm_profile));
         let is_tm_wire_or_realm = is_tm_realm || explicit_tm_char_rpc;
         guard.store.set_tm_scope(is_tm_realm);
 
@@ -751,10 +754,14 @@ impl ServerWorld {
                 cur_prof.currency(gserver_player::CurrencyType::Gold),
                 cur_prof.currency(gserver_player::CurrencyType::Copper),
             );
-            let needs_hydrate = guard.hydrated_revisions.get(&(uid, is_tm_realm)).copied() != Some(cur_sig)
+            let needs_hydrate = guard.hydrated_revisions.get(&(uid, is_tm_realm)).copied()
+                != Some(cur_sig)
                 || !guard.gameplay.players_map(is_tm_realm).contains_key(&uid);
             if needs_hydrate {
-                let mut gp_state = crate::bridge::profile_to_gameplay_state_with_store(&cur_prof, Some(&self.data_store));
+                let mut gp_state = crate::bridge::profile_to_gameplay_state_with_store(
+                    &cur_prof,
+                    Some(&self.data_store),
+                );
                 gp_state.is_tm = is_tm_realm;
                 guard.gameplay.register_player(gp_state);
                 guard.hydrated_revisions.insert((uid, is_tm_realm), cur_sig);
@@ -804,29 +811,52 @@ impl ServerWorld {
                     if let Some((task_id, add_num)) = match norm_world_method.as_str() {
                         "forge.reinforceArm" | "forge.reinforce" => Some((4u32, 1u32)),
                         "forge.autoReinforceArm" => Some((4, 5)),
-                        "forge.upgradeArm" | "forge.upgradeArmUpLevel" | "forge.upgrade" => Some((5, 1)),
+                        "forge.upgradeArm" | "forge.upgradeArmUpLevel" | "forge.upgrade" => {
+                            Some((5, 1))
+                        }
                         "forge.reinforceTreasure" => Some((6, 1)),
                         "hero.heroLevelUp" | "hero.levelUp" | "hero.addExp" => Some((7, 1)),
                         "user.buyCopper" | "alchemy.alchemy" | "alchemy.buy" => Some((12, 1)),
-                        "forge.exploreSoul" | "exploreSoul.explore" | "exploreSoul.quickExplore" => {
+                        "forge.exploreSoul"
+                        | "exploreSoul.explore"
+                        | "exploreSoul.quickExplore" => {
                             let n = if norm_world_method == "exploreSoul.quickExplore" {
                                 5
                             } else {
-                                req.args.first().and_then(Value::as_i64).unwrap_or(1).clamp(1, 50) as u32
+                                req.args
+                                    .first()
+                                    .and_then(Value::as_i64)
+                                    .unwrap_or(1)
+                                    .clamp(1, 50) as u32
                             };
                             Some((21, n))
                         }
-                        "mine.attack" | "worldMine.attack" | "mine.capture" | "mine.occupy" => Some((22, 1)),
-                        "passcity.pass" | "passcity.sweep" | "passcity.sweepByAssistant" => Some((23, 1)),
-                        "friendEnergy.presentEnergy" | "friendEnergy.presentEnergyForList" | "friendEnergy.oneKeyReceiveAndPresent" => Some((28, 1)),
+                        "mine.attack" | "worldMine.attack" | "mine.capture" | "mine.occupy" => {
+                            Some((22, 1))
+                        }
+                        "passcity.pass" | "passcity.sweep" | "passcity.sweepByAssistant" => {
+                            Some((23, 1))
+                        }
+                        "friendEnergy.presentEnergy"
+                        | "friendEnergy.presentEnergyForList"
+                        | "friendEnergy.oneKeyReceiveAndPresent" => Some((28, 1)),
                         "forge.reinforcePet" | "pet.feed" | "pet.feedOneKey" => Some((32, 1)),
                         _ => None,
                     } {
-                        let dt = if is_tm_realm { &mut gameplay.tm_daily_task } else { &mut gameplay.daily_task };
+                        let dt = if is_tm_realm {
+                            &mut gameplay.tm_daily_task
+                        } else {
+                            &mut gameplay.daily_task
+                        };
                         if let Some(tp) = dt.record_progress_push(uid, task_id, add_num) {
-                            let cb = if is_tm_realm { "tmDailytask.updateTask" } else { "dailytask.updateTask" };
+                            let cb = if is_tm_realm {
+                                "tmDailytask.updateTask"
+                            } else {
+                                "dailytask.updateTask"
+                            };
                             ok.caller_pushes.push(
-                                S2cEnvelope::push(cb, dto_to_amf3(&tp.ret, true)).with_time(now_i64),
+                                S2cEnvelope::push(cb, dto_to_amf3(&tp.ret, true))
+                                    .with_time(now_i64),
                             );
                             if let Some(exp) = dt.export_player_state(uid) {
                                 let exp_json = crate::bridge::dto_to_player_json(&exp);
@@ -897,14 +927,12 @@ impl ServerWorld {
             };
         }
 
-        let missing_player_err = if is_tm_realm
-            && !has_tm_profile
-            && guard.store.get_main_player(uid).is_some()
-        {
-            "tm_user_not_created"
-        } else {
-            "player_missing"
-        };
+        let missing_player_err =
+            if is_tm_realm && !has_tm_profile && guard.store.get_main_player(uid).is_some() {
+                "tm_user_not_created"
+            } else {
+                "player_missing"
+            };
 
         let ctx = LoggedInRpcCtx {
             req,
@@ -920,9 +948,7 @@ impl ServerWorld {
             now_i64,
         };
 
-        if let Some(handled) =
-            self.try_handle_logged_in_bootstrap_rpc(&mut guard, session, &ctx)
-        {
+        if let Some(handled) = self.try_handle_logged_in_bootstrap_rpc(&mut guard, session, &ctx) {
             return handled;
         }
 
@@ -978,7 +1004,7 @@ impl ServerWorld {
     fn err_reply(req: &RpcRequest, code: &str, now_i64: i64) -> HandledRpc {
         HandledRpc {
             caller_envelopes: vec![
-                S2cEnvelope::error_response(&req.callback_name, code).with_time(now_i64),
+                S2cEnvelope::error_response(&req.callback_name, code).with_time(now_i64)
             ],
             peer_envelopes: Vec::new(),
         }

@@ -9,23 +9,24 @@ mod pvp_cross_modes;
 mod quality_tier;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_wave;
 
 use gserver_data::GameDataStore;
 use gserver_gameplay::engine::GameplayEngine;
 use gserver_player::PlayerStore;
 use gserver_protocol::RpcRequest;
 
-pub use ctx::{
-    PlayerRpcSuccess, normalize_player_method, vip_gift_gold_cost, vip_gift_reward_triplets,
-};
-pub(crate) use ctx::{
-    IntoAmfVal, RpcCtx, RpcResult, arg_val, build_bag_delta_env, build_new_heroes_env,
-    build_user_update_env, map_player_err, parse_optional_nonneg_u32,
-    parse_optional_positive_u32, parse_optional_positive_u64,
-    resync_gameplay_with_store, rpc_err, rpc_ok, rpc_ok_str, val_as_i64_loose,
-    vmap,
-};
 use combat_modes::try_handle_pve_combat_modes_rpc;
+pub(crate) use ctx::{
+    arg_val, build_bag_delta_env, build_new_heroes_env, build_user_update_env, map_player_err,
+    parse_optional_nonneg_u32, parse_optional_positive_u32, parse_optional_positive_u64,
+    resync_gameplay_with_store, rpc_err, rpc_ok, rpc_ok_str, val_as_i64_loose, vmap, IntoAmfVal,
+    RpcCtx, RpcResult,
+};
+pub use ctx::{
+    normalize_player_method, vip_gift_gold_cost, vip_gift_reward_triplets, PlayerRpcSuccess,
+};
 use economy_bag::{handle_refinery_decompose_or_reborn, try_handle_economy_bag_rpc};
 use forge_mine_progression::try_handle_forge_mine_progression_rpc;
 use hero_formation::try_handle_hero_formation_rpc;
@@ -64,8 +65,8 @@ pub fn try_handle_player_rpc(
                 try_handle_pve_combat_modes_rpc(&mut ctx, req, m)
             }
 
-            "trialRoad" | "fragseize" | "robtreasure" | "rob" | "clanBattleBoss"
-            | "CGCBBoss" | "cGCBBoss" => try_handle_pvp_cross_modes_rpc(&mut ctx, req, m),
+            "trialRoad" | "fragseize" | "robtreasure" | "rob" | "clanBattleBoss" | "CGCBBoss"
+            | "cGCBBoss" => try_handle_pvp_cross_modes_rpc(&mut ctx, req, m),
 
             "refinery" | "soulSkill" | "user" | "avatar" | "transferSex" | "bag" | "shop"
             | "exchange" | "collection" | "ploy" | "greatSeal" | "arena" => {
@@ -90,11 +91,20 @@ pub fn try_handle_player_rpc(
             "mine" | "worldMine" => try_handle_economy_bag_rpc(&mut ctx, req, m)
                 .or_else(|| try_handle_forge_mine_progression_rpc(&mut ctx, req, m)),
 
-            "awake" | "godarm" | "exploreSoul" | "castle" | "copy" | "activityStarPlayOpen"
-            | "activityStarPlaySignOpen" | "soulGeneral" | "generalBook" | "job" | "halidom"
-            | "statue" | "beauty" | "newswap" => {
-                try_handle_forge_mine_progression_rpc(&mut ctx, req, m)
-            }
+            "awake"
+            | "godarm"
+            | "exploreSoul"
+            | "castle"
+            | "copy"
+            | "activityStarPlayOpen"
+            | "activityStarPlaySignOpen"
+            | "soulGeneral"
+            | "generalBook"
+            | "job"
+            | "halidom"
+            | "statue"
+            | "beauty"
+            | "newswap" => try_handle_forge_mine_progression_rpc(&mut ctx, req, m),
 
             _ => None,
         }

@@ -25,13 +25,38 @@ impl TownMapConfig {
             2 => (2, "Lac Duong", 5, 20, 40, 40, 0, 2500, 400),
             3 => (3, "Truong An", 0, 40, 120, 120, 0, 2772, 768),
             101 => (101, "Boss TG Truong Giac", 0, 20, 40, 40, 0, 1250, 300),
-            _ => (999, "Hoang Thanh (RoyalCity)", 1, 30, 260, 160, 50, 2770, 342),
+            _ => (
+                999,
+                "Hoang Thanh (RoyalCity)",
+                1,
+                30,
+                260,
+                160,
+                50,
+                2770,
+                342,
+            ),
         };
-        Self { town_id: tid, name, min_level, max_visible_players: max_vis, spawn_x: sx, spawn_y: sy, min_x, max_x, min_y: 0, max_y, walk_speed: 200 }
+        Self {
+            town_id: tid,
+            name,
+            min_level,
+            max_visible_players: max_vis,
+            spawn_x: sx,
+            spawn_y: sy,
+            min_x,
+            max_x,
+            min_y: 0,
+            max_y,
+            walk_speed: 200,
+        }
     }
 
     pub fn clamp_point(&self, x: i32, y: i32) -> (i32, i32) {
-        (x.clamp(self.min_x, self.max_x), y.clamp(self.min_y, self.max_y))
+        (
+            x.clamp(self.min_x, self.max_x),
+            y.clamp(self.min_y, self.max_y),
+        )
     }
 }
 
@@ -43,8 +68,16 @@ pub enum MainTownCrashRisk {
 }
 
 pub fn validate_maintown_bootstrap(player: &PlayerState) -> Result<(), MainTownCrashRisk> {
-    if player.server_open_time.len() < 14 || !player.server_open_time.bytes().take(14).all(|b| b.is_ascii_digit()) {
-        return Err(MainTownCrashRisk::InvalidServerOpenTime(player.server_open_time.clone()));
+    if player.server_open_time.len() < 14
+        || !player
+            .server_open_time
+            .bytes()
+            .take(14)
+            .all(|b| b.is_ascii_digit())
+    {
+        return Err(MainTownCrashRisk::InvalidServerOpenTime(
+            player.server_open_time.clone(),
+        ));
     }
     let main_hid = player.roster.formation[0];
     if main_hid == 0 || !player.roster.heroes.contains_key(&main_hid) {
@@ -78,7 +111,13 @@ pub struct TownPlayerPresence {
 }
 
 impl TownPlayerPresence {
-    pub fn from_player(player: &PlayerState, town_id: u32, instance_id: u32, x: i32, y: i32) -> Self {
+    pub fn from_player(
+        player: &PlayerState,
+        town_id: u32,
+        instance_id: u32,
+        x: i32,
+        y: i32,
+    ) -> Self {
         Self {
             uid: player.uid,
             icuid: format!("{}_{}", player.server_id, player.uid),
@@ -124,7 +163,10 @@ impl TownPlayerPresence {
             ("x", DtoValue::from(self.x)),
             ("y", DtoValue::from(self.y)),
             ("dir", DtoValue::from(self.dir)),
-            ("pos", DtoValue::map([("x", DtoValue::from(self.x)), ("y", DtoValue::from(self.y))])),
+            (
+                "pos",
+                DtoValue::map([("x", DtoValue::from(self.x)), ("y", DtoValue::from(self.y))]),
+            ),
             ("extra", extra),
         ])
     }
@@ -145,7 +187,9 @@ pub struct TownRoomManager {
 }
 
 impl TownRoomManager {
-    pub fn new() -> Self { Self::default() }
+    pub fn new() -> Self {
+        Self::default()
+    }
 
     pub fn enter_town(
         &mut self,
@@ -167,7 +211,10 @@ impl TownRoomManager {
         };
 
         let mut target_inst_id = 1u32;
-        for (&(_, inst_id), inst) in self.instances.range((cfg.town_id, 1)..=(cfg.town_id, u32::MAX)) {
+        for (&(_, inst_id), inst) in self
+            .instances
+            .range((cfg.town_id, 1)..=(cfg.town_id, u32::MAX))
+        {
             if inst_id > target_inst_id || inst.occupants.len() < cfg.max_visible_players {
                 break;
             }
@@ -177,22 +224,38 @@ impl TownRoomManager {
         let presence = TownPlayerPresence::from_player(player, cfg.town_id, target_inst_id, x, y);
         let self_icuid = presence.icuid.clone();
         let presence_dto = presence.to_dto();
-        let inst = self.instances.entry((cfg.town_id, target_inst_id)).or_insert_with(|| TownInstance {
-            config: cfg.clone(),
-            occupants: BTreeMap::new(),
-        });
+        let inst = self
+            .instances
+            .entry((cfg.town_id, target_inst_id))
+            .or_insert_with(|| TownInstance {
+                config: cfg.clone(),
+                occupants: BTreeMap::new(),
+            });
 
         if !inst.occupants.is_empty() {
             let add_pkt = PushPacket::new(push::TOWN_ADD_PLAYER, presence_dto.clone(), now_ts);
-            broadcasts.extend(inst.occupants.keys().copied().filter(|&p| p != player.uid).map(|p| (p, add_pkt.clone())));
+            broadcasts.extend(
+                inst.occupants
+                    .keys()
+                    .copied()
+                    .filter(|&p| p != player.uid)
+                    .map(|p| (p, add_pkt.clone())),
+            );
         }
         inst.occupants.insert(player.uid, presence);
-        self.player_loc.insert(player.uid, (cfg.town_id, target_inst_id));
+        self.player_loc
+            .insert(player.uid, (cfg.town_id, target_inst_id));
 
         let peers: Vec<DtoValue> = inst
             .occupants
             .iter()
-            .map(|(&occ_uid, occ)| if occ_uid == player.uid { presence_dto.clone() } else { occ.to_dto() })
+            .map(|(&occ_uid, occ)| {
+                if occ_uid == player.uid {
+                    presence_dto.clone()
+                } else {
+                    occ.to_dto()
+                }
+            })
             .collect();
         Ok((
             DtoValue::map([
@@ -211,12 +274,18 @@ impl TownRoomManager {
     }
 
     pub fn is_in_royal_city(&self, uid: u64) -> bool {
-        self.player_loc.get(&uid).is_some_and(|&(tid, _)| tid == 999)
+        self.player_loc
+            .get(&uid)
+            .is_some_and(|&(tid, _)| tid == 999)
     }
 
     pub fn enter_shadow_info(&self, player: &PlayerState, town_id: u32) -> DtoValue {
         let cfg = TownMapConfig::preset(town_id);
-        let mut shadows = vec![TownPlayerPresence::from_player(player, cfg.town_id, 1, cfg.spawn_x, cfg.spawn_y).to_dto()];
+        let mut shadows =
+            vec![
+                TownPlayerPresence::from_player(player, cfg.town_id, 1, cfg.spawn_x, cfg.spawn_y)
+                    .to_dto(),
+            ];
         if let Some(inst) = self.instances.get(&(cfg.town_id, 1)) {
             for (&peer_uid, occ) in &inst.occupants {
                 if peer_uid != player.uid && shadows.len() < cfg.max_visible_players {
@@ -239,7 +308,10 @@ impl TownRoomManager {
                 if let Some(removed) = inst.occupants.remove(&uid) {
                     let pkt = PushPacket::new(
                         push::TOWN_DEL_PLAYER,
-                        DtoValue::map([("uid", DtoValue::from(uid)), ("icuid", DtoValue::from(removed.icuid.as_str()))]),
+                        DtoValue::map([
+                            ("uid", DtoValue::from(uid)),
+                            ("icuid", DtoValue::from(removed.icuid.as_str())),
+                        ]),
                         now_ts,
                     );
                     broadcasts.extend(inst.occupants.keys().copied().map(|p| (p, pkt.clone())));
@@ -253,10 +325,26 @@ impl TownRoomManager {
         self.player_loc
             .get(&uid)
             .and_then(|loc| self.instances.get(loc))
-            .map_or_else(|| DtoValue::Array(Vec::new()), |inst| DtoValue::Array(inst.occupants.values().map(TownPlayerPresence::to_dto).collect()))
+            .map_or_else(
+                || DtoValue::Array(Vec::new()),
+                |inst| {
+                    DtoValue::Array(
+                        inst.occupants
+                            .values()
+                            .map(TownPlayerPresence::to_dto)
+                            .collect(),
+                    )
+                },
+            )
     }
 
-    pub fn move_player(&mut self, uid: u64, dest_x: i32, dest_y: i32, now_ts: u64) -> Result<(DtoValue, PeerPushList), &'static str> {
+    pub fn move_player(
+        &mut self,
+        uid: u64,
+        dest_x: i32,
+        dest_y: i32,
+        now_ts: u64,
+    ) -> Result<(DtoValue, PeerPushList), &'static str> {
         let &loc = self.player_loc.get(&uid).ok_or("not_in_town")?;
         let inst = self.instances.get_mut(&loc).ok_or("not_in_town")?;
         let (x, y) = inst.config.clamp_point(dest_x, dest_y);
@@ -279,17 +367,34 @@ impl TownRoomManager {
             ]),
             now_ts,
         );
-        let broadcasts = inst.occupants.keys().copied().filter(|&p| p != uid).map(|p| (p, pkt.clone())).collect();
+        let broadcasts = inst
+            .occupants
+            .keys()
+            .copied()
+            .filter(|&p| p != uid)
+            .map(|p| (p, pkt.clone()))
+            .collect();
         Ok((
-            DtoValue::map([("ret", DtoValue::from("ok")), ("x", DtoValue::from(x)), ("y", DtoValue::from(y)), ("dir", DtoValue::from(dir))]),
+            DtoValue::map([
+                ("ret", DtoValue::from("ok")),
+                ("x", DtoValue::from(x)),
+                ("y", DtoValue::from(y)),
+                ("dir", DtoValue::from(dir)),
+            ]),
             broadcasts,
         ))
     }
 
     pub fn sync_player_appearance(&mut self, player: &PlayerState, now_ts: u64) -> PeerPushList {
-        let Some(&loc) = self.player_loc.get(&player.uid) else { return Vec::new(); };
-        let Some(inst) = self.instances.get_mut(&loc) else { return Vec::new(); };
-        let Some(occ) = inst.occupants.get_mut(&player.uid) else { return Vec::new(); };
+        let Some(&loc) = self.player_loc.get(&player.uid) else {
+            return Vec::new();
+        };
+        let Some(inst) = self.instances.get_mut(&loc) else {
+            return Vec::new();
+        };
+        let Some(occ) = inst.occupants.get_mut(&player.uid) else {
+            return Vec::new();
+        };
         occ.uname = player.uname.clone();
         occ.dress_id = player.dress_id;
         occ.title_id = player.title_id;
@@ -297,7 +402,12 @@ impl TownRoomManager {
         occ.level = player.level;
         occ.fight_force = player.fight_force();
         let pkt = PushPacket::new(push::TOWN_UPDATE, occ.to_dto(), now_ts);
-        inst.occupants.keys().copied().filter(|&p| p != player.uid).map(|p| (p, pkt.clone())).collect()
+        inst.occupants
+            .keys()
+            .copied()
+            .filter(|&p| p != player.uid)
+            .map(|p| (p, pkt.clone()))
+            .collect()
     }
 
     pub fn castle_building_info_dto(building_kind: &str) -> DtoValue {
@@ -313,14 +423,26 @@ impl TownRoomManager {
             ("level", DtoValue::from(1u32)),
             ("lvup_cd", DtoValue::from(0u64)),
             ("build_time", DtoValue::from(0u64)),
-            ("va_castle", DtoValue::map([("pos", DtoValue::array([DtoValue::from(1u32), DtoValue::from(1u32)]))])),
+            (
+                "va_castle",
+                DtoValue::map([(
+                    "pos",
+                    DtoValue::array([DtoValue::from(1u32), DtoValue::from(1u32)]),
+                )]),
+            ),
         ]);
         DtoValue::map([
             ("ret", DtoValue::from("ok")),
             ("kind", DtoValue::from(building_kind)),
             ("level", DtoValue::from(1u32)),
             ("cd_time", DtoValue::from(0u32)),
-            ("queue", DtoValue::map([("num", DtoValue::from(1u32)), ("max_num", DtoValue::from(1u32))])),
+            (
+                "queue",
+                DtoValue::map([
+                    ("num", DtoValue::from(1u32)),
+                    ("max_num", DtoValue::from(1u32)),
+                ]),
+            ),
             ("building", DtoValue::map([("1", b1)])),
             ("va_extra", DtoValue::Map(BTreeMap::new())),
         ])
@@ -352,22 +474,62 @@ mod tests {
     fn castle_building_info_matches_town_data_lua_queue_and_pos_schema() {
         let dto = TownRoomManager::castle_building_info_dto("castle.getInfo");
         let q = dto.get("queue").unwrap();
-        assert_eq!((q.get("num").and_then(DtoValue::as_u32), q.get("max_num").and_then(DtoValue::as_u32)), (Some(1), Some(1)));
+        assert_eq!(
+            (
+                q.get("num").and_then(DtoValue::as_u32),
+                q.get("max_num").and_then(DtoValue::as_u32)
+            ),
+            (Some(1), Some(1))
+        );
         let b1 = dto.get("building").and_then(|b| b.get("1")).unwrap();
-        assert_eq!((b1.get("building_id").and_then(DtoValue::as_u32), b1.get("level").and_then(DtoValue::as_u32)), (Some(1), Some(1)));
-        let pos = b1.get("va_castle").and_then(|vc| vc.get("pos")).and_then(DtoValue::as_array).unwrap();
-        assert_eq!((pos.len(), pos[0].as_u32(), pos[1].as_u32()), (2, Some(1), Some(1)));
+        assert_eq!(
+            (
+                b1.get("building_id").and_then(DtoValue::as_u32),
+                b1.get("level").and_then(DtoValue::as_u32)
+            ),
+            (Some(1), Some(1))
+        );
+        let pos = b1
+            .get("va_castle")
+            .and_then(|vc| vc.get("pos"))
+            .and_then(DtoValue::as_array)
+            .unwrap();
+        assert_eq!(
+            (pos.len(), pos[0].as_u32(), pos[1].as_u32()),
+            (2, Some(1), Some(1))
+        );
     }
 
     #[test]
     fn shadow_info_and_imperial_city_gateway_helpers_work() {
         let mut mgr = TownRoomManager::new();
-        let (p1, p2) = (PlayerState::new(1001, "ChuaCong", 1), PlayerState::new(1002, "Peer", 2));
-        mgr.enter_town(&p2, 1, Some(100), Some(120), 1_700_000_000).unwrap();
+        let (p1, p2) = (
+            PlayerState::new(1001, "ChuaCong", 1),
+            PlayerState::new(1002, "Peer", 2),
+        );
+        mgr.enter_town(&p2, 1, Some(100), Some(120), 1_700_000_000)
+            .unwrap();
         let shadow = mgr.enter_shadow_info(&p1, 1);
         assert_eq!(shadow.get("ret").and_then(DtoValue::as_str), Some("ok"));
-        assert_eq!(shadow.get("shadow_list").and_then(DtoValue::as_array).unwrap().len(), 2);
-        assert_eq!(TownRoomManager::imperial_city_host_dto("127.0.0.1", 8002, "tok_ic").get("port").and_then(DtoValue::as_u32), Some(8002));
-        assert_eq!(TownRoomManager::imperial_city_login_dto(1001, "s1").get("icuid").and_then(DtoValue::as_str), Some("s1_1001"));
+        assert_eq!(
+            shadow
+                .get("shadow_list")
+                .and_then(DtoValue::as_array)
+                .unwrap()
+                .len(),
+            2
+        );
+        assert_eq!(
+            TownRoomManager::imperial_city_host_dto("127.0.0.1", 8002, "tok_ic")
+                .get("port")
+                .and_then(DtoValue::as_u32),
+            Some(8002)
+        );
+        assert_eq!(
+            TownRoomManager::imperial_city_login_dto(1001, "s1")
+                .get("icuid")
+                .and_then(DtoValue::as_str),
+            Some("s1_1001")
+        );
     }
 }

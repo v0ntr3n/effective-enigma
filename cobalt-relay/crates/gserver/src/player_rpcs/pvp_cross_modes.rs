@@ -1,15 +1,15 @@
-use std::collections::BTreeMap;
+use super::combat_modes::{
+    p13_extract_combat_team_and_dto, p13_load_state, p13_prepare_attacker, p13_state_ref,
+    PreparedAttacker,
+};
+use super::ctx::*;
+use crate::bridge::{dto_to_amf3, player_json_to_amf3};
 use gserver_player::{
     BagDelta, BagType, CurrencyType, JsonValue as PlayerJson, PlayerError, PlayerProfile,
     PlayerStore,
 };
 use gserver_protocol::{RpcRequest, Value};
-use crate::bridge::{dto_to_amf3, player_json_to_amf3};
-use super::combat_modes::{
-    PreparedAttacker, p13_extract_combat_team_and_dto, p13_load_state, p13_prepare_attacker,
-    p13_state_ref,
-};
-use super::ctx::*;
+use std::collections::BTreeMap;
 
 const CLAN_BOSS_IDS: [u32; 5] = [600_101, 600_102, 600_103, 600_104, 600_105];
 const CLAN_BOSS_MAX_HPS: [i64; 5] = [30_000, 60_000, 100_000, 160_000, 250_000];
@@ -52,7 +52,11 @@ pub(super) fn build_pvp_combat_opponent(
     guard: PvpGuardFallback<'_>,
 ) -> PvpCombatOpponent {
     if let Some(def_prof) = resolve_player_by_uid_or_pid(ctx.store, pid_or_uid) {
-        let dto_uid = if pid_or_uid > 0 { pid_or_uid } else { def_prof.uid };
+        let dto_uid = if pid_or_uid > 0 {
+            pid_or_uid
+        } else {
+            def_prof.uid
+        };
         let (_, _, mut team, user_dto) = p13_extract_combat_team_and_dto(ctx, dto_uid, def_prof);
         for (idx, unit) in team.iter_mut().enumerate() {
             unit.hid = player_hid_base + (idx as u64);
@@ -72,11 +76,8 @@ pub(super) fn build_pvp_combat_opponent(
     }
 
     let lv = guard.level.max(1);
-    let team = gserver_gameplay::battle_copy::build_stage_team2(
-        guard.stronghold_id,
-        guard.hid_base,
-        lv,
-    );
+    let team =
+        gserver_gameplay::battle_copy::build_stage_team2(guard.stronghold_id, guard.hid_base, lv);
     let user_dto = match guard.utid {
         Some(utid) => gserver_gameplay::battle_copy::build_user_battle_dto_with_utid(
             guard.dto_uid,
@@ -133,7 +134,10 @@ fn build_trial_road_map_json(base_fc: u64, base_lv: u32) -> PlayerJson {
                     ("serverId".into(), PlayerJson::from(1u32)),
                     ("pid".into(), PlayerJson::from(900_000 + road_id * 10 + pos)),
                     ("uid".into(), PlayerJson::from(900_000 + road_id * 10 + pos)),
-                    ("uname".into(), PlayerJson::from(format!("ThíLuyện_{road_id}_{pos}"))),
+                    (
+                        "uname".into(),
+                        PlayerJson::from(format!("ThíLuyện_{road_id}_{pos}")),
+                    ),
                     ("utid".into(), PlayerJson::from(1u32)),
                     ("htid".into(), PlayerJson::from(htid)),
                     ("dress_id".into(), PlayerJson::from(1u32)),
@@ -154,18 +158,38 @@ fn trial_road_reward_data_amf3(va_task: Option<&PlayerJson>) -> Value {
         return Value::empty_array();
     };
     if let Some(arr) = rd.as_array() {
-        let ids: Vec<Value> = arr.iter().filter_map(PlayerJson::as_u64).map(|v| Value::Int(v as i32)).collect();
-        return if ids.is_empty() { Value::empty_array() } else { Value::dense_array(ids) };
+        let ids: Vec<Value> = arr
+            .iter()
+            .filter_map(PlayerJson::as_u64)
+            .map(|v| Value::Int(v as i32))
+            .collect();
+        return if ids.is_empty() {
+            Value::empty_array()
+        } else {
+            Value::dense_array(ids)
+        };
     }
     if let Some(map) = rd.as_object() {
-        let ids: Vec<Value> = map.keys().filter_map(|k| k.parse::<i32>().ok()).map(Value::Int).collect();
-        return if ids.is_empty() { Value::empty_array() } else { Value::dense_array(ids) };
+        let ids: Vec<Value> = map
+            .keys()
+            .filter_map(|k| k.parse::<i32>().ok())
+            .map(Value::Int)
+            .collect();
+        return if ids.is_empty() {
+            Value::empty_array()
+        } else {
+            Value::dense_array(ids)
+        };
     }
     Value::empty_array()
 }
 
 fn build_trial_road_info_value(st: &BTreeMap<String, PlayerJson>, now_ts: u64) -> Value {
-    let get_i = |k: &str, d: i32| st.get(k).and_then(PlayerJson::as_i64).map_or(d, |v| v as i32);
+    let get_i = |k: &str, d: i32| {
+        st.get(k)
+            .and_then(PlayerJson::as_i64)
+            .map_or(d, |v| v as i32)
+    };
     let va_map = st
         .get("va_map")
         .map(player_json_to_amf3)
@@ -218,7 +242,11 @@ fn save_clan_boss_kv(
     } else {
         "shared_clan_battle_boss_v1_main"
     };
-    let _ = store.set_kv_json(key, &PlayerJson::Object(root.clone()).to_json_string(), now_ts);
+    let _ = store.set_kv_json(
+        key,
+        &PlayerJson::Object(root.clone()).to_json_string(),
+        now_ts,
+    );
 }
 
 fn ensure_guild_boss_entry(
@@ -263,13 +291,18 @@ pub(super) fn try_handle_pvp_cross_modes_rpc(
     let now_ts = ctx.now_ts;
 
     if let Some(sub) = m.strip_prefix("trialRoad.") {
-        let state_key = if is_tm { "trial_road_state_tm" } else { "trial_road_state_main" };
+        let state_key = if is_tm {
+            "trial_road_state_tm"
+        } else {
+            "trial_road_state_main"
+        };
         return match sub {
             "getInfo" => {
                 let Some(p) = ctx.store.get_player(uid) else {
                     return rpc_err("player_missing");
                 };
-                if let Some(st) = p13_state_ref(p, state_key).filter(|st| st.contains_key("va_map")) {
+                if let Some(st) = p13_state_ref(p, state_key).filter(|st| st.contains_key("va_map"))
+                {
                     return rpc_ok(build_trial_road_info_value(st, now_ts));
                 }
                 ctx.mutate_quiet(|p| {
@@ -299,9 +332,18 @@ pub(super) fn try_handle_pvp_cross_modes_rpc(
                         .get("va_map")
                         .and_then(|m| m.get(&road_id.to_string()))
                         .and_then(|r| r.get(&pos.to_string()));
-                    let htid = node.and_then(|n| n.get("htid")).and_then(PlayerJson::as_i64).unwrap_or(10_001) as i32;
-                    let ev = node.and_then(|n| n.get("evolve_level")).and_then(PlayerJson::as_i64).unwrap_or(1) as i32;
-                    let sc = node.and_then(|n| n.get("score")).and_then(PlayerJson::as_i64).unwrap_or(100) as i32;
+                    let htid = node
+                        .and_then(|n| n.get("htid"))
+                        .and_then(PlayerJson::as_i64)
+                        .unwrap_or(10_001) as i32;
+                    let ev = node
+                        .and_then(|n| n.get("evolve_level"))
+                        .and_then(PlayerJson::as_i64)
+                        .unwrap_or(1) as i32;
+                    let sc = node
+                        .and_then(|n| n.get("score"))
+                        .and_then(PlayerJson::as_i64)
+                        .unwrap_or(100) as i32;
                     vmap!(
                         "errCode" => "ok",
                         "data" => vmap!(
@@ -323,11 +365,21 @@ pub(super) fn try_handle_pvp_cross_modes_rpc(
                 let Some((atk, mut st)) = p13_prepare_attacker(ctx, state_key) else {
                     return rpc_err("player_missing");
                 };
-                let PreparedAttacker { level: atk_lv, fc: atk_fc, team1, u1, .. } = atk;
+                let PreparedAttacker {
+                    level: atk_lv,
+                    fc: atk_fc,
+                    team1,
+                    u1,
+                    ..
+                } = atk;
                 if !st.contains_key("va_map") {
                     st.insert("va_map".into(), build_trial_road_map_json(atk_fc, atk_lv));
                 }
-                let hp = st.get("hp").and_then(PlayerJson::as_i64).unwrap_or(3).max(0) as u32;
+                let hp = st
+                    .get("hp")
+                    .and_then(PlayerJson::as_i64)
+                    .unwrap_or(3)
+                    .max(0) as u32;
                 if hp == 0 {
                     return rpc_err("trial_no_hp");
                 }
@@ -419,17 +471,31 @@ pub(super) fn try_handle_pvp_cross_modes_rpc(
                     .unwrap_or_default();
                 let read_cnt = |m: &BTreeMap<String, PlayerJson>, k: &str| {
                     m.get(k)
-                        .and_then(|v| v.as_u64().or_else(|| v.get("num").and_then(PlayerJson::as_u64)))
+                        .and_then(|v| {
+                            v.as_u64()
+                                .or_else(|| v.get("num").and_then(PlayerJson::as_u64))
+                        })
                         .unwrap_or(0)
                 };
                 let atk_cnt = read_cnt(&type_data, "1") + 1;
-                type_data.insert("1".into(), PlayerJson::Object(BTreeMap::from([("num".into(), PlayerJson::from(atk_cnt))])));
+                type_data.insert(
+                    "1".into(),
+                    PlayerJson::Object(BTreeMap::from([("num".into(), PlayerJson::from(atk_cnt))])),
+                );
                 if is_win {
                     let win_cnt = read_cnt(&type_data, "2") + 1;
-                    type_data.insert("2".into(), PlayerJson::Object(BTreeMap::from([("num".into(), PlayerJson::from(win_cnt))])));
+                    type_data.insert(
+                        "2".into(),
+                        PlayerJson::Object(BTreeMap::from([(
+                            "num".into(),
+                            PlayerJson::from(win_cnt),
+                        )])),
+                    );
                 }
                 task_obj.insert("typeData".into(), PlayerJson::Object(type_data.clone()));
-                task_obj.entry("rewardData".into()).or_insert_with(|| PlayerJson::Array(Vec::new()));
+                task_obj
+                    .entry("rewardData".into())
+                    .or_insert_with(|| PlayerJson::Array(Vec::new()));
 
                 let mut records = st
                     .get("records")
@@ -469,26 +535,34 @@ pub(super) fn try_handle_pvp_cross_modes_rpc(
                     "typeData" => player_json_to_amf3(&PlayerJson::Object(type_data)),
                     "rewardData" => trial_road_reward_data_amf3(Some(&PlayerJson::Object(task_obj))),
                 );
-                ctx.finish_sync(None, &[], copper_gain > 0, Vec::new(), Vec::new(), false, |_| {
-                    vmap!(
-                        "errCode" => "ok",
-                        "result" => i32::from(is_win),
-                        "is_win" => is_win,
-                        "hp" => new_hp as i32,
-                        "score" => new_score,
-                        "scoreChange" => score_change,
-                        "brid" => brid,
-                        "battle" => Value::ByteArray(battle_zlib.clone()),
-                        "battleRecord" => Value::ByteArray(battle_zlib),
-                        "fightRet" => Value::ByteArray(fight_ret),
-                        "addFirst" => 0,
-                        "va_map_arr" => Value::dense_array(vec![
-                            player_json_to_amf3(&old_map_json),
-                            player_json_to_amf3(&new_map_json),
-                        ]),
-                        "va_task" => va_task_val,
-                    )
-                })
+                ctx.finish_sync(
+                    None,
+                    &[],
+                    copper_gain > 0,
+                    Vec::new(),
+                    Vec::new(),
+                    false,
+                    |_| {
+                        vmap!(
+                            "errCode" => "ok",
+                            "result" => i32::from(is_win),
+                            "is_win" => is_win,
+                            "hp" => new_hp as i32,
+                            "score" => new_score,
+                            "scoreChange" => score_change,
+                            "brid" => brid,
+                            "battle" => Value::ByteArray(battle_zlib.clone()),
+                            "battleRecord" => Value::ByteArray(battle_zlib),
+                            "fightRet" => Value::ByteArray(fight_ret),
+                            "addFirst" => 0,
+                            "va_map_arr" => Value::dense_array(vec![
+                                player_json_to_amf3(&old_map_json),
+                                player_json_to_amf3(&new_map_json),
+                            ]),
+                            "va_task" => va_task_val,
+                        )
+                    },
+                )
             }
             "refresh" | "repel" => {
                 let is_repel = sub == "repel";
@@ -498,10 +572,16 @@ pub(super) fn try_handle_pvp_cross_modes_rpc(
                     st.insert("va_map".into(), map_json.clone());
                     if is_repel {
                         st.insert("hp".into(), PlayerJson::from(3u32));
-                        let rf = st.get("repel_free_num").and_then(PlayerJson::as_u64).unwrap_or(0);
+                        let rf = st
+                            .get("repel_free_num")
+                            .and_then(PlayerJson::as_u64)
+                            .unwrap_or(0);
                         st.insert("repel_free_num".into(), PlayerJson::from(rf + 1));
                     } else {
-                        let rf = st.get("refresh_free_num").and_then(PlayerJson::as_u64).unwrap_or(0);
+                        let rf = st
+                            .get("refresh_free_num")
+                            .and_then(PlayerJson::as_u64)
+                            .unwrap_or(0);
                         st.insert("refresh_free_num".into(), PlayerJson::from(rf + 1));
                         st.insert("refresh_enemy_time".into(), PlayerJson::from(now_ts));
                     }
@@ -531,15 +611,24 @@ pub(super) fn try_handle_pvp_cross_modes_rpc(
                             .as_object_mut()
                             .expect("obj");
                         let mut claimed: Vec<u32> = match task_obj.get("rewardData") {
-                            Some(PlayerJson::Array(arr)) => arr.iter().filter_map(PlayerJson::as_u64).map(|v| v as u32).collect(),
-                            Some(PlayerJson::Object(map)) => map.keys().filter_map(|k| k.parse::<u32>().ok()).collect(),
+                            Some(PlayerJson::Array(arr)) => arr
+                                .iter()
+                                .filter_map(PlayerJson::as_u64)
+                                .map(|v| v as u32)
+                                .collect(),
+                            Some(PlayerJson::Object(map)) => {
+                                map.keys().filter_map(|k| k.parse::<u32>().ok()).collect()
+                            }
                             _ => Vec::new(),
                         };
                         if claimed.contains(&task_id) {
                             return Err(PlayerError::InvalidParameter("already_claimed".into()));
                         }
                         claimed.push(task_id);
-                        task_obj.insert("rewardData".into(), PlayerJson::Array(claimed.into_iter().map(PlayerJson::from).collect()));
+                        task_obj.insert(
+                            "rewardData".into(),
+                            PlayerJson::Array(claimed.into_iter().map(PlayerJson::from).collect()),
+                        );
                         p.va_config.insert(state_key.into(), PlayerJson::Object(st));
                         p.grant_currency(CurrencyType::Copper, 10_000, now_ts);
                         Ok(())
@@ -580,7 +669,9 @@ pub(super) fn try_handle_pvp_cross_modes_rpc(
                 rows.sort_by_key(|a| std::cmp::Reverse(a.0));
                 let my_rank = rows
                     .iter()
-                    .position(|(_, v)| v.get_field("uid").and_then(Value::as_i64) == Some(uid as i64))
+                    .position(|(_, v)| {
+                        v.get_field("uid").and_then(Value::as_i64) == Some(uid as i64)
+                    })
                     .map_or(1, |i| i + 1) as i32;
                 let list: Vec<Value> = rows
                     .into_iter()
@@ -618,7 +709,11 @@ pub(super) fn try_handle_pvp_cross_modes_rpc(
         .or_else(|| m.strip_prefix("rob.").map(|s| ("plunder", s)));
 
     if let Some((ns, sub)) = frag_sub {
-        let state_key = if is_tm { "fragseize_state_tm" } else { "fragseize_state_main" };
+        let state_key = if is_tm {
+            "fragseize_state_tm"
+        } else {
+            "fragseize_state_main"
+        };
         return match (ns, sub) {
             ("plunder", "getBaseData") => ctx.read_profile(|p| {
                 let st = p13_load_state(p, state_key);
@@ -1003,7 +1098,8 @@ pub(super) fn try_handle_pvp_cross_modes_rpc(
                 let active_boss_id = g_entry
                     .get("active_boss_id")
                     .and_then(PlayerJson::as_u64)
-                    .unwrap_or(u64::from(CLAN_BOSS_IDS[0])) as u32;
+                    .unwrap_or(u64::from(CLAN_BOSS_IDS[0]))
+                    as u32;
                 let boss_idx = CLAN_BOSS_IDS
                     .iter()
                     .position(|&b| b == active_boss_id)
@@ -1030,8 +1126,14 @@ pub(super) fn try_handle_pvp_cross_modes_rpc(
 
                 let caller_snap = ctx.store.get_player(uid).expect("checked");
                 let pst = p13_state_ref(caller_snap, p_state_key);
-                let used = pst.and_then(|m| m.get("used")).and_then(PlayerJson::as_i64).unwrap_or(0) as i32;
-                let vip_buy = pst.and_then(|m| m.get("vip_buy")).and_then(PlayerJson::as_i64).unwrap_or(0) as i32;
+                let used = pst
+                    .and_then(|m| m.get("used"))
+                    .and_then(PlayerJson::as_i64)
+                    .unwrap_or(0) as i32;
+                let vip_buy = pst
+                    .and_then(|m| m.get("vip_buy"))
+                    .and_then(PlayerJson::as_i64)
+                    .unwrap_or(0) as i32;
                 let free = 5i32;
                 let all = (free + vip_buy - used).max(0);
                 let my_integral = pst
@@ -1187,10 +1289,16 @@ pub(super) fn try_handle_pvp_cross_modes_rpc(
                 };
 
                 hp_map.insert(active_boss_id.to_string(), PlayerJson::from(cur_hp_after));
-                let prev_total = g_entry.get("total_damage").and_then(PlayerJson::as_u64).unwrap_or(0);
+                let prev_total = g_entry
+                    .get("total_damage")
+                    .and_then(PlayerJson::as_u64)
+                    .unwrap_or(0);
                 let new_total = prev_total.saturating_add(damage_dealt);
                 let add_integral = (damage_dealt / 10).max(10) + if is_kill { 500 } else { 0 };
-                let prev_g_int = g_entry.get("integral").and_then(PlayerJson::as_u64).unwrap_or(0);
+                let prev_g_int = g_entry
+                    .get("integral")
+                    .and_then(PlayerJson::as_u64)
+                    .unwrap_or(0);
 
                 let mut member_dmg = g_entry
                     .get("member_damage")
@@ -1207,7 +1315,10 @@ pub(super) fn try_handle_pvp_cross_modes_rpc(
                 g_entry.insert("active_boss_id".into(), PlayerJson::from(next_active_boss));
                 g_entry.insert("boss_hp".into(), PlayerJson::Object(hp_map));
                 g_entry.insert("total_damage".into(), PlayerJson::from(new_total));
-                g_entry.insert("integral".into(), PlayerJson::from(prev_g_int + add_integral));
+                g_entry.insert(
+                    "integral".into(),
+                    PlayerJson::from(prev_g_int + add_integral),
+                );
                 g_entry.insert("member_damage".into(), PlayerJson::Object(member_dmg));
                 kv_root.insert(guild_key, PlayerJson::Object(g_entry));
                 save_clan_boss_kv(ctx.store, is_tm, &kv_root, now_ts);
@@ -1218,16 +1329,27 @@ pub(super) fn try_handle_pvp_cross_modes_rpc(
                     let prev_int = st.get("integral").and_then(PlayerJson::as_u64).unwrap_or(0);
                     st.insert("integral".into(), PlayerJson::from(prev_int + add_integral));
                     st.insert("last_damage".into(), PlayerJson::from(damage_dealt));
-                    p.va_config.insert(p_state_key.into(), PlayerJson::Object(st));
-                    p.grant_currency(CurrencyType::ClanContri, 100 + if is_kill { 300 } else { 0 }, now_ts);
+                    p.va_config
+                        .insert(p_state_key.into(), PlayerJson::Object(st));
+                    p.grant_currency(
+                        CurrencyType::ClanContri,
+                        100 + if is_kill { 300 } else { 0 },
+                        now_ts,
+                    );
                     p.grant_currency(CurrencyType::Copper, 10_000, now_ts);
                     Ok(())
                 });
 
                 let (fight_ret, battle_zlib) = sim.to_both_report_bytes();
                 let atk_amf = dto_to_amf3(&sim.server_attack_dto, false);
-                let user_info = atk_amf.get_field("userInfo").cloned().unwrap_or_else(Value::empty_array);
-                let battle_info = atk_amf.get_field("battleInfo").cloned().unwrap_or_else(Value::empty_array);
+                let user_info = atk_amf
+                    .get_field("userInfo")
+                    .cloned()
+                    .unwrap_or_else(Value::empty_array);
+                let battle_info = atk_amf
+                    .get_field("battleInfo")
+                    .cloned()
+                    .unwrap_or_else(Value::empty_array);
 
                 ctx.finish_sync(None, &[], true, Vec::new(), Vec::new(), false, |_| {
                     vmap!(
@@ -1254,7 +1376,10 @@ pub(super) fn try_handle_pvp_cross_modes_rpc(
             }
             "pass" => ctx.read_profile(|p| {
                 let st = p13_load_state(p, p_state_key);
-                let dmg = st.get("last_damage").and_then(PlayerJson::as_u64).unwrap_or(0);
+                let dmg = st
+                    .get("last_damage")
+                    .and_then(PlayerJson::as_u64)
+                    .unwrap_or(0);
                 let score = st.get("integral").and_then(PlayerJson::as_u64).unwrap_or(0);
                 vmap!("ret" => "ok", "damage" => dmg, "score" => score)
             }),
@@ -1269,7 +1394,8 @@ pub(super) fn try_handle_pvp_cross_modes_rpc(
                         let mut st = p13_load_state(p, p_state_key);
                         let vb = st.get("vip_buy").and_then(PlayerJson::as_u64).unwrap_or(0);
                         st.insert("vip_buy".into(), PlayerJson::from(vb + cnt));
-                        p.va_config.insert(p_state_key.into(), PlayerJson::Object(st));
+                        p.va_config
+                            .insert(p_state_key.into(), PlayerJson::Object(st));
                         Ok(())
                     },
                     |_, ()| Value::String("ok".into()),
@@ -1317,14 +1443,21 @@ pub(super) fn try_handle_pvp_cross_modes_rpc(
                     .collect();
                 rpc_ok(Value::dense_array(list))
             }
-            "getPvpList" => rpc_ok(vmap!("lastRefreshTime" => now_ts, "data" => Value::empty_array())),
+            "getPvpList" => {
+                rpc_ok(vmap!("lastRefreshTime" => now_ts, "data" => Value::empty_array()))
+            }
             "getPvpRecords" => rpc_ok(Value::empty_array()),
             "attackUser" => {
                 let target_pid_or_uid = arg_i64(req, 2).unwrap_or(960_001).max(1) as u64;
                 let Some((atk, _)) = p13_prepare_attacker(ctx, p_state_key) else {
                     return rpc_err("player_missing");
                 };
-                let PreparedAttacker { level: atk_lv, team1, u1, .. } = atk;
+                let PreparedAttacker {
+                    level: atk_lv,
+                    team1,
+                    u1,
+                    ..
+                } = atk;
                 let opp = build_pvp_combat_opponent(
                     ctx,
                     target_pid_or_uid,

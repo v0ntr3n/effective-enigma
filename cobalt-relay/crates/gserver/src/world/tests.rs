@@ -291,8 +291,14 @@ fn pillar_2_2_and_3_1_3_2_tm_isolation_lifecycle_guard_fallback_and_gm_level_fc_
             g_res.caller_envelopes[0].err, "ok",
             "ArenaGuard_{guard_uid} must return valid formation DTO"
         );
-        assert!(g_res.caller_envelopes[0].ret.get_field("allHeros").is_some());
-        assert!(g_res.caller_envelopes[0].ret.get_field("position").is_some());
+        assert!(g_res.caller_envelopes[0]
+            .ret
+            .get_field("allHeros")
+            .is_some());
+        assert!(g_res.caller_envelopes[0]
+            .ret
+            .get_field("position")
+            .is_some());
     }
 
     // 2. Pillar 3.2: Equip weapon on protagonist, run `/level 95`, verify fight_force updates,
@@ -305,12 +311,12 @@ fn pillar_2_2_and_3_1_3_2_tm_isolation_lifecycle_guard_fallback_and_gm_level_fc_
         "hero.equipBestArming",
         vec![Value::Int(1)],
     );
-    let fc_before = call(&world, &mut session, &tok, 31, "user.getUser", vec![])
-        .caller_envelopes[0]
-        .ret
-        .get_field("fight_force")
-        .and_then(Value::as_i64)
-        .unwrap_or(0);
+    let fc_before = call(&world, &mut session, &tok, 31, "user.getUser", vec![]).caller_envelopes
+        [0]
+    .ret
+    .get_field("fight_force")
+    .and_then(Value::as_i64)
+    .unwrap_or(0);
     let lv_res = call(
         &world,
         &mut session,
@@ -326,8 +332,7 @@ fn pillar_2_2_and_3_1_3_2_tm_isolation_lifecycle_guard_fallback_and_gm_level_fc_
         )),
         "/level must NOT emit re.hero.new that wipes client formationPos & armInfo"
     );
-    let u95 = call(&world, &mut session, &tok, 33, "user.getUser", vec![])
-        .caller_envelopes[0]
+    let u95 = call(&world, &mut session, &tok, 33, "user.getUser", vec![]).caller_envelopes[0]
         .ret
         .clone();
     assert_eq!(u95.get_field("level").and_then(Value::as_i64), Some(95));
@@ -448,12 +453,14 @@ fn pillar_2_2_and_3_1_3_2_tm_isolation_lifecycle_guard_fallback_and_gm_level_fc_
         assert!(session.is_tm, "{m} must NOT reset session.is_tm to false");
     }
 
-    let tm_u66 = call(&world, &mut session, &tok, 49, "tmUser.getUser", vec![])
-        .caller_envelopes[0]
+    let tm_u66 = call(&world, &mut session, &tok, 49, "tmUser.getUser", vec![]).caller_envelopes[0]
         .ret
         .clone();
     assert_eq!(tm_u66.get_field("level").and_then(Value::as_i64), Some(66));
-    let tm_gold = tm_u66.get_field("gold_num").and_then(Value::as_i64).unwrap();
+    let tm_gold = tm_u66
+        .get_field("gold_num")
+        .and_then(Value::as_i64)
+        .unwrap();
 
     // 6. Leave TM via `tmUser.leave`, verify `session.is_tm == false` and Mainline stayed Lv95 & exact gold!
     let lv_tm = call(&world, &mut session, &tok, 50, "tmUser.leave", vec![]);
@@ -462,10 +469,10 @@ fn pillar_2_2_and_3_1_3_2_tm_isolation_lifecycle_guard_fallback_and_gm_level_fc_
         !session.is_tm,
         "tmUser.leave must reset session.is_tm = false"
     );
-    let main_after = call(&world, &mut session, &tok, 51, "user.getUser", vec![])
-        .caller_envelopes[0]
-        .ret
-        .clone();
+    let main_after = call(&world, &mut session, &tok, 51, "user.getUser", vec![]).caller_envelopes
+        [0]
+    .ret
+    .clone();
     assert_eq!(
         main_after.get_field("level").and_then(Value::as_i64),
         Some(95)
@@ -503,8 +510,7 @@ fn pillar_2_2_and_3_1_3_2_tm_isolation_lifecycle_guard_fallback_and_gm_level_fc_
         vec![Value::Int(uid as i32)],
     );
     assert!(!s2.is_tm);
-    let main_re = call(&world2, &mut s2, &tok2, 62, "user.getUser", vec![])
-        .caller_envelopes[0]
+    let main_re = call(&world2, &mut s2, &tok2, 62, "user.getUser", vec![]).caller_envelopes[0]
         .ret
         .clone();
     assert_eq!(main_re.get_field("level").and_then(Value::as_i64), Some(95));
@@ -513,8 +519,7 @@ fn pillar_2_2_and_3_1_3_2_tm_isolation_lifecycle_guard_fallback_and_gm_level_fc_
         Some(main_gold_before)
     );
 
-    let tm_re = call(&world2, &mut s2, &tok2, 63, "tmUser.enter", vec![])
-        .caller_envelopes[0]
+    let tm_re = call(&world2, &mut s2, &tok2, 63, "tmUser.enter", vec![]).caller_envelopes[0]
         .ret
         .clone();
     assert!(s2.is_tm);
@@ -647,7 +652,14 @@ fn wave1_tm_stage_a_create_once_and_top_self_matches_top_get() {
     );
     assert_eq!(cr.caller_envelopes[0].ret.as_str(), Some("ok"));
     assert!(s_tm.is_tm);
-    let b4 = call(&world, &mut s_tm, &tok_tm, 3, "user.getUserBeforLogin", vec![]);
+    let b4 = call(
+        &world,
+        &mut s_tm,
+        &tok_tm,
+        3,
+        "user.getUserBeforLogin",
+        vec![],
+    );
     let uid = b4.caller_envelopes[0]
         .ret
         .get_field("uid")
@@ -815,7 +827,10 @@ fn wave2b_readonly_gameplay_skips_store_commit_while_mutations_persist_across_co
         let g = world.inner.lock();
         let p = g.store.get_main_player(uid).expect("main profile");
         assert!(p.revision > rev_before);
-        assert_eq!(p.currency(gserver_player::CurrencyType::Gold), expected_gold);
+        assert_eq!(
+            p.currency(gserver_player::CurrencyType::Gold),
+            expected_gold
+        );
         assert_eq!(p.level, 55);
     }
 
@@ -826,7 +841,10 @@ fn wave2b_readonly_gameplay_skips_store_commit_while_mutations_persist_across_co
     {
         let g = world2.inner.lock();
         let p = g.store.get_main_player(uid).expect("reloaded main profile");
-        assert_eq!(p.currency(gserver_player::CurrencyType::Gold), expected_gold);
+        assert_eq!(
+            p.currency(gserver_player::CurrencyType::Gold),
+            expected_gold
+        );
         assert_eq!(p.level, 55);
     }
     drop(world2);

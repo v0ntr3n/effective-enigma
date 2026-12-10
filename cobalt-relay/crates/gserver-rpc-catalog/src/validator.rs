@@ -157,10 +157,10 @@ pub fn validate_response_for_method(
         net_const::CS_USER_GET_RANDOM_NAME => match as_dense_array(ret) {
             Some(items) if !items.is_empty() => {
                 for (idx, item) in items.iter().enumerate() {
-                    if !item
+                    if item
                         .get_field("name")
                         .and_then(Value::as_str)
-                        .is_some_and(|s| !s.is_empty())
+                        .is_none_or(str::is_empty)
                     {
                         fail(
                             &mut errs,
@@ -178,16 +178,17 @@ pub fn validate_response_for_method(
                 "CreateUserScene expects non-empty 1-based AMF3 Array of `{ name }`",
             ),
         },
-        net_const::CS_USER_CREATEUSER | net_const::CS_USER_USERLOGIN => {
-            if ret.as_str() != Some("ok") {
-                fail(
-                    &mut errs,
-                    method,
-                    "ret",
-                    "requires literal string `ret == 'ok'`",
-                );
-            }
+        net_const::CS_USER_CREATEUSER | net_const::CS_USER_USERLOGIN
+            if ret.as_str() != Some("ok") =>
+        {
+            fail(
+                &mut errs,
+                method,
+                "ret",
+                "requires literal string `ret == 'ok'`",
+            );
         }
+        net_const::CS_USER_CREATEUSER | net_const::CS_USER_USERLOGIN => {}
         net_const::CS_GET_USER => validate_get_user(method, ret, &mut errs),
         net_const::CS_OPENSWITCH_GETSWITCH => {
             if !is_lua_table(ret) {
@@ -236,8 +237,7 @@ pub fn validate_response_for_method(
         net_const::CS_FORMATION_GET => match ret.get_field("formation") {
             Some(Value::Object(m))
                 if m.iter().next().is_some()
-                    && m.iter()
-                        .all(|(_, v)| v.as_i64().is_some_and(|hid| hid > 0)) => {}
+                    && m.iter().all(|(_, v)| v.as_i64().is_some_and(|hid| hid > 0)) => {}
             Some(Value::Array { dense, assoc })
                 if assoc.is_empty()
                     && !dense.is_empty()
@@ -255,19 +255,30 @@ pub fn validate_response_for_method(
         | net_const::CS_REWARD_GETREWARDLIST
         | net_const::CS_CHAT_WORLD_GET
         | net_const::CS_CHAT_GUILD_GET
-        | "barrage.getBarrageRecord" => {
-            if !is_lua_table(ret) {
+        | "barrage.getBarrageRecord"
+            if !is_lua_table(ret) =>
+        {
+            fail(
+                &mut errs,
+                method,
+                "ret",
+                "requires a non-nil Lua table/array",
+            );
+        }
+        net_const::CS_ALL_ACTIVITY_GETACTIVITYINFO
+        | "halidom.getInfo"
+        | net_const::CS_REWARD_GETREWARDLIST
+        | net_const::CS_CHAT_WORLD_GET
+        | net_const::CS_CHAT_GUILD_GET
+        | "barrage.getBarrageRecord" => {}
+        net_const::CS_GET_BAG_DATA => {
+            if request_args.len() != 1 || !is_lua_table(&request_args[0]) {
                 fail(
                     &mut errs,
                     method,
-                    "ret",
-                    "requires a non-nil Lua table/array",
+                    "request.args",
+                    "BagData:getParam sends `{ {} }`",
                 );
-            }
-        }
-        net_const::CS_GET_BAG_DATA => {
-            if request_args.len() != 1 || !is_lua_table(&request_args[0]) {
-                fail(&mut errs, method, "request.args", "BagData:getParam sends `{ {} }`");
             }
             validate_bag_info(method, ret, &mut errs);
         }
@@ -281,7 +292,11 @@ pub fn validate_response_for_method(
                     "CopyData requests `copy.getList` with `[ 1 ]`",
                 );
             }
-            if ret.get_field("fresherRewardIndex").and_then(Value::as_i64).is_none() {
+            if ret
+                .get_field("fresherRewardIndex")
+                .and_then(Value::as_i64)
+                .is_none()
+            {
                 fail(
                     &mut errs,
                     method,
@@ -328,8 +343,7 @@ pub fn validate_response_for_method(
         }
         net_const::CS_SMALLGAME_GETINFO => match ret.get_field("adopt_list") {
             Some(al) if is_lua_table(al) => {
-                if require_main_town_bypass
-                    && al.get_field("1").and_then(Value::as_i64) != Some(1)
+                if require_main_town_bypass && al.get_field("1").and_then(Value::as_i64) != Some(1)
                 {
                     fail(
                         &mut errs,
@@ -402,7 +416,11 @@ pub fn validate_response_for_method(
             match ret
                 .get_field("battleInfo")
                 .and_then(|bi| bi.get_field("arrTeam1"))
-                .and_then(|t1| as_dense_array(t1).and_then(|a| a.first()).or_else(|| t1.get_field("1")))
+                .and_then(|t1| {
+                    as_dense_array(t1)
+                        .and_then(|a| a.first())
+                        .or_else(|| t1.get_field("1"))
+                })
                 .and_then(|w1| w1.get_field("arrHero"))
                 .and_then(as_object)
             {
@@ -424,7 +442,9 @@ pub fn validate_response_for_method(
                             fail(
                                 &mut errs,
                                 method,
-                                format!("ret.battleInfo.arrTeam1['1'].arrHero['{slot_k}'].arrSkill"),
+                                format!(
+                                    "ret.battleInfo.arrTeam1['1'].arrHero['{slot_k}'].arrSkill"
+                                ),
                                 "requires positive skill IDs",
                             );
                         }
@@ -449,7 +469,11 @@ pub fn validate_response_for_method(
             }
         }
         net_const::CS_COPY_PASS => {
-            if ret.get_field("battle_result").and_then(Value::as_i64).is_none() {
+            if ret
+                .get_field("battle_result")
+                .and_then(Value::as_i64)
+                .is_none()
+            {
                 fail(
                     &mut errs,
                     method,
@@ -468,7 +492,12 @@ pub fn validate_response_for_method(
         }
         net_const::CS_ACTIVITY_STAR_CODE_OPEN_GETINFO => {
             if !is_lua_table(ret) {
-                fail(&mut errs, method, "ret", "ActStarCodeData:parseData requires table");
+                fail(
+                    &mut errs,
+                    method,
+                    "ret",
+                    "ActStarCodeData:parseData requires table",
+                );
             } else if let Some(obj) = as_object(ret) {
                 for (k, v) in obj.iter() {
                     if as_bool(v).is_none() {
@@ -539,9 +568,24 @@ fn validate_get_user(method: &str, ret: &Value, errs: &mut Vec<LuaSchemaViolatio
         );
     };
     for k in [
-        "uid", "utid", "level", "vip", "exp", "gold", "gold_bind", "gold_recharge_accum_all",
-        "execution", "execution_time", "buy_execution_accum", "buy_execution_time",
-        "energy", "energy_time", "server_id", "destiny", "fc", "fight_force_max",
+        "uid",
+        "utid",
+        "level",
+        "vip",
+        "exp",
+        "gold",
+        "gold_bind",
+        "gold_recharge_accum_all",
+        "execution",
+        "execution_time",
+        "buy_execution_accum",
+        "buy_execution_time",
+        "energy",
+        "energy_time",
+        "server_id",
+        "destiny",
+        "fc",
+        "fight_force_max",
     ] {
         if map.get(k).and_then(as_f64).is_none() {
             fail(
@@ -553,17 +597,32 @@ fn validate_get_user(method: &str, ret: &Value, errs: &mut Vec<LuaSchemaViolatio
         }
     }
     if !matches!(map.get("utid").and_then(Value::as_i64), Some(1 | 2)) {
-        fail(errs, method, "ret.utid", "protagonist `utid` must be 1 or 2");
+        fail(
+            errs,
+            method,
+            "ret.utid",
+            "protagonist `utid` must be 1 or 2",
+        );
     }
     if !map.get("copper").is_some_and(is_lua_tonumber_compatible) {
-        fail(errs, method, "ret.copper", "`copper` must be number or numeric string");
+        fail(
+            errs,
+            method,
+            "ret.copper",
+            "`copper` must be number or numeric string",
+        );
     }
-    if !map
+    if map
         .get("uname")
         .and_then(Value::as_str)
-        .is_some_and(|s| !s.is_empty())
+        .is_none_or(str::is_empty)
     {
-        fail(errs, method, "ret.uname", "requires non-empty string `uname`");
+        fail(
+            errs,
+            method,
+            "ret.uname",
+            "requires non-empty string `uname`",
+        );
     }
     if !map
         .get("pid")
@@ -605,7 +664,12 @@ fn validate_bag_info(method: &str, ret: &Value, errs: &mut Vec<LuaSchemaViolatio
         );
     };
     if !map.get("daily_use").is_some_and(is_lua_table) {
-        fail(errs, method, "ret.daily_use", "BagData requires `daily_use` table");
+        fail(
+            errs,
+            method,
+            "ret.daily_use",
+            "BagData requires `daily_use` table",
+        );
     }
     match map.get("gridStart").and_then(as_object) {
         Some(gs) => {
@@ -739,10 +803,10 @@ fn validate_position_info(method: &str, ret: &Value, errs: &mut Vec<LuaSchemaVio
         fail(errs, method, "ret.bingfu", "missing `bingfu` table");
     }
     for slot_arr in ["arming", "spirit", "yanWu", "brochure", "soulSkill"] {
-        if !map
+        if map
             .get(slot_arr)
             .and_then(as_dense_array)
-            .is_some_and(|a| a.len() == 6)
+            .is_none_or(|a| a.len() != 6)
         {
             fail(
                 errs,

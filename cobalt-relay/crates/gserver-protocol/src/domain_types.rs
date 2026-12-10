@@ -1,7 +1,7 @@
 use std::fmt;
 use std::num::{NonZeroU32, NonZeroU64};
 
-use crate::amf3::{AMF3_INT_MAX, AMF3_INT_MIN, Value};
+use crate::amf3::{Value, AMF3_INT_MAX, AMF3_INT_MIN};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DomainTypeError {
@@ -35,7 +35,9 @@ pub struct Uid(NonZeroU64);
 
 impl Uid {
     pub fn new(raw: u64) -> Result<Self, DomainTypeError> {
-        NonZeroU64::new(raw).map(Self).ok_or(DomainTypeError::ZeroUid)
+        NonZeroU64::new(raw)
+            .map(Self)
+            .ok_or(DomainTypeError::ZeroUid)
     }
 
     pub const fn from_nonzero(val: NonZeroU64) -> Self {
@@ -71,7 +73,11 @@ impl Pid {
     }
 
     pub fn numeric_suffix(&self) -> Option<u64> {
-        self.0.strip_prefix("pid_").unwrap_or(&self.0).parse::<u64>().ok()
+        self.0
+            .strip_prefix("pid_")
+            .unwrap_or(&self.0)
+            .parse::<u64>()
+            .ok()
     }
 }
 
@@ -80,7 +86,9 @@ pub struct ServerId(NonZeroU32);
 
 impl ServerId {
     pub fn new(raw: u32) -> Result<Self, DomainTypeError> {
-        NonZeroU32::new(raw).map(Self).ok_or(DomainTypeError::ZeroServerId)
+        NonZeroU32::new(raw)
+            .map(Self)
+            .ok_or(DomainTypeError::ZeroServerId)
     }
 
     pub fn parse(raw: impl AsRef<str>) -> Result<Self, DomainTypeError> {
@@ -106,7 +114,9 @@ pub struct TemplateId(NonZeroU32);
 
 impl TemplateId {
     pub fn new(raw: u32) -> Result<Self, DomainTypeError> {
-        NonZeroU32::new(raw).map(Self).ok_or(DomainTypeError::ZeroTemplateId)
+        NonZeroU32::new(raw)
+            .map(Self)
+            .ok_or(DomainTypeError::ZeroTemplateId)
     }
 
     pub const fn get(self) -> u32 {
@@ -119,7 +129,9 @@ pub struct HeroInstanceId(NonZeroU64);
 
 impl HeroInstanceId {
     pub fn new(raw: u64) -> Result<Self, DomainTypeError> {
-        NonZeroU64::new(raw).map(Self).ok_or(DomainTypeError::ZeroHeroInstanceId)
+        NonZeroU64::new(raw)
+            .map(Self)
+            .ok_or(DomainTypeError::ZeroHeroInstanceId)
     }
 
     pub const fn get(self) -> u64 {
@@ -132,7 +144,9 @@ pub struct GuildId(NonZeroU64);
 
 impl GuildId {
     pub fn new(raw: u64) -> Result<Self, DomainTypeError> {
-        NonZeroU64::new(raw).map(Self).ok_or(DomainTypeError::ZeroGuildId)
+        NonZeroU64::new(raw)
+            .map(Self)
+            .ok_or(DomainTypeError::ZeroGuildId)
     }
 
     pub const fn get(self) -> u64 {
@@ -247,10 +261,16 @@ mod tests {
         assert_eq!(Pid::parse("pid_109").unwrap().numeric_suffix(), Some(109));
         assert_eq!(ServerId::new(0), Err(DomainTypeError::ZeroServerId));
         assert_eq!(ServerId::parse("game2900161").unwrap().get(), 2_900_161);
-        assert_eq!(ServerId::parse("2900161").unwrap().wire_tag(), "game2900161");
+        assert_eq!(
+            ServerId::parse("2900161").unwrap().wire_tag(),
+            "game2900161"
+        );
         assert!(ServerId::parse("game_bad").is_err());
         assert_eq!(TemplateId::new(0), Err(DomainTypeError::ZeroTemplateId));
-        assert_eq!(HeroInstanceId::new(0), Err(DomainTypeError::ZeroHeroInstanceId));
+        assert_eq!(
+            HeroInstanceId::new(0),
+            Err(DomainTypeError::ZeroHeroInstanceId)
+        );
         assert_eq!(GuildId::new(0), Err(DomainTypeError::ZeroGuildId));
     }
 }

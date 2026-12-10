@@ -2,7 +2,10 @@ use std::fmt;
 
 use crate::error::{FrameError, ProtocolError};
 use crate::md5::compute_babeltime_md5;
-use crate::zlib::{zlib_compress_with_mode, zlib_decompress_with_limit, CompressionMode, DEFAULT_MAX_DECOMPRESSED_SIZE};
+use crate::zlib::{
+    zlib_compress_with_mode, zlib_decompress_with_limit, CompressionMode,
+    DEFAULT_MAX_DECOMPRESSED_SIZE,
+};
 
 pub const C2S_LCPACKET_HEADER_SIZE: usize = 24;
 pub const C2S_RAW_HEADER_SIZE: usize = 4;
@@ -36,18 +39,40 @@ pub struct C2sFrame {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum C2sParserState {
     Idle,
-    AwaitingLengthPrefix { buffered_bytes: usize },
-    AwaitingHeader { declared_body_len: u32, buffered_bytes: usize },
-    AwaitingBody { declared_body_len: u32, buffered_bytes: usize },
+    AwaitingLengthPrefix {
+        buffered_bytes: usize,
+    },
+    AwaitingHeader {
+        declared_body_len: u32,
+        buffered_bytes: usize,
+    },
+    AwaitingBody {
+        declared_body_len: u32,
+        buffered_bytes: usize,
+    },
 }
 
 impl fmt::Display for C2sParserState {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match *self {
             Self::Idle => write!(f, "Idle"),
-            Self::AwaitingLengthPrefix { buffered_bytes } => write!(f, "AwaitingLengthPrefix({buffered_bytes}/4B)"),
-            Self::AwaitingHeader { declared_body_len, buffered_bytes } => write!(f, "AwaitingHeader(buffered={buffered_bytes}B, declared_body={declared_body_len}B)"),
-            Self::AwaitingBody { declared_body_len, buffered_bytes } => write!(f, "AwaitingBody(buffered={buffered_bytes}B, declared_body={declared_body_len}B)"),
+            Self::AwaitingLengthPrefix { buffered_bytes } => {
+                write!(f, "AwaitingLengthPrefix({buffered_bytes}/4B)")
+            }
+            Self::AwaitingHeader {
+                declared_body_len,
+                buffered_bytes,
+            } => write!(
+                f,
+                "AwaitingHeader(buffered={buffered_bytes}B, declared_body={declared_body_len}B)"
+            ),
+            Self::AwaitingBody {
+                declared_body_len,
+                buffered_bytes,
+            } => write!(
+                f,
+                "AwaitingBody(buffered={buffered_bytes}B, declared_body={declared_body_len}B)"
+            ),
         }
     }
 }
@@ -56,7 +81,11 @@ pub fn encode_c2s_lcpacket(amf3_payload: &[u8], compress: bool) -> Result<Vec<u8
     encode_c2s_lcpacket_with_mode(amf3_payload, compress, CompressionMode::FixedHuffmanLz77)
 }
 
-pub fn encode_c2s_lcpacket_with_mode(amf3_payload: &[u8], compress: bool, compression_mode: CompressionMode) -> Result<Vec<u8>, ProtocolError> {
+pub fn encode_c2s_lcpacket_with_mode(
+    amf3_payload: &[u8],
+    compress: bool,
+    compression_mode: CompressionMode,
+) -> Result<Vec<u8>, ProtocolError> {
     let compressed;
     let body = if compress {
         compressed = zlib_compress_with_mode(amf3_payload, compression_mode);
@@ -67,7 +96,8 @@ pub fn encode_c2s_lcpacket_with_mode(amf3_payload: &[u8], compress: bool, compre
     if body.is_empty() {
         return Err(FrameError::ZeroBodyLength.into());
     }
-    let body_len = u32::try_from(body.len()).map_err(|_| FrameError::PayloadOverflow { len: body.len() })?;
+    let body_len =
+        u32::try_from(body.len()).map_err(|_| FrameError::PayloadOverflow { len: body.len() })?;
     let mut frame = Vec::with_capacity(C2S_LCPACKET_HEADER_SIZE + body.len());
     frame.extend_from_slice(&body_len.to_be_bytes());
     frame.extend_from_slice(&[u8::from(compress), 1, 1, 1]);
@@ -80,7 +110,9 @@ pub fn encode_c2s_raw_frame(amf3_payload: &[u8]) -> Result<Vec<u8>, ProtocolErro
     if amf3_payload.is_empty() {
         return Err(FrameError::ZeroBodyLength.into());
     }
-    let body_len = u32::try_from(amf3_payload.len()).map_err(|_| FrameError::PayloadOverflow { len: amf3_payload.len() })?;
+    let body_len = u32::try_from(amf3_payload.len()).map_err(|_| FrameError::PayloadOverflow {
+        len: amf3_payload.len(),
+    })?;
     let mut frame = Vec::with_capacity(C2S_RAW_HEADER_SIZE + amf3_payload.len());
     frame.extend_from_slice(&body_len.to_be_bytes());
     frame.extend_from_slice(amf3_payload);
@@ -99,8 +131,12 @@ impl RxBuf {
             self.buf.extend_from_slice(chunk);
         }
     }
-    fn avail(&self) -> &[u8] { &self.buf[self.off..] }
-    fn len(&self) -> usize { self.buf.len().saturating_sub(self.off) }
+    fn avail(&self) -> &[u8] {
+        &self.buf[self.off..]
+    }
+    fn len(&self) -> usize {
+        self.buf.len().saturating_sub(self.off)
+    }
     fn consume(&mut self, count: usize) {
         self.off += count;
         if self.off >= self.buf.len() {
@@ -121,7 +157,10 @@ fn check_body_len(avail: &[u8], max_body_len: u32) -> Result<u32, FrameError> {
     if body_len == 0 {
         Err(FrameError::ZeroBodyLength)
     } else if body_len > max_body_len {
-        Err(FrameError::BodyTooLarge { body_len, max_body_len })
+        Err(FrameError::BodyTooLarge {
+            body_len,
+            max_body_len,
+        })
     } else {
         Ok(body_len)
     }
@@ -136,20 +175,31 @@ pub struct ClientRxDecoder {
 }
 
 impl Default for ClientRxDecoder {
-    fn default() -> Self { Self::new(C2sFrameMode::Auto) }
+    fn default() -> Self {
+        Self::new(C2sFrameMode::Auto)
+    }
 }
 
 impl ClientRxDecoder {
     pub fn new(mode: C2sFrameMode) -> Self {
-        Self { rx: RxBuf::default(), mode, max_body_len: DEFAULT_MAX_FRAME_BODY_LEN, max_decompressed_len: DEFAULT_MAX_DECOMPRESSED_SIZE }
+        Self {
+            rx: RxBuf::default(),
+            mode,
+            max_body_len: DEFAULT_MAX_FRAME_BODY_LEN,
+            max_decompressed_len: DEFAULT_MAX_DECOMPRESSED_SIZE,
+        }
     }
     pub fn with_limits(mut self, max_body_len: u32, max_decompressed_len: usize) -> Self {
         self.max_body_len = max_body_len;
         self.max_decompressed_len = max_decompressed_len;
         self
     }
-    pub fn feed(&mut self, chunk: &[u8]) { self.rx.feed(chunk); }
-    pub fn buffered_len(&self) -> usize { self.rx.len() }
+    pub fn feed(&mut self, chunk: &[u8]) {
+        self.rx.feed(chunk);
+    }
+    pub fn buffered_len(&self) -> usize {
+        self.rx.len()
+    }
 
     pub fn parser_state(&self) -> C2sParserState {
         let avail = self.rx.avail();
@@ -157,18 +207,28 @@ impl ClientRxDecoder {
             return C2sParserState::Idle;
         }
         if avail.len() < 4 {
-            return C2sParserState::AwaitingLengthPrefix { buffered_bytes: avail.len() };
+            return C2sParserState::AwaitingLengthPrefix {
+                buffered_bytes: avail.len(),
+            };
         }
         let declared_body_len = u32::from_be_bytes([avail[0], avail[1], avail[2], avail[3]]);
         let awaiting_hdr = match self.mode {
             C2sFrameMode::Raw4Byte => false,
             C2sFrameMode::LcPacket24 => avail.len() < C2S_LCPACKET_HEADER_SIZE,
-            C2sFrameMode::Auto => avail.len() < C2S_LCPACKET_HEADER_SIZE && (avail.len() < 5 || avail[4] <= 0x01),
+            C2sFrameMode::Auto => {
+                avail.len() < C2S_LCPACKET_HEADER_SIZE && (avail.len() < 5 || avail[4] <= 0x01)
+            }
         };
         if awaiting_hdr {
-            C2sParserState::AwaitingHeader { declared_body_len, buffered_bytes: avail.len() }
+            C2sParserState::AwaitingHeader {
+                declared_body_len,
+                buffered_bytes: avail.len(),
+            }
         } else {
-            C2sParserState::AwaitingBody { declared_body_len, buffered_bytes: avail.len() }
+            C2sParserState::AwaitingBody {
+                declared_body_len,
+                buffered_bytes: avail.len(),
+            }
         }
     }
 
@@ -200,7 +260,10 @@ impl ClientRxDecoder {
                     } else if n == 1 {
                         false
                     } else {
-                        return Err(FrameError::UnrecognizedC2sHeader(avail[..8].try_into().unwrap()).into());
+                        return Err(FrameError::UnrecognizedC2sHeader(
+                            avail[..8].try_into().unwrap(),
+                        )
+                        .into());
                     }
                 } else {
                     let mut hdr = [0u8; 8];
@@ -227,7 +290,11 @@ impl ClientRxDecoder {
             let body = &avail[24..total];
             let actual_md5 = compute_babeltime_md5(body);
             if expected_md5 != actual_md5 {
-                return Err(FrameError::Md5Mismatch { expected: expected_md5, actual: actual_md5 }.into());
+                return Err(FrameError::Md5Mismatch {
+                    expected: expected_md5,
+                    actual: actual_md5,
+                }
+                .into());
             }
             let compressed = flags[0] != 0;
             let amf3_payload = if compressed {
@@ -236,7 +303,14 @@ impl ClientRxDecoder {
                 body.to_vec()
             };
             self.rx.consume(total);
-            Ok(Some(C2sFrame { wire_body_len: body_len, kind: C2sWireKind::LcPacket24 { compressed, md5: expected_md5 }, amf3_payload }))
+            Ok(Some(C2sFrame {
+                wire_body_len: body_len,
+                kind: C2sWireKind::LcPacket24 {
+                    compressed,
+                    md5: expected_md5,
+                },
+                amf3_payload,
+            }))
         } else {
             let total = C2S_RAW_HEADER_SIZE + n;
             if avail.len() < total {
@@ -244,7 +318,11 @@ impl ClientRxDecoder {
             }
             let amf3_payload = avail[4..total].to_vec();
             self.rx.consume(total);
-            Ok(Some(C2sFrame { wire_body_len: body_len, kind: C2sWireKind::Raw4Byte, amf3_payload }))
+            Ok(Some(C2sFrame {
+                wire_body_len: body_len,
+                kind: C2sWireKind::Raw4Byte,
+                amf3_payload,
+            }))
         }
     }
 
@@ -267,12 +345,30 @@ pub struct S2cFlags {
 
 impl S2cFlags {
     pub const fn new(zipped: bool, multi: bool) -> Self {
-        Self { flag0: 0, zipped: zipped as u8, multi: multi as u8, flag3: 0 }
+        Self {
+            flag0: 0,
+            zipped: zipped as u8,
+            multi: multi as u8,
+            flag3: 0,
+        }
     }
-    pub const fn to_bytes(self) -> [u8; 4] { [self.flag0, self.zipped, self.multi, self.flag3] }
-    pub const fn from_bytes(b: [u8; 4]) -> Self { Self { flag0: b[0], zipped: b[1], multi: b[2], flag3: b[3] } }
-    pub const fn is_zipped(self) -> bool { self.zipped != 0 }
-    pub const fn is_multi(self) -> bool { self.multi != 0 }
+    pub const fn to_bytes(self) -> [u8; 4] {
+        [self.flag0, self.zipped, self.multi, self.flag3]
+    }
+    pub const fn from_bytes(b: [u8; 4]) -> Self {
+        Self {
+            flag0: b[0],
+            zipped: b[1],
+            multi: b[2],
+            flag3: b[3],
+        }
+    }
+    pub const fn is_zipped(self) -> bool {
+        self.zipped != 0
+    }
+    pub const fn is_multi(self) -> bool {
+        self.multi != 0
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -289,15 +385,24 @@ pub struct ServerTxEncoder {
 }
 
 impl Default for ServerTxEncoder {
-    fn default() -> Self { Self::new() }
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl ServerTxEncoder {
     pub fn new() -> Self {
-        Self { compression_mode: CompressionMode::FixedHuffmanLz77, max_body_len: DEFAULT_MAX_FRAME_BODY_LEN }
+        Self {
+            compression_mode: CompressionMode::FixedHuffmanLz77,
+            max_body_len: DEFAULT_MAX_FRAME_BODY_LEN,
+        }
     }
 
-    pub fn encode_frame(&self, uncompressed_payload: &[u8], flags: S2cFlags) -> Result<Vec<u8>, ProtocolError> {
+    pub fn encode_frame(
+        &self,
+        uncompressed_payload: &[u8],
+        flags: S2cFlags,
+    ) -> Result<Vec<u8>, ProtocolError> {
         let compressed;
         let wire_body = if flags.is_zipped() {
             compressed = zlib_compress_with_mode(uncompressed_payload, self.compression_mode);
@@ -308,9 +413,15 @@ impl ServerTxEncoder {
         if wire_body.is_empty() {
             return Err(FrameError::ZeroBodyLength.into());
         }
-        let body_len = u32::try_from(wire_body.len()).map_err(|_| FrameError::PayloadOverflow { len: wire_body.len() })?;
+        let body_len = u32::try_from(wire_body.len()).map_err(|_| FrameError::PayloadOverflow {
+            len: wire_body.len(),
+        })?;
         if body_len > self.max_body_len {
-            return Err(FrameError::BodyTooLarge { body_len, max_body_len: self.max_body_len }.into());
+            return Err(FrameError::BodyTooLarge {
+                body_len,
+                max_body_len: self.max_body_len,
+            }
+            .into());
         }
         let mut out = Vec::with_capacity(S2C_HEADER_SIZE + wire_body.len());
         out.extend_from_slice(&body_len.to_be_bytes());
@@ -319,15 +430,27 @@ impl ServerTxEncoder {
         Ok(out)
     }
 
-    pub fn encode_single(&self, amf3_payload: &[u8], zipped: bool) -> Result<Vec<u8>, ProtocolError> {
+    pub fn encode_single(
+        &self,
+        amf3_payload: &[u8],
+        zipped: bool,
+    ) -> Result<Vec<u8>, ProtocolError> {
         self.encode_frame(amf3_payload, S2cFlags::new(zipped, false))
     }
 
-    pub fn encode_multi_amf3_payload(&self, outer_amf3_payload: &[u8], zipped: bool) -> Result<Vec<u8>, ProtocolError> {
+    pub fn encode_multi_amf3_payload(
+        &self,
+        outer_amf3_payload: &[u8],
+        zipped: bool,
+    ) -> Result<Vec<u8>, ProtocolError> {
         self.encode_frame(outer_amf3_payload, S2cFlags::new(zipped, true))
     }
 
-    pub fn encode_multi_length_prefixed(&self, sub_payloads: &[&[u8]], zipped: bool) -> Result<Vec<u8>, ProtocolError> {
+    pub fn encode_multi_length_prefixed(
+        &self,
+        sub_payloads: &[&[u8]],
+        zipped: bool,
+    ) -> Result<Vec<u8>, ProtocolError> {
         if sub_payloads.is_empty() {
             return Err(FrameError::ZeroBodyLength.into());
         }
@@ -336,7 +459,8 @@ impl ServerTxEncoder {
             if sub.is_empty() {
                 return Err(FrameError::ZeroBodyLength.into());
             }
-            let sub_len = u32::try_from(sub.len()).map_err(|_| FrameError::PayloadOverflow { len: sub.len() })?;
+            let sub_len = u32::try_from(sub.len())
+                .map_err(|_| FrameError::PayloadOverflow { len: sub.len() })?;
             concat.extend_from_slice(&sub_len.to_be_bytes());
             concat.extend_from_slice(sub);
         }
@@ -352,16 +476,27 @@ pub fn split_length_prefixed_subpackets(body: &[u8]) -> Result<Vec<&[u8]>, Proto
     while pos < body.len() {
         let rem = body.len() - pos;
         if rem < 4 {
-            return Err(FrameError::InvalidMultiSubPacket { offset: pos, declared_len: 4, remaining: rem }.into());
+            return Err(FrameError::InvalidMultiSubPacket {
+                offset: pos,
+                declared_len: 4,
+                remaining: rem,
+            }
+            .into());
         }
-        let sub_len = u32::from_be_bytes([body[pos], body[pos + 1], body[pos + 2], body[pos + 3]]) as usize;
+        let sub_len =
+            u32::from_be_bytes([body[pos], body[pos + 1], body[pos + 2], body[pos + 3]]) as usize;
         pos += 4;
         if sub_len == 0 {
             return Err(FrameError::ZeroBodyLength.into());
         }
         let rem_after = body.len() - pos;
         if sub_len > rem_after {
-            return Err(FrameError::InvalidMultiSubPacket { offset: pos - 4, declared_len: sub_len, remaining: rem_after }.into());
+            return Err(FrameError::InvalidMultiSubPacket {
+                offset: pos - 4,
+                declared_len: sub_len,
+                remaining: rem_after,
+            }
+            .into());
         }
         out.push(&body[pos..pos + sub_len]);
         pos += sub_len;
@@ -377,20 +512,30 @@ pub struct ServerRxDecoder {
 }
 
 impl Default for ServerRxDecoder {
-    fn default() -> Self { Self::new() }
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl ServerRxDecoder {
     pub fn new() -> Self {
-        Self { rx: RxBuf::default(), max_body_len: DEFAULT_MAX_FRAME_BODY_LEN, max_decompressed_len: DEFAULT_MAX_DECOMPRESSED_SIZE }
+        Self {
+            rx: RxBuf::default(),
+            max_body_len: DEFAULT_MAX_FRAME_BODY_LEN,
+            max_decompressed_len: DEFAULT_MAX_DECOMPRESSED_SIZE,
+        }
     }
     pub fn with_limits(mut self, max_body_len: u32, max_decompressed_len: usize) -> Self {
         self.max_body_len = max_body_len;
         self.max_decompressed_len = max_decompressed_len;
         self
     }
-    pub fn feed(&mut self, chunk: &[u8]) { self.rx.feed(chunk); }
-    pub fn buffered_len(&self) -> usize { self.rx.len() }
+    pub fn feed(&mut self, chunk: &[u8]) {
+        self.rx.feed(chunk);
+    }
+    pub fn buffered_len(&self) -> usize {
+        self.rx.len()
+    }
 
     pub fn next_frame(&mut self) -> Result<Option<S2cFrame>, ProtocolError> {
         let avail = self.rx.avail();
@@ -410,7 +555,11 @@ impl ServerRxDecoder {
             raw_body.to_vec()
         };
         self.rx.consume(total);
-        Ok(Some(S2cFrame { wire_body_len: body_len, flags, payload }))
+        Ok(Some(S2cFrame {
+            wire_body_len: body_len,
+            flags,
+            payload,
+        }))
     }
 
     pub fn decode_all(&mut self) -> Result<Vec<S2cFrame>, ProtocolError> {

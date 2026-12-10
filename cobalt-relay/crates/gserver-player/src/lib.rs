@@ -13,7 +13,10 @@ pub mod treasure_exp;
 pub mod turso_db;
 pub mod wal;
 
-pub use bag::{classify_template_id, default_va_item_text, BagDelta, BagItem, BagType, InventoryState, ItemClass};
+pub use bag::{
+    classify_template_id, default_va_item_text, BagDelta, BagItem, BagType, InventoryState,
+    ItemClass,
+};
 pub use error::{PlayerError, Result};
 pub use formation::{
     is_valid_battle_grid_cell, EquipSlotType, FormationBookState, FormationState,

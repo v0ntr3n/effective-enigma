@@ -88,9 +88,7 @@ impl ActiveHtidSet {
             self.inline[self.len] = htid;
             self.len += 1;
         } else {
-            self.overflow
-                .get_or_insert_with(BTreeSet::new)
-                .insert(htid);
+            self.overflow.get_or_insert_with(BTreeSet::new).insert(htid);
         }
     }
 
@@ -549,7 +547,11 @@ impl AuthenticGameDb {
                                 add_attr(&mut out, k, v as f64);
                             }
                         } else {
-                            add_pairs_scaled(&mut out, &erow.star_attrs, f64::from(item.star_level));
+                            add_pairs_scaled(
+                                &mut out,
+                                &erow.star_attrs,
+                                f64::from(item.star_level),
+                            );
                         }
                     }
                     if erow.kind <= 2 {
@@ -579,7 +581,12 @@ impl AuthenticGameDb {
                     let upg = item.upgrade_level.max(item.progress_level);
                     add_pairs_scaled(&mut out, &erow.base_attrs, 1.0);
                     add_pairs_scaled(&mut out, &erow.grow_attrs, f64::from(upg));
-                    self.apply_gift_thresholds(&erow.strength_gifts, upg, &mut out, Some(team_auras));
+                    self.apply_gift_thresholds(
+                        &erow.strength_gifts,
+                        upg,
+                        &mut out,
+                        Some(team_auras),
+                    );
                 }
                 _ => {
                     let reinf = f64::from(item.reinforce_level.max(1) - 1);
@@ -814,8 +821,11 @@ impl AuthenticGameDb {
         let mut slot_stats: [Option<HeroCombatStats>; 6] = [None, None, None, None, None, None];
         let mut sum_hero_raw_fc = 0.0;
 
-        for (idx, (hero_opt, pool_slot)) in
-            squad.slots.iter().zip(per_slot_pools.iter_mut()).enumerate()
+        for (idx, (hero_opt, pool_slot)) in squad
+            .slots
+            .iter()
+            .zip(per_slot_pools.iter_mut())
+            .enumerate()
         {
             let (Some(hero), Some((mut tot, atk_type, quality, star_lv))) =
                 (hero_opt, pool_slot.take())
@@ -846,8 +856,7 @@ impl AuthenticGameDb {
                 let o = get_attr(&tot, c);
                 let q = 1.0 + per_add_affix(c).map_or(0.0, |n| get_attr(&tot, n) / 10_000.0);
                 let s = per_final_affix(c).map_or(0.0, |t| get_attr(&tot, t));
-                let v =
-                    1.0 + percent_final_affix(c).map_or(0.0, |w| get_attr(&tot, w) / 10_000.0);
+                let v = 1.0 + percent_final_affix(c).map_or(0.0, |w| get_attr(&tot, w) / 10_000.0);
                 (o * q + s) * v
             };
 

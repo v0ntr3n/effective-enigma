@@ -1,15 +1,19 @@
-use std::collections::BTreeMap;
+use super::ctx::*;
+use super::quality_tier::{decompose_kind_for_method, reborn_kind_for_method};
+use crate::bridge::{player_json_to_amf3, u64_to_amf3};
 use gserver_player::{
     BagType, CurrencyType, JsonValue as PlayerJson, PlayerError, PlayerProfile, RefineryOutcome,
     RefinerySellKind,
 };
 use gserver_protocol::{RpcRequest, S2cEnvelope, Value};
-use crate::bridge::{player_json_to_amf3, u64_to_amf3};
-use super::ctx::*;
-use super::quality_tier::{decompose_kind_for_method, reborn_kind_for_method};
+use std::collections::BTreeMap;
 
 fn has_composable_treasure_candidate(p: &PlayerProfile, cands: &[u32]) -> bool {
-    let used = p.inventory.bags.get(&BagType::Treasure).map_or(0, BTreeMap::len) as u32;
+    let used = p
+        .inventory
+        .bags
+        .get(&BagType::Treasure)
+        .map_or(0, BTreeMap::len) as u32;
     let max_grids = p
         .inventory
         .grid_max_num
@@ -46,11 +50,16 @@ fn build_costume_unlock_pushes(
 ) -> Vec<S2cEnvelope> {
     let mut pushes = Vec::new();
     if let Some(dress_obj) = drop.get("dress").and_then(PlayerJson::as_object) {
-        let cb = if is_tm { "re.tmDress.addDress" } else { "re.dress.addDress" };
+        let cb = if is_tm {
+            "re.tmDress.addDress"
+        } else {
+            "re.dress.addDress"
+        };
         for k in dress_obj.keys() {
             if let Ok(fid) = k.parse::<i32>() {
                 pushes.push(
-                    S2cEnvelope::push(cb, Value::dense_array(vec![Value::Int(fid)])).with_time(now_i64),
+                    S2cEnvelope::push(cb, Value::dense_array(vec![Value::Int(fid)]))
+                        .with_time(now_i64),
                 );
             }
         }
@@ -61,12 +70,19 @@ fn build_costume_unlock_pushes(
             .filter_map(|k| k.parse::<i32>().ok().map(Value::Int))
             .collect();
         if !ids.is_empty() {
-            let cb = if is_tm { "re.tmDresshero.addDress" } else { "re.dresshero.addDress" };
+            let cb = if is_tm {
+                "re.tmDresshero.addDress"
+            } else {
+                "re.dresshero.addDress"
+            };
             pushes.push(S2cEnvelope::push(cb, Value::dense_array(ids)).with_time(now_i64));
         }
     }
     if let Some(sk_obj) = drop.get("hero_skin").and_then(PlayerJson::as_object) {
-        let skins_cfg = profile.va_config.get("hero_skins").and_then(PlayerJson::as_object);
+        let skins_cfg = profile
+            .va_config
+            .get("hero_skins")
+            .and_then(PlayerJson::as_object);
         let mut entries = Vec::new();
         for k in sk_obj.keys() {
             if let Ok(sid) = k.parse::<i32>() {
@@ -79,12 +95,19 @@ fn build_costume_unlock_pushes(
             }
         }
         if !entries.is_empty() {
-            let cb = if is_tm { "re.tmHeroSkin.addSkin" } else { "re.heroSkin.addSkin" };
+            let cb = if is_tm {
+                "re.tmHeroSkin.addSkin"
+            } else {
+                "re.heroSkin.addSkin"
+            };
             pushes.push(S2cEnvelope::push(cb, Value::map(entries)).with_time(now_i64));
         }
     }
     if let Some(ht_obj) = drop.get("hero_title").and_then(PlayerJson::as_object) {
-        let titles_cfg = profile.va_config.get("hero_titles").and_then(PlayerJson::as_object);
+        let titles_cfg = profile
+            .va_config
+            .get("hero_titles")
+            .and_then(PlayerJson::as_object);
         let mut entries = Vec::new();
         for k in ht_obj.keys() {
             let dup_num = titles_cfg
@@ -115,18 +138,25 @@ pub(super) fn handle_refinery_decompose_or_reborn(
     let now_ts = ctx.now_ts;
     if let Some((decomp_kind, preview_only, ret_triplets)) = decompose_kind_for_method(m) {
         let is_soul_skill = matches!(m, "soulSkill.refinery" | "refinery.refinerySoulSkill");
-        let soul_skill_preview = is_soul_skill && arg_val(req, 1).and_then(Value::as_i64) == Some(0);
+        let soul_skill_preview =
+            is_soul_skill && arg_val(req, 1).and_then(Value::as_i64) == Some(0);
         let effective_preview = preview_only || soul_skill_preview;
         let target_ids = if matches!(m, "refinery.resolveSpirit" | "refinery.refineryGodArm") {
             let mut ids = Vec::new();
             if let Some(Value::Object(map)) = arg_val(req, 0) {
                 for (k, _) in map.iter() {
                     if let Ok(id) = k.parse::<u64>() {
-                        if id > 0 { ids.push(id); }
+                        if id > 0 {
+                            ids.push(id);
+                        }
                     }
                 }
             }
-            if ids.is_empty() { parse_target_id_list(req) } else { ids }
+            if ids.is_empty() {
+                parse_target_id_list(req)
+            } else {
+                ids
+            }
         } else if is_soul_skill {
             let mut ids = Vec::new();
             if let Some(first) = arg_val(req, 0) {
@@ -143,7 +173,11 @@ pub(super) fn handle_refinery_decompose_or_reborn(
             if !effective_preview && !ret_triplets && m != "refinery.refineryYanWu" {
                 Value::String("ok".into())
             } else {
-                player_json_to_amf3(if ret_triplets { &o.reward_triplets } else { &o.reward_dict })
+                player_json_to_amf3(if ret_triplets {
+                    &o.reward_triplets
+                } else {
+                    &o.reward_dict
+                })
             }
         };
         if effective_preview {
@@ -167,7 +201,8 @@ pub(super) fn handle_refinery_decompose_or_reborn(
 
     if let Some((reborn_kind, preview_only, ret_triplets)) = reborn_kind_for_method(m) {
         let is_soul_skill = matches!(m, "soulSkill.reborn" | "refinery.rebornSoulSkill");
-        let soul_skill_preview = is_soul_skill && arg_val(req, 1).and_then(Value::as_i64) == Some(0);
+        let soul_skill_preview =
+            is_soul_skill && arg_val(req, 1).and_then(Value::as_i64) == Some(0);
         let effective_preview = preview_only || soul_skill_preview;
         let target_ids = if is_soul_skill {
             let mut ids = Vec::new();
@@ -194,14 +229,19 @@ pub(super) fn handle_refinery_decompose_or_reborn(
             if !effective_preview && !ret_triplets && !returns_dict_on_exec {
                 Value::String("ok".into())
             } else {
-                player_json_to_amf3(if ret_triplets { &o.reward_triplets } else { &o.reward_dict })
+                player_json_to_amf3(if ret_triplets {
+                    &o.reward_triplets
+                } else {
+                    &o.reward_dict
+                })
             }
         };
         if effective_preview {
             let Some(mut cloned) = ctx.store.get_player(uid).cloned() else {
                 return rpc_err("player_missing");
             };
-            return match cloned.refinery_reborn(reborn_kind, target_id, keep_destiny, true, now_ts) {
+            return match cloned.refinery_reborn(reborn_kind, target_id, keep_destiny, true, now_ts)
+            {
                 Ok(out) => rpc_ok(make_ret(&out)),
                 Err(e) => rpc_err(map_player_err(e)),
             };
@@ -211,7 +251,8 @@ pub(super) fn handle_refinery_decompose_or_reborn(
                 let mut first_out =
                     p.refinery_reborn(reborn_kind, target_id, keep_destiny, false, now_ts)?;
                 for &extra_id in target_ids.iter().skip(1) {
-                    let next = p.refinery_reborn(reborn_kind, extra_id, keep_destiny, false, now_ts)?;
+                    let next =
+                        p.refinery_reborn(reborn_kind, extra_id, keep_destiny, false, now_ts)?;
                     first_out.bag_deltas.merge(next.bag_deltas);
                 }
                 let ret = make_ret(&first_out);

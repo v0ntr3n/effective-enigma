@@ -579,7 +579,9 @@ impl MapiStore {
             .len()
             .max(self.auth_sessions.len())
             .max(self.issued_hashes.len());
-        if self.evict_write_counter.is_multiple_of(EVICT_WRITE_INTERVAL)
+        if self
+            .evict_write_counter
+            .is_multiple_of(EVICT_WRITE_INTERVAL)
             || max_len >= self.evict_high_water
         {
             self.evict_expired(now_secs);
@@ -649,7 +651,8 @@ impl MapiStore {
     }
 
     pub fn find_account_by_pid(&self, pid: &str) -> Option<&AccountRecord> {
-        self.accounts_by_username.get(self.username_by_pid.get(pid)?)
+        self.accounts_by_username
+            .get(self.username_by_pid.get(pid)?)
     }
 
     pub fn find_account_by_userid_or_pid_mut(&mut self, key: &str) -> Option<&mut AccountRecord> {

@@ -662,7 +662,11 @@ pub fn normalize_asset_path(raw_path: &str) -> String {
     let is_absolute: bool;
     let mut min_protected_segments = 0usize;
 
-    if bytes.len() >= 2 && bytes[0] == b'/' && bytes[1] == b'/' && (bytes.len() == 2 || bytes[2] != b'/') {
+    if bytes.len() >= 2
+        && bytes[0] == b'/'
+        && bytes[1] == b'/'
+        && (bytes.len() == 2 || bytes[2] != b'/')
+    {
         prefix.push_str("//");
         pos = 2;
         is_absolute = true;
@@ -757,7 +761,9 @@ pub fn resolve_relative_asset_path(relative_path: &str, base_file_path: &str) ->
     }
     match norm_base.rfind('/') {
         None => norm_rel,
-        Some(slash_pos) => normalize_asset_path(&format!("{}{}", &norm_base[..=slash_pos], norm_rel)),
+        Some(slash_pos) => {
+            normalize_asset_path(&format!("{}{}", &norm_base[..=slash_pos], norm_rel))
+        }
     }
 }
 

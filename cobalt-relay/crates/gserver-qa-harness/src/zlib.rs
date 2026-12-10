@@ -1,8 +1,8 @@
 use std::fmt;
 
 use gserver_protocol::error::ZlibError as ProtoZlibError;
-pub use gserver_protocol::zlib::{adler32, zlib_compress};
 use gserver_protocol::zlib::zlib_decompress_with_limit;
+pub use gserver_protocol::zlib::{adler32, zlib_compress};
 
 const ADLER_MOD: u64 = 65521;
 
@@ -38,9 +38,17 @@ impl fmt::Display for ZlibError {
             Self::InvalidHuffmanTree => write!(f, "invalid or oversubscribed Huffman code lengths"),
             Self::InvalidSymbol => write!(f, "unassigned Huffman code encountered"),
             Self::InvalidDistanceCode(code) => write!(f, "reserved DEFLATE distance code {code}"),
-            Self::DistanceBeforeStart { dist, available } => write!(f, "LZ77 back-reference distance {dist} exceeds output length {available}"),
-            Self::OutputLimitExceeded { limit } => write!(f, "decompressed output exceeds limit {limit} bytes"),
-            Self::Adler32Mismatch { expected, actual } => write!(f, "zlib Adler-32 mismatch: expected 0x{expected:08x}, computed 0x{actual:08x}"),
+            Self::DistanceBeforeStart { dist, available } => write!(
+                f,
+                "LZ77 back-reference distance {dist} exceeds output length {available}"
+            ),
+            Self::OutputLimitExceeded { limit } => {
+                write!(f, "decompressed output exceeds limit {limit} bytes")
+            }
+            Self::Adler32Mismatch { expected, actual } => write!(
+                f,
+                "zlib Adler-32 mismatch: expected 0x{expected:08x}, computed 0x{actual:08x}"
+            ),
         }
     }
 }
@@ -64,12 +72,16 @@ pub(crate) fn map_proto_zlib_error(err: ProtoZlibError) -> ZlibError {
         | ProtoZlibError::InvalidHuffmanTable(_)
         | ProtoZlibError::InvalidCodeLengthRepeat => ZlibError::InvalidHuffmanTree,
         ProtoZlibError::InvalidHuffmanCode => ZlibError::InvalidSymbol,
-        ProtoZlibError::InvalidBackReference { distance, output_len } => {
-            ZlibError::DistanceBeforeStart { dist: distance, available: output_len }
-        }
-        ProtoZlibError::OutputLimitExceeded { max_output_size } => {
-            ZlibError::OutputLimitExceeded { limit: max_output_size }
-        }
+        ProtoZlibError::InvalidBackReference {
+            distance,
+            output_len,
+        } => ZlibError::DistanceBeforeStart {
+            dist: distance,
+            available: output_len,
+        },
+        ProtoZlibError::OutputLimitExceeded { max_output_size } => ZlibError::OutputLimitExceeded {
+            limit: max_output_size,
+        },
         ProtoZlibError::Adler32Mismatch { expected, actual } => {
             ZlibError::Adler32Mismatch { expected, actual }
         }

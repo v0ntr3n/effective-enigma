@@ -96,7 +96,9 @@ fn net_const_catalog_contains_all_2107_entries_and_tm_mirror() {
         );
         if spec.net_const_name != "<inline>" {
             assert_eq!(
-                net_const::by_const_name(spec.net_const_name).unwrap().method,
+                net_const::by_const_name(spec.net_const_name)
+                    .unwrap()
+                    .method,
                 spec.method
             );
         }
@@ -107,7 +109,9 @@ fn net_const_catalog_contains_all_2107_entries_and_tm_mirror() {
 fn login_init_data_proxy_and_copy_proxy_fields_match_lua_parsedata_contracts() {
     let user_amf = UserProfile::default().to_get_user_amf3();
     assert_eq!(
-        user_amf.get_field("server_open_time").and_then(Value::as_str),
+        user_amf
+            .get_field("server_open_time")
+            .and_then(Value::as_str),
         Some("20260101000000")
     );
     assert_eq!(
@@ -117,7 +121,10 @@ fn login_init_data_proxy_and_copy_proxy_fields_match_lua_parsedata_contracts() {
             .map(str::len),
         Some(14)
     );
-    assert_eq!(user_amf.get_field("destiny").and_then(Value::as_i64), Some(-1));
+    assert_eq!(
+        user_amf.get_field("destiny").and_then(Value::as_i64),
+        Some(-1)
+    );
     for k in ["execution_time", "energy_time", "gold_recharge_accum_all"] {
         assert!(user_amf.get_field(k).and_then(Value::as_i64).is_some());
     }
@@ -132,7 +139,10 @@ fn login_init_data_proxy_and_copy_proxy_fields_match_lua_parsedata_contracts() {
     );
 
     let va_ret = VaConfig::default().to_amf3();
-    assert_eq!(va_ret.get_field("guide_id").and_then(Value::as_i64), Some(240));
+    assert_eq!(
+        va_ret.get_field("guide_id").and_then(Value::as_i64),
+        Some(240)
+    );
     assert_ok_schema(
         net_const::CS_USER_GET_VA_CONFIG,
         &[],
@@ -146,7 +156,12 @@ fn login_init_data_proxy_and_copy_proxy_fields_match_lua_parsedata_contracts() {
         _ => None,
     };
     assert_eq!(form_len, Some(6));
-    assert_ok_schema(net_const::CS_FORMATION_GET, &[], "formation.get_8", form_ret);
+    assert_ok_schema(
+        net_const::CS_FORMATION_GET,
+        &[],
+        "formation.get_8",
+        form_ret,
+    );
 
     let bag_ret = BagSnapshot::default().to_amf3();
     assert_eq!(
@@ -158,7 +173,10 @@ fn login_init_data_proxy_and_copy_proxy_fields_match_lua_parsedata_contracts() {
         (41, 29, 12)
     );
     for &sub in BAG_SUBBAG_KEYS {
-        assert!(bag_ret.get_field(sub).is_some(), "missing bag sub-table {sub}");
+        assert!(
+            bag_ret.get_field(sub).is_some(),
+            "missing bag sub-table {sub}"
+        );
     }
     assert_ok_schema(
         net_const::CS_GET_BAG_DATA,
@@ -215,9 +233,13 @@ fn rfc1321_md5_and_babeltime_lcpacket_framing_roundtrip() {
 
     let mut c2s_rx = ClientRxDecoder::new(C2sFrameMode::LcPacket24);
     c2s_rx.feed(&client_wire);
-    let c2s_frame = c2s_rx.next_frame().expect("valid client frame").expect("complete frame");
+    let c2s_frame = c2s_rx
+        .next_frame()
+        .expect("valid client frame")
+        .expect("complete frame");
     assert_eq!(c2s_rx.buffered_len(), 0);
-    let decoded_req = RpcRequest::from_amf3_bytes(&c2s_frame.amf3_payload).expect("valid RpcRequest");
+    let decoded_req =
+        RpcRequest::from_amf3_bytes(&c2s_frame.amf3_payload).expect("valid RpcRequest");
     assert_eq!(decoded_req.method, req.method);
     assert_eq!(decoded_req.args, req.args);
     assert_eq!(decoded_req.token, req.token);
@@ -246,13 +268,20 @@ fn rfc1321_md5_and_babeltime_lcpacket_framing_roundtrip() {
         .expect("valid server frame")
         .expect("complete S2C frame");
     assert_eq!(
-        (s2c_rx.buffered_len(), srv_frame.flags.is_zipped(), srv_frame.flags.is_multi()),
+        (
+            s2c_rx.buffered_len(),
+            srv_frame.flags.is_zipped(),
+            srv_frame.flags.is_multi()
+        ),
         (0, false, false)
     );
     let decoded_dummy =
         S2cEnvelope::from_amf3_bytes(&srv_frame.payload).expect("valid dummy envelope");
     assert_eq!(
-        (decoded_dummy.callback_name.as_deref(), decoded_dummy.err.as_str()),
+        (
+            decoded_dummy.callback_name.as_deref(),
+            decoded_dummy.err.as_str()
+        ),
         (Some("dummy"), "ok")
     );
 }
@@ -281,20 +310,14 @@ fn amf3_lua_array_vs_map_and_u29_boundaries_roundtrip() {
         Value::String("Chúa Công GServer".into()),
         Value::String("Chúa Công GServer".into()),
     ]);
-    let (decoded, _) =
-        amf3::decode(&amf3::encode(&boundary).expect("encode boundary")).expect("decode boundary array");
+    let (decoded, _) = amf3::decode(&amf3::encode(&boundary).expect("encode boundary"))
+        .expect("decode boundary array");
     let Value::Array { dense: arr, .. } = decoded else {
         panic!("expected dense array");
     };
-    for (i, exp) in [
-        i64::from(AMF3_INT_MIN),
-        -1,
-        0,
-        i64::from(AMF3_INT_MAX),
-        TS,
-    ]
-    .into_iter()
-    .enumerate()
+    for (i, exp) in [i64::from(AMF3_INT_MIN), -1, 0, i64::from(AMF3_INT_MAX), TS]
+        .into_iter()
+        .enumerate()
     {
         assert_eq!(arr[i].as_i64(), Some(exp));
     }
@@ -326,7 +349,9 @@ fn full_new_account_bootstrap_reaches_main_town_100_percent_over_wire() {
         let wire_req = RpcRequest::from_amf3_bytes(&c2s_frame.amf3_payload).unwrap();
 
         let resp = session.handle_request(&wire_req);
-        let s2c_wire = tx.encode_single(&resp.to_amf3_bytes().unwrap(), false).unwrap();
+        let s2c_wire = tx
+            .encode_single(&resp.to_amf3_bytes().unwrap(), false)
+            .unwrap();
         let mut s2c_rx = ServerRxDecoder::new();
         s2c_rx.feed(&s2c_wire);
         let s2c_frame = s2c_rx.next_frame().unwrap().unwrap();
@@ -358,7 +383,12 @@ fn full_new_account_bootstrap_reaches_main_town_100_percent_over_wire() {
     );
     assert_eq!(r_login.callback_name.as_deref(), Some("user.login_2"));
 
-    let r_before_1 = send_rpc(&mut session, net_const::CS_GET_USER_BEFRO_LOGIN, vec![], false);
+    let r_before_1 = send_rpc(
+        &mut session,
+        net_const::CS_GET_USER_BEFRO_LOGIN,
+        vec![],
+        false,
+    );
     assert!(r_before_1.ret.get_field("uid").is_none());
 
     let r_names = send_rpc(
@@ -367,7 +397,10 @@ fn full_new_account_bootstrap_reaches_main_town_100_percent_over_wire() {
         vec![Value::Int(20), Value::Int(1)],
         false,
     );
-    let Value::Array { dense: name_items, .. } = &r_names.ret else {
+    let Value::Array {
+        dense: name_items, ..
+    } = &r_names.ret
+    else {
         panic!("expected dense array of random names");
     };
     let chosen_name = name_items
@@ -390,7 +423,12 @@ fn full_new_account_bootstrap_reaches_main_town_100_percent_over_wire() {
         false,
     );
 
-    let r_before_2 = send_rpc(&mut session, net_const::CS_GET_USER_BEFRO_LOGIN, vec![], false);
+    let r_before_2 = send_rpc(
+        &mut session,
+        net_const::CS_GET_USER_BEFRO_LOGIN,
+        vec![],
+        false,
+    );
     let uid = r_before_2
         .ret
         .get_field("uid")
@@ -436,7 +474,10 @@ fn full_new_account_bootstrap_reaches_main_town_100_percent_over_wire() {
         ),
         (net_const::CS_CHAT_WORLD_GET, vec![]),
         (net_const::CS_CHAT_GUILD_GET, vec![]),
-        (net_const::CS_ACTIVITY_OPEN_CARNIVAL_GET_OPEN_ACHIEVE, vec![]),
+        (
+            net_const::CS_ACTIVITY_OPEN_CARNIVAL_GET_OPEN_ACHIEVE,
+            vec![],
+        ),
         ("barrage.get", vec![]),
         ("barrage.enterRoom", vec![Value::Int(1)]),
     ] {
@@ -482,11 +523,14 @@ fn validator_catches_every_critical_lua_nil_and_type_trap() {
     if let Value::Object(ref mut m) = bad_user.ret {
         m.insert("server_open_time", Value::String("2026-01-01".into()));
     }
-    let errs = validate_response_for_method(net_const::CS_GET_USER, &[], &bad_user, true).unwrap_err();
+    let errs =
+        validate_response_for_method(net_const::CS_GET_USER, &[], &bad_user, true).unwrap_err();
     assert!(errs.iter().any(|e| e.field_path == "ret.server_open_time"));
 
     let good_bag = call(net_const::CS_GET_BAG_DATA, vec![Value::empty_array()], 5);
-    assert!(validate_response_for_method(net_const::CS_GET_BAG_DATA, &[], &good_bag, true).is_err());
+    assert!(
+        validate_response_for_method(net_const::CS_GET_BAG_DATA, &[], &good_bag, true).is_err()
+    );
     let mut bad_bag = good_bag;
     if let Value::Object(ref mut m) = bad_bag.ret {
         remove_obj_field(m, "daily_use");
@@ -508,10 +552,16 @@ fn validator_catches_every_critical_lua_nil_and_type_trap() {
             }
         }
     }
-    let pos_errs =
-        validate_response_for_method(net_const::CS_FORMATION_GET_POSITION_INFO, &[], &bad_pos, true)
-            .unwrap_err();
-    assert!(pos_errs.iter().any(|e| e.field_path.ends_with("va_fail_reward")));
+    let pos_errs = validate_response_for_method(
+        net_const::CS_FORMATION_GET_POSITION_INFO,
+        &[],
+        &bad_pos,
+        true,
+    )
+    .unwrap_err();
+    assert!(pos_errs
+        .iter()
+        .any(|e| e.field_path.ends_with("va_fail_reward")));
     assert!(pos_errs.iter().any(|e| e.field_path == "ret.bingfu"));
 
     let mut bad_chap = call(net_const::CS_COPY_CHAPTERINFO, vec![Value::Int(1001)], 7);

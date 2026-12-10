@@ -25,11 +25,45 @@ pub(super) type Triplet = (u32, u32, u64);
 
 pub(super) fn tm_ploy_gift_rewards(id: u32) -> &'static [Triplet] {
     const ROWS: [&[Triplet]; 31] = [
-        &[(4, 5_310_001, 400), (4, 5_201_020, 25), (4, 5_201_012, 10), (4, 5_201_013, 1), (4, 5_201_028, 1)],
-        &[(4, 5_320_001, 400), (4, 5_201_021, 25), (4, 5_201_012, 40), (4, 5_201_013, 4), (4, 5_201_025, 2), (4, 5_201_027, 1)],
-        &[(4, 5_330_001, 200), (4, 5_201_022, 20), (4, 5_201_012, 100), (4, 5_201_013, 10), (4, 5_201_025, 5), (4, 5_201_026, 1)],
-        &[(4, 5_330_002, 200), (4, 5_201_023, 20), (4, 5_201_012, 100), (4, 5_201_013, 10), (4, 5_201_025, 5), (4, 5_201_026, 1)],
-        &[(4, 5_330_003, 200), (4, 5_201_031, 20), (4, 5_201_012, 100), (4, 5_201_013, 10), (4, 5_201_025, 5), (4, 5_201_026, 1)],
+        &[
+            (4, 5_310_001, 400),
+            (4, 5_201_020, 25),
+            (4, 5_201_012, 10),
+            (4, 5_201_013, 1),
+            (4, 5_201_028, 1),
+        ],
+        &[
+            (4, 5_320_001, 400),
+            (4, 5_201_021, 25),
+            (4, 5_201_012, 40),
+            (4, 5_201_013, 4),
+            (4, 5_201_025, 2),
+            (4, 5_201_027, 1),
+        ],
+        &[
+            (4, 5_330_001, 200),
+            (4, 5_201_022, 20),
+            (4, 5_201_012, 100),
+            (4, 5_201_013, 10),
+            (4, 5_201_025, 5),
+            (4, 5_201_026, 1),
+        ],
+        &[
+            (4, 5_330_002, 200),
+            (4, 5_201_023, 20),
+            (4, 5_201_012, 100),
+            (4, 5_201_013, 10),
+            (4, 5_201_025, 5),
+            (4, 5_201_026, 1),
+        ],
+        &[
+            (4, 5_330_003, 200),
+            (4, 5_201_031, 20),
+            (4, 5_201_012, 100),
+            (4, 5_201_013, 10),
+            (4, 5_201_025, 5),
+            (4, 5_201_026, 1),
+        ],
         &[(4, 22_102, 10), (4, 5_209_005, 2), (4, 5_209_001, 1)],
         &[(4, 22_102, 100), (4, 5_209_005, 10), (4, 5_201_027, 1)],
         &[(4, 19_181, 400), (4, 5_209_005, 2), (4, 5_209_001, 1)],
@@ -46,18 +80,84 @@ pub(super) fn tm_ploy_gift_rewards(id: u32) -> &'static [Triplet] {
         &[(4, 19_178, 20_000), (4, 5_209_005, 25), (4, 5_201_026, 1)],
         &[(4, 29_034, 10), (4, 5_209_005, 2), (4, 5_209_001, 1)],
         &[(4, 29_034, 100), (4, 5_209_005, 10), (4, 5_201_027, 1)],
-        &[(4, 20_413, 1), (4, 10_015, 2_000), (4, 5_209_005, 2), (4, 5_209_001, 1)],
+        &[
+            (4, 20_413, 1),
+            (4, 10_015, 2_000),
+            (4, 5_209_005, 2),
+            (4, 5_209_001, 1),
+        ],
         &[(4, 20_413, 10), (4, 5_209_005, 10), (4, 5_201_027, 1)],
-        &[(4, 28_929, 1), (4, 28_722, 1), (4, 28_604, 1), (4, 10_015, 5_000), (4, 5_209_005, 4), (4, 5_209_002, 1)],
-        &[(4, 20_137, 1), (4, 10_015, 10_000), (4, 5_209_005, 6), (4, 5_209_003, 1)],
-        &[(4, 20_137, 2), (4, 28_929, 1), (4, 28_722, 1), (4, 28_604, 1), (4, 10_015, 15_000), (4, 5_209_005, 20), (4, 5_209_004, 1)],
-        &[(4, 20_137, 4), (4, 28_929, 3), (4, 28_722, 2), (4, 28_604, 2), (4, 10_015, 15_000), (4, 5_209_005, 25), (4, 5_201_026, 1)],
-        &[(4, 5_330_004, 200), (4, 5_201_032, 20), (4, 5_201_012, 100), (4, 5_201_013, 10), (4, 5_201_025, 5), (4, 5_201_026, 1)],
-        &[(4, 5_600_001, 250), (4, 5_201_033, 25), (4, 10_049, 700), (4, 5_201_012, 100), (4, 5_201_013, 10), (4, 5_201_025, 5), (4, 5_201_026, 1)],
-        &[(4, 5_330_005, 200), (4, 5_201_034, 20), (4, 5_201_012, 100), (4, 5_201_013, 10), (4, 5_201_025, 5), (4, 5_201_026, 1)],
-        &[(4, 5_600_002, 250), (4, 5_201_035, 25), (4, 10_049, 700), (4, 5_201_012, 100), (4, 5_201_013, 10), (4, 5_201_025, 5), (4, 5_201_026, 1)],
+        &[
+            (4, 28_929, 1),
+            (4, 28_722, 1),
+            (4, 28_604, 1),
+            (4, 10_015, 5_000),
+            (4, 5_209_005, 4),
+            (4, 5_209_002, 1),
+        ],
+        &[
+            (4, 20_137, 1),
+            (4, 10_015, 10_000),
+            (4, 5_209_005, 6),
+            (4, 5_209_003, 1),
+        ],
+        &[
+            (4, 20_137, 2),
+            (4, 28_929, 1),
+            (4, 28_722, 1),
+            (4, 28_604, 1),
+            (4, 10_015, 15_000),
+            (4, 5_209_005, 20),
+            (4, 5_209_004, 1),
+        ],
+        &[
+            (4, 20_137, 4),
+            (4, 28_929, 3),
+            (4, 28_722, 2),
+            (4, 28_604, 2),
+            (4, 10_015, 15_000),
+            (4, 5_209_005, 25),
+            (4, 5_201_026, 1),
+        ],
+        &[
+            (4, 5_330_004, 200),
+            (4, 5_201_032, 20),
+            (4, 5_201_012, 100),
+            (4, 5_201_013, 10),
+            (4, 5_201_025, 5),
+            (4, 5_201_026, 1),
+        ],
+        &[
+            (4, 5_600_001, 250),
+            (4, 5_201_033, 25),
+            (4, 10_049, 700),
+            (4, 5_201_012, 100),
+            (4, 5_201_013, 10),
+            (4, 5_201_025, 5),
+            (4, 5_201_026, 1),
+        ],
+        &[
+            (4, 5_330_005, 200),
+            (4, 5_201_034, 20),
+            (4, 5_201_012, 100),
+            (4, 5_201_013, 10),
+            (4, 5_201_025, 5),
+            (4, 5_201_026, 1),
+        ],
+        &[
+            (4, 5_600_002, 250),
+            (4, 5_201_035, 25),
+            (4, 10_049, 700),
+            (4, 5_201_012, 100),
+            (4, 5_201_013, 10),
+            (4, 5_201_025, 5),
+            (4, 5_201_026, 1),
+        ],
     ];
-    id.checked_sub(1).and_then(|idx| ROWS.get(idx as usize)).copied().unwrap_or(&[])
+    id.checked_sub(1)
+        .and_then(|idx| ROWS.get(idx as usize))
+        .copied()
+        .unwrap_or(&[])
 }
 
 pub(super) struct ActDailyRow {
@@ -68,30 +168,124 @@ pub(super) struct ActDailyRow {
 }
 
 pub(super) const ACT_DAILY_ROWS: &[ActDailyRow] = &[
-    ActDailyRow { id: 1, goldprice: 0, reward1: &[(2, 0, 20)], reward2: &[(4, 22_102, 1), (4, 22_202, 1)] },
-    ActDailyRow { id: 2, goldprice: 10, reward1: &[(4, 14_374, 1)], reward2: &[(2, 0, 100), (1, 0, 500_000)] },
-    ActDailyRow { id: 3, goldprice: 20, reward1: &[(4, 14_374, 1)], reward2: &[(2, 0, 150), (1, 0, 1_000_000)] },
-    ActDailyRow { id: 4, goldprice: 60, reward1: &[(4, 14_374, 1)], reward2: &[(2, 0, 200), (4, 21_045, 1), (4, 28_629, 1)] },
-    ActDailyRow { id: 5, goldprice: 600, reward1: &[], reward2: &[] },
-    ActDailyRow { id: 6, goldprice: 240, reward1: &[(4, 14_374, 5)], reward2: &[(2, 0, 300), (4, 21_045, 5), (4, 28_629, 3)] },
-    ActDailyRow { id: 7, goldprice: 600, reward1: &[(4, 14_374, 10)], reward2: &[(2, 0, 600), (4, 21_045, 10), (4, 28_629, 5)] },
-    ActDailyRow { id: 8, goldprice: 880, reward1: &[(4, 14_374, 15)], reward2: &[(2, 0, 900), (4, 21_045, 15), (4, 28_629, 7)] },
-    ActDailyRow { id: 9, goldprice: 5_800, reward1: &[(4, 14_374, 50)], reward2: &[(2, 0, 6_000), (4, 21_045, 50), (4, 28_629, 15), (4, 28_672, 30)] },
-    ActDailyRow { id: 10, goldprice: 5_800, reward1: &[(4, 14_374, 50)], reward2: &[(2, 0, 6_000), (4, 21_045, 50), (4, 28_629, 15), (4, 21_046, 40)] },
-    ActDailyRow { id: 11, goldprice: 5_800, reward1: &[(4, 14_374, 50)], reward2: &[(2, 0, 6_000), (4, 21_045, 50), (4, 28_629, 15), (4, 28_070, 40)] },
-    ActDailyRow { id: 12, goldprice: 5_800, reward1: &[(4, 14_374, 50)], reward2: &[(2, 0, 6_000), (4, 21_045, 50), (4, 28_629, 15), (4, 28_660, 40)] },
+    ActDailyRow {
+        id: 1,
+        goldprice: 0,
+        reward1: &[(2, 0, 20)],
+        reward2: &[(4, 22_102, 1), (4, 22_202, 1)],
+    },
+    ActDailyRow {
+        id: 2,
+        goldprice: 10,
+        reward1: &[(4, 14_374, 1)],
+        reward2: &[(2, 0, 100), (1, 0, 500_000)],
+    },
+    ActDailyRow {
+        id: 3,
+        goldprice: 20,
+        reward1: &[(4, 14_374, 1)],
+        reward2: &[(2, 0, 150), (1, 0, 1_000_000)],
+    },
+    ActDailyRow {
+        id: 4,
+        goldprice: 60,
+        reward1: &[(4, 14_374, 1)],
+        reward2: &[(2, 0, 200), (4, 21_045, 1), (4, 28_629, 1)],
+    },
+    ActDailyRow {
+        id: 5,
+        goldprice: 600,
+        reward1: &[],
+        reward2: &[],
+    },
+    ActDailyRow {
+        id: 6,
+        goldprice: 240,
+        reward1: &[(4, 14_374, 5)],
+        reward2: &[(2, 0, 300), (4, 21_045, 5), (4, 28_629, 3)],
+    },
+    ActDailyRow {
+        id: 7,
+        goldprice: 600,
+        reward1: &[(4, 14_374, 10)],
+        reward2: &[(2, 0, 600), (4, 21_045, 10), (4, 28_629, 5)],
+    },
+    ActDailyRow {
+        id: 8,
+        goldprice: 880,
+        reward1: &[(4, 14_374, 15)],
+        reward2: &[(2, 0, 900), (4, 21_045, 15), (4, 28_629, 7)],
+    },
+    ActDailyRow {
+        id: 9,
+        goldprice: 5_800,
+        reward1: &[(4, 14_374, 50)],
+        reward2: &[
+            (2, 0, 6_000),
+            (4, 21_045, 50),
+            (4, 28_629, 15),
+            (4, 28_672, 30),
+        ],
+    },
+    ActDailyRow {
+        id: 10,
+        goldprice: 5_800,
+        reward1: &[(4, 14_374, 50)],
+        reward2: &[
+            (2, 0, 6_000),
+            (4, 21_045, 50),
+            (4, 28_629, 15),
+            (4, 21_046, 40),
+        ],
+    },
+    ActDailyRow {
+        id: 11,
+        goldprice: 5_800,
+        reward1: &[(4, 14_374, 50)],
+        reward2: &[
+            (2, 0, 6_000),
+            (4, 21_045, 50),
+            (4, 28_629, 15),
+            (4, 28_070, 40),
+        ],
+    },
+    ActDailyRow {
+        id: 12,
+        goldprice: 5_800,
+        reward1: &[(4, 14_374, 50)],
+        reward2: &[
+            (2, 0, 6_000),
+            (4, 21_045, 50),
+            (4, 28_629, 15),
+            (4, 28_660, 40),
+        ],
+    },
 ];
 
 pub(super) const ACT_DAILY_SHOP_ROWS: &[(u32, u32, u32, u32, u32)] = &[
-    (1, 27_941, 1, 100, 1), (2, 28_030, 1, 200, 1), (3, 28_604, 1, 300, 1),
-    (4, 28_070, 10, 15, 8), (5, 28_672, 10, 20, 6), (6, 28_682, 1, 30, 4),
-    (7, 28_680, 10, 15, 8), (8, 28_070, 10, 20, 8), (9, 28_672, 10, 25, 6),
-    (10, 28_682, 1, 40, 4), (11, 28_680, 10, 20, 8), (12, 28_622, 1, 5, 10),
-    (13, 28_623, 1, 3, 10), (14, 28_622, 1, 4, 5), (15, 28_623, 1, 2, 5),
+    (1, 27_941, 1, 100, 1),
+    (2, 28_030, 1, 200, 1),
+    (3, 28_604, 1, 300, 1),
+    (4, 28_070, 10, 15, 8),
+    (5, 28_672, 10, 20, 6),
+    (6, 28_682, 1, 30, 4),
+    (7, 28_680, 10, 15, 8),
+    (8, 28_070, 10, 20, 8),
+    (9, 28_672, 10, 25, 6),
+    (10, 28_682, 1, 40, 4),
+    (11, 28_680, 10, 20, 8),
+    (12, 28_622, 1, 5, 10),
+    (13, 28_623, 1, 3, 10),
+    (14, 28_622, 1, 4, 5),
+    (15, 28_623, 1, 2, 5),
 ];
 
 const ACT_DAILY_POINT_ROWS: &[(u32, u64, u32)] = &[
-    (1, 300, 21_079), (2, 3_500, 21_083), (3, 10_000, 21_080), (4, 20_000, 21_081), (5, 30_000, 21_082),
+    (1, 300, 21_079),
+    (2, 3_500, 21_083),
+    (3, 10_000, 21_080),
+    (4, 20_000, 21_081),
+    (5, 30_000, 21_082),
 ];
 
 pub(super) struct DailyRecharge2Row {
@@ -102,11 +296,36 @@ pub(super) struct DailyRecharge2Row {
 }
 
 pub(super) const DAILY_RECHARGE2_ROWS: &[DailyRecharge2Row] = &[
-    DailyRecharge2Row { id: 1, goldprice: 880, limit: 1, reward: &[(4, 19_135, 10_000), (4, 19_136, 5), (2, 0, 880)] },
-    DailyRecharge2Row { id: 2, goldprice: 5_800, limit: 20, reward: &[(4, 19_136, 99), (4, 19_144, 20), (2, 0, 5_800)] },
-    DailyRecharge2Row { id: 3, goldprice: 5_800, limit: 10, reward: &[(4, 19_144, 50), (4, 4_700_110, 300), (2, 0, 5_800)] },
-    DailyRecharge2Row { id: 4, goldprice: 5_800, limit: 2, reward: &[(4, 19_135, 50_000), (2, 0, 5_800)] },
-    DailyRecharge2Row { id: 5, goldprice: 880, limit: 5, reward: &[(4, 19_155, 30), (4, 19_136, 5), (2, 0, 880)] },
+    DailyRecharge2Row {
+        id: 1,
+        goldprice: 880,
+        limit: 1,
+        reward: &[(4, 19_135, 10_000), (4, 19_136, 5), (2, 0, 880)],
+    },
+    DailyRecharge2Row {
+        id: 2,
+        goldprice: 5_800,
+        limit: 20,
+        reward: &[(4, 19_136, 99), (4, 19_144, 20), (2, 0, 5_800)],
+    },
+    DailyRecharge2Row {
+        id: 3,
+        goldprice: 5_800,
+        limit: 10,
+        reward: &[(4, 19_144, 50), (4, 4_700_110, 300), (2, 0, 5_800)],
+    },
+    DailyRecharge2Row {
+        id: 4,
+        goldprice: 5_800,
+        limit: 2,
+        reward: &[(4, 19_135, 50_000), (2, 0, 5_800)],
+    },
+    DailyRecharge2Row {
+        id: 5,
+        goldprice: 880,
+        limit: 5,
+        reward: &[(4, 19_155, 30), (4, 19_136, 5), (2, 0, 880)],
+    },
 ];
 
 pub(super) struct WeekGiftRow {
@@ -122,48 +341,518 @@ pub(super) struct WeekGiftRow {
 }
 
 pub(super) const ACT_WEEK_GIFT_ROWS: &[WeekGiftRow] = &[
-    WeekGiftRow { id: 1, min_lv: 1, max_lv: 100, tabs: 1, kind: 1, gold_cost: 0, recharge_rmb: 0, buy_times: 1, reward: &[(4, 16_012, 2), (2, 0, 88), (4, 22_102, 4)] },
-    WeekGiftRow { id: 2, min_lv: 1, max_lv: 100, tabs: 1, kind: 1, gold_cost: 128, recharge_rmb: 0, buy_times: 1, reward: &[(4, 28_002, 4), (4, 22_102, 3), (4, 22_202, 3), (4, 181_002, 15)] },
-    WeekGiftRow { id: 3, min_lv: 1, max_lv: 100, tabs: 1, kind: 1, gold_cost: 358, recharge_rmb: 0, buy_times: 2, reward: &[(4, 16_012, 2), (4, 22_102, 4), (2, 0, 88)] },
-    WeekGiftRow { id: 4, min_lv: 1, max_lv: 100, tabs: 1, kind: 2, gold_cost: 0, recharge_rmb: 6, buy_times: 4, reward: &[(4, 33_006, 1), (2, 0, 888), (4, 29_237, 1)] },
-    WeekGiftRow { id: 5, min_lv: 1, max_lv: 100, tabs: 1, kind: 2, gold_cost: 0, recharge_rmb: 98, buy_times: 3, reward: &[(4, 28_002, 4), (4, 22_102, 3), (4, 22_202, 3), (4, 181_002, 15)] },
-    WeekGiftRow { id: 6, min_lv: 1, max_lv: 100, tabs: 1, kind: 2, gold_cost: 0, recharge_rmb: 418, buy_times: 1, reward: &[(4, 114_003, 1), (4, 16_012, 8), (2, 0, 1_688)] },
-    WeekGiftRow { id: 7, min_lv: 101, max_lv: 130, tabs: 1, kind: 1, gold_cost: 0, recharge_rmb: 0, buy_times: 1, reward: &[(4, 27_600, 40), (4, 10_010, 888), (2, 0, 288)] },
-    WeekGiftRow { id: 8, min_lv: 101, max_lv: 130, tabs: 1, kind: 1, gold_cost: 128, recharge_rmb: 0, buy_times: 1, reward: &[(4, 28_002, 4), (4, 22_102, 3), (4, 22_202, 3), (4, 181_002, 15)] },
-    WeekGiftRow { id: 9, min_lv: 101, max_lv: 130, tabs: 1, kind: 1, gold_cost: 358, recharge_rmb: 0, buy_times: 2, reward: &[(4, 27_403, 10), (4, 200_003, 10), (2, 0, 188)] },
-    WeekGiftRow { id: 10, min_lv: 101, max_lv: 130, tabs: 1, kind: 2, gold_cost: 0, recharge_rmb: 6, buy_times: 4, reward: &[(4, 27_600, 60), (4, 10_010, 1_888), (2, 0, 588)] },
-    WeekGiftRow { id: 11, min_lv: 101, max_lv: 130, tabs: 1, kind: 2, gold_cost: 0, recharge_rmb: 98, buy_times: 3, reward: &[(4, 28_006, 2), (4, 181_002, 10), (4, 10_012, 250)] },
-    WeekGiftRow { id: 12, min_lv: 101, max_lv: 130, tabs: 1, kind: 2, gold_cost: 0, recharge_rmb: 418, buy_times: 1, reward: &[(4, 27_403, 60), (4, 32_002, 1), (4, 200_003, 50)] },
-    WeekGiftRow { id: 13, min_lv: 131, max_lv: 999, tabs: 1, kind: 1, gold_cost: 0, recharge_rmb: 0, buy_times: 1, reward: &[(4, 28_002, 4), (4, 22_102, 3), (4, 22_202, 3), (4, 181_002, 15)] },
-    WeekGiftRow { id: 14, min_lv: 131, max_lv: 999, tabs: 1, kind: 1, gold_cost: 128, recharge_rmb: 0, buy_times: 1, reward: &[(4, 200_003, 10), (4, 10_018, 10), (2, 0, 488)] },
-    WeekGiftRow { id: 15, min_lv: 131, max_lv: 999, tabs: 1, kind: 1, gold_cost: 358, recharge_rmb: 0, buy_times: 2, reward: &[(4, 29_045, 4), (4, 22_102, 5), (2, 0, 288)] },
-    WeekGiftRow { id: 16, min_lv: 131, max_lv: 999, tabs: 1, kind: 2, gold_cost: 0, recharge_rmb: 6, buy_times: 4, reward: &[(4, 27_507, 30), (4, 10_020, 150), (4, 10_018, 50)] },
-    WeekGiftRow { id: 17, min_lv: 131, max_lv: 999, tabs: 1, kind: 2, gold_cost: 0, recharge_rmb: 98, buy_times: 3, reward: &[(4, 200_003, 50), (4, 10_018, 50), (2, 0, 1_288)] },
-    WeekGiftRow { id: 18, min_lv: 131, max_lv: 999, tabs: 1, kind: 2, gold_cost: 0, recharge_rmb: 418, buy_times: 1, reward: &[(4, 29_040, 1), (4, 29_237, 1), (2, 0, 888)] },
-    WeekGiftRow { id: 19, min_lv: 1, max_lv: 100, tabs: 2, kind: 1, gold_cost: 0, recharge_rmb: 0, buy_times: 1, reward: &[(4, 16_012, 2), (2, 0, 88), (4, 22_102, 4)] },
-    WeekGiftRow { id: 20, min_lv: 1, max_lv: 100, tabs: 2, kind: 1, gold_cost: 1_288, recharge_rmb: 0, buy_times: 1, reward: &[(4, 28_002, 4), (4, 22_102, 3), (4, 22_202, 3), (4, 181_002, 15)] },
-    WeekGiftRow { id: 21, min_lv: 1, max_lv: 100, tabs: 2, kind: 1, gold_cost: 3_588, recharge_rmb: 0, buy_times: 2, reward: &[(4, 16_012, 2), (4, 22_102, 4), (2, 0, 88)] },
-    WeekGiftRow { id: 22, min_lv: 1, max_lv: 100, tabs: 2, kind: 2, gold_cost: 0, recharge_rmb: 30, buy_times: 5, reward: &[(4, 33_006, 1), (2, 0, 888), (4, 29_237, 1)] },
-    WeekGiftRow { id: 23, min_lv: 1, max_lv: 100, tabs: 2, kind: 2, gold_cost: 0, recharge_rmb: 68, buy_times: 4, reward: &[(4, 28_002, 4), (4, 22_102, 3), (4, 22_202, 3), (4, 181_002, 15)] },
-    WeekGiftRow { id: 24, min_lv: 1, max_lv: 100, tabs: 2, kind: 2, gold_cost: 0, recharge_rmb: 168, buy_times: 3, reward: &[(4, 114_003, 1), (4, 16_012, 8), (2, 0, 1_688)] },
-    WeekGiftRow { id: 25, min_lv: 1, max_lv: 100, tabs: 2, kind: 2, gold_cost: 0, recharge_rmb: 268, buy_times: 2, reward: &[(4, 27_600, 40), (4, 10_010, 888), (2, 0, 288)] },
-    WeekGiftRow { id: 26, min_lv: 1, max_lv: 100, tabs: 2, kind: 2, gold_cost: 0, recharge_rmb: 648, buy_times: 1, reward: &[(4, 28_002, 4), (4, 22_102, 3), (4, 22_202, 3), (4, 181_002, 15)] },
-    WeekGiftRow { id: 27, min_lv: 101, max_lv: 130, tabs: 2, kind: 1, gold_cost: 0, recharge_rmb: 0, buy_times: 1, reward: &[(4, 27_403, 10), (4, 200_003, 10), (2, 0, 188)] },
-    WeekGiftRow { id: 28, min_lv: 101, max_lv: 130, tabs: 2, kind: 1, gold_cost: 1_288, recharge_rmb: 0, buy_times: 1, reward: &[(4, 27_600, 60), (4, 10_010, 1_888), (2, 0, 588)] },
-    WeekGiftRow { id: 29, min_lv: 101, max_lv: 130, tabs: 2, kind: 1, gold_cost: 3_588, recharge_rmb: 0, buy_times: 2, reward: &[(4, 28_006, 2), (4, 181_002, 10), (4, 10_012, 250)] },
-    WeekGiftRow { id: 30, min_lv: 101, max_lv: 130, tabs: 2, kind: 2, gold_cost: 0, recharge_rmb: 30, buy_times: 5, reward: &[(4, 27_403, 60), (4, 32_002, 1), (4, 200_003, 50)] },
-    WeekGiftRow { id: 31, min_lv: 101, max_lv: 130, tabs: 2, kind: 2, gold_cost: 0, recharge_rmb: 68, buy_times: 4, reward: &[(4, 28_002, 4), (4, 22_102, 3), (4, 22_202, 3), (4, 181_002, 15)] },
-    WeekGiftRow { id: 32, min_lv: 101, max_lv: 130, tabs: 2, kind: 2, gold_cost: 0, recharge_rmb: 168, buy_times: 3, reward: &[(4, 200_003, 10), (4, 10_018, 10), (2, 0, 488)] },
-    WeekGiftRow { id: 33, min_lv: 101, max_lv: 130, tabs: 2, kind: 2, gold_cost: 0, recharge_rmb: 268, buy_times: 2, reward: &[(4, 29_045, 4), (4, 22_102, 5), (2, 0, 288)] },
-    WeekGiftRow { id: 34, min_lv: 101, max_lv: 130, tabs: 2, kind: 2, gold_cost: 0, recharge_rmb: 648, buy_times: 1, reward: &[(4, 27_507, 30), (4, 10_020, 150), (4, 10_018, 50)] },
-    WeekGiftRow { id: 35, min_lv: 131, max_lv: 999, tabs: 2, kind: 1, gold_cost: 0, recharge_rmb: 0, buy_times: 1, reward: &[(4, 200_003, 50), (4, 10_018, 50), (2, 0, 1_288)] },
-    WeekGiftRow { id: 36, min_lv: 131, max_lv: 999, tabs: 2, kind: 1, gold_cost: 1_288, recharge_rmb: 0, buy_times: 1, reward: &[(4, 29_040, 1), (4, 29_237, 1), (2, 0, 888)] },
-    WeekGiftRow { id: 37, min_lv: 131, max_lv: 999, tabs: 2, kind: 1, gold_cost: 3_588, recharge_rmb: 0, buy_times: 2, reward: &[(4, 28_002, 4), (4, 22_102, 3), (4, 22_202, 3), (4, 181_002, 15)] },
-    WeekGiftRow { id: 38, min_lv: 131, max_lv: 999, tabs: 2, kind: 2, gold_cost: 0, recharge_rmb: 30, buy_times: 5, reward: &[(4, 29_045, 4), (4, 22_102, 5), (2, 0, 288)] },
-    WeekGiftRow { id: 39, min_lv: 131, max_lv: 999, tabs: 2, kind: 2, gold_cost: 0, recharge_rmb: 68, buy_times: 4, reward: &[(4, 28_002, 4), (4, 22_102, 3), (4, 22_202, 3), (4, 181_002, 15)] },
-    WeekGiftRow { id: 40, min_lv: 131, max_lv: 999, tabs: 2, kind: 2, gold_cost: 0, recharge_rmb: 168, buy_times: 3, reward: &[(4, 200_003, 50), (4, 10_018, 50), (2, 0, 1_288)] },
-    WeekGiftRow { id: 41, min_lv: 131, max_lv: 999, tabs: 2, kind: 2, gold_cost: 0, recharge_rmb: 268, buy_times: 2, reward: &[(4, 29_040, 1), (4, 29_237, 1), (2, 0, 888)] },
-    WeekGiftRow { id: 42, min_lv: 131, max_lv: 999, tabs: 2, kind: 2, gold_cost: 0, recharge_rmb: 648, buy_times: 1, reward: &[(4, 29_035, 80), (4, 19_007, 200), (4, 19_008, 400)] },
+    WeekGiftRow {
+        id: 1,
+        min_lv: 1,
+        max_lv: 100,
+        tabs: 1,
+        kind: 1,
+        gold_cost: 0,
+        recharge_rmb: 0,
+        buy_times: 1,
+        reward: &[(4, 16_012, 2), (2, 0, 88), (4, 22_102, 4)],
+    },
+    WeekGiftRow {
+        id: 2,
+        min_lv: 1,
+        max_lv: 100,
+        tabs: 1,
+        kind: 1,
+        gold_cost: 128,
+        recharge_rmb: 0,
+        buy_times: 1,
+        reward: &[
+            (4, 28_002, 4),
+            (4, 22_102, 3),
+            (4, 22_202, 3),
+            (4, 181_002, 15),
+        ],
+    },
+    WeekGiftRow {
+        id: 3,
+        min_lv: 1,
+        max_lv: 100,
+        tabs: 1,
+        kind: 1,
+        gold_cost: 358,
+        recharge_rmb: 0,
+        buy_times: 2,
+        reward: &[(4, 16_012, 2), (4, 22_102, 4), (2, 0, 88)],
+    },
+    WeekGiftRow {
+        id: 4,
+        min_lv: 1,
+        max_lv: 100,
+        tabs: 1,
+        kind: 2,
+        gold_cost: 0,
+        recharge_rmb: 6,
+        buy_times: 4,
+        reward: &[(4, 33_006, 1), (2, 0, 888), (4, 29_237, 1)],
+    },
+    WeekGiftRow {
+        id: 5,
+        min_lv: 1,
+        max_lv: 100,
+        tabs: 1,
+        kind: 2,
+        gold_cost: 0,
+        recharge_rmb: 98,
+        buy_times: 3,
+        reward: &[
+            (4, 28_002, 4),
+            (4, 22_102, 3),
+            (4, 22_202, 3),
+            (4, 181_002, 15),
+        ],
+    },
+    WeekGiftRow {
+        id: 6,
+        min_lv: 1,
+        max_lv: 100,
+        tabs: 1,
+        kind: 2,
+        gold_cost: 0,
+        recharge_rmb: 418,
+        buy_times: 1,
+        reward: &[(4, 114_003, 1), (4, 16_012, 8), (2, 0, 1_688)],
+    },
+    WeekGiftRow {
+        id: 7,
+        min_lv: 101,
+        max_lv: 130,
+        tabs: 1,
+        kind: 1,
+        gold_cost: 0,
+        recharge_rmb: 0,
+        buy_times: 1,
+        reward: &[(4, 27_600, 40), (4, 10_010, 888), (2, 0, 288)],
+    },
+    WeekGiftRow {
+        id: 8,
+        min_lv: 101,
+        max_lv: 130,
+        tabs: 1,
+        kind: 1,
+        gold_cost: 128,
+        recharge_rmb: 0,
+        buy_times: 1,
+        reward: &[
+            (4, 28_002, 4),
+            (4, 22_102, 3),
+            (4, 22_202, 3),
+            (4, 181_002, 15),
+        ],
+    },
+    WeekGiftRow {
+        id: 9,
+        min_lv: 101,
+        max_lv: 130,
+        tabs: 1,
+        kind: 1,
+        gold_cost: 358,
+        recharge_rmb: 0,
+        buy_times: 2,
+        reward: &[(4, 27_403, 10), (4, 200_003, 10), (2, 0, 188)],
+    },
+    WeekGiftRow {
+        id: 10,
+        min_lv: 101,
+        max_lv: 130,
+        tabs: 1,
+        kind: 2,
+        gold_cost: 0,
+        recharge_rmb: 6,
+        buy_times: 4,
+        reward: &[(4, 27_600, 60), (4, 10_010, 1_888), (2, 0, 588)],
+    },
+    WeekGiftRow {
+        id: 11,
+        min_lv: 101,
+        max_lv: 130,
+        tabs: 1,
+        kind: 2,
+        gold_cost: 0,
+        recharge_rmb: 98,
+        buy_times: 3,
+        reward: &[(4, 28_006, 2), (4, 181_002, 10), (4, 10_012, 250)],
+    },
+    WeekGiftRow {
+        id: 12,
+        min_lv: 101,
+        max_lv: 130,
+        tabs: 1,
+        kind: 2,
+        gold_cost: 0,
+        recharge_rmb: 418,
+        buy_times: 1,
+        reward: &[(4, 27_403, 60), (4, 32_002, 1), (4, 200_003, 50)],
+    },
+    WeekGiftRow {
+        id: 13,
+        min_lv: 131,
+        max_lv: 999,
+        tabs: 1,
+        kind: 1,
+        gold_cost: 0,
+        recharge_rmb: 0,
+        buy_times: 1,
+        reward: &[
+            (4, 28_002, 4),
+            (4, 22_102, 3),
+            (4, 22_202, 3),
+            (4, 181_002, 15),
+        ],
+    },
+    WeekGiftRow {
+        id: 14,
+        min_lv: 131,
+        max_lv: 999,
+        tabs: 1,
+        kind: 1,
+        gold_cost: 128,
+        recharge_rmb: 0,
+        buy_times: 1,
+        reward: &[(4, 200_003, 10), (4, 10_018, 10), (2, 0, 488)],
+    },
+    WeekGiftRow {
+        id: 15,
+        min_lv: 131,
+        max_lv: 999,
+        tabs: 1,
+        kind: 1,
+        gold_cost: 358,
+        recharge_rmb: 0,
+        buy_times: 2,
+        reward: &[(4, 29_045, 4), (4, 22_102, 5), (2, 0, 288)],
+    },
+    WeekGiftRow {
+        id: 16,
+        min_lv: 131,
+        max_lv: 999,
+        tabs: 1,
+        kind: 2,
+        gold_cost: 0,
+        recharge_rmb: 6,
+        buy_times: 4,
+        reward: &[(4, 27_507, 30), (4, 10_020, 150), (4, 10_018, 50)],
+    },
+    WeekGiftRow {
+        id: 17,
+        min_lv: 131,
+        max_lv: 999,
+        tabs: 1,
+        kind: 2,
+        gold_cost: 0,
+        recharge_rmb: 98,
+        buy_times: 3,
+        reward: &[(4, 200_003, 50), (4, 10_018, 50), (2, 0, 1_288)],
+    },
+    WeekGiftRow {
+        id: 18,
+        min_lv: 131,
+        max_lv: 999,
+        tabs: 1,
+        kind: 2,
+        gold_cost: 0,
+        recharge_rmb: 418,
+        buy_times: 1,
+        reward: &[(4, 29_040, 1), (4, 29_237, 1), (2, 0, 888)],
+    },
+    WeekGiftRow {
+        id: 19,
+        min_lv: 1,
+        max_lv: 100,
+        tabs: 2,
+        kind: 1,
+        gold_cost: 0,
+        recharge_rmb: 0,
+        buy_times: 1,
+        reward: &[(4, 16_012, 2), (2, 0, 88), (4, 22_102, 4)],
+    },
+    WeekGiftRow {
+        id: 20,
+        min_lv: 1,
+        max_lv: 100,
+        tabs: 2,
+        kind: 1,
+        gold_cost: 1_288,
+        recharge_rmb: 0,
+        buy_times: 1,
+        reward: &[
+            (4, 28_002, 4),
+            (4, 22_102, 3),
+            (4, 22_202, 3),
+            (4, 181_002, 15),
+        ],
+    },
+    WeekGiftRow {
+        id: 21,
+        min_lv: 1,
+        max_lv: 100,
+        tabs: 2,
+        kind: 1,
+        gold_cost: 3_588,
+        recharge_rmb: 0,
+        buy_times: 2,
+        reward: &[(4, 16_012, 2), (4, 22_102, 4), (2, 0, 88)],
+    },
+    WeekGiftRow {
+        id: 22,
+        min_lv: 1,
+        max_lv: 100,
+        tabs: 2,
+        kind: 2,
+        gold_cost: 0,
+        recharge_rmb: 30,
+        buy_times: 5,
+        reward: &[(4, 33_006, 1), (2, 0, 888), (4, 29_237, 1)],
+    },
+    WeekGiftRow {
+        id: 23,
+        min_lv: 1,
+        max_lv: 100,
+        tabs: 2,
+        kind: 2,
+        gold_cost: 0,
+        recharge_rmb: 68,
+        buy_times: 4,
+        reward: &[
+            (4, 28_002, 4),
+            (4, 22_102, 3),
+            (4, 22_202, 3),
+            (4, 181_002, 15),
+        ],
+    },
+    WeekGiftRow {
+        id: 24,
+        min_lv: 1,
+        max_lv: 100,
+        tabs: 2,
+        kind: 2,
+        gold_cost: 0,
+        recharge_rmb: 168,
+        buy_times: 3,
+        reward: &[(4, 114_003, 1), (4, 16_012, 8), (2, 0, 1_688)],
+    },
+    WeekGiftRow {
+        id: 25,
+        min_lv: 1,
+        max_lv: 100,
+        tabs: 2,
+        kind: 2,
+        gold_cost: 0,
+        recharge_rmb: 268,
+        buy_times: 2,
+        reward: &[(4, 27_600, 40), (4, 10_010, 888), (2, 0, 288)],
+    },
+    WeekGiftRow {
+        id: 26,
+        min_lv: 1,
+        max_lv: 100,
+        tabs: 2,
+        kind: 2,
+        gold_cost: 0,
+        recharge_rmb: 648,
+        buy_times: 1,
+        reward: &[
+            (4, 28_002, 4),
+            (4, 22_102, 3),
+            (4, 22_202, 3),
+            (4, 181_002, 15),
+        ],
+    },
+    WeekGiftRow {
+        id: 27,
+        min_lv: 101,
+        max_lv: 130,
+        tabs: 2,
+        kind: 1,
+        gold_cost: 0,
+        recharge_rmb: 0,
+        buy_times: 1,
+        reward: &[(4, 27_403, 10), (4, 200_003, 10), (2, 0, 188)],
+    },
+    WeekGiftRow {
+        id: 28,
+        min_lv: 101,
+        max_lv: 130,
+        tabs: 2,
+        kind: 1,
+        gold_cost: 1_288,
+        recharge_rmb: 0,
+        buy_times: 1,
+        reward: &[(4, 27_600, 60), (4, 10_010, 1_888), (2, 0, 588)],
+    },
+    WeekGiftRow {
+        id: 29,
+        min_lv: 101,
+        max_lv: 130,
+        tabs: 2,
+        kind: 1,
+        gold_cost: 3_588,
+        recharge_rmb: 0,
+        buy_times: 2,
+        reward: &[(4, 28_006, 2), (4, 181_002, 10), (4, 10_012, 250)],
+    },
+    WeekGiftRow {
+        id: 30,
+        min_lv: 101,
+        max_lv: 130,
+        tabs: 2,
+        kind: 2,
+        gold_cost: 0,
+        recharge_rmb: 30,
+        buy_times: 5,
+        reward: &[(4, 27_403, 60), (4, 32_002, 1), (4, 200_003, 50)],
+    },
+    WeekGiftRow {
+        id: 31,
+        min_lv: 101,
+        max_lv: 130,
+        tabs: 2,
+        kind: 2,
+        gold_cost: 0,
+        recharge_rmb: 68,
+        buy_times: 4,
+        reward: &[
+            (4, 28_002, 4),
+            (4, 22_102, 3),
+            (4, 22_202, 3),
+            (4, 181_002, 15),
+        ],
+    },
+    WeekGiftRow {
+        id: 32,
+        min_lv: 101,
+        max_lv: 130,
+        tabs: 2,
+        kind: 2,
+        gold_cost: 0,
+        recharge_rmb: 168,
+        buy_times: 3,
+        reward: &[(4, 200_003, 10), (4, 10_018, 10), (2, 0, 488)],
+    },
+    WeekGiftRow {
+        id: 33,
+        min_lv: 101,
+        max_lv: 130,
+        tabs: 2,
+        kind: 2,
+        gold_cost: 0,
+        recharge_rmb: 268,
+        buy_times: 2,
+        reward: &[(4, 29_045, 4), (4, 22_102, 5), (2, 0, 288)],
+    },
+    WeekGiftRow {
+        id: 34,
+        min_lv: 101,
+        max_lv: 130,
+        tabs: 2,
+        kind: 2,
+        gold_cost: 0,
+        recharge_rmb: 648,
+        buy_times: 1,
+        reward: &[(4, 27_507, 30), (4, 10_020, 150), (4, 10_018, 50)],
+    },
+    WeekGiftRow {
+        id: 35,
+        min_lv: 131,
+        max_lv: 999,
+        tabs: 2,
+        kind: 1,
+        gold_cost: 0,
+        recharge_rmb: 0,
+        buy_times: 1,
+        reward: &[(4, 200_003, 50), (4, 10_018, 50), (2, 0, 1_288)],
+    },
+    WeekGiftRow {
+        id: 36,
+        min_lv: 131,
+        max_lv: 999,
+        tabs: 2,
+        kind: 1,
+        gold_cost: 1_288,
+        recharge_rmb: 0,
+        buy_times: 1,
+        reward: &[(4, 29_040, 1), (4, 29_237, 1), (2, 0, 888)],
+    },
+    WeekGiftRow {
+        id: 37,
+        min_lv: 131,
+        max_lv: 999,
+        tabs: 2,
+        kind: 1,
+        gold_cost: 3_588,
+        recharge_rmb: 0,
+        buy_times: 2,
+        reward: &[
+            (4, 28_002, 4),
+            (4, 22_102, 3),
+            (4, 22_202, 3),
+            (4, 181_002, 15),
+        ],
+    },
+    WeekGiftRow {
+        id: 38,
+        min_lv: 131,
+        max_lv: 999,
+        tabs: 2,
+        kind: 2,
+        gold_cost: 0,
+        recharge_rmb: 30,
+        buy_times: 5,
+        reward: &[(4, 29_045, 4), (4, 22_102, 5), (2, 0, 288)],
+    },
+    WeekGiftRow {
+        id: 39,
+        min_lv: 131,
+        max_lv: 999,
+        tabs: 2,
+        kind: 2,
+        gold_cost: 0,
+        recharge_rmb: 68,
+        buy_times: 4,
+        reward: &[
+            (4, 28_002, 4),
+            (4, 22_102, 3),
+            (4, 22_202, 3),
+            (4, 181_002, 15),
+        ],
+    },
+    WeekGiftRow {
+        id: 40,
+        min_lv: 131,
+        max_lv: 999,
+        tabs: 2,
+        kind: 2,
+        gold_cost: 0,
+        recharge_rmb: 168,
+        buy_times: 3,
+        reward: &[(4, 200_003, 50), (4, 10_018, 50), (2, 0, 1_288)],
+    },
+    WeekGiftRow {
+        id: 41,
+        min_lv: 131,
+        max_lv: 999,
+        tabs: 2,
+        kind: 2,
+        gold_cost: 0,
+        recharge_rmb: 268,
+        buy_times: 2,
+        reward: &[(4, 29_040, 1), (4, 29_237, 1), (2, 0, 888)],
+    },
+    WeekGiftRow {
+        id: 42,
+        min_lv: 131,
+        max_lv: 999,
+        tabs: 2,
+        kind: 2,
+        gold_cost: 0,
+        recharge_rmb: 648,
+        buy_times: 1,
+        reward: &[(4, 29_035, 80), (4, 19_007, 200), (4, 19_008, 400)],
+    },
 ];
 
 pub(super) const QUARTER_REWARDS: [&[Triplet]; 4] = [
@@ -180,16 +869,31 @@ const FIRST_GIFT_TIERS: &[(u32, u64, &[Triplet])] = &[
 ];
 
 pub(super) const DIANQUAN_ROWS: &[(u32, u64, u32, u32)] = &[
-    (1, 60, 2701, 2601), (2, 300, 2702, 2602), (3, 680, 2703, 2603), (4, 980, 2704, 2604),
-    (5, 1_680, 2705, 2605), (6, 2_680, 2706, 2606), (7, 4_180, 2707, 2607), (8, 6_480, 2708, 2608),
-    (9, 20_000, 2709, 2609), (10, 200_000, 2710, 2610),
+    (1, 60, 2701, 2601),
+    (2, 300, 2702, 2602),
+    (3, 680, 2703, 2603),
+    (4, 980, 2704, 2604),
+    (5, 1_680, 2705, 2605),
+    (6, 2_680, 2706, 2606),
+    (7, 4_180, 2707, 2607),
+    (8, 6_480, 2708, 2608),
+    (9, 20_000, 2709, 2609),
+    (10, 200_000, 2710, 2610),
 ];
 
 pub(super) const RECHARGE_CURRENT_ROWS: &[(u32, u64, &[Triplet])] = &[
     (1, 240, &[(4, 19_133, 1), (4, 19_135, 3_000), (2, 0, 240)]),
-    (2, 1_500, &[(4, 19_133, 3), (4, 19_135, 15_000), (2, 0, 1_500)]),
+    (
+        2,
+        1_500,
+        &[(4, 19_133, 3), (4, 19_135, 15_000), (2, 0, 1_500)],
+    ),
     (3, 5_800, &[(4, 19_133, 3), (4, 19_136, 50), (2, 0, 5_800)]),
-    (4, 58_000, &[(4, 19_133, 30), (4, 19_136, 500), (2, 0, 58_000)]),
+    (
+        4,
+        58_000,
+        &[(4, 19_133, 30), (4, 19_136, 500), (2, 0, 58_000)],
+    ),
 ];
 
 pub(super) const TM_RECHARGE_CURRENT_ROWS: &[(u32, u64, &[Triplet])] = &[
@@ -200,11 +904,21 @@ pub(super) const TM_RECHARGE_CURRENT_ROWS: &[(u32, u64, &[Triplet])] = &[
 ];
 
 pub(super) const ACTIVE_TASK_SHOP_WARES: &[(u32, u32, u32, u32, u32)] = &[
-    (1, 19_903, 20, 10, 1), (2, 39_238, 10, 50, 1), (3, 19_144, 2, 10, 1),
-    (4, 19_903, 30, 15, 1), (5, 39_238, 20, 100, 1), (6, 19_144, 4, 10, 1),
-    (7, 4_700_110, 20, 80, 5), (8, 39_238, 40, 150, 1), (9, 19_144, 6, 10, 1),
-    (10, 19_136, 5, 40, 2), (11, 39_238, 80, 200, 1), (12, 19_144, 8, 10, 1),
-    (13, 19_136, 15, 120, 6), (14, 20_080, 80, 250, 1), (15, 19_144, 10, 10, 1),
+    (1, 19_903, 20, 10, 1),
+    (2, 39_238, 10, 50, 1),
+    (3, 19_144, 2, 10, 1),
+    (4, 19_903, 30, 15, 1),
+    (5, 39_238, 20, 100, 1),
+    (6, 19_144, 4, 10, 1),
+    (7, 4_700_110, 20, 80, 5),
+    (8, 39_238, 40, 150, 1),
+    (9, 19_144, 6, 10, 1),
+    (10, 19_136, 5, 40, 2),
+    (11, 39_238, 80, 200, 1),
+    (12, 19_144, 8, 10, 1),
+    (13, 19_136, 15, 120, 6),
+    (14, 20_080, 80, 250, 1),
+    (15, 19_144, 10, 10, 1),
 ];
 
 pub(super) type ActiveTaskShopGiftRow = (u32, Option<u64>, u64, u32, &'static [Triplet]);
@@ -222,47 +936,116 @@ pub(super) const EIGHT_YEARS_CHARGES: &[(u32, u64, &[Triplet])] = &[
     (3, 1_500, &[]),
     (4, 0, &[(95, 0, 1), (2, 0, 188)]),
     (5, 240, &[(2, 0, 240), (95, 0, 6), (4, 20_911, 1)]),
-    (6, 880, &[(2, 0, 880), (95, 0, 19), (4, 20_344, 1), (4, 19_129, 2), (4, 20_911, 3)]),
-    (7, 1_500, &[(2, 0, 1_500), (95, 0, 33), (4, 20_344, 2), (4, 19_129, 4), (4, 20_911, 5)]),
-    (8, 5_800, &[(2, 0, 5_800), (95, 0, 130), (4, 20_344, 6), (4, 19_129, 12), (4, 20_911, 20)]),
+    (
+        6,
+        880,
+        &[
+            (2, 0, 880),
+            (95, 0, 19),
+            (4, 20_344, 1),
+            (4, 19_129, 2),
+            (4, 20_911, 3),
+        ],
+    ),
+    (
+        7,
+        1_500,
+        &[
+            (2, 0, 1_500),
+            (95, 0, 33),
+            (4, 20_344, 2),
+            (4, 19_129, 4),
+            (4, 20_911, 5),
+        ],
+    ),
+    (
+        8,
+        5_800,
+        &[
+            (2, 0, 5_800),
+            (95, 0, 130),
+            (4, 20_344, 6),
+            (4, 19_129, 12),
+            (4, 20_911, 20),
+        ],
+    ),
     (9, 240, &[(2, 0, 240), (97, 0, 1), (4, 20_911, 1)]),
-    (10, 880, &[(2, 0, 880), (97, 0, 3), (4, 20_344, 1), (4, 19_129, 2), (4, 20_911, 3)]),
-    (11, 1_500, &[(2, 0, 1_500), (97, 0, 5), (4, 20_344, 2), (4, 19_129, 4), (4, 20_911, 5)]),
-    (12, 5_800, &[(2, 0, 5_800), (97, 0, 21), (4, 20_344, 6), (4, 19_129, 12), (4, 20_911, 20)]),
+    (
+        10,
+        880,
+        &[
+            (2, 0, 880),
+            (97, 0, 3),
+            (4, 20_344, 1),
+            (4, 19_129, 2),
+            (4, 20_911, 3),
+        ],
+    ),
+    (
+        11,
+        1_500,
+        &[
+            (2, 0, 1_500),
+            (97, 0, 5),
+            (4, 20_344, 2),
+            (4, 19_129, 4),
+            (4, 20_911, 5),
+        ],
+    ),
+    (
+        12,
+        5_800,
+        &[
+            (2, 0, 5_800),
+            (97, 0, 21),
+            (4, 20_344, 6),
+            (4, 19_129, 12),
+            (4, 20_911, 20),
+        ],
+    ),
 ];
 
 #[inline]
 pub(super) fn lookup_act_daily_row(id: u32) -> Option<&'static ActDailyRow> {
-    id.checked_sub(1).and_then(|idx| ACT_DAILY_ROWS.get(idx as usize))
+    id.checked_sub(1)
+        .and_then(|idx| ACT_DAILY_ROWS.get(idx as usize))
 }
 
 #[inline]
 pub(super) fn lookup_act_daily_shop_row(id: u32) -> Option<&'static (u32, u32, u32, u32, u32)> {
-    id.checked_sub(1).and_then(|idx| ACT_DAILY_SHOP_ROWS.get(idx as usize))
+    id.checked_sub(1)
+        .and_then(|idx| ACT_DAILY_SHOP_ROWS.get(idx as usize))
 }
 
 #[inline]
 pub(super) fn lookup_act_daily_point_row(id: u32) -> Option<&'static (u32, u64, u32)> {
-    id.checked_sub(1).and_then(|idx| ACT_DAILY_POINT_ROWS.get(idx as usize))
+    id.checked_sub(1)
+        .and_then(|idx| ACT_DAILY_POINT_ROWS.get(idx as usize))
 }
 
 #[inline]
 pub(super) fn lookup_daily_recharge2_row(id: u32) -> Option<&'static DailyRecharge2Row> {
-    id.checked_sub(1).and_then(|idx| DAILY_RECHARGE2_ROWS.get(idx as usize))
+    id.checked_sub(1)
+        .and_then(|idx| DAILY_RECHARGE2_ROWS.get(idx as usize))
 }
 
 #[inline]
 pub(super) fn lookup_week_gift_row(id: u32) -> Option<&'static WeekGiftRow> {
-    id.checked_sub(1).and_then(|idx| ACT_WEEK_GIFT_ROWS.get(idx as usize))
+    id.checked_sub(1)
+        .and_then(|idx| ACT_WEEK_GIFT_ROWS.get(idx as usize))
 }
 
 #[inline]
 pub(super) fn lookup_first_gift_tier(tier: u32) -> Option<&'static (u32, u64, &'static [Triplet])> {
-    tier.checked_sub(1).and_then(|idx| FIRST_GIFT_TIERS.get(idx as usize))
+    tier.checked_sub(1)
+        .and_then(|idx| FIRST_GIFT_TIERS.get(idx as usize))
 }
 
 #[inline]
-pub(super) fn lookup_dianquan_row(item_id: u32, pay_id: u32) -> Option<&'static (u32, u64, u32, u32)> {
+pub(super) fn lookup_dianquan_row(
+    item_id: u32,
+    pay_id: u32,
+) -> Option<&'static (u32, u64, u32, u32)> {
     let len = DIANQUAN_ROWS.len();
     [
         item_id.checked_sub(1),
@@ -282,23 +1065,32 @@ pub(super) fn lookup_recharge_current_row(
     id: u32,
     is_tm: bool,
 ) -> Option<&'static (u32, u64, &'static [Triplet])> {
-    let rows = if is_tm { TM_RECHARGE_CURRENT_ROWS } else { RECHARGE_CURRENT_ROWS };
+    let rows = if is_tm {
+        TM_RECHARGE_CURRENT_ROWS
+    } else {
+        RECHARGE_CURRENT_ROWS
+    };
     id.checked_sub(1).and_then(|idx| rows.get(idx as usize))
 }
 
 #[inline]
 pub(super) fn lookup_active_task_shop_ware(id: u32) -> Option<&'static (u32, u32, u32, u32, u32)> {
-    id.checked_sub(1).and_then(|idx| ACTIVE_TASK_SHOP_WARES.get(idx as usize))
+    id.checked_sub(1)
+        .and_then(|idx| ACTIVE_TASK_SHOP_WARES.get(idx as usize))
 }
 
 #[inline]
 pub(super) fn lookup_active_task_shop_gift(id: u32) -> Option<&'static ActiveTaskShopGiftRow> {
-    id.checked_sub(1).and_then(|idx| ACTIVE_TASK_SHOP_GIFTS.get(idx as usize))
+    id.checked_sub(1)
+        .and_then(|idx| ACTIVE_TASK_SHOP_GIFTS.get(idx as usize))
 }
 
 #[inline]
-pub(super) fn lookup_eight_years_charge(id: u32) -> Option<&'static (u32, u64, &'static [Triplet])> {
-    id.checked_sub(1).and_then(|idx| EIGHT_YEARS_CHARGES.get(idx as usize))
+pub(super) fn lookup_eight_years_charge(
+    id: u32,
+) -> Option<&'static (u32, u64, &'static [Triplet])> {
+    id.checked_sub(1)
+        .and_then(|idx| EIGHT_YEARS_CHARGES.get(idx as usize))
 }
 
 // ============================================================================
@@ -312,7 +1104,10 @@ pub(super) fn empty_json_map() -> &'static BTreeMap<String, PlayerJson> {
 }
 
 #[inline]
-pub(super) fn sub_obj_ref<'a>(profile: &'a PlayerProfile, key: &str) -> &'a BTreeMap<String, PlayerJson> {
+pub(super) fn sub_obj_ref<'a>(
+    profile: &'a PlayerProfile,
+    key: &str,
+) -> &'a BTreeMap<String, PlayerJson> {
     profile
         .event_state
         .get(key)
@@ -362,12 +1157,23 @@ pub(super) fn with_sub_obj_mut<R>(
 
 #[inline]
 pub(super) fn get_sub_obj(profile: &PlayerProfile, key: &str) -> BTreeMap<String, PlayerJson> {
-    profile.event_state.get(key).and_then(PlayerJson::as_object).cloned().unwrap_or_default()
+    profile
+        .event_state
+        .get(key)
+        .and_then(PlayerJson::as_object)
+        .cloned()
+        .unwrap_or_default()
 }
 
 #[inline]
-pub(super) fn set_sub_obj(profile: &mut PlayerProfile, key: &str, obj: BTreeMap<String, PlayerJson>) {
-    profile.event_state.insert(key.to_owned(), PlayerJson::Object(obj));
+pub(super) fn set_sub_obj(
+    profile: &mut PlayerProfile,
+    key: &str,
+    obj: BTreeMap<String, PlayerJson>,
+) {
+    profile
+        .event_state
+        .insert(key.to_owned(), PlayerJson::Object(obj));
 }
 
 #[inline]
@@ -377,18 +1183,32 @@ pub(super) fn obj_u64(map: &BTreeMap<String, PlayerJson>, key: &str, default: u6
 
 #[inline]
 pub(super) fn obj_bool(map: &BTreeMap<String, PlayerJson>, key: &str, default: bool) -> bool {
-    map.get(key).and_then(PlayerJson::as_bool).unwrap_or(default)
+    map.get(key)
+        .and_then(PlayerJson::as_bool)
+        .unwrap_or(default)
 }
 
 #[inline]
-pub(super) fn obj_nested(map: &BTreeMap<String, PlayerJson>, key: &str) -> BTreeMap<String, PlayerJson> {
-    map.get(key).and_then(PlayerJson::as_object).cloned().unwrap_or_default()
+pub(super) fn obj_nested(
+    map: &BTreeMap<String, PlayerJson>,
+    key: &str,
+) -> BTreeMap<String, PlayerJson> {
+    map.get(key)
+        .and_then(PlayerJson::as_object)
+        .cloned()
+        .unwrap_or_default()
 }
 
 #[inline]
 pub(super) fn json_u32_array_to_amf(v: Option<&PlayerJson>) -> Value {
     v.and_then(PlayerJson::as_array)
-        .map(|arr| Value::dense_array(arr.iter().filter_map(|x| x.as_u64().map(|n| Value::Int(n as i32))).collect()))
+        .map(|arr| {
+            Value::dense_array(
+                arr.iter()
+                    .filter_map(|x| x.as_u64().map(|n| Value::Int(n as i32)))
+                    .collect(),
+            )
+        })
         .unwrap_or_else(Value::empty_array)
 }
 
@@ -396,20 +1216,32 @@ pub(super) fn triplets_to_amf3(triplets: &[Triplet]) -> Value {
     Value::dense_array(
         triplets
             .iter()
-            .map(|&(pt, tid, qty)| Value::dense_array(vec![Value::Int(pt as i32), Value::Int(tid as i32), u64_to_amf3(qty)]))
+            .map(|&(pt, tid, qty)| {
+                Value::dense_array(vec![
+                    Value::Int(pt as i32),
+                    Value::Int(tid as i32),
+                    u64_to_amf3(qty),
+                ])
+            })
             .collect(),
     )
 }
 
 fn add_pass_score(profile: &mut PlayerProfile, state_key: &str, add_score: u64) {
     with_sub_obj_mut(profile, state_key, |m| {
-        m.insert("score".into(), PlayerJson::from(obj_u64(m, "score", 0).saturating_add(add_score)));
+        m.insert(
+            "score".into(),
+            PlayerJson::from(obj_u64(m, "score", 0).saturating_add(add_score)),
+        );
     });
 }
 
 fn add_sub_currency(profile: &mut PlayerProfile, state_key: &str, field: &str, add_val: u64) {
     with_sub_obj_mut(profile, state_key, |m| {
-        m.insert(field.into(), PlayerJson::from(obj_u64(m, field, 0).saturating_add(add_val)));
+        m.insert(
+            field.into(),
+            PlayerJson::from(obj_u64(m, field, 0).saturating_add(add_val)),
+        );
     });
 }
 
@@ -438,18 +1270,28 @@ pub(crate) fn grant_triplets(
             4 if tid >= 10_000 => {
                 if let Ok((_, bt)) = classify_template_id(tid) {
                     let cur_len = profile.inventory.bags.get(&bt).map_or(0, BTreeMap::len) as u32;
-                    let cur_max = profile.inventory.grid_max_num.get(&bt).copied().unwrap_or_else(|| bt.default_max_grids());
+                    let cur_max = profile
+                        .inventory
+                        .grid_max_num
+                        .get(&bt)
+                        .copied()
+                        .unwrap_or_else(|| bt.default_max_grids());
                     if cur_len + 2 >= cur_max {
                         profile.inventory.grid_max_num.insert(bt, cur_max + 20);
                     }
                 }
-                delta.merge(profile.add_item_with_delta(tid, qty.min(u64::from(u32::MAX)) as u32, now_ts)?.1);
+                delta.merge(
+                    profile
+                        .add_item_with_delta(tid, qty.min(u64::from(u32::MAX)) as u32, now_ts)?
+                        .1,
+                );
             }
             4 if (101..=999).contains(&tid) => {
                 for _ in 0..qty.min(10) {
                     if !gserver_data::is_protagonist_htid(tid) {
                         if (profile.heroes.len() as u32) >= profile.max_hero_capacity() {
-                            profile.hero_bag_buy_times = profile.hero_bag_buy_times.saturating_add(2);
+                            profile.hero_bag_buy_times =
+                                profile.hero_bag_buy_times.saturating_add(2);
                         }
                         hids.push(profile.summon_hero(tid, 1)?);
                     }
@@ -460,7 +1302,8 @@ pub(crate) fn grant_triplets(
                 if tid > 0 && !gserver_data::is_protagonist_htid(tid) {
                     for _ in 0..qty.min(10) {
                         if (profile.heroes.len() as u32) >= profile.max_hero_capacity() {
-                            profile.hero_bag_buy_times = profile.hero_bag_buy_times.saturating_add(2);
+                            profile.hero_bag_buy_times =
+                                profile.hero_bag_buy_times.saturating_add(2);
                         }
                         hids.push(profile.summon_hero(tid, 1)?);
                     }
@@ -594,7 +1437,11 @@ fn try_consume_any_voucher_ticket(
     })
 }
 
-pub(super) fn record_full_recharge_with_festivals(profile: &mut PlayerProfile, gold_equiv: u64, now_ts: u64) {
+pub(super) fn record_full_recharge_with_festivals(
+    profile: &mut PlayerProfile,
+    gold_equiv: u64,
+    now_ts: u64,
+) {
     profile.record_recharge_nb(gold_equiv, now_ts);
     unlock_week_gift_by_rmb(profile, (gold_equiv / 10).max(1), now_ts);
 
@@ -629,7 +1476,10 @@ pub(super) fn record_full_recharge_with_festivals(profile: &mut PlayerProfile, g
         0
     };
     sign.insert("recharge_day_bucket".into(), PlayerJson::from(day_bucket));
-    sign.insert("today_recharge_nb".into(), PlayerJson::from(prev_today.saturating_add(gold_equiv)));
+    sign.insert(
+        "today_recharge_nb".into(),
+        PlayerJson::from(prev_today.saturating_add(gold_equiv)),
+    );
     set_sub_obj(profile, "sign", sign);
 
     let rmb_tier = gold_equiv / 10;
@@ -637,7 +1487,10 @@ pub(super) fn record_full_recharge_with_festivals(profile: &mut PlayerProfile, g
         let mut single = get_sub_obj(profile, "act_single_recharge");
         let tk = rmb_tier.to_string();
         let mut sub = obj_nested(&single, &tk);
-        sub.insert("max_num".into(), PlayerJson::from(obj_u64(&sub, "max_num", 0).saturating_add(1)));
+        sub.insert(
+            "max_num".into(),
+            PlayerJson::from(obj_u64(&sub, "max_num", 0).saturating_add(1)),
+        );
         single.insert(tk, PlayerJson::Object(sub));
         set_sub_obj(profile, "act_single_recharge", single);
     }
@@ -656,7 +1509,13 @@ pub(super) fn record_full_recharge_with_festivals(profile: &mut PlayerProfile, g
 
     let mut syf = get_sub_obj(profile, "six_year_fund");
     let mut syf_rech = obj_nested(&syf, "recharge");
-    for (idx_k, req_nb) in [("1", 300u64), ("2", 680), ("3", 1_280), ("4", 3_280), ("5", 6_480)] {
+    for (idx_k, req_nb) in [
+        ("1", 300u64),
+        ("2", 680),
+        ("3", 1_280),
+        ("4", 3_280),
+        ("5", 6_480),
+    ] {
         if gold_equiv >= req_nb && obj_u64(&syf_rech, idx_k, 0) == 0 {
             syf_rech.insert(idx_k.into(), PlayerJson::from(now_ts));
         }
@@ -686,7 +1545,11 @@ pub(super) struct NormalizedDailyState {
 
 impl NormalizedDailyState {
     pub(super) fn load(profile: &PlayerProfile, now_ts: u64) -> Self {
-        let (day_bucket, week_bucket, month_bucket) = (now_ts / 86_400, now_ts / (7 * 86_400), now_ts / (30 * 86_400));
+        let (day_bucket, week_bucket, month_bucket) = (
+            now_ts / 86_400,
+            now_ts / (7 * 86_400),
+            now_ts / (30 * 86_400),
+        );
         let raw = sub_obj_ref(profile, "daily_discount");
         let same_day = obj_u64(raw, "day_bucket", u64::MAX) == day_bucket;
         let same_week = obj_u64(raw, "week_bucket", u64::MAX) == week_bucket;
@@ -695,15 +1558,39 @@ impl NormalizedDailyState {
             day_bucket,
             week_bucket,
             month_bucket,
-            daily_bought: if same_day { obj_nested(raw, "daily_bought") } else { BTreeMap::new() },
-            weekly_bought: if same_week { obj_nested(raw, "weekly_bought") } else { BTreeMap::new() },
-            monthly_bought: if same_month { obj_nested(raw, "monthly_bought") } else { BTreeMap::new() },
+            daily_bought: if same_day {
+                obj_nested(raw, "daily_bought")
+            } else {
+                BTreeMap::new()
+            },
+            weekly_bought: if same_week {
+                obj_nested(raw, "weekly_bought")
+            } else {
+                BTreeMap::new()
+            },
+            monthly_bought: if same_month {
+                obj_nested(raw, "monthly_bought")
+            } else {
+                BTreeMap::new()
+            },
             prebuy_until_day: obj_u64(raw, "prebuy_until_day", 0),
             day_rec_num: obj_u64(raw, "day_rec_num", 0),
             day_counted_bucket: obj_u64(raw, "day_counted_bucket", 0),
-            redeem: if same_month { obj_nested(raw, "redeem") } else { BTreeMap::new() },
-            recharge_sum: if same_month { obj_u64(raw, "recharge_sum", 0) } else { 0 },
-            point_claimed: if same_month { obj_nested(raw, "point_claimed") } else { BTreeMap::new() },
+            redeem: if same_month {
+                obj_nested(raw, "redeem")
+            } else {
+                BTreeMap::new()
+            },
+            recharge_sum: if same_month {
+                obj_u64(raw, "recharge_sum", 0)
+            } else {
+                0
+            },
+            point_claimed: if same_month {
+                obj_nested(raw, "point_claimed")
+            } else {
+                BTreeMap::new()
+            },
         }
     }
 
@@ -725,16 +1612,24 @@ impl NormalizedDailyState {
     pub(super) fn mark_bought(&mut self, id: u32) {
         let k = id.to_string();
         match id {
-            1..=4 => { self.daily_bought.insert(k, PlayerJson::from(1u32)); }
+            1..=4 => {
+                self.daily_bought.insert(k, PlayerJson::from(1u32));
+            }
             5 => self.prebuy_until_day = self.day_bucket + 7,
-            6..=8 => { self.weekly_bought.insert(k, PlayerJson::from(1u32)); }
-            9..=12 => { self.monthly_bought.insert(k, PlayerJson::from(1u32)); }
+            6..=8 => {
+                self.weekly_bought.insert(k, PlayerJson::from(1u32));
+            }
+            9..=12 => {
+                self.monthly_bought.insert(k, PlayerJson::from(1u32));
+            }
             _ => {}
         }
     }
 
     pub(super) fn maybe_bump_day_rec_num(&mut self, force_on_onekey: bool) {
-        if ((1..=4).all(|id| self.is_bought(id)) || force_on_onekey) && self.day_counted_bucket != self.day_bucket {
+        if ((1..=4).all(|id| self.is_bought(id)) || force_on_onekey)
+            && self.day_counted_bucket != self.day_bucket
+        {
             self.day_rec_num = self.day_rec_num.saturating_add(1);
             self.day_counted_bucket = self.day_bucket;
         }
@@ -764,14 +1659,29 @@ impl NormalizedDailyState {
                 ("week_bucket".into(), PlayerJson::from(self.week_bucket)),
                 ("month_bucket".into(), PlayerJson::from(self.month_bucket)),
                 ("daily_bought".into(), PlayerJson::Object(self.daily_bought)),
-                ("weekly_bought".into(), PlayerJson::Object(self.weekly_bought)),
-                ("monthly_bought".into(), PlayerJson::Object(self.monthly_bought)),
-                ("prebuy_until_day".into(), PlayerJson::from(self.prebuy_until_day)),
+                (
+                    "weekly_bought".into(),
+                    PlayerJson::Object(self.weekly_bought),
+                ),
+                (
+                    "monthly_bought".into(),
+                    PlayerJson::Object(self.monthly_bought),
+                ),
+                (
+                    "prebuy_until_day".into(),
+                    PlayerJson::from(self.prebuy_until_day),
+                ),
                 ("day_rec_num".into(), PlayerJson::from(self.day_rec_num)),
-                ("day_counted_bucket".into(), PlayerJson::from(self.day_counted_bucket)),
+                (
+                    "day_counted_bucket".into(),
+                    PlayerJson::from(self.day_counted_bucket),
+                ),
                 ("redeem".into(), PlayerJson::Object(self.redeem)),
                 ("recharge_sum".into(), PlayerJson::from(self.recharge_sum)),
-                ("point_claimed".into(), PlayerJson::Object(self.point_claimed)),
+                (
+                    "point_claimed".into(),
+                    PlayerJson::Object(self.point_claimed),
+                ),
             ]),
         );
     }
@@ -801,7 +1711,13 @@ impl NormalizedDailyState {
                 (k, Value::Int(st))
             })
             .collect();
-        let map_or_empty = |v: Vec<(String, Value)>| if v.is_empty() { Value::empty_array() } else { Value::map(v) };
+        let map_or_empty = |v: Vec<(String, Value)>| {
+            if v.is_empty() {
+                Value::empty_array()
+            } else {
+                Value::map(v)
+            }
+        };
         vmap!(
             "productBuy" => map_or_empty(prod),
             "canRecDayPreBuy" => map_or_empty(can_rec),
@@ -815,7 +1731,6 @@ impl NormalizedDailyState {
     }
 }
 
-
 pub(super) fn is_card_pass_recharged(profile: &PlayerProfile, state_key: &str) -> bool {
     obj_u64(sub_obj_ref(profile, state_key), "recharge", 0) == 1
 }
@@ -825,8 +1740,15 @@ pub(super) fn build_quarter_info_value(profile: &PlayerProfile, now_ts: u64) -> 
     let q = sub_obj_ref(profile, "act_quarter");
     let (buy_time, end_time) = (obj_u64(q, "buy_time", 0), obj_u64(q, "end_time", 0));
     let is_active = end_time > now_ts;
-    let (weekly_active, monthly_active) = (is_card_pass_recharged(profile, "act_weekly"), is_card_pass_recharged(profile, "act_monthly"));
-    let rec_map = if obj_u64(q, "rec_day_bucket", u64::MAX) == day_bucket { nested_ref(q, "reward_rec") } else { empty_json_map() };
+    let (weekly_active, monthly_active) = (
+        is_card_pass_recharged(profile, "act_weekly"),
+        is_card_pass_recharged(profile, "act_monthly"),
+    );
+    let rec_map = if obj_u64(q, "rec_day_bucket", u64::MAX) == day_bucket {
+        nested_ref(q, "reward_rec")
+    } else {
+        empty_json_map()
+    };
     let mut status_entries = Vec::with_capacity(4);
     let mut rec_entries = Vec::new();
     for idx in 1..=4u32 {
@@ -841,9 +1763,22 @@ pub(super) fn build_quarter_info_value(profile: &PlayerProfile, now_ts: u64) -> 
         if claimed {
             rec_entries.push((k.clone(), Value::Int(1)));
         }
-        status_entries.push((k, Value::Int(if !unlocked { 2 } else if claimed { 1 } else { 3 })));
+        status_entries.push((
+            k,
+            Value::Int(if !unlocked {
+                2
+            } else if claimed {
+                1
+            } else {
+                3
+            }),
+        ));
     }
-    let rec_val = if rec_entries.is_empty() { Value::empty_array() } else { Value::map(rec_entries) };
+    let rec_val = if rec_entries.is_empty() {
+        Value::empty_array()
+    } else {
+        Value::map(rec_entries)
+    };
     vmap!(
         "buyTime" => buy_time,
         "endTime" => end_time,
@@ -857,15 +1792,24 @@ pub(super) fn build_quarter_info_value(profile: &PlayerProfile, now_ts: u64) -> 
     )
 }
 
-
 pub(super) fn is_week_gift_state_ready(profile: &PlayerProfile, now_ts: u64) -> bool {
-    let Some(wg) = profile.event_state.get("act_week_gift").and_then(PlayerJson::as_object) else {
+    let Some(wg) = profile
+        .event_state
+        .get("act_week_gift")
+        .and_then(PlayerJson::as_object)
+    else {
         return false;
     };
     let fallback_lv = u64::from(profile.level.max(1));
     for (tab, bkey, lkey, gkey, bucket) in [
         (1u8, "day_bucket", "day_level", "day_gift", now_ts / 86_400),
-        (2u8, "week_bucket", "week_level", "week_gift", now_ts / (7 * 86_400)),
+        (
+            2u8,
+            "week_bucket",
+            "week_level",
+            "week_gift",
+            now_ts / (7 * 86_400),
+        ),
     ] {
         if obj_u64(wg, bkey, u64::MAX) != bucket {
             return false;
@@ -885,19 +1829,31 @@ pub(super) fn is_week_gift_state_ready(profile: &PlayerProfile, now_ts: u64) -> 
     true
 }
 
-pub(super) fn ensure_week_gift_state(profile: &mut PlayerProfile, now_ts: u64) -> BTreeMap<String, PlayerJson> {
+pub(super) fn ensure_week_gift_state(
+    profile: &mut PlayerProfile,
+    now_ts: u64,
+) -> BTreeMap<String, PlayerJson> {
     let lv = profile.level.max(1);
     with_sub_obj_mut(profile, "act_week_gift", |wg| {
         for (tab, bkey, lkey, gkey, bucket) in [
             (1u8, "day_bucket", "day_level", "day_gift", now_ts / 86_400),
-            (2u8, "week_bucket", "week_level", "week_gift", now_ts / (7 * 86_400)),
+            (
+                2u8,
+                "week_bucket",
+                "week_level",
+                "week_gift",
+                now_ts / (7 * 86_400),
+            ),
         ] {
             if obj_u64(wg, bkey, u64::MAX) != bucket {
                 wg.insert(bkey.into(), PlayerJson::from(bucket));
                 wg.insert(lkey.into(), PlayerJson::from(lv));
                 let mut gm = BTreeMap::new();
                 for r in ACT_WEEK_GIFT_ROWS.iter().filter(|r| {
-                    r.tabs == tab && r.kind == 1 && r.gold_cost == 0 && (r.min_lv..=r.max_lv).contains(&lv)
+                    r.tabs == tab
+                        && r.kind == 1
+                        && r.gold_cost == 0
+                        && (r.min_lv..=r.max_lv).contains(&lv)
                 }) {
                     gm.insert(
                         r.id.to_string(),
@@ -910,13 +1866,18 @@ pub(super) fn ensure_week_gift_state(profile: &mut PlayerProfile, now_ts: u64) -
                 wg.insert(gkey.into(), PlayerJson::Object(gm));
             } else {
                 let eff_lv = obj_u64(wg, lkey, u64::from(lv)) as u32;
-                let entry = wg.entry(gkey.into()).or_insert_with(PlayerJson::empty_object);
+                let entry = wg
+                    .entry(gkey.into())
+                    .or_insert_with(PlayerJson::empty_object);
                 if entry.as_object().is_none() {
                     *entry = PlayerJson::empty_object();
                 }
                 let gm = entry.as_object_mut().expect("object");
                 for r in ACT_WEEK_GIFT_ROWS.iter().filter(|r| {
-                    r.tabs == tab && r.kind == 1 && r.gold_cost == 0 && (r.min_lv..=r.max_lv).contains(&eff_lv)
+                    r.tabs == tab
+                        && r.kind == 1
+                        && r.gold_cost == 0
+                        && (r.min_lv..=r.max_lv).contains(&eff_lv)
                 }) {
                     gm.entry(r.id.to_string()).or_insert_with(|| {
                         PlayerJson::Object(BTreeMap::from([
@@ -934,13 +1895,24 @@ pub(super) fn ensure_week_gift_state(profile: &mut PlayerProfile, now_ts: u64) -
 fn unlock_week_gift_by_rmb(profile: &mut PlayerProfile, rmb: u64, now_ts: u64) {
     let mut wg = ensure_week_gift_state(profile, now_ts);
     let def_lv = u64::from(profile.level.max(1));
-    for (tab, lkey, gkey) in [(1u8, "day_level", "day_gift"), (2u8, "week_level", "week_gift")] {
+    for (tab, lkey, gkey) in [
+        (1u8, "day_level", "day_gift"),
+        (2u8, "week_level", "week_gift"),
+    ] {
         let lv = obj_u64(&wg, lkey, def_lv) as u32;
         let mut gm = obj_nested(&wg, gkey);
-        for r in ACT_WEEK_GIFT_ROWS.iter().filter(|r| r.tabs == tab && r.kind == 2 && (r.min_lv..=r.max_lv).contains(&lv) && rmb >= r.recharge_rmb) {
+        for r in ACT_WEEK_GIFT_ROWS.iter().filter(|r| {
+            r.tabs == tab
+                && r.kind == 2
+                && (r.min_lv..=r.max_lv).contains(&lv)
+                && rmb >= r.recharge_rmb
+        }) {
             let k = r.id.to_string();
             let mut cell = obj_nested(&gm, &k);
-            let (rec, tot) = (obj_u64(&cell, "received_num", 0), obj_u64(&cell, "total", 0));
+            let (rec, tot) = (
+                obj_u64(&cell, "received_num", 0),
+                obj_u64(&cell, "total", 0),
+            );
             if tot < u64::from(r.buy_times) {
                 cell.insert("received_num".into(), PlayerJson::from(rec));
                 cell.insert("total".into(), PlayerJson::from(tot + 1));
@@ -952,7 +1924,10 @@ fn unlock_week_gift_by_rmb(profile: &mut PlayerProfile, rmb: u64, now_ts: u64) {
     set_sub_obj(profile, "act_week_gift", wg);
 }
 
-pub(super) fn build_week_gift_info_value(wg: &BTreeMap<String, PlayerJson>, fallback_lv: u32) -> Value {
+pub(super) fn build_week_gift_info_value(
+    wg: &BTreeMap<String, PlayerJson>,
+    fallback_lv: u32,
+) -> Value {
     let day_lv = obj_u64(wg, "day_level", u64::from(fallback_lv)) as i32;
     let week_lv = obj_u64(wg, "week_level", u64::from(fallback_lv)) as i32;
     let dg = nested_amf_ref(wg, "day_gift");
@@ -970,7 +1945,11 @@ fn has_active_month_card_slot(profile: &PlayerProfile, slot: u32, now_ts: u64) -
     obj_u64(card, "end_time", 0) > now_ts
 }
 
-pub(super) fn refresh_month_fund_recharge_state(profile: &mut PlayerProfile, gold_equiv: u64, now_ts: u64) {
+pub(super) fn refresh_month_fund_recharge_state(
+    profile: &mut PlayerProfile,
+    gold_equiv: u64,
+    now_ts: u64,
+) {
     let mut mf = get_sub_obj(profile, "month_fund");
     let mut va_rt = obj_nested(&mf, "va_recharge_time");
     for (slot, req_nb) in [(1u32, 60u64), (2u32, 600u64)] {
@@ -995,7 +1974,6 @@ pub(super) fn refresh_month_fund_recharge_state(profile: &mut PlayerProfile, gol
     set_sub_obj(profile, "month_fund", mf);
 }
 
-
 pub(super) fn build_month_card_info_value(profile: &PlayerProfile, now_ts: u64) -> Value {
     let mc = sub_obj_ref(profile, "month_cards");
     let entries: Vec<(String, Value)> = [(1u32, "1"), (2u32, "2")]
@@ -1010,7 +1988,11 @@ pub(super) fn build_month_card_info_value(profile: &PlayerProfile, now_ts: u64) 
             })
         })
         .collect();
-    if entries.is_empty() { Value::empty_array() } else { Value::map(entries) }
+    if entries.is_empty() {
+        Value::empty_array()
+    } else {
+        Value::map(entries)
+    }
 }
 
 const SINGLE_RECHARGE_TIERS: &[u64] = &[
@@ -1049,7 +2031,6 @@ pub(super) fn build_single_recharge_value(profile: &PlayerProfile) -> Value {
     Value::map(entries)
 }
 
-
 pub(super) fn build_sign_info_value(profile: &PlayerProfile, now_ts: u64) -> Value {
     let day_bucket = now_ts / 86_400;
     let sign = sub_obj_ref(profile, "sign");
@@ -1065,9 +2046,17 @@ pub(super) fn build_sign_info_value(profile: &PlayerProfile, now_ts: u64) -> Val
     let rech_sign_num = obj_u64(sign, "recharge_sign_num", 0) as i32;
     let last_rech_sign_time = obj_u64(sign, "last_recharge_sign_time", 0);
     let same_rech_day = obj_u64(sign, "recharge_day_bucket", u64::MAX) == day_bucket;
-    let today_nb = if same_rech_day { obj_u64(sign, "today_recharge_nb", 0) } else { 0 };
+    let today_nb = if same_rech_day {
+        obj_u64(sign, "today_recharge_nb", 0)
+    } else {
+        0
+    };
     let today_rmb = today_nb / 10;
-    let prev_va_rs = if same_rech_day { nested_ref(sign, "va_recharge_sign") } else { empty_json_map() };
+    let prev_va_rs = if same_rech_day {
+        nested_ref(sign, "va_recharge_sign")
+    } else {
+        empty_json_map()
+    };
     let mut va_rs_map: BTreeMap<String, Value> = prev_va_rs
         .iter()
         .filter_map(|(k, v)| v.as_bool().map(|c| (k.clone(), Value::Bool(c))))
@@ -1078,7 +2067,11 @@ pub(super) fn build_sign_info_value(profile: &PlayerProfile, now_ts: u64) -> Val
             va_rs_map.insert(k, Value::Bool(false));
         }
     }
-    let va_rs_val = if va_rs_map.is_empty() { Value::empty_array() } else { Value::map(va_rs_map) };
+    let va_rs_val = if va_rs_map.is_empty() {
+        Value::empty_array()
+    } else {
+        Value::map(va_rs_map)
+    };
     let lv = profile.level.max(1) as i32;
     vmap!(
         "uid" => profile.uid,
@@ -1123,7 +2116,10 @@ pub(super) fn build_eight_years_info(profile: &PlayerProfile, now_ts: u64) -> Va
     let mut sign_info_map = obj_nested(m, "sign_info");
     for day in 1..=7u32 {
         sign_info_map.entry(day.to_string()).or_insert_with(|| {
-            PlayerJson::Object(BTreeMap::from([("sign".into(), PlayerJson::from(false)), ("rare".into(), PlayerJson::from(false))]))
+            PlayerJson::Object(BTreeMap::from([
+                ("sign".into(), PlayerJson::from(false)),
+                ("rare".into(), PlayerJson::from(false)),
+            ]))
         });
     }
     let mut edict_info_map = obj_nested(m, "edict_info");
@@ -1141,13 +2137,19 @@ pub(super) fn build_eight_years_info(profile: &PlayerProfile, now_ts: u64) -> Va
         gift_map.insert("4".into(), PlayerJson::from(0u32));
     }
     for gid in 1..=12u32 {
-        gift_map.entry(gid.to_string()).or_insert_with(|| PlayerJson::from(0u32));
+        gift_map
+            .entry(gid.to_string())
+            .or_insert_with(|| PlayerJson::from(0u32));
     }
     let task_claimed = nested_ref(m, "task_claimed");
     let task_entries: Vec<(String, Value)> = (1..=15u32)
         .map(|tid| {
             let tk = tid.to_string();
-            let st = if obj_bool(task_claimed, &tk, false) { 3 } else { 1 };
+            let st = if obj_bool(task_claimed, &tk, false) {
+                3
+            } else {
+                1
+            };
             (tk, vmap!("rate" => 0, "status" => st))
         })
         .collect();
@@ -1171,4 +2173,3 @@ pub(super) fn build_eight_years_info(profile: &PlayerProfile, now_ts: u64) -> Va
         "task_info" => Value::map(task_entries),
     )
 }
-

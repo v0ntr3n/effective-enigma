@@ -41,9 +41,13 @@ impl WalOp {
     pub fn from_tag_and_payload(tag: &str, payload: &JsonValue) -> Result<Self> {
         match tag {
             "upsert_account" => Ok(Self::UpsertAccount(Box::new(Account::from_json(payload)?))),
-            "upsert_player" => Ok(Self::UpsertPlayer(Box::new(PlayerProfile::from_storage_json(payload)?))),
+            "upsert_player" => Ok(Self::UpsertPlayer(Box::new(
+                PlayerProfile::from_storage_json(payload)?,
+            ))),
             "set_cross_guild_state" => Ok(Self::SetCrossGuildState(payload.clone())),
-            "checkpoint" => Ok(Self::Checkpoint { seq: JsonObjReader::new(payload, "WalCheckpoint")?.req_u64("checkpoint_seq")? }),
+            "checkpoint" => Ok(Self::Checkpoint {
+                seq: JsonObjReader::new(payload, "WalCheckpoint")?.req_u64("checkpoint_seq")?,
+            }),
             other => Err(PlayerError::Json(format!("unknown WAL op '{other}'"))),
         }
     }
@@ -61,7 +65,12 @@ impl WalRecord {
     pub fn new(seq: u64, timestamp: u64, op: WalOp) -> Self {
         let payload_str = op.to_payload_json().to_json_string();
         let crc32 = Self::compute_crc32(seq, timestamp, op.op_tag(), &payload_str);
-        Self { seq, timestamp, op, crc32 }
+        Self {
+            seq,
+            timestamp,
+            op,
+            crc32,
+        }
     }
 
     fn new_encoded(seq: u64, timestamp: u64, op: WalOp) -> (Self, String) {
@@ -69,7 +78,15 @@ impl WalRecord {
         let payload_str = op.to_payload_json().to_json_string();
         let crc32 = Self::compute_crc32(seq, timestamp, op_tag, &payload_str);
         let line = Self::format_jsonl_line(seq, timestamp, op_tag, crc32, &payload_str);
-        (Self { seq, timestamp, op, crc32 }, line)
+        (
+            Self {
+                seq,
+                timestamp,
+                op,
+                crc32,
+            },
+            line,
+        )
     }
 
     fn compute_crc32(seq: u64, timestamp: u64, op_tag: &str, payload_str: &str) -> u32 {
@@ -81,7 +98,13 @@ impl WalRecord {
         hasher.finalize()
     }
 
-    fn format_jsonl_line(seq: u64, timestamp: u64, op_tag: &str, crc32: u32, payload_str: &str) -> String {
+    fn format_jsonl_line(
+        seq: u64,
+        timestamp: u64,
+        op_tag: &str,
+        crc32: u32,
+        payload_str: &str,
+    ) -> String {
         let mut line = String::with_capacity(payload_str.len() + 96);
         let _ = writeln!(
             line,
@@ -92,11 +115,20 @@ impl WalRecord {
 
     pub fn to_jsonl_line(&self) -> String {
         let payload_str = self.op.to_payload_json().to_json_string();
-        Self::format_jsonl_line(self.seq, self.timestamp, self.op.op_tag(), self.crc32, &payload_str)
+        Self::format_jsonl_line(
+            self.seq,
+            self.timestamp,
+            self.op.op_tag(),
+            self.crc32,
+            &payload_str,
+        )
     }
 
     pub fn parse_and_verify(line_str: &str, line: usize) -> Result<Self> {
-        let corrupt = |e: PlayerError| PlayerError::WalCorrupted { line, reason: e.to_string() };
+        let corrupt = |e: PlayerError| PlayerError::WalCorrupted {
+            line,
+            reason: e.to_string(),
+        };
         let val = JsonValue::parse(line_str).map_err(corrupt)?;
         let r = JsonObjReader::new(&val, "WalRecord").map_err(corrupt)?;
         let seq = r.req_u64("seq").map_err(corrupt)?;
@@ -110,11 +142,18 @@ impl WalRecord {
         if actual_crc != expected_crc {
             return Err(PlayerError::WalCorrupted {
                 line,
-                reason: format!("CRC32 mismatch: expected 0x{expected_crc:08X}, computed 0x{actual_crc:08X}"),
+                reason: format!(
+                    "CRC32 mismatch: expected 0x{expected_crc:08X}, computed 0x{actual_crc:08X}"
+                ),
             });
         }
         let op = WalOp::from_tag_and_payload(&op_tag, payload).map_err(corrupt)?;
-        Ok(Self { seq, timestamp, op, crc32: expected_crc })
+        Ok(Self {
+            seq,
+            timestamp,
+            op,
+            crc32: expected_crc,
+        })
     }
 }
 
@@ -133,7 +172,11 @@ pub struct WalScanOutcome {
 }
 
 fn open_append_end(path: &Path) -> Result<File> {
-    let mut f = OpenOptions::new().create(true).read(true).append(true).open(path)?;
+    let mut f = OpenOptions::new()
+        .create(true)
+        .read(true)
+        .append(true)
+        .open(path)?;
     f.seek(SeekFrom::End(0))?;
     Ok(f)
 }
@@ -168,8 +211,13 @@ impl WriteAheadLog {
                     continue;
                 }
                 let Ok(line_str) = std::str::from_utf8(line_bytes) else {
-                    if line_end == file_len { break; }
-                    return Err(PlayerError::WalCorrupted { line: line_no, reason: "invalid UTF-8 in middle of WAL".into() });
+                    if line_end == file_len {
+                        break;
+                    }
+                    return Err(PlayerError::WalCorrupted {
+                        line: line_no,
+                        reason: "invalid UTF-8 in middle of WAL".into(),
+                    });
                 };
                 match WalRecord::parse_and_verify(line_str, line_no) {
                     Ok(rec) => {
@@ -181,7 +229,9 @@ impl WriteAheadLog {
                     Err(err) => {
                         let mut tail = Vec::new();
                         let _ = reader.read_to_end(&mut tail);
-                        if line_end == file_len || tail.iter().all(|b| *b == 0 || b.is_ascii_whitespace()) {
+                        if line_end == file_len
+                            || tail.iter().all(|b| *b == 0 || b.is_ascii_whitespace())
+                        {
                             break;
                         }
                         return Err(err);
@@ -200,15 +250,30 @@ impl WriteAheadLog {
         }
 
         let file = open_append_end(&path)?;
-        Ok((Self { path, file: Some(file), next_seq: outcome.max_seq + 1, size_bytes: final_size_bytes }, outcome))
+        Ok((
+            Self {
+                path,
+                file: Some(file),
+                next_seq: outcome.max_seq + 1,
+                size_bytes: final_size_bytes,
+            },
+            outcome,
+        ))
     }
 
-    pub fn next_seq(&self) -> u64 { self.next_seq }
-    pub fn size_bytes(&self) -> u64 { self.size_bytes }
+    pub fn next_seq(&self) -> u64 {
+        self.next_seq
+    }
+    pub fn size_bytes(&self) -> u64 {
+        self.size_bytes
+    }
 
     pub fn append(&mut self, timestamp: u64, op: WalOp) -> Result<WalRecord> {
         let (record, line) = WalRecord::new_encoded(self.next_seq, timestamp, op);
-        let fh = self.file.as_mut().ok_or_else(|| PlayerError::Io(std::io::Error::other("WAL file handle closed")))?;
+        let fh = self
+            .file
+            .as_mut()
+            .ok_or_else(|| PlayerError::Io(std::io::Error::other("WAL file handle closed")))?;
         fh.write_all(line.as_bytes())?;
         fh.sync_data()?;
         self.next_seq += 1;
@@ -218,10 +283,15 @@ impl WriteAheadLog {
 
     pub fn reset_with_checkpoint(&mut self, timestamp: u64) -> Result<u64> {
         let cp_seq = self.next_seq;
-        let (_, line) = WalRecord::new_encoded(cp_seq, timestamp, WalOp::Checkpoint { seq: cp_seq });
+        let (_, line) =
+            WalRecord::new_encoded(cp_seq, timestamp, WalOp::Checkpoint { seq: cp_seq });
         let tmp_path = self.path.with_extension("wal.ckpt.tmp");
         {
-            let mut tmp = OpenOptions::new().create(true).write(true).truncate(true).open(&tmp_path)?;
+            let mut tmp = OpenOptions::new()
+                .create(true)
+                .write(true)
+                .truncate(true)
+                .open(&tmp_path)?;
             tmp.write_all(line.as_bytes())?;
             tmp.sync_all()?;
         }

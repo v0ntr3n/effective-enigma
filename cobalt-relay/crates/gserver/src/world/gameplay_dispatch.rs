@@ -85,10 +85,8 @@ impl ServerWorld {
                     if target_uid == uid {
                         gp_req.args.clear();
                     } else if let Some(tp) = guard.store.get_main_player(target_uid) {
-                        gp_req.args = vec![
-                            DtoValue::from(tp.server_id),
-                            DtoValue::from(tp.pid.clone()),
-                        ];
+                        gp_req.args =
+                            vec![DtoValue::from(tp.server_id), DtoValue::from(tp.pid.clone())];
                     }
                 }
             }
@@ -147,10 +145,8 @@ impl ServerWorld {
                 let already_current = gameplay.players_map(is_tm_realm).contains_key(&uid)
                     && hydrated_revisions.get(&(uid, is_tm_realm)).copied() == Some(cur_sig);
                 if !already_current {
-                    let mut gp_p = profile_to_gameplay_state_with_store(
-                        active_prof,
-                        Some(&self.data_store),
-                    );
+                    let mut gp_p =
+                        profile_to_gameplay_state_with_store(active_prof, Some(&self.data_store));
                     gp_p.is_tm = is_tm_realm;
                     if let Some(prev) = gameplay
                         .players_map(is_tm_realm)
@@ -159,8 +155,7 @@ impl ServerWorld {
                     {
                         gp_p.guild_id = prev.guild_id;
                         gp_p.cross_guild_id = prev.cross_guild_id;
-                        gp_p.online_accum_secs =
-                            gp_p.online_accum_secs.max(prev.online_accum_secs);
+                        gp_p.online_accum_secs = gp_p.online_accum_secs.max(prev.online_accum_secs);
                         gp_p.chat_ban_until = prev.chat_ban_until;
                     }
                     gameplay.register_player(gp_p);
@@ -194,8 +189,7 @@ impl ServerWorld {
         let outcome = guard
             .gameplay
             .dispatch_in_realm(uid, is_tm_realm, &gp_req, now_ts);
-        if let Some((orig_gold, orig_copper, expected_after_copper)) =
-            regular_guild_create_snapshot
+        if let Some((orig_gold, orig_copper, expected_after_copper)) = regular_guild_create_snapshot
         {
             let created_ok = outcome.response.err == "ok"
                 && outcome.response.ret.get("ret").and_then(|v| v.as_str()) == Some("ok");
@@ -210,7 +204,9 @@ impl ServerWorld {
         }
         if guard.gameplay.events_db.conf_version != prev_events_ver {
             let rendered = guard.gameplay.events_db.to_persisted_json(now_ts);
-            let _ = guard.store.set_kv_json("events_schedule", &rendered, now_ts);
+            let _ = guard
+                .store
+                .set_kv_json("events_schedule", &rendered, now_ts);
         }
 
         if outcome.response.err == "unsupported_method" {
@@ -270,16 +266,14 @@ impl ServerWorld {
             }
             for &(peer_uid, ref pkt) in &outcome.peer_pushes {
                 if peer_uid != uid
-                    && (pkt.callback_name.contains("mail.")
-                        || pkt.callback_name.contains("arena."))
+                    && (pkt.callback_name.contains("mail.") || pkt.callback_name.contains("arena."))
                 {
                     shared_engine_peer_uids.insert(peer_uid);
                 }
             }
 
             if is_mutating_cross_guild_method(norm_world_method) {
-                let cg_json =
-                    dto_to_player_json(&guard.gameplay.cross_guild.export_world_state());
+                let cg_json = dto_to_player_json(&guard.gameplay.cross_guild.export_world_state());
                 let _ = guard.store.save_cross_guild_state(now_ts, cg_json);
                 let changed_uids: Vec<u64> = guard
                     .gameplay
@@ -418,10 +412,7 @@ impl ServerWorld {
         }
 
         let main_env = if outcome.response.err == "ok" {
-            S2cEnvelope::ok_response(
-                &req.callback_name,
-                dto_to_amf3(&outcome.response.ret, true),
-            )
+            S2cEnvelope::ok_response(&req.callback_name, dto_to_amf3(&outcome.response.ret, true))
         } else {
             S2cEnvelope::error_response(&req.callback_name, outcome.response.err)
         }
@@ -473,10 +464,7 @@ impl ServerWorld {
                             S2cEnvelope::push(cp.callback_name, payload).with_time(cp.time as i64),
                         );
                     }
-                    if matches!(
-                        cp.callback_name.as_str(),
-                        "re.hero.new" | "re.tmHero.new"
-                    ) {
+                    if matches!(cp.callback_name.as_str(), "re.hero.new" | "re.tmHero.new") {
                         if let Some(map) = cp.ret.as_map() {
                             let mut kept = Vec::new();
                             for (k, v) in map {

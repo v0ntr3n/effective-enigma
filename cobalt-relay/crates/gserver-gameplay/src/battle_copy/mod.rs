@@ -9,7 +9,6 @@
 //! Online Rewards (`ActOnlineData.lua`, `OnlineOpenProxy.lua`), Daily Quests & Tasks (`DayTaskData.lua`, `TaskData.lua`),
 //! Achievements (`AchievementData.lua`), and Stamina Supply Banquet (`ActChickenData.lua`, `ActivityChickenProxy.lua`).
 
-
 pub const UTC7_OFFSET_SECS: u64 = 7 * 3_600;
 
 /// Unified UTC+7 (`Asia/Ho_Chi_Minh`) calendar day index used across all daily gameplay rollovers.
@@ -21,6 +20,7 @@ pub const fn utc7_day_index(now_ts: u64) -> u64 {
 mod arena;
 mod campaign;
 mod combat;
+mod combat_snapshot;
 mod tm_systems;
 mod towers;
 mod welfare;
@@ -29,6 +29,7 @@ mod world_modes;
 pub use arena::*;
 pub use campaign::*;
 pub use combat::*;
+pub use combat_snapshot::*;
 pub use tm_systems::*;
 pub use towers::*;
 pub use welfare::*;
@@ -36,3 +37,5 @@ pub use world_modes::*;
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_combat;

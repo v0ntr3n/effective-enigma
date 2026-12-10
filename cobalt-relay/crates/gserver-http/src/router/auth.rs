@@ -201,14 +201,8 @@ impl MapiService {
         acct_mut.last_login_time = now;
         acct_mut.login_count += 1;
         let persisted = acct_mut.to_persisted();
-        let resp = self.build_sdk_auth_response(
-            store,
-            &persisted,
-            "1",
-            "OK",
-            display_name_override,
-            uuid,
-        );
+        let resp =
+            self.build_sdk_auth_response(store, &persisted, "1", "OK", display_name_override, uuid);
         Some((resp, persisted))
     }
 
@@ -296,22 +290,26 @@ impl MapiService {
             let pass_md5 = normalize_pass_md5(&raw_pass);
             let ts = param_or(&params, "timestamp", "0");
             let gid = param_or(&params, "gameID", &self.config.gtsdk_game_id);
-            self.verify_platform_sig(&params, "Missing Platform signature", "Invalid Platform signature", || {
-                compute_account_auth_sig(&self.config.auth_secret, gid, username, &pass_md5, ts)
-            })?;
+            self.verify_platform_sig(
+                &params,
+                "Missing Platform signature",
+                "Invalid Platform signature",
+                || compute_account_auth_sig(&self.config.auth_secret, gid, username, &pass_md5, ts),
+            )?;
 
             let uname_key = username.to_ascii_lowercase();
             let (derived_uid, derived_pid) = derive_account_ids(&uname_key);
 
-            let snap_now = match self.snapshot_account_for_auth(&uname_key, &derived_pid, &derived_uid)? {
-                AccountReadSnapshot::Existing(snap) => {
-                    return self.verify_and_commit_existing_login(&uname_key, &pass_md5, &snap);
-                }
-                AccountReadSnapshot::IdCollision => {
-                    return Ok(auth_err("-1", "Invalid username or password"));
-                }
-                AccountReadSnapshot::NotFound(now) => now,
-            };
+            let snap_now =
+                match self.snapshot_account_for_auth(&uname_key, &derived_pid, &derived_uid)? {
+                    AccountReadSnapshot::Existing(snap) => {
+                        return self.verify_and_commit_existing_login(&uname_key, &pass_md5, &snap);
+                    }
+                    AccountReadSnapshot::IdCollision => {
+                        return Ok(auth_err("-1", "Invalid username or password"));
+                    }
+                    AccountReadSnapshot::NotFound(now) => now,
+                };
 
             if !self.config.auto_register_on_account_login {
                 return Ok(auth_err("-1", "Account does not exist"));
@@ -365,9 +363,15 @@ impl MapiService {
         unwrap_resp((|| {
             let params = req.merged_params_cow();
             let username = param_first_trimmed(&params, &["username", "u"]);
-            let raw_pw = params.get("password").or_else(|| params.get("p")).map_or("", String::as_str);
+            let raw_pw = params
+                .get("password")
+                .or_else(|| params.get("p"))
+                .map_or("", String::as_str);
             if !(3..=64).contains(&username.len()) || raw_pw.is_empty() {
-                return Ok(auth_err("-1", "Username (3..64 chars) and password are required"));
+                return Ok(auth_err(
+                    "-1",
+                    "Username (3..64 chars) and password are required",
+                ));
             }
 
             let pass_md5 = normalize_pass_md5(raw_pw);
@@ -394,7 +398,14 @@ impl MapiService {
                 if has_account_or_collision(&store, &uname_key, &pid, &user_id) {
                     return Ok(auth_err("-2", "Username already exists"));
                 }
-                self.insert_regular_account(&mut store, "reg", username, (salt, password_hash), uuid, "Registered")
+                self.insert_regular_account(
+                    &mut store,
+                    "reg",
+                    username,
+                    (salt, password_hash),
+                    uuid,
+                    "Registered",
+                )
             };
             self.notify_persistence(&persisted, true);
             Ok(resp)
@@ -420,12 +431,17 @@ impl MapiService {
             let (resp, persisted, is_new) = {
                 let mut store = self.write_store()?;
                 if let Some(existing_uid) = store.guest_userid_by_device.get(device_id).cloned() {
-                    let Some(uname_key) = store.username_by_userid.get(&existing_uid).cloned() else {
+                    let Some(uname_key) = store.username_by_userid.get(&existing_uid).cloned()
+                    else {
                         return Ok(HttpResponse::text(500, "guest username index mismatch"));
                     };
-                    let Some((resp, persisted)) =
-                        self.sign_in_existing_in_store(&mut store, &uname_key, "guest", Some("Guest"), device_id)
-                    else {
+                    let Some((resp, persisted)) = self.sign_in_existing_in_store(
+                        &mut store,
+                        &uname_key,
+                        "guest",
+                        Some("Guest"),
+                        device_id,
+                    ) else {
                         return Ok(HttpResponse::text(500, "guest account index mismatch"));
                     };
                     (resp, persisted, false)

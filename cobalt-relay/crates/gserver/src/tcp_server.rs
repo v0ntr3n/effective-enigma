@@ -204,7 +204,9 @@ pub fn spawn_tcp_game_server<A: ToSocketAddrs>(
                             break;
                         }
                         const MAX_ACTIVE_CONNECTIONS: u64 = 4_096;
-                        if telemetry_accept.active_connections.load(Ordering::Acquire) >= MAX_ACTIVE_CONNECTIONS {
+                        if telemetry_accept.active_connections.load(Ordering::Acquire)
+                            >= MAX_ACTIVE_CONNECTIONS
+                        {
                             let _ = stream.shutdown(Shutdown::Both);
                             continue;
                         }
@@ -346,10 +348,11 @@ fn handle_client_connection(
                                             .and_then(|c| c.get_field("callbackName"))
                                             .and_then(gserver_protocol::Value::as_str)
                                         {
-                                            let err_env = gserver_protocol::S2cEnvelope::error_response(
-                                                cb,
-                                                "invalid_rpc_payload",
-                                            );
+                                            let err_env =
+                                                gserver_protocol::S2cEnvelope::error_response(
+                                                    cb,
+                                                    "invalid_rpc_payload",
+                                                );
                                             let _ = world.write_envelope(&writer, &err_env);
                                             responses_sent += 1;
                                         }
@@ -370,7 +373,9 @@ fn handle_client_connection(
                             }
 
                             if !handled.caller_envelopes.is_empty() {
-                                match world.write_envelopes_coalesced(&writer, &handled.caller_envelopes) {
+                                match world
+                                    .write_envelopes_coalesced(&writer, &handled.caller_envelopes)
+                                {
                                     Ok(sent_n) => {
                                         responses_sent += sent_n as u64;
                                         last_event_at = Instant::now();

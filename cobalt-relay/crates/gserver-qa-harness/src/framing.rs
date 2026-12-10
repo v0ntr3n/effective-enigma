@@ -23,9 +23,15 @@ pub const CLIENT_MAX_FRAME_BODY_LEN: usize = DEFAULT_MAX_DECOMPRESSED_SIZE;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FrameError {
     ZeroLengthBody,
-    OversizedBody { declared: u32, max: usize },
+    OversizedBody {
+        declared: u32,
+        max: usize,
+    },
     InvalidClientFlags([u8; 4]),
-    Md5Mismatch { expected: [u8; 16], actual: [u8; 16] },
+    Md5Mismatch {
+        expected: [u8; 16],
+        actual: [u8; 16],
+    },
     Zlib(ZlibError),
     Amf3(Amf3Error),
     ClientSocketClosed(&'static str),
@@ -36,33 +42,58 @@ impl fmt::Display for FrameError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::ZeroLengthBody => write!(f, "zero-length frame body (body_len == 0)"),
-            Self::OversizedBody { declared, max } => write!(f, "oversized frame body {declared} bytes exceeds max {max} bytes"),
+            Self::OversizedBody { declared, max } => write!(
+                f,
+                "oversized frame body {declared} bytes exceeds max {max} bytes"
+            ),
             Self::InvalidClientFlags(fl) => write!(f, "invalid LCPacket flags {fl:?}"),
             Self::Md5Mismatch { .. } => write!(f, "BabelTime 16-byte MD5 integrity check failed"),
             Self::Zlib(e) => write!(f, "zlib decompression error: {e}"),
             Self::Amf3(e) => write!(f, "AMF3 codec error: {e}"),
             Self::ClientSocketClosed(reason) => write!(f, "Win32 CConnection closed: {reason}"),
-            Self::LuaRuntimeCrash(msg) => write!(f, "Win32 Lua runtime panic in Network.lua: {msg}"),
+            Self::LuaRuntimeCrash(msg) => {
+                write!(f, "Win32 Lua runtime panic in Network.lua: {msg}")
+            }
         }
     }
 }
 
-impl From<ZlibError> for FrameError { fn from(e: ZlibError) -> Self { Self::Zlib(e) } }
-impl From<Amf3Error> for FrameError { fn from(e: Amf3Error) -> Self { Self::Amf3(e) } }
+impl From<ZlibError> for FrameError {
+    fn from(e: ZlibError) -> Self {
+        Self::Zlib(e)
+    }
+}
+impl From<Amf3Error> for FrameError {
+    fn from(e: Amf3Error) -> Self {
+        Self::Amf3(e)
+    }
+}
 
 fn map_proto_frame_error(err: ProtocolError, max_body_len: usize) -> FrameError {
     match err {
         ProtocolError::Frame(ProtoFrameError::ZeroBodyLength) => FrameError::ZeroLengthBody,
         ProtocolError::Frame(ProtoFrameError::BodyTooLarge { body_len, .. }) => {
-            FrameError::OversizedBody { declared: body_len, max: max_body_len }
+            FrameError::OversizedBody {
+                declared: body_len,
+                max: max_body_len,
+            }
         }
         ProtocolError::Frame(ProtoFrameError::PayloadOverflow { len }) => {
-            FrameError::OversizedBody { declared: u32::try_from(len).unwrap_or(u32::MAX), max: max_body_len }
+            FrameError::OversizedBody {
+                declared: u32::try_from(len).unwrap_or(u32::MAX),
+                max: max_body_len,
+            }
         }
-        ProtocolError::Frame(ProtoFrameError::InvalidLcFlags(fl)) => FrameError::InvalidClientFlags(fl),
-        ProtocolError::Frame(ProtoFrameError::Md5Mismatch { expected: wire_md5, actual: computed_md5 }) => {
-            FrameError::Md5Mismatch { expected: computed_md5, actual: wire_md5 }
+        ProtocolError::Frame(ProtoFrameError::InvalidLcFlags(fl)) => {
+            FrameError::InvalidClientFlags(fl)
         }
+        ProtocolError::Frame(ProtoFrameError::Md5Mismatch {
+            expected: wire_md5,
+            actual: computed_md5,
+        }) => FrameError::Md5Mismatch {
+            expected: computed_md5,
+            actual: wire_md5,
+        },
         ProtocolError::Zlib(ze) => FrameError::Zlib(map_proto_zlib_error(ze)),
         ProtocolError::Amf3(ae) => FrameError::Amf3(map_proto_amf3_error(ae)),
         _ => FrameError::InvalidClientFlags([0; 4]),
@@ -102,18 +133,40 @@ pub struct DecodedClientPacket {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DecoderParserState {
     Idle,
-    AwaitingLengthPrefix { buffered_bytes: usize },
-    AwaitingLcHeader { declared_body_len: u32, buffered_bytes: usize },
-    AwaitingFrameBody { declared_body_len: u32, buffered_body_bytes: usize },
+    AwaitingLengthPrefix {
+        buffered_bytes: usize,
+    },
+    AwaitingLcHeader {
+        declared_body_len: u32,
+        buffered_bytes: usize,
+    },
+    AwaitingFrameBody {
+        declared_body_len: u32,
+        buffered_body_bytes: usize,
+    },
 }
 
 impl fmt::Display for DecoderParserState {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match *self {
             Self::Idle => write!(f, "Idle"),
-            Self::AwaitingLengthPrefix { buffered_bytes } => write!(f, "AwaitingLengthPrefix({buffered_bytes}/4B)"),
-            Self::AwaitingLcHeader { declared_body_len, buffered_bytes } => write!(f, "AwaitingLcHeader(hdr={buffered_bytes}/24B, declared_body={declared_body_len}B)"),
-            Self::AwaitingFrameBody { declared_body_len, buffered_body_bytes } => write!(f, "AwaitingFrameBody(body={buffered_body_bytes}/{declared_body_len}B)"),
+            Self::AwaitingLengthPrefix { buffered_bytes } => {
+                write!(f, "AwaitingLengthPrefix({buffered_bytes}/4B)")
+            }
+            Self::AwaitingLcHeader {
+                declared_body_len,
+                buffered_bytes,
+            } => write!(
+                f,
+                "AwaitingLcHeader(hdr={buffered_bytes}/24B, declared_body={declared_body_len}B)"
+            ),
+            Self::AwaitingFrameBody {
+                declared_body_len,
+                buffered_body_bytes,
+            } => write!(
+                f,
+                "AwaitingFrameBody(body={buffered_body_bytes}/{declared_body_len}B)"
+            ),
         }
     }
 }
@@ -125,20 +178,25 @@ pub struct ServerRxStreamDecoder {
 }
 
 impl Default for ServerRxStreamDecoder {
-    fn default() -> Self { Self::new(MAX_SERVER_FRAME_BODY_LEN, MAX_SERVER_FRAME_BODY_LEN) }
+    fn default() -> Self {
+        Self::new(MAX_SERVER_FRAME_BODY_LEN, MAX_SERVER_FRAME_BODY_LEN)
+    }
 }
 
 impl ServerRxStreamDecoder {
     pub fn new(max_body_len: usize, max_decompressed_len: usize) -> Self {
         let max_u32 = u32::try_from(max_body_len).unwrap_or(u32::MAX);
         Self {
-            inner: ClientRxDecoder::new(C2sFrameMode::LcPacket24).with_limits(max_u32, max_decompressed_len),
+            inner: ClientRxDecoder::new(C2sFrameMode::LcPacket24)
+                .with_limits(max_u32, max_decompressed_len),
             max_body_len,
             max_decompressed_len,
         }
     }
 
-    pub fn buffered_len(&self) -> usize { self.inner.buffered_len() }
+    pub fn buffered_len(&self) -> usize {
+        self.inner.buffered_len()
+    }
 
     pub fn parser_state(&self) -> DecoderParserState {
         match self.inner.parser_state() {
@@ -146,15 +204,20 @@ impl ServerRxStreamDecoder {
             C2sParserState::AwaitingLengthPrefix { buffered_bytes } => {
                 DecoderParserState::AwaitingLengthPrefix { buffered_bytes }
             }
-            C2sParserState::AwaitingHeader { declared_body_len, buffered_bytes } => {
-                DecoderParserState::AwaitingLcHeader { declared_body_len, buffered_bytes }
-            }
-            C2sParserState::AwaitingBody { declared_body_len, buffered_bytes } => {
-                DecoderParserState::AwaitingFrameBody {
-                    declared_body_len,
-                    buffered_body_bytes: buffered_bytes.saturating_sub(CLIENT_LC_HEADER_LEN),
-                }
-            }
+            C2sParserState::AwaitingHeader {
+                declared_body_len,
+                buffered_bytes,
+            } => DecoderParserState::AwaitingLcHeader {
+                declared_body_len,
+                buffered_bytes,
+            },
+            C2sParserState::AwaitingBody {
+                declared_body_len,
+                buffered_bytes,
+            } => DecoderParserState::AwaitingFrameBody {
+                declared_body_len,
+                buffered_body_bytes: buffered_bytes.saturating_sub(CLIENT_LC_HEADER_LEN),
+            },
         }
     }
 
@@ -189,11 +252,15 @@ impl ServerRxStreamDecoder {
 
     pub fn clear(&mut self) {
         let max_u32 = u32::try_from(self.max_body_len).unwrap_or(u32::MAX);
-        self.inner = ClientRxDecoder::new(C2sFrameMode::LcPacket24).with_limits(max_u32, self.max_decompressed_len);
+        self.inner = ClientRxDecoder::new(C2sFrameMode::LcPacket24)
+            .with_limits(max_u32, self.max_decompressed_len);
     }
 }
 
-pub fn encode_server_single_frame(payload: &Amf3Value, compress: bool) -> Result<Vec<u8>, FrameError> {
+pub fn encode_server_single_frame(
+    payload: &Amf3Value,
+    compress: bool,
+) -> Result<Vec<u8>, FrameError> {
     encode_server_raw_frame(&Amf3Encoder::encode(payload)?, compress, false)
 }
 
@@ -219,10 +286,18 @@ pub fn encode_server_multi_frame(
     if let Some(ts) = server_time_sec {
         fields.push(("time", Amf3Value::from_i64_auto(ts)));
     }
-    encode_server_raw_frame(&Amf3Encoder::encode(&Amf3Value::anonymous_object(fields))?, compress, true)
+    encode_server_raw_frame(
+        &Amf3Encoder::encode(&Amf3Value::anonymous_object(fields))?,
+        compress,
+        true,
+    )
 }
 
-pub fn encode_server_raw_frame(raw_amf3: &[u8], compress: bool, multi: bool) -> Result<Vec<u8>, FrameError> {
+pub fn encode_server_raw_frame(
+    raw_amf3: &[u8],
+    compress: bool,
+    multi: bool,
+) -> Result<Vec<u8>, FrameError> {
     if raw_amf3.is_empty() {
         return Err(FrameError::ZeroLengthBody);
     }
@@ -231,10 +306,19 @@ pub fn encode_server_raw_frame(raw_amf3: &[u8], compress: bool, multi: bool) -> 
         .map_err(|e| map_proto_frame_error(e, MAX_SERVER_FRAME_BODY_LEN))
 }
 
-pub fn build_rpc_response(err: &str, callback_name: &str, ret: Amf3Value, token: Option<&str>, server_time_sec: Option<i64>) -> Amf3Value {
+pub fn build_rpc_response(
+    err: &str,
+    callback_name: &str,
+    ret: Amf3Value,
+    token: Option<&str>,
+    server_time_sec: Option<i64>,
+) -> Amf3Value {
     let mut entries = vec![
         ("err", Amf3Value::from_str(err)),
-        ("callback", Amf3Value::anonymous_object(vec![("callbackName", Amf3Value::from_str(callback_name))])),
+        (
+            "callback",
+            Amf3Value::anonymous_object(vec![("callbackName", Amf3Value::from_str(callback_name))]),
+        ),
         ("ret", ret),
     ];
     if let Some(t) = token {
@@ -247,7 +331,10 @@ pub fn build_rpc_response(err: &str, callback_name: &str, ret: Amf3Value, token:
 }
 
 pub fn build_ping_response(server_time_sec: i64) -> Amf3Value {
-    Amf3Value::anonymous_object(vec![("err", Amf3Value::from_str("ping")), ("time", Amf3Value::from_i64_auto(server_time_sec))])
+    Amf3Value::anonymous_object(vec![
+        ("err", Amf3Value::from_str("ping")),
+        ("time", Amf3Value::from_i64_auto(server_time_sec)),
+    ])
 }
 
 #[derive(Debug, Clone)]
@@ -276,7 +363,9 @@ pub struct Win32ClientSimulator {
 }
 
 impl Default for Win32ClientSimulator {
-    fn default() -> Self { Self::new() }
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl Win32ClientSimulator {
@@ -288,13 +377,20 @@ impl Win32ClientSimulator {
             socket_closed: false,
             close_reason: None,
             message_boxes: Vec::new(),
-            rx: ServerRxDecoder::new().with_limits(CLIENT_MAX_FRAME_BODY_LEN as u32, CLIENT_MAX_FRAME_BODY_LEN),
+            rx: ServerRxDecoder::new()
+                .with_limits(CLIENT_MAX_FRAME_BODY_LEN as u32, CLIENT_MAX_FRAME_BODY_LEN),
             contexts: HashMap::new(),
         }
     }
 
     pub fn reg_push_callback(&mut self, method: &str) {
-        self.contexts.insert(method.to_string(), PendingRpcContext { is_push: true, request_obj: Amf3Value::Null });
+        self.contexts.insert(
+            method.to_string(),
+            PendingRpcContext {
+                is_push: true,
+                request_obj: Amf3Value::Null,
+            },
+        );
     }
 
     fn make_req_obj(&self, method: &str, args: Amf3Value, cb: &str) -> Amf3Value {
@@ -302,15 +398,29 @@ impl Win32ClientSimulator {
             ("method", Amf3Value::from_str(method)),
             ("args", args),
             ("token", Amf3Value::from_str(&self.token)),
-            ("callback", Amf3Value::anonymous_object(vec![("callbackName", Amf3Value::from_str(cb))])),
+            (
+                "callback",
+                Amf3Value::anonymous_object(vec![("callbackName", Amf3Value::from_str(cb))]),
+            ),
         ])
     }
 
-    pub fn build_send_msg(&mut self, method: &str, args: Amf3Value, compress: bool) -> (String, Vec<u8>) {
+    pub fn build_send_msg(
+        &mut self,
+        method: &str,
+        args: Amf3Value,
+        compress: bool,
+    ) -> (String, Vec<u8>) {
         self.m_id += 1;
         let cb = format!("{method}_{}", self.m_id);
         let req = self.make_req_obj(method, args, &cb);
-        self.contexts.insert(cb.clone(), PendingRpcContext { is_push: false, request_obj: req.clone() });
+        self.contexts.insert(
+            cb.clone(),
+            PendingRpcContext {
+                is_push: false,
+                request_obj: req.clone(),
+            },
+        );
         let raw = Amf3Encoder::encode(&req).expect("valid client request AMF3");
         (cb, encode_client_lc_packet(&raw, compress))
     }
@@ -323,14 +433,30 @@ impl Win32ClientSimulator {
     pub fn build_reconnect_replay_packets(&self) -> Vec<Vec<u8>> {
         let mut out = Vec::new();
         for ctx in self.contexts.values().filter(|c| !c.is_push) {
-            if let Amf3Value::Object { class_name, dynamic, sealed, mut dynamic_members, externalizable } = ctx.request_obj.clone() {
+            if let Amf3Value::Object {
+                class_name,
+                dynamic,
+                sealed,
+                mut dynamic_members,
+                externalizable,
+            } = ctx.request_obj.clone()
+            {
                 for (k, v) in &mut dynamic_members {
                     if k.as_slice() == b"token" {
                         *v = Amf3Value::from_str(&self.token);
                     }
                 }
-                let updated = Amf3Value::Object { class_name, dynamic, sealed, dynamic_members, externalizable };
-                out.push(encode_client_lc_packet(&Amf3Encoder::encode(&updated).expect("valid replay AMF3"), true));
+                let updated = Amf3Value::Object {
+                    class_name,
+                    dynamic,
+                    sealed,
+                    dynamic_members,
+                    externalizable,
+                };
+                out.push(encode_client_lc_packet(
+                    &Amf3Encoder::encode(&updated).expect("valid replay AMF3"),
+                    true,
+                ));
             }
         }
         out
@@ -340,9 +466,15 @@ impl Win32ClientSimulator {
         self.contexts.values().filter(|c| !c.is_push).count()
     }
 
-    pub fn receive_server_bytes(&mut self, chunk: &[u8], client_now_sec: i64) -> Result<Vec<DispatchedRpcEvent>, FrameError> {
+    pub fn receive_server_bytes(
+        &mut self,
+        chunk: &[u8],
+        client_now_sec: i64,
+    ) -> Result<Vec<DispatchedRpcEvent>, FrameError> {
         if self.socket_closed {
-            return Err(FrameError::ClientSocketClosed(self.close_reason.unwrap_or("ALREADY_CLOSED")));
+            return Err(FrameError::ClientSocketClosed(
+                self.close_reason.unwrap_or("ALREADY_CLOSED"),
+            ));
         }
         self.rx.feed(chunk);
         let mut events = Vec::new();
@@ -350,32 +482,52 @@ impl Win32ClientSimulator {
             let frame = match self.rx.next_frame() {
                 Ok(Some(f)) => f,
                 Ok(None) => break,
-                Err(ProtocolError::Frame(ProtoFrameError::ZeroBodyLength | ProtoFrameError::BodyTooLarge { .. })) => {
+                Err(ProtocolError::Frame(
+                    ProtoFrameError::ZeroBodyLength | ProtoFrameError::BodyTooLarge { .. },
+                )) => {
                     self.socket_closed = true;
                     self.close_reason = Some("HEAD_SCRIPT_ERROR");
-                    self.rx = ServerRxDecoder::new().with_limits(CLIENT_MAX_FRAME_BODY_LEN as u32, CLIENT_MAX_FRAME_BODY_LEN);
+                    self.rx = ServerRxDecoder::new()
+                        .with_limits(CLIENT_MAX_FRAME_BODY_LEN as u32, CLIENT_MAX_FRAME_BODY_LEN);
                     return Err(FrameError::ClientSocketClosed("HEAD_SCRIPT_ERROR"));
                 }
                 Err(err) => return Err(map_proto_frame_error(err, CLIENT_MAX_FRAME_BODY_LEN)),
             };
-            self.on_body_data(&frame.payload, frame.flags.is_multi(), client_now_sec, &mut events)?;
+            self.on_body_data(
+                &frame.payload,
+                frame.flags.is_multi(),
+                client_now_sec,
+                &mut events,
+            )?;
         }
         Ok(events)
     }
 
-    fn on_body_data(&mut self, raw_amf3: &[u8], is_multi: bool, client_now_sec: i64, events: &mut Vec<DispatchedRpcEvent>) -> Result<(), FrameError> {
+    fn on_body_data(
+        &mut self,
+        raw_amf3: &[u8],
+        is_multi: bool,
+        client_now_sec: i64,
+        events: &mut Vec<DispatchedRpcEvent>,
+    ) -> Result<(), FrameError> {
         let data = Amf3Decoder::decode(raw_amf3)?;
         let mut rets = Vec::new();
 
         if is_multi {
-            match data.get_field("ret").ok_or_else(|| FrameError::LuaRuntimeCrash("Network.lua:112: attempt to get length of field 'ret' (a nil value)".into()))? {
+            match data.get_field("ret").ok_or_else(|| {
+                FrameError::LuaRuntimeCrash(
+                    "Network.lua:112: attempt to get length of field 'ret' (a nil value)".into(),
+                )
+            })? {
                 Amf3Value::Array { dense, .. } => {
                     for item in dense.iter().take(lua51_seq_len(dense)) {
                         match item {
                             Amf3Value::Null | Amf3Value::Undefined => {
                                 return Err(FrameError::LuaRuntimeCrash("Network.lua:116: bad argument #1 to 'decode' (string expected, got nil)".into()));
                             }
-                            tbl @ (Amf3Value::Array { .. } | Amf3Value::Object { .. }) => rets.push(tbl.clone()),
+                            tbl @ (Amf3Value::Array { .. } | Amf3Value::Object { .. }) => {
+                                rets.push(tbl.clone())
+                            }
                             other => {
                                 let bytes = other.as_lua_bytes().ok_or_else(|| FrameError::LuaRuntimeCrash("Network.lua:116: bad argument #1 to 'decode' (string expected)".into()))?;
                                 rets.push(Amf3Decoder::decode(bytes)?);
@@ -384,33 +536,57 @@ impl Win32ClientSimulator {
                     }
                 }
                 Amf3Value::Object { .. } => {}
-                _ => return Err(FrameError::LuaRuntimeCrash("Network.lua:112: attempt to get length of field 'ret' (not a table)".into())),
+                _ => {
+                    return Err(FrameError::LuaRuntimeCrash(
+                        "Network.lua:112: attempt to get length of field 'ret' (not a table)"
+                            .into(),
+                    ))
+                }
             }
         } else {
             rets.push(data.clone());
         }
 
-        if let Some(s) = data.get_field("token").filter(|v| !matches!(v, Amf3Value::Null | Amf3Value::Undefined)).and_then(Amf3Value::as_str) {
+        if let Some(s) = data
+            .get_field("token")
+            .filter(|v| !matches!(v, Amf3Value::Null | Amf3Value::Undefined))
+            .and_then(Amf3Value::as_str)
+        {
             self.token = s.to_string();
         }
         if let Some(ts) = data.get_field("time").and_then(Amf3Value::as_f64) {
             self.time_offset_sec = (ts as i64) - client_now_sec;
         }
         if rets.is_empty() {
-            return Err(FrameError::LuaRuntimeCrash("Network.lua:133: Logger.showFatal('onBodyData rets 不合法') (#rets == 0)".into()));
+            return Err(FrameError::LuaRuntimeCrash(
+                "Network.lua:133: Logger.showFatal('onBodyData rets 不合法') (#rets == 0)".into(),
+            ));
         }
 
         for ret in rets {
             let err_str = ret.get_field("err").and_then(Amf3Value::as_str);
             if err_str == Some("ping") {
-                events.push(DispatchedRpcEvent { callback_name: "ping".into(), err: "ping".into(), ret: Amf3Value::Null, was_push: true });
+                events.push(DispatchedRpcEvent {
+                    callback_name: "ping".into(),
+                    err: "ping".into(),
+                    ret: Amf3Value::Null,
+                    was_push: true,
+                });
                 continue;
             }
-            let cb_obj = ret.get_field("callback").ok_or_else(|| FrameError::LuaRuntimeCrash("Network.lua:146: attempt to index field 'callback' (a nil value)".into()))?;
+            let cb_obj = ret.get_field("callback").ok_or_else(|| {
+                FrameError::LuaRuntimeCrash(
+                    "Network.lua:146: attempt to index field 'callback' (a nil value)".into(),
+                )
+            })?;
             let cb_name = cb_obj
                 .get_field("callbackName")
                 .and_then(Amf3Value::as_str)
-                .ok_or_else(|| FrameError::LuaRuntimeCrash("Network.lua:146: callbackName missing or non-string".into()))?
+                .ok_or_else(|| {
+                    FrameError::LuaRuntimeCrash(
+                        "Network.lua:146: callbackName missing or non-string".into(),
+                    )
+                })?
                 .to_string();
             let err_owned = err_str
                 .ok_or_else(|| FrameError::LuaRuntimeCrash("Network.lua:173: bad argument #5 to 'format' (string expected, got nil for ret.err)".into()))?
@@ -430,7 +606,8 @@ impl Win32ClientSimulator {
                     });
                 }
             } else {
-                self.message_boxes.push(format!("callbackName: {cb_name} err: {err_owned}"));
+                self.message_boxes
+                    .push(format!("callbackName: {cb_name} err: {err_owned}"));
                 events.push(DispatchedRpcEvent {
                     callback_name: cb_name,
                     err: err_owned,
@@ -444,7 +621,11 @@ impl Win32ClientSimulator {
 }
 
 fn lua51_seq_len(dense: &[Amf3Value]) -> usize {
-    let is_nil = |idx1: usize| idx1 == 0 || idx1 > dense.len() || matches!(dense[idx1 - 1], Amf3Value::Null | Amf3Value::Undefined);
+    let is_nil = |idx1: usize| {
+        idx1 == 0
+            || idx1 > dense.len()
+            || matches!(dense[idx1 - 1], Amf3Value::Null | Amf3Value::Undefined)
+    };
     if dense.is_empty() || is_nil(1) {
         return 0;
     }
@@ -455,7 +636,11 @@ fn lua51_seq_len(dense: &[Amf3Value]) -> usize {
     let mut i = 0usize;
     while j - i > 1 {
         let m = (i + j) / 2;
-        if is_nil(m) { j = m; } else { i = m; }
+        if is_nil(m) {
+            j = m;
+        } else {
+            i = m;
+        }
     }
     i
 }

@@ -42,7 +42,9 @@ fn build_open_carnival_achieve_value(
             }
             if let Some(id) = ck.rsplit('_').next().and_then(|s| s.parse::<i32>().ok()) {
                 if slot == "active_one" || ck.contains(slot) {
-                    out.push(vmap!("achieveId" => id, "isGet" => 1, "isReceive" => 1, "number" => 1));
+                    out.push(
+                        vmap!("achieveId" => id, "isGet" => 1, "isReceive" => 1, "number" => 1),
+                    );
                 }
             }
         }
@@ -52,8 +54,16 @@ fn build_open_carnival_achieve_value(
 
     Value::map((1..=max_days).map(|day| {
         let dk = day.to_string();
-        let is_daily = if obj_u64(daily_claimed, &dk, 0) > 0 { 1 } else { 0 };
-        let is_disc = if obj_u64(discount_claimed, &dk, 0) > 0 { 1 } else { 0 };
+        let is_daily = if obj_u64(daily_claimed, &dk, 0) > 0 {
+            1
+        } else {
+            0
+        };
+        let is_disc = if obj_u64(discount_claimed, &dk, 0) > 0 {
+            1
+        } else {
+            0
+        };
         let day_rech = json_u32_array_to_amf(recharge_claimed.get(&dk));
         (
             dk,
@@ -209,7 +219,6 @@ fn build_xilian_act_info_value(profile: &PlayerProfile, state_key: &str) -> Valu
     )
 }
 
-
 // Declarative `*.getInfo` Descriptor Table + `FieldSpec` Evaluator (Task 1c)
 // ============================================================================
 
@@ -238,7 +247,12 @@ enum FieldSpec {
 }
 
 impl FieldSpec {
-    fn eval(&self, profile: &PlayerProfile, st: &BTreeMap<String, PlayerJson>, now_ts: u64) -> Value {
+    fn eval(
+        &self,
+        profile: &PlayerProfile,
+        st: &BTreeMap<String, PlayerJson>,
+        now_ts: u64,
+    ) -> Value {
         match *self {
             Self::ConstInt(n) => Value::Int(n),
             Self::ConstStr(s) => Value::String(s.into()),
@@ -257,7 +271,11 @@ impl FieldSpec {
                 for &ek in keys {
                     out.entry(ek.into()).or_insert_with(Value::empty_array);
                 }
-                if out.is_empty() { Value::empty_array() } else { Value::map(out) }
+                if out.is_empty() {
+                    Value::empty_array()
+                } else {
+                    Value::map(out)
+                }
             }
             Self::NestedDefaults(k, defs) => {
                 let src = nested_ref(st, k);
@@ -266,9 +284,14 @@ impl FieldSpec {
                     .map(|(ek, ev)| (ek.clone(), player_json_to_amf3(ev)))
                     .collect();
                 for &(dk, dv) in defs {
-                    out.entry(dk.into()).or_insert_with(|| Value::Int(dv as i32));
+                    out.entry(dk.into())
+                        .or_insert_with(|| Value::Int(dv as i32));
                 }
-                if out.is_empty() { Value::empty_array() } else { Value::map(out) }
+                if out.is_empty() {
+                    Value::empty_array()
+                } else {
+                    Value::map(out)
+                }
             }
             Self::U32Arr(k) => json_u32_array_to_amf(st.get(k)),
             Self::MapKeysU32Arr(k) => {
@@ -282,9 +305,19 @@ impl FieldSpec {
             }
             Self::Bool(k, def) => Value::Bool(obj_bool(st, k, def) || obj_u64(st, k, 0) > 0),
             Self::NestedLen(k) => Value::Int(nested_ref(st, k).len() as i32),
-            Self::TopEventU64(k, def) => u64_to_amf3(profile.event_state.get(k).and_then(PlayerJson::as_u64).unwrap_or(def)),
+            Self::TopEventU64(k, def) => u64_to_amf3(
+                profile
+                    .event_state
+                    .get(k)
+                    .and_then(PlayerJson::as_u64)
+                    .unwrap_or(def),
+            ),
             Self::TopEventRmbOrAccum(k) => u64_to_amf3(
-                profile.event_state.get(k).and_then(PlayerJson::as_u64).unwrap_or(profile.gold_recharge_accum_all / 10),
+                profile
+                    .event_state
+                    .get(k)
+                    .and_then(PlayerJson::as_u64)
+                    .unwrap_or(profile.gold_recharge_accum_all / 10),
             ),
             Self::RechargeAll => u64_to_amf3(profile.gold_recharge_accum_all),
             Self::RechargeDiv10 => u64_to_amf3(profile.gold_recharge_accum_all / 10),
@@ -301,7 +334,11 @@ fn eval_field_map(
     now_ts: u64,
     fields: &[(&'static str, FieldSpec)],
 ) -> Value {
-    Value::map(fields.iter().map(|(k, spec)| (*k, spec.eval(profile, st, now_ts))))
+    Value::map(
+        fields
+            .iter()
+            .map(|(k, spec)| (*k, spec.eval(profile, st, now_ts))),
+    )
 }
 
 pub(super) struct EventInfoSpec {
@@ -323,7 +360,10 @@ const MONTH_FUND_FIELDS: &[(&str, FieldSpec)] = &[
 ];
 const WEEK_FUND_FIELDS: &[(&str, FieldSpec)] = &[
     ("va_open_time", FieldSpec::Nested("va_open_time")),
-    ("va_reward", FieldSpec::NestedEmptyObjs("va_reward", &["1", "2", "3"])),
+    (
+        "va_reward",
+        FieldSpec::NestedEmptyObjs("va_reward", &["1", "2", "3"]),
+    ),
     ("all_reward", FieldSpec::Int("all_reward", 0, 0)),
 ];
 const WEEKLY_PASS_FIELDS: &[(&str, FieldSpec)] = &[
@@ -349,15 +389,39 @@ const RECHARGE_DOUBLE_GIFT_FIELDS: &[(&str, FieldSpec)] = &[
 
 pub(super) static EVENT_INFO_SPECS: &[EventInfoSpec] = &[
     EventInfoSpec {
-        methods: &["loginReward.getInfo", "loginReward_1.getInfo", "mergeLoginReward.getInfo"],
+        methods: &[
+            "loginReward.getInfo",
+            "loginReward_1.getInfo",
+            "mergeLoginReward.getInfo",
+        ],
         state_key: "login_reward",
         fields: LOGIN_REWARD_FIELDS,
     },
-    EventInfoSpec { methods: &["activityMonthFund.getInfo"], state_key: "month_fund", fields: MONTH_FUND_FIELDS },
-    EventInfoSpec { methods: &["activityWeekFund.getInfo"], state_key: "week_fund", fields: WEEK_FUND_FIELDS },
-    EventInfoSpec { methods: &["activityWeekly.getInfo"], state_key: "act_weekly", fields: WEEKLY_PASS_FIELDS },
-    EventInfoSpec { methods: &["activityMonthly.getInfo"], state_key: "act_monthly", fields: MONTHLY_PASS_FIELDS },
-    EventInfoSpec { methods: &["activityBeauty.getInfo"], state_key: "act_beauty", fields: MONTHLY_PASS_FIELDS },
+    EventInfoSpec {
+        methods: &["activityMonthFund.getInfo"],
+        state_key: "month_fund",
+        fields: MONTH_FUND_FIELDS,
+    },
+    EventInfoSpec {
+        methods: &["activityWeekFund.getInfo"],
+        state_key: "week_fund",
+        fields: WEEK_FUND_FIELDS,
+    },
+    EventInfoSpec {
+        methods: &["activityWeekly.getInfo"],
+        state_key: "act_weekly",
+        fields: WEEKLY_PASS_FIELDS,
+    },
+    EventInfoSpec {
+        methods: &["activityMonthly.getInfo"],
+        state_key: "act_monthly",
+        fields: MONTHLY_PASS_FIELDS,
+    },
+    EventInfoSpec {
+        methods: &["activityBeauty.getInfo"],
+        state_key: "act_beauty",
+        fields: MONTHLY_PASS_FIELDS,
+    },
     EventInfoSpec {
         methods: &["superSign.getInfo", "superCheckin.getInfo"],
         state_key: "super_sign",
@@ -373,7 +437,10 @@ pub(super) static EVENT_INFO_SPECS: &[EventInfoSpec] = &[
     EventInfoSpec {
         methods: &["activityRechargeFund.getInfo"],
         state_key: "recharge_fund",
-        fields: &[("va_buy", FieldSpec::Nested("va_buy")), ("va_receive", FieldSpec::Nested("va_receive"))],
+        fields: &[
+            ("va_buy", FieldSpec::Nested("va_buy")),
+            ("va_receive", FieldSpec::Nested("va_receive")),
+        ],
     },
     EventInfoSpec {
         methods: &["activityActiveTaskShop.getTaskInfo"],
@@ -406,16 +473,30 @@ pub(super) static EVENT_INFO_SPECS: &[EventInfoSpec] = &[
             ("progress", FieldSpec::Nested("progress")),
         ],
     },
-    EventInfoSpec { methods: &["activityRechargeDouble.getInfo"], state_key: "act_recharge_double", fields: RECHARGE_DOUBLE_GIFT_FIELDS },
-    EventInfoSpec { methods: &["activityRechargeGift.getInfo"], state_key: "act_recharge_gift", fields: RECHARGE_DOUBLE_GIFT_FIELDS },
+    EventInfoSpec {
+        methods: &["activityRechargeDouble.getInfo"],
+        state_key: "act_recharge_double",
+        fields: RECHARGE_DOUBLE_GIFT_FIELDS,
+    },
+    EventInfoSpec {
+        methods: &["activityRechargeGift.getInfo"],
+        state_key: "act_recharge_gift",
+        fields: RECHARGE_DOUBLE_GIFT_FIELDS,
+    },
     EventInfoSpec {
         methods: &["activityDailyFundDraw.getInfo"],
         state_key: "act_daily_fund_draw",
         fields: &[
-            ("lottery_ticket_num", FieldSpec::Int("lottery_ticket_num", 0, 0)),
+            (
+                "lottery_ticket_num",
+                FieldSpec::Int("lottery_ticket_num", 0, 0),
+            ),
             ("cur_round", FieldSpec::Int("cur_round", 1, 1)),
             ("cur_floor", FieldSpec::Int("cur_floor", 1, 1)),
-            ("lottery_total_num", FieldSpec::Int("lottery_total_num", 0, 0)),
+            (
+                "lottery_total_num",
+                FieldSpec::Int("lottery_total_num", 0, 0),
+            ),
             ("reward_list", FieldSpec::Nested("reward_list")),
             ("selected_items", FieldSpec::Nested("selected_items")),
         ],
@@ -434,7 +515,10 @@ pub(super) static EVENT_INFO_SPECS: &[EventInfoSpec] = &[
     EventInfoSpec {
         methods: &["activityDailyFundDraw.getPoolInfo"],
         state_key: "act_daily_fund_draw",
-        fields: &[("fund_sum", FieldSpec::Int("fund_sum", 1000, 0)), ("fund_own", FieldSpec::Int("principal_rebate", 0, 0))],
+        fields: &[
+            ("fund_sum", FieldSpec::Int("fund_sum", 1000, 0)),
+            ("fund_own", FieldSpec::Int("principal_rebate", 0, 0)),
+        ],
     },
     EventInfoSpec {
         methods: &["activity9Years.getInfo"],
@@ -476,36 +560,58 @@ pub(super) static EVENT_INFO_SPECS: &[EventInfoSpec] = &[
                     ("lucky_ticket", FieldSpec::Int("lucky_ticket", 0, 0)),
                     ("lucky_item", FieldSpec::Int("lucky_item", 0, 0)),
                     ("lucky_score", FieldSpec::Int("lucky_score", 0, 0)),
-                    ("lucky_score_reward", FieldSpec::Nested("lucky_score_reward")),
+                    (
+                        "lucky_score_reward",
+                        FieldSpec::Nested("lucky_score_reward"),
+                    ),
                 ]),
             ),
             (
                 "cake",
                 FieldSpec::SubMap(&[
                     ("personal_score", FieldSpec::Int("personal_score", 0, 0)),
-                    ("cross_guild_score", FieldSpec::Int("cross_guild_score", 0, 0)),
+                    (
+                        "cross_guild_score",
+                        FieldSpec::Int("cross_guild_score", 0, 0),
+                    ),
                     ("target_reward", FieldSpec::Nested("target_reward")),
-                    ("cake_exchange_info", FieldSpec::Nested("cake_exchange_info")),
+                    (
+                        "cake_exchange_info",
+                        FieldSpec::Nested("cake_exchange_info"),
+                    ),
                 ]),
             ),
             ("exchange", FieldSpec::Nested("exchange")),
-            ("gift_info", FieldSpec::NestedDefaults("gift_info", &[("1", 0), ("2", 0)])),
+            (
+                "gift_info",
+                FieldSpec::NestedDefaults("gift_info", &[("1", 0), ("2", 0)]),
+            ),
         ],
     },
     EventInfoSpec {
         methods: &["activity9Years.getCakeBagStatus"],
         state_key: "act_nine_years",
-        fields: &[("get_num", FieldSpec::Int("cake_bag_get_num", 0, 0)), ("day_num", FieldSpec::Int("cake_bag_day_num", 0, 0))],
+        fields: &[
+            ("get_num", FieldSpec::Int("cake_bag_get_num", 0, 0)),
+            ("day_num", FieldSpec::Int("cake_bag_day_num", 0, 0)),
+        ],
     },
     EventInfoSpec {
         methods: &["activity9Years.getCakeScoreInfo"],
         state_key: "act_nine_years",
-        fields: &[("personal_score", FieldSpec::Int("personal_score", 0, 0)), ("guild_score", FieldSpec::Int("cross_guild_score", 0, 0))],
+        fields: &[
+            ("personal_score", FieldSpec::Int("personal_score", 0, 0)),
+            ("guild_score", FieldSpec::Int("cross_guild_score", 0, 0)),
+        ],
     },
     EventInfoSpec {
         methods: &["activity9Years.getRankList"],
         state_key: "act_nine_years",
-        fields: &[("my_rank", FieldSpec::ConstInt(1)), ("my_score", FieldSpec::Int("personal_score", 0, 0)), ("rank_list", FieldSpec::EmptyArr)],
+        fields: &[
+            ("my_rank", FieldSpec::ConstInt(1)),
+            ("my_score", FieldSpec::Int("personal_score", 0, 0)),
+            ("rank_list", FieldSpec::EmptyArr),
+        ],
     },
     EventInfoSpec {
         methods: &["activityHeroesTreasure.getInfo"],
@@ -513,7 +619,10 @@ pub(super) static EVENT_INFO_SPECS: &[EventInfoSpec] = &[
         fields: &[
             ("buy_num", FieldSpec::Int("buy_num", 0, 0)),
             ("layer_id", FieldSpec::Int("layer_id", 1, 1)),
-            ("ultimate_prize_idx", FieldSpec::Int("ultimate_prize_idx", 0, 0)),
+            (
+                "ultimate_prize_idx",
+                FieldSpec::Int("ultimate_prize_idx", 0, 0),
+            ),
             ("prize_info", FieldSpec::Nested("prize_info")),
             ("golds_num", FieldSpec::RechargeAll),
             ("recharge", FieldSpec::Nested("recharge")),
@@ -527,8 +636,14 @@ pub(super) static EVENT_INFO_SPECS: &[EventInfoSpec] = &[
             ("integral_total", FieldSpec::Int("integral_total", 0, 0)),
             ("integral_today", FieldSpec::Int("integral_today", 0, 0)),
             ("va_box", FieldSpec::Nested("va_box")),
-            ("va_free_num", FieldSpec::NestedDefaults("va_free_num", &[("1", 1), ("2", 1)])),
-            ("va_num", FieldSpec::NestedDefaults("va_num", &[("1", 0), ("2", 0)])),
+            (
+                "va_free_num",
+                FieldSpec::NestedDefaults("va_free_num", &[("1", 1), ("2", 1)]),
+            ),
+            (
+                "va_num",
+                FieldSpec::NestedDefaults("va_num", &[("1", 0), ("2", 0)]),
+            ),
         ],
     },
     EventInfoSpec {
@@ -540,7 +655,10 @@ pub(super) static EVENT_INFO_SPECS: &[EventInfoSpec] = &[
             ("edict_info", FieldSpec::Nested("edict_info")),
             ("sign_info", FieldSpec::Nested("sign_info")),
             ("task_info", FieldSpec::Nested("task_info")),
-            ("gift_info", FieldSpec::NestedDefaults("gift_info", &[("1", 0), ("2", 0)])),
+            (
+                "gift_info",
+                FieldSpec::NestedDefaults("gift_info", &[("1", 0), ("2", 0)]),
+            ),
             ("gift_recv_reward", FieldSpec::Nested("gift_recv_reward")),
             ("gift_buy_count", FieldSpec::Int("gift_buy_count", 0, 0)),
         ],
@@ -560,7 +678,10 @@ pub(super) static EVENT_INFO_SPECS: &[EventInfoSpec] = &[
     EventInfoSpec {
         methods: &["newYearGift.getInfo"],
         state_key: "act_new_year_gift",
-        fields: &[("box_info", FieldSpec::Nested("box_info")), ("recive_info", FieldSpec::Nested("recive_info"))],
+        fields: &[
+            ("box_info", FieldSpec::Nested("box_info")),
+            ("recive_info", FieldSpec::Nested("recive_info")),
+        ],
     },
     EventInfoSpec {
         methods: &["activityFestivalValentine.getInfo"],
@@ -637,7 +758,9 @@ pub(super) static EVENT_INFO_INDEX: LazyLock<HashMap<&'static str, usize>> = Laz
 
 #[inline]
 pub(super) fn lookup_event_info_spec(method: &str) -> Option<&'static EventInfoSpec> {
-    EVENT_INFO_INDEX.get(method).map(|&idx| &EVENT_INFO_SPECS[idx])
+    EVENT_INFO_INDEX
+        .get(method)
+        .map(|&idx| &EVENT_INFO_SPECS[idx])
 }
 
 fn build_consume_info_value(p: &PlayerProfile) -> Value {
@@ -659,7 +782,11 @@ pub(super) fn try_handle_declarative_info(ctx: &mut RpcCtx<'_>, m: &str) -> RpcR
     let static_ret = match m {
         "activityWeekly.getTodayTaskFinishNum" => Some(Value::Int(5)),
         "activityMonthly.getActivePoint" | "activityBeauty.getActivePoint" => {
-            Some(Value::dense_array(vec![Value::Int(100), Value::Int(100), Value::Int(100)]))
+            Some(Value::dense_array(vec![
+                Value::Int(100),
+                Value::Int(100),
+                Value::Int(100),
+            ]))
         }
         "multipleFunds.getRedDoc" => Some(vmap!("1" => 0, "2" => 0, "3" => 0, "4" => 0)),
         "activity8Years.getDinnerTotalScore" => Some(vmap!("total_score" => 10_050)),
@@ -685,7 +812,9 @@ pub(super) fn try_handle_declarative_info(ctx: &mut RpcCtx<'_>, m: &str) -> RpcR
     // 2. Descriptor-table `EVENT_INFO_SPECS`
     if let Some(spec) = lookup_event_info_spec(m) {
         let now_ts = ctx.now_ts;
-        return ctx.read_profile(|p| eval_field_map(p, sub_obj_ref(p, spec.state_key), now_ts, spec.fields));
+        return ctx.read_profile(|p| {
+            eval_field_map(p, sub_obj_ref(p, spec.state_key), now_ts, spec.fields)
+        });
     }
 
     // 3. Whole-object, single-field & computed `*.getInfo` descriptor table
@@ -1245,97 +1374,178 @@ pub(super) struct BucketClaimSpec {
 pub(super) static BUCKET_CLAIM_SPECS: &[BucketClaimSpec] = &[
     BucketClaimSpec {
         methods: &["activityLimit.getReward"],
-        state_key: "act_limit", bucket: "received", store_bool: false, ret_map: false, id_offset: 0, allow_str_key: false,
+        state_key: "act_limit",
+        bucket: "received",
+        store_bool: false,
+        ret_map: false,
+        id_offset: 0,
+        allow_str_key: false,
         reward: &[(2, 0, 150), (1, 0, 100_000)],
     },
     BucketClaimSpec {
         methods: &["activityRechargeDouble.receiveReward"],
-        state_key: "act_recharge_double", bucket: "received", store_bool: false, ret_map: false, id_offset: 0, allow_str_key: false,
+        state_key: "act_recharge_double",
+        bucket: "received",
+        store_bool: false,
+        ret_map: false,
+        id_offset: 0,
+        allow_str_key: false,
         reward: &[(2, 0, 200), (1, 0, 100_000)],
     },
     BucketClaimSpec {
         methods: &["activityRechargeGift.receiveRechargeGift"],
-        state_key: "act_recharge_gift", bucket: "received", store_bool: false, ret_map: false, id_offset: 0, allow_str_key: false,
+        state_key: "act_recharge_gift",
+        bucket: "received",
+        store_bool: false,
+        ret_map: false,
+        id_offset: 0,
+        allow_str_key: false,
         reward: &[(2, 0, 200), (4, 16_012, 1)],
     },
     BucketClaimSpec {
         methods: &["activityDoubleGift.useVoucher"],
-        state_key: "act_double_gift", bucket: "vouchers", store_bool: false, ret_map: false, id_offset: 0, allow_str_key: false,
+        state_key: "act_double_gift",
+        bucket: "vouchers",
+        store_bool: false,
+        ret_map: false,
+        id_offset: 0,
+        allow_str_key: false,
         reward: &[(2, 0, 150), (1, 0, 100_000)],
     },
     BucketClaimSpec {
         methods: &["activityHeroesTreasure.receiveRechargeRewards"],
-        state_key: "act_heroes_treasure", bucket: "recharge", store_bool: false, ret_map: false, id_offset: 0, allow_str_key: false,
+        state_key: "act_heroes_treasure",
+        bucket: "recharge",
+        store_bool: false,
+        ret_map: false,
+        id_offset: 0,
+        allow_str_key: false,
         reward: &[(2, 0, 150), (1, 0, 100_000)],
     },
     BucketClaimSpec {
         methods: &["activityHeroesTreasure.receiveTaskRewards"],
-        state_key: "act_heroes_treasure", bucket: "task", store_bool: false, ret_map: false, id_offset: 0, allow_str_key: false,
+        state_key: "act_heroes_treasure",
+        bucket: "task",
+        store_bool: false,
+        ret_map: false,
+        id_offset: 0,
+        allow_str_key: false,
         reward: &[(2, 0, 150), (1, 0, 100_000)],
     },
     BucketClaimSpec {
         methods: &["activityPowerWheel.exchangeBox"],
-        state_key: "act_power_wheel", bucket: "va_box", store_bool: false, ret_map: false, id_offset: 0, allow_str_key: false,
+        state_key: "act_power_wheel",
+        bucket: "va_box",
+        store_bool: false,
+        ret_map: false,
+        id_offset: 0,
+        allow_str_key: false,
         reward: &[(2, 0, 200), (4, 16_012, 1)],
     },
     BucketClaimSpec {
         methods: &["newYearGift.getBoxReward"],
-        state_key: "act_new_year_gift", bucket: "box_info", store_bool: false, ret_map: false, id_offset: 0, allow_str_key: true,
+        state_key: "act_new_year_gift",
+        bucket: "box_info",
+        store_bool: false,
+        ret_map: false,
+        id_offset: 0,
+        allow_str_key: true,
         reward: &[(2, 0, 200), (1, 0, 100_000)],
     },
     BucketClaimSpec {
         methods: &["newYearGift.newYearGiftCode"],
-        state_key: "act_new_year_gift", bucket: "recive_info", store_bool: false, ret_map: true, id_offset: 0, allow_str_key: true,
+        state_key: "act_new_year_gift",
+        bucket: "recive_info",
+        store_bool: false,
+        ret_map: true,
+        id_offset: 0,
+        allow_str_key: true,
         reward: &[(2, 0, 200), (1, 0, 100_000)],
     },
     BucketClaimSpec {
         methods: &["activityFestivalValentine.receiveBoxReward"],
-        state_key: "act_festival_valentine", bucket: "va_box", store_bool: false, ret_map: true, id_offset: 0, allow_str_key: false,
+        state_key: "act_festival_valentine",
+        bucket: "va_box",
+        store_bool: false,
+        ret_map: true,
+        id_offset: 0,
+        allow_str_key: false,
         reward: &[(2, 0, 200), (4, 16_012, 1)],
     },
     BucketClaimSpec {
         methods: &["activityHeroGift.receiveGift"],
-        state_key: "act_hero_gift", bucket: "gottenReward", store_bool: false, ret_map: true, id_offset: 0, allow_str_key: false,
+        state_key: "act_hero_gift",
+        bucket: "gottenReward",
+        store_bool: false,
+        ret_map: true,
+        id_offset: 0,
+        allow_str_key: false,
         reward: &[(2, 0, 200), (1, 0, 100_000)],
     },
     BucketClaimSpec {
         methods: &["activityRareTreasure.receiveReward"],
-        state_key: "act_rare_treasure", bucket: "received", store_bool: false, ret_map: true, id_offset: 0, allow_str_key: false,
+        state_key: "act_rare_treasure",
+        bucket: "received",
+        store_bool: false,
+        ret_map: true,
+        id_offset: 0,
+        allow_str_key: false,
         reward: &[(2, 0, 200), (4, 16_012, 1)],
     },
     BucketClaimSpec {
         methods: &["activityRareTreasure.exchangeByRecharge"],
-        state_key: "act_rare_treasure", bucket: "exchange_recharge", store_bool: false, ret_map: false, id_offset: 0, allow_str_key: false,
+        state_key: "act_rare_treasure",
+        bucket: "exchange_recharge",
+        store_bool: false,
+        ret_map: false,
+        id_offset: 0,
+        allow_str_key: false,
         reward: &[(2, 0, 200), (4, 16_012, 1)],
     },
     BucketClaimSpec {
         methods: &["levelRecharge.getReward"],
-        state_key: "level_recharge", bucket: "", store_bool: false, ret_map: false, id_offset: 0, allow_str_key: false,
+        state_key: "level_recharge",
+        bucket: "",
+        store_bool: false,
+        ret_map: false,
+        id_offset: 0,
+        allow_str_key: false,
         reward: &[(2, 0, 300), (4, 22_102, 5)],
     },
 ];
 
-pub(super) static BUCKET_CLAIM_INDEX: LazyLock<HashMap<&'static str, usize>> = LazyLock::new(|| {
-    let mut map = HashMap::with_capacity(BUCKET_CLAIM_SPECS.len() + 4);
-    for (idx, spec) in BUCKET_CLAIM_SPECS.iter().enumerate() {
-        for &method in spec.methods {
-            map.entry(method).or_insert(idx);
+pub(super) static BUCKET_CLAIM_INDEX: LazyLock<HashMap<&'static str, usize>> =
+    LazyLock::new(|| {
+        let mut map = HashMap::with_capacity(BUCKET_CLAIM_SPECS.len() + 4);
+        for (idx, spec) in BUCKET_CLAIM_SPECS.iter().enumerate() {
+            for &method in spec.methods {
+                map.entry(method).or_insert(idx);
+            }
         }
-    }
-    map
-});
+        map
+    });
 
 #[inline]
 pub(super) fn lookup_bucket_claim_spec(method: &str) -> Option<&'static BucketClaimSpec> {
-    BUCKET_CLAIM_INDEX.get(method).map(|&idx| &BUCKET_CLAIM_SPECS[idx])
+    BUCKET_CLAIM_INDEX
+        .get(method)
+        .map(|&idx| &BUCKET_CLAIM_SPECS[idx])
 }
 
-pub(super) fn try_handle_bucket_claim(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> RpcResult {
+pub(super) fn try_handle_bucket_claim(
+    ctx: &mut RpcCtx<'_>,
+    req: &RpcRequest,
+    m: &str,
+) -> RpcResult {
     let spec = lookup_bucket_claim_spec(m)?;
     let k = if spec.allow_str_key {
         req.args
             .first()
-            .and_then(|v| v.as_str().map(ToOwned::to_owned).or_else(|| v.as_i64().map(|n| n.to_string())))
+            .and_then(|v| {
+                v.as_str()
+                    .map(ToOwned::to_owned)
+                    .or_else(|| v.as_i64().map(|n| n.to_string()))
+            })
             .unwrap_or_else(|| "1".to_string())
     } else if spec.store_bool {
         match parse_optional_positive_u32(arg_val(req, 0), "invalid_acc_id") {
@@ -1371,7 +1581,14 @@ pub(super) fn try_handle_bucket_claim(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m:
                 if dup {
                     return Err(PlayerError::InvalidParameter("already_claimed".into()));
                 }
-                sub.insert(k, if spec.store_bool { PlayerJson::Bool(true) } else { PlayerJson::from(1u32) });
+                sub.insert(
+                    k,
+                    if spec.store_bool {
+                        PlayerJson::Bool(true)
+                    } else {
+                        PlayerJson::from(1u32)
+                    },
+                );
                 st.insert(spec.bucket.into(), PlayerJson::Object(sub));
             }
             set_sub_obj(p, spec.state_key, st);
@@ -1390,4 +1607,3 @@ pub(super) fn try_handle_bucket_claim(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m:
         },
     )
 }
-

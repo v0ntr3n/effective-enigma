@@ -122,7 +122,11 @@ impl AuthenticGameDb {
     /// Returns recommended/gate combat power (`combat` / `recommend_fc` / `pve_fight`) for a stage or tower floor,
     /// falling back to the DB-weighted combat power of the stage's monster squad when DB `recommend_fc` is unset.
     pub fn stage_combat_power(&self, stage_id: u32, is_tm: bool) -> Option<u64> {
-        if let Some(&cp) = self.stage_combat.get(&(is_tm, stage_id)).filter(|&&v| v > 0) {
+        if let Some(&cp) = self
+            .stage_combat
+            .get(&(is_tm, stage_id))
+            .filter(|&&v| v > 0)
+        {
             return Some(cp);
         }
         let mons = self.stage_monsters.get(&(is_tm, stage_id))?;
@@ -163,6 +167,8 @@ impl AuthenticGameDb {
         copy_id: u32,
         is_soaring: bool,
     ) -> Option<(Vec<(u16, i64)>, u32)> {
-        self.devil_soaring_scales.get(&(is_soaring, copy_id)).cloned()
+        self.devil_soaring_scales
+            .get(&(is_soaring, copy_id))
+            .cloned()
     }
 }

@@ -1,13 +1,12 @@
-use std::collections::BTreeMap;
-use gserver_player::{
-    BagDelta, BagType, CurrencyType, GodArmAction,
-    JsonValue as PlayerJson, PlayerError,
-};
-use gserver_protocol::{RpcRequest, Value};
-use crate::bridge::{dto_to_amf3, player_json_to_amf3, u64_to_amf3};
 use super::ctx::*;
 use super::mine::*;
-use super::pvp_cross_modes::{PvpGuardFallback, build_pvp_combat_opponent};
+use super::pvp_cross_modes::{build_pvp_combat_opponent, PvpGuardFallback};
+use crate::bridge::{dto_to_amf3, player_json_to_amf3, u64_to_amf3};
+use gserver_player::{
+    BagDelta, BagType, CurrencyType, GodArmAction, JsonValue as PlayerJson, PlayerError,
+};
+use gserver_protocol::{RpcRequest, Value};
+use std::collections::BTreeMap;
 
 pub(super) fn try_handle_forge_mine_progression_rpc(
     ctx: &mut RpcCtx<'_>,
@@ -19,9 +18,9 @@ pub(super) fn try_handle_forge_mine_progression_rpc(
     let now_ts = ctx.now_ts;
     let now_i64 = ctx.now_i64;
     match m {
-        
-        
-        
+
+
+
         "forge.reinforceArm" | "forge.reinforce" => {
             let item_id = match resolve_req_item_id(ctx.store, uid, req, "invalid_forge_target") {
                 Ok(id) => id,
@@ -791,10 +790,10 @@ pub(super) fn try_handle_forge_mine_progression_rpc(
             )
         }
 
-        
-        
-        
-        
+
+
+
+
         "mine.getSelfInfo" | "worldMine.getMyInfo" => {
             let (state_key, is_cs) = mine_state_key(m);
             let Some(caller_snapshot) = ctx.store.get_player(uid) else {
@@ -1109,7 +1108,7 @@ pub(super) fn try_handle_forge_mine_progression_rpc(
 
             let mut peer_pushes = Vec::new();
             let extra = if sim.is_win {
-                
+
                 if prev_owner_uid > 0 && prev_owner_uid != uid && ctx.store.get_player(prev_owner_uid).is_some() {
                     let _ = ctx.store.mutate_player(prev_owner_uid, now_ts, |prev_p| {
                         let mut pst = prev_p
@@ -1385,9 +1384,9 @@ pub(super) fn try_handle_forge_mine_progression_rpc(
             rpc_ok(player_json_to_amf3(&p.to_vnsg2_other_position_info()))
         }
 
-        
-        
-        
+
+
+
         "castle.levelUp" => ctx.mutate_sync_user(
             |p| {
                 p.consume_currency(CurrencyType::Copper, 5_000, now_ts)?;
@@ -1515,16 +1514,16 @@ pub(super) fn try_handle_forge_mine_progression_rpc(
             )
         }
 
-        
-        
-        
-        
+
+
+
+
         "soulGeneral.getInfo" => ctx.read_profile(|p| {
             let st = p.va_config.get("soul_general").and_then(PlayerJson::as_object);
             let get_i32 = |k: &str, def: i64| {
                 st.and_then(|m| m.get(k)).and_then(PlayerJson::as_i64).unwrap_or(def) as i32
             };
-            
+
             let cur_id = get_i32("current_id", 1).clamp(1, 5);
             vmap!(
                 "current_id" => cur_id,
@@ -1668,8 +1667,8 @@ pub(super) fn try_handle_forge_mine_progression_rpc(
         }
 
         "generalBook.getInfo" => ctx.read_profile(|p| {
-            
-            
+
+
             let books = p.va_config.get("general_book").and_then(PlayerJson::as_object);
             Value::map((1..=3u32).map(|book_id| {
                 let k = book_id.to_string();
@@ -1742,8 +1741,8 @@ pub(super) fn try_handle_forge_mine_progression_rpc(
         }
 
         "job.getInfo" => ctx.read_profile(|p| {
-            
-            
+
+
             let st = p.va_config.get("job_state").and_then(PlayerJson::as_object);
             let job_id = st
                 .and_then(|m| m.get("job"))

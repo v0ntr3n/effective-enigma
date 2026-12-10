@@ -310,8 +310,8 @@ impl LevelExpCurveTemplate {
             if eff_end <= start_idx {
                 return new_level;
             }
-            let gain = pre.cum_by_end[start_idx..eff_end]
-                .partition_point(|&need| need <= total_exp) as u32;
+            let gain = pre.cum_by_end[start_idx..eff_end].partition_point(|&need| need <= total_exp)
+                as u32;
             return new_level + gain;
         }
 

@@ -303,11 +303,11 @@ pub use loader::{
     ExportedDatabaseDir, ExportedTable, GameDataStore, LoaderError, TableManifestEntry,
 };
 pub use templates::{
-    bag_by_id, embedded_curated_json, exp_curve_by_id, gear_suit_by_id, hero_by_htid,
-    hero_by_name, is_protagonist_htid, is_valid_hero_htid, is_valid_item_tid, is_valid_town_id,
-    item_by_tid, items_by_category, protagonist_by_utid, town_by_id, BagLimitTemplate,
-    GearSuitTemplate, HeroTemplate, ItemCategory, ItemTemplate, Kingdom, LevelExpCurveTemplate,
-    ProtagonistTemplate, RewardCurrencyType, TownTemplate,
+    bag_by_id, embedded_curated_json, exp_curve_by_id, gear_suit_by_id, hero_by_htid, hero_by_name,
+    is_protagonist_htid, is_valid_hero_htid, is_valid_item_tid, is_valid_town_id, item_by_tid,
+    items_by_category, protagonist_by_utid, town_by_id, BagLimitTemplate, GearSuitTemplate,
+    HeroTemplate, ItemCategory, ItemTemplate, Kingdom, LevelExpCurveTemplate, ProtagonistTemplate,
+    RewardCurrencyType, TownTemplate,
 };
 
 #[cfg(test)]

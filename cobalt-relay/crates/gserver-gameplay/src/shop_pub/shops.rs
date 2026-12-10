@@ -26,11 +26,23 @@ fn shop_static_data() -> &'static ShopStaticData {
     static DATA: OnceLock<ShopStaticData> = OnceLock::new();
     DATA.get_or_init(|| {
         let raw = crate::decode_zlib_str(include_bytes!("../data/shop_wares.tsv.zlib"));
-        let (wares_part, cat_part) = raw.split_once("\n---CATALOG---\n").expect("catalog section in shop_wares.tsv.zlib");
+        let (wares_part, cat_part) = raw
+            .split_once("\n---CATALOG---\n")
+            .expect("catalog section in shop_wares.tsv.zlib");
         let mut wares = HashMap::with_capacity(4096);
         for line in wares_part.lines() {
             let mut it = line.split('\t');
-            let (Some(st), Some(tm), Some(id), Some(rt), Some(tid), Some(qty), Some(pt), Some(pr), Some(lim)) = (
+            let (
+                Some(st),
+                Some(tm),
+                Some(id),
+                Some(rt),
+                Some(tid),
+                Some(qty),
+                Some(pt),
+                Some(pr),
+                Some(lim),
+            ) = (
                 it.next().and_then(|s| s.parse().ok()),
                 it.next().and_then(|s| s.parse::<u8>().ok()),
                 it.next().and_then(|s| s.parse().ok()),
@@ -40,13 +52,28 @@ fn shop_static_data() -> &'static ShopStaticData {
                 it.next().and_then(|s| s.parse().ok()),
                 it.next().and_then(|s| s.parse().ok()),
                 it.next().and_then(|s| s.parse().ok()),
-            ) else { continue };
+            )
+            else {
+                continue;
+            };
             wares.insert((st, tm != 0, id), (id, rt, tid, qty, pt, pr, lim, 0, 0, 0));
         }
         let mut catalogs: HashMap<u32, Vec<StaticWareRow>> = HashMap::with_capacity(32);
         for line in cat_part.lines() {
             let mut it = line.split('\t');
-            let (Some(ck), Some(id), Some(rt), Some(tid), Some(qty), Some(pt), Some(pr), Some(lim), Some(nk), Some(ntid), Some(nqty)) = (
+            let (
+                Some(ck),
+                Some(id),
+                Some(rt),
+                Some(tid),
+                Some(qty),
+                Some(pt),
+                Some(pr),
+                Some(lim),
+                Some(nk),
+                Some(ntid),
+                Some(nqty),
+            ) = (
                 it.next().and_then(|s| s.parse().ok()),
                 it.next().and_then(|s| s.parse().ok()),
                 it.next().and_then(|s| s.parse().ok()),
@@ -58,8 +85,14 @@ fn shop_static_data() -> &'static ShopStaticData {
                 it.next().and_then(|s| s.parse().ok()),
                 it.next().and_then(|s| s.parse().ok()),
                 it.next().and_then(|s| s.parse().ok()),
-            ) else { continue };
-            catalogs.entry(ck).or_default().push((id, rt, tid, qty, pt, pr, lim, nk, ntid, nqty));
+            )
+            else {
+                continue;
+            };
+            catalogs
+                .entry(ck)
+                .or_default()
+                .push((id, rt, tid, qty, pt, pr, lim, nk, ntid, nqty));
         }
         ShopStaticData { wares, catalogs }
     })
@@ -72,7 +105,10 @@ fn catalog_rows_for_shop(shop_type: u32, is_time_machine: bool) -> &'static [Sta
         (st @ (2 | 3 | 5 | 7 | 9 | 10 | 12..=17 | 19..=32 | 34 | 35), _) => st,
         _ => 2,
     };
-    shop_static_data().catalogs.get(&key).map_or(&[], Vec::as_slice)
+    shop_static_data()
+        .catalogs
+        .get(&key)
+        .map_or(&[], Vec::as_slice)
 }
 
 fn build_gold_shop_offers() -> Vec<ShopOffer> {
@@ -101,7 +137,11 @@ fn build_gold_shop_offers() -> Vec<ShopOffer> {
                 20 => VIP_BUY_REBEL,
                 _ => &[],
             };
-            o.vip_lv_inc = match o.id { 4 => 5, 19 => 3, _ => 0 };
+            o.vip_lv_inc = match o.id {
+                4 => 5,
+                19 => 3,
+                _ => 0,
+            };
             o
         })
         .collect()
@@ -115,12 +155,18 @@ pub struct ShopEngine {
 }
 
 impl Default for ShopEngine {
-    fn default() -> Self { Self::new() }
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl ShopEngine {
     pub fn new() -> Self {
-        Self { sheets: BTreeMap::new(), rng: Rng64::new(0x5A09_CA7A_1065_BEEF), seq: 0 }
+        Self {
+            sheets: BTreeMap::new(),
+            rng: Rng64::new(0x5A09_CA7A_1065_BEEF),
+            seq: 0,
+        }
     }
 
     fn generate_offers(rng: &mut Rng64, shop_type: u32, is_time_machine: bool) -> Vec<ShopOffer> {
@@ -134,18 +180,29 @@ impl ShopEngine {
                 offer_from_static_row(6, (3, 1, 0, 50_000, 2, 50, 1, 0, 0, 0)),
             ];
         }
-        if shop_type == 8 { return build_gold_shop_offers(); }
+        if shop_type == 8 {
+            return build_gold_shop_offers();
+        }
         let cfg = config_for_shop_type(shop_type);
         let pool = catalog_rows_for_shop(shop_type, is_time_machine);
         if cfg.is_random_refresh && pool.len() > cfg.slot_count && cfg.slot_count > 0 {
             let start = rng.gen_below(pool.len() as u32) as usize;
-            return (0..cfg.slot_count).map(|i| offer_from_static_row((i as u32) + 1, pool[(start + i) % pool.len()])).collect();
+            return (0..cfg.slot_count)
+                .map(|i| offer_from_static_row((i as u32) + 1, pool[(start + i) % pool.len()]))
+                .collect();
         }
-        pool.iter().enumerate().map(|(i, &row)| offer_from_static_row((i as u32) + 1, row)).collect()
+        pool.iter()
+            .enumerate()
+            .map(|(i, &row)| offer_from_static_row((i as u32) + 1, row))
+            .collect()
     }
 
     fn sheet_map_key(shop_type: u32, is_tm: bool) -> u32 {
-        if is_tm { shop_type | 0x8000_0000 } else { shop_type }
+        if is_tm {
+            shop_type | 0x8000_0000
+        } else {
+            shop_type
+        }
     }
 
     fn normalize_free_timer(sheet: &mut PlayerShopSheet, cfg: ShopTypeConfig, now_ts: u64) {
@@ -162,16 +219,27 @@ impl ShopEngine {
         }
         let ticks = (now_ts.saturating_sub(sheet.last_free_num_time) / cfg.free_cd_secs) as u32;
         if ticks > 0 {
-            sheet.free_num = sheet.free_num.saturating_add(ticks).min(cfg.free_upper_limit);
+            sheet.free_num = sheet
+                .free_num
+                .saturating_add(ticks)
+                .min(cfg.free_upper_limit);
             sheet.last_free_num_time = if sheet.free_num >= cfg.free_upper_limit {
                 now_ts
             } else {
-                sheet.last_free_num_time.saturating_add(u64::from(ticks) * cfg.free_cd_secs)
+                sheet
+                    .last_free_num_time
+                    .saturating_add(u64::from(ticks) * cfg.free_cd_secs)
             };
         }
     }
 
-    fn ensure_sheet_ext(&mut self, uid: u64, shop_type: u32, is_time_machine: bool, now_ts: u64) -> &mut PlayerShopSheet {
+    fn ensure_sheet_ext(
+        &mut self,
+        uid: u64,
+        shop_type: u32,
+        is_time_machine: bool,
+        now_ts: u64,
+    ) -> &mut PlayerShopSheet {
         let key = Self::sheet_map_key(shop_type, is_time_machine);
         let cfg = config_for_shop_type(shop_type);
         let (rng, seq) = (&mut self.rng, &mut self.seq);
@@ -201,12 +269,17 @@ impl ShopEngine {
 
     fn encode_va_shop(offers: &[ShopOffer], goods_key_int: u32) -> DtoValue {
         let mut groups = vec![DtoValue::Array(Vec::new()); goods_key_int as usize];
-        groups.push(DtoValue::Array(offers.iter().map(ShopOffer::to_dto).collect()));
+        groups.push(DtoValue::Array(
+            offers.iter().map(ShopOffer::to_dto).collect(),
+        ));
         DtoValue::Array(groups)
     }
 
     /// Serializes each `ShopOffer` once and builds both `va_shop` and `goods_list` wire structures.
-    fn encode_va_shop_and_goods_list(offers: &[ShopOffer], goods_key_int: u32) -> (DtoValue, DtoValue) {
+    fn encode_va_shop_and_goods_list(
+        offers: &[ShopOffer],
+        goods_key_int: u32,
+    ) -> (DtoValue, DtoValue) {
         let mut group_offers = Vec::with_capacity(offers.len());
         let mut goods_map = BTreeMap::new();
         for offer in offers {
@@ -223,7 +296,13 @@ impl ShopEngine {
         self.get_info_ext(uid, shop_type, false, now_ts)
     }
 
-    pub fn get_info_ext(&mut self, uid: u64, shop_type: u32, is_time_machine: bool, now_ts: u64) -> DtoValue {
+    pub fn get_info_ext(
+        &mut self,
+        uid: u64,
+        shop_type: u32,
+        is_time_machine: bool,
+        now_ts: u64,
+    ) -> DtoValue {
         let cfg = config_for_shop_type(shop_type);
         let sheet = self.ensure_sheet_ext(uid, shop_type, is_time_machine, now_ts);
         let wire_goods_key = if shop_type == 1 && sheet.refresh_epoch == 0 {
@@ -232,7 +311,8 @@ impl ShopEngine {
             DtoValue::from(sheet.goods_key_int)
         };
         let refresh_cd = now_ts + cfg.free_cd_secs;
-        let (va_shop, goods_list) = Self::encode_va_shop_and_goods_list(&sheet.offers, sheet.goods_key_int);
+        let (va_shop, goods_list) =
+            Self::encode_va_shop_and_goods_list(&sheet.offers, sheet.goods_key_int);
         DtoValue::map([
             ("open", DtoValue::from(true)),
             ("open_time", DtoValue::from(now_ts)),
@@ -245,17 +325,32 @@ impl ShopEngine {
             ("refresh_item_num", DtoValue::from(sheet.refresh_item_num)),
             ("goods_key", wire_goods_key),
             ("free_num", DtoValue::from(sheet.free_num)),
-            ("last_free_num_time", DtoValue::from(sheet.last_free_num_time)),
+            (
+                "last_free_num_time",
+                DtoValue::from(sheet.last_free_num_time),
+            ),
             ("multi_tag", DtoValue::from(u32::from(sheet.is_multi))),
             ("point", DtoValue::from(0u32)),
             ("va_shop", va_shop),
             ("goods_list", goods_list),
-            ("va_quick_buy", DtoValue::map([
-                ("item", DtoValue::array(sheet.quick_buy_items.iter().copied().map(DtoValue::from))),
-                ("hero", DtoValue::array(sheet.quick_buy_heroes.iter().copied().map(DtoValue::from))),
-            ])),
+            (
+                "va_quick_buy",
+                DtoValue::map([
+                    (
+                        "item",
+                        DtoValue::array(sheet.quick_buy_items.iter().copied().map(DtoValue::from)),
+                    ),
+                    (
+                        "hero",
+                        DtoValue::array(sheet.quick_buy_heroes.iter().copied().map(DtoValue::from)),
+                    ),
+                ]),
+            ),
             ("va_normal_auto_buy", DtoValue::Array(Vec::new())),
-            ("normal_auto_buy_gold_limit", DtoValue::from(sheet.normal_auto_buy_gold_limit)),
+            (
+                "normal_auto_buy_gold_limit",
+                DtoValue::from(sheet.normal_auto_buy_gold_limit),
+            ),
         ])
     }
 
@@ -270,7 +365,9 @@ impl ShopEngine {
         now_ts: u64,
     ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
         let is_tm = player.is_tm;
-        self.buy_ext(player, shop_type, is_tm, goods_key, idx, offer_id, buy_num, now_ts)
+        self.buy_ext(
+            player, shop_type, is_tm, goods_key, idx, offer_id, buy_num, now_ts,
+        )
     }
 
     pub fn buy_ext(
@@ -284,15 +381,24 @@ impl ShopEngine {
         buy_num: u32,
         now_ts: u64,
     ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        if buy_num == 0 { return Err("invalid_buy_num"); }
+        if buy_num == 0 {
+            return Err("invalid_buy_num");
+        }
         let vip = player.vip;
         let (matched_idx, offer) = {
             let sheet = self.ensure_sheet_ext(player.uid, shop_type, is_time_machine, now_ts);
-            if !goods_key.is_empty() && goods_key != sheet.goods_key && goods_key != sheet.goods_key_int.to_string() {
+            if !goods_key.is_empty()
+                && goods_key != sheet.goods_key
+                && goods_key != sheet.goods_key_int.to_string()
+            {
                 return Err("stale_goods_key");
             }
             let pos = sheet.offers.iter().position(|o| {
-                (o.idx == idx && (offer_id == 0 || o.id == offer_id)) || (offer_id != 0 && o.id == offer_id)
+                if offer_id == 0 {
+                    o.idx == idx
+                } else {
+                    o.id == offer_id
+                }
             });
             let found = if let Some(p) = pos {
                 &sheet.offers[p]
@@ -301,15 +407,27 @@ impl ShopEngine {
                 let table = &shop_static_data().wares;
                 let static_row = table
                     .get(&(shop_type, is_time_machine, lookup_id))
-                    .or_else(|| is_time_machine.then(|| table.get(&(shop_type, false, lookup_id))).flatten())
+                    .or_else(|| {
+                        is_time_machine
+                            .then(|| table.get(&(shop_type, false, lookup_id)))
+                            .flatten()
+                    })
                     .copied()
                     .ok_or("offer_not_found")?;
                 let next_idx = if idx != 0 && !sheet.offers.iter().any(|o| o.idx == idx) {
                     idx
                 } else {
-                    sheet.offers.iter().map(|o| o.idx).max().unwrap_or(0).saturating_add(1)
+                    sheet
+                        .offers
+                        .iter()
+                        .map(|o| o.idx)
+                        .max()
+                        .unwrap_or(0)
+                        .saturating_add(1)
                 };
-                sheet.offers.push(offer_from_static_row(next_idx, static_row));
+                sheet
+                    .offers
+                    .push(offer_from_static_row(next_idx, static_row));
                 sheet.offers.last().unwrap()
             };
             let max_buy = found.effective_max_buy(vip, sheet.is_multi);
@@ -319,8 +437,13 @@ impl ShopEngine {
             (found.idx, found.clone())
         };
 
-        let total_qty = offer.item_qty.checked_mul(buy_num).ok_or("exceed_buy_limit")?;
-        if offer.reward_type == 5 && total_qty > 1_000 { return Err("exceed_buy_limit"); }
+        let total_qty = offer
+            .item_qty
+            .checked_mul(buy_num)
+            .ok_or("exceed_buy_limit")?;
+        if offer.reward_type == 5 && total_qty > 1_000 {
+            return Err("exceed_buy_limit");
+        }
         let total_cost = offer.total_cost_for(buy_num).ok_or("price_overflow")?;
         let price_type = offer.currency.price_type_id();
 
@@ -334,12 +457,27 @@ impl ShopEngine {
             });
         }
         let need_req_qty = if let Some(need) = offer.need_item {
-            let err = if need.kind == 4 { "not_enough_need_items" } else { "not_enough_sacrifice_heroes" };
+            let err = if need.kind == 4 {
+                "not_enough_need_items"
+            } else {
+                "not_enough_sacrifice_heroes"
+            };
             let req_qty = need.qty.checked_mul(buy_num).ok_or(err)?;
-            if need.kind == 4 && player.bag.count_by_tid(need.tid) < req_qty { return Err(err); }
+            if need.kind == 4 && player.bag.count_by_tid(need.tid) < req_qty {
+                return Err(err);
+            }
             if need.kind == 5 {
-                let bench = player.roster.heroes.iter().filter(|(&hid, h)| h.htid == need.tid && !player.roster.formation.contains(&hid)).count() as u32;
-                if bench < req_qty { return Err(err); }
+                let bench = player
+                    .roster
+                    .heroes
+                    .iter()
+                    .filter(|(&hid, h)| {
+                        h.htid == need.tid && !player.roster.formation.contains(&hid)
+                    })
+                    .count() as u32;
+                if bench < req_qty {
+                    return Err(err);
+                }
             }
             Some((need, req_qty))
         } else {
@@ -347,38 +485,76 @@ impl ShopEngine {
         };
 
         if offer.reward_type == 4 && total_qty > 0 {
-            let consume_opt = need_req_qty.and_then(|(need, rq)| (need.kind == 4).then_some((need.tid, rq)));
-            if !player.bag.can_fit_items_after_consuming(consume_opt, [(offer.item_tid, total_qty)]) {
+            let consume_opt =
+                need_req_qty.and_then(|(need, rq)| (need.kind == 4).then_some((need.tid, rq)));
+            if !player
+                .bag
+                .can_fit_items_after_consuming(consume_opt, [(offer.item_tid, total_qty)])
+            {
                 return Err("bag_full");
             }
         }
 
-        let (mut user_delta, mut bag_deltas, mut pre_pushes, mut deleted_hids) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+        let (mut user_delta, mut bag_deltas, mut pre_pushes, mut deleted_hids) =
+            (Vec::new(), Vec::new(), Vec::new(), Vec::new());
 
         if let Some(field) = player.spend_currency_by_price_type(price_type, total_cost)? {
             user_delta.push(field);
         }
         if let Some((need, req_qty)) = need_req_qty {
-            if need.kind == 4 { bag_deltas.extend(player.bag.consume_item(need.tid, req_qty)?); }
-            else if need.kind == 5 { deleted_hids = player.roster.remove_bench_heroes_by_htid(need.tid, req_qty)?; }
+            if need.kind == 4 {
+                bag_deltas.extend(player.bag.consume_item(need.tid, req_qty)?);
+            } else if need.kind == 5 {
+                deleted_hids = player
+                    .roster
+                    .remove_bench_heroes_by_htid(need.tid, req_qty)?;
+            }
         }
         match offer.reward_type {
             4 => bag_deltas.extend(player.bag.add_item(offer.item_tid, total_qty, now_ts)?),
-            5 => for _ in 0..total_qty { pre_pushes.push(player.roster.recruit_hero_to_bench(offer.item_tid, 1, now_ts).1); },
-            other_pt => if let Some(f) = player.add_currency_by_price_type(other_pt, u64::from(total_qty)) { user_delta.push(f); },
+            5 => {
+                for _ in 0..total_qty {
+                    pre_pushes.push(
+                        player
+                            .roster
+                            .recruit_hero_to_bench(offer.item_tid, 1, now_ts)
+                            .1,
+                    );
+                }
+            }
+            other_pt => {
+                if let Some(f) = player.add_currency_by_price_type(other_pt, u64::from(total_qty)) {
+                    user_delta.push(f);
+                }
+            }
         }
 
-        if let Some(o) = self.ensure_sheet_ext(player.uid, shop_type, is_time_machine, now_ts).offers.iter_mut().find(|o| o.idx == matched_idx) {
+        if let Some(o) = self
+            .ensure_sheet_ext(player.uid, shop_type, is_time_machine, now_ts)
+            .offers
+            .iter_mut()
+            .find(|o| o.idx == matched_idx)
+        {
             o.bought = o.bought.saturating_add(buy_num);
         }
 
-        if let Some(bp) = BagState::build_update_push(&bag_deltas, now_ts) { pre_pushes.insert(0, bp); }
-        if !user_delta.is_empty() { pre_pushes.push(PlayerState::build_user_update_push(user_delta, now_ts)); }
+        if let Some(bp) = BagState::build_update_push(&bag_deltas, now_ts) {
+            pre_pushes.insert(0, bp);
+        }
+        if !user_delta.is_empty() {
+            pre_pushes.push(PlayerState::build_user_update_push(user_delta, now_ts));
+        }
 
         let ret = if deleted_hids.is_empty() {
             DtoValue::map([("ret", DtoValue::from("ok"))])
         } else {
-            DtoValue::map([("ret", DtoValue::from("ok")), ("arr_del_hid", DtoValue::array(deleted_hids.into_iter().map(DtoValue::from)))])
+            DtoValue::map([
+                ("ret", DtoValue::from("ok")),
+                (
+                    "arr_del_hid",
+                    DtoValue::array(deleted_hids.into_iter().map(DtoValue::from)),
+                ),
+            ])
         };
         Ok((ret, pre_pushes))
     }
@@ -394,7 +570,10 @@ impl ShopEngine {
         let max_paid = cfg.daily_refresh_limit + player.vip * 10;
         let (has_add_free, used_paid) = {
             let sheet = self.ensure_sheet_ext(player.uid, shop_type, is_time_machine, now_ts);
-            (sheet.free_num > 0, sheet.refresh_num + sheet.refresh_item_num)
+            (
+                sheet.free_num > 0,
+                sheet.refresh_num + sheet.refresh_item_num,
+            )
         };
         let (mut bag_deltas, mut user_field) = (Vec::new(), None);
 
@@ -404,19 +583,39 @@ impl ShopEngine {
             sheet.last_free_num_time = now_ts;
             SHOP_REFRESH_TYPE_ADD_FREE
         } else {
-            if used_paid >= max_paid { return Err("exceed_refresh_limit"); }
-            if cfg.refresh_token_qty > 0 && player.bag.count_by_tid(SHOP_REFRESH_TOKEN_TID) >= cfg.refresh_token_qty {
-                bag_deltas.extend(player.bag.consume_item(SHOP_REFRESH_TOKEN_TID, cfg.refresh_token_qty)?);
-                self.ensure_sheet_ext(player.uid, shop_type, is_time_machine, now_ts).refresh_item_num += 1;
+            if used_paid >= max_paid {
+                return Err("exceed_refresh_limit");
+            }
+            if cfg.refresh_token_qty > 0
+                && player.bag.count_by_tid(SHOP_REFRESH_TOKEN_TID) >= cfg.refresh_token_qty
+            {
+                bag_deltas.extend(
+                    player
+                        .bag
+                        .consume_item(SHOP_REFRESH_TOKEN_TID, cfg.refresh_token_qty)?,
+                );
+                self.ensure_sheet_ext(player.uid, shop_type, is_time_machine, now_ts)
+                    .refresh_item_num += 1;
                 SHOP_REFRESH_TYPE_ITEM
             } else {
-                let (pt, price) = if let Some(res_pt) = cfg.refresh_res_type.filter(|&pt| player.currency_by_price_type(pt) >= cfg.refresh_price) {
+                let (pt, price) = if let Some(res_pt) = cfg
+                    .refresh_res_type
+                    .filter(|&pt| player.currency_by_price_type(pt) >= cfg.refresh_price)
+                {
                     (res_pt, cfg.refresh_price)
                 } else {
-                    (2, if shop_type == 10 { 20 } else { cfg.refresh_price })
+                    (
+                        2,
+                        if shop_type == 10 {
+                            20
+                        } else {
+                            cfg.refresh_price
+                        },
+                    )
                 };
                 user_field = player.spend_currency_by_price_type(pt, price)?;
-                self.ensure_sheet_ext(player.uid, shop_type, is_time_machine, now_ts).refresh_num += 1;
+                self.ensure_sheet_ext(player.uid, shop_type, is_time_machine, now_ts)
+                    .refresh_num += 1;
                 SHOP_REFRESH_TYPE_MONEY
             }
         };
@@ -427,33 +626,73 @@ impl ShopEngine {
         let sheet = self.ensure_sheet_ext(player.uid, shop_type, is_time_machine, now_ts);
         sheet.refresh_epoch = next_seq;
         sheet.goods_key_int = 1;
-        sheet.goods_key = if shop_type == 1 { next_seq.to_string() } else { "1".into() };
+        sheet.goods_key = if shop_type == 1 {
+            next_seq.to_string()
+        } else {
+            "1".into()
+        };
         sheet.offers = new_offers;
         Ok((cos_type, bag_deltas, user_field))
     }
 
-    pub fn refresh(&mut self, player: &mut PlayerState, shop_type: u32, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+    pub fn refresh(
+        &mut self,
+        player: &mut PlayerState,
+        shop_type: u32,
+        now_ts: u64,
+    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
         let is_tm = player.is_tm;
         self.refresh_ext(player, shop_type, is_tm, now_ts)
     }
 
-    pub fn refresh_ext(&mut self, player: &mut PlayerState, shop_type: u32, is_time_machine: bool, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        let (cos_type, bag_deltas, user_field) = self.step_one_refresh(player, shop_type, is_time_machine, now_ts)?;
+    pub fn refresh_ext(
+        &mut self,
+        player: &mut PlayerState,
+        shop_type: u32,
+        is_time_machine: bool,
+        now_ts: u64,
+    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+        let (cos_type, bag_deltas, user_field) =
+            self.step_one_refresh(player, shop_type, is_time_machine, now_ts)?;
         let sheet = self.ensure_sheet_ext(player.uid, shop_type, is_time_machine, now_ts);
         sheet.is_multi = false;
         let (va_shop, goods_list) = Self::encode_va_shop_and_goods_list(&sheet.offers, 1);
         let mut pushes = Vec::new();
-        if let Some(bp) = BagState::build_update_push(&bag_deltas, now_ts) { pushes.push(bp); }
-        if let Some(uf) = user_field { pushes.push(PlayerState::build_user_update_push([uf], now_ts)); }
-        Ok((DtoValue::map([("ret", DtoValue::from("ok")), ("cos_type", DtoValue::from(cos_type)), ("goods_key", DtoValue::from(1u32)), ("va_shop", va_shop), ("goods_list", goods_list)]), pushes))
+        if let Some(bp) = BagState::build_update_push(&bag_deltas, now_ts) {
+            pushes.push(bp);
+        }
+        if let Some(uf) = user_field {
+            pushes.push(PlayerState::build_user_update_push([uf], now_ts));
+        }
+        Ok((
+            DtoValue::map([
+                ("ret", DtoValue::from("ok")),
+                ("cos_type", DtoValue::from(cos_type)),
+                ("goods_key", DtoValue::from(1u32)),
+                ("va_shop", va_shop),
+                ("goods_list", goods_list),
+            ]),
+            pushes,
+        ))
     }
 
-    pub fn multi_refresh(&mut self, player: &mut PlayerState, shop_type: u32, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+    pub fn multi_refresh(
+        &mut self,
+        player: &mut PlayerState,
+        shop_type: u32,
+        now_ts: u64,
+    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
         let is_tm = player.is_tm;
         self.multi_refresh_ext(player, shop_type, is_tm, now_ts)
     }
 
-    pub fn multi_refresh_ext(&mut self, player: &mut PlayerState, shop_type: u32, is_time_machine: bool, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+    pub fn multi_refresh_ext(
+        &mut self,
+        player: &mut PlayerState,
+        shop_type: u32,
+        is_time_machine: bool,
+        now_ts: u64,
+    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
         let cfg = config_for_shop_type(shop_type);
         let max_paid = cfg.daily_refresh_limit + player.vip * 10;
         let sheet_key = (player.uid, Self::sheet_map_key(shop_type, is_time_machine));
@@ -462,24 +701,38 @@ impl ShopEngine {
             let sheet = self.ensure_sheet_ext(player.uid, shop_type, is_time_machine, now_ts);
             (sheet.free_num, sheet.refresh_num + sheet.refresh_item_num)
         };
-        let mut sim_tokens = if cfg.refresh_token_qty > 0 { player.bag.count_by_tid(SHOP_REFRESH_TOKEN_TID) } else { 0 };
+        let mut sim_tokens = if cfg.refresh_token_qty > 0 {
+            player.bag.count_by_tid(SHOP_REFRESH_TOKEN_TID)
+        } else {
+            0
+        };
         let res_pt_opt = cfg.refresh_res_type.filter(|&pt| pt != 2);
         let mut sim_res_curr = res_pt_opt.map_or(0, |pt| player.currency_by_price_type(pt));
         let mut sim_gold = player.currency_by_price_type(2);
-        let gold_fallback_price = if shop_type == 10 { 20 } else { cfg.refresh_price };
+        let gold_fallback_price = if shop_type == 10 {
+            20
+        } else {
+            cfg.refresh_price
+        };
 
         for _ in 0..5 {
             if sim_free > 0 {
                 sim_free -= 1;
             } else {
                 if sim_used_paid >= max_paid {
-                    if let Some(sh) = prev_sheet { self.sheets.insert(sheet_key, sh); } else { self.sheets.remove(&sheet_key); }
+                    if let Some(sh) = prev_sheet {
+                        self.sheets.insert(sheet_key, sh);
+                    } else {
+                        self.sheets.remove(&sheet_key);
+                    }
                     return Err("exceed_refresh_limit");
                 }
                 if cfg.refresh_token_qty > 0 && sim_tokens >= cfg.refresh_token_qty {
                     sim_tokens -= cfg.refresh_token_qty;
                     sim_used_paid += 1;
-                } else if cfg.refresh_res_type.is_some_and(|pt| (if pt == 2 { sim_gold } else { sim_res_curr }) >= cfg.refresh_price) {
+                } else if cfg.refresh_res_type.is_some_and(|pt| {
+                    (if pt == 2 { sim_gold } else { sim_res_curr }) >= cfg.refresh_price
+                }) {
                     if cfg.refresh_res_type == Some(2) {
                         sim_gold -= cfg.refresh_price;
                     } else {
@@ -490,32 +743,52 @@ impl ShopEngine {
                     sim_gold -= gold_fallback_price;
                     sim_used_paid += 1;
                 } else {
-                    if let Some(sh) = prev_sheet { self.sheets.insert(sheet_key, sh); } else { self.sheets.remove(&sheet_key); }
+                    if let Some(sh) = prev_sheet {
+                        self.sheets.insert(sheet_key, sh);
+                    } else {
+                        self.sheets.remove(&sheet_key);
+                    }
                     return Err("not_enough_gold");
                 }
             }
         }
 
-        let (mut counts, mut all_bag_deltas, mut user_fields) = ([0u32; 4], Vec::new(), BTreeMap::new());
+        let (mut counts, mut all_bag_deltas, mut user_fields) =
+            ([0u32; 4], Vec::new(), BTreeMap::new());
         for _ in 0..5 {
-            let (ct, bdeltas, ufield) = self.step_one_refresh(player, shop_type, is_time_machine, now_ts)?;
-            if (1..=4).contains(&ct) { counts[(ct - 1) as usize] += 1; }
+            let (ct, bdeltas, ufield) =
+                self.step_one_refresh(player, shop_type, is_time_machine, now_ts)?;
+            if (1..=4).contains(&ct) {
+                counts[(ct - 1) as usize] += 1;
+            }
             all_bag_deltas.extend(bdeltas);
-            if let Some((k, v)) = ufield { user_fields.insert(k, v); }
+            if let Some((k, v)) = ufield {
+                user_fields.insert(k, v);
+            }
         }
         let sheet = self.ensure_sheet_ext(player.uid, shop_type, is_time_machine, now_ts);
         sheet.is_multi = true;
         let (va_shop, goods_list) = Self::encode_va_shop_and_goods_list(&sheet.offers, 1);
         let mut pushes = Vec::new();
-        if let Some(bp) = BagState::build_update_push(&all_bag_deltas, now_ts) { pushes.push(bp); }
-        if !user_fields.is_empty() { pushes.push(PlayerState::build_user_update_push(user_fields, now_ts)); }
-        Ok((DtoValue::map([
-            ("ret", DtoValue::from("ok")),
-            ("cos_type", DtoValue::array(counts.into_iter().map(DtoValue::from))),
-            ("goods_key", DtoValue::from(1u32)),
-            ("va_shop", va_shop),
-            ("goods_list", goods_list),
-        ]), pushes))
+        if let Some(bp) = BagState::build_update_push(&all_bag_deltas, now_ts) {
+            pushes.push(bp);
+        }
+        if !user_fields.is_empty() {
+            pushes.push(PlayerState::build_user_update_push(user_fields, now_ts));
+        }
+        Ok((
+            DtoValue::map([
+                ("ret", DtoValue::from("ok")),
+                (
+                    "cos_type",
+                    DtoValue::array(counts.into_iter().map(DtoValue::from)),
+                ),
+                ("goods_key", DtoValue::from(1u32)),
+                ("va_shop", va_shop),
+                ("goods_list", goods_list),
+            ]),
+            pushes,
+        ))
     }
 
     pub fn quick_buy(
@@ -530,7 +803,17 @@ impl ShopEngine {
         now_ts: u64,
     ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
         let is_tm = player.is_tm;
-        self.quick_buy_ext(player, shop_type, is_tm, target_items, target_heroes, refresh_mode, gold_limit, max_refresh, now_ts)
+        self.quick_buy_ext(
+            player,
+            shop_type,
+            is_tm,
+            target_items,
+            target_heroes,
+            refresh_mode,
+            gold_limit,
+            max_refresh,
+            now_ts,
+        )
     }
 
     pub fn quick_buy_ext(
@@ -550,60 +833,146 @@ impl ShopEngine {
             sheet.quick_buy_items = target_items.to_vec();
             sheet.quick_buy_heroes = target_heroes.to_vec();
         }
-        let (mut cost_type_counts, mut refresh_done, mut gold_spent_refresh) = ([0u32; 4], 0u32, 0u64);
-        let (mut resource_spent, mut reward_items, mut reward_heroes, mut all_pushes) = (BTreeMap::<u32, u64>::new(), BTreeMap::<u32, u32>::new(), BTreeMap::<u32, u32>::new(), Vec::new());
+        let (mut cost_type_counts, mut refresh_done, mut gold_spent_refresh) =
+            ([0u32; 4], 0u32, 0u64);
+        let (mut resource_spent, mut reward_items, mut reward_heroes, mut all_pushes) = (
+            BTreeMap::<u32, u64>::new(),
+            BTreeMap::<u32, u32>::new(),
+            BTreeMap::<u32, u32>::new(),
+            Vec::new(),
+        );
         let cap = max_refresh.min(20);
 
         loop {
             let candidates: Vec<_> = {
                 let sheet = self.ensure_sheet_ext(player.uid, shop_type, is_time_machine, now_ts);
-                sheet.offers.iter()
-                    .filter(|o| o.bought < o.effective_max_buy(player.vip, sheet.is_multi)
-                        && ((o.reward_type == 4 && target_items.contains(&o.item_tid)) || (o.reward_type == 5 && target_heroes.contains(&o.item_tid))))
-                    .map(|o| (o.idx, o.id, o.reward_type, o.item_tid, o.item_qty, o.currency.price_type_id()))
+                sheet
+                    .offers
+                    .iter()
+                    .filter(|o| {
+                        o.bought < o.effective_max_buy(player.vip, sheet.is_multi)
+                            && ((o.reward_type == 4 && target_items.contains(&o.item_tid))
+                                || (o.reward_type == 5 && target_heroes.contains(&o.item_tid)))
+                    })
+                    .map(|o| {
+                        (
+                            o.idx,
+                            o.id,
+                            o.reward_type,
+                            o.item_tid,
+                            o.item_qty,
+                            o.currency.price_type_id(),
+                        )
+                    })
                     .collect()
             };
             for (idx, id, rtype, tid, qty, pt) in candidates {
                 let before = player.currency_by_price_type(pt);
-                if let Ok((_, bp)) = self.buy_ext(player, shop_type, is_time_machine, "", idx, id, 1, now_ts) {
+                if let Ok((_, bp)) =
+                    self.buy_ext(player, shop_type, is_time_machine, "", idx, id, 1, now_ts)
+                {
                     let diff = before.saturating_sub(player.currency_by_price_type(pt));
-                    if pt == 2 { gold_spent_refresh += diff; }
-                    else if diff > 0 { *resource_spent.entry(pt).or_insert(0) += diff; }
-                    *if rtype == 5 { &mut reward_heroes } else { &mut reward_items }.entry(tid).or_insert(0) += qty;
+                    if pt == 2 {
+                        gold_spent_refresh += diff;
+                    } else if diff > 0 {
+                        *resource_spent.entry(pt).or_insert(0) += diff;
+                    }
+                    *if rtype == 5 {
+                        &mut reward_heroes
+                    } else {
+                        &mut reward_items
+                    }
+                    .entry(tid)
+                    .or_insert(0) += qty;
                     all_pushes.extend(bp);
                 }
             }
-            if refresh_done >= cap { break; }
-            let has_free = self.ensure_sheet_ext(player.uid, shop_type, is_time_machine, now_ts).free_num > 0;
-            if !has_free && player.bag.count_by_tid(SHOP_REFRESH_TOKEN_TID) < 1 && (refresh_mode == 2 || gold_spent_refresh + 20 > gold_limit || player.gold < 20) {
+            if refresh_done >= cap {
+                break;
+            }
+            let has_free = self
+                .ensure_sheet_ext(player.uid, shop_type, is_time_machine, now_ts)
+                .free_num
+                > 0;
+            if !has_free
+                && player.bag.count_by_tid(SHOP_REFRESH_TOKEN_TID) < 1
+                && (refresh_mode == 2 || gold_spent_refresh + 20 > gold_limit || player.gold < 20)
+            {
                 break;
             }
             let before_gold = player.gold;
-            let Ok((ct, bdeltas, ufield)) = self.step_one_refresh(player, shop_type, is_time_machine, now_ts) else { break };
+            let Ok((ct, bdeltas, ufield)) =
+                self.step_one_refresh(player, shop_type, is_time_machine, now_ts)
+            else {
+                break;
+            };
             refresh_done += 1;
-            if (1..=4).contains(&ct) { cost_type_counts[(ct - 1) as usize] += 1; }
+            if (1..=4).contains(&ct) {
+                cost_type_counts[(ct - 1) as usize] += 1;
+            }
             gold_spent_refresh += (before_gold - player.gold).max(0) as u64;
-            if let Some(bp) = BagState::build_update_push(&bdeltas, now_ts) { all_pushes.push(bp); }
-            if let Some(uf) = ufield { all_pushes.push(PlayerState::build_user_update_push([uf], now_ts)); }
+            if let Some(bp) = BagState::build_update_push(&bdeltas, now_ts) {
+                all_pushes.push(bp);
+            }
+            if let Some(uf) = ufield {
+                all_pushes.push(PlayerState::build_user_update_push([uf], now_ts));
+            }
         }
 
         let sheet = self.ensure_sheet_ext(player.uid, shop_type, is_time_machine, now_ts);
         (sheet.is_multi, sheet.goods_key_int) = (false, 1);
         let va_shop = Self::encode_va_shop(&sheet.offers, 1);
         let mut reward_map = BTreeMap::new();
-        if !reward_items.is_empty() { reward_map.insert("4".into(), DtoValue::Map(reward_items.into_iter().map(|(k, v)| (k.to_string(), DtoValue::from(v))).collect())); }
-        if !reward_heroes.is_empty() { reward_map.insert("5".into(), DtoValue::Map(reward_heroes.into_iter().map(|(k, v)| (k.to_string(), DtoValue::from(v))).collect())); }
-        Ok((DtoValue::map([
-            ("costType", DtoValue::array(cost_type_counts.into_iter().map(DtoValue::from))),
-            ("refreshNum", DtoValue::from(refresh_done)),
-            ("goods_key", DtoValue::from(1u32)),
-            ("va_shop", va_shop),
-            ("cost", DtoValue::map([
-                ("resource", DtoValue::Map(resource_spent.into_iter().map(|(k, v)| (k.to_string(), DtoValue::from(v))).collect())),
-                ("gold", DtoValue::from(gold_spent_refresh)),
-            ])),
-            ("reward", DtoValue::Map(reward_map)),
-        ]), all_pushes))
+        if !reward_items.is_empty() {
+            reward_map.insert(
+                "4".into(),
+                DtoValue::Map(
+                    reward_items
+                        .into_iter()
+                        .map(|(k, v)| (k.to_string(), DtoValue::from(v)))
+                        .collect(),
+                ),
+            );
+        }
+        if !reward_heroes.is_empty() {
+            reward_map.insert(
+                "5".into(),
+                DtoValue::Map(
+                    reward_heroes
+                        .into_iter()
+                        .map(|(k, v)| (k.to_string(), DtoValue::from(v)))
+                        .collect(),
+                ),
+            );
+        }
+        Ok((
+            DtoValue::map([
+                (
+                    "costType",
+                    DtoValue::array(cost_type_counts.into_iter().map(DtoValue::from)),
+                ),
+                ("refreshNum", DtoValue::from(refresh_done)),
+                ("goods_key", DtoValue::from(1u32)),
+                ("va_shop", va_shop),
+                (
+                    "cost",
+                    DtoValue::map([
+                        (
+                            "resource",
+                            DtoValue::Map(
+                                resource_spent
+                                    .into_iter()
+                                    .map(|(k, v)| (k.to_string(), DtoValue::from(v)))
+                                    .collect(),
+                            ),
+                        ),
+                        ("gold", DtoValue::from(gold_spent_refresh)),
+                    ]),
+                ),
+                ("reward", DtoValue::Map(reward_map)),
+            ]),
+            all_pushes,
+        ))
     }
 
     pub fn normal_shop_auto_buy(
@@ -627,38 +996,82 @@ impl ShopEngine {
         gold_limit: u32,
         now_ts: u64,
     ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        self.ensure_sheet_ext(player.uid, shop_type, is_time_machine, now_ts).normal_auto_buy_gold_limit = gold_limit;
+        self.ensure_sheet_ext(player.uid, shop_type, is_time_machine, now_ts)
+            .normal_auto_buy_gold_limit = gold_limit;
         let (mut gold_spent, mut results, mut all_pushes) = (0u64, Vec::new(), Vec::new());
 
         for &(gid, db_id, want_num) in quick_tb {
-            if want_num == 0 { continue; }
+            if want_num == 0 {
+                continue;
+            }
             let (idx, id, is_gold, buy_cnt) = {
                 let sheet = self.ensure_sheet_ext(player.uid, shop_type, is_time_machine, now_ts);
-                let Some(offer) = sheet.offers.iter().find(|o| o.idx == gid || o.id == db_id) else { continue };
-                let (mut allowed, mut lo, mut hi) = (0u32, 1u32, want_num.min(offer.effective_max_buy(player.vip, sheet.is_multi).saturating_sub(offer.bought)));
+                let Some(offer) = sheet.offers.iter().find(|o| o.idx == gid || o.id == db_id)
+                else {
+                    continue;
+                };
+                let (mut allowed, mut lo, mut hi) = (
+                    0u32,
+                    1u32,
+                    want_num.min(
+                        offer
+                            .effective_max_buy(player.vip, sheet.is_multi)
+                            .saturating_sub(offer.bought),
+                    ),
+                );
                 while lo <= hi {
                     let mid = lo + (hi - lo) / 2;
                     let fits = offer.total_cost_for(mid).is_some_and(|c| {
-                        !(offer.currency == ShopCurrency::Gold && gold_limit > 0 && gold_spent.saturating_add(c) > u64::from(gold_limit))
+                        !(offer.currency == ShopCurrency::Gold
+                            && gold_limit > 0
+                            && gold_spent.saturating_add(c) > u64::from(gold_limit))
                             && player.currency_by_price_type(offer.currency.price_type_id()) >= c
-                            && offer.item_qty.checked_mul(mid).is_some_and(|tq| offer.reward_type != 5 || tq <= 1_000)
-                            && offer.need_item.is_none_or(|n| n.qty.checked_mul(mid).is_some())
+                            && offer
+                                .item_qty
+                                .checked_mul(mid)
+                                .is_some_and(|tq| offer.reward_type != 5 || tq <= 1_000)
+                            && offer
+                                .need_item
+                                .is_none_or(|n| n.qty.checked_mul(mid).is_some())
                     });
                     if fits {
                         allowed = mid;
-                        if mid == u32::MAX { break; }
+                        if mid == u32::MAX {
+                            break;
+                        }
                         lo = mid + 1;
                     } else {
                         hi = mid - 1;
                     }
                 }
-                (offer.idx, offer.id, offer.currency == ShopCurrency::Gold, allowed)
+                (
+                    offer.idx,
+                    offer.id,
+                    offer.currency == ShopCurrency::Gold,
+                    allowed,
+                )
             };
-            if buy_cnt == 0 { continue; }
+            if buy_cnt == 0 {
+                continue;
+            }
             let before_gold = player.gold;
-            if let Ok((_, bp)) = self.buy_ext(player, shop_type, is_time_machine, "", idx, id, buy_cnt, now_ts) {
-                if is_gold { gold_spent += (before_gold - player.gold).max(0) as u64; }
-                results.push(DtoValue::array([DtoValue::from(gid), DtoValue::from(buy_cnt)]));
+            if let Ok((_, bp)) = self.buy_ext(
+                player,
+                shop_type,
+                is_time_machine,
+                "",
+                idx,
+                id,
+                buy_cnt,
+                now_ts,
+            ) {
+                if is_gold {
+                    gold_spent += (before_gold - player.gold).max(0) as u64;
+                }
+                results.push(DtoValue::array([
+                    DtoValue::from(gid),
+                    DtoValue::from(buy_cnt),
+                ]));
                 all_pushes.extend(bp);
             }
         }
@@ -684,23 +1097,43 @@ impl ShopEngine {
         self.export_player_state_filtered(uid, Some(is_tm))
     }
 
-    fn export_player_state_filtered(&self, uid: u64, realm_filter: Option<bool>) -> Option<DtoValue> {
-        let sheet_arr: Vec<DtoValue> = self.sheets
+    fn export_player_state_filtered(
+        &self,
+        uid: u64,
+        realm_filter: Option<bool>,
+    ) -> Option<DtoValue> {
+        let sheet_arr: Vec<DtoValue> = self
+            .sheets
             .range((uid, 0)..=(uid, u32::MAX))
             .filter(|&(_, s)| realm_filter.is_none_or(|tm| s.is_time_machine == tm))
             .map(|(_, s)| {
-                let offers = s.offers.iter().map(|o| DtoValue::map([
-                    ("idx", DtoValue::from(o.idx)),
-                    ("id", DtoValue::from(o.id)),
-                    ("reward_type", DtoValue::from(o.reward_type)),
-                    ("item_tid", DtoValue::from(o.item_tid)),
-                    ("item_qty", DtoValue::from(o.item_qty)),
-                    ("price_type", DtoValue::from(o.currency.price_type_id())),
-                    ("unit_price", DtoValue::from(o.unit_price)),
-                    ("max_buy", DtoValue::from(o.max_buy)),
-                    ("bought", DtoValue::from(o.bought)),
-                    ("need_item", o.need_item.map_or(DtoValue::Null, |n| DtoValue::array([DtoValue::from(n.kind), DtoValue::from(n.tid), DtoValue::from(n.qty)]))),
-                ])).collect();
+                let offers = s
+                    .offers
+                    .iter()
+                    .map(|o| {
+                        DtoValue::map([
+                            ("idx", DtoValue::from(o.idx)),
+                            ("id", DtoValue::from(o.id)),
+                            ("reward_type", DtoValue::from(o.reward_type)),
+                            ("item_tid", DtoValue::from(o.item_tid)),
+                            ("item_qty", DtoValue::from(o.item_qty)),
+                            ("price_type", DtoValue::from(o.currency.price_type_id())),
+                            ("unit_price", DtoValue::from(o.unit_price)),
+                            ("max_buy", DtoValue::from(o.max_buy)),
+                            ("bought", DtoValue::from(o.bought)),
+                            (
+                                "need_item",
+                                o.need_item.map_or(DtoValue::Null, |n| {
+                                    DtoValue::array([
+                                        DtoValue::from(n.kind),
+                                        DtoValue::from(n.tid),
+                                        DtoValue::from(n.qty),
+                                    ])
+                                }),
+                            ),
+                        ])
+                    })
+                    .collect();
                 DtoValue::map([
                     ("shop_type", DtoValue::from(s.shop_type)),
                     ("is_tm", DtoValue::Bool(s.is_time_machine)),
@@ -713,9 +1146,30 @@ impl ShopEngine {
                     ("refresh_item_num", DtoValue::from(s.refresh_item_num)),
                     ("last_free_num_time", DtoValue::from(s.last_free_num_time)),
                     ("is_multi", DtoValue::Bool(s.is_multi)),
-                    ("normal_auto_buy_gold_limit", DtoValue::from(s.normal_auto_buy_gold_limit)),
-                    ("quick_buy_items", DtoValue::Array(s.quick_buy_items.iter().copied().map(DtoValue::from).collect())),
-                    ("quick_buy_heroes", DtoValue::Array(s.quick_buy_heroes.iter().copied().map(DtoValue::from).collect())),
+                    (
+                        "normal_auto_buy_gold_limit",
+                        DtoValue::from(s.normal_auto_buy_gold_limit),
+                    ),
+                    (
+                        "quick_buy_items",
+                        DtoValue::Array(
+                            s.quick_buy_items
+                                .iter()
+                                .copied()
+                                .map(DtoValue::from)
+                                .collect(),
+                        ),
+                    ),
+                    (
+                        "quick_buy_heroes",
+                        DtoValue::Array(
+                            s.quick_buy_heroes
+                                .iter()
+                                .copied()
+                                .map(DtoValue::from)
+                                .collect(),
+                        ),
+                    ),
                     ("offers", DtoValue::Array(offers)),
                 ])
             })
@@ -727,12 +1181,24 @@ impl ShopEngine {
         let Some(arr) = data.as_array() else { return };
         for m in arr.iter().filter_map(DtoValue::as_map) {
             let shop_type = m.get("shop_type").and_then(DtoValue::as_u32).unwrap_or(0);
-            if shop_type == 0 { continue; }
+            if shop_type == 0 {
+                continue;
+            }
             let is_tm = m.get("is_tm").and_then(DtoValue::as_bool).unwrap_or(false);
-            let gold_defaults = if shop_type == 8 { build_gold_shop_offers() } else { Vec::new() };
+            let gold_defaults = if shop_type == 8 {
+                build_gold_shop_offers()
+            } else {
+                Vec::new()
+            };
             let static_pool = catalog_rows_for_shop(shop_type, is_tm);
             let mut offers = Vec::new();
-            for om in m.get("offers").and_then(DtoValue::as_array).into_iter().flatten().filter_map(DtoValue::as_map) {
+            for om in m
+                .get("offers")
+                .and_then(DtoValue::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(DtoValue::as_map)
+            {
                 let idx = om.get("idx").and_then(DtoValue::as_u32).unwrap_or(1);
                 let id = om.get("id").and_then(DtoValue::as_u32).unwrap_or(0);
                 let bought = om.get("bought").and_then(DtoValue::as_u32).unwrap_or(0);
@@ -744,18 +1210,27 @@ impl ShopEngine {
                     base.bought = bought;
                     offers.push(base);
                 } else {
-                    let need_item = om.get("need_item").and_then(DtoValue::as_array).filter(|a| a.len() >= 3).map(|a| ShopNeedItem {
-                        kind: a[0].as_u32().unwrap_or(4),
-                        tid: a[1].as_u32().unwrap_or(0),
-                        qty: a[2].as_u32().unwrap_or(0),
-                    });
+                    let need_item = om
+                        .get("need_item")
+                        .and_then(DtoValue::as_array)
+                        .filter(|a| a.len() >= 3)
+                        .map(|a| ShopNeedItem {
+                            kind: a[0].as_u32().unwrap_or(4),
+                            tid: a[1].as_u32().unwrap_or(0),
+                            qty: a[2].as_u32().unwrap_or(0),
+                        });
                     offers.push(ShopOffer {
                         idx,
                         id,
-                        reward_type: om.get("reward_type").and_then(DtoValue::as_u32).unwrap_or(4),
+                        reward_type: om
+                            .get("reward_type")
+                            .and_then(DtoValue::as_u32)
+                            .unwrap_or(4),
                         item_tid: om.get("item_tid").and_then(DtoValue::as_u32).unwrap_or(0),
                         item_qty: om.get("item_qty").and_then(DtoValue::as_u32).unwrap_or(1),
-                        currency: ShopCurrency::from_price_type(om.get("price_type").and_then(DtoValue::as_u32).unwrap_or(2)),
+                        currency: ShopCurrency::from_price_type(
+                            om.get("price_type").and_then(DtoValue::as_u32).unwrap_or(2),
+                        ),
                         unit_price: om.get("unit_price").and_then(DtoValue::as_u64).unwrap_or(0),
                         max_buy: om.get("max_buy").and_then(DtoValue::as_u32).unwrap_or(1),
                         bought,
@@ -768,24 +1243,45 @@ impl ShopEngine {
             }
             let cfg = config_for_shop_type(shop_type);
             let u32_f = |k: &str, d: u32| m.get(k).and_then(DtoValue::as_u32).unwrap_or(d);
-            let vec_f = |k: &str| m.get(k).and_then(DtoValue::as_array).map(|a| a.iter().filter_map(DtoValue::as_u32).collect()).unwrap_or_default();
-            self.sheets.insert((uid, Self::sheet_map_key(shop_type, is_tm)), PlayerShopSheet {
-                shop_type,
-                is_time_machine: is_tm,
-                goods_key_int: u32_f("goods_key_int", 0),
-                goods_key: m.get("goods_key").and_then(DtoValue::as_str).unwrap_or("0").to_owned(),
-                refresh_epoch: m.get("refresh_epoch").and_then(DtoValue::as_u64).unwrap_or(0),
-                free_num: u32_f("free_num", cfg.free_upper_limit),
-                refresh_free_num: u32_f("refresh_free_num", 0),
-                refresh_num: u32_f("refresh_num", 0),
-                refresh_item_num: u32_f("refresh_item_num", 0),
-                last_free_num_time: m.get("last_free_num_time").and_then(DtoValue::as_u64).unwrap_or(0),
-                is_multi: m.get("is_multi").and_then(DtoValue::as_bool).unwrap_or(false),
-                normal_auto_buy_gold_limit: u32_f("normal_auto_buy_gold_limit", 0),
-                quick_buy_items: vec_f("quick_buy_items"),
-                quick_buy_heroes: vec_f("quick_buy_heroes"),
-                offers,
-            });
+            let vec_f = |k: &str| {
+                m.get(k)
+                    .and_then(DtoValue::as_array)
+                    .map(|a| a.iter().filter_map(DtoValue::as_u32).collect())
+                    .unwrap_or_default()
+            };
+            self.sheets.insert(
+                (uid, Self::sheet_map_key(shop_type, is_tm)),
+                PlayerShopSheet {
+                    shop_type,
+                    is_time_machine: is_tm,
+                    goods_key_int: u32_f("goods_key_int", 0),
+                    goods_key: m
+                        .get("goods_key")
+                        .and_then(DtoValue::as_str)
+                        .unwrap_or("0")
+                        .to_owned(),
+                    refresh_epoch: m
+                        .get("refresh_epoch")
+                        .and_then(DtoValue::as_u64)
+                        .unwrap_or(0),
+                    free_num: u32_f("free_num", cfg.free_upper_limit),
+                    refresh_free_num: u32_f("refresh_free_num", 0),
+                    refresh_num: u32_f("refresh_num", 0),
+                    refresh_item_num: u32_f("refresh_item_num", 0),
+                    last_free_num_time: m
+                        .get("last_free_num_time")
+                        .and_then(DtoValue::as_u64)
+                        .unwrap_or(0),
+                    is_multi: m
+                        .get("is_multi")
+                        .and_then(DtoValue::as_bool)
+                        .unwrap_or(false),
+                    normal_auto_buy_gold_limit: u32_f("normal_auto_buy_gold_limit", 0),
+                    quick_buy_items: vec_f("quick_buy_items"),
+                    quick_buy_heroes: vec_f("quick_buy_heroes"),
+                    offers,
+                },
+            );
         }
     }
 }
@@ -813,29 +1309,75 @@ pub struct TimeMachineTraderEngine {
 pub type TraderShopEngine = TimeMachineTraderEngine;
 
 const TRADER_NORMAL: [&[(u32, u32)]; 30] = [
-    &[(0, 50_000_000)], &[(17004, 500)], &[(10010, 100_000)], &[(10029, 2000)], &[(0, 50_000_000)],
-    &[(10204, 3000)], &[(10021, 3500)], &[(10022, 200), (10023, 200), (10024, 200), (10025, 200)],
-    &[(10033, 2), (10034, 2), (10035, 2), (10036, 2)], &[(181002, 4000)],
-    &[(10012, 50_000)], &[(19007, 5000)], &[(19008, 5000)], &[(10014, 20_000)], &[(10028, 1000)],
-    &[(18201, 2000)], &[(18234, 2000)], &[(19062, 2000)],
+    &[(0, 50_000_000)],
+    &[(17004, 500)],
+    &[(10010, 100_000)],
+    &[(10029, 2000)],
+    &[(0, 50_000_000)],
+    &[(10204, 3000)],
+    &[(10021, 3500)],
+    &[(10022, 200), (10023, 200), (10024, 200), (10025, 200)],
+    &[(10033, 2), (10034, 2), (10035, 2), (10036, 2)],
+    &[(181002, 4000)],
+    &[(10012, 50_000)],
+    &[(19007, 5000)],
+    &[(19008, 5000)],
+    &[(10014, 20_000)],
+    &[(10028, 1000)],
+    &[(18201, 2000)],
+    &[(18234, 2000)],
+    &[(19062, 2000)],
     &[(18219, 500), (18220, 500), (18221, 500), (18222, 500)],
     &[(19038, 200), (19039, 200), (19040, 200), (19041, 200)],
     &[(19075, 400), (19076, 400), (19077, 400), (19078, 400)],
-    &[(18215, 2500), (18216, 2500)], &[(18239, 1500), (18240, 1500)], &[(19083, 3000), (19084, 3000)],
-    &[(19032, 2500)], &[(19087, 3000)], &[(18211, 3500)], &[(18236, 2000)], &[(19071, 4000)], &[(10015, 10_000)],
+    &[(18215, 2500), (18216, 2500)],
+    &[(18239, 1500), (18240, 1500)],
+    &[(19083, 3000), (19084, 3000)],
+    &[(19032, 2500)],
+    &[(19087, 3000)],
+    &[(18211, 3500)],
+    &[(18236, 2000)],
+    &[(19071, 4000)],
+    &[(10015, 10_000)],
 ];
 
 const TRADER_HIGH: [(u32, u32); 30] = [
-    (19181, 50), (19180, 50), (19180, 50), (19180, 50), (19178, 100),
-    (19178, 100), (19178, 100), (19178, 100), (19178, 100), (19179, 100),
-    (19179, 100), (19179, 100), (19179, 100), (19179, 100), (19179, 100),
-    (18210, 2), (18235, 2), (19063, 2), (18224, 2), (19042, 2),
-    (19079, 2), (18218, 2), (18241, 2), (19085, 2), (19181, 50),
-    (19181, 50), (18214, 2), (18237, 2), (19072, 2), (19181, 50),
+    (19181, 50),
+    (19180, 50),
+    (19180, 50),
+    (19180, 50),
+    (19178, 100),
+    (19178, 100),
+    (19178, 100),
+    (19178, 100),
+    (19178, 100),
+    (19179, 100),
+    (19179, 100),
+    (19179, 100),
+    (19179, 100),
+    (19179, 100),
+    (19179, 100),
+    (18210, 2),
+    (18235, 2),
+    (19063, 2),
+    (18224, 2),
+    (19042, 2),
+    (19079, 2),
+    (18218, 2),
+    (18241, 2),
+    (19085, 2),
+    (19181, 50),
+    (19181, 50),
+    (18214, 2),
+    (18237, 2),
+    (19072, 2),
+    (19181, 50),
 ];
 
 impl TimeMachineTraderEngine {
-    pub fn new() -> Self { Self::default() }
+    pub fn new() -> Self {
+        Self::default()
+    }
 
     fn sync_day(&mut self, uid: u64, now_ts: u64) -> &mut PlayerTraderShopState {
         let st = self.states.entry(uid).or_default();
@@ -851,12 +1393,18 @@ impl TimeMachineTraderEngine {
     pub fn get_info(&mut self, uid: u64, now_ts: u64) -> DtoValue {
         let st = self.sync_day(uid, now_ts);
         let fund_info: BTreeMap<String, DtoValue> = (1..=30u32)
-            .map(|id| (id.to_string(), DtoValue::map([
-                ("normal", DtoValue::from(st.claimed_normal.contains(&id))),
-                ("high", DtoValue::from(st.claimed_high.contains(&id))),
-            ])))
+            .map(|id| {
+                (
+                    id.to_string(),
+                    DtoValue::map([
+                        ("normal", DtoValue::from(st.claimed_normal.contains(&id))),
+                        ("high", DtoValue::from(st.claimed_high.contains(&id))),
+                    ]),
+                )
+            })
             .collect();
-        let mut gift_info = BTreeMap::from([("1".to_string(), DtoValue::from(st.daily_free_bought))]);
+        let mut gift_info =
+            BTreeMap::from([("1".to_string(), DtoValue::from(st.daily_free_bought))]);
         for (gid, cnt) in &st.paid_gifts {
             if *gid != 1 {
                 gift_info.insert(gid.to_string(), DtoValue::from(*cnt));
@@ -870,7 +1418,9 @@ impl TimeMachineTraderEngine {
         ])
     }
 
-    pub fn unlock_high_fund(&mut self, uid: u64, now_ts: u64) { self.sync_day(uid, now_ts).fund_high = true; }
+    pub fn unlock_high_fund(&mut self, uid: u64, now_ts: u64) {
+        self.sync_day(uid, now_ts).fund_high = true;
+    }
     pub fn record_paid_gift(&mut self, uid: u64, gift_id: u32, now_ts: u64) {
         let st = self.sync_day(uid, now_ts);
         *st.paid_gifts.entry(gift_id.max(1)).or_insert(0) += 1;
@@ -882,30 +1432,66 @@ impl TimeMachineTraderEngine {
         }
     }
 
-    pub fn buy_free_gift(&mut self, player: &mut PlayerState, gift_id: u32, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        if gift_id != 1 { return Err("invalid_trader_gift"); }
+    pub fn buy_free_gift(
+        &mut self,
+        player: &mut PlayerState,
+        gift_id: u32,
+        now_ts: u64,
+    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+        if gift_id != 1 {
+            return Err("invalid_trader_gift");
+        }
         let mut st = self.sync_day(player.uid, now_ts).clone();
-        if st.daily_free_bought >= 1 { return Err("free_gift_already_claimed"); }
+        if st.daily_free_bought >= 1 {
+            return Err("free_gift_already_claimed");
+        }
         st.daily_free_bought = 1;
-        let pushes = grant_rewards_to_player(player, &[RewardEntry::Item { tid: 22102, qty: 25 }], now_ts)?;
+        let pushes = grant_rewards_to_player(
+            player,
+            &[RewardEntry::Item {
+                tid: 22102,
+                qty: 25,
+            }],
+            now_ts,
+        )?;
         self.states.insert(player.uid, st);
         Ok((DtoValue::from("ok"), pushes))
     }
 
-    pub fn recv_fund_reward(&mut self, player: &mut PlayerState, fund_id: u32, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        if !(1..=30).contains(&fund_id) { return Err("invalid_fund_id"); }
+    pub fn recv_fund_reward(
+        &mut self,
+        player: &mut PlayerState,
+        fund_id: u32,
+        now_ts: u64,
+    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+        if !(1..=30).contains(&fund_id) {
+            return Err("invalid_fund_id");
+        }
         let mut st = self.sync_day(player.uid, now_ts).clone();
-        if st.fund_exp < fund_id * 100 { return Err("fund_exp_not_enough"); }
-        let (grant_normal, grant_high) = (!st.claimed_normal.contains(&fund_id), st.fund_high && !st.claimed_high.contains(&fund_id));
-        if !grant_normal && !grant_high { return Err("fund_reward_already_claimed"); }
+        if st.fund_exp < fund_id * 100 {
+            return Err("fund_exp_not_enough");
+        }
+        let (grant_normal, grant_high) = (
+            !st.claimed_normal.contains(&fund_id),
+            st.fund_high && !st.claimed_high.contains(&fund_id),
+        );
+        if !grant_normal && !grant_high {
+            return Err("fund_reward_already_claimed");
+        }
         st.claimed_normal.insert(fund_id);
-        if st.fund_high { st.claimed_high.insert(fund_id); }
+        if st.fund_high {
+            st.claimed_high.insert(fund_id);
+        }
 
         let mut entries = Vec::new();
         let idx = (fund_id - 1) as usize;
         if grant_normal {
             for &(tid, qty) in TRADER_NORMAL[idx] {
-                entries.push(if tid == 0 { RewardEntry::Copper(i64::from(qty)) } else { RewardEntry::Item { tid, qty } });
+                entries.push(if tid == 0 {
+                    RewardEntry::Copper(i64::from(qty))
+                } else {
+                    RewardEntry::Item { tid, qty }
+                });
             }
         }
         if grant_high {
@@ -946,15 +1532,24 @@ impl TimeMachineTraderEngine {
                     .collect()
             })
             .unwrap_or_default();
-        self.states.insert(uid, PlayerTraderShopState {
-            day_bucket: m.get("day_bucket").and_then(DtoValue::as_u64).unwrap_or(0),
-            fund_exp: m.get("fund_exp").and_then(DtoValue::as_u32).unwrap_or(100),
-            fund_high: m.get("fund_high").and_then(DtoValue::as_bool).unwrap_or(false),
-            claimed_normal: parse_u32_set(m, "claimed_normal"),
-            claimed_high: parse_u32_set(m, "claimed_high"),
-            daily_free_bought: m.get("daily_free_bought").and_then(DtoValue::as_u32).unwrap_or(0),
-            paid_gifts,
-        });
+        self.states.insert(
+            uid,
+            PlayerTraderShopState {
+                day_bucket: m.get("day_bucket").and_then(DtoValue::as_u64).unwrap_or(0),
+                fund_exp: m.get("fund_exp").and_then(DtoValue::as_u32).unwrap_or(100),
+                fund_high: m
+                    .get("fund_high")
+                    .and_then(DtoValue::as_bool)
+                    .unwrap_or(false),
+                claimed_normal: parse_u32_set(m, "claimed_normal"),
+                claimed_high: parse_u32_set(m, "claimed_high"),
+                daily_free_bought: m
+                    .get("daily_free_bought")
+                    .and_then(DtoValue::as_u32)
+                    .unwrap_or(0),
+                paid_gifts,
+            },
+        );
     }
 }
 
@@ -967,17 +1562,28 @@ pub struct BabelTowerShopEngine {
 pub type BabelShopEngine = BabelTowerShopEngine;
 
 impl BabelTowerShopEngine {
-    pub fn new() -> Self { Self::default() }
+    pub fn new() -> Self {
+        Self::default()
+    }
 
     fn item_price_and_score(goods_id: u32) -> (u64, u64) {
-        match goods_id { 2001..=2024 => (150, 150), 3001..=3042 => (200, 200), _ => (100, 100) }
+        match goods_id {
+            2001..=2024 => (150, 150),
+            3001..=3042 => (200, 200),
+            _ => (100, 100),
+        }
     }
 
     pub fn get_shop_info(&mut self, uid: u64) -> DtoValue {
         let ub = self.bought.entry(uid).or_default();
         let mut out: BTreeMap<String, DtoValue> = [1001u32, 1002, 2001, 2017, 3001, 3041, 3042]
             .into_iter()
-            .map(|id| (id.to_string(), DtoValue::from(ub.get(&id).copied().unwrap_or(0))))
+            .map(|id| {
+                (
+                    id.to_string(),
+                    DtoValue::from(ub.get(&id).copied().unwrap_or(0)),
+                )
+            })
             .collect();
         for (&id, &cnt) in ub.iter() {
             out.insert(id.to_string(), DtoValue::from(cnt));
@@ -985,21 +1591,43 @@ impl BabelTowerShopEngine {
         DtoValue::Map(out)
     }
 
-    pub fn buy_floor_item(&mut self, player: &mut PlayerState, goods_id: u32, num: u32, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+    pub fn buy_floor_item(
+        &mut self,
+        player: &mut PlayerState,
+        goods_id: u32,
+        num: u32,
+        now_ts: u64,
+    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
         self.buy_sweep_goods(player, &[(goods_id, num)], now_ts)
     }
 
-    pub fn buy_sweep_goods(&mut self, player: &mut PlayerState, buy_tb: &[(u32, u32)], now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        if buy_tb.is_empty() { return Err("empty_buy_table"); }
+    pub fn buy_sweep_goods(
+        &mut self,
+        player: &mut PlayerState,
+        buy_tb: &[(u32, u32)],
+        now_ts: u64,
+    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+        if buy_tb.is_empty() {
+            return Err("empty_buy_table");
+        }
         let (mut total_gold, mut total_score, mut staged_bought) = (0u64, 0u64, BTreeMap::new());
         let existing = self.bought.get(&player.uid);
         let mut grants: Vec<(u32, u32)> = Vec::with_capacity(buy_tb.len());
         for &(gid, qty) in buy_tb {
-            if qty == 0 { return Err("invalid_buy_num"); }
+            if qty == 0 {
+                return Err("invalid_buy_num");
+            }
             let (ug, us) = Self::item_price_and_score(gid);
-            total_gold = total_gold.checked_add(ug.checked_mul(u64::from(qty)).ok_or("price_overflow")?).ok_or("price_overflow")?;
-            total_score = total_score.checked_add(us.checked_mul(u64::from(qty)).ok_or("price_overflow")?).ok_or("price_overflow")?;
-            let cur = staged_bought.get(&gid).copied().unwrap_or_else(|| existing.and_then(|m| m.get(&gid)).copied().unwrap_or(0));
+            total_gold = total_gold
+                .checked_add(ug.checked_mul(u64::from(qty)).ok_or("price_overflow")?)
+                .ok_or("price_overflow")?;
+            total_score = total_score
+                .checked_add(us.checked_mul(u64::from(qty)).ok_or("price_overflow")?)
+                .ok_or("price_overflow")?;
+            let cur = staged_bought
+                .get(&gid)
+                .copied()
+                .unwrap_or_else(|| existing.and_then(|m| m.get(&gid)).copied().unwrap_or(0));
             staged_bought.insert(gid, cur.checked_add(qty).ok_or("buy_limit_reached")?);
             let grant_tid = match gid {
                 2001..=2024 => 16_012,
@@ -1009,32 +1637,71 @@ impl BabelTowerShopEngine {
             grants.push((grant_tid, qty));
         }
         let cost = i64::try_from(total_gold).map_err(|_| "price_overflow")?;
-        let new_score = self.scores.get(&player.uid).copied().unwrap_or(0).checked_add(total_score).ok_or("price_overflow")?;
-        if player.gold < cost { return Err("not_enough_gold"); }
-        if !player.bag.can_fit_items_after_consuming(None, grants.iter().copied()) { return Err("bag_full"); }
+        let new_score = self
+            .scores
+            .get(&player.uid)
+            .copied()
+            .unwrap_or(0)
+            .checked_add(total_score)
+            .ok_or("price_overflow")?;
+        if player.gold < cost {
+            return Err("not_enough_gold");
+        }
+        if !player
+            .bag
+            .can_fit_items_after_consuming(None, grants.iter().copied())
+        {
+            return Err("bag_full");
+        }
         let mut bag_deltas = Vec::new();
         for (tid, qty) in grants {
             bag_deltas.extend(player.bag.add_item(tid, qty, now_ts)?);
         }
         player.gold -= cost;
-        self.bought.entry(player.uid).or_default().extend(staged_bought);
+        self.bought
+            .entry(player.uid)
+            .or_default()
+            .extend(staged_bought);
         self.scores.insert(player.uid, new_score);
-        let mut pushes = vec![PlayerState::build_user_update_push([("gold", DtoValue::from(player.gold))], now_ts)];
-        if let Some(bp) = BagState::build_update_push(&bag_deltas, now_ts) { pushes.push(bp); }
+        let mut pushes = vec![PlayerState::build_user_update_push(
+            [("gold", DtoValue::from(player.gold))],
+            now_ts,
+        )];
+        if let Some(bp) = BagState::build_update_push(&bag_deltas, now_ts) {
+            pushes.push(bp);
+        }
         Ok((DtoValue::from("ok"), pushes))
     }
 
     pub fn export_player_state(&self, uid: u64) -> Option<DtoValue> {
-        let bought_map: BTreeMap<String, DtoValue> = self.bought.get(&uid).map(|m| m.iter().map(|(&g, &c)| (g.to_string(), DtoValue::from(c))).collect()).unwrap_or_default();
+        let bought_map: BTreeMap<String, DtoValue> = self
+            .bought
+            .get(&uid)
+            .map(|m| {
+                m.iter()
+                    .map(|(&g, &c)| (g.to_string(), DtoValue::from(c)))
+                    .collect()
+            })
+            .unwrap_or_default();
         let score = self.scores.get(&uid).copied().unwrap_or(0);
-        (!bought_map.is_empty() || score != 0).then(|| DtoValue::map([("bought", DtoValue::Map(bought_map)), ("score", DtoValue::from(score))]))
+        (!bought_map.is_empty() || score != 0).then(|| {
+            DtoValue::map([
+                ("bought", DtoValue::Map(bought_map)),
+                ("score", DtoValue::from(score)),
+            ])
+        })
     }
 
     pub fn import_player_state(&mut self, uid: u64, data: &DtoValue) {
         let Some(m) = data.as_map() else { return };
         if let Some(bm) = m.get("bought").and_then(DtoValue::as_map) {
-            let map: BTreeMap<u32, u32> = bm.iter().filter_map(|(k, v)| Some((k.parse().ok()?, v.as_u32()?))).collect();
-            if !map.is_empty() { self.bought.insert(uid, map); }
+            let map: BTreeMap<u32, u32> = bm
+                .iter()
+                .filter_map(|(k, v)| Some((k.parse().ok()?, v.as_u32()?)))
+                .collect();
+            if !map.is_empty() {
+                self.bought.insert(uid, map);
+            }
         }
         if let Some(v) = m.get("score").and_then(DtoValue::as_u64).filter(|&v| v > 0) {
             self.scores.insert(uid, v);
@@ -1050,7 +1717,9 @@ pub struct ActivityDiscountShopEngine {
 pub type ActivityShopEngine = ActivityDiscountShopEngine;
 
 impl ActivityDiscountShopEngine {
-    pub fn new() -> Self { Self::default() }
+    pub fn new() -> Self {
+        Self::default()
+    }
 
     pub fn get_info(&self, uid: u64, category: &'static str) -> DtoValue {
         let bought: BTreeMap<String, DtoValue> = self
@@ -1058,7 +1727,10 @@ impl ActivityDiscountShopEngine {
             .range((uid, category, 0)..=(uid, category, u32::MAX))
             .map(|(&(_, _, pid), &cnt)| (pid.to_string(), DtoValue::from(cnt)))
             .collect();
-        DtoValue::map([("ret", DtoValue::from("ok")), ("buy_info", DtoValue::Map(bought))])
+        DtoValue::map([
+            ("ret", DtoValue::from("ok")),
+            ("buy_info", DtoValue::Map(bought)),
+        ])
     }
 
     pub fn buy_pack(
@@ -1073,17 +1745,44 @@ impl ActivityDiscountShopEngine {
         reward_qty: u32,
         now_ts: u64,
     ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        if qty == 0 { return Err("invalid_qty"); }
-        let next_cur = self.purchases.get(&(player.uid, category, pack_id)).copied().unwrap_or(0).checked_add(qty).ok_or("buy_limit_reached")?;
-        if next_cur > max_limit { return Err("exceed_pack_limit"); }
-        let total_gold = i64::try_from(unit_gold_cost.checked_mul(u64::from(qty)).ok_or("price_overflow")?).map_err(|_| "price_overflow")?;
-        if player.gold < total_gold { return Err("not_enough_gold"); }
-        let deltas = player.bag.add_item(reward_tid, reward_qty.checked_mul(qty).ok_or("buy_limit_reached")?, now_ts)?;
+        if qty == 0 {
+            return Err("invalid_qty");
+        }
+        let next_cur = self
+            .purchases
+            .get(&(player.uid, category, pack_id))
+            .copied()
+            .unwrap_or(0)
+            .checked_add(qty)
+            .ok_or("buy_limit_reached")?;
+        if next_cur > max_limit {
+            return Err("exceed_pack_limit");
+        }
+        let total_gold = i64::try_from(
+            unit_gold_cost
+                .checked_mul(u64::from(qty))
+                .ok_or("price_overflow")?,
+        )
+        .map_err(|_| "price_overflow")?;
+        if player.gold < total_gold {
+            return Err("not_enough_gold");
+        }
+        let deltas = player.bag.add_item(
+            reward_tid,
+            reward_qty.checked_mul(qty).ok_or("buy_limit_reached")?,
+            now_ts,
+        )?;
         player.gold -= total_gold;
-        self.purchases.insert((player.uid, category, pack_id), next_cur);
+        self.purchases
+            .insert((player.uid, category, pack_id), next_cur);
         let mut pushes = Vec::new();
-        if let Some(bp) = BagState::build_update_push(&deltas, now_ts) { pushes.push(bp); }
-        pushes.push(PlayerState::build_user_update_push([("gold", DtoValue::from(player.gold))], now_ts));
+        if let Some(bp) = BagState::build_update_push(&deltas, now_ts) {
+            pushes.push(bp);
+        }
+        pushes.push(PlayerState::build_user_update_push(
+            [("gold", DtoValue::from(player.gold))],
+            now_ts,
+        ));
         Ok((DtoValue::from("ok"), pushes))
     }
 
@@ -1095,15 +1794,30 @@ impl ActivityDiscountShopEngine {
             None => Bound::Unbounded,
         };
         for (&(_, cat, pid), &cnt) in self.purchases.range((Bound::Included((uid, "", 0)), upper)) {
-            by_cat.entry(cat.to_owned()).or_default().insert(pid.to_string(), DtoValue::from(cnt));
+            by_cat
+                .entry(cat.to_owned())
+                .or_default()
+                .insert(pid.to_string(), DtoValue::from(cnt));
         }
-        (!by_cat.is_empty()).then(|| DtoValue::Map(by_cat.into_iter().map(|(c, m)| (c, DtoValue::Map(m))).collect()))
+        (!by_cat.is_empty()).then(|| {
+            DtoValue::Map(
+                by_cat
+                    .into_iter()
+                    .map(|(c, m)| (c, DtoValue::Map(m)))
+                    .collect(),
+            )
+        })
     }
 
     pub fn import_player_state(&mut self, uid: u64, data: &DtoValue) {
         let Some(m) = data.as_map() else { return };
         for (cat, v) in m {
-            let cs = match cat.as_str() { "limit" => Some("limit"), "weekend" => Some("weekend"), "score" => Some("score"), _ => None };
+            let cs = match cat.as_str() {
+                "limit" => Some("limit"),
+                "weekend" => Some("weekend"),
+                "score" => Some("score"),
+                _ => None,
+            };
             if let (Some(c), Some(pm)) = (cs, v.as_map()) {
                 for (pid_s, cnt_v) in pm {
                     if let (Ok(pid), Some(cnt)) = (pid_s.parse::<u32>(), cnt_v.as_u32()) {

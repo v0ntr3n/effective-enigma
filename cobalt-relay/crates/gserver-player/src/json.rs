@@ -112,10 +112,7 @@ impl<'de> Visitor<'de> for JsonValueVisitor {
         Ok(JsonValue::Null)
     }
 
-    fn visit_seq<A: SeqAccess<'de>>(
-        self,
-        mut seq: A,
-    ) -> std::result::Result<JsonValue, A::Error> {
+    fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> std::result::Result<JsonValue, A::Error> {
         let mut vec = Vec::with_capacity(seq.size_hint().unwrap_or(0).min(4096));
         while let Some(elem) = seq.next_element()? {
             vec.push(elem);
@@ -123,10 +120,7 @@ impl<'de> Visitor<'de> for JsonValueVisitor {
         Ok(JsonValue::Array(vec))
     }
 
-    fn visit_map<A: MapAccess<'de>>(
-        self,
-        mut map: A,
-    ) -> std::result::Result<JsonValue, A::Error> {
+    fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> std::result::Result<JsonValue, A::Error> {
         let mut obj = BTreeMap::new();
         while let Some((key, value)) = map.next_entry::<String, JsonValue>()? {
             obj.insert(key, value);
@@ -143,8 +137,12 @@ impl<'de> Deserialize<'de> for JsonValue {
 }
 
 impl JsonValue {
-    pub fn empty_object() -> Self { Self::Object(BTreeMap::new()) }
-    pub fn empty_array() -> Self { Self::Array(Vec::new()) }
+    pub fn empty_object() -> Self {
+        Self::Object(BTreeMap::new())
+    }
+    pub fn empty_array() -> Self {
+        Self::Array(Vec::new())
+    }
 
     pub fn parse(input: &str) -> Result<Self> {
         serde_json::from_str::<Self>(input).map_err(|e| PlayerError::Json(e.to_string()))
@@ -160,12 +158,44 @@ impl JsonValue {
         s
     }
 
-    pub fn as_bool(&self) -> Option<bool> { if let Self::Bool(b) = self { Some(*b) } else { None } }
-    pub fn as_str(&self) -> Option<&str> { if let Self::Str(s) = self { Some(s) } else { None } }
-    pub fn as_array(&self) -> Option<&[Self]> { if let Self::Array(a) = self { Some(a) } else { None } }
-    pub fn as_object(&self) -> Option<&BTreeMap<String, Self>> { if let Self::Object(m) = self { Some(m) } else { None } }
-    pub fn as_object_mut(&mut self) -> Option<&mut BTreeMap<String, Self>> { if let Self::Object(m) = self { Some(m) } else { None } }
-    pub fn get(&self, key: &str) -> Option<&Self> { self.as_object()?.get(key) }
+    pub fn as_bool(&self) -> Option<bool> {
+        if let Self::Bool(b) = self {
+            Some(*b)
+        } else {
+            None
+        }
+    }
+    pub fn as_str(&self) -> Option<&str> {
+        if let Self::Str(s) = self {
+            Some(s)
+        } else {
+            None
+        }
+    }
+    pub fn as_array(&self) -> Option<&[Self]> {
+        if let Self::Array(a) = self {
+            Some(a)
+        } else {
+            None
+        }
+    }
+    pub fn as_object(&self) -> Option<&BTreeMap<String, Self>> {
+        if let Self::Object(m) = self {
+            Some(m)
+        } else {
+            None
+        }
+    }
+    pub fn as_object_mut(&mut self) -> Option<&mut BTreeMap<String, Self>> {
+        if let Self::Object(m) = self {
+            Some(m)
+        } else {
+            None
+        }
+    }
+    pub fn get(&self, key: &str) -> Option<&Self> {
+        self.as_object()?.get(key)
+    }
 
     pub fn as_u64(&self) -> Option<u64> {
         match self {
@@ -218,24 +248,40 @@ pub struct JsonObjReader<'a> {
 
 impl<'a> JsonObjReader<'a> {
     pub fn new(val: &'a JsonValue, ctx: &str) -> Result<Self> {
-        val.as_object().map(|map| Self { map }).ok_or_else(|| PlayerError::Json(format!("expected JSON object for {ctx}")))
+        val.as_object()
+            .map(|map| Self { map })
+            .ok_or_else(|| PlayerError::Json(format!("expected JSON object for {ctx}")))
     }
 
-    pub fn raw(&self) -> &'a BTreeMap<String, JsonValue> { self.map }
+    pub fn raw(&self) -> &'a BTreeMap<String, JsonValue> {
+        self.map
+    }
 
-    fn opt_map<T>(&self, key: &str, ty: &str, f: impl FnOnce(&'a JsonValue) -> Option<T>) -> Result<Option<T>> {
+    fn opt_map<T>(
+        &self,
+        key: &str,
+        ty: &str,
+        f: impl FnOnce(&'a JsonValue) -> Option<T>,
+    ) -> Result<Option<T>> {
         match self.map.get(key) {
             None | Some(JsonValue::Null) => Ok(None),
-            Some(v) => f(v).map(Some).ok_or_else(|| PlayerError::Json(format!("field '{key}' must be {ty}"))),
+            Some(v) => f(v)
+                .map(Some)
+                .ok_or_else(|| PlayerError::Json(format!("field '{key}' must be {ty}"))),
         }
     }
 
     pub fn req_val(&self, key: &str) -> Result<&'a JsonValue> {
-        self.map.get(key).ok_or_else(|| PlayerError::Json(format!("missing required field '{key}'")))
+        self.map
+            .get(key)
+            .ok_or_else(|| PlayerError::Json(format!("missing required field '{key}'")))
     }
 
     pub fn req_str(&self, key: &str) -> Result<String> {
-        self.map.get(key).and_then(JsonValue::as_str).map(ToOwned::to_owned)
+        self.map
+            .get(key)
+            .and_then(JsonValue::as_str)
+            .map(ToOwned::to_owned)
             .ok_or_else(|| PlayerError::Json(format!("missing or non-string field '{key}'")))
     }
 
@@ -244,12 +290,16 @@ impl<'a> JsonObjReader<'a> {
     }
 
     pub fn req_u64(&self, key: &str) -> Result<u64> {
-        self.map.get(key).and_then(JsonValue::as_u64)
+        self.map
+            .get(key)
+            .and_then(JsonValue::as_u64)
             .ok_or_else(|| PlayerError::Json(format!("missing or non-u64 field '{key}'")))
     }
 
     pub fn opt_u64(&self, key: &str, default: u64) -> Result<u64> {
-        Ok(self.opt_map(key, "u64", JsonValue::as_u64)?.unwrap_or(default))
+        Ok(self
+            .opt_map(key, "u64", JsonValue::as_u64)?
+            .unwrap_or(default))
     }
 
     pub fn opt_u64_nullable(&self, key: &str) -> Result<Option<u64>> {
@@ -257,27 +307,35 @@ impl<'a> JsonObjReader<'a> {
     }
 
     pub fn req_u32(&self, key: &str) -> Result<u32> {
-        u32::try_from(self.req_u64(key)?).map_err(|_| PlayerError::Json(format!("field '{key}' overflows u32")))
+        u32::try_from(self.req_u64(key)?)
+            .map_err(|_| PlayerError::Json(format!("field '{key}' overflows u32")))
     }
 
     pub fn opt_u32(&self, key: &str, default: u32) -> Result<u32> {
-        u32::try_from(self.opt_u64(key, u64::from(default))?).map_err(|_| PlayerError::Json(format!("field '{key}' overflows u32")))
+        u32::try_from(self.opt_u64(key, u64::from(default))?)
+            .map_err(|_| PlayerError::Json(format!("field '{key}' overflows u32")))
     }
 
     pub fn opt_u8(&self, key: &str, default: u8) -> Result<u8> {
-        u8::try_from(self.opt_u64(key, u64::from(default))?).map_err(|_| PlayerError::Json(format!("field '{key}' overflows u8")))
+        u8::try_from(self.opt_u64(key, u64::from(default))?)
+            .map_err(|_| PlayerError::Json(format!("field '{key}' overflows u8")))
     }
 
     pub fn opt_i64(&self, key: &str, default: i64) -> Result<i64> {
-        Ok(self.opt_map(key, "i64", JsonValue::as_i64)?.unwrap_or(default))
+        Ok(self
+            .opt_map(key, "i64", JsonValue::as_i64)?
+            .unwrap_or(default))
     }
 
     pub fn opt_i32(&self, key: &str, default: i32) -> Result<i32> {
-        i32::try_from(self.opt_i64(key, i64::from(default))?).map_err(|_| PlayerError::Json(format!("field '{key}' overflows i32")))
+        i32::try_from(self.opt_i64(key, i64::from(default))?)
+            .map_err(|_| PlayerError::Json(format!("field '{key}' overflows i32")))
     }
 
     pub fn opt_bool(&self, key: &str, default: bool) -> Result<bool> {
-        Ok(self.opt_map(key, "bool", JsonValue::as_bool)?.unwrap_or(default))
+        Ok(self
+            .opt_map(key, "bool", JsonValue::as_bool)?
+            .unwrap_or(default))
     }
 
     pub fn opt_obj(&self, key: &str) -> Result<Option<&'a BTreeMap<String, JsonValue>>> {

@@ -23,8 +23,7 @@ fn parse_direct_reward_maps(raw_tsv: &str) -> DirectRewardMaps {
     let mut tm = HashMap::with_capacity(512);
     for line in raw_tsv.lines() {
         let mut cols = line.trim().splitn(3, '\t');
-        let (Some(tid_raw), Some(kind_s), Some(trips_s)) =
-            (cols.next(), cols.next(), cols.next())
+        let (Some(tid_raw), Some(kind_s), Some(trips_s)) = (cols.next(), cols.next(), cols.next())
         else {
             continue;
         };
@@ -119,7 +118,12 @@ mod tests {
         assert!(!gift.is_choose);
         assert_eq!(
             gift.triplets,
-            vec![(4, 18_201, 10), (4, 18_211, 10), (4, 28_403, 10), (4, 28_405, 10)]
+            vec![
+                (4, 18_201, 10),
+                (4, 18_211, 10),
+                (4, 28_403, 10),
+                (4, 28_405, 10)
+            ]
         );
 
         let stam = lookup_direct_item_reward(22_102).expect("22102");

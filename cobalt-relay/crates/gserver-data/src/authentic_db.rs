@@ -178,8 +178,8 @@ impl AuthenticExpCurve {
             if eff_end <= start_idx {
                 return lv;
             }
-            let gain = pre.cum_by_end[start_idx..eff_end]
-                .partition_point(|&need| need <= total_exp) as u32;
+            let gain = pre.cum_by_end[start_idx..eff_end].partition_point(|&need| need <= total_exp)
+                as u32;
             return lv + gain;
         }
 
@@ -343,8 +343,8 @@ static ARENA_RANK_INDEX: LazyLock<ArenaRankIndex> = LazyLock::new(|| {
             }
         }
     }
-    let sorted_disjoint = ranges.iter().all(|&(lo, hi, _)| lo <= hi)
-        && ranges.windows(2).all(|w| w[0].1 < w[1].0);
+    let sorted_disjoint =
+        ranges.iter().all(|&(lo, hi, _)| lo <= hi) && ranges.windows(2).all(|w| w[0].1 < w[1].0);
     ArenaRankIndex {
         ranges,
         fallback,
@@ -798,7 +798,14 @@ mod tests {
         for (k, id) in [("daily_task", 1), ("achievement", 80001), ("online", 1)] {
             assert!(authentic_mode(k, id).is_some_and(|r| !r.rewards.is_empty()));
         }
-        for pool in ["warrior", "famous", "pity_purple", "pity_orange", "hot", "red"] {
+        for pool in [
+            "warrior",
+            "famous",
+            "pity_purple",
+            "pity_orange",
+            "hot",
+            "red",
+        ] {
             let pick = pick_authentic_raffle_hero(pool, None, 12345).expect("raffle pick");
             assert!(authentic_hero(pick.htid).is_some());
         }

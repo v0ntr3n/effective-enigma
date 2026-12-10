@@ -69,7 +69,8 @@ impl BxhSnapshot {
                         if let std::collections::hash_map::Entry::Vacant(vac) =
                             raw_players_by_uid.entry(uid)
                         {
-                            let normalized = ensure_row_server_id(entry, DEFAULT_SNAPSHOT_SERVER_ID);
+                            let normalized =
+                                ensure_row_server_id(entry, DEFAULT_SNAPSHOT_SERVER_ID);
                             snap.players_amf3_by_uid
                                 .insert(uid, player_json_to_amf3(&normalized));
                             vac.insert(normalized);
@@ -284,7 +285,10 @@ fn compose_rank_and_self_amf3(
     let mut out = Amf3Object::anonymous_dynamic();
     out.insert("rank", rank_amf3);
     if let Some(p) = self_profile {
-        out.insert("self", player_json_to_amf3(&build_self_rank_entry(p, self_rank)));
+        out.insert(
+            "self",
+            player_json_to_amf3(&build_self_rank_entry(p, self_rank)),
+        );
     }
     Value::Object(out)
 }
@@ -345,9 +349,9 @@ fn build_snapshot_arena_player(
     let htid = json_as_u64(entry.get("htid"))
         .or_else(|| json_as_u64(entry.get("utid")))
         .or_else(|| {
-            players_by_uid.get(&uid).and_then(|p| {
-                json_as_u64(p.get("htid")).or_else(|| json_as_u64(p.get("utid")))
-            })
+            players_by_uid
+                .get(&uid)
+                .and_then(|p| json_as_u64(p.get("htid")).or_else(|| json_as_u64(p.get("utid"))))
         })
         .unwrap_or(310) as u32;
     SnapshotArenaPlayer {
@@ -590,13 +594,12 @@ mod tests {
                 .and_then(Value::as_i64),
             Some(70000101)
         );
-        assert!(
-            form.get_field("allHeros")
-                .and_then(|h| h.get_field("70000101"))
-                .and_then(|h| h.get_field("heroAttr"))
-                .and_then(|a| a.get_field("hpBase"))
-                .is_some()
-        );
+        assert!(form
+            .get_field("allHeros")
+            .and_then(|h| h.get_field("70000101"))
+            .and_then(|h| h.get_field("heroAttr"))
+            .and_then(|a| a.get_field("hpBase"))
+            .is_some());
 
         let caller = PlayerProfile::new_character(
             800_001,
@@ -610,10 +613,17 @@ mod tests {
         .expect("new_character");
 
         // Cached tab MUST NOT invoke local_profiles_fn
-        let reply = snap.build_top_get_reply_with("fight_force_max", Some(&caller), || -> std::slice::Iter<'_, PlayerProfile> {
-            panic!("local_profiles_fn must not be invoked when snapshot serves tab");
-        });
-        assert!(reply.get_field("rank").and_then(|r| r.get_field("1")).is_some());
+        let reply = snap.build_top_get_reply_with(
+            "fight_force_max",
+            Some(&caller),
+            || -> std::slice::Iter<'_, PlayerProfile> {
+                panic!("local_profiles_fn must not be invoked when snapshot serves tab");
+            },
+        );
+        assert!(reply
+            .get_field("rank")
+            .and_then(|r| r.get_field("1"))
+            .is_some());
         assert_eq!(
             reply
                 .get_field("self")
@@ -624,7 +634,8 @@ mod tests {
 
         // Uncached tab computes self rank directly
         let local_list = [caller.clone()];
-        let self_only = snap.build_top_self_reply_with("level", Some(&caller), || local_list.iter());
+        let self_only =
+            snap.build_top_self_reply_with("level", Some(&caller), || local_list.iter());
         assert_eq!(self_only.get_field("rank").and_then(Value::as_i64), Some(1));
         assert_eq!(
             self_only.get_field("uid").and_then(Value::as_i64),

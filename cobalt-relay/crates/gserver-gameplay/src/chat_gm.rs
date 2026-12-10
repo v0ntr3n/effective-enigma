@@ -79,31 +79,84 @@ pub fn parse_gm_command(input: &str) -> Result<GmCommand, GmParseError> {
     let Some(cmd_raw) = parts.next() else {
         return Err(GmParseError::UnknownCommand(String::new()));
     };
-    fn req_arg<'a>(it: &mut std::str::SplitWhitespace<'a>, usage: &'static str) -> Result<&'a str, GmParseError> { it.next().ok_or(GmParseError::MissingArg(usage)) }
+    fn req_arg<'a>(
+        it: &mut std::str::SplitWhitespace<'a>,
+        usage: &'static str,
+    ) -> Result<&'a str, GmParseError> {
+        it.next().ok_or(GmParseError::MissingArg(usage))
+    }
     let cmd = cmd_raw.to_ascii_lowercase();
     match cmd.as_str() {
         "help" | "h" | "?" => Ok(GmCommand::Help),
-        "gold" => Ok(GmCommand::Gold(req_arg(&mut parts, "/gold <amt>")?.parse().map_err(|_| GmParseError::InvalidNumber("gold amount"))?)),
+        "gold" => Ok(GmCommand::Gold(
+            req_arg(&mut parts, "/gold <amt>")?
+                .parse()
+                .map_err(|_| GmParseError::InvalidNumber("gold amount"))?,
+        )),
         "recharge" => {
-            let nb: u64 = req_arg(&mut parts, "/recharge <nb>")?.parse().map_err(|_| GmParseError::InvalidNumber("recharge nb"))?;
-            if nb == 0 { Err(GmParseError::InvalidNumber("recharge nb must be >= 1")) } else { Ok(GmCommand::Recharge(nb)) }
+            let nb: u64 = req_arg(&mut parts, "/recharge <nb>")?
+                .parse()
+                .map_err(|_| GmParseError::InvalidNumber("recharge nb"))?;
+            if nb == 0 {
+                Err(GmParseError::InvalidNumber("recharge nb must be >= 1"))
+            } else {
+                Ok(GmCommand::Recharge(nb))
+            }
         }
-        "silver" | "copper" => Ok(GmCommand::Silver(req_arg(&mut parts, "/silver <amt>")?.parse().map_err(|_| GmParseError::InvalidNumber("silver amount"))?)),
-        "vip" => Ok(GmCommand::Vip(req_arg(&mut parts, "/vip <lvl>")?.parse::<u32>().map_err(|_| GmParseError::InvalidNumber("vip level"))?.min(18))),
+        "silver" | "copper" => Ok(GmCommand::Silver(
+            req_arg(&mut parts, "/silver <amt>")?
+                .parse()
+                .map_err(|_| GmParseError::InvalidNumber("silver amount"))?,
+        )),
+        "vip" => Ok(GmCommand::Vip(
+            req_arg(&mut parts, "/vip <lvl>")?
+                .parse::<u32>()
+                .map_err(|_| GmParseError::InvalidNumber("vip level"))?
+                .min(18),
+        )),
         "level" | "lv" => {
-            let lvl: u32 = req_arg(&mut parts, "/level <lvl>")?.parse().map_err(|_| GmParseError::InvalidNumber("player level"))?;
-            if lvl == 0 { Err(GmParseError::InvalidNumber("level must be >= 1")) } else { Ok(GmCommand::Level(lvl.min(200))) }
+            let lvl: u32 = req_arg(&mut parts, "/level <lvl>")?
+                .parse()
+                .map_err(|_| GmParseError::InvalidNumber("player level"))?;
+            if lvl == 0 {
+                Err(GmParseError::InvalidNumber("level must be >= 1"))
+            } else {
+                Ok(GmCommand::Level(lvl.min(200)))
+            }
         }
         "item" => {
-            let tid: u32 = req_arg(&mut parts, "/item <tid> <qty>")?.parse().map_err(|_| GmParseError::InvalidNumber("item tid"))?;
-            let qty: u32 = parts.next().unwrap_or("1").parse().map_err(|_| GmParseError::InvalidNumber("item qty"))?;
-            if qty == 0 { Err(GmParseError::InvalidNumber("item qty must be >= 1")) } else { Ok(GmCommand::Item { tid, qty }) }
+            let tid: u32 = req_arg(&mut parts, "/item <tid> <qty>")?
+                .parse()
+                .map_err(|_| GmParseError::InvalidNumber("item tid"))?;
+            let qty: u32 = parts
+                .next()
+                .unwrap_or("1")
+                .parse()
+                .map_err(|_| GmParseError::InvalidNumber("item qty"))?;
+            if qty == 0 {
+                Err(GmParseError::InvalidNumber("item qty must be >= 1"))
+            } else {
+                Ok(GmCommand::Item { tid, qty })
+            }
         }
-        "hero" => Ok(GmCommand::Hero { htid: req_arg(&mut parts, "/hero <htid>")?.parse().map_err(|_| GmParseError::InvalidNumber("hero htid"))? }),
+        "hero" => Ok(GmCommand::Hero {
+            htid: req_arg(&mut parts, "/hero <htid>")?
+                .parse()
+                .map_err(|_| GmParseError::InvalidNumber("hero htid"))?,
+        }),
         "mail" => {
-            let tid = parts.next().map_or(Ok(16012), |s| s.parse().map_err(|_| GmParseError::InvalidNumber("mail item tid")))?;
-            let qty = parts.next().map_or(Ok(10u32), |s| s.parse().map_err(|_| GmParseError::InvalidNumber("mail item qty")))?;
-            Ok(GmCommand::Mail { tid, qty: qty.max(1) })
+            let tid = parts.next().map_or(Ok(16012), |s| {
+                s.parse()
+                    .map_err(|_| GmParseError::InvalidNumber("mail item tid"))
+            })?;
+            let qty = parts.next().map_or(Ok(10u32), |s| {
+                s.parse()
+                    .map_err(|_| GmParseError::InvalidNumber("mail item qty"))
+            })?;
+            Ok(GmCommand::Mail {
+                tid,
+                qty: qty.max(1),
+            })
         }
         "heal" => Ok(GmCommand::Heal),
         _ => Err(GmParseError::UnknownCommand(cmd)),
@@ -120,7 +173,21 @@ pub struct GmExecutionResult {
 fn gm_feedback_push(msg: &str, player: &PlayerState, now_ts: u64) -> PushPacket {
     PushPacket::new(
         push::CHAT_GET_MSG,
-        build_chat_push_dto(ChatChannel::Private, ChatMsgType::Normal, msg, 0, "[GM]", 1, 99, 15, 6, 0, &player.uname, player.quality, now_ts),
+        build_chat_push_dto(
+            ChatChannel::Private,
+            ChatMsgType::Normal,
+            msg,
+            0,
+            "[GM]",
+            1,
+            99,
+            15,
+            6,
+            0,
+            &player.uname,
+            player.quality,
+            now_ts,
+        ),
         now_ts,
     )
 }
@@ -271,7 +338,11 @@ pub fn execute_gm_command(
         }
     };
     client_pushes.push(gm_feedback_push(&summary, player, now_ts));
-    Ok(GmExecutionResult { summary, client_pushes, town_broadcasts })
+    Ok(GmExecutionResult {
+        summary,
+        client_pushes,
+        town_broadcasts,
+    })
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -332,7 +403,9 @@ pub struct ChatService {
 }
 
 impl Default for ChatService {
-    fn default() -> Self { Self::new() }
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl ChatService {
@@ -355,7 +428,14 @@ impl ChatService {
         ])
     }
 
-    pub fn record_main_pop(&mut self, uname: &str, raffle_type: u32, hero_htids: &[u32], item_tids: &[u32], now_ts: u64) {
+    pub fn record_main_pop(
+        &mut self,
+        uname: &str,
+        raffle_type: u32,
+        hero_htids: &[u32],
+        item_tids: &[u32],
+        now_ts: u64,
+    ) {
         if hero_htids.is_empty() && item_tids.is_empty() {
             return;
         }
@@ -363,10 +443,16 @@ impl ChatService {
         self.next_pop_id += 1;
         let mut va_item = BTreeMap::new();
         if !hero_htids.is_empty() {
-            va_item.insert("1".into(), DtoValue::Array(hero_htids.iter().copied().map(DtoValue::from).collect()));
+            va_item.insert(
+                "1".into(),
+                DtoValue::Array(hero_htids.iter().copied().map(DtoValue::from).collect()),
+            );
         }
         if !item_tids.is_empty() {
-            va_item.insert("2".into(), DtoValue::Array(item_tids.iter().copied().map(DtoValue::from).collect()));
+            va_item.insert(
+                "2".into(),
+                DtoValue::Array(item_tids.iter().copied().map(DtoValue::from).collect()),
+            );
         }
         if self.main_pop_history.len() >= 100 {
             self.main_pop_history.pop_back();
@@ -382,7 +468,14 @@ impl ChatService {
 
     pub fn get_last_main_pop(&self, offset: usize, limit: usize) -> DtoValue {
         let cap = if limit == 0 { 20 } else { limit.min(50) };
-        DtoValue::Array(self.main_pop_history.iter().skip(offset).take(cap).cloned().collect())
+        DtoValue::Array(
+            self.main_pop_history
+                .iter()
+                .skip(offset)
+                .take(cap)
+                .cloned()
+                .collect(),
+        )
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -400,17 +493,35 @@ impl ChatService {
         if raw_text.trim_start().starts_with('/') && sender.gm_enabled {
             return match parse_gm_command(raw_text) {
                 Ok(cmd) => match execute_gm_command(cmd, sender, mail_center, town_mgr, now_ts) {
-                    Ok(exec) => (Self::send_response_dto(ChatErrorCode::Succ, &exec.summary, 0), exec.client_pushes, exec.town_broadcasts),
-                    Err(e) => (Self::send_response_dto(ChatErrorCode::Succ, e, 0), vec![gm_feedback_push(&format!("[GM Error] {e}"), sender, now_ts)], Vec::new()),
+                    Ok(exec) => (
+                        Self::send_response_dto(ChatErrorCode::Succ, &exec.summary, 0),
+                        exec.client_pushes,
+                        exec.town_broadcasts,
+                    ),
+                    Err(e) => (
+                        Self::send_response_dto(ChatErrorCode::Succ, e, 0),
+                        vec![gm_feedback_push(&format!("[GM Error] {e}"), sender, now_ts)],
+                        Vec::new(),
+                    ),
                 },
                 Err(pe) => {
                     let msg = format!("[GM Syntax] {pe:?} (try /help)");
-                    (Self::send_response_dto(ChatErrorCode::Succ, &msg, 0), vec![gm_feedback_push(&msg, sender, now_ts)], Vec::new())
+                    (
+                        Self::send_response_dto(ChatErrorCode::Succ, &msg, 0),
+                        vec![gm_feedback_push(&msg, sender, now_ts)],
+                        Vec::new(),
+                    )
                 }
             };
         }
 
-        let fail = |code, ban| (Self::send_response_dto(code, "", ban), Vec::new(), Vec::new());
+        let fail = |code, ban| {
+            (
+                Self::send_response_dto(code, "", ban),
+                Vec::new(),
+                Vec::new(),
+            )
+        };
         if sender.chat_ban_until > now_ts {
             return fail(ChatErrorCode::Ban, sender.chat_ban_until);
         }
@@ -425,7 +536,21 @@ impl ChatService {
             return fail(ChatErrorCode::NoTeam, 0);
         }
 
-        let push_dto = build_chat_push_dto(channel, msg_type, text, sender.uid, &sender.uname, sender.utid, sender.level, sender.vip, sender.quality, sender.fight_force(), "", 0, now_ts);
+        let push_dto = build_chat_push_dto(
+            channel,
+            msg_type,
+            text,
+            sender.uid,
+            &sender.uname,
+            sender.utid,
+            sender.level,
+            sender.vip,
+            sender.quality,
+            sender.fight_force(),
+            "",
+            0,
+            now_ts,
+        );
         let encoded_bytes = encode_amf3(&push_dto);
         let q = self.history.entry(channel).or_default();
         if q.len() >= self.max_history_per_channel {
@@ -434,8 +559,17 @@ impl ChatService {
         q.push_back(encoded_bytes);
 
         let pkt = PushPacket::new(push::CHAT_GET_MSG, push_dto, now_ts);
-        let peers = all_online_uids.iter().copied().filter(|&u| u != sender.uid).map(|u| (u, pkt.clone())).collect();
-        (Self::send_response_dto(ChatErrorCode::Succ, text, 0), vec![pkt], peers)
+        let peers = all_online_uids
+            .iter()
+            .copied()
+            .filter(|&u| u != sender.uid)
+            .map(|u| (u, pkt.clone()))
+            .collect();
+        (
+            Self::send_response_dto(ChatErrorCode::Succ, text, 0),
+            vec![pkt],
+            peers,
+        )
     }
 
     pub fn send_personal_message(
@@ -446,7 +580,13 @@ impl ChatService {
         raw_text: &str,
         now_ts: u64,
     ) -> (DtoValue, Vec<PushPacket>, Vec<(u64, PushPacket)>) {
-        let fail = |code, ban| (Self::send_response_dto(code, "", ban), Vec::new(), Vec::new());
+        let fail = |code, ban| {
+            (
+                Self::send_response_dto(code, "", ban),
+                Vec::new(),
+                Vec::new(),
+            )
+        };
         if sender.chat_ban_until > now_ts {
             return fail(ChatErrorCode::Ban, sender.chat_ban_until);
         }
@@ -461,7 +601,21 @@ impl ChatService {
             return fail(ChatErrorCode::Offline, 0);
         };
 
-        let dto = build_chat_push_dto(ChatChannel::Private, msg_type, text, sender.uid, &sender.uname, sender.utid, sender.level, sender.vip, sender.quality, sender.fight_force(), target_uname, target_quality, now_ts);
+        let dto = build_chat_push_dto(
+            ChatChannel::Private,
+            msg_type,
+            text,
+            sender.uid,
+            &sender.uname,
+            sender.utid,
+            sender.level,
+            sender.vip,
+            sender.quality,
+            sender.fight_force(),
+            target_uname,
+            target_quality,
+            now_ts,
+        );
         let encoded_bytes = encode_amf3(&dto);
         let max_len = self.max_history_per_channel;
         let mut push_personal = |uid: u64, bytes: Vec<u8>| {
@@ -478,20 +632,30 @@ impl ChatService {
             push_personal(target_uid, encoded_bytes);
         }
         let pkt = PushPacket::new(push::CHAT_GET_MSG, dto, now_ts);
-        let peers = if target_uid != sender.uid { vec![(target_uid, pkt.clone())] } else { Vec::new() };
-        (Self::send_response_dto(ChatErrorCode::Succ, text, 0), vec![pkt], peers)
+        let peers = if target_uid != sender.uid {
+            vec![(target_uid, pkt.clone())]
+        } else {
+            Vec::new()
+        };
+        (
+            Self::send_response_dto(ChatErrorCode::Succ, text, 0),
+            vec![pkt],
+            peers,
+        )
     }
 
     pub fn get_channel_last_msgs(&self, channel: ChatChannel) -> DtoValue {
-        self.history
-            .get(&channel)
-            .map_or_else(|| DtoValue::Array(Vec::new()), |q| DtoValue::Array(q.iter().rev().map(|b| DtoValue::Bytes(b.clone())).collect()))
+        self.history.get(&channel).map_or_else(
+            || DtoValue::Array(Vec::new()),
+            |q| DtoValue::Array(q.iter().rev().map(|b| DtoValue::Bytes(b.clone())).collect()),
+        )
     }
 
     pub fn get_personal_last_msgs(&self, uid: u64) -> DtoValue {
-        self.personal_history
-            .get(&uid)
-            .map_or_else(|| DtoValue::Array(Vec::new()), |q| DtoValue::Array(q.iter().rev().map(|b| DtoValue::Bytes(b.clone())).collect()))
+        self.personal_history.get(&uid).map_or_else(
+            || DtoValue::Array(Vec::new()),
+            |q| DtoValue::Array(q.iter().rev().map(|b| DtoValue::Bytes(b.clone())).collect()),
+        )
     }
 }
 
@@ -508,12 +672,31 @@ mod tests {
         let arr = page1.as_array().unwrap();
         assert_eq!(arr.len(), 1);
         let row = &arr[0];
-        assert_eq!((row.get("uname").and_then(DtoValue::as_str), row.get("raffle_type").and_then(DtoValue::as_u32)), (Some("ChuaCongA"), Some(2)));
+        assert_eq!(
+            (
+                row.get("uname").and_then(DtoValue::as_str),
+                row.get("raffle_type").and_then(DtoValue::as_u32)
+            ),
+            (Some("ChuaCongA"), Some(2))
+        );
         let va_item = row.get("va_item").unwrap();
-        assert_eq!(va_item.get("1").and_then(DtoValue::as_array).unwrap()[0].as_u32(), Some(401));
-        assert_eq!(va_item.get("1").and_then(DtoValue::as_array).unwrap()[1].as_u32(), Some(201));
-        assert_eq!(va_item.get("2").and_then(DtoValue::as_array).unwrap()[0].as_u32(), Some(16012));
-        assert!(chat.get_last_main_pop(20, 20).as_array().unwrap().is_empty());
+        assert_eq!(
+            va_item.get("1").and_then(DtoValue::as_array).unwrap()[0].as_u32(),
+            Some(401)
+        );
+        assert_eq!(
+            va_item.get("1").and_then(DtoValue::as_array).unwrap()[1].as_u32(),
+            Some(201)
+        );
+        assert_eq!(
+            va_item.get("2").and_then(DtoValue::as_array).unwrap()[0].as_u32(),
+            Some(16012)
+        );
+        assert!(chat
+            .get_last_main_pop(20, 20)
+            .as_array()
+            .unwrap()
+            .is_empty());
     }
 
     #[test]
@@ -522,20 +705,57 @@ mod tests {
         (p.gm_enabled, p.gold, p.copper) = (true, 88_888, 10_050_000);
         let (mut mail, mut town) = (MailAndRewardCenter::new(), TownRoomManager::new());
 
-        let res_gold = execute_gm_command(GmCommand::Gold(i64::MAX), &mut p, &mut mail, &mut town, 1_700_000_000).unwrap();
+        let res_gold = execute_gm_command(
+            GmCommand::Gold(i64::MAX),
+            &mut p,
+            &mut mail,
+            &mut town,
+            1_700_000_000,
+        )
+        .unwrap();
         assert_eq!(p.gold, i64::MAX);
         assert!(res_gold.summary.contains(&i64::MAX.to_string()));
 
-        let res_silver = execute_gm_command(GmCommand::Silver(i64::MAX), &mut p, &mut mail, &mut town, 1_700_000_001).unwrap();
+        let res_silver = execute_gm_command(
+            GmCommand::Silver(i64::MAX),
+            &mut p,
+            &mut mail,
+            &mut town,
+            1_700_000_001,
+        )
+        .unwrap();
         assert_eq!(p.copper, PlayerState::COPPER_CAP);
-        assert!(res_silver.summary.contains(&PlayerState::COPPER_CAP.to_string()));
+        assert!(res_silver
+            .summary
+            .contains(&PlayerState::COPPER_CAP.to_string()));
 
-        execute_gm_command(GmCommand::Gold(i64::MIN), &mut p, &mut mail, &mut town, 1_700_000_002).unwrap();
-        execute_gm_command(GmCommand::Silver(i64::MIN), &mut p, &mut mail, &mut town, 1_700_000_003).unwrap();
+        execute_gm_command(
+            GmCommand::Gold(i64::MIN),
+            &mut p,
+            &mut mail,
+            &mut town,
+            1_700_000_002,
+        )
+        .unwrap();
+        execute_gm_command(
+            GmCommand::Silver(i64::MIN),
+            &mut p,
+            &mut mail,
+            &mut town,
+            1_700_000_003,
+        )
+        .unwrap();
         assert_eq!((p.gold, p.copper), (0, 0));
 
         p.gold = 500;
-        execute_gm_command(GmCommand::Recharge(u64::MAX), &mut p, &mut mail, &mut town, 1_700_000_004).unwrap();
+        execute_gm_command(
+            GmCommand::Recharge(u64::MAX),
+            &mut p,
+            &mut mail,
+            &mut town,
+            1_700_000_004,
+        )
+        .unwrap();
         assert_eq!(p.gold, i64::MAX);
     }
 
@@ -547,26 +767,44 @@ mod tests {
         let protag_hid = p.protagonist_hid();
         p.roster.formation[0] = comp.hid;
         p.roster.formation[2] = protag_hid;
-        p.roster.heroes.get_mut(&protag_hid).unwrap().equip_item(gserver_data::EquippedItemInput {
-            item_template_id: 169_101,
-            subslot: 1,
-            reinforce_level: 10,
-            progress_level: 0,
-            star_level: 0,
-            gem_tids: Vec::new(),
-            wash_attrs: Vec::new(),
-            ..Default::default()
-        });
+        p.roster
+            .heroes
+            .get_mut(&protag_hid)
+            .unwrap()
+            .equip_item(gserver_data::EquippedItemInput {
+                item_template_id: 169_101,
+                subslot: 1,
+                reinforce_level: 10,
+                progress_level: 0,
+                star_level: 0,
+                gem_tids: Vec::new(),
+                wash_attrs: Vec::new(),
+                ..Default::default()
+            });
         let fc_before = p.fight_force();
         let (mut mail, mut town) = (MailAndRewardCenter::new(), TownRoomManager::new());
-        execute_gm_command(GmCommand::Level(100), &mut p, &mut mail, &mut town, 1_700_000_010).unwrap();
+        execute_gm_command(
+            GmCommand::Level(100),
+            &mut p,
+            &mut mail,
+            &mut town,
+            1_700_000_010,
+        )
+        .unwrap();
 
         assert_eq!(p.level, 100);
         assert_eq!(p.roster.heroes[&protag_hid].level, 100);
-        assert_eq!(p.roster.heroes[&comp.hid].level, 10, "companion in slot 1 must not be leveled by /level");
+        assert_eq!(
+            p.roster.heroes[&comp.hid].level, 10,
+            "companion in slot 1 must not be leveled by /level"
+        );
         assert_eq!(p.roster.formation[0], comp.hid);
         assert_eq!(p.roster.formation[2], protag_hid);
-        assert_eq!(p.roster.heroes[&protag_hid].equipped_arms.len(), 1, "equipped weapon must be preserved in place");
+        assert_eq!(
+            p.roster.heroes[&protag_hid].equipped_arms.len(),
+            1,
+            "equipped weapon must be preserved in place"
+        );
         assert!(p.fight_force() > fc_before);
     }
 }

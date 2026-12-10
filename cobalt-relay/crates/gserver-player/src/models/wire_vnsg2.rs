@@ -12,18 +12,41 @@ use super::{
 };
 
 const CLOSE_SWITCHES: [&str; 26] = [
-    "boss_close", "fiend_close", "spirit_close", "yanwu_close", "swap_close", "guildwar_close",
-    "guildmanwar_close", "pet_close", "passcity_close", "swap_country_close", "world_team_close",
-    "world_mine_close", "godArm_close", "awake_close", "awake_copy_close", "halidom_close",
-    "huntdeer_close", "classic_war_close", "country_war_close", "unify_close", "first_ride_close",
-    "soaring_copy_close", "activity_weekly_close", "activity_monthly_close", "activity_beauty_close",
+    "boss_close",
+    "fiend_close",
+    "spirit_close",
+    "yanwu_close",
+    "swap_close",
+    "guildwar_close",
+    "guildmanwar_close",
+    "pet_close",
+    "passcity_close",
+    "swap_country_close",
+    "world_team_close",
+    "world_mine_close",
+    "godArm_close",
+    "awake_close",
+    "awake_copy_close",
+    "halidom_close",
+    "huntdeer_close",
+    "classic_war_close",
+    "country_war_close",
+    "unify_close",
+    "first_ride_close",
+    "soaring_copy_close",
+    "activity_weekly_close",
+    "activity_monthly_close",
+    "activity_beauty_close",
     "active_task_shop_close",
 ];
 
-
 impl Account {
     pub fn to_json(&self) -> JsonValue {
-        let chars = self.characters.iter().map(|(gid, &uid)| (gid.clone(), JsonValue::from(uid))).collect();
+        let chars = self
+            .characters
+            .iter()
+            .map(|(gid, &uid)| (gid.clone(), JsonValue::from(uid)))
+            .collect();
         let mut val = jobj! {
             "pid" => self.pid.clone(),
             "qid" => self.qid.clone(),
@@ -36,12 +59,24 @@ impl Account {
             "ban_reason" => self.ban_reason.as_ref().map_or(JsonValue::Null, |r| JsonValue::from(r.clone())),
         };
         if let JsonValue::Object(ref mut m) = val {
-            for (k, opt) in [("password_salt", &self.password_salt), ("password_hash", &self.password_hash), ("device_id", &self.device_id)] {
-                if let Some(s) = opt { m.insert(k.into(), JsonValue::from(s.clone())); }
+            for (k, opt) in [
+                ("password_salt", &self.password_salt),
+                ("password_hash", &self.password_hash),
+                ("device_id", &self.device_id),
+            ] {
+                if let Some(s) = opt {
+                    m.insert(k.into(), JsonValue::from(s.clone()));
+                }
             }
-            if let Some(b) = self.is_guest { m.insert("is_guest".into(), JsonValue::from(b)); }
-            if let Some(p) = self.reg_plosgn { m.insert("reg_plosgn".into(), JsonValue::from(p)); }
-            if let Some(c) = self.login_count { m.insert("login_count".into(), JsonValue::from(c)); }
+            if let Some(b) = self.is_guest {
+                m.insert("is_guest".into(), JsonValue::from(b));
+            }
+            if let Some(p) = self.reg_plosgn {
+                m.insert("reg_plosgn".into(), JsonValue::from(p));
+            }
+            if let Some(c) = self.login_count {
+                m.insert("login_count".into(), JsonValue::from(c));
+            }
         }
         val
     }
@@ -50,7 +85,11 @@ impl Account {
         let r = JsonObjReader::new(val, "Account")?;
         let mut characters = BTreeMap::new();
         for (k, v) in r.opt_obj("characters")?.into_iter().flatten() {
-            characters.insert(k.clone(), v.as_u64().ok_or_else(|| PlayerError::Json("invalid uid in Account.characters".into()))?);
+            characters.insert(
+                k.clone(),
+                v.as_u64()
+                    .ok_or_else(|| PlayerError::Json("invalid uid in Account.characters".into()))?,
+            );
         }
         let is_guest = match r.raw().get("is_guest") {
             None | Some(JsonValue::Null) => None,
@@ -79,8 +118,11 @@ impl Account {
 impl HeroInstance {
     /// Returns `(norm_rank, norm_level, pill_config_id_1_to_35, inlaid_slot_positions, slot_to_pill_tid_map)`
     /// guaranteed to contain only valid `pill.db` (`pill_config` 1..=35) and `item_pill` (`1200101..=1200405`) IDs.
-    pub fn normalized_pill_view(&self) -> (u32, u32, u32, Vec<JsonValue>, BTreeMap<String, JsonValue>) {
-        let (rank, level) = normalize_pill_rank_and_level(self.hero_pill_rank, self.hero_pill_level);
+    pub fn normalized_pill_view(
+        &self,
+    ) -> (u32, u32, u32, Vec<JsonValue>, BTreeMap<String, JsonValue>) {
+        let (rank, level) =
+            normalize_pill_rank_and_level(self.hero_pill_rank, self.hero_pill_level);
         let cfg_id = pill_config_id_for_rank_level(rank, level);
         let cost_items = pill_config_cost_items(cfg_id);
         let max_slots = cost_items.len() as u32;
@@ -125,7 +167,9 @@ impl HeroInstance {
     }
 
     pub fn to_vnsg2_hero_info(&self) -> JsonValue {
-        let exp = self.exp.max(Self::min_total_exp_for_level(self.htid, self.level));
+        let exp = self
+            .exp
+            .max(Self::min_total_exp_for_level(self.htid, self.level));
         let (norm_pill_rank, norm_pill_level, pill_cfg_id, norm_inlay_slots, norm_pill_map) =
             self.normalized_pill_view();
         let mut dress_obj = BTreeMap::new();
@@ -190,7 +234,10 @@ impl HeroInstance {
 
     pub fn from_json(val: &JsonValue) -> Result<Self> {
         let r = JsonObjReader::new(val, "HeroInstance")?;
-        let talent = r.opt_arr("talent")?.into_iter().flatten()
+        let talent = r
+            .opt_arr("talent")?
+            .into_iter()
+            .flatten()
             .filter_map(|v| v.as_u64().and_then(|n| u32::try_from(n).ok()))
             .collect();
         let is_lock = match r.opt_u8("is_lock", 255)? {
@@ -250,7 +297,12 @@ impl HeroInstance {
         }
         let mut wash_times = r.opt_u32("wash_times", 0)?;
         if wash_times == 0 {
-            if let Some(t) = r.opt_obj("va_hero")?.and_then(|vh| vh.get("wash")).and_then(|w| w.get("times")).and_then(JsonValue::as_u64) {
+            if let Some(t) = r
+                .opt_obj("va_hero")?
+                .and_then(|vh| vh.get("wash"))
+                .and_then(|w| w.get("times"))
+                .and_then(JsonValue::as_u64)
+            {
                 wash_times = u32::try_from(t).unwrap_or(0);
             }
         }
@@ -319,26 +371,74 @@ impl PlayerProfile {
                 m.insert(c.vnsg2_key().into(), JsonValue::from(self.currency(c)));
             }
         }
-        let prestige = self.currency(CurrencyType::Prestige).max(self.currency(CurrencyType::ArenaCoin));
-        let jewel = self.currency(CurrencyType::JewelNum).max(self.currency(CurrencyType::AwakeArmCoin));
-        let clan = self.currency(CurrencyType::ClanContri).max(self.currency(CurrencyType::GuildPoint));
-        let world_coin = self.currency(CurrencyType::WorldCoin).max(self.currency(CurrencyType::WorldTeamCoin));
+        let prestige = self
+            .currency(CurrencyType::Prestige)
+            .max(self.currency(CurrencyType::ArenaCoin));
+        let jewel = self
+            .currency(CurrencyType::JewelNum)
+            .max(self.currency(CurrencyType::AwakeArmCoin));
+        let clan = self
+            .currency(CurrencyType::ClanContri)
+            .max(self.currency(CurrencyType::GuildPoint));
+        let world_coin = self
+            .currency(CurrencyType::WorldCoin)
+            .max(self.currency(CurrencyType::WorldTeamCoin));
         for (k, v) in [
-            ("prestige", prestige), ("prestige_num", prestige), ("arena_coin", prestige),
+            ("prestige", prestige),
+            ("prestige_num", prestige),
+            ("arena_coin", prestige),
             ("tower_num", self.currency(CurrencyType::TowerCoin)),
-            ("jewel_num", jewel), ("jewel", jewel), ("awakeArm_coin", jewel), ("awake_coin", jewel),
-            ("guild_point", clan), ("clan_contri", clan),
-            ("god_animal_coin", self.currency(CurrencyType::GodanimalCoin)),
-            ("world_team_coin", world_coin), ("world_coin", world_coin),
+            ("jewel_num", jewel),
+            ("jewel", jewel),
+            ("awakeArm_coin", jewel),
+            ("awake_coin", jewel),
+            ("guild_point", clan),
+            ("clan_contri", clan),
+            (
+                "god_animal_coin",
+                self.currency(CurrencyType::GodanimalCoin),
+            ),
+            ("world_team_coin", world_coin),
+            ("world_coin", world_coin),
             ("gold_num", self.currency(CurrencyType::Gold)),
             ("soul_num", self.currency(CurrencyType::HeroSoul)),
             ("stamina", self.currency(CurrencyType::Energy)),
             ("stamina_time", self.energy_time),
-            ("huntdeer_coin", self.va_config.get("_ext_huntdeer_coin").and_then(JsonValue::as_u64).unwrap_or(0)),
-            ("bingfu_coin", self.va_config.get("_ext_bingfu_coin").and_then(JsonValue::as_u64).unwrap_or(0)),
-            ("star_soul", self.va_config.get("_ext_star_soul").and_then(JsonValue::as_u64).unwrap_or(0)),
-            ("darkgold_coin", self.va_config.get("_ext_darkgold_coin").and_then(JsonValue::as_u64).unwrap_or(0)),
-            ("babel_tower_coin", self.va_config.get("_ext_babel_tower_coin").and_then(JsonValue::as_u64).unwrap_or(0)),
+            (
+                "huntdeer_coin",
+                self.va_config
+                    .get("_ext_huntdeer_coin")
+                    .and_then(JsonValue::as_u64)
+                    .unwrap_or(0),
+            ),
+            (
+                "bingfu_coin",
+                self.va_config
+                    .get("_ext_bingfu_coin")
+                    .and_then(JsonValue::as_u64)
+                    .unwrap_or(0),
+            ),
+            (
+                "star_soul",
+                self.va_config
+                    .get("_ext_star_soul")
+                    .and_then(JsonValue::as_u64)
+                    .unwrap_or(0),
+            ),
+            (
+                "darkgold_coin",
+                self.va_config
+                    .get("_ext_darkgold_coin")
+                    .and_then(JsonValue::as_u64)
+                    .unwrap_or(0),
+            ),
+            (
+                "babel_tower_coin",
+                self.va_config
+                    .get("_ext_babel_tower_coin")
+                    .and_then(JsonValue::as_u64)
+                    .unwrap_or(0),
+            ),
         ] {
             m.insert(k.into(), JsonValue::from(v));
         }
@@ -374,7 +474,11 @@ impl PlayerProfile {
     }
 
     pub fn to_vnsg2_user_update(&self) -> JsonValue {
-        let tm_coin = self.va_config.get("_ext_tm_treasure_shop_coin").and_then(JsonValue::as_u64).unwrap_or(0);
+        let tm_coin = self
+            .va_config
+            .get("_ext_tm_treasure_shop_coin")
+            .and_then(JsonValue::as_u64)
+            .unwrap_or(0);
         let mut val = jobj! {
             "uname" => self.uname.clone(),
             "utid" => self.utid,
@@ -401,15 +505,30 @@ impl PlayerProfile {
                 "va_avatar".into(),
                 JsonValue::Array(self.va_avatar.iter().map(|&x| JsonValue::from(x)).collect()),
             );
-            m.insert("open_carnival3_info".into(), self.resolve_open_carnival3_info());
+            m.insert(
+                "open_carnival3_info".into(),
+                self.resolve_open_carnival3_info(),
+            );
         }
         val
     }
 
     fn insert_common_profile_fields(&self, m: &mut BTreeMap<String, JsonValue>) {
-        let d_info: BTreeMap<String, JsonValue> = self.dress_info.iter().map(|(k, &v)| (k.to_string(), JsonValue::from(v))).collect();
-        let d_exp: BTreeMap<String, JsonValue> = self.dress_expire.iter().map(|(k, &v)| (k.to_string(), JsonValue::from(v))).collect();
-        let tm_coin = self.va_config.get("_ext_tm_treasure_shop_coin").and_then(JsonValue::as_u64).unwrap_or(0);
+        let d_info: BTreeMap<String, JsonValue> = self
+            .dress_info
+            .iter()
+            .map(|(k, &v)| (k.to_string(), JsonValue::from(v)))
+            .collect();
+        let d_exp: BTreeMap<String, JsonValue> = self
+            .dress_expire
+            .iter()
+            .map(|(k, &v)| (k.to_string(), JsonValue::from(v)))
+            .collect();
+        let tm_coin = self
+            .va_config
+            .get("_ext_tm_treasure_shop_coin")
+            .and_then(JsonValue::as_u64)
+            .unwrap_or(0);
         for (k, v) in [
             ("uid", JsonValue::from(self.uid)),
             ("pid", JsonValue::from(self.pid.clone())),
@@ -421,12 +540,24 @@ impl PlayerProfile {
             ("vip", JsonValue::from(self.vip)),
             ("vip_exp", JsonValue::from(self.vip_exp)),
             ("fc", JsonValue::from(self.fc)),
-            ("fight_force_max", JsonValue::from(self.fight_force_max.min(MAX_LUA_SAFE_INT))),
+            (
+                "fight_force_max",
+                JsonValue::from(self.fight_force_max.min(MAX_LUA_SAFE_INT)),
+            ),
             ("is_recharge", JsonValue::from(self.is_recharge)),
-            ("gold_recharge_accum_all", JsonValue::from(self.gold_recharge_accum_all)),
+            (
+                "gold_recharge_accum_all",
+                JsonValue::from(self.gold_recharge_accum_all),
+            ),
             ("execution_time", JsonValue::from(self.execution_time)),
-            ("buy_execution_accum", JsonValue::from(self.buy_execution_accum)),
-            ("buy_execution_time", JsonValue::from(self.buy_execution_time)),
+            (
+                "buy_execution_accum",
+                JsonValue::from(self.buy_execution_accum),
+            ),
+            (
+                "buy_execution_time",
+                JsonValue::from(self.buy_execution_time),
+            ),
             ("energy_time", JsonValue::from(self.energy_time)),
             ("buy_copper_accum", JsonValue::from(self.buy_copper_accum)),
             ("buy_copper_time", JsonValue::from(self.buy_copper_time)),
@@ -434,9 +565,20 @@ impl PlayerProfile {
             ("attr_dress_id", JsonValue::from(self.attr_dress_id)),
             ("dress_info", JsonValue::Object(d_info)),
             ("dress_expire", JsonValue::Object(d_exp)),
-            ("dress_hero_info", JsonValue::Array(self.dress_hero_info.iter().map(|&x| JsonValue::from(x)).collect())),
+            (
+                "dress_hero_info",
+                JsonValue::Array(
+                    self.dress_hero_info
+                        .iter()
+                        .map(|&x| JsonValue::from(x))
+                        .collect(),
+                ),
+            ),
             ("avatar_id", JsonValue::from(self.avatar_id)),
-            ("va_avatar", JsonValue::Array(self.va_avatar.iter().map(|&x| JsonValue::from(x)).collect())),
+            (
+                "va_avatar",
+                JsonValue::Array(self.va_avatar.iter().map(|&x| JsonValue::from(x)).collect()),
+            ),
             ("destiny", JsonValue::from(self.destiny)),
             ("destiny_star", JsonValue::from(self.destiny_star)),
             ("camp", JsonValue::from(self.camp)),
@@ -447,7 +589,10 @@ impl PlayerProfile {
             ("tm_cross_guild_id", JsonValue::from(self.cross_guild_id)),
             ("tm_treasure_shop_coin", JsonValue::from(tm_coin)),
             ("town_id", JsonValue::from(self.town_id)),
-            ("hero_bag_buy_times", JsonValue::from(self.hero_bag_buy_times)),
+            (
+                "hero_bag_buy_times",
+                JsonValue::from(self.hero_bag_buy_times),
+            ),
             ("uname_change_num", JsonValue::from(self.uname_change_num)),
             ("create_time", JsonValue::from(self.create_time)),
             ("login_time", JsonValue::from(self.login_time)),
@@ -455,7 +600,10 @@ impl PlayerProfile {
             ("online_accum_time", JsonValue::from(self.online_accum_time)),
             ("ban_chat_time", JsonValue::from(self.ban_chat_time)),
             ("activity_login_give_gold_open_time", JsonValue::from(0u64)),
-            ("server_open_time", JsonValue::from(self.server_open_time.clone())),
+            (
+                "server_open_time",
+                JsonValue::from(self.server_open_time.clone()),
+            ),
         ] {
             m.insert(k.into(), v);
         }
@@ -465,7 +613,8 @@ impl PlayerProfile {
         let mut m = BTreeMap::new();
         self.insert_common_profile_fields(&mut m);
         self.insert_currency_wire_fields(&mut m);
-        let min_exp = gserver_data::exp_curve_by_id(1).map_or(0, |c| c.total_exp_for_level(self.level.max(1)));
+        let min_exp = gserver_data::exp_curve_by_id(1)
+            .map_or(0, |c| c.total_exp_for_level(self.level.max(1)));
         let exp = self.exp.max(min_exp);
         m.insert("htid".into(), JsonValue::from(self.utid));
         m.insert("exp".into(), JsonValue::from(exp));
@@ -476,8 +625,14 @@ impl PlayerProfile {
         }
         m.insert("va_recharge".into(), self.build_va_recharge_json());
         m.insert("va_user".into(), jobj! { "dress" => self.dress_id, "va_config" => JsonValue::Object(self.va_config.clone()) });
-        m.insert("hero_bag_used".into(), JsonValue::from(self.heroes.len() as u32));
-        m.insert("open_carnival3_info".into(), self.resolve_open_carnival3_info());
+        m.insert(
+            "hero_bag_used".into(),
+            JsonValue::from(self.heroes.len() as u32),
+        );
+        m.insert(
+            "open_carnival3_info".into(),
+            self.resolve_open_carnival3_info(),
+        );
         for flag in CLOSE_SWITCHES {
             m.insert(flag.into(), JsonValue::from(false));
         }
@@ -497,41 +652,97 @@ impl PlayerProfile {
         m.insert("schema_version".into(), JsonValue::from(1u32));
         m.insert("revision".into(), JsonValue::from(self.revision));
         self.insert_common_profile_fields(&mut m);
-        m.insert("protagonist_hid".into(), JsonValue::from(self.protagonist_hid));
+        m.insert(
+            "protagonist_hid".into(),
+            JsonValue::from(self.protagonist_hid),
+        );
         m.insert("exp".into(), JsonValue::from(self.exp));
-        m.insert("transfer_sex_count".into(), JsonValue::from(self.transfer_sex_count));
-        m.insert("transfer_sex_buy_time".into(), JsonValue::from(self.transfer_sex_buy_time));
+        m.insert(
+            "transfer_sex_count".into(),
+            JsonValue::from(self.transfer_sex_count),
+        );
+        m.insert(
+            "transfer_sex_buy_time".into(),
+            JsonValue::from(self.transfer_sex_buy_time),
+        );
 
         let mut curr_obj = BTreeMap::new();
         for c in CurrencyType::ALL {
             let v = self.currency(c);
-            if v > 0 || matches!(c,
-                CurrencyType::Gold | CurrencyType::GoldBind | CurrencyType::Copper | CurrencyType::HeroSoul
-                | CurrencyType::Prestige | CurrencyType::ArenaCoin | CurrencyType::TowerCoin | CurrencyType::JewelNum
-                | CurrencyType::AwakeArmCoin | CurrencyType::GuildPoint | CurrencyType::ClanContri
-                | CurrencyType::GodarmCoin | CurrencyType::PetCoin | CurrencyType::GodanimalCoin
-                | CurrencyType::WorldTeamCoin | CurrencyType::WorldCoin | CurrencyType::Execution | CurrencyType::Energy
-            ) {
+            if v > 0
+                || matches!(
+                    c,
+                    CurrencyType::Gold
+                        | CurrencyType::GoldBind
+                        | CurrencyType::Copper
+                        | CurrencyType::HeroSoul
+                        | CurrencyType::Prestige
+                        | CurrencyType::ArenaCoin
+                        | CurrencyType::TowerCoin
+                        | CurrencyType::JewelNum
+                        | CurrencyType::AwakeArmCoin
+                        | CurrencyType::GuildPoint
+                        | CurrencyType::ClanContri
+                        | CurrencyType::GodarmCoin
+                        | CurrencyType::PetCoin
+                        | CurrencyType::GodanimalCoin
+                        | CurrencyType::WorldTeamCoin
+                        | CurrencyType::WorldCoin
+                        | CurrencyType::Execution
+                        | CurrencyType::Energy
+                )
+            {
                 curr_obj.insert(c.vnsg2_key().into(), JsonValue::from(v));
             }
         }
         for (alias, ct) in [
-            ("soul_num", CurrencyType::HeroSoul), ("tower_num", CurrencyType::TowerCoin),
-            ("jewel", CurrencyType::JewelNum), ("awake_coin", CurrencyType::AwakeArmCoin),
-            ("god_animal_coin", CurrencyType::GodanimalCoin), ("stamina", CurrencyType::Energy),
+            ("soul_num", CurrencyType::HeroSoul),
+            ("tower_num", CurrencyType::TowerCoin),
+            ("jewel", CurrencyType::JewelNum),
+            ("awake_coin", CurrencyType::AwakeArmCoin),
+            ("god_animal_coin", CurrencyType::GodanimalCoin),
+            ("stamina", CurrencyType::Energy),
         ] {
             curr_obj.insert(alias.into(), JsonValue::from(self.currency(ct)));
         }
         m.insert("currencies".into(), JsonValue::Object(curr_obj));
-        m.insert("va_config".into(), JsonValue::Object(self.va_config.clone()));
-        m.insert("raffle_state".into(), JsonValue::Object(self.raffle_state.clone()));
-        for (k, map) in [("copy_progress", &self.copy_progress), ("va_recharge", &self.va_recharge), ("event_state", &self.event_state)] {
-            if !map.is_empty() { m.insert(k.into(), JsonValue::Object(map.clone())); }
+        m.insert(
+            "va_config".into(),
+            JsonValue::Object(self.va_config.clone()),
+        );
+        m.insert(
+            "raffle_state".into(),
+            JsonValue::Object(self.raffle_state.clone()),
+        );
+        for (k, map) in [
+            ("copy_progress", &self.copy_progress),
+            ("va_recharge", &self.va_recharge),
+            ("event_state", &self.event_state),
+        ] {
+            if !map.is_empty() {
+                m.insert(k.into(), JsonValue::Object(map.clone()));
+            }
         }
-        for (k, vec) in [("act_star_claimed", &self.act_star_claimed), ("act_star_sign_claimed", &self.act_star_sign_claimed)] {
-            if !vec.is_empty() { m.insert(k.into(), JsonValue::Array(vec.iter().map(|&x| JsonValue::from(x)).collect())); }
+        for (k, vec) in [
+            ("act_star_claimed", &self.act_star_claimed),
+            ("act_star_sign_claimed", &self.act_star_sign_claimed),
+        ] {
+            if !vec.is_empty() {
+                m.insert(
+                    k.into(),
+                    JsonValue::Array(vec.iter().map(|&x| JsonValue::from(x)).collect()),
+                );
+            }
         }
-        m.insert("heroes".into(), JsonValue::Object(self.heroes.iter().map(|(hid, h)| (hid.to_string(), h.to_vnsg2_hero_info())).collect()));
+        m.insert(
+            "heroes".into(),
+            JsonValue::Object(
+                self.heroes
+                    .iter()
+                    .map(|(hid, h)| (hid.to_string(), h.to_vnsg2_hero_info()))
+                    .collect(),
+            ),
+        );
         m.insert("formation".into(), self.formation.to_storage_json());
         m.insert("inventory".into(), self.inventory.to_storage_json());
         m.insert("next_hid".into(), JsonValue::from(self.next_hid));
@@ -546,11 +757,19 @@ impl PlayerProfile {
         let r = JsonObjReader::new(val, "PlayerProfile")?;
         let mut currencies = CurrencyWallet::new();
         let canonical = |k: &str| CurrencyType::ALL.into_iter().find(|c| c.vnsg2_key() == k);
-        let cap_amt = |ct: CurrencyType, amt: u64| if ct == CurrencyType::Copper { amt.min(MAX_LUA_SAFE_INT) } else { amt };
+        let cap_amt = |ct: CurrencyType, amt: u64| {
+            if ct == CurrencyType::Copper {
+                amt.min(MAX_LUA_SAFE_INT)
+            } else {
+                amt
+            }
+        };
 
         if let Some(curr_obj) = r.opt_obj("currencies")? {
             for (k, v) in curr_obj {
-                let amount = v.as_u64().or_else(|| v.as_str().and_then(|s| s.parse::<u64>().ok()))
+                let amount = v
+                    .as_u64()
+                    .or_else(|| v.as_str().and_then(|s| s.parse::<u64>().ok()))
                     .ok_or_else(|| PlayerError::Json(format!("invalid currency '{k}'")))?;
                 if let Some(ct) = canonical(k) {
                     currencies.insert(ct, cap_amt(ct, amount));
@@ -559,9 +778,14 @@ impl PlayerProfile {
             for (k, v) in curr_obj {
                 if canonical(k).is_none() {
                     if let Some(ct) = CurrencyType::from_key(k) {
-                        let amount = v.as_u64().or_else(|| v.as_str().and_then(|s| s.parse::<u64>().ok())).unwrap_or(0);
+                        let amount = v
+                            .as_u64()
+                            .or_else(|| v.as_str().and_then(|s| s.parse::<u64>().ok()))
+                            .unwrap_or(0);
                         let entry = currencies.entry(ct);
-                        if *entry == 0 && amount > 0 { *entry = cap_amt(ct, amount); }
+                        if *entry == 0 && amount > 0 {
+                            *entry = cap_amt(ct, amount);
+                        }
                     }
                 }
             }
@@ -569,15 +793,22 @@ impl PlayerProfile {
 
         let mut dress_info = BTreeMap::new();
         for (k, v) in r.opt_obj("dress_info")?.into_iter().flatten() {
-            let fid: u32 = k.parse().map_err(|_| PlayerError::Json("invalid dress_info key".into()))?;
-            dress_info.insert(fid, v.as_u64().and_then(|n| u32::try_from(n).ok()).unwrap_or(1));
+            let fid: u32 = k
+                .parse()
+                .map_err(|_| PlayerError::Json("invalid dress_info key".into()))?;
+            dress_info.insert(
+                fid,
+                v.as_u64().and_then(|n| u32::try_from(n).ok()).unwrap_or(1),
+            );
         }
         let attr_dress_id = r.opt_u32("attr_dress_id", 1)?;
         dress_info.entry(attr_dress_id).or_insert(1);
 
         let mut dress_expire = BTreeMap::new();
         for (k, v) in r.opt_obj("dress_expire")?.into_iter().flatten() {
-            let fid: u32 = k.parse().map_err(|_| PlayerError::Json("invalid dress_expire key".into()))?;
+            let fid: u32 = k
+                .parse()
+                .map_err(|_| PlayerError::Json("invalid dress_expire key".into()))?;
             dress_expire.insert(fid, v.as_u64().unwrap_or(0));
         }
 
@@ -585,16 +816,25 @@ impl PlayerProfile {
             let mut out = Vec::new();
             for v in r.opt_arr(key)?.into_iter().flatten() {
                 if let Some(id) = v.as_u64().and_then(|n| u32::try_from(n).ok()) {
-                    if !dedup_sort || !out.contains(&id) { out.push(id); }
+                    if !dedup_sort || !out.contains(&id) {
+                        out.push(id);
+                    }
                 }
             }
-            if dedup_sort { out.sort_unstable(); }
+            if dedup_sort {
+                out.sort_unstable();
+            }
             Ok(out)
         };
 
         let mut heroes = BTreeMap::new();
-        for (k, h_val) in r.opt_obj("heroes")?.ok_or_else(|| PlayerError::Json("missing heroes object".into()))? {
-            let hid: u64 = k.parse().map_err(|_| PlayerError::Json("invalid hero key".into()))?;
+        for (k, h_val) in r
+            .opt_obj("heroes")?
+            .ok_or_else(|| PlayerError::Json("missing heroes object".into()))?
+        {
+            let hid: u64 = k
+                .parse()
+                .map_err(|_| PlayerError::Json("invalid hero key".into()))?;
             let mut h = HeroInstance::from_json(h_val)?;
             h.hid = hid;
             heroes.insert(hid, h);
@@ -650,7 +890,9 @@ impl PlayerProfile {
             last_login_time: r.opt_u64("last_login_time", 0)?,
             online_accum_time: r.opt_u64("online_accum_time", 0)?,
             ban_chat_time: r.opt_u64("ban_chat_time", 0)?,
-            server_open_time: r.opt_str("server_open_time")?.unwrap_or_else(|| "20261124090000".into()),
+            server_open_time: r
+                .opt_str("server_open_time")?
+                .unwrap_or_else(|| "20261124090000".into()),
             va_config: r.opt_obj("va_config")?.cloned().unwrap_or_default(),
             copy_progress: r.opt_obj("copy_progress")?.cloned().unwrap_or_default(),
             raffle_state: r.opt_obj("raffle_state")?.cloned().unwrap_or_default(),
@@ -667,9 +909,11 @@ impl PlayerProfile {
             tm_profile: match val.get("tm_profile") {
                 Some(tm_val) if tm_val.as_object().is_some() => {
                     let mut tm = Self::from_storage_json(tm_val)?;
-                    tm.va_config.insert("_is_tm_profile".into(), JsonValue::Bool(true));
+                    tm.va_config
+                        .insert("_is_tm_profile".into(), JsonValue::Bool(true));
                     let tm_in = tm.build_squad_calc_input();
-                    gserver_data::AuthenticGameDb::global().cache_player_squad_input(tm.uid, true, tm_in);
+                    gserver_data::AuthenticGameDb::global()
+                        .cache_player_squad_input(tm.uid, true, tm_in);
                     Some(Box::new(tm))
                 }
                 _ => None,
@@ -677,7 +921,11 @@ impl PlayerProfile {
         });
         let loaded = loaded?;
         let sq_in = loaded.build_squad_calc_input();
-        gserver_data::AuthenticGameDb::global().cache_player_squad_input(loaded.uid, sq_in.is_tm, sq_in);
+        gserver_data::AuthenticGameDb::global().cache_player_squad_input(
+            loaded.uid,
+            sq_in.is_tm,
+            sq_in,
+        );
         Ok(loaded)
     }
 }

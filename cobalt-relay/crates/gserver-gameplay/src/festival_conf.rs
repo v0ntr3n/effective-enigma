@@ -110,7 +110,9 @@ static DISCOUNT_OFFERS_MAP: LazyLock<HashMap<u32, DiscountOffer>> = LazyLock::ne
         if trimmed.is_empty() {
             continue;
         }
-        let Ok(cells) = split_csv_line(trimmed) else { continue };
+        let Ok(cells) = split_csv_line(trimmed) else {
+            continue;
+        };
         if let Some(offer) = parse_discount_offer_row(&cells) {
             map.entry(offer.id).or_insert(offer);
         }
@@ -129,9 +131,17 @@ pub fn build_activity_conf_dto(now_ts: u64) -> DtoValue {
     );
     let arr_data: BTreeMap<String, DtoValue> = core_festival_specs()
         .into_iter()
-        .map(|(fid, csv)| (fid.to_owned(), build_festival_entry(csv, start_time, end_time)))
+        .map(|(fid, csv)| {
+            (
+                fid.to_owned(),
+                build_festival_entry(csv, start_time, end_time),
+            )
+        })
         .collect();
-    DtoValue::map([("version", DtoValue::from(1u32)), ("arrData", DtoValue::Map(arr_data))])
+    DtoValue::map([
+        ("version", DtoValue::from(1u32)),
+        ("arrData", DtoValue::Map(arr_data)),
+    ])
 }
 
 pub fn validate_base_csv_reader(csv: &str) -> Result<usize, String> {
@@ -140,22 +150,37 @@ pub fn validate_base_csv_reader(csv: &str) -> Result<usize, String> {
     }
     let lines: Vec<&str> = csv.split(['\n', '\r']).filter(|l| !l.is_empty()).collect();
     if lines.len() < 4 {
-        return Err(format!("BaseCsvReader requires >= 4 non-empty lines, got {}", lines.len()));
+        return Err(format!(
+            "BaseCsvReader requires >= 4 non-empty lines, got {}",
+            lines.len()
+        ));
     }
     let (col_names, deal_funcs) = (split_csv_line(lines[1])?, split_csv_line(lines[2])?);
     if col_names.is_empty() || col_names.len() != deal_funcs.len() {
-        return Err(format!("column/dealFunc length mismatch: {} vs {}", col_names.len(), deal_funcs.len()));
+        return Err(format!(
+            "column/dealFunc length mismatch: {} vs {}",
+            col_names.len(),
+            deal_funcs.len()
+        ));
     }
     if col_names[0] != "id" {
         return Err(format!("first column must be 'id', got '{}'", col_names[0]));
     }
-    if let Some(f) = deal_funcs.iter().find(|f| !matches!(f.as_str(), "" | "0" | "array" | "array3")) {
+    if let Some(f) = deal_funcs
+        .iter()
+        .find(|f| !matches!(f.as_str(), "" | "0" | "array" | "array3"))
+    {
         return Err(format!("unsupported BaseCsvReader dealFunc '{f}'"));
     }
     for (idx, &row_line) in lines.iter().enumerate().skip(3) {
         let cells = split_csv_line(row_line)?;
         if cells.len() != col_names.len() {
-            return Err(format!("line {} has {} cells, expected {}", idx + 1, cells.len(), col_names.len()));
+            return Err(format!(
+                "line {} has {} cells, expected {}",
+                idx + 1,
+                cells.len(),
+                col_names.len()
+            ));
         }
         let row_id: i64 = cells[0]
             .parse()
@@ -390,7 +415,9 @@ impl EventScheduleDb {
     }
 
     pub fn apply_persisted_json(&mut self, txt: &str) {
-        let Ok(v) = serde_json::from_str::<Json>(txt) else { return };
+        let Ok(v) = serde_json::from_str::<Json>(txt) else {
+            return;
+        };
         if let Some(seed) = v.get("rotation_seed").and_then(Json::as_u64) {
             self.rotation_seed = seed;
         }
@@ -425,18 +452,22 @@ impl EventScheduleDb {
         let active: Vec<Json> = self
             .resolve_active_rotating(now_ts)
             .into_iter()
-            .map(|s| json!({
-                "key": s.key, "bucket": s.bucket, "duration_days": s.duration_days,
-                "start_time": s.start_time, "end_time": s.end_time
-            }))
+            .map(|s| {
+                json!({
+                    "key": s.key, "bucket": s.bucket, "duration_days": s.duration_days,
+                    "start_time": s.start_time, "end_time": s.end_time
+                })
+            })
             .collect();
         let cat: Vec<Json> = self
             .catalog
             .values()
-            .map(|r| json!({
-                "key": r.key, "bucket": r.bucket, "duration_days": r.duration_days,
-                "version": r.version, "rows": r.csv_data.lines().count().saturating_sub(3)
-            }))
+            .map(|r| {
+                json!({
+                    "key": r.key, "bucket": r.bucket, "duration_days": r.duration_days,
+                    "version": r.version, "rows": r.csv_data.lines().count().saturating_sub(3)
+                })
+            })
             .collect();
         serde_json::to_string_pretty(&json!({
             "source": "vng_official_vnsg2",
@@ -455,7 +486,9 @@ impl EventScheduleDb {
     }
 
     pub fn save(&self, now_ts: u64) -> std::io::Result<()> {
-        let Some(ref path) = self.db_path else { return Ok(()) };
+        let Some(ref path) = self.db_path else {
+            return Ok(());
+        };
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent)?;
         }
@@ -469,7 +502,13 @@ impl EventScheduleDb {
         Ok(())
     }
 
-    fn pick_index_no_repeat(seed: u64, salt: u64, cycle: i64, len: usize, avoid: Option<usize>) -> usize {
+    fn pick_index_no_repeat(
+        seed: u64,
+        salt: u64,
+        cycle: i64,
+        len: usize,
+        avoid: Option<usize>,
+    ) -> usize {
         if len <= 1 {
             return 0;
         }
@@ -565,20 +604,32 @@ impl EventScheduleDb {
             let csv = if fid == "activity_time_machine" {
                 CSV_ACTIVITY_TIME_MACHINE
             } else {
-                self.catalog.get(fid).map(|r| r.csv_data.as_str()).unwrap_or(fallback_csv)
+                self.catalog
+                    .get(fid)
+                    .map(|r| r.csv_data.as_str())
+                    .unwrap_or(fallback_csv)
             };
-            arr_data.insert(fid.to_owned(), build_festival_entry(csv, core_start, core_end));
+            arr_data.insert(
+                fid.to_owned(),
+                build_festival_entry(csv, core_start, core_end),
+            );
         }
         for slot in self.resolve_active_rotating(now_ts) {
             if let Some(rec) = self.catalog.get(&slot.key) {
-                arr_data.insert(slot.key, build_festival_entry(&rec.csv_data, slot.start_time, slot.end_time));
+                arr_data.insert(
+                    slot.key,
+                    build_festival_entry(&rec.csv_data, slot.start_time, slot.end_time),
+                );
             }
         }
         for key in &self.pinned_open {
             if key != "activity_recharge_double" && !self.pinned_closed.contains(key) {
                 if let Some(rec) = self.catalog.get(key) {
                     let end = now_ts.saturating_add(u64::from(rec.duration_days.max(1)) * 86_400);
-                    arr_data.insert(key.clone(), build_festival_entry(&rec.csv_data, core_start, end));
+                    arr_data.insert(
+                        key.clone(),
+                        build_festival_entry(&rec.csv_data, core_start, end),
+                    );
                 }
             }
         }
@@ -704,10 +755,21 @@ mod tests {
         assert_eq!(arr.len(), ACTIVE_FESTIVAL_KEYS.len());
         for &fid in ACTIVE_FESTIVAL_KEYS {
             let entry = &arr[fid];
-            assert_eq!(entry.get("start_time").and_then(DtoValue::as_u64), Some(now - 2 * 86_400));
-            assert_eq!(entry.get("end_time").and_then(DtoValue::as_u64), Some(now + 90 * 86_400));
-            assert_eq!(entry.get("need_open_time").and_then(DtoValue::as_u64), Some(2_147_483_647));
-            let rows = validate_base_csv_reader(entry.get("data").and_then(DtoValue::as_str).unwrap()).unwrap();
+            assert_eq!(
+                entry.get("start_time").and_then(DtoValue::as_u64),
+                Some(now - 2 * 86_400)
+            );
+            assert_eq!(
+                entry.get("end_time").and_then(DtoValue::as_u64),
+                Some(now + 90 * 86_400)
+            );
+            assert_eq!(
+                entry.get("need_open_time").and_then(DtoValue::as_u64),
+                Some(2_147_483_647)
+            );
+            let rows =
+                validate_base_csv_reader(entry.get("data").and_then(DtoValue::as_str).unwrap())
+                    .unwrap();
             assert!(rows >= 1, "{fid} must contain at least 1 data row");
         }
     }
@@ -737,15 +799,19 @@ mod tests {
             let st = entry.get("start_time").and_then(DtoValue::as_u64).unwrap();
             let et = entry.get("end_time").and_then(DtoValue::as_u64).unwrap();
             assert!(st <= day0_ts && day0_ts < et, "{fid}");
-            validate_base_csv_reader(entry.get("data").and_then(DtoValue::as_str).unwrap()).unwrap();
+            validate_base_csv_reader(entry.get("data").and_then(DtoValue::as_str).unwrap())
+                .unwrap();
         }
 
-        let tmp_dir = std::env::temp_dir().join(format!("gserver_events_db_test_{}", std::process::id()));
+        let tmp_dir =
+            std::env::temp_dir().join(format!("gserver_events_db_test_{}", std::process::id()));
         let db_file = tmp_dir.join("events_db.json");
         db.load_or_init(&db_file, day0_ts);
         assert!(db_file.exists());
         let seed_before = db.rotation_seed;
-        assert!(db.handle_gm_command("reroll", day0_ts).contains("77 SK official"));
+        assert!(db
+            .handle_gm_command("reroll", day0_ts)
+            .contains("77 SK official"));
         assert_ne!(db.rotation_seed, seed_before);
         let _ = db.handle_gm_command("open activity_bingo", day0_ts);
         assert!(db.pinned_open.contains("activity_bingo"));

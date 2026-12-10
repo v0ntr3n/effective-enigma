@@ -31,7 +31,9 @@ pub(super) fn fulfill_act_daily_purchase(
     now_ts: u64,
 ) -> Result<(BagDelta, Vec<u64>, S2cEnvelope, Vec<Triplet>), PlayerError> {
     let Some(row) = lookup_act_daily_row(id) else {
-        return Err(PlayerError::InvalidParameter("invalid_daily_discount_id".into()));
+        return Err(PlayerError::InvalidParameter(
+            "invalid_daily_discount_id".into(),
+        ));
     };
     let mut st = NormalizedDailyState::load(profile, now_ts);
     let currency_num = row.goldprice.max(vip_exp);
@@ -41,8 +43,16 @@ pub(super) fn fulfill_act_daily_purchase(
         st.mark_bought(5);
         let can_rec = st.can_rec_map();
         st.save(profile);
-        let cb = if is_tm { "tmDailyDiscount.preBuyUpdate" } else { "dailyDiscount.preBuyUpdate" };
-        let can_rec_val = if can_rec.is_empty() { Value::empty_array() } else { Value::map(can_rec) };
+        let cb = if is_tm {
+            "tmDailyDiscount.preBuyUpdate"
+        } else {
+            "dailyDiscount.preBuyUpdate"
+        };
+        let can_rec_val = if can_rec.is_empty() {
+            Value::empty_array()
+        } else {
+            Value::map(can_rec)
+        };
         let push = S2cEnvelope::push(
             cb,
             vmap!("vipExp" => vip_exp, "currencyNum" => currency_num, "canRec" => can_rec_val, "dayPreBuyTomorrow" => false, "voucher" => false),
@@ -55,7 +65,11 @@ pub(super) fn fulfill_act_daily_purchase(
         st.mark_bought(id);
         st.maybe_bump_day_rec_num(false);
         st.save(profile);
-        let cb = if is_tm { "tmDailyDiscount.normalUpdate" } else { "dailyDiscount.normalUpdate" };
+        let cb = if is_tm {
+            "tmDailyDiscount.normalUpdate"
+        } else {
+            "dailyDiscount.normalUpdate"
+        };
         let push = S2cEnvelope::push(
             cb,
             vmap!("id" => id as i32, "vipExp" => vip_exp, "currencyNum" => currency_num, "reward" => triplets_to_amf3(&combined), "voucher" => false),
@@ -65,7 +79,6 @@ pub(super) fn fulfill_act_daily_purchase(
     }
 }
 
-
 pub(super) fn activate_quarter_pass(profile: &mut PlayerProfile, now_ts: u64) {
     with_sub_obj_mut(profile, "act_quarter", |q| {
         let base = obj_u64(q, "end_time", 0).max(now_ts);
@@ -73,7 +86,6 @@ pub(super) fn activate_quarter_pass(profile: &mut PlayerProfile, now_ts: u64) {
         q.insert("end_time".into(), PlayerJson::from(base + 30 * 86_400));
     });
 }
-
 
 fn activate_month_card(
     profile: &mut PlayerProfile,
@@ -88,7 +100,9 @@ fn activate_month_card(
     let slot_k = slot.to_string();
     let prev = obj_nested(&mc, &slot_k);
     let receive_time = obj_u64(&prev, "receive_time", 0);
-    let end_time = obj_u64(&prev, "end_time", 0).max(now_ts).saturating_add(days.max(1).saturating_mul(86_400));
+    let end_time = obj_u64(&prev, "end_time", 0)
+        .max(now_ts)
+        .saturating_add(days.max(1).saturating_mul(86_400));
     mc.insert(
         slot_k,
         PlayerJson::Object(BTreeMap::from([
@@ -101,7 +115,11 @@ fn activate_month_card(
     );
     set_sub_obj(profile, "month_cards", mc);
     refresh_month_fund_recharge_state(profile, 0, now_ts);
-    let cb = if is_tm { "tmRe.monthCard.updateCardInfo" } else { "re.monthCard.updateCardInfo" };
+    let cb = if is_tm {
+        "tmRe.monthCard.updateCardInfo"
+    } else {
+        "re.monthCard.updateCardInfo"
+    };
     S2cEnvelope::push(cb, vmap!("card_id" => actual_card_id as i32, "end_time" => end_time, "receive_time" => receive_time))
         .with_time(now_ts as i64)
 }
@@ -127,7 +145,6 @@ fn activate_card_pass(
     Ok((delta, hids, push))
 }
 
-
 // ============================================================================
 // Universal 1-Click `pay.instantBuy` (`tmPay.instantBuy`) Parser & Executor
 // ============================================================================
@@ -148,19 +165,26 @@ struct InstantBuyParams {
 }
 
 fn parse_u64_field(v: Option<&Value>) -> Option<u64> {
-    v.and_then(val_as_i64_loose).filter(|&n| n >= 0).map(|n| n as u64)
+    v.and_then(val_as_i64_loose)
+        .filter(|&n| n >= 0)
+        .map(|n| n as u64)
 }
 
 fn parse_u32_field(v: Option<&Value>) -> Option<u32> {
-    v.and_then(val_as_i64_loose).and_then(|n| u32::try_from(n).ok())
+    v.and_then(val_as_i64_loose)
+        .and_then(|n| u32::try_from(n).ok())
 }
 
 fn parse_triplets_from_value(v: Option<&Value>) -> Vec<Triplet> {
-    let Some(Value::Array { dense, .. }) = v else { return Vec::new() };
+    let Some(Value::Array { dense, .. }) = v else {
+        return Vec::new();
+    };
     dense
         .iter()
         .filter_map(|entry| {
-            let Value::Array { dense: tr, .. } = entry else { return None };
+            let Value::Array { dense: tr, .. } = entry else {
+                return None;
+            };
             if tr.len() < 3 {
                 return None;
             }
@@ -170,21 +194,37 @@ fn parse_triplets_from_value(v: Option<&Value>) -> Vec<Triplet> {
                 val_as_i64_loose(&tr[2]).unwrap_or(0),
             );
             (pt > 0 && qty > 0 && tid >= 0)
-                .then(|| Some((u32::try_from(pt).ok()?, u32::try_from(tid).ok()?, qty as u64)))
+                .then(|| {
+                    Some((
+                        u32::try_from(pt).ok()?,
+                        u32::try_from(tid).ok()?,
+                        qty as u64,
+                    ))
+                })
                 .flatten()
         })
         .collect()
 }
 
 fn parse_instant_buy_params(req: &RpcRequest) -> InstantBuyParams {
-    let map_opt = req.args.first().or_else(|| req.arg_zero()).or(req.raw_args.as_ref());
+    let map_opt = req
+        .args
+        .first()
+        .or_else(|| req.arg_zero())
+        .or(req.raw_args.as_ref());
     let get_f = |k: &str| map_opt.and_then(|m| m.get_field(k));
 
     let mut pay_id = parse_u32_field(get_f("pay_id")).unwrap_or(0);
-    let pay_price = parse_u64_field(get_f("pay_price")).or_else(|| parse_u64_field(get_f("consume_money"))).unwrap_or(0);
+    let pay_price = parse_u64_field(get_f("pay_price"))
+        .or_else(|| parse_u64_field(get_f("consume_money")))
+        .unwrap_or(0);
     let pay_type = get_f("pay_type")
         .or_else(|| get_f("price_type"))
-        .and_then(|v| v.as_str().map(ToOwned::to_owned).or_else(|| v.as_i64().map(|n| format!("{n:02}"))))
+        .and_then(|v| {
+            v.as_str()
+                .map(ToOwned::to_owned)
+                .or_else(|| v.as_i64().map(|n| format!("{n:02}")))
+        })
         .unwrap_or_else(|| "00".to_string());
     let mut buy_type = parse_u32_field(get_f("buy_type")).unwrap_or(0);
     let mut item_id = parse_u32_field(get_f("item_id")).unwrap_or(0);
@@ -192,16 +232,28 @@ fn parse_instant_buy_params(req: &RpcRequest) -> InstantBuyParams {
     if let Some(extra) = get_f("extra_data") {
         match extra {
             Value::Array { dense, .. } if pay_type == "05" => {
-                if item_id == 0 { item_id = parse_u32_field(dense.first()).unwrap_or(0); }
-                if pay_id == 0 { pay_id = parse_u32_field(dense.get(1)).unwrap_or(0); }
+                if item_id == 0 {
+                    item_id = parse_u32_field(dense.first()).unwrap_or(0);
+                }
+                if pay_id == 0 {
+                    pay_id = parse_u32_field(dense.get(1)).unwrap_or(0);
+                }
             }
             Value::Array { dense, .. } => {
-                if buy_type == 0 { buy_type = parse_u32_field(dense.first()).unwrap_or(0); }
-                if item_id == 0 { item_id = parse_u32_field(dense.get(1)).unwrap_or(0); }
-                if pay_id == 0 { pay_id = parse_u32_field(dense.get(2)).unwrap_or(0); }
+                if buy_type == 0 {
+                    buy_type = parse_u32_field(dense.first()).unwrap_or(0);
+                }
+                if item_id == 0 {
+                    item_id = parse_u32_field(dense.get(1)).unwrap_or(0);
+                }
+                if pay_id == 0 {
+                    pay_id = parse_u32_field(dense.get(2)).unwrap_or(0);
+                }
             }
             _ => {
-                if item_id == 0 { item_id = parse_u32_field(Some(extra)).unwrap_or(0); }
+                if item_id == 0 {
+                    item_id = parse_u32_field(Some(extra)).unwrap_or(0);
+                }
             }
         }
     }
@@ -214,12 +266,19 @@ fn parse_instant_buy_params(req: &RpcRequest) -> InstantBuyParams {
     let row_vip_exp = parse_u64_field(row_f("vip_exp"))
         .or_else(|| parse_u64_field(row_f("goldprice")))
         .or_else(|| parse_u64_field(row_f("charge_num")));
-    let row_base_reward = parse_u64_field(row_f("base_reward")).or_else(|| parse_u64_field(row_f("gold")));
-    let row_triplets = ["reward", "rewards", "buy_reward", "charge_reward_content", "item_id_num"]
-        .into_iter()
-        .map(|k| parse_triplets_from_value(row_f(k).or_else(|| get_f(k))))
-        .find(|v| !v.is_empty())
-        .unwrap_or_default();
+    let row_base_reward =
+        parse_u64_field(row_f("base_reward")).or_else(|| parse_u64_field(row_f("gold")));
+    let row_triplets = [
+        "reward",
+        "rewards",
+        "buy_reward",
+        "charge_reward_content",
+        "item_id_num",
+    ]
+    .into_iter()
+    .map(|k| parse_triplets_from_value(row_f(k).or_else(|| get_f(k))))
+    .find(|v| !v.is_empty())
+    .unwrap_or_default();
 
     InstantBuyParams {
         pay_id,
@@ -268,7 +327,10 @@ fn resolve_instant_buy_nb(params: &InstantBuyParams, is_tm: bool) -> u64 {
     if params.pay_type == "04" {
         match params.buy_type {
             4 => {
-                if let Some(gp) = lookup_act_daily_row(params.item_id).map(|r| r.goldprice).filter(|&g| g > 0) {
+                if let Some(gp) = lookup_act_daily_row(params.item_id)
+                    .map(|r| r.goldprice)
+                    .filter(|&g| g > 0)
+                {
                     return gp;
                 }
             }
@@ -289,12 +351,16 @@ fn resolve_instant_buy_nb(params: &InstantBuyParams, is_tm: bool) -> u64 {
                 }
             }
             14 => {
-                if let Some(&(_, _, nb, _, _)) = lookup_active_task_shop_gift(params.item_id).filter(|&&(_, _, nb, _, _)| nb > 0) {
+                if let Some(&(_, _, nb, _, _)) =
+                    lookup_active_task_shop_gift(params.item_id).filter(|&&(_, _, nb, _, _)| nb > 0)
+                {
                     return nb;
                 }
             }
             21 => {
-                if let Some(&(_, nb, _)) = lookup_eight_years_charge(params.item_id).filter(|&&(_, nb, _)| nb > 0) {
+                if let Some(&(_, nb, _)) =
+                    lookup_eight_years_charge(params.item_id).filter(|&&(_, nb, _)| nb > 0)
+                {
                     return nb;
                 }
             }
@@ -338,7 +404,11 @@ pub(super) fn fulfill_daily_recharge2_charge(
         bi.insert(k.clone(), PlayerJson::from(obj_u64(&bi, &k, 0) + 1));
         m2.insert("buy_info".into(), PlayerJson::Object(bi));
     });
-    let cb = if is_tm { "tmActivityDailyRecharge2.update" } else { "activityDailyRecharge2.update" };
+    let cb = if is_tm {
+        "tmActivityDailyRecharge2.update"
+    } else {
+        "activityDailyRecharge2.update"
+    };
     let push = S2cEnvelope::push(
         cb,
         vmap!(
@@ -366,7 +436,11 @@ pub(super) fn fulfill_cross_guild_war_charge(
         let k = prod_id.to_string();
         sm.insert(k.clone(), PlayerJson::from(obj_u64(sm, &k, 0) + 1));
     });
-    let cb = if is_tm { "re.tmCrossGuildWar.buyUpdate" } else { "re.crossGuildWar.buyUpdate" };
+    let cb = if is_tm {
+        "re.tmCrossGuildWar.buyUpdate"
+    } else {
+        "re.crossGuildWar.buyUpdate"
+    };
     let push = S2cEnvelope::push(
         cb,
         vmap!("product_id" => prod_id as i32, "buy_num" => 1, "vip_exp" => vip_exp, "voucher_num" => 0),
@@ -390,9 +464,16 @@ pub(super) fn fulfill_active_task_shop_gift(
         act_shop.insert(k.clone(), PlayerJson::from(obj_u64(&act_shop, &k, 0) + 1));
         ats.insert("active_shop".into(), PlayerJson::Object(act_shop));
     });
-    let cb = if is_tm { "tmActivityActiveTaskShop.pushNormalPay" } else { "activityActiveTaskShop.pushNormalPay" };
-    let push = S2cEnvelope::push(cb, vmap!("id" => gid as i32, "vipExp" => vip_exp, "voucher" => 0))
-        .with_time(now_ts as i64);
+    let cb = if is_tm {
+        "tmActivityActiveTaskShop.pushNormalPay"
+    } else {
+        "activityActiveTaskShop.pushNormalPay"
+    };
+    let push = S2cEnvelope::push(
+        cb,
+        vmap!("id" => gid as i32, "vipExp" => vip_exp, "voucher" => 0),
+    )
+    .with_time(now_ts as i64);
     Ok((d, hids, push))
 }
 
@@ -429,16 +510,32 @@ pub(super) fn fulfill_cross_rob_grain_charge(
     let (d, hids) = grant_triplets(p, rw, now_ts)?;
     with_sub_obj_mut(p, "cross_rob_grain", |st| {
         if item_id == 30 {
-            st.insert("card_end_time".into(), PlayerJson::from(now_ts.saturating_add(7 * 86_400)));
+            st.insert(
+                "card_end_time".into(),
+                PlayerJson::from(now_ts.saturating_add(7 * 86_400)),
+            );
             st.insert("card_daily_reward".into(), PlayerJson::Bool(false));
         } else {
-            st.insert("recharge_1".into(), PlayerJson::from(obj_u64(st, "recharge_1", 0) + 1));
-            st.insert("fast_self_trans_num".into(), PlayerJson::from(obj_u64(st, "fast_self_trans_num", 0) + 1));
+            st.insert(
+                "recharge_1".into(),
+                PlayerJson::from(obj_u64(st, "recharge_1", 0) + 1),
+            );
+            st.insert(
+                "fast_self_trans_num".into(),
+                PlayerJson::from(obj_u64(st, "fast_self_trans_num", 0) + 1),
+            );
         }
     });
-    let cb = if is_tm { "tmCrossServerRobGrain.pushNormalPay" } else { "crossServerRobGrain.pushNormalPay" };
-    let push = S2cEnvelope::push(cb, vmap!("id" => item_id as i32, "vipExp" => vip_exp, "voucher" => 0))
-        .with_time(now_ts as i64);
+    let cb = if is_tm {
+        "tmCrossServerRobGrain.pushNormalPay"
+    } else {
+        "crossServerRobGrain.pushNormalPay"
+    };
+    let push = S2cEnvelope::push(
+        cb,
+        vmap!("id" => item_id as i32, "vipExp" => vip_exp, "voucher" => 0),
+    )
+    .with_time(now_ts as i64);
     Ok((d, hids, push))
 }
 
@@ -457,13 +554,23 @@ fn fulfill_eight_years_charge(
         gi.insert(k.clone(), PlayerJson::from(obj_u64(&gi, &k, 0) + 1));
         ey.insert("gift_info".into(), PlayerJson::Object(gi));
         match eff_cid {
-            1 => { ey.insert("high_sign_unlocked".into(), PlayerJson::Bool(true)); }
-            2 => { ey.insert("high_edict_unlocked".into(), PlayerJson::Bool(true)); }
-            3 => { ey.insert("super_edict_unlocked".into(), PlayerJson::Bool(true)); }
+            1 => {
+                ey.insert("high_sign_unlocked".into(), PlayerJson::Bool(true));
+            }
+            2 => {
+                ey.insert("high_edict_unlocked".into(), PlayerJson::Bool(true));
+            }
+            3 => {
+                ey.insert("super_edict_unlocked".into(), PlayerJson::Bool(true));
+            }
             _ => {}
         }
     });
-    let cb = if is_tm { "tmActivity8Years.pushNormalPay" } else { "activity8Years.pushNormalPay" };
+    let cb = if is_tm {
+        "tmActivity8Years.pushNormalPay"
+    } else {
+        "activity8Years.pushNormalPay"
+    };
     let push = S2cEnvelope::push(
         cb,
         vmap!("id" => eff_cid as i32, "vipExp" => vip_exp, "voucherNum" => 0),
@@ -474,15 +581,23 @@ fn fulfill_eight_years_charge(
 
 pub(super) fn apply_nine_years_unlock(st: &mut BTreeMap<String, PlayerJson>, target_id: u32) {
     match target_id {
-        1 => { st.insert("login_high".into(), PlayerJson::from(1u32)); }
-        2 => { st.insert("login_rare".into(), PlayerJson::from(1u32)); }
+        1 => {
+            st.insert("login_high".into(), PlayerJson::from(1u32));
+        }
+        2 => {
+            st.insert("login_rare".into(), PlayerJson::from(1u32));
+        }
         3 => {
             st.insert("login_high".into(), PlayerJson::from(1u32));
             st.insert("login_rare".into(), PlayerJson::from(1u32));
             st.insert("login_all".into(), PlayerJson::from(1u32));
         }
-        4 => { st.insert("edict_high".into(), PlayerJson::from(1u32)); }
-        5 => { st.insert("edict_rare".into(), PlayerJson::from(1u32)); }
+        4 => {
+            st.insert("edict_high".into(), PlayerJson::from(1u32));
+        }
+        5 => {
+            st.insert("edict_rare".into(), PlayerJson::from(1u32));
+        }
         6 => {
             st.insert("edict_high".into(), PlayerJson::from(1u32));
             st.insert("edict_rare".into(), PlayerJson::from(1u32));
@@ -502,7 +617,10 @@ pub(super) fn fulfill_battle_pass_charge(
     let (d, hids) = grant_triplets(p, rw, now_ts)?;
     with_sub_obj_mut(p, "battle_pass", |bp| {
         bp.insert("pass_id".into(), PlayerJson::from(pass_id));
-        bp.insert("pass_score".into(), PlayerJson::from(obj_u64(bp, "pass_score", 500).max(500)));
+        bp.insert(
+            "pass_score".into(),
+            PlayerJson::from(obj_u64(bp, "pass_score", 500).max(500)),
+        );
     });
     let push = S2cEnvelope::push(
         "activityBattlePass.pushNormalPay",
@@ -526,8 +644,14 @@ pub(super) fn fulfill_halidom_card_charge(
 ) -> Result<(BagDelta, Vec<u64>, S2cEnvelope), PlayerError> {
     let (d, hids) = grant_triplets(p, HALIDOM_CARD_REWARD, now_ts)?;
     with_sub_obj_mut(p, "halidom_idle", |st| {
-        st.insert("card_end_time".into(), PlayerJson::from(now_ts.saturating_add(7 * 86_400)));
-        st.insert("fast_recv".into(), PlayerJson::from(obj_u64(st, "fast_recv", 1) + 3));
+        st.insert(
+            "card_end_time".into(),
+            PlayerJson::from(now_ts.saturating_add(7 * 86_400)),
+        );
+        st.insert(
+            "fast_recv".into(),
+            PlayerJson::from(obj_u64(st, "fast_recv", 1) + 3),
+        );
         st.insert("card_daily_reward".into(), PlayerJson::Bool(false));
     });
     let push = S2cEnvelope::push(
@@ -547,17 +671,23 @@ pub(super) fn fulfill_multiple_funds_charge(
     now_ts: u64,
 ) -> S2cEnvelope {
     with_sub_obj_mut(p, "multiple_funds", |mf| {
-        mf.insert(format!("{fund_type}_{stage}_recharged"), PlayerJson::from(1u32));
+        mf.insert(
+            format!("{fund_type}_{stage}_recharged"),
+            PlayerJson::from(1u32),
+        );
     });
     p.grant_currency(CurrencyType::Gold, vip_exp, now_ts);
-    let cb = if is_tm { "tmMultipleFunds.buy" } else { "multipleFunds.buy" };
+    let cb = if is_tm {
+        "tmMultipleFunds.buy"
+    } else {
+        "multipleFunds.buy"
+    };
     S2cEnvelope::push(
         cb,
         vmap!("vipExp" => vip_exp, "voucher" => false, "type" => fund_type as i32, "stage" => stage as i32),
     )
     .with_time(now_ts as i64)
 }
-
 
 pub(super) fn try_handle_instant_buy_rpc(
     ctx: &mut RpcCtx<'_>,
@@ -1210,10 +1340,16 @@ pub(super) fn try_handle_instant_buy_rpc(
             }
 
             if let Some((idx, add_nb)) = soul_stone_pay {
-                ctx.gameplay.secondary_raffle.festival.record_soul_stone_pay(uid, idx, add_nb);
+                ctx.gameplay
+                    .secondary_raffle
+                    .festival
+                    .record_soul_stone_pay(uid, idx, add_nb);
             }
             if let Some((idx, add_nb)) = top_animal_pay {
-                ctx.gameplay.secondary_raffle.festival.record_top_animal_pay(uid, idx, add_nb);
+                ctx.gameplay
+                    .secondary_raffle
+                    .festival
+                    .record_top_animal_pay(uid, idx, add_nb);
             }
             if unlocked_tm_high_fund || paid_tm_trader_gift.is_some() {
                 if unlocked_tm_high_fund {
@@ -1240,7 +1376,9 @@ pub(super) fn try_handle_instant_buy_rpc(
             ctx.store.set_tm_scope(prev_tm_scope);
             let pid = updated.pid.clone();
             let mut pushes = Vec::new();
-            if let Some(hp) = build_new_heroes_env(updated, &summoned_hids, effective_is_tm, now_i64) {
+            if let Some(hp) =
+                build_new_heroes_env(updated, &summoned_hids, effective_is_tm, now_i64)
+            {
                 pushes.push(hp);
             }
             if let Some(bp) = build_bag_delta_env(&delta, effective_is_tm, now_i64) {
@@ -1270,19 +1408,46 @@ pub(super) fn try_handle_instant_buy_rpc(
             }))
         }
 
-
-        "activityWeekly.useVoucher" | "activityMonthly.useVoucher" | "activityBeauty.useVoucher" => {
+        "activityWeekly.useVoucher"
+        | "activityMonthly.useVoucher"
+        | "activityBeauty.useVoucher" => {
             let (sk, cb, vip_exp, rw): (&str, &str, u64, &[Triplet]) = match m {
-                "activityWeekly.useVoucher" => ("act_weekly", if is_tm { "tmActivityWeekly.update" } else { "activityWeekly.update" }, 240, &[(2, 0, 300), (4, 22_102, 5)]),
-                "activityMonthly.useVoucher" => ("act_monthly", if is_tm { "tmActivityMonthly.update" } else { "activityMonthly.update" }, 600, &[(2, 0, 600), (4, 16_012, 5)]),
-                _ => ("act_beauty", if is_tm { "tmActivityBeauty.update" } else { "activityBeauty.update" }, 600, &[(2, 0, 600), (4, 22_102, 5)]),
+                "activityWeekly.useVoucher" => (
+                    "act_weekly",
+                    if is_tm {
+                        "tmActivityWeekly.update"
+                    } else {
+                        "activityWeekly.update"
+                    },
+                    240,
+                    &[(2, 0, 300), (4, 22_102, 5)],
+                ),
+                "activityMonthly.useVoucher" => (
+                    "act_monthly",
+                    if is_tm {
+                        "tmActivityMonthly.update"
+                    } else {
+                        "activityMonthly.update"
+                    },
+                    600,
+                    &[(2, 0, 600), (4, 16_012, 5)],
+                ),
+                _ => (
+                    "act_beauty",
+                    if is_tm {
+                        "tmActivityBeauty.update"
+                    } else {
+                        "activityBeauty.update"
+                    },
+                    600,
+                    &[(2, 0, 600), (4, 22_102, 5)],
+                ),
             };
             mutate_voucher(ctx, &[19_901, 19_902], vip_exp, |p| {
                 let (d, _, push) = activate_card_pass(p, sk, cb, vip_exp, rw, now_ts)?;
                 Ok((d, Vec::new(), push))
             })
         }
-
 
         "activity8Years.useVoucher" => {
             let cid = match parse_optional_positive_u32(arg_val(req, 0), "invalid_charge_id") {
@@ -1294,7 +1459,8 @@ pub(super) fn try_handle_instant_buy_rpc(
             };
             let eff_vip = vip_exp.max(240);
             mutate_voucher(ctx, &[19_901, 19_902], eff_vip, |p| {
-                let (d, hids, push, _) = fulfill_eight_years_charge(p, cid, eff_vip, is_tm, now_ts)?;
+                let (d, hids, push, _) =
+                    fulfill_eight_years_charge(p, cid, eff_vip, is_tm, now_ts)?;
                 Ok((d, hids, push))
             })
         }

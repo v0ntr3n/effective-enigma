@@ -1,13 +1,13 @@
 use std::fmt;
 
+use gserver_protocol::amf3::{
+    Amf3Decoder as ProtoDecoder, Amf3Encoder as ProtoEncoder, Amf3Object, DecodeConfig,
+    Value as ProtoValue, AMF3_MAX_INLINE_LEN,
+};
 pub use gserver_protocol::amf3::{
     AMF3_INT_MAX, AMF3_INT_MIN, MARKER_ARRAY, MARKER_BYTE_ARRAY, MARKER_DATE, MARKER_DOUBLE,
     MARKER_FALSE, MARKER_INTEGER, MARKER_NULL, MARKER_OBJECT, MARKER_STRING, MARKER_TRUE,
     MARKER_UNDEFINED, MARKER_XML, MARKER_XML_DOC,
-};
-use gserver_protocol::amf3::{
-    Amf3Decoder as ProtoDecoder, Amf3Encoder as ProtoEncoder, Amf3Object, DecodeConfig,
-    Value as ProtoValue, AMF3_MAX_INLINE_LEN,
 };
 use gserver_protocol::error::Amf3Error as ProtoAmf3Error;
 
@@ -24,7 +24,10 @@ pub enum Amf3Value {
     String(Vec<u8>),
     XmlDoc(Vec<u8>),
     Date(f64),
-    Array { assoc: Vec<(Vec<u8>, Amf3Value)>, dense: Vec<Amf3Value> },
+    Array {
+        assoc: Vec<(Vec<u8>, Amf3Value)>,
+        dense: Vec<Amf3Value>,
+    },
     Object {
         class_name: Vec<u8>,
         dynamic: bool,
@@ -61,22 +64,38 @@ impl Amf3Value {
         }
     }
 
-    pub fn from_str(s: &str) -> Self { Self::String(s.as_bytes().to_vec()) }
-    pub fn empty_lua_table() -> Self { Self::Array { assoc: Vec::new(), dense: Vec::new() } }
-    pub fn dense_array(dense: Vec<Amf3Value>) -> Self { Self::Array { assoc: Vec::new(), dense } }
+    pub fn from_str(s: &str) -> Self {
+        Self::String(s.as_bytes().to_vec())
+    }
+    pub fn empty_lua_table() -> Self {
+        Self::Array {
+            assoc: Vec::new(),
+            dense: Vec::new(),
+        }
+    }
+    pub fn dense_array(dense: Vec<Amf3Value>) -> Self {
+        Self::Array {
+            assoc: Vec::new(),
+            dense,
+        }
+    }
 
     pub fn anonymous_object(entries: Vec<(&str, Amf3Value)>) -> Self {
         Self::Object {
             class_name: Vec::new(),
             dynamic: true,
             sealed: Vec::new(),
-            dynamic_members: entries.into_iter().map(|(k, v)| (k.as_bytes().to_vec(), v)).collect(),
+            dynamic_members: entries
+                .into_iter()
+                .map(|(k, v)| (k.as_bytes().to_vec(), v))
+                .collect(),
             externalizable: None,
         }
     }
 
     pub fn as_str(&self) -> Option<&str> {
-        self.as_lua_bytes().and_then(|b| std::str::from_utf8(b).ok())
+        self.as_lua_bytes()
+            .and_then(|b| std::str::from_utf8(b).ok())
     }
 
     pub fn as_lua_bytes(&self) -> Option<&[u8]> {
@@ -105,15 +124,21 @@ impl Amf3Value {
     pub fn get_field(&self, key: &str) -> Option<&Amf3Value> {
         let target = key.as_bytes();
         match self {
-            Self::Object { sealed, dynamic_members, .. } => dynamic_members
+            Self::Object {
+                sealed,
+                dynamic_members,
+                ..
+            } => dynamic_members
                 .iter()
                 .rev()
                 .chain(sealed.iter().rev())
                 .find(|(k, _)| k.as_slice() == target)
                 .map(|(_, v)| v),
-            Self::Array { assoc, .. } => {
-                assoc.iter().rev().find(|(k, _)| k.as_slice() == target).map(|(_, v)| v)
-            }
+            Self::Array { assoc, .. } => assoc
+                .iter()
+                .rev()
+                .find(|(k, _)| k.as_slice() == target)
+                .map(|(_, v)| v),
             _ => None,
         }
     }
@@ -134,14 +159,35 @@ pub enum Amf3Error {
 impl fmt::Display for Amf3Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::UnexpectedEof { offset } => write!(f, "amf3.decode: unexpected end of input at offset {offset}"),
-            Self::UnsupportedMarker { marker, offset } => write!(f, "amf3.decode: unsupported AMF3 type marker 0x{marker:02X} at offset {offset}"),
-            Self::MaxDepthExceeded { depth } => write!(f, "amf3: maximum nesting depth exceeded ({depth})"),
-            Self::InvalidStringRef { index, table_len } => write!(f, "amf3.decode: invalid string reference index {index} (len={table_len})"),
-            Self::InvalidObjectRef { index, table_len } => write!(f, "amf3.decode: invalid object reference index {index} (len={table_len})"),
-            Self::InvalidTraitRef { index, table_len } => write!(f, "amf3.decode: invalid trait reference index {index} (len={table_len})"),
-            Self::StringTooLong { len } => write!(f, "amf3.encode: string/array length {len} exceeds U29 limit"),
-            Self::EmptyObjectKey => write!(f, "amf3.encode: dynamic/associative key cannot be empty"),
+            Self::UnexpectedEof { offset } => {
+                write!(f, "amf3.decode: unexpected end of input at offset {offset}")
+            }
+            Self::UnsupportedMarker { marker, offset } => write!(
+                f,
+                "amf3.decode: unsupported AMF3 type marker 0x{marker:02X} at offset {offset}"
+            ),
+            Self::MaxDepthExceeded { depth } => {
+                write!(f, "amf3: maximum nesting depth exceeded ({depth})")
+            }
+            Self::InvalidStringRef { index, table_len } => write!(
+                f,
+                "amf3.decode: invalid string reference index {index} (len={table_len})"
+            ),
+            Self::InvalidObjectRef { index, table_len } => write!(
+                f,
+                "amf3.decode: invalid object reference index {index} (len={table_len})"
+            ),
+            Self::InvalidTraitRef { index, table_len } => write!(
+                f,
+                "amf3.decode: invalid trait reference index {index} (len={table_len})"
+            ),
+            Self::StringTooLong { len } => write!(
+                f,
+                "amf3.encode: string/array length {len} exceeds U29 limit"
+            ),
+            Self::EmptyObjectKey => {
+                write!(f, "amf3.encode: dynamic/associative key cannot be empty")
+            }
         }
     }
 }
@@ -149,13 +195,36 @@ impl fmt::Display for Amf3Error {
 pub(crate) fn map_proto_amf3_error(err: ProtoAmf3Error) -> Amf3Error {
     match err {
         ProtoAmf3Error::UnexpectedEof { offset, .. } => Amf3Error::UnexpectedEof { offset },
-        ProtoAmf3Error::InvalidMarker { marker, offset } => Amf3Error::UnsupportedMarker { marker, offset },
-        ProtoAmf3Error::RecursionLimitExceeded { max_depth, .. } => Amf3Error::MaxDepthExceeded { depth: max_depth + 1 },
-        ProtoAmf3Error::InvalidStringRef { index, table_len, .. } => Amf3Error::InvalidStringRef { index: index as u32, table_len },
-        ProtoAmf3Error::InvalidObjectRef { index, table_len, .. } => Amf3Error::InvalidObjectRef { index: index as u32, table_len },
-        ProtoAmf3Error::CyclicObjectRef { index, .. } => Amf3Error::InvalidObjectRef { index: index as u32, table_len: 0 },
-        ProtoAmf3Error::InvalidTraitRef { index, table_len, .. } => Amf3Error::InvalidTraitRef { index: index as u32, table_len },
-        ProtoAmf3Error::AllocationLimitExceeded { requested, .. } | ProtoAmf3Error::LengthOverflow { len: requested, .. } => {
+        ProtoAmf3Error::InvalidMarker { marker, offset } => {
+            Amf3Error::UnsupportedMarker { marker, offset }
+        }
+        ProtoAmf3Error::RecursionLimitExceeded { max_depth, .. } => Amf3Error::MaxDepthExceeded {
+            depth: max_depth + 1,
+        },
+        ProtoAmf3Error::InvalidStringRef {
+            index, table_len, ..
+        } => Amf3Error::InvalidStringRef {
+            index: index as u32,
+            table_len,
+        },
+        ProtoAmf3Error::InvalidObjectRef {
+            index, table_len, ..
+        } => Amf3Error::InvalidObjectRef {
+            index: index as u32,
+            table_len,
+        },
+        ProtoAmf3Error::CyclicObjectRef { index, .. } => Amf3Error::InvalidObjectRef {
+            index: index as u32,
+            table_len: 0,
+        },
+        ProtoAmf3Error::InvalidTraitRef {
+            index, table_len, ..
+        } => Amf3Error::InvalidTraitRef {
+            index: index as u32,
+            table_len,
+        },
+        ProtoAmf3Error::AllocationLimitExceeded { requested, .. }
+        | ProtoAmf3Error::LengthOverflow { len: requested, .. } => {
             Amf3Error::StringTooLong { len: requested }
         }
         ProtoAmf3Error::InvalidUtf8 { offset } => Amf3Error::UnexpectedEof { offset },
@@ -193,9 +262,18 @@ fn to_proto_value(val: &Amf3Value, depth: usize) -> Result<ProtoValue, Amf3Error
             for item in dense {
                 proto_dense.push(to_proto_value(item, depth + 1)?);
             }
-            ProtoValue::Array { dense: proto_dense, assoc: proto_assoc }
+            ProtoValue::Array {
+                dense: proto_dense,
+                assoc: proto_assoc,
+            }
         }
-        Amf3Value::Object { class_name, dynamic, sealed, dynamic_members, externalizable } => {
+        Amf3Value::Object {
+            class_name,
+            dynamic,
+            sealed,
+            dynamic_members,
+            externalizable,
+        } => {
             let mut proto_sealed = Vec::with_capacity(sealed.len());
             for (k, v) in sealed {
                 proto_sealed.push((bytes_to_key(k, false)?, to_proto_value(v, depth + 1)?));
@@ -233,14 +311,25 @@ fn from_proto_value(val: ProtoValue) -> Amf3Value {
         ProtoValue::Xml(b) => Amf3Value::Xml(b),
         ProtoValue::ByteArray(b) => Amf3Value::ByteArray(b),
         ProtoValue::Array { dense, assoc } => Amf3Value::Array {
-            assoc: assoc.into_iter().map(|(k, v)| (k.into_bytes(), from_proto_value(v))).collect(),
+            assoc: assoc
+                .into_iter()
+                .map(|(k, v)| (k.into_bytes(), from_proto_value(v)))
+                .collect(),
             dense: dense.into_iter().map(from_proto_value).collect(),
         },
         ProtoValue::Object(obj) => Amf3Value::Object {
             class_name: obj.class_name.into_bytes(),
             dynamic: obj.dynamic,
-            sealed: obj.sealed_members.into_iter().map(|(k, v)| (k.into_bytes(), from_proto_value(v))).collect(),
-            dynamic_members: obj.dynamic_members.into_iter().map(|(k, v)| (k.into_bytes(), from_proto_value(v))).collect(),
+            sealed: obj
+                .sealed_members
+                .into_iter()
+                .map(|(k, v)| (k.into_bytes(), from_proto_value(v)))
+                .collect(),
+            dynamic_members: obj
+                .dynamic_members
+                .into_iter()
+                .map(|(k, v)| (k.into_bytes(), from_proto_value(v)))
+                .collect(),
             externalizable: obj.externalized.map(|v| Box::new(from_proto_value(*v))),
         },
     }
@@ -277,7 +366,9 @@ pub fn encode_buggy_truncated_u29_integer(v: i64) -> Vec<u8> {
 pub struct Amf3Encoder;
 
 impl Amf3Encoder {
-    pub fn new() -> Self { Self }
+    pub fn new() -> Self {
+        Self
+    }
 
     pub fn encode(val: &Amf3Value) -> Result<Vec<u8>, Amf3Error> {
         let proto = to_proto_value(val, 0)?;
@@ -299,7 +390,9 @@ impl<'a> Amf3Decoder<'a> {
             max_collection_len: AMF3_MAX_INLINE_LEN,
             strict_utf8: false,
         };
-        Self { inner: ProtoDecoder::with_config(data, start_pos, cfg) }
+        Self {
+            inner: ProtoDecoder::with_config(data, start_pos, cfg),
+        }
     }
 
     pub fn decode_at(data: &'a [u8], start_pos: usize) -> Result<(Amf3Value, usize), Amf3Error> {
@@ -328,7 +421,9 @@ pub fn audit_lua_client_hazards(val: &Amf3Value) -> Vec<LuaClientHazard> {
 
 fn audit_inner(val: &Amf3Value, hazards: &mut Vec<LuaClientHazard>) {
     match val {
-        Amf3Value::Double(d) if d.is_finite() && d.fract() == 0.0 && d.abs() > (MAX_SAFE_F64_INT as f64) => {
+        Amf3Value::Double(d)
+            if d.is_finite() && d.fract() == 0.0 && d.abs() > (MAX_SAFE_F64_INT as f64) =>
+        {
             hazards.push(LuaClientHazard::UnsafeLargeFloatInteger);
         }
         Amf3Value::Array { assoc, dense } => {
@@ -337,12 +432,19 @@ fn audit_inner(val: &Amf3Value, hazards: &mut Vec<LuaClientHazard>) {
             }
             for (idx0, item) in dense.iter().enumerate() {
                 if matches!(item, Amf3Value::Null | Amf3Value::Undefined) {
-                    hazards.push(LuaClientHazard::DenseArrayNilHole { lua_index: idx0 + 1 });
+                    hazards.push(LuaClientHazard::DenseArrayNilHole {
+                        lua_index: idx0 + 1,
+                    });
                 }
                 audit_inner(item, hazards);
             }
         }
-        Amf3Value::Object { sealed, dynamic_members, externalizable, .. } => {
+        Amf3Value::Object {
+            sealed,
+            dynamic_members,
+            externalizable,
+            ..
+        } => {
             if let Some(ext) = externalizable {
                 hazards.push(LuaClientHazard::ExternalizableObjectUsed);
                 audit_inner(ext, hazards);

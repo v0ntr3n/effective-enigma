@@ -1,7 +1,7 @@
 #![forbid(unsafe_code)]
 
-use std::{env, process, thread, time::Duration};
 use gserver_http::{start_mapi_server, GameServerEntry, ServerConfig};
+use std::{env, process, thread, time::Duration};
 
 fn print_usage() {
     eprintln!(
@@ -25,7 +25,11 @@ fn next_arg(args: &mut impl Iterator<Item = String>, flag: &str) -> String {
 }
 
 fn main() {
-    let (mut bind_addr, mut game_host, mut game_port) = ("127.0.0.1:8080".to_string(), "127.0.0.1".to_string(), 8160u16);
+    let (mut bind_addr, mut game_host, mut game_port) = (
+        "127.0.0.1:8080".to_string(),
+        "127.0.0.1".to_string(),
+        8160u16,
+    );
     let mut config = ServerConfig::default();
     let mut args = env::args().skip(1);
 
@@ -35,13 +39,25 @@ fn main() {
             "--game-host" => game_host = next_arg(&mut args, "--game-host"),
             "--game-port" => {
                 let raw = next_arg(&mut args, "--game-port");
-                game_port = raw.parse().unwrap_or_else(|_| { eprintln!("Error: invalid port '{raw}'"); process::exit(2); });
+                game_port = raw.parse().unwrap_or_else(|_| {
+                    eprintln!("Error: invalid port '{raw}'");
+                    process::exit(2);
+                });
             }
-            "--app-key" => config.accepted_app_keys.push(next_arg(&mut args, "--app-key")),
+            "--app-key" => config
+                .accepted_app_keys
+                .push(next_arg(&mut args, "--app-key")),
             "--strict-sign" => config.strict_sign = true,
             "--permissive-session" => config.strict_session = false,
-            "--help" | "-h" => { print_usage(); return; }
-            other => { eprintln!("Unknown argument: {other}"); print_usage(); process::exit(2); }
+            "--help" | "-h" => {
+                print_usage();
+                return;
+            }
+            other => {
+                eprintln!("Unknown argument: {other}");
+                print_usage();
+                process::exit(2);
+            }
         }
     }
 
@@ -53,6 +69,11 @@ fn main() {
         eprintln!("Failed to bind gserver-http on {bind_addr}: {e}");
         process::exit(1);
     });
-    println!("[gserver-http] Listening on {} (game TCP target {game_host}:{game_port})", handle.base_url());
-    loop { thread::sleep(Duration::from_secs(3600)); }
+    println!(
+        "[gserver-http] Listening on {} (game TCP target {game_host}:{game_port})",
+        handle.base_url()
+    );
+    loop {
+        thread::sleep(Duration::from_secs(3600));
+    }
 }

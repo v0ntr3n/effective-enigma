@@ -182,8 +182,9 @@ fn tm_4tier_and_mainline_stage_monster_resolution() {
 
     // Tier (3): TM Dota Normal Floor 111 (`10111 -> 38120111..38120116`: 124,360,752 HP, 4,981,118 ATK, 642,473 DEF)
     let tm_10111 = db.resolve_stage_monsters(10_111, true);
-    let expected_10111: Vec<(u64, u8)> =
-        (1..=6).map(|s| (38_120_110 + u64::from(s), s - 1)).collect();
+    let expected_10111: Vec<(u64, u8)> = (1..=6)
+        .map(|s| (38_120_110 + u64::from(s), s - 1))
+        .collect();
     assert_eq!(tm_10111, expected_10111);
     for &(mid, _) in &tm_10111 {
         let rec = db.monster_record(mid).expect("3812011x monster");
@@ -200,8 +201,9 @@ fn tm_4tier_and_mainline_stage_monster_resolution() {
 
     // Tier (1): TM Dota Normal Floor 121 (`10121 -> 38130111..38130116`) & Floor 310 (`10310`)
     let tm_10121 = db.resolve_stage_monsters(10_121, true);
-    let expected_10121: Vec<(u64, u8)> =
-        (1..=6).map(|s| (38_130_110 + u64::from(s), s - 1)).collect();
+    let expected_10121: Vec<(u64, u8)> = (1..=6)
+        .map(|s| (38_130_110 + u64::from(s), s - 1))
+        .collect();
     assert_eq!(tm_10121, expected_10121);
     assert_eq!(db.stage_combat_power(10_121, true), Some(668_632_014));
     let tm_10310 = db.resolve_stage_monsters(10_310, true);
@@ -210,15 +212,17 @@ fn tm_4tier_and_mainline_stage_monster_resolution() {
 
     // Tier (2): TM Dota Purgatory Floor 1 (`30001 -> 30000001..30000006`)
     let tm_30001 = db.resolve_stage_monsters(30_001, true);
-    let expected_30001: Vec<(u64, u8)> =
-        (1..=6).map(|s| (30_000_000 + u64::from(s), s - 1)).collect();
+    let expected_30001: Vec<(u64, u8)> = (1..=6)
+        .map(|s| (30_000_000 + u64::from(s), s - 1))
+        .collect();
     assert_eq!(tm_30001, expected_30001);
     assert!(db.stage_combat_power(30_001, true).is_some_and(|fc| fc > 0));
 
     // Tier (4): TM Elite Copy `200101` fallback to `team.db` (`3->0, 6->1, 9->2, 2->3, 5->4, 8->5`)
     let tm_200101 = db.resolve_stage_monsters(200_101, true);
-    let expected_200101: Vec<(u64, u8)> =
-        (1..=6).map(|s| (20_010_110 + u64::from(s), s - 1)).collect();
+    let expected_200101: Vec<(u64, u8)> = (1..=6)
+        .map(|s| (20_010_110 + u64::from(s), s - 1))
+        .collect();
     assert_eq!(tm_200101, expected_200101);
     assert_eq!(db.stage_combat_power(200_101, true), Some(2_000));
 

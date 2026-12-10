@@ -35,7 +35,8 @@ pub(super) fn try_handle_recruit_exchange_rpc(
     let now_ts = ctx.now_ts;
     match m {
         "multipleFunds.getInfo" => {
-            let fund_type = match parse_optional_positive_u32(arg_val(req, 0), "invalid_fund_type") {
+            let fund_type = match parse_optional_positive_u32(arg_val(req, 0), "invalid_fund_type")
+            {
                 Ok(opt) => opt.unwrap_or(1),
                 Err(code) => return rpc_err(code),
             };
@@ -57,11 +58,12 @@ pub(super) fn try_handle_recruit_exchange_rpc(
             })
         }
 
-
         // ====================================================================
         // Card Passes (`[tm]activityWeekly.*`, `[tm]activityMonthly.*`, `[tm]activityBeauty.*`)
         // ====================================================================
-        "activityWeekly.recTaskReward" | "activityMonthly.recTaskReward" | "activityBeauty.recTaskReward" => {
+        "activityWeekly.recTaskReward"
+        | "activityMonthly.recTaskReward"
+        | "activityBeauty.recTaskReward" => {
             let id = match parse_optional_positive_u32(arg_val(req, 0), "invalid_task_id") {
                 Ok(opt) => opt.unwrap_or(1),
                 Err(code) => return rpc_err(code),
@@ -88,7 +90,9 @@ pub(super) fn try_handle_recruit_exchange_rpc(
             })
         }
 
-        "activityWeekly.recScoreReward" | "activityMonthly.recScoreReward" | "activityBeauty.recScoreReward" => {
+        "activityWeekly.recScoreReward"
+        | "activityMonthly.recScoreReward"
+        | "activityBeauty.recScoreReward" => {
             let id = match parse_optional_positive_u32(arg_val(req, 0), "invalid_score_id") {
                 Ok(opt) => opt.unwrap_or(1),
                 Err(code) => return rpc_err(code),
@@ -172,7 +176,6 @@ pub(super) fn try_handle_recruit_exchange_rpc(
             })
         }
 
-
         // ====================================================================
         // VIP Benefits, Growth & Funds
         // ====================================================================
@@ -199,7 +202,10 @@ pub(super) fn try_handle_recruit_exchange_rpc(
                     obj_u64(&vb, "week_bucket", u64::MAX) == week_bucket
                 };
                 let mut arr = if same_period {
-                    vb.get(arr_key).and_then(PlayerJson::as_array).map(<[PlayerJson]>::to_vec).unwrap_or_default()
+                    vb.get(arr_key)
+                        .and_then(PlayerJson::as_array)
+                        .map(<[PlayerJson]>::to_vec)
+                        .unwrap_or_default()
                 } else {
                     Vec::new()
                 };
@@ -266,7 +272,11 @@ pub(super) fn try_handle_recruit_exchange_rpc(
                     return Err(PlayerError::InvalidParameter("level_not_enough".into()));
                 }
                 let mut gu = get_sub_obj(p, "grow_up");
-                let mut arr = gu.get("claimed").and_then(PlayerJson::as_array).map(<[PlayerJson]>::to_vec).unwrap_or_default();
+                let mut arr = gu
+                    .get("claimed")
+                    .and_then(PlayerJson::as_array)
+                    .map(<[PlayerJson]>::to_vec)
+                    .unwrap_or_default();
                 if arr.iter().any(|v| v.as_u64() == Some(u64::from(req_lv))) {
                     return Err(PlayerError::InvalidParameter("already_claimed".into()));
                 }
@@ -371,7 +381,8 @@ pub(super) fn try_handle_recruit_exchange_rpc(
                 Ok(opt) => opt.unwrap_or(1),
                 Err(code) => return rpc_err(code),
             };
-            let reward_id = match parse_optional_positive_u32(arg_val(req, 1), "invalid_reward_id") {
+            let reward_id = match parse_optional_positive_u32(arg_val(req, 1), "invalid_reward_id")
+            {
                 Ok(opt) => opt.unwrap_or(1),
                 Err(code) => return rpc_err(code),
             };
@@ -391,7 +402,11 @@ pub(super) fn try_handle_recruit_exchange_rpc(
                 va_rec.insert(rk, PlayerJson::Object(sub));
                 mf.insert("va_rec_info".into(), PlayerJson::Object(va_rec));
                 set_sub_obj(p, "month_fund", mf);
-                let rw: &[Triplet] = if reward_id == 1 { &[(2, 0, 100), (4, 22_102, 2)] } else { &[(2, 0, 300), (4, 16_012, 2)] };
+                let rw: &[Triplet] = if reward_id == 1 {
+                    &[(2, 0, 100), (4, 22_102, 2)]
+                } else {
+                    &[(2, 0, 300), (4, 16_012, 2)]
+                };
                 Ok(grant_triplets(p, rw, now_ts)?.0)
             })
         }
@@ -479,7 +494,8 @@ pub(super) fn try_handle_recruit_exchange_rpc(
         }
 
         "multipleFunds.receiveReward" | "multipleFunds.receiveAllReward" => {
-            let fund_type = match parse_optional_positive_u32(arg_val(req, 0), "invalid_fund_type") {
+            let fund_type = match parse_optional_positive_u32(arg_val(req, 0), "invalid_fund_type")
+            {
                 Ok(opt) => opt.unwrap_or(1),
                 Err(code) => return rpc_err(code),
             };
@@ -506,7 +522,8 @@ pub(super) fn try_handle_recruit_exchange_rpc(
         }
 
         "multipleFunds.useVoucher" => {
-            let fund_type = match parse_optional_positive_u32(arg_val(req, 0), "invalid_fund_type") {
+            let fund_type = match parse_optional_positive_u32(arg_val(req, 0), "invalid_fund_type")
+            {
                 Ok(opt) => opt.unwrap_or(1),
                 Err(code) => return rpc_err(code),
             };
@@ -534,7 +551,9 @@ pub(super) fn try_handle_recruit_exchange_rpc(
                 Ok(opt) => opt.unwrap_or(1),
                 Err(code) => return rpc_err(code),
             };
-            let raw_num = arg_val(req, 2).filter(|v| !matches!(v, Value::Null | Value::Undefined)).or_else(|| arg_val(req, 1));
+            let raw_num = arg_val(req, 2)
+                .filter(|v| !matches!(v, Value::Null | Value::Undefined))
+                .or_else(|| arg_val(req, 1));
             let num = match parse_optional_positive_u32(raw_num, "invalid_buy_num") {
                 Ok(opt) => opt.unwrap_or(1),
                 Err(code) => return rpc_err(code),
@@ -549,12 +568,24 @@ pub(super) fn try_handle_recruit_exchange_rpc(
                     let k = id.to_string();
                     let bought = obj_u64(&dc, &k, 0) as u32;
                     if bought.saturating_add(num) > offer.buy_limit {
-                        return Err(PlayerError::InvalidParameter("discount_limit_reached".into()));
+                        return Err(PlayerError::InvalidParameter(
+                            "discount_limit_reached".into(),
+                        ));
                     }
-                    let total_gold = offer.unit_gold.checked_mul(u64::from(num)).ok_or_else(|| PlayerError::InvalidParameter("invalid_buy_num".into()))?;
-                    let total_qty = offer.reward_qty.checked_mul(u64::from(num)).ok_or_else(|| PlayerError::InvalidParameter("invalid_buy_num".into()))?;
+                    let total_gold = offer
+                        .unit_gold
+                        .checked_mul(u64::from(num))
+                        .ok_or_else(|| PlayerError::InvalidParameter("invalid_buy_num".into()))?;
+                    let total_qty = offer
+                        .reward_qty
+                        .checked_mul(u64::from(num))
+                        .ok_or_else(|| PlayerError::InvalidParameter("invalid_buy_num".into()))?;
                     p.consume_currency(CurrencyType::Gold, total_gold, now_ts)?;
-                    let (d, hids) = grant_triplets(p, &[(offer.reward_type, offer.reward_tid, total_qty)], now_ts)?;
+                    let (d, hids) = grant_triplets(
+                        p,
+                        &[(offer.reward_type, offer.reward_tid, total_qty)],
+                        now_ts,
+                    )?;
                     dc.insert(k, PlayerJson::from(bought + num));
                     set_sub_obj(p, "festival_discount", dc);
                     Ok((d, hids, ()))
@@ -568,11 +599,31 @@ pub(super) fn try_handle_recruit_exchange_rpc(
             if let Some(Value::Array { dense, assoc }) = arg_val(req, 0) {
                 let iter_entries = dense.iter().chain(assoc.iter().map(|(_, v)| v));
                 for entry in iter_entries {
-                    if let Value::Array { dense: ed, assoc: ea } = entry {
-                        let id_v = ed.first().or_else(|| ea.iter().find(|(k, _)| k == "1" || k == "id").map(|(_, v)| v));
-                        let qty_v = ed.get(1).or_else(|| ea.iter().find(|(k, _)| k == "2" || k == "num" || k == "qty").map(|(_, v)| v));
-                        if let Some(id) = id_v.and_then(val_as_i64_loose).filter(|&v| v > 0).and_then(|v| u32::try_from(v).ok()) {
-                            let qty = qty_v.and_then(val_as_i64_loose).filter(|&v| v > 0).and_then(|v| u32::try_from(v).ok()).unwrap_or(u32::MAX);
+                    if let Value::Array {
+                        dense: ed,
+                        assoc: ea,
+                    } = entry
+                    {
+                        let id_v = ed.first().or_else(|| {
+                            ea.iter()
+                                .find(|(k, _)| k == "1" || k == "id")
+                                .map(|(_, v)| v)
+                        });
+                        let qty_v = ed.get(1).or_else(|| {
+                            ea.iter()
+                                .find(|(k, _)| k == "2" || k == "num" || k == "qty")
+                                .map(|(_, v)| v)
+                        });
+                        if let Some(id) = id_v
+                            .and_then(val_as_i64_loose)
+                            .filter(|&v| v > 0)
+                            .and_then(|v| u32::try_from(v).ok())
+                        {
+                            let qty = qty_v
+                                .and_then(val_as_i64_loose)
+                                .filter(|&v| v > 0)
+                                .and_then(|v| u32::try_from(v).ok())
+                                .unwrap_or(u32::MAX);
                             req_pairs.push((id, qty));
                         }
                     }
@@ -589,7 +640,9 @@ pub(super) fn try_handle_recruit_exchange_rpc(
                     let mut reward_order: Vec<(u32, u32)> = Vec::new();
 
                     for (id, req_qty) in req_pairs {
-                        let Some(offer) = gserver_gameplay::festival_conf::lookup_discount_offer(id) else {
+                        let Some(offer) =
+                            gserver_gameplay::festival_conf::lookup_discount_offer(id)
+                        else {
                             continue;
                         };
                         let k = id.to_string();
@@ -599,11 +652,9 @@ pub(super) fn try_handle_recruit_exchange_rpc(
                             continue;
                         }
                         let want = req_qty.min(rem);
-                        let afford = if offer.unit_gold > 0 {
-                            (rem_gold / offer.unit_gold).min(u64::from(want)) as u32
-                        } else {
-                            want
-                        };
+                        let afford = rem_gold
+                            .checked_div(offer.unit_gold)
+                            .map_or(want, |max_buy| max_buy.min(u64::from(want)) as u32);
                         if afford == 0 {
                             continue;
                         }
@@ -660,14 +711,18 @@ pub(super) fn try_handle_recruit_exchange_rpc(
             )
         }
 
-
         "consume.recieveReward" => {
-            let req_consume = match parse_optional_positive_u64(arg_val(req, 0), "invalid_consume_tier") {
-                Ok(opt) => opt.unwrap_or(200),
-                Err(code) => return rpc_err(code),
-            };
+            let req_consume =
+                match parse_optional_positive_u64(arg_val(req, 0), "invalid_consume_tier") {
+                    Ok(opt) => opt.unwrap_or(200),
+                    Err(code) => return rpc_err(code),
+                };
             ctx.mutate_sync_ok(|p| {
-                let spent = p.event_state.get("consume_gold_total").and_then(PlayerJson::as_u64).unwrap_or(0);
+                let spent = p
+                    .event_state
+                    .get("consume_gold_total")
+                    .and_then(PlayerJson::as_u64)
+                    .unwrap_or(0);
                 if spent < req_consume {
                     return Err(PlayerError::InvalidParameter("consume_not_enough".into()));
                 }
@@ -690,12 +745,17 @@ pub(super) fn try_handle_recruit_exchange_rpc(
         }
 
         "recharge.recieveReward" | "activityRecharge2.recieveReward" => {
-            let req_rmb = match parse_optional_positive_u64(arg_val(req, 0), "invalid_recharge_tier") {
-                Ok(opt) => opt.unwrap_or(6),
-                Err(code) => return rpc_err(code),
-            };
+            let req_rmb =
+                match parse_optional_positive_u64(arg_val(req, 0), "invalid_recharge_tier") {
+                    Ok(opt) => opt.unwrap_or(6),
+                    Err(code) => return rpc_err(code),
+                };
             ctx.mutate_sync_ok(|p| {
-                let rmb = p.event_state.get("act_recharge_rmb").and_then(PlayerJson::as_u64).unwrap_or(p.gold_recharge_accum_all / 10);
+                let rmb = p
+                    .event_state
+                    .get("act_recharge_rmb")
+                    .and_then(PlayerJson::as_u64)
+                    .unwrap_or(p.gold_recharge_accum_all / 10);
                 if rmb < req_rmb {
                     return Err(PlayerError::InvalidParameter("recharge_not_enough".into()));
                 }
@@ -720,10 +780,11 @@ pub(super) fn try_handle_recruit_exchange_rpc(
         "activityRechargeReward.recieveReward"
         | "activityRechargeReward2.recieveReward"
         | "activityRechargeRewardNew.recieveReward" => {
-            let raw_arg = match parse_optional_positive_u64(arg_val(req, 0), "invalid_recharge_tier") {
-                Ok(opt) => opt.unwrap_or(6),
-                Err(code) => return rpc_err(code),
-            };
+            let raw_arg =
+                match parse_optional_positive_u64(arg_val(req, 0), "invalid_recharge_tier") {
+                    Ok(opt) => opt.unwrap_or(6),
+                    Err(code) => return rpc_err(code),
+                };
             let req_rmb = match raw_arg {
                 1 => 6,
                 2 => 30,
@@ -738,7 +799,9 @@ pub(super) fn try_handle_recruit_exchange_rpc(
                 let mut sub = obj_nested(&single, &k);
                 let (max_num, now_num) = (obj_u64(&sub, "max_num", 0), obj_u64(&sub, "now_num", 0));
                 if now_num >= max_num {
-                    return Err(PlayerError::InvalidParameter("single_recharge_not_available".into()));
+                    return Err(PlayerError::InvalidParameter(
+                        "single_recharge_not_available".into(),
+                    ));
                 }
                 sub.insert("now_num".into(), PlayerJson::from(now_num + 1));
                 single.insert(k, PlayerJson::Object(sub));
@@ -777,7 +840,11 @@ pub(super) fn try_handle_recruit_exchange_rpc(
             };
             ctx.mutate_sync_ok(|p| {
                 let mut ats = get_sub_obj(p, "active_task_shop");
-                let list_key = if p_type == 1 { "daily_task_list" } else { "active_task_list" };
+                let list_key = if p_type == 1 {
+                    "daily_task_list"
+                } else {
+                    "active_task_list"
+                };
                 let mut tl = obj_nested(&ats, list_key);
                 let k = p_id.to_string();
                 if obj_bool(&tl, &k, false) {
@@ -820,9 +887,19 @@ pub(super) fn try_handle_recruit_exchange_rpc(
                 }
                 let total_cost = ticket_cost * num;
                 let (_, mut delta) = p.remove_item_by_template_with_delta(19_903, total_cost)?;
-                delta.merge(grant_triplets(p, &[(4, out_tid, u64::from(out_qty) * u64::from(num))], now_ts)?.0);
+                delta.merge(
+                    grant_triplets(
+                        p,
+                        &[(4, out_tid, u64::from(out_qty) * u64::from(num))],
+                        now_ts,
+                    )?
+                    .0,
+                );
                 goods.insert(wk, PlayerJson::from(used + num));
-                r_obj.insert("use_coin".into(), PlayerJson::from(obj_u64(&r_obj, "use_coin", 0) + u64::from(total_cost)));
+                r_obj.insert(
+                    "use_coin".into(),
+                    PlayerJson::from(obj_u64(&r_obj, "use_coin", 0) + u64::from(total_cost)),
+                );
                 r_obj.insert("goods_list".into(), PlayerJson::Object(goods));
                 ex.insert(rk, PlayerJson::Object(r_obj));
                 ats.insert("exchange_shop".into(), PlayerJson::Object(ex));
@@ -858,7 +935,10 @@ pub(super) fn try_handle_recruit_exchange_rpc(
 
         "activityActiveTaskShop.nextRound" => ctx.mutate_quiet(|p| {
             let mut ats = get_sub_obj(p, "active_task_shop");
-            ats.insert("cur_round".into(), PlayerJson::from((obj_u64(&ats, "cur_round", 1) + 1).min(2)));
+            ats.insert(
+                "cur_round".into(),
+                PlayerJson::from((obj_u64(&ats, "cur_round", 1) + 1).min(2)),
+            );
             set_sub_obj(p, "active_task_shop", ats);
             Ok(Value::String("ok".into()))
         }),
@@ -871,12 +951,12 @@ pub(super) fn try_handle_recruit_exchange_rpc(
             if !(2..=5).contains(&gid) {
                 return rpc_err("invalid_gift_id");
             }
-            let &(_, _, vip_exp, _, rw) = lookup_active_task_shop_gift(gid).unwrap_or(&ACTIVE_TASK_SHOP_GIFTS[1]);
+            let &(_, _, vip_exp, _, rw) =
+                lookup_active_task_shop_gift(gid).unwrap_or(&ACTIVE_TASK_SHOP_GIFTS[1]);
             mutate_voucher(ctx, &[19_901, 19_902], vip_exp, |p| {
                 fulfill_active_task_shop_gift(p, gid, rw, vip_exp, is_tm, now_ts)
             })
         }
-
 
         "activityBattlePass.recvReward" => {
             let id = match parse_optional_positive_u32(req.args.first(), "invalid_reward_id") {
@@ -888,14 +968,18 @@ pub(super) fn try_handle_recruit_exchange_rpc(
             }
             ctx.mutate_sync_ok(|p| {
                 let mut bp = get_sub_obj(p, "battle_pass");
-                let (pass_id, pass_score) = (obj_u64(&bp, "pass_id", 0), obj_u64(&bp, "pass_score", 500));
+                let (pass_id, pass_score) =
+                    (obj_u64(&bp, "pass_id", 0), obj_u64(&bp, "pass_score", 500));
                 if pass_score < u64::from(id) * 100 {
                     return Err(PlayerError::InvalidParameter("not enough".into()));
                 }
                 let mut pi = obj_nested(&bp, "pass_info");
                 let k = id.to_string();
                 let mut cell = obj_nested(&pi, &k);
-                let (normal_done, high_done) = (obj_bool(&cell, "normal", false), obj_bool(&cell, "high", false));
+                let (normal_done, high_done) = (
+                    obj_bool(&cell, "normal", false),
+                    obj_bool(&cell, "high", false),
+                );
                 if normal_done && (pass_id == 0 || high_done) {
                     return Err(PlayerError::InvalidParameter("have received".into()));
                 }
@@ -922,7 +1006,8 @@ pub(super) fn try_handle_recruit_exchange_rpc(
         }
 
         "activityBattlePass.useVoucher" => {
-            let prod_id = match parse_optional_positive_u32(req.args.first(), "invalid_product_id") {
+            let prod_id = match parse_optional_positive_u32(req.args.first(), "invalid_product_id")
+            {
                 Ok(opt) => opt.unwrap_or(1),
                 Err(code) => return rpc_err(code),
             };
@@ -939,13 +1024,17 @@ pub(super) fn try_handle_recruit_exchange_rpc(
             if !(1..=3).contains(&buy_id) {
                 return rpc_err("invalid_buy_id");
             }
-            let fallback = if is_tm { &TM_RECHARGE_CURRENT_ROWS[0] } else { &RECHARGE_CURRENT_ROWS[0] };
-            let &(prod_id, vip_exp, rw) = lookup_recharge_current_row(buy_id, is_tm).unwrap_or(fallback);
+            let fallback = if is_tm {
+                &TM_RECHARGE_CURRENT_ROWS[0]
+            } else {
+                &RECHARGE_CURRENT_ROWS[0]
+            };
+            let &(prod_id, vip_exp, rw) =
+                lookup_recharge_current_row(buy_id, is_tm).unwrap_or(fallback);
             mutate_voucher(ctx, &[19_901, 19_902], vip_exp, |p| {
                 fulfill_cross_guild_war_charge(p, prod_id, rw, vip_exp, is_tm, now_ts)
             })
         }
-
 
         "activityLimit.addNum" => {
             let tid = req.args.first().and_then(Value::as_i64).unwrap_or(1).max(1) as u32;
@@ -954,13 +1043,15 @@ pub(super) fn try_handle_recruit_exchange_rpc(
                 let mut st = get_sub_obj(p, "act_limit");
                 let mut prog = obj_nested(&st, "progress");
                 let k = tid.to_string();
-                prog.insert(k.clone(), PlayerJson::from(obj_u64(&prog, &k, 0).saturating_add(add)));
+                prog.insert(
+                    k.clone(),
+                    PlayerJson::from(obj_u64(&prog, &k, 0).saturating_add(add)),
+                );
                 st.insert("progress".into(), PlayerJson::Object(prog));
                 set_sub_obj(p, "act_limit", st);
                 Ok(Value::String("ok".into()))
             })
         }
-
 
         "friend.requestFriend"
         | "friend.applyFriend"
@@ -982,13 +1073,20 @@ pub(super) fn try_handle_recruit_exchange_rpc(
                         | "friend.applyFriend"
                         | "friend.loveFriend"
                 );
-                let is_del = matches!(m, "friend.delFriend" | "friend.addBlack" | "friend.blackFriend");
+                let is_del = matches!(
+                    m,
+                    "friend.delFriend" | "friend.addBlack" | "friend.blackFriend"
+                );
                 if is_add || is_del {
                     let target_key = target_uid.to_string();
                     let needs_write = ctx.store.get_player(uid).is_some_and(|p| {
                         let has = nested_ref(sub_obj_ref(p, "friends_state"), "friends")
                             .contains_key(&target_key);
-                        if is_add { !has } else { has }
+                        if is_add {
+                            !has
+                        } else {
+                            has
+                        }
                     });
                     if needs_write {
                         let _ = ctx.store.mutate_player(uid, now_ts, |p| {
@@ -1018,27 +1116,25 @@ pub(super) fn try_handle_recruit_exchange_rpc(
             }
         }
 
-        "friendEnergy.presentEnergy" | "friendEnergy.presentEnergyForList" => rpc_ok(vmap!("ret" => "ok")),
-
-        "friendEnergy.receiveEnergy" => {
-            ctx.mutate_sync_user(
-                |p| {
-                    p.grant_currency(CurrencyType::Energy, 10, now_ts);
-                    Ok(())
-                },
-                |_, ()| Value::String("ok".into()),
-            )
+        "friendEnergy.presentEnergy" | "friendEnergy.presentEnergyForList" => {
+            rpc_ok(vmap!("ret" => "ok"))
         }
 
-        "friendEnergy.oneKeyReceiveAndPresent" => {
-            ctx.mutate_sync_user(
-                |p| {
-                    p.grant_currency(CurrencyType::Energy, 10, now_ts);
-                    Ok(())
-                },
-                |_, ()| Value::empty_array(),
-            )
-        }
+        "friendEnergy.receiveEnergy" => ctx.mutate_sync_user(
+            |p| {
+                p.grant_currency(CurrencyType::Energy, 10, now_ts);
+                Ok(())
+            },
+            |_, ()| Value::String("ok".into()),
+        ),
+
+        "friendEnergy.oneKeyReceiveAndPresent" => ctx.mutate_sync_user(
+            |p| {
+                p.grant_currency(CurrencyType::Energy, 10, now_ts);
+                Ok(())
+            },
+            |_, ()| Value::empty_array(),
+        ),
 
         "juBaoPen.recieveReward" => {
             let rtype = req.args.first().and_then(Value::as_i64).unwrap_or(1).max(1) as u32;
@@ -1047,7 +1143,11 @@ pub(super) fn try_handle_recruit_exchange_rpc(
                 let mut st = get_sub_obj(p, "ju_bao_pen");
                 let mut vr = obj_nested(&st, "va_reward");
                 let tk = rtype.to_string();
-                let mut arr = vr.get(&tk).and_then(PlayerJson::as_array).map(<[PlayerJson]>::to_vec).unwrap_or_default();
+                let mut arr = vr
+                    .get(&tk)
+                    .and_then(PlayerJson::as_array)
+                    .map(<[PlayerJson]>::to_vec)
+                    .unwrap_or_default();
                 if arr.iter().any(|x| x.as_u64() == Some(u64::from(day))) {
                     return Err(PlayerError::InvalidParameter("already_claimed".into()));
                 }
@@ -1134,7 +1234,10 @@ pub(super) fn try_handle_recruit_exchange_rpc(
                     slots.insert(sk, PlayerJson::Object(slot));
                     st.insert("slots".into(), PlayerJson::Object(slots));
                     set_sub_obj(p, "act_time_limit_gift", st);
-                    Ok((grant_triplets(p, &[(2, 0, 200), (4, 16_012, 2)], now_ts)?.0, ()))
+                    Ok((
+                        grant_triplets(p, &[(2, 0, 200), (4, 16_012, 2)], now_ts)?.0,
+                        (),
+                    ))
                 },
                 |_, ()| vmap!("ret" => "ok"),
             )
@@ -1244,7 +1347,10 @@ pub(super) fn try_handle_recruit_exchange_rpc(
         "crossServerRobGrain.recvWeeklyCardDailyReward"
         | "crossServerRobGrain.useVoucher"
         | "crossServerRobGrain.useVoucherByWeeklyCard" => {
-            if matches!(m, "crossServerRobGrain.useVoucher" | "crossServerRobGrain.useVoucherByWeeklyCard") {
+            if matches!(
+                m,
+                "crossServerRobGrain.useVoucher" | "crossServerRobGrain.useVoucherByWeeklyCard"
+            ) {
                 let item_id = if m == "crossServerRobGrain.useVoucherByWeeklyCard" {
                     30
                 } else {
@@ -1288,7 +1394,13 @@ pub(super) fn try_handle_recruit_exchange_rpc(
             "CGClanBattle.useVoucher" => {
                 let gid = req.args.first().and_then(Value::as_i64).unwrap_or(1).max(1) as u32;
                 mutate_voucher(ctx, &[19_901, 19_902], 300, |p| {
-                    fulfill_cg_clan_battle_charge(p, gid, &[(2, 0, 300), (4, 16_012, 3)], 300, now_ts)
+                    fulfill_cg_clan_battle_charge(
+                        p,
+                        gid,
+                        &[(2, 0, 300), (4, 16_012, 3)],
+                        300,
+                        now_ts,
+                    )
                 })
             }
             _ => rpc_ok(Value::empty_array()),
@@ -1309,7 +1421,11 @@ pub(super) fn try_handle_recruit_exchange_rpc(
                 } else {
                     let mut rec = obj_nested(&st, "rewardRecInfo");
                     let tk = ftype.to_string();
-                    let mut arr = rec.get(&tk).and_then(PlayerJson::as_array).map(<[PlayerJson]>::to_vec).unwrap_or_default();
+                    let mut arr = rec
+                        .get(&tk)
+                        .and_then(PlayerJson::as_array)
+                        .map(<[PlayerJson]>::to_vec)
+                        .unwrap_or_default();
                     if !arr.iter().any(|x| x.as_u64() == Some(u64::from(day))) {
                         arr.push(PlayerJson::from(day));
                     }
@@ -1322,8 +1438,18 @@ pub(super) fn try_handle_recruit_exchange_rpc(
         }
 
         "activityBusinessman.buyDiscount" => {
-            let item_idx = req.args.first().and_then(Value::as_i64).unwrap_or(1).clamp(1, 12) as u32;
-            let num = req.args.get(1).and_then(Value::as_i64).unwrap_or(1).clamp(1, 99) as u32;
+            let item_idx = req
+                .args
+                .first()
+                .and_then(Value::as_i64)
+                .unwrap_or(1)
+                .clamp(1, 12) as u32;
+            let num = req
+                .args
+                .get(1)
+                .and_then(Value::as_i64)
+                .unwrap_or(1)
+                .clamp(1, 99) as u32;
             ctx.mutate_sync(
                 |p| {
                     let gold_cost = u64::from(num).saturating_mul(50);
@@ -1372,7 +1498,10 @@ pub(super) fn try_handle_recruit_exchange_rpc(
                     rec.insert(dk, PlayerJson::from(1u32));
                     st.insert("received_days".into(), PlayerJson::Object(rec));
                     set_sub_obj(p, "act_day_rebate", st);
-                    Ok((grant_triplets(p, &[(2, 0, 200), (1, 0, 50_000)], now_ts)?.0, ()))
+                    Ok((
+                        grant_triplets(p, &[(2, 0, 200), (1, 0, 50_000)], now_ts)?.0,
+                        (),
+                    ))
                 },
                 |_, ()| Value::String("ok".into()),
             )
@@ -1426,9 +1555,23 @@ pub(super) fn try_handle_recruit_exchange_rpc(
         | "activityActiveCelebration.useVoucher"
         | "activityTopAnimalRecharge.useVoucher" => {
             let arg_id = req.args.first().and_then(Value::as_i64).unwrap_or(1).max(1) as u32;
-            let arg1_str = req.args.get(1).and_then(Value::as_str).map(ToOwned::to_owned);
-            let arg2_id = req.args.get(1).and_then(Value::as_i64).filter(|&v| v > 0).map(|v| v as u32);
-            let arg3_id = req.args.get(2).and_then(Value::as_i64).filter(|&v| v > 0).map(|v| v as u32);
+            let arg1_str = req
+                .args
+                .get(1)
+                .and_then(Value::as_str)
+                .map(ToOwned::to_owned);
+            let arg2_id = req
+                .args
+                .get(1)
+                .and_then(Value::as_i64)
+                .filter(|&v| v > 0)
+                .map(|v| v as u32);
+            let arg3_id = req
+                .args
+                .get(2)
+                .and_then(Value::as_i64)
+                .filter(|&v| v > 0)
+                .map(|v| v as u32);
             let prefix = m.split('.').next().unwrap_or(m);
             let is_rep = matches!(
                 m,
@@ -1471,7 +1614,10 @@ pub(super) fn try_handle_recruit_exchange_rpc(
                     match m {
                         "activityDream.receiveReward" | "activityDream.useVoucher" => {
                             let mut dr = get_sub_obj(p, "act_dream");
-                            dr.insert("curReward".into(), PlayerJson::from(obj_u64(&dr, "curReward", 1).max(1) + 1));
+                            dr.insert(
+                                "curReward".into(),
+                                PlayerJson::from(obj_u64(&dr, "curReward", 1).max(1) + 1),
+                            );
                             set_sub_obj(p, "act_dream", dr);
                         }
                         "activityBusinessman.receiveAllBenefit" => {
@@ -1520,7 +1666,8 @@ pub(super) fn try_handle_recruit_exchange_rpc(
                             st.insert("reward_status".into(), PlayerJson::Object(rs));
                             set_sub_obj(p, "act_recharge_gift_draw", st);
                         }
-                        "activityActiveCelebration.recReward" | "activityActiveCelebration.recAllReward" => {
+                        "activityActiveCelebration.recReward"
+                        | "activityActiveCelebration.recAllReward" => {
                             let mut st = get_sub_obj(p, "act_active_celebration");
                             let mut fr = obj_nested(&st, "freeReward");
                             let mut rr = obj_nested(&st, "rechargeReward");
@@ -1545,7 +1692,10 @@ pub(super) fn try_handle_recruit_exchange_rpc(
                             let mut st = get_sub_obj(p, "act_top_animal_recharge");
                             let mut rc = obj_nested(&st, "recharge");
                             let rk = arg_id.to_string();
-                            rc.insert(rk.clone(), PlayerJson::from(obj_u64(&rc, &rk, 0).saturating_add(1)));
+                            rc.insert(
+                                rk.clone(),
+                                PlayerJson::from(obj_u64(&rc, &rk, 0).saturating_add(1)),
+                            );
                             st.insert("recharge".into(), PlayerJson::Object(rc));
                             set_sub_obj(p, "act_top_animal_recharge", st);
                         }
@@ -1579,7 +1729,10 @@ pub(super) fn try_handle_recruit_exchange_rpc(
                             } else if m.ends_with(".buyFreeGift") || m.ends_with(".useVoucher") {
                                 let mut gl = obj_nested(&st, "gift_list");
                                 let gk = arg_id.to_string();
-                                gl.insert(gk.clone(), PlayerJson::from(obj_u64(&gl, &gk, 0).saturating_add(1)));
+                                gl.insert(
+                                    gk.clone(),
+                                    PlayerJson::from(obj_u64(&gl, &gk, 0).saturating_add(1)),
+                                );
                                 st.insert("gift_list".into(), PlayerJson::Object(gl));
                             } else if m.ends_with(".recvFundReward") {
                                 let mut fi = obj_nested(&st, "fund_info");
@@ -1601,7 +1754,11 @@ pub(super) fn try_handle_recruit_exchange_rpc(
                     let mut claims = get_sub_obj(p, "rotating_event_claims");
                     claims.insert(ckey, PlayerJson::from(next));
                     set_sub_obj(p, "rotating_event_claims", claims);
-                    Ok((grant_triplets(p, &[(2, 0, 150), (1, 0, 100_000), (4, 16_012, 1)], now_ts)?.0, ()))
+                    Ok((
+                        grant_triplets(p, &[(2, 0, 150), (1, 0, 100_000), (4, 16_012, 1)], now_ts)?
+                            .0,
+                        (),
+                    ))
                 },
                 |_, ()| {
                     if m == "activityAnniversary6SignIn.receiveSignRewards" {
@@ -1612,7 +1769,6 @@ pub(super) fn try_handle_recruit_exchange_rpc(
                 },
             )
         }
-
 
         _ => None,
     }

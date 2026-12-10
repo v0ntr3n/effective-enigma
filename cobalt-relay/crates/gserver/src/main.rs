@@ -77,7 +77,10 @@ fn main() {
     println!("  GServer (vnsg2) Pure-Rust Private Server — ONLINE");
     println!("==================================================================");
     println!("  HTTP MAPI / Platform Auth : http://{}", server.http_addr);
-    println!("  TCP AMF3 Game Server : {} (24B LCPacket RX / 8B S2C TX)", server.tcp_addr);
+    println!(
+        "  TCP AMF3 Game Server : {} (24B LCPacket RX / 8B S2C TX)",
+        server.tcp_addr
+    );
     println!("  Advertised Host      : {}", cfg.public_host);
     println!("  Persistent Data Dir  : {}", cfg.data_dir.display());
     println!(
@@ -93,7 +96,10 @@ fn main() {
         cfg.verify_tickets,
         cfg.strict_rpc
     );
-    println!("  Win32 Client Env     : set GCLIENT_AUTH_URL=http://{}", server.http_addr);
+    println!(
+        "  Win32 Client Env     : set GCLIENT_AUTH_URL=http://{}",
+        server.http_addr
+    );
     println!("  In-Game GM Commands  : /help /gold /silver /vip /level /item /hero /mail /heal");
     println!("==================================================================");
     let _ = io::stdout().flush();

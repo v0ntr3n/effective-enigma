@@ -1,4 +1,3 @@
-
 pub mod amf3;
 pub mod bt_decrypt;
 pub mod domain_types;
@@ -24,6 +23,6 @@ pub use zlib::{
 };
 
 pub use domain_types::{
-    DomainTypeError, GuildId, HeroInstanceId, IntoWireValue, Pid, RpcContract, ServerId,
-    TemplateId, Uid, UnixTimestamp, i64_to_wire_value, u64_to_wire_value,
+    i64_to_wire_value, u64_to_wire_value, DomainTypeError, GuildId, HeroInstanceId, IntoWireValue,
+    Pid, RpcContract, ServerId, TemplateId, Uid, UnixTimestamp,
 };

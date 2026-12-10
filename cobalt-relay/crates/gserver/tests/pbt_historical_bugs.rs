@@ -205,7 +205,10 @@ fn pbt_i3_i7_i16_i17_cross_system_invariants() {
     for (src_cb, exp_cb) in [
         ("re.reward.new", "re.tmReward.new"),
         ("dailytask.updateTask", "tmDailytask.updateTask"),
-        ("sc.achievements.getNewAchievement", "sc.tmAchievements.getNewAchievement"),
+        (
+            "sc.achievements.getNewAchievement",
+            "sc.tmAchievements.getNewAchievement",
+        ),
     ] {
         let mut pkt = PushPacket::new(src_cb, DtoValue::Null, 1_795_500_000);
         rewrite_push_for_tm(&mut pkt);
@@ -222,7 +225,13 @@ fn pbt_i3_i7_i16_i17_cross_system_invariants() {
         Some(9)
     );
     assert_eq!(
-        first_triplet_type(RewardEntry::Hero { htid: 10001, count: 1 }.to_triplet_dto()),
+        first_triplet_type(
+            RewardEntry::Hero {
+                htid: 10001,
+                count: 1
+            }
+            .to_triplet_dto()
+        ),
         Some(5)
     );
 
@@ -285,7 +294,12 @@ fn pbt_i3_i7_i16_i17_cross_system_invariants() {
     let tok = session.session_token.clone();
     let _ = world.handle_rpc(
         &mut session,
-        &RpcRequest::new("user.userLogin", vec![Value::Int(uid as i32)], &tok, "cb_ulogin"),
+        &RpcRequest::new(
+            "user.userLogin",
+            vec![Value::Int(uid as i32)],
+            &tok,
+            "cb_ulogin",
+        ),
     );
 
     let tok = session.session_token.clone();

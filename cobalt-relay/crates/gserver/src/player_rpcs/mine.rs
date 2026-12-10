@@ -1,12 +1,19 @@
-use std::collections::BTreeMap;
+use crate::bridge::dto_to_amf3;
 use gserver_gameplay::engine::GameplayEngine;
 use gserver_player::{JsonValue as PlayerJson, PlayerProfile, PlayerStore};
 use gserver_protocol::{S2cEnvelope, Value};
-use crate::bridge::dto_to_amf3;
+use std::collections::BTreeMap;
 
 pub(super) fn mine_state_key(m: &str) -> (&'static str, bool) {
     let is_cs = m.starts_with("worldMine.");
-    (if is_cs { "world_mine_state" } else { "mine_state" }, is_cs)
+    (
+        if is_cs {
+            "world_mine_state"
+        } else {
+            "mine_state"
+        },
+        is_cs,
+    )
 }
 
 pub(super) fn shared_mine_kv_key(is_cs: bool, is_tm: bool) -> &'static str {
@@ -27,7 +34,10 @@ pub(super) fn mine_tech_bonus(st: Option<&PlayerJson>) -> i32 {
 }
 
 pub(super) fn is_shared_pit_active(pit: &BTreeMap<String, PlayerJson>, now_ts: u64) -> bool {
-    let occ_uid = pit.get("occupant_uid").and_then(PlayerJson::as_u64).unwrap_or(0);
+    let occ_uid = pit
+        .get("occupant_uid")
+        .and_then(PlayerJson::as_u64)
+        .unwrap_or(0);
     if occ_uid == 0 {
         return false;
     }
@@ -36,8 +46,12 @@ pub(super) fn is_shared_pit_active(pit: &BTreeMap<String, PlayerJson>, now_ts: u
         .or_else(|| pit.get("occupy_time"))
         .and_then(PlayerJson::as_u64)
         .unwrap_or(0);
-    let ext = pit.get("extend_num").and_then(PlayerJson::as_u64).unwrap_or(0);
-    let expire_at = bt.saturating_add(MINE_DEFAULT_DURATION_SECS.saturating_mul(ext.saturating_add(1)));
+    let ext = pit
+        .get("extend_num")
+        .and_then(PlayerJson::as_u64)
+        .unwrap_or(0);
+    let expire_at =
+        bt.saturating_add(MINE_DEFAULT_DURATION_SECS.saturating_mul(ext.saturating_add(1)));
     now_ts < expire_at
 }
 
@@ -96,7 +110,7 @@ pub(super) fn load_shared_mine_pits(
             }
         }
     }
-    
+
     if let Some((p, state_key)) = seed_player {
         let bonus = mine_tech_bonus(p.va_config.get(state_key));
         if let Some(caps) = p
@@ -110,9 +124,18 @@ pub(super) fn load_shared_mine_pits(
                     continue;
                 }
                 let page = cap.get("page").and_then(PlayerJson::as_u64).unwrap_or(1001) as u32;
-                let pos = cap.get("position").and_then(PlayerJson::as_u64).unwrap_or(1) as u32;
-                let bt = cap.get("begin_time").and_then(PlayerJson::as_u64).unwrap_or(now_ts);
-                let ext = cap.get("extend_num").and_then(PlayerJson::as_u64).unwrap_or(0) as u32;
+                let pos = cap
+                    .get("position")
+                    .and_then(PlayerJson::as_u64)
+                    .unwrap_or(1) as u32;
+                let bt = cap
+                    .get("begin_time")
+                    .and_then(PlayerJson::as_u64)
+                    .unwrap_or(now_ts);
+                let ext = cap
+                    .get("extend_num")
+                    .and_then(PlayerJson::as_u64)
+                    .unwrap_or(0) as u32;
                 if let PlayerJson::Object(rec) =
                     build_shared_pit_record(p, p.uid, page, pos, bt, 0, ext, bonus)
                 {
@@ -148,7 +171,10 @@ pub(super) fn build_shared_mine_pit_dto(
     is_cs: bool,
     state_key: &str,
 ) -> Value {
-    let occ_uid = pit.get("occupant_uid").and_then(PlayerJson::as_u64).unwrap_or(0);
+    let occ_uid = pit
+        .get("occupant_uid")
+        .and_then(PlayerJson::as_u64)
+        .unwrap_or(0);
     let page = pit
         .get("page")
         .or_else(|| pit.get("domain_id"))
@@ -164,10 +190,15 @@ pub(super) fn build_shared_mine_pit_dto(
         .or_else(|| pit.get("occupy_time"))
         .and_then(PlayerJson::as_u64)
         .unwrap_or(0);
-    let protect_time = pit.get("protect_time").and_then(PlayerJson::as_u64).unwrap_or(0);
-    let extend_num = pit.get("extend_num").and_then(PlayerJson::as_i64).unwrap_or(0) as i32;
+    let protect_time = pit
+        .get("protect_time")
+        .and_then(PlayerJson::as_u64)
+        .unwrap_or(0);
+    let extend_num = pit
+        .get("extend_num")
+        .and_then(PlayerJson::as_i64)
+        .unwrap_or(0) as i32;
 
-    
     if let Some(live) = store.get_player(occ_uid) {
         let bonus = mine_tech_bonus(live.va_config.get(state_key));
         return build_mine_capture_dto_ext(
@@ -183,18 +214,33 @@ pub(super) fn build_shared_mine_pit_dto(
         );
     }
 
-    let num_pid = pit.get("pid").and_then(PlayerJson::as_u64).unwrap_or(occ_uid);
+    let num_pid = pit
+        .get("pid")
+        .and_then(PlayerJson::as_u64)
+        .unwrap_or(occ_uid);
     let uname = pit
         .get("uname")
         .and_then(PlayerJson::as_str)
         .unwrap_or("ChủMỏ")
         .to_owned();
     let level = pit.get("level").and_then(PlayerJson::as_i64).unwrap_or(1) as i32;
-    let fc = pit.get("fight_force").and_then(PlayerJson::as_u64).unwrap_or(1_000);
+    let fc = pit
+        .get("fight_force")
+        .and_then(PlayerJson::as_u64)
+        .unwrap_or(1_000);
     let utid = pit.get("utid").and_then(PlayerJson::as_i64).unwrap_or(1) as i32;
-    let dress_id = pit.get("dress_id").and_then(PlayerJson::as_i64).unwrap_or(0) as i32;
-    let guild_id = pit.get("guild_id").and_then(PlayerJson::as_u64).unwrap_or(0);
-    let server_id = pit.get("server_id").and_then(PlayerJson::as_i64).unwrap_or(1) as i32;
+    let dress_id = pit
+        .get("dress_id")
+        .and_then(PlayerJson::as_i64)
+        .unwrap_or(0) as i32;
+    let guild_id = pit
+        .get("guild_id")
+        .and_then(PlayerJson::as_u64)
+        .unwrap_or(0);
+    let server_id = pit
+        .get("server_id")
+        .and_then(PlayerJson::as_i64)
+        .unwrap_or(1) as i32;
     let bonus = pit.get("bonus").and_then(PlayerJson::as_i64).unwrap_or(0) as i32;
 
     if is_cs {
@@ -337,7 +383,12 @@ pub(super) fn build_mine_clear_dto(is_cs: bool, page: i32, position: i32) -> Val
     }
 }
 
-pub(super) fn mine_refresh_push(is_cs: bool, is_tm: bool, payload: Value, now_i64: i64) -> S2cEnvelope {
+pub(super) fn mine_refresh_push(
+    is_cs: bool,
+    is_tm: bool,
+    payload: Value,
+    now_i64: i64,
+) -> S2cEnvelope {
     let cb = match (is_cs, is_tm) {
         (true, true) => "tmRe.worldMine.refreshMine",
         (true, false) => "re.worldMine.refreshMine",
@@ -353,7 +404,9 @@ pub(super) fn collect_town_peer_pushes(
     now_ts: u64,
     now_i64: i64,
 ) -> Vec<(u64, S2cEnvelope)> {
-    let Some(gp) = gameplay.players.get(&uid) else { return Vec::new() };
+    let Some(gp) = gameplay.players.get(&uid) else {
+        return Vec::new();
+    };
     gameplay
         .town
         .sync_player_appearance(gp, now_ts)
@@ -361,7 +414,8 @@ pub(super) fn collect_town_peer_pushes(
         .map(|(t_uid, pkt)| {
             (
                 t_uid,
-                S2cEnvelope::push(pkt.callback_name, dto_to_amf3(&pkt.ret, true)).with_time(now_i64),
+                S2cEnvelope::push(pkt.callback_name, dto_to_amf3(&pkt.ret, true))
+                    .with_time(now_i64),
             )
         })
         .collect()

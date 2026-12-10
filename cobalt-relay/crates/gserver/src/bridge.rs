@@ -109,7 +109,11 @@ pub fn amf3_to_dto(val: &Value) -> DtoValue {
         Value::Bool(b) => DtoValue::Bool(*b),
         Value::Int(i) => DtoValue::Int(i64::from(*i)),
         Value::Double(d) => {
-            if d.is_finite() && d.fract() == 0.0 && *d >= (i64::MIN as f64) && *d < (i64::MAX as f64) {
+            if d.is_finite()
+                && d.fract() == 0.0
+                && *d >= (i64::MIN as f64)
+                && *d < (i64::MAX as f64)
+            {
                 DtoValue::Int(*d as i64)
             } else {
                 DtoValue::Float(*d)
@@ -202,7 +206,9 @@ pub fn to_gameplay_request(req: &gserver_protocol::RpcRequest) -> GameplayRpcReq
         .map(|(k, v)| (k.clone(), amf3_to_dto(v)))
         .collect();
     let raw_args = match req.raw_args.as_ref() {
-        Some(Value::Array { assoc, .. }) if assoc.is_empty() && arg_zero.is_none() && named_args.is_empty() => {
+        Some(Value::Array { assoc, .. })
+            if assoc.is_empty() && arg_zero.is_none() && named_args.is_empty() =>
+        {
             Some(DtoValue::Array(args.clone()))
         }
         Some(raw) => Some(amf3_to_dto(raw)),
@@ -426,18 +432,17 @@ pub fn profile_to_gameplay_state_with_store(
             if item.item_id >= max_item_id {
                 max_item_id = item.item_id + 1;
             }
-            let effective_gid = if (range_start..=range_end).contains(&gid)
-                && !gp.bag.slots.contains_key(&gid)
-            {
-                gid
-            } else {
-                // Fallback only if legacy test data had an out-of-range GID
-                let mut alloc = range_start;
-                while gp.bag.slots.contains_key(&alloc) && alloc < range_end {
-                    alloc += 1;
-                }
-                alloc
-            };
+            let effective_gid =
+                if (range_start..=range_end).contains(&gid) && !gp.bag.slots.contains_key(&gid) {
+                    gid
+                } else {
+                    // Fallback only if legacy test data had an out-of-range GID
+                    let mut alloc = range_start;
+                    while gp.bag.slots.contains_key(&alloc) && alloc < range_end {
+                        alloc += 1;
+                    }
+                    alloc
+                };
             gp.bag.slots.insert(
                 effective_gid,
                 GameplayBagItem {
@@ -455,7 +460,11 @@ pub fn profile_to_gameplay_state_with_store(
     let mut squad_in = profile.build_squad_calc_input();
     squad_in.is_tm = gp.is_tm;
     gp.roster.set_squad_base(squad_in.clone());
-    gserver_data::AuthenticGameDb::global().cache_player_squad_input(profile.uid, gp.is_tm, squad_in);
+    gserver_data::AuthenticGameDb::global().cache_player_squad_input(
+        profile.uid,
+        gp.is_tm,
+        squad_in,
+    );
 
     gp
 }
@@ -509,9 +518,7 @@ pub fn sync_gameplay_back_to_profile(
             PlayerJson::from(cur_consume.saturating_add(spent)),
         );
     }
-    profile
-        .currencies
-        .insert(CurrencyType::Gold, new_gold);
+    profile.currencies.insert(CurrencyType::Gold, new_gold);
     profile
         .currencies
         .insert(CurrencyType::GoldBind, gp.gold_bind.max(0) as u64);
@@ -785,7 +792,11 @@ fn set_to_json_array(set: &BTreeSet<u32>) -> PlayerJson {
 
 fn json_array_to_set(val: Option<&PlayerJson>) -> BTreeSet<u32> {
     val.and_then(|v| v.as_array())
-        .map(|arr| arr.iter().filter_map(|x| x.as_u64().map(|n| n as u32)).collect())
+        .map(|arr| {
+            arr.iter()
+                .filter_map(|x| x.as_u64().map(|n| n as u32))
+                .collect()
+        })
         .unwrap_or_default()
 }
 
@@ -804,7 +815,10 @@ fn va_hots_to_json(slots: &[(u32, [u32; 2]); 2]) -> PlayerJson {
     )
 }
 
-fn json_to_va_hots(val: Option<&PlayerJson>, default: [(u32, [u32; 2]); 2]) -> [(u32, [u32; 2]); 2] {
+fn json_to_va_hots(
+    val: Option<&PlayerJson>,
+    default: [(u32, [u32; 2]); 2],
+) -> [(u32, [u32; 2]); 2] {
     let Some(arr) = val.and_then(|v| v.as_array()) else {
         return default;
     };
@@ -1041,19 +1055,58 @@ pub fn export_gameplay_engines_to_profile(
 ) {
     if profile.is_tm_profile() {
         let tm_entries: [(&str, Option<DtoValue>); 15] = [
-            ("gp_shop", gameplay.shop.export_player_state_for_realm(uid, true)),
-            ("gp_trader_shop", gameplay.trader_shop.export_player_state(uid)),
-            ("gp_secondary_raffle", gameplay.tm_secondary_raffle.export_player_state(uid)),
-            ("gp_sign_online", gameplay.tm_sign_online.export_player_state(uid)),
-            ("gp_daily_task", gameplay.tm_daily_task.export_player_state(uid)),
-            ("gp_achievements", gameplay.tm_achievements.export_player_state(uid)),
-            ("gp_eat_chicken", gameplay.tm_eat_chicken.export_player_state(uid)),
-            ("gp_find_back", gameplay.tm_find_back.export_player_state(uid)),
-            ("gp_tm_daily_copy", gameplay.tm_daily_copy.export_player_state(uid)),
-            ("gp_tm_dota", gameplay.tm_dota_tower.export_player_state(uid)),
-            ("gp_tm_progress", gameplay.tm_progress.export_player_state(uid)),
-            ("gp_tm_treasure_box", gameplay.tm_treasure_box.export_player_state(uid)),
-            ("gp_hero_book", gameplay.tm_hero_book.export_player_state(uid)),
+            (
+                "gp_shop",
+                gameplay.shop.export_player_state_for_realm(uid, true),
+            ),
+            (
+                "gp_trader_shop",
+                gameplay.trader_shop.export_player_state(uid),
+            ),
+            (
+                "gp_secondary_raffle",
+                gameplay.tm_secondary_raffle.export_player_state(uid),
+            ),
+            (
+                "gp_sign_online",
+                gameplay.tm_sign_online.export_player_state(uid),
+            ),
+            (
+                "gp_daily_task",
+                gameplay.tm_daily_task.export_player_state(uid),
+            ),
+            (
+                "gp_achievements",
+                gameplay.tm_achievements.export_player_state(uid),
+            ),
+            (
+                "gp_eat_chicken",
+                gameplay.tm_eat_chicken.export_player_state(uid),
+            ),
+            (
+                "gp_find_back",
+                gameplay.tm_find_back.export_player_state(uid),
+            ),
+            (
+                "gp_tm_daily_copy",
+                gameplay.tm_daily_copy.export_player_state(uid),
+            ),
+            (
+                "gp_tm_dota",
+                gameplay.tm_dota_tower.export_player_state(uid),
+            ),
+            (
+                "gp_tm_progress",
+                gameplay.tm_progress.export_player_state(uid),
+            ),
+            (
+                "gp_tm_treasure_box",
+                gameplay.tm_treasure_box.export_player_state(uid),
+            ),
+            (
+                "gp_hero_book",
+                gameplay.tm_hero_book.export_player_state(uid),
+            ),
             ("gp_tm_arena", gameplay.tm_arena.export_player_state(uid)),
             ("gp_super_map", gameplay.super_map.export_player_state(uid)),
         ];
@@ -1079,26 +1132,71 @@ pub fn export_gameplay_engines_to_profile(
         ("gp_arena", gameplay.arena.export_player_state(uid)),
         ("gp_mail", gameplay.mail_center.export_player_state(uid)),
         ("gp_shop", shop_dto),
-        ("gp_babel_shop", gameplay.babel_shop.export_player_state(uid)),
-        ("gp_activity_shop", gameplay.activity_shop.export_player_state(uid)),
-        ("gp_secondary_raffle", gameplay.secondary_raffle.export_player_state(uid)),
-        ("gp_sign_online", gameplay.sign_online.export_player_state(uid)),
-        ("gp_daily_task", gameplay.daily_task.export_player_state(uid)),
-        ("gp_achievements", gameplay.achievements.export_player_state(uid)),
-        ("gp_eat_chicken", gameplay.eat_chicken.export_player_state(uid)),
+        (
+            "gp_babel_shop",
+            gameplay.babel_shop.export_player_state(uid),
+        ),
+        (
+            "gp_activity_shop",
+            gameplay.activity_shop.export_player_state(uid),
+        ),
+        (
+            "gp_secondary_raffle",
+            gameplay.secondary_raffle.export_player_state(uid),
+        ),
+        (
+            "gp_sign_online",
+            gameplay.sign_online.export_player_state(uid),
+        ),
+        (
+            "gp_daily_task",
+            gameplay.daily_task.export_player_state(uid),
+        ),
+        (
+            "gp_achievements",
+            gameplay.achievements.export_player_state(uid),
+        ),
+        (
+            "gp_eat_chicken",
+            gameplay.eat_chicken.export_player_state(uid),
+        ),
         ("gp_find_back", gameplay.find_back.export_player_state(uid)),
-        ("gp_daily_copy", gameplay.daily_copy.export_player_state(uid)),
-        ("gp_babel_tower", gameplay.babel_tower.export_player_state(uid)),
+        (
+            "gp_daily_copy",
+            gameplay.daily_copy.export_player_state(uid),
+        ),
+        (
+            "gp_babel_tower",
+            gameplay.babel_tower.export_player_state(uid),
+        ),
         ("gp_dota", gameplay.dota_tower.export_player_state(uid)),
-        ("gp_awake_copy", gameplay.awake_copy.export_player_state(uid)),
-        ("gp_world_boss_rebel", gameplay.world_boss_rebel.export_player_state(uid)),
+        (
+            "gp_awake_copy",
+            gameplay.awake_copy.export_player_state(uid),
+        ),
+        (
+            "gp_world_boss_rebel",
+            gameplay.world_boss_rebel.export_player_state(uid),
+        ),
         ("gp_discover", gameplay.discover.export_player_state(uid)),
-        ("gp_devil_copy", gameplay.devil_copy.export_player_state(uid)),
-        ("gp_soaring_copy", gameplay.soaring_copy.export_player_state(uid)),
+        (
+            "gp_devil_copy",
+            gameplay.devil_copy.export_player_state(uid),
+        ),
+        (
+            "gp_soaring_copy",
+            gameplay.soaring_copy.export_player_state(uid),
+        ),
         ("gp_hero_book", gameplay.hero_book.export_player_state(uid)),
-        ("gp_super_map_tasks", gameplay.super_map_tasks.export_player_state(uid)),
+        (
+            "gp_super_map_tasks",
+            gameplay.super_map_tasks.export_player_state(uid),
+        ),
         ("gp_super_map", gameplay.super_map.export_player_state(uid)),
-        ("gp_cross_guild", gameplay.cross_guild.export_player_state(uid)),
+        (
+            "gp_cross_guild",
+            gameplay.cross_guild.export_player_state(uid),
+        ),
     ];
     for (key, val_opt) in main_entries {
         if let Some(val) = val_opt {
@@ -1111,11 +1209,26 @@ pub fn export_gameplay_engines_to_profile(
     }
     if !has_dedicated_tm {
         let legacy_tm_entries: [(&str, Option<DtoValue>); 6] = [
-            ("gp_trader_shop", gameplay.trader_shop.export_player_state(uid)),
-            ("gp_tm_daily_copy", gameplay.tm_daily_copy.export_player_state(uid)),
-            ("gp_tm_dota", gameplay.tm_dota_tower.export_player_state(uid)),
-            ("gp_tm_progress", gameplay.tm_progress.export_player_state(uid)),
-            ("gp_tm_treasure_box", gameplay.tm_treasure_box.export_player_state(uid)),
+            (
+                "gp_trader_shop",
+                gameplay.trader_shop.export_player_state(uid),
+            ),
+            (
+                "gp_tm_daily_copy",
+                gameplay.tm_daily_copy.export_player_state(uid),
+            ),
+            (
+                "gp_tm_dota",
+                gameplay.tm_dota_tower.export_player_state(uid),
+            ),
+            (
+                "gp_tm_progress",
+                gameplay.tm_progress.export_player_state(uid),
+            ),
+            (
+                "gp_tm_treasure_box",
+                gameplay.tm_treasure_box.export_player_state(uid),
+            ),
             ("gp_tm_arena", gameplay.tm_arena.export_player_state(uid)),
         ];
         for (key, val_opt) in legacy_tm_entries {
@@ -1150,7 +1263,9 @@ pub fn import_gameplay_engines_from_profile_with_options(
     let uid = profile.uid;
     if profile.is_tm_profile() {
         if let Some(v) = profile.raffle_state.get("gp_shop") {
-            gameplay.shop.import_player_state(uid, &player_json_to_dto(v));
+            gameplay
+                .shop
+                .import_player_state(uid, &player_json_to_dto(v));
         }
         if let Some(v) = profile.raffle_state.get("gp_trader_shop") {
             gameplay
@@ -1245,7 +1360,9 @@ pub fn import_gameplay_engines_from_profile_with_options(
         gameplay.copy.set_fresher_reward_index(uid, 2);
     }
     if let Some(v) = profile.raffle_state.get("gp_arena") {
-        gameplay.arena.import_player_state(uid, &player_json_to_dto(v));
+        gameplay
+            .arena
+            .import_player_state(uid, &player_json_to_dto(v));
     }
     if let Some(v) = profile.raffle_state.get("gp_mail") {
         gameplay
@@ -1253,7 +1370,9 @@ pub fn import_gameplay_engines_from_profile_with_options(
             .import_player_state(uid, &player_json_to_dto(v));
     }
     if let Some(v) = profile.raffle_state.get("gp_shop") {
-        gameplay.shop.import_player_state(uid, &player_json_to_dto(v));
+        gameplay
+            .shop
+            .import_player_state(uid, &player_json_to_dto(v));
     }
     if let Some(v) = profile.raffle_state.get("gp_babel_shop") {
         gameplay
@@ -1400,11 +1519,21 @@ mod tests {
     fn rfc1950_zlib_header_check_detects_compressed_blobs_in_o1() {
         let compressed = zlib_compress(b"Tam Quoc Chi GServer battle record payload");
         assert!(is_already_zlib_compressed(&compressed));
-        assert!(is_already_zlib_compressed(&[0x78, 0x01, 0x03, 0x00, 0x00, 0x01]));
-        assert!(is_already_zlib_compressed(&[0x78, 0x9C, 0x03, 0x00, 0x00, 0x01]));
-        assert!(is_already_zlib_compressed(&[0x78, 0xDA, 0x03, 0x00, 0x00, 0x01]));
-        assert!(!is_already_zlib_compressed(&[0x78, 0x00, 0x03, 0x00, 0x00, 0x01]));
+        assert!(is_already_zlib_compressed(&[
+            0x78, 0x01, 0x03, 0x00, 0x00, 0x01
+        ]));
+        assert!(is_already_zlib_compressed(&[
+            0x78, 0x9C, 0x03, 0x00, 0x00, 0x01
+        ]));
+        assert!(is_already_zlib_compressed(&[
+            0x78, 0xDA, 0x03, 0x00, 0x00, 0x01
+        ]));
+        assert!(!is_already_zlib_compressed(&[
+            0x78, 0x00, 0x03, 0x00, 0x00, 0x01
+        ]));
         assert!(!is_already_zlib_compressed(&[0x78, 0x9C, 0x00]));
-        assert!(!is_already_zlib_compressed(&[0x0A, 0x0B, 0x01, 0x01, 0x00, 0x00]));
+        assert!(!is_already_zlib_compressed(&[
+            0x0A, 0x0B, 0x01, 0x01, 0x00, 0x00
+        ]));
     }
 }

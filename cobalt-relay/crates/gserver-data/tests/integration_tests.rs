@@ -53,7 +53,10 @@ fn test_02_bt_decrypt_real_encrypted_client_lua_byte_for_byte() {
     assert_eq!(REAL_DEC_LUA.len(), 1697);
 
     let decrypted = bt_decrypt_strict(REAL_ENC_LUA).expect("real client Lua must decrypt cleanly");
-    assert_eq!(decrypted, REAL_DEC_LUA, "byte-for-byte match against real client Lua");
+    assert_eq!(
+        decrypted, REAL_DEC_LUA,
+        "byte-for-byte match against real client Lua"
+    );
 
     let text = std::str::from_utf8(&decrypted).expect("decrypted Lua is valid UTF-8");
     assert!(text.contains("MainTownSceneReader"));
@@ -193,16 +196,25 @@ fn test_10_decrypt_real_sqlite_online_db_hex_cells() {
         "FEFEFEFE2D000000010700000000000000000000000000000000000000000000136EEC696C65003560706CC3BE7460638FB37674FEE16B83BA6E04E1F6ADC22C6F30B02C367C11377030367C31";
     let dec1 = decrypt_babeltime_cell(online_row1_hex).expect("online.db row 1 hex cell decrypt");
     let parsed1 = parse_babeltime_data_row(&schema, &dec1);
-    assert_eq!(parsed1.get("online_seconds").and_then(BtFieldValue::as_i64), Some(300));
+    assert_eq!(
+        parsed1.get("online_seconds").and_then(BtFieldValue::as_i64),
+        Some(300)
+    );
 }
 
 // 11. Babeltime data row & RewardTriple parsing
 #[test]
 fn test_11_babeltime_data_row_and_reward_triple_parsing() {
     let schema = parse_babeltime_schema_row("des,online_seconds,reward\\~,,array");
-    let row = parse_babeltime_data_row(&schema, "Online 5 phút có thể nhận,300,4|17002|5\\~1|0|150000");
+    let row = parse_babeltime_data_row(
+        &schema,
+        "Online 5 phút có thể nhận,300,4|17002|5\\~1|0|150000",
+    );
 
-    assert_eq!(row.get("online_seconds").and_then(BtFieldValue::as_i64), Some(300));
+    assert_eq!(
+        row.get("online_seconds").and_then(BtFieldValue::as_i64),
+        Some(300)
+    );
     match row.get("reward") {
         Some(BtFieldValue::Array(items)) => {
             assert_eq!(items.len(), 2);
@@ -230,7 +242,10 @@ fn test_12_asset_path_utilities() {
         "C:/GCLIENT/assets/database/hero.db"
     );
     assert_eq!(
-        resolve_relative_asset_path("../dbReader/HeroReader.lua", "scripts/game/modules/HeroUtil.lua"),
+        resolve_relative_asset_path(
+            "../dbReader/HeroReader.lua",
+            "scripts/game/modules/HeroUtil.lua"
+        ),
         "scripts/game/dbReader/HeroReader.lua"
     );
     assert_eq!(
@@ -344,8 +359,14 @@ fn test_16_chests_fragments_and_red_gold_gear_suits() {
     // Red Hero Choice Chest
     assert_eq!(item_by_tid(27506).unwrap().name_vi, "Túi Chọn Tướng Đỏ");
     // Zhao Yun & Lu Bu Shards
-    assert_eq!(item_by_tid(50201).unwrap().category, ItemCategory::HeroFragment);
-    assert_eq!(item_by_tid(50401).unwrap().category, ItemCategory::HeroFragment);
+    assert_eq!(
+        item_by_tid(50201).unwrap().category,
+        ItemCategory::HeroFragment
+    );
+    assert_eq!(
+        item_by_tid(50401).unwrap().category,
+        ItemCategory::HeroFragment
+    );
 
     // Red Gear Suits (601 = Nhiệt huyết bừng bừng, 602 = Long Hoàng Ngạo Thế)
     assert_eq!(GEAR_SUITS.len(), 23);
@@ -353,7 +374,10 @@ fn test_16_chests_fragments_and_red_gold_gear_suits() {
     assert_eq!(red_suit.quality, 6);
     assert_eq!(red_suit.suit_items, &[116004, 126004, 136004, 146004]);
     for &arm_tid in red_suit.suit_items {
-        assert_eq!(item_by_tid(arm_tid).unwrap().category, ItemCategory::RedGear);
+        assert_eq!(
+            item_by_tid(arm_tid).unwrap().category,
+            ItemCategory::RedGear
+        );
     }
 
     // Gold Gear Suits (701 = Phượng Linh Thiên Hạ, 702 = Long Diệu Cửu Châu)
@@ -361,7 +385,10 @@ fn test_16_chests_fragments_and_red_gold_gear_suits() {
     assert_eq!(gold_suit.quality, 7);
     assert_eq!(gold_suit.suit_items, &[117001, 127001, 137001, 147001]);
     for &arm_tid in gold_suit.suit_items {
-        assert_eq!(item_by_tid(arm_tid).unwrap().category, ItemCategory::GoldGear);
+        assert_eq!(
+            item_by_tid(arm_tid).unwrap().category,
+            ItemCategory::GoldGear
+        );
     }
 }
 
@@ -449,11 +476,30 @@ fn test_19_level_exp_curve_lua_parity() {
 #[test]
 fn test_20_embedded_curated_json_integrity() {
     let doc = embedded_curated_json().expect("embedded curated_templates.json must parse");
-    assert_eq!(doc.get("game").and_then(|v| v.as_str()), Some("GServer (vnsg2)"));
-    assert_eq!(doc.get("protagonists").and_then(|v| v.as_array()).map(|a| a.len()), Some(2));
-    assert_eq!(doc.get("heroes").and_then(|v| v.as_array()).map(|a| a.len()), Some(HEROES.len()));
-    assert_eq!(doc.get("items").and_then(|v| v.as_array()).map(|a| a.len()), Some(ITEMS.len()));
-    assert_eq!(doc.get("towns").and_then(|v| v.as_array()).map(|a| a.len()), Some(4));
+    assert_eq!(
+        doc.get("game").and_then(|v| v.as_str()),
+        Some("GServer (vnsg2)")
+    );
+    assert_eq!(
+        doc.get("protagonists")
+            .and_then(|v| v.as_array())
+            .map(|a| a.len()),
+        Some(2)
+    );
+    assert_eq!(
+        doc.get("heroes")
+            .and_then(|v| v.as_array())
+            .map(|a| a.len()),
+        Some(HEROES.len())
+    );
+    assert_eq!(
+        doc.get("items").and_then(|v| v.as_array()).map(|a| a.len()),
+        Some(ITEMS.len())
+    );
+    assert_eq!(
+        doc.get("towns").and_then(|v| v.as_array()).map(|a| a.len()),
+        Some(4)
+    );
 }
 
 // 21. JSON parser Unicode escapes, surrogate pairs, negatives, floats, nested structures & errors
@@ -473,7 +519,8 @@ fn test_21_json_parser_edge_cases() {
 // 22. End-to-end ExportedDatabaseDir + GameDataStore directory loader test
 #[test]
 fn test_22_exported_database_dir_and_game_data_store() {
-    let tmp_dir: PathBuf = std::env::temp_dir().join(format!("gserver_loader_test_{}", std::process::id()));
+    let tmp_dir: PathBuf =
+        std::env::temp_dir().join(format!("gserver_loader_test_{}", std::process::id()));
     let _ = fs::remove_dir_all(&tmp_dir);
     fs::create_dir_all(tmp_dir.join("town")).unwrap();
     fs::create_dir_all(tmp_dir.join("hero")).unwrap();
@@ -545,8 +592,16 @@ fn test_23_hero_exp_curves_and_fragments_consistency() {
             hero.name_en,
             hero.exp_curve_id
         );
-        assert!(hero.fragment_tid >= 50101, "Hero {} missing authentic fragment_tid", hero.htid);
-        assert!(hero.fragment_count >= 40, "Hero {} invalid fragment_count", hero.htid);
+        assert!(
+            hero.fragment_tid >= 50101,
+            "Hero {} missing authentic fragment_tid",
+            hero.htid
+        );
+        assert!(
+            hero.fragment_count >= 40,
+            "Hero {} invalid fragment_count",
+            hero.htid
+        );
     }
 }
 
@@ -565,7 +620,10 @@ fn test_24_decrypt_real_sqlite_town_db_hex_cells() {
         "FEFEFEFE5C000000010800000000000000000000000000000000000000000000EB90FCA01B20C867597965AAD1202B68A2B42B2C6630465C21318730A57E73321E5C41304433DA7E1D30965CC1304F303D7E7530675C08306F309A31D534735C51340F2C442CB7300031962C8C354F2C512C752C65354630732C9A2C";
     let dec1 = decrypt_babeltime_cell(town_row1_hex).expect("town.db row 1 hex cell decrypt");
     let row1 = parse_babeltime_data_row(&schema, &dec1);
-    assert_eq!(row1.get("name").and_then(BtFieldValue::as_str), Some("Đào Nguyên Thôn"));
+    assert_eq!(
+        row1.get("name").and_then(BtFieldValue::as_str),
+        Some("Đào Nguyên Thôn")
+    );
     assert_eq!(row1.get("in_level").and_then(BtFieldValue::as_i64), Some(0));
     assert_eq!(row1.get("max_x").and_then(BtFieldValue::as_i64), Some(2500));
 }
@@ -581,7 +639,8 @@ fn test_25_babeltime_cell_plaintext_and_corrupted_header_errors() {
 
     // 32-byte `FEFEFEFE` header claiming 99 payload bytes when 0 payload bytes follow -> PayloadLengthMismatch
     let bad_len_hex = "FEFEFEFE63000000010700000000000000000000000000000000000000000000";
-    let err_len = decrypt_babeltime_cell(bad_len_hex).expect_err("corrupt header payload_len must fail");
+    let err_len =
+        decrypt_babeltime_cell(bad_len_hex).expect_err("corrupt header payload_len must fail");
     assert_eq!(err_len.status, DecryptStatus::PayloadLengthMismatch);
 
     // 32-byte `FEFEFEFE` header with key_index = 0x20 (out of range) -> InvalidKeyIndex
@@ -728,12 +787,30 @@ fn test_27_table_driven_authentic_hero_and_tier_battle_skills() {
         (3101, 0, 5410102, 5410101, "Thần-Trương Liêu (Dark-Gold)"),
         (4101, 0, 5510102, 5510101, "Ma-Trương Liêu (Purple-Gold)"),
         (5101, 0, 5610102, 5610101, "Tiên-Trương Liêu (Color-Gold)"),
-        (6101, 0, 6610102, 6610101, "Tôn-Trương Liêu (Tray-Gold direct hero.db)"),
-        (8101, 0, 7610102, 7610101, "Iron-Gold Trương Liêu (direct hero.db)"),
+        (
+            6101,
+            0,
+            6610102,
+            6610101,
+            "Tôn-Trương Liêu (Tray-Gold direct hero.db)",
+        ),
+        (
+            8101,
+            0,
+            7610102,
+            7610101,
+            "Iron-Gold Trương Liêu (direct hero.db)",
+        ),
         (102, 0, 10202, 10201, "Tư Mã Ý"),
         (103, 0, 10302, 10301, "Quách Gia base"),
         (1103, 0, 110302, 110301, "Quách Gia Red evolved"),
-        (7103, 0, 7610302, 7610301, "Gild-Gold Quách Gia (direct hero.db)"),
+        (
+            7103,
+            0,
+            7610302,
+            7610301,
+            "Gild-Gold Quách Gia (direct hero.db)",
+        ),
         (106, 0, 10602, 10601, "Tào Tháo"),
         (201, 0, 20102, 20101, "Triệu Vân base"),
         (2201, 0, 5320102, 5320101, "Thánh-Triệu Vân"),
@@ -1003,7 +1080,10 @@ fn test_30_m3_monster_skills_extra_monsters_and_switch_rules() {
         TM_FUNCTION_NODE_RULES,
     };
 
-    assert_eq!((FALLBACK_NORMAL_SKILL_ID, FALLBACK_RAGE_SKILL_ID), (102, 101));
+    assert_eq!(
+        (FALLBACK_NORMAL_SKILL_ID, FALLBACK_RAGE_SKILL_ID),
+        (102, 101)
+    );
     assert_eq!(monster_skills_by_id(1010111), Some((101502, 101501)));
     assert_eq!(monster_skills_by_id(1010113), Some((101202, 101201)));
     assert_eq!(monster_skills_by_id(10010292), Some((40302, 93)));
@@ -1017,8 +1097,12 @@ fn test_30_m3_monster_skills_extra_monsters_and_switch_rules() {
     );
     assert_eq!(stage_extra_monsters(100102), &[10010292, 10010293]);
     assert_eq!(stage_extra_monsters(100101), &[1]);
-    assert!(FUNCTION_NODE_RULES.iter().any(|&(id, lv, _)| id == 46 && lv == 18));
-    assert!(FUNCTION_NODE_RULES.iter().any(|&(id, lv, _)| id == 133 && lv == 80));
+    assert!(FUNCTION_NODE_RULES
+        .iter()
+        .any(|&(id, lv, _)| id == 46 && lv == 18));
+    assert!(FUNCTION_NODE_RULES
+        .iter()
+        .any(|&(id, lv, _)| id == 133 && lv == 80));
     assert!(!TM_FUNCTION_NODE_RULES.is_empty());
 }
 
@@ -1047,7 +1131,10 @@ fn test_32_pillar_1_1_authentic_monster_and_tm_stage_resolution() {
 
     // All 47,921 valid monster.db rows (including 241 u64 rows > u32::MAX) are indexed
     assert_eq!(MONSTER_SKILL_INDEX.len(), 47_921);
-    assert_eq!(monster_skills_by_id(10_001_010_101), Some((20_003_102, 20_003_101)));
+    assert_eq!(
+        monster_skills_by_id(10_001_010_101),
+        Some((20_003_102, 20_003_101))
+    );
     assert_eq!(
         resolve_unit_or_monster_battle_skills_u64(10_001_010_101),
         (20_003_102, 20_003_101)
@@ -1069,7 +1156,9 @@ fn test_32_pillar_1_1_authentic_monster_and_tm_stage_resolution() {
     assert_eq!(tm_10111.len(), 6);
     assert_eq!(tm_10111[0], (38_120_111, 0));
     assert_eq!(tm_10111[5], (38_120_116, 5));
-    let m_38120111 = db.monster_record(38_120_111).expect("TM Dota 10111 monster");
+    let m_38120111 = db
+        .monster_record(38_120_111)
+        .expect("TM Dota 10111 monster");
     assert_eq!(m_38120111.max_hp, 124_360_752);
     assert_eq!(m_38120111.gen_atk, 4_981_118);
     assert_eq!(m_38120111.pdef, 642_473);
@@ -1099,8 +1188,8 @@ fn test_33_wave1_optimizations_parity_and_edge_cases() {
     use gserver_data::{
         all_hero_skill_entries, authentic_arena_rank_reward, authentic_exp_curves, authentic_mode,
         bt_decrypt_strict, bt_encrypt_vec, clear_runtime_key_tables, decrypt_babeltime_cell,
-        embedded_curated_json, find_inherited_tier_skill_entry, hero_by_name, is_validated_skill_id,
-        parse_json, register_key_table, JsonValue, LEVEL_EXP_CURVES,
+        embedded_curated_json, find_inherited_tier_skill_entry, hero_by_name,
+        is_validated_skill_id, parse_json, register_key_table, JsonValue, LEVEL_EXP_CURVES,
     };
 
     // 1. Direct serde::Deserialize JsonValue edge cases: u64 > i64::MAX -> Float, BOM, nested maps
@@ -1141,7 +1230,8 @@ fn test_33_wave1_optimizations_parity_and_edge_cases() {
                 running = running.saturating_add(curve.exp_by_index[lv as usize]);
                 for probe in [expected_total.saturating_sub(1), expected_total, running] {
                     let mut ref_lv = 1u32;
-                    while probe >= curve.total_exp_for_level(ref_lv + 1) && curve.can_level_up(ref_lv)
+                    while probe >= curve.total_exp_for_level(ref_lv + 1)
+                        && curve.can_level_up(ref_lv)
                     {
                         ref_lv += 1;
                     }
@@ -1152,7 +1242,15 @@ fn test_33_wave1_optimizations_parity_and_edge_cases() {
     }
 
     for curve in authentic_exp_curves().values().take(12) {
-        for lv in [1u32, 2, 10, 50, 100, curve.max_level(), curve.max_level() + 5] {
+        for lv in [
+            1u32,
+            2,
+            10,
+            50,
+            100,
+            curve.max_level(),
+            curve.max_level() + 5,
+        ] {
             let expected_total = if lv <= 1 || curve.exp_by_level.is_empty() {
                 0
             } else {
@@ -1228,7 +1326,10 @@ fn test_33_wave1_optimizations_parity_and_edge_cases() {
     assert_eq!(authentic_arena_rank_reward(11).map(|r| r.id), Some(7));
     assert_eq!(authentic_arena_rank_reward(100_000).map(|r| r.id), Some(20));
     assert_eq!(authentic_arena_rank_reward(100_001).map(|r| r.id), Some(21));
-    assert_eq!(authentic_arena_rank_reward(5_000_000).map(|r| r.id), Some(21));
+    assert_eq!(
+        authentic_arena_rank_reward(5_000_000).map(|r| r.id),
+        Some(21)
+    );
     assert!(authentic_mode("nonexistent_mode", 1).is_none());
 
     // 6. bt_decrypt 1-byte custom runtime key & lowercase/non-hex-tail decrypt_babeltime_cell

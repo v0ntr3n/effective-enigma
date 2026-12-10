@@ -28,7 +28,9 @@ impl DeterministicPrng {
             z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
             z ^ (z >> 31)
         };
-        Self { s: [next_sm(), next_sm(), next_sm(), next_sm()] }
+        Self {
+            s: [next_sm(), next_sm(), next_sm(), next_sm()],
+        }
     }
 
     pub fn next_u64(&mut self) -> u64 {
@@ -43,10 +45,22 @@ impl DeterministicPrng {
         result
     }
 
-    pub fn next_u32(&mut self) -> u32 { (self.next_u64() >> 32) as u32 }
-    pub fn next_u8(&mut self) -> u8 { (self.next_u64() & 0xFF) as u8 }
-    pub fn gen_range(&mut self, upper: usize) -> usize { if upper <= 1 { 0 } else { (self.next_u64() as usize) % upper } }
-    pub fn gen_bool(&mut self) -> bool { (self.next_u64() & 1) != 0 }
+    pub fn next_u32(&mut self) -> u32 {
+        (self.next_u64() >> 32) as u32
+    }
+    pub fn next_u8(&mut self) -> u8 {
+        (self.next_u64() & 0xFF) as u8
+    }
+    pub fn gen_range(&mut self, upper: usize) -> usize {
+        if upper <= 1 {
+            0
+        } else {
+            (self.next_u64() as usize) % upper
+        }
+    }
+    pub fn gen_bool(&mut self) -> bool {
+        (self.next_u64() & 1) != 0
+    }
 
     pub fn fill_bytes(&mut self, buf: &mut [u8]) {
         let mut i = 0;
@@ -62,21 +76,53 @@ impl DeterministicPrng {
 
     pub fn gen_amf3_value(&mut self, depth: usize, max_depth: usize) -> Amf3Value {
         const POOL: &[&[u8]] = &[
-            b"", b"err", b"ok", b"ret", b"callback", b"callbackName",
-            b"token", b"time", b"user.login_2", b"vnsg2", b"\x00\xFF\xFE\x80raw_lua_binary\x00",
+            b"",
+            b"err",
+            b"ok",
+            b"ret",
+            b"callback",
+            b"callbackName",
+            b"token",
+            b"time",
+            b"user.login_2",
+            b"vnsg2",
+            b"\x00\xFF\xFE\x80raw_lua_binary\x00",
         ];
         const INTS: &[i64] = &[
-            -268_435_457, AMF3_INT_MIN as i64, -2_097_152, -16_384, -128, -1, 0, 1,
-            127, 128, 16_383, 16_384, 2_097_151, 2_097_152, AMF3_INT_MAX as i64,
-            268_435_456, 1_795_500_450, -1_795_500_450,
+            -268_435_457,
+            AMF3_INT_MIN as i64,
+            -2_097_152,
+            -16_384,
+            -128,
+            -1,
+            0,
+            1,
+            127,
+            128,
+            16_383,
+            16_384,
+            2_097_151,
+            2_097_152,
+            AMF3_INT_MAX as i64,
+            268_435_456,
+            1_795_500_450,
+            -1_795_500_450,
         ];
 
         match self.gen_range(if depth >= max_depth { 8 } else { 11 }) {
             0 => Amf3Value::Undefined,
             1 => Amf3Value::Null,
             2 => Amf3Value::Bool(self.gen_bool()),
-            3 => Amf3Value::from_i64_auto(if self.gen_bool() { INTS[self.gen_range(INTS.len())] } else { ((self.next_u32() as i32) >> 3) as i64 }),
-            4 => Amf3Value::Double(if self.gen_range(6) == 0 { -0.0 } else { (self.next_u64() as i64 as f64) / 1024.5 }),
+            3 => Amf3Value::from_i64_auto(if self.gen_bool() {
+                INTS[self.gen_range(INTS.len())]
+            } else {
+                ((self.next_u32() as i32) >> 3) as i64
+            }),
+            4 => Amf3Value::Double(if self.gen_range(6) == 0 {
+                -0.0
+            } else {
+                (self.next_u64() as i64 as f64) / 1024.5
+            }),
             5 => {
                 if self.gen_bool() {
                     Amf3Value::String(POOL[self.gen_range(POOL.len())].to_vec())
@@ -95,24 +141,56 @@ impl DeterministicPrng {
             8 if self.gen_range(3) == 0 => Amf3Value::empty_lua_table(),
             8 => {
                 let (an, dn) = (self.gen_range(3), self.gen_range(5));
-                let assoc = (0..an).map(|i| (format!("k{i}_{}", self.gen_range(4)).into_bytes(), self.gen_amf3_value(depth + 1, max_depth))).collect();
-                let dense = (0..dn).map(|_| self.gen_amf3_value(depth + 1, max_depth)).collect();
+                let assoc = (0..an)
+                    .map(|i| {
+                        (
+                            format!("k{i}_{}", self.gen_range(4)).into_bytes(),
+                            self.gen_amf3_value(depth + 1, max_depth),
+                        )
+                    })
+                    .collect();
+                let dense = (0..dn)
+                    .map(|_| self.gen_amf3_value(depth + 1, max_depth))
+                    .collect();
                 Amf3Value::Array { assoc, dense }
             }
             9 => {
                 let n = self.gen_range(5);
                 let dynamic_members = (0..n)
                     .map(|idx| {
-                        let k = match idx { 0 => b"err".to_vec(), 1 => b"ret".to_vec(), _ => format!("f{idx}").into_bytes() };
+                        let k = match idx {
+                            0 => b"err".to_vec(),
+                            1 => b"ret".to_vec(),
+                            _ => format!("f{idx}").into_bytes(),
+                        };
                         (k, self.gen_amf3_value(depth + 1, max_depth))
                     })
                     .collect();
-                Amf3Value::Object { class_name: Vec::new(), dynamic: true, sealed: Vec::new(), dynamic_members, externalizable: None }
+                Amf3Value::Object {
+                    class_name: Vec::new(),
+                    dynamic: true,
+                    sealed: Vec::new(),
+                    dynamic_members,
+                    externalizable: None,
+                }
             }
             _ => {
                 let n = 1 + self.gen_range(3);
-                let sealed = (0..n).map(|idx| (format!("s{idx}").into_bytes(), self.gen_amf3_value(depth + 1, max_depth))).collect();
-                Amf3Value::Object { class_name: b"bt.Model".to_vec(), dynamic: false, sealed, dynamic_members: Vec::new(), externalizable: None }
+                let sealed = (0..n)
+                    .map(|idx| {
+                        (
+                            format!("s{idx}").into_bytes(),
+                            self.gen_amf3_value(depth + 1, max_depth),
+                        )
+                    })
+                    .collect();
+                Amf3Value::Object {
+                    class_name: b"bt.Model".to_vec(),
+                    dynamic: false,
+                    sealed,
+                    dynamic_members: Vec::new(),
+                    externalizable: None,
+                }
             }
         }
     }
@@ -129,7 +207,11 @@ pub struct FuzzCampaignSummary {
 
 pub fn run_deterministic_fuzz_campaign(seed: u64, iterations: usize) -> FuzzCampaignSummary {
     let (mut rng, mut summary) = (DeterministicPrng::new(seed), FuzzCampaignSummary::default());
-    let (http_cfg, http_metrics, http_sessions) = (HttpGatewayConfig::default(), HttpGatewayMetrics::default(), Mutex::new(HashMap::new()));
+    let (http_cfg, http_metrics, http_sessions) = (
+        HttpGatewayConfig::default(),
+        HttpGatewayMetrics::default(),
+        Mutex::new(HashMap::new()),
+    );
 
     for _ in 0..iterations {
         let val = rng.gen_amf3_value(0, 4);
@@ -139,10 +221,15 @@ pub fn run_deterministic_fuzz_campaign(seed: u64, iterations: usize) -> FuzzCamp
         assert_amf3_bits_eq(&val, &decoded);
 
         let compressed = zlib_compress(&encoded);
-        assert_eq!(zlib_decompress_bounded(&compressed, 1024 * 1024).expect("zlib"), encoded);
+        assert_eq!(
+            zlib_decompress_bounded(&compressed, 1024 * 1024).expect("zlib"),
+            encoded
+        );
 
         let lc_pkt = encode_client_lc_packet(&encoded, rng.gen_bool());
-        let out_pkts = ServerRxStreamDecoder::new(65536, 65536).push_bytes(&lc_pkt).expect("lcpacket");
+        let out_pkts = ServerRxStreamDecoder::new(65536, 65536)
+            .push_bytes(&lc_pkt)
+            .expect("lcpacket");
         assert_eq!(out_pkts.len(), 1);
         assert_amf3_bits_eq(&val, &out_pkts[0].value);
         summary.structured_roundtrips += 1;
@@ -204,9 +291,21 @@ pub fn run_deterministic_fuzz_campaign(seed: u64, iterations: usize) -> FuzzCamp
         rng.fill_bytes(&mut qbytes);
         let noisy_q: String = qbytes
             .iter()
-            .map(|&b| match b % 8 { 0 => '&', 1 => '=', 2 => '%', 3 => '?', _ => (b'a' + (b % 26)) as char })
+            .map(|&b| match b % 8 {
+                0 => '&',
+                1 => '=',
+                2 => '%',
+                3 => '?',
+                _ => (b'a' + (b % 26)) as char,
+            })
             .collect();
-        let (status, _, body) = route_sdk_http_request(&format!("/phone/gethash/?&{noisy_q}"), Some("PHPSESSID=fuzz;;="), &http_cfg, &http_metrics, &http_sessions);
+        let (status, _, body) = route_sdk_http_request(
+            &format!("/phone/gethash/?&{noisy_q}"),
+            Some("PHPSESSID=fuzz;;="),
+            &http_cfg,
+            &http_metrics,
+            &http_sessions,
+        );
         assert_eq!(status, 200);
         assert!(body.starts_with('{'));
         summary.mutated_http_cases += 1;
@@ -223,8 +322,18 @@ pub fn assert_amf3_bits_eq(a: &Amf3Value, b: &Amf3Value) {
         }
     };
     match (a, b) {
-        (Amf3Value::Double(da), Amf3Value::Double(db)) | (Amf3Value::Date(da), Amf3Value::Date(db)) => assert_eq!(da.to_bits(), db.to_bits()),
-        (Amf3Value::Array { assoc: aa, dense: da }, Amf3Value::Array { assoc: ab, dense: db }) => {
+        (Amf3Value::Double(da), Amf3Value::Double(db))
+        | (Amf3Value::Date(da), Amf3Value::Date(db)) => assert_eq!(da.to_bits(), db.to_bits()),
+        (
+            Amf3Value::Array {
+                assoc: aa,
+                dense: da,
+            },
+            Amf3Value::Array {
+                assoc: ab,
+                dense: db,
+            },
+        ) => {
             check_pairs(aa, ab);
             assert_eq!(da.len(), db.len());
             for (va, vb) in da.iter().zip(db.iter()) {
@@ -232,8 +341,20 @@ pub fn assert_amf3_bits_eq(a: &Amf3Value, b: &Amf3Value) {
             }
         }
         (
-            Amf3Value::Object { class_name: ca, dynamic: dyna, sealed: sa, dynamic_members: dma, externalizable: ea },
-            Amf3Value::Object { class_name: cb, dynamic: dynb, sealed: sb, dynamic_members: dmb, externalizable: eb },
+            Amf3Value::Object {
+                class_name: ca,
+                dynamic: dyna,
+                sealed: sa,
+                dynamic_members: dma,
+                externalizable: ea,
+            },
+            Amf3Value::Object {
+                class_name: cb,
+                dynamic: dynb,
+                sealed: sb,
+                dynamic_members: dmb,
+                externalizable: eb,
+            },
         ) => {
             assert_eq!((ca, dyna), (cb, dynb));
             check_pairs(sa, sb);

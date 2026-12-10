@@ -15,10 +15,10 @@ use gserver_http::url::{
 use gserver_http::{
     compute_account_auth_sig, compute_guest_auth_sig, compute_mapi_signature, hmac_md5_hex,
     md5_hex, parse_json, sign_mapi_url, sort_url_params, start_mapi_server,
-    verify_mapi_query_signature, GameServerEntry, JsonNumber, JsonObject, JsonValue, HttpServerHandle,
-    MapiService, RoleSummary, ScriptPatchEntry, ServerConfig, ServerStatus, VersionPolicy,
-    COOKIE_GAME_SESSION, COOKIE_PHPSESSID, DEFAULT_AUTH_SECRET, DEFAULT_FALLBACK_SIGN_KEY,
-    DEFAULT_GTSDK_GAME_ID, VNSG2_MAPI_APP_KEY,
+    verify_mapi_query_signature, GameServerEntry, HttpServerHandle, JsonNumber, JsonObject,
+    JsonValue, MapiService, RoleSummary, ScriptPatchEntry, ServerConfig, ServerStatus,
+    VersionPolicy, COOKIE_GAME_SESSION, COOKIE_PHPSESSID, DEFAULT_AUTH_SECRET,
+    DEFAULT_FALLBACK_SIGN_KEY, DEFAULT_GTSDK_GAME_ID, VNSG2_MAPI_APP_KEY,
 };
 
 #[derive(Debug)]
@@ -31,7 +31,8 @@ struct RawHttpResp {
 
 impl RawHttpResp {
     fn json(&self) -> JsonValue {
-        parse_json(&self.body).unwrap_or_else(|e| panic!("JSON parse failed ({e}): {:?}", self.body))
+        parse_json(&self.body)
+            .unwrap_or_else(|e| panic!("JSON parse failed ({e}): {:?}", self.body))
     }
 }
 
@@ -43,7 +44,8 @@ fn spawn_srv(cfg: ServerConfig) -> (Arc<MapiService>, HttpServerHandle, SocketAd
 
 fn connect_loopback(addr: SocketAddr) -> TcpStream {
     let s = TcpStream::connect(addr).expect("connect loopback");
-    s.set_read_timeout(Some(Duration::from_secs(5))).expect("set timeout");
+    s.set_read_timeout(Some(Duration::from_secs(5)))
+        .expect("set timeout");
     s
 }
 
@@ -74,7 +76,12 @@ fn read_http_response(stream: &mut TcpStream, head_only: bool) -> RawHttpResp {
     let mut reader = BufReader::new(stream);
     let mut status_line = String::new();
     reader.read_line(&mut status_line).unwrap();
-    let status: u16 = status_line.split_whitespace().nth(1).unwrap().parse().unwrap();
+    let status: u16 = status_line
+        .split_whitespace()
+        .nth(1)
+        .unwrap()
+        .parse()
+        .unwrap();
     let (mut headers, mut cookies, mut content_length) = (Vec::new(), BTreeMap::new(), 0usize);
     loop {
         let mut line = String::new();
@@ -98,7 +105,12 @@ fn read_http_response(stream: &mut TcpStream, head_only: bool) -> RawHttpResp {
     if !body_bytes.is_empty() {
         reader.read_exact(&mut body_bytes).unwrap();
     }
-    RawHttpResp { status, headers, cookies, body: String::from_utf8_lossy(&body_bytes).into_owned() }
+    RawHttpResp {
+        status,
+        headers,
+        cookies,
+        body: String::from_utf8_lossy(&body_bytes).into_owned(),
+    }
 }
 
 fn http_method(addr: SocketAddr, method: &str, target: &str) -> RawHttpResp {
@@ -115,7 +127,13 @@ fn http_get(addr: SocketAddr, target: &str, cookie: Option<&str>) -> RawHttpResp
     send_raw_http_on_stream(&mut s, "GET", target, &hdrs, b"")
 }
 
-fn http_post(addr: SocketAddr, target: &str, ct: &str, body: &[u8], cookie: Option<&str>) -> RawHttpResp {
+fn http_post(
+    addr: SocketAddr,
+    target: &str,
+    ct: &str,
+    body: &[u8],
+    cookie: Option<&str>,
+) -> RawHttpResp {
     let mut s = connect_loopback(addr);
     let mut hdrs = vec![("Connection", "close"), ("Content-Type", ct)];
     if let Some(c) = cookie {
@@ -131,9 +149,18 @@ fn test_01_rfc1321_md5_official_vectors() {
         ("a", "0cc175b9c0f1b6a831c399e269772661"),
         ("abc", "900150983cd24fb0d6963f7d28e17f72"),
         ("message digest", "f96b697d7cb7938d525a2f31aaf161d0"),
-        ("abcdefghijklmnopqrstuvwxyz", "c3fcd3d76192e4007dfb496cca67e13b"),
-        ("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789", "d174ab98d277d9f5a5611c2c9f419d9f"),
-        ("12345678901234567890123456789012345678901234567890123456789012345678901234567890", "57edf4a22be3c955ac49da2e2107b67a"),
+        (
+            "abcdefghijklmnopqrstuvwxyz",
+            "c3fcd3d76192e4007dfb496cca67e13b",
+        ),
+        (
+            "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789",
+            "d174ab98d277d9f5a5611c2c9f419d9f",
+        ),
+        (
+            "12345678901234567890123456789012345678901234567890123456789012345678901234567890",
+            "57edf4a22be3c955ac49da2e2107b67a",
+        ),
     ] {
         assert_eq!(md5_hex(msg), exp);
     }
@@ -151,15 +178,33 @@ fn test_02_md5_multi_chunk_streaming_boundary() {
 
 #[test]
 fn test_03_rfc2104_hmac_md5_vectors() {
-    assert_eq!(hmac_md5_hex(&[0x0bu8; 16], b"Hi There"), "9294727a3638bb1c13f48ef8158bfc9d");
-    assert_eq!(hmac_md5_hex(b"Jefe", b"what do ya want for nothing?"), "750c783e6ab0b503eaa86e310a5db738");
-    assert_eq!(hmac_md5_hex(&[0xaau8; 16], &[0xddu8; 50]), "56be34521d144c88dbb8c733f0e8b3f6");
-    assert_eq!(hmac_md5_hex(&[0xaau8; 80], b"Test Using Larger Than Block-Size Key - Hash Key First"), "6b1ab7fe4bd7bf8f0b62e6ce61b9d0cd");
+    assert_eq!(
+        hmac_md5_hex(&[0x0bu8; 16], b"Hi There"),
+        "9294727a3638bb1c13f48ef8158bfc9d"
+    );
+    assert_eq!(
+        hmac_md5_hex(b"Jefe", b"what do ya want for nothing?"),
+        "750c783e6ab0b503eaa86e310a5db738"
+    );
+    assert_eq!(
+        hmac_md5_hex(&[0xaau8; 16], &[0xddu8; 50]),
+        "56be34521d144c88dbb8c733f0e8b3f6"
+    );
+    assert_eq!(
+        hmac_md5_hex(
+            &[0xaau8; 80],
+            b"Test Using Larger Than Block-Size Key - Hash Key First"
+        ),
+        "6b1ab7fe4bd7bf8f0b62e6ce61b9d0cd"
+    );
 }
 
 #[test]
 fn test_04_live_capture_all_six_mapi_signatures_exact_match() {
-    let keys = vec![VNSG2_MAPI_APP_KEY.to_string(), DEFAULT_FALLBACK_SIGN_KEY.to_string()];
+    let keys = vec![
+        VNSG2_MAPI_APP_KEY.to_string(),
+        DEFAULT_FALLBACK_SIGN_KEY.to_string(),
+    ];
     for (url, expected_sign) in [
         ("http://127.0.0.1:8080/phone/applereview/?uuid=21a23244ed44810da2d40c6d4455e686&pl=android&os=android&gn=vnsg2&version=1.0.34&time=1795500444&sign=ae1afadf7779b11b79ca86e9d7fc72c7", "ae1afadf7779b11b79ca86e9d7fc72c7"),
         ("http://127.0.0.1:8080/phone/serverlist/?uuid=21a23244ed44810da2d40c6d4455e686&pl=android&os=android&gn=vnsg2&packageVersion=1.0.34&scriptVersion=1.0.1194&time=1795500444&sign=364dfa193b076f7ab50b8c4ce17bec20", "364dfa193b076f7ab50b8c4ce17bec20"),
@@ -184,9 +229,29 @@ fn test_05_sign_mapi_url_and_sort_url_params() {
 #[test]
 fn test_06_account_and_guest_signatures() {
     let pass_md5 = md5_hex("secret123");
-    let sig = compute_account_auth_sig(DEFAULT_AUTH_SECRET, DEFAULT_GTSDK_GAME_ID, "player01", &pass_md5, "1795500440");
-    assert_eq!(sig, md5_hex(format!("{DEFAULT_AUTH_SECRET}{DEFAULT_GTSDK_GAME_ID}player01{pass_md5}1795500440")));
-    assert_eq!(compute_guest_auth_sig(DEFAULT_AUTH_SECRET, DEFAULT_GTSDK_GAME_ID, "21a23244ed44810da2d40c6d4455e686", "1795500440").len(), 32);
+    let sig = compute_account_auth_sig(
+        DEFAULT_AUTH_SECRET,
+        DEFAULT_GTSDK_GAME_ID,
+        "player01",
+        &pass_md5,
+        "1795500440",
+    );
+    assert_eq!(
+        sig,
+        md5_hex(format!(
+            "{DEFAULT_AUTH_SECRET}{DEFAULT_GTSDK_GAME_ID}player01{pass_md5}1795500440"
+        ))
+    );
+    assert_eq!(
+        compute_guest_auth_sig(
+            DEFAULT_AUTH_SECRET,
+            DEFAULT_GTSDK_GAME_ID,
+            "21a23244ed44810da2d40c6d4455e686",
+            "1795500440"
+        )
+        .len(),
+        32
+    );
 }
 
 #[test]
@@ -202,18 +267,39 @@ fn test_07_url_percent_encode_decode_vietnamese_utf8() {
 #[test]
 fn test_08_request_target_and_path_normalization() {
     let (p1, q1) = split_request_target("/phone/serverlist/?uuid=abc&pl=android#frag");
-    assert_eq!((p1.as_str(), q1.as_str()), ("/phone/serverlist", "uuid=abc&pl=android"));
+    assert_eq!(
+        (p1.as_str(), q1.as_str()),
+        ("/phone/serverlist", "uuid=abc&pl=android")
+    );
     let (p2, q2) = split_request_target("http://127.0.0.1:8080/phone/gethash///?pid=1");
     assert_eq!((p2.as_str(), q2.as_str()), ("/phone/gethash", "pid=1"));
-    assert_eq!((normalize_path("/").as_str(), normalize_path("//phone//login///").as_str()), ("/", "/phone/login"));
+    assert_eq!(
+        (
+            normalize_path("/").as_str(),
+            normalize_path("//phone//login///").as_str()
+        ),
+        ("/", "/phone/login")
+    );
     let parsed = parse_query_params(&q1);
-    assert_eq!((parsed.get("uuid").map(String::as_str), parsed.get("pl").map(String::as_str)), (Some("abc"), Some("android")));
+    assert_eq!(
+        (
+            parsed.get("uuid").map(String::as_str),
+            parsed.get("pl").map(String::as_str)
+        ),
+        (Some("abc"), Some("android"))
+    );
 }
 
 #[test]
 fn test_09_cookie_header_parser() {
-    let cookies = parse_cookie_header("PHPSESSID=a8l2b6rupljq89ebag0lndj1s3; GSESS_ID=\"99887766aabb\"; theme=dark");
-    for (k, exp) in [("PHPSESSID", "a8l2b6rupljq89ebag0lndj1s3"), ("GSESS_ID", "99887766aabb"), ("theme", "dark")] {
+    let cookies = parse_cookie_header(
+        "PHPSESSID=a8l2b6rupljq89ebag0lndj1s3; GSESS_ID=\"99887766aabb\"; theme=dark",
+    );
+    for (k, exp) in [
+        ("PHPSESSID", "a8l2b6rupljq89ebag0lndj1s3"),
+        ("GSESS_ID", "99887766aabb"),
+        ("theme", "dark"),
+    ] {
         assert_eq!(cookies.get(k).map(String::as_str), Some(exp));
     }
 }
@@ -222,9 +308,15 @@ fn test_09_cookie_header_parser() {
 fn test_10_json_parse_unicode_escapes_and_surrogate_pairs() {
     let raw = r#"{"groupname":"S161.V\u00f5 X\u01b0\u01a1ng","emoji":"\uD83D\uDE80","escaped":"line1\n\"quoted\"\\slash\/"}"#;
     let parsed = parse_json(raw).expect("valid JSON");
-    assert_eq!(parsed.get("groupname").and_then(JsonValue::as_str), Some("S161.Võ Xương"));
+    assert_eq!(
+        parsed.get("groupname").and_then(JsonValue::as_str),
+        Some("S161.Võ Xương")
+    );
     assert_eq!(parsed.get("emoji").and_then(JsonValue::as_str), Some("🚀"));
-    assert_eq!(parsed.get("escaped").and_then(JsonValue::as_str), Some("line1\n\"quoted\"\\slash/"));
+    assert_eq!(
+        parsed.get("escaped").and_then(JsonValue::as_str),
+        Some("line1\n\"quoted\"\\slash/")
+    );
     assert_eq!(parsed, parse_json(&parsed.to_json_string()).unwrap());
 }
 
@@ -232,22 +324,60 @@ fn test_10_json_parse_unicode_escapes_and_surrogate_pairs() {
 fn test_11_json_numbers_arrays_and_nested_objects() {
     let raw = r#"{"AMF":3,"offset":-420,"big":1243831974477471744,"ratio":221.5,"sci":1.25e-3,"flags":[true,false,null,{"nested":[1,2,3]}]}"#;
     let val = parse_json(raw).unwrap();
-    assert_eq!((val.get("AMF").and_then(JsonValue::as_i64), val.get("offset").and_then(JsonValue::as_i64)), (Some(3), Some(-420)));
-    assert_eq!((val.get("big").and_then(JsonValue::as_i64), val.get("ratio").and_then(JsonValue::as_f64)), (Some(1243831974477471744), Some(221.5)));
+    assert_eq!(
+        (
+            val.get("AMF").and_then(JsonValue::as_i64),
+            val.get("offset").and_then(JsonValue::as_i64)
+        ),
+        (Some(3), Some(-420))
+    );
+    assert_eq!(
+        (
+            val.get("big").and_then(JsonValue::as_i64),
+            val.get("ratio").and_then(JsonValue::as_f64)
+        ),
+        (Some(1243831974477471744), Some(221.5))
+    );
     let flags = val.get("flags").and_then(JsonValue::as_array).unwrap();
-    assert_eq!((flags[0].as_bool(), flags[1].as_bool(), flags[2].is_null()), (Some(true), Some(false), true));
-    assert_eq!(flags[3].get("nested").and_then(JsonValue::as_array).unwrap().len(), 3);
+    assert_eq!(
+        (flags[0].as_bool(), flags[1].as_bool(), flags[2].is_null()),
+        (Some(true), Some(false), true)
+    );
+    assert_eq!(
+        flags[3]
+            .get("nested")
+            .and_then(JsonValue::as_array)
+            .unwrap()
+            .len(),
+        3
+    );
 
     let mut check_obj = JsonObject::new();
     check_obj.insert("AMF", 3);
     check_obj.insert("ratio", JsonValue::Number(JsonNumber::Float(221.5)));
-    assert_eq!(JsonValue::Object(check_obj).to_json_string(), r#"{"AMF":3,"ratio":221.5}"#);
+    assert_eq!(
+        JsonValue::Object(check_obj).to_json_string(),
+        r#"{"AMF":3,"ratio":221.5}"#
+    );
 }
 
 #[test]
 fn test_12_json_rejects_malformed_inputs() {
-    for bad in ["", "{", r#"{"a": 01}"#, r#"{"a": 1,}"#, r#"[1, 2,]"#, r#"{"a": "unterminated"#, r#"{"a": "\uD83D"}"#, r#"{"a": "\uDC00"}"#, r#"{"a": 1} trailing"#] {
-        assert!(parse_json(bad).is_err(), "Expected JSON parse failure for: {bad:?}");
+    for bad in [
+        "",
+        "{",
+        r#"{"a": 01}"#,
+        r#"{"a": 1,}"#,
+        r#"[1, 2,]"#,
+        r#"{"a": "unterminated"#,
+        r#"{"a": "\uD83D"}"#,
+        r#"{"a": "\uDC00"}"#,
+        r#"{"a": 1} trailing"#,
+    ] {
+        assert!(
+            parse_json(bad).is_err(),
+            "Expected JSON parse failure for: {bad:?}"
+        );
     }
 }
 
@@ -257,7 +387,14 @@ fn test_13_live_admin_status_health_endpoint() {
     let resp = http_get(addr, "/admin/status", None);
     assert_eq!(resp.status, 200);
     let j = resp.json();
-    assert_eq!((j.get("status").and_then(JsonValue::as_str), j.get("game").and_then(JsonValue::as_str), j.get("sdk_version").and_then(JsonValue::as_str)), (Some("ok"), Some("vnsg2"), Some("0.10.41")));
+    assert_eq!(
+        (
+            j.get("status").and_then(JsonValue::as_str),
+            j.get("game").and_then(JsonValue::as_str),
+            j.get("sdk_version").and_then(JsonValue::as_str)
+        ),
+        (Some("ok"), Some("vnsg2"), Some("0.10.41"))
+    );
     assert!(j.get("servers_count").and_then(JsonValue::as_i64).unwrap() >= 2);
 }
 
@@ -268,16 +405,34 @@ fn test_14_live_applereview_endpoint() {
     let resp = http_get(addr, &path, None);
     assert_eq!(resp.status, 200);
     let j = resp.json();
-    assert_eq!((j.get("errornu").and_then(JsonValue::as_str), j.get("applereview").and_then(JsonValue::as_i64), j.get("ret").and_then(JsonValue::as_i64)), (Some("0"), Some(0), Some(404)));
+    assert_eq!(
+        (
+            j.get("errornu").and_then(JsonValue::as_str),
+            j.get("applereview").and_then(JsonValue::as_i64),
+            j.get("ret").and_then(JsonValue::as_i64)
+        ),
+        (Some("0"), Some(0), Some(404))
+    );
 }
 
 #[test]
 fn test_15_live_getversion_uptodate_and_script_and_base_policies() {
     let (svc, _h, addr) = spawn_srv(ServerConfig::default());
-    let resp = http_get(addr, "/phone/getversion/?packageVersion=1.0.34&scriptVersion=1.0.1194", None);
+    let resp = http_get(
+        addr,
+        "/phone/getversion/?packageVersion=1.0.34&scriptVersion=1.0.1194",
+        None,
+    );
     assert_eq!(resp.status, 200);
     let j = resp.json();
-    assert_eq!((j.get("errornu").and_then(JsonValue::as_str), j.get("error_id").and_then(JsonValue::as_i64), j.get("script").and_then(JsonValue::as_array).unwrap().len()), (Some("0"), Some(500), 0));
+    assert_eq!(
+        (
+            j.get("errornu").and_then(JsonValue::as_str),
+            j.get("error_id").and_then(JsonValue::as_i64),
+            j.get("script").and_then(JsonValue::as_array).unwrap().len()
+        ),
+        (Some("0"), Some(500), 0)
+    );
 
     let vlua = http_get(addr, "/version.lua", None);
     assert_eq!(vlua.status, 200);
@@ -287,28 +442,61 @@ fn test_15_live_getversion_uptodate_and_script_and_base_policies() {
         static_url: "http://127.0.0.1:9000/cdn".into(),
         spare_static_url: "http://127.0.0.1:9001/cdn".into(),
         patches: vec![ScriptPatchEntry {
-            tar_version: "1.0.1195".into(), total_size: 4096, path: "/patches/1195".into(),
-            files: vec!["d41d8cd98f00b204e9800998ecf8427e".into()], svn: 452500, csv_svn: 449200, update_time: 1795500500,
+            tar_version: "1.0.1195".into(),
+            total_size: 4096,
+            path: "/patches/1195".into(),
+            files: vec!["d41d8cd98f00b204e9800998ecf8427e".into()],
+            svn: 452500,
+            csv_svn: 449200,
+            update_time: 1795500500,
         }],
     });
     let j2 = http_get(addr, "/phone/getversion", None).json();
-    assert_eq!((j2.get("error_id").and_then(JsonValue::as_i64), j2.get("static_url").and_then(JsonValue::as_str)), (Some(200), Some("http://127.0.0.1:9000/cdn")));
+    assert_eq!(
+        (
+            j2.get("error_id").and_then(JsonValue::as_i64),
+            j2.get("static_url").and_then(JsonValue::as_str)
+        ),
+        (Some(200), Some("http://127.0.0.1:9000/cdn"))
+    );
     let patches = j2.get("script").and_then(JsonValue::as_array).unwrap();
-    assert_eq!((patches.len(), patches[0].get("tar_version").and_then(JsonValue::as_str)), (1, Some("1.0.1195")));
+    assert_eq!(
+        (
+            patches.len(),
+            patches[0].get("tar_version").and_then(JsonValue::as_str)
+        ),
+        (1, Some("1.0.1195"))
+    );
 
     svc.set_version_policy(VersionPolicy::BaseUpdate {
         package_url: "https://example.com/gclient_1.0.38.apk".into(),
         update_desc: "Update base package".into(),
     });
     let j3 = http_get(addr, "/phone/getversion/", None).json();
-    assert_eq!(j3.get("base").and_then(JsonValue::as_object).unwrap().get_object("package").unwrap().get_str("packageUrl"), Some("https://example.com/gclient_1.0.38.apk"));
+    assert_eq!(
+        j3.get("base")
+            .and_then(JsonValue::as_object)
+            .unwrap()
+            .get_object("package")
+            .unwrap()
+            .get_str("packageUrl"),
+        Some("https://example.com/gclient_1.0.38.apk")
+    );
 }
 
 #[test]
 fn test_16_live_serverlist_schema_and_trailing_slash_equivalence() {
     let (_svc, _h, addr) = spawn_srv(ServerConfig::default());
-    let r1 = http_get(addr, "/phone/serverlist?packageVersion=1.0.34&scriptVersion=1.0.1194", None);
-    let r2 = http_get(addr, "/phone/serverlist/?packageVersion=1.0.34&scriptVersion=1.0.1194", None);
+    let r1 = http_get(
+        addr,
+        "/phone/serverlist?packageVersion=1.0.34&scriptVersion=1.0.1194",
+        None,
+    );
+    let r2 = http_get(
+        addr,
+        "/phone/serverlist/?packageVersion=1.0.34&scriptVersion=1.0.1194",
+        None,
+    );
     assert_eq!((r1.status, &r1.body), (200, &r2.body));
     let j = r1.json();
     assert_eq!(j.get("errornu").and_then(JsonValue::as_str), Some("0"));
@@ -316,7 +504,12 @@ fn test_16_live_serverlist_schema_and_trailing_slash_equivalence() {
     let items = root.get_array("item").unwrap();
     assert!(items.len() >= 2);
     let s161 = items[0].as_object().unwrap();
-    for (k, exp) in [("groupid", "2900161"), ("group", "game2900161"), ("name", "S161.Võ Xương"), ("host", "127.0.0.1")] {
+    for (k, exp) in [
+        ("groupid", "2900161"),
+        ("group", "game2900161"),
+        ("name", "S161.Võ Xương"),
+        ("host", "127.0.0.1"),
+    ] {
         assert_eq!(s161.get_str(k), Some(exp));
     }
     for (k, exp) in [("port", 8160), ("status", 1), ("hot", 1), ("new", 0)] {
@@ -332,13 +525,25 @@ fn test_17_live_notice_and_supernotice_endpoints() {
     assert_eq!(sn.status, 200);
     let sn_j = sn.json();
     assert_eq!(sn_j.get("errornu").and_then(JsonValue::as_str), Some("0"));
-    assert!(sn_j.get("data").and_then(JsonValue::as_str).unwrap().starts_with("<!DOCTYPE html>"));
+    assert!(sn_j
+        .get("data")
+        .and_then(JsonValue::as_str)
+        .unwrap()
+        .starts_with("<!DOCTYPE html>"));
 
-    let n = http_get(addr, "/phone/notice/?action=get&returntype=sgstr&serverKey=2900161", None);
+    let n = http_get(
+        addr,
+        "/phone/notice/?action=get&returntype=sgstr&serverKey=2900161",
+        None,
+    );
     assert_eq!(n.status, 200);
     let n_j = n.json();
     assert_eq!(n_j.get("errornu").and_then(JsonValue::as_str), Some("0"));
-    assert!(!n_j.get("data").and_then(JsonValue::as_str).unwrap().is_empty());
+    assert!(!n_j
+        .get("data")
+        .and_then(JsonValue::as_str)
+        .unwrap()
+        .is_empty());
 
     let html_resp = http_get(addr, "/phone/supernotice?format=html", None);
     assert_eq!(html_resp.status, 200);
@@ -357,10 +562,18 @@ fn test_18_live_full_captured_login_loginrole_gethash_flow() {
     let login_resp = http_get(addr, &login_url, None);
     assert_eq!(login_resp.status, 200);
     let php_sess = login_resp.cookies.get(COOKIE_PHPSESSID).unwrap().clone();
-    assert_eq!(&php_sess, login_resp.cookies.get(COOKIE_GAME_SESSION).unwrap());
+    assert_eq!(
+        &php_sess,
+        login_resp.cookies.get(COOKIE_GAME_SESSION).unwrap()
+    );
 
     let lj = login_resp.json();
-    for (k, exp) in [("errornu", "0"), ("uid", "636df6782106606d"), ("errordesc", "OK(1-0)"), ("env", "online")] {
+    for (k, exp) in [
+        ("errornu", "0"),
+        ("uid", "636df6782106606d"),
+        ("errordesc", "OK(1-0)"),
+        ("env", "online"),
+    ] {
         assert_eq!(lj.get(k).and_then(JsonValue::as_str), Some(exp));
     }
     assert_eq!(lj.get("newuser").and_then(JsonValue::as_i64), Some(0));
@@ -369,58 +582,182 @@ fn test_18_live_full_captured_login_loginrole_gethash_flow() {
     let role_url = sign_mapi_url("/phone/loginrole/?uuid=21a23244ed44810da2d40c6d4455e686&pl=android&os=android&gn=vnsg2&pid=636df6782106606d", 1795500448, VNSG2_MAPI_APP_KEY);
     let rj = http_get(addr, &role_url, Some(&cookie_hdr)).json();
     assert_eq!(rj.get("errornu").and_then(JsonValue::as_str), Some("0"));
-    let roles = rj.get("root").and_then(JsonValue::as_object).unwrap().get_array("role").unwrap();
-    assert_eq!((roles.len(), roles[0].get("uname").and_then(JsonValue::as_str), roles[0].get("level").and_then(JsonValue::as_i64), roles[0].get("vip").and_then(JsonValue::as_i64)), (1, Some("Kaiaoaoa.s161.s161"), Some(121), Some(3)));
+    let roles = rj
+        .get("root")
+        .and_then(JsonValue::as_object)
+        .unwrap()
+        .get_array("role")
+        .unwrap();
+    assert_eq!(
+        (
+            roles.len(),
+            roles[0].get("uname").and_then(JsonValue::as_str),
+            roles[0].get("level").and_then(JsonValue::as_i64),
+            roles[0].get("vip").and_then(JsonValue::as_i64)
+        ),
+        (1, Some("Kaiaoaoa.s161.s161"), Some(121), Some(3))
+    );
 
     let hash_url = sign_mapi_url("/phone/gethash/?pid=636df6782106606d&uuid=21a23244ed44810da2d40c6d4455e686&pl=android&os=android&gn=vnsg2&group_id=2900161", 1795500451, VNSG2_MAPI_APP_KEY);
     let hash_resp = http_get(addr, &hash_url, Some(&cookie_hdr));
     assert_eq!(hash_resp.status, 200);
     let hj = hash_resp.json();
-    for (k, exp) in [("errornu", "0"), ("feignRoleId", "487932b"), ("serverID", "game2900161"), ("host", "127.0.0.1"), ("offset", "-420"), ("openDateTime", "2018-11-06-09-00-00"), ("qid", "1243831974477471744")] {
+    for (k, exp) in [
+        ("errornu", "0"),
+        ("feignRoleId", "487932b"),
+        ("serverID", "game2900161"),
+        ("host", "127.0.0.1"),
+        ("offset", "-420"),
+        ("openDateTime", "2018-11-06-09-00-00"),
+        ("qid", "1243831974477471744"),
+    ] {
         assert_eq!(hj.get(k).and_then(JsonValue::as_str), Some(exp));
     }
-    for (k, exp) in [("AMF", 3), ("b_fightLog", 1), ("canCreateUser", 1), ("canPay", 1), ("port", 8160), ("mergeServerTime", 1667530800), ("plosgn", 2), ("timestamp", 1795500450)] {
+    for (k, exp) in [
+        ("AMF", 3),
+        ("b_fightLog", 1),
+        ("canCreateUser", 1),
+        ("canPay", 1),
+        ("port", 8160),
+        ("mergeServerTime", 1667530800),
+        ("plosgn", 2),
+        ("timestamp", 1795500450),
+    ] {
         assert_eq!(hj.get(k).and_then(JsonValue::as_i64), Some(exp));
     }
     let game_hash = hj.get("hash").and_then(JsonValue::as_str).unwrap();
     assert_eq!(game_hash.len(), 32);
-    assert_eq!(http_get(addr, &format!("/admin/verify_hash?pid=636df6782106606d&hash={game_hash}"), None).json().get("valid").and_then(JsonValue::as_bool), Some(true));
+    assert_eq!(
+        http_get(
+            addr,
+            &format!("/admin/verify_hash?pid=636df6782106606d&hash={game_hash}"),
+            None
+        )
+        .json()
+        .get("valid")
+        .and_then(JsonValue::as_bool),
+        Some(true)
+    );
 }
 
 #[test]
 fn test_19_strict_session_missing_cookie_returns_err_code_102() {
-    let (_svc, _h, addr) = spawn_srv(ServerConfig { strict_session: true, ..ServerConfig::default() });
+    let (_svc, _h, addr) = spawn_srv(ServerConfig {
+        strict_session: true,
+        ..ServerConfig::default()
+    });
     let resp = http_get(addr, "/phone/gethash/?pid=636df6782106606d&uuid=21a23244ed44810da2d40c6d4455e686&group_id=2900161", None);
     assert_eq!(resp.status, 200);
     let j = resp.json();
-    assert_eq!((j.get("errornu").and_then(JsonValue::as_str), j.get("err_code").and_then(JsonValue::as_i64), j.get("errordesc").and_then(JsonValue::as_str)), (Some("102"), Some(102), Some("session time out")));
+    assert_eq!(
+        (
+            j.get("errornu").and_then(JsonValue::as_str),
+            j.get("err_code").and_then(JsonValue::as_i64),
+            j.get("errordesc").and_then(JsonValue::as_str)
+        ),
+        (Some("102"), Some(102), Some("session time out"))
+    );
 }
 
 #[test]
 fn test_20_strict_session_pid_mismatch_and_expiry_return_err_code_102() {
-    let (svc, _h, addr) = spawn_srv(ServerConfig { strict_session: true, session_ttl_secs: 60, ..ServerConfig::default() });
+    let (svc, _h, addr) = spawn_srv(ServerConfig {
+        strict_session: true,
+        session_ttl_secs: 60,
+        ..ServerConfig::default()
+    });
     svc.set_mock_time(Some(1_800_000_000));
-    let login_resp = http_get(addr, "/phone/login?userid=1243831974477471744&sessionid=SID_tok1&uuid=dev1", None);
-    let cookie_hdr = format!("GSESS_ID={}", login_resp.cookies.get(COOKIE_GAME_SESSION).unwrap());
+    let login_resp = http_get(
+        addr,
+        "/phone/login?userid=1243831974477471744&sessionid=SID_tok1&uuid=dev1",
+        None,
+    );
+    let cookie_hdr = format!(
+        "GSESS_ID={}",
+        login_resp.cookies.get(COOKIE_GAME_SESSION).unwrap()
+    );
 
-    assert_eq!(http_get(addr, "/phone/gethash/?pid=deadbeef00001111&uuid=dev1&group_id=2900161", Some(&cookie_hdr)).json().get("err_code").and_then(JsonValue::as_i64), Some(102));
-    assert_eq!(http_get(addr, "/phone/gethash/?pid=636df6782106606d&uuid=dev1&group_id=2900161", Some(&cookie_hdr)).json().get("errornu").and_then(JsonValue::as_str), Some("0"));
+    assert_eq!(
+        http_get(
+            addr,
+            "/phone/gethash/?pid=deadbeef00001111&uuid=dev1&group_id=2900161",
+            Some(&cookie_hdr)
+        )
+        .json()
+        .get("err_code")
+        .and_then(JsonValue::as_i64),
+        Some(102)
+    );
+    assert_eq!(
+        http_get(
+            addr,
+            "/phone/gethash/?pid=636df6782106606d&uuid=dev1&group_id=2900161",
+            Some(&cookie_hdr)
+        )
+        .json()
+        .get("errornu")
+        .and_then(JsonValue::as_str),
+        Some("0")
+    );
     svc.set_mock_time(Some(1_800_000_120));
-    assert_eq!(http_get(addr, "/phone/gethash/?pid=636df6782106606d&uuid=dev1&group_id=2900161", Some(&cookie_hdr)).json().get("err_code").and_then(JsonValue::as_i64), Some(102));
+    assert_eq!(
+        http_get(
+            addr,
+            "/phone/gethash/?pid=636df6782106606d&uuid=dev1&group_id=2900161",
+            Some(&cookie_hdr)
+        )
+        .json()
+        .get("err_code")
+        .and_then(JsonValue::as_i64),
+        Some(102)
+    );
 }
 
 #[test]
 fn test_21_permissive_session_allows_cookie_free_gethash() {
-    let (_svc, _h, addr) = spawn_srv(ServerConfig { strict_session: false, ..ServerConfig::default() });
-    let j = http_get(addr, "/phone/gethash/?pid=636df6782106606d&uuid=dev1&group_id=2900161", None).json();
-    assert_eq!((j.get("errornu").and_then(JsonValue::as_str), j.get("AMF").and_then(JsonValue::as_i64)), (Some("0"), Some(3)));
+    let (_svc, _h, addr) = spawn_srv(ServerConfig {
+        strict_session: false,
+        ..ServerConfig::default()
+    });
+    let j = http_get(
+        addr,
+        "/phone/gethash/?pid=636df6782106606d&uuid=dev1&group_id=2900161",
+        None,
+    )
+    .json();
+    assert_eq!(
+        (
+            j.get("errornu").and_then(JsonValue::as_str),
+            j.get("AMF").and_then(JsonValue::as_i64)
+        ),
+        (Some("0"), Some(3))
+    );
 }
 
 #[test]
 fn test_22_gethash_maintenance_104_and_unknown_group_101_and_missing_pid_103() {
-    let (svc, _h, addr) = spawn_srv(ServerConfig { strict_session: false, ..ServerConfig::default() });
-    assert_eq!(http_get(addr, "/phone/gethash/?group_id=2900161", None).json().get("err_code").and_then(JsonValue::as_i64), Some(103));
-    assert_eq!(http_get(addr, "/phone/gethash/?pid=636df6782106606d&group_id=9999999", None).json().get("err_code").and_then(JsonValue::as_i64), Some(101));
+    let (svc, _h, addr) = spawn_srv(ServerConfig {
+        strict_session: false,
+        ..ServerConfig::default()
+    });
+    assert_eq!(
+        http_get(addr, "/phone/gethash/?group_id=2900161", None)
+            .json()
+            .get("err_code")
+            .and_then(JsonValue::as_i64),
+        Some(103)
+    );
+    assert_eq!(
+        http_get(
+            addr,
+            "/phone/gethash/?pid=636df6782106606d&group_id=9999999",
+            None
+        )
+        .json()
+        .get("err_code")
+        .and_then(JsonValue::as_i64),
+        Some(101)
+    );
 
     let mut maint = GameServerEntry::default_s161("127.0.0.1", 8160);
     maint.groupid = "2900999".into();
@@ -429,69 +766,210 @@ fn test_22_gethash_maintenance_104_and_unknown_group_101_and_missing_pid_103() {
     maint.maintenance_notice = "Bảo trì nâng cấp S999".into();
     svc.upsert_server(maint);
 
-    let j104 = http_get(addr, "/phone/gethash/?pid=636df6782106606d&group_id=2900999", None).json();
-    assert_eq!((j104.get("errornu").and_then(JsonValue::as_str), j104.get("err_code").and_then(JsonValue::as_i64), j104.get("notice").and_then(JsonValue::as_str)), (Some("104"), Some(104), Some("Bảo trì nâng cấp S999")));
+    let j104 = http_get(
+        addr,
+        "/phone/gethash/?pid=636df6782106606d&group_id=2900999",
+        None,
+    )
+    .json();
+    assert_eq!(
+        (
+            j104.get("errornu").and_then(JsonValue::as_str),
+            j104.get("err_code").and_then(JsonValue::as_i64),
+            j104.get("notice").and_then(JsonValue::as_str)
+        ),
+        (Some("104"), Some(104), Some("Bảo trì nâng cấp S999"))
+    );
 }
 
 #[test]
 fn test_23_strict_sign_mode_enforces_valid_md5_signature() {
-    let (_svc, _h, addr) = spawn_srv(ServerConfig { strict_sign: true, ..ServerConfig::default() });
-    assert_eq!(http_get(addr, "/phone/serverlist/?packageVersion=1.0.34&scriptVersion=1.0.1194", None).json().get("errornu").and_then(JsonValue::as_str), Some("1"));
+    let (_svc, _h, addr) = spawn_srv(ServerConfig {
+        strict_sign: true,
+        ..ServerConfig::default()
+    });
+    assert_eq!(
+        http_get(
+            addr,
+            "/phone/serverlist/?packageVersion=1.0.34&scriptVersion=1.0.1194",
+            None
+        )
+        .json()
+        .get("errornu")
+        .and_then(JsonValue::as_str),
+        Some("1")
+    );
     let signed = sign_mapi_url("/phone/serverlist/?uuid=dev1&pl=android&os=android&gn=vnsg2&packageVersion=1.0.34&scriptVersion=1.0.1194", 1795500444, VNSG2_MAPI_APP_KEY);
     let tampered = signed.replacen("packageVersion=1.0.34", "packageVersion=9.9.99", 1);
-    assert_eq!(http_get(addr, &tampered, None).json().get("errornu").and_then(JsonValue::as_str), Some("1"));
-    assert_eq!(http_get(addr, &signed, None).json().get("errornu").and_then(JsonValue::as_str), Some("0"));
+    assert_eq!(
+        http_get(addr, &tampered, None)
+            .json()
+            .get("errornu")
+            .and_then(JsonValue::as_str),
+        Some("1")
+    );
+    assert_eq!(
+        http_get(addr, &signed, None)
+            .json()
+            .get("errornu")
+            .and_then(JsonValue::as_str),
+        Some("0")
+    );
 }
 
 #[test]
 fn test_24_account_auth_and_password_verification() {
-    let (_svc, _h, addr) = spawn_srv(ServerConfig { strict_auth_sig: true, ..ServerConfig::default() });
+    let (_svc, _h, addr) = spawn_srv(ServerConfig {
+        strict_auth_sig: true,
+        ..ServerConfig::default()
+    });
     let (u, pw_md5, ts) = ("acct_warrior", md5_hex("MyStrongPass!"), "1795500600");
     let sig = compute_account_auth_sig(DEFAULT_AUTH_SECRET, DEFAULT_GTSDK_GAME_ID, u, &pw_md5, ts);
     let url = format!("/api/login/auth/account?u={u}&p={pw_md5}&timestamp={ts}&sig={sig}&gameID=GCLIENT&game_version=1.0.38&lang=vi&country=VN&ver=v2.0");
 
     let j1 = http_post(addr, &url, "application/x-www-form-urlencoded", b"", None).json();
     assert_eq!(j1.get("returnCode").and_then(JsonValue::as_str), Some("2"));
-    let uid1 = j1.get("userID").and_then(JsonValue::as_str).unwrap().to_string();
-    assert!(j1.get("sessionID").and_then(JsonValue::as_str).unwrap().starts_with("SID_"));
+    let uid1 = j1
+        .get("userID")
+        .and_then(JsonValue::as_str)
+        .unwrap()
+        .to_string();
+    assert!(j1
+        .get("sessionID")
+        .and_then(JsonValue::as_str)
+        .unwrap()
+        .starts_with("SID_"));
 
     let j2 = http_post(addr, &url, "application/x-www-form-urlencoded", b"", None).json();
-    assert_eq!((j2.get("returnCode").and_then(JsonValue::as_str), j2.get("userID").and_then(JsonValue::as_str)), (Some("1"), Some(uid1.as_str())));
+    assert_eq!(
+        (
+            j2.get("returnCode").and_then(JsonValue::as_str),
+            j2.get("userID").and_then(JsonValue::as_str)
+        ),
+        (Some("1"), Some(uid1.as_str()))
+    );
 
     let bad_pw = md5_hex("WrongPass");
-    let bad_sig = compute_account_auth_sig(DEFAULT_AUTH_SECRET, DEFAULT_GTSDK_GAME_ID, u, &bad_pw, ts);
-    let bad_url = format!("/api/login/auth/account?u={u}&p={bad_pw}&timestamp={ts}&sig={bad_sig}&gameID=GCLIENT");
-    assert_eq!(http_post(addr, &bad_url, "application/x-www-form-urlencoded", b"", None).json().get("returnCode").and_then(JsonValue::as_str), Some("-1"));
+    let bad_sig =
+        compute_account_auth_sig(DEFAULT_AUTH_SECRET, DEFAULT_GTSDK_GAME_ID, u, &bad_pw, ts);
+    let bad_url = format!(
+        "/api/login/auth/account?u={u}&p={bad_pw}&timestamp={ts}&sig={bad_sig}&gameID=GCLIENT"
+    );
+    assert_eq!(
+        http_post(
+            addr,
+            &bad_url,
+            "application/x-www-form-urlencoded",
+            b"",
+            None
+        )
+        .json()
+        .get("returnCode")
+        .and_then(JsonValue::as_str),
+        Some("-1")
+    );
 }
 
 #[test]
 fn test_25_guest_auth_persistent_device_recovery() {
-    let (_svc, _h, addr) = spawn_srv(ServerConfig { strict_auth_sig: true, ..ServerConfig::default() });
+    let (_svc, _h, addr) = spawn_srv(ServerConfig {
+        strict_auth_sig: true,
+        ..ServerConfig::default()
+    });
     let (dev, ts) = ("win32_device_99887766554433221100", "1795500700");
     let sig = compute_guest_auth_sig(DEFAULT_AUTH_SECRET, DEFAULT_GTSDK_GAME_ID, dev, ts);
     let url = format!("/api/login/createUser/guest?deviceID={dev}&timestamp={ts}&sig={sig}&gameID=GCLIENT&ver=v2.0");
 
     let j1 = http_post(addr, &url, "application/x-www-form-urlencoded", b"", None).json();
     assert_eq!(j1.get("returnCode").and_then(JsonValue::as_str), Some("2"));
-    let (uid1, pid1) = (j1.get("userID").and_then(JsonValue::as_str).unwrap().to_string(), j1.get("pid").and_then(JsonValue::as_str).unwrap().to_string());
+    let (uid1, pid1) = (
+        j1.get("userID")
+            .and_then(JsonValue::as_str)
+            .unwrap()
+            .to_string(),
+        j1.get("pid")
+            .and_then(JsonValue::as_str)
+            .unwrap()
+            .to_string(),
+    );
 
     let j2 = http_post(addr, &url, "application/x-www-form-urlencoded", b"", None).json();
-    assert_eq!((j2.get("returnCode").and_then(JsonValue::as_str), j2.get("userID").and_then(JsonValue::as_str), j2.get("pid").and_then(JsonValue::as_str)), (Some("1"), Some(uid1.as_str()), Some(pid1.as_str())));
+    assert_eq!(
+        (
+            j2.get("returnCode").and_then(JsonValue::as_str),
+            j2.get("userID").and_then(JsonValue::as_str),
+            j2.get("pid").and_then(JsonValue::as_str)
+        ),
+        (Some("1"), Some(uid1.as_str()), Some(pid1.as_str()))
+    );
 }
 
 #[test]
 fn test_26_custom_json_registration_and_duplicate_rejection() {
-    let (_svc, _h, addr) = spawn_srv(ServerConfig { auto_register_on_account_login: false, ..ServerConfig::default() });
-    assert_eq!(http_post(addr, "/api/login/login", "application/json", br#"{"username":"custom_hero","password":"pw_alpha"}"#, None).json().get("errornu").and_then(JsonValue::as_str), Some("1"));
+    let (_svc, _h, addr) = spawn_srv(ServerConfig {
+        auto_register_on_account_login: false,
+        ..ServerConfig::default()
+    });
+    assert_eq!(
+        http_post(
+            addr,
+            "/api/login/login",
+            "application/json",
+            br#"{"username":"custom_hero","password":"pw_alpha"}"#,
+            None
+        )
+        .json()
+        .get("errornu")
+        .and_then(JsonValue::as_str),
+        Some("1")
+    );
 
-    let reg = http_post(addr, "/api/login/register", "application/json", br#"{"username":"custom_hero","password":"pw_alpha","uuid":"win32_uuid_abc"}"#, None);
+    let reg = http_post(
+        addr,
+        "/api/login/register",
+        "application/json",
+        br#"{"username":"custom_hero","password":"pw_alpha","uuid":"win32_uuid_abc"}"#,
+        None,
+    );
     let rj = reg.json();
-    assert_eq!((rj.get("errornu").and_then(JsonValue::as_str), rj.get("returnCode").and_then(JsonValue::as_str)), (Some("0"), Some("2")));
-    let pid = rj.get("pid").and_then(JsonValue::as_str).unwrap().to_string();
+    assert_eq!(
+        (
+            rj.get("errornu").and_then(JsonValue::as_str),
+            rj.get("returnCode").and_then(JsonValue::as_str)
+        ),
+        (Some("0"), Some("2"))
+    );
+    let pid = rj
+        .get("pid")
+        .and_then(JsonValue::as_str)
+        .unwrap()
+        .to_string();
     let cookie = reg.cookies.get(COOKIE_PHPSESSID).unwrap().clone();
 
-    assert_eq!(http_post(addr, "/api/login/register", "application/json", br#"{"username":"custom_hero","password":"pw_beta"}"#, None).json().get("returnCode").and_then(JsonValue::as_str), Some("-2"));
-    assert_eq!(http_get(addr, &format!("/phone/gethash/?pid={pid}&uuid=win32_uuid_abc&group_id=2900161"), Some(&format!("PHPSESSID={cookie}"))).json().get("errornu").and_then(JsonValue::as_str), Some("0"));
+    assert_eq!(
+        http_post(
+            addr,
+            "/api/login/register",
+            "application/json",
+            br#"{"username":"custom_hero","password":"pw_beta"}"#,
+            None
+        )
+        .json()
+        .get("returnCode")
+        .and_then(JsonValue::as_str),
+        Some("-2")
+    );
+    assert_eq!(
+        http_get(
+            addr,
+            &format!("/phone/gethash/?pid={pid}&uuid=win32_uuid_abc&group_id=2900161"),
+            Some(&format!("PHPSESSID={cookie}"))
+        )
+        .json()
+        .get("errornu")
+        .and_then(JsonValue::as_str),
+        Some("0")
+    );
 }
 
 #[test]
@@ -499,15 +977,42 @@ fn test_27_http11_keep_alive_persistent_connection_multiple_requests() {
     let (_svc, _h, addr) = spawn_srv(ServerConfig::default());
     let mut stream = connect_loopback(addr);
 
-    let r1 = send_raw_http_on_stream(&mut stream, "GET", "/phone/login?userid=1243831974477471744&sessionid=SID_ka&uuid=ka_uuid", &[("Connection", "keep-alive")], b"");
+    let r1 = send_raw_http_on_stream(
+        &mut stream,
+        "GET",
+        "/phone/login?userid=1243831974477471744&sessionid=SID_ka&uuid=ka_uuid",
+        &[("Connection", "keep-alive")],
+        b"",
+    );
     assert_eq!(r1.status, 200);
     let cookie_val = format!("PHPSESSID={}", r1.cookies.get(COOKIE_PHPSESSID).unwrap());
 
-    let r2 = send_raw_http_on_stream(&mut stream, "GET", "/phone/serverlist/?packageVersion=1.0.34&scriptVersion=1.0.1194", &[("Connection", "keep-alive"), ("Cookie", &cookie_val)], b"");
-    assert_eq!((r2.status, r2.json().get("errornu").and_then(JsonValue::as_str)), (200, Some("0")));
+    let r2 = send_raw_http_on_stream(
+        &mut stream,
+        "GET",
+        "/phone/serverlist/?packageVersion=1.0.34&scriptVersion=1.0.1194",
+        &[("Connection", "keep-alive"), ("Cookie", &cookie_val)],
+        b"",
+    );
+    assert_eq!(
+        (
+            r2.status,
+            r2.json().get("errornu").and_then(JsonValue::as_str)
+        ),
+        (200, Some("0"))
+    );
 
-    let r3 = send_raw_http_on_stream(&mut stream, "GET", "/phone/gethash/?pid=636df6782106606d&uuid=ka_uuid&group_id=2900161", &[("Connection", "close"), ("Cookie", &cookie_val)], b"");
-    assert_eq!((r3.status, r3.json().get("AMF").and_then(JsonValue::as_i64)), (200, Some(3)));
+    let r3 = send_raw_http_on_stream(
+        &mut stream,
+        "GET",
+        "/phone/gethash/?pid=636df6782106606d&uuid=ka_uuid&group_id=2900161",
+        &[("Connection", "close"), ("Cookie", &cookie_val)],
+        b"",
+    );
+    assert_eq!(
+        (r3.status, r3.json().get("AMF").and_then(JsonValue::as_i64)),
+        (200, Some(3))
+    );
 }
 
 #[test]
@@ -522,7 +1027,13 @@ fn test_28_chunked_transfer_encoding_post_body() {
     stream.write_all(raw_req.as_bytes()).unwrap();
     stream.flush().unwrap();
     let resp = read_http_response(&mut stream, false);
-    assert_eq!((resp.status, resp.json().get("accountName").and_then(JsonValue::as_str)), (200, Some("chunked_user")));
+    assert_eq!(
+        (
+            resp.status,
+            resp.json().get("accountName").and_then(JsonValue::as_str)
+        ),
+        (200, Some("chunked_user"))
+    );
 }
 
 #[test]
@@ -539,35 +1050,89 @@ fn test_29_auxiliary_sdk_endpoints_and_404_handling() {
         "/phone/getforcefix/",
     ] {
         let r = http_get(addr, ep, None);
-        assert_eq!((r.status, r.json().get("errornu").and_then(JsonValue::as_str)), (200, Some("0")), "Failed on {ep}");
+        assert_eq!(
+            (
+                r.status,
+                r.json().get("errornu").and_then(JsonValue::as_str)
+            ),
+            (200, Some("0")),
+            "Failed on {ep}"
+        );
     }
     let r404 = http_get(addr, "/phone/nonexistent_route", None);
-    assert_eq!((r404.status, r404.json().get("errornu").and_then(JsonValue::as_str)), (404, Some("1")));
+    assert_eq!(
+        (
+            r404.status,
+            r404.json().get("errornu").and_then(JsonValue::as_str)
+        ),
+        (404, Some("1"))
+    );
 }
 
 #[test]
 fn test_30_concurrent_multi_client_socket_stress() {
     let (svc, _h, addr) = spawn_srv(ServerConfig::default());
-    svc.set_roles_for_pid("636df6782106606d", vec![RoleSummary {
-        uid: 88888, uname: "TriệuVân.s161".into(), level: 150, quality: 7,
-        groupid: "2900161".into(), groupname: "S161.Võ Xương".into(), maintainflag: 0, vip: 10,
-    }]);
+    svc.set_roles_for_pid(
+        "636df6782106606d",
+        vec![RoleSummary {
+            uid: 88888,
+            uname: "TriệuVân.s161".into(),
+            level: 150,
+            quality: 7,
+            groupid: "2900161".into(),
+            groupname: "S161.Võ Xương".into(),
+            maintainflag: 0,
+            vip: 10,
+        }],
+    );
 
     let barrier = Arc::new(std::sync::Barrier::new(8));
-    let threads: Vec<_> = (0..8).map(|i| {
-        let b = Arc::clone(&barrier);
-        thread::spawn(move || {
-            b.wait();
-            let dev = format!("concurrent_device_{i:04}");
-            let gj = http_post(addr, &format!("/api/login/createUser/guest?deviceID={dev}&timestamp=1795500800"), "application/x-www-form-urlencoded", b"", None).json();
-            let (uid, sid) = (gj.get("userID").and_then(JsonValue::as_str).unwrap(), gj.get("sessionID").and_then(JsonValue::as_str).unwrap());
-            let login_resp = http_get(addr, &format!("/phone/login?userid={uid}&sessionid={sid}&uuid={dev}"), None);
-            let php_cookie = login_resp.cookies.get(COOKIE_PHPSESSID).unwrap().clone();
-            let pid = login_resp.json().get("uid").and_then(JsonValue::as_str).unwrap().to_string();
-            let hj = http_get(addr, &format!("/phone/gethash/?pid={pid}&uuid={dev}&group_id=2900161"), Some(&format!("PHPSESSID={php_cookie}"))).json();
-            assert_eq!((hj.get("errornu").and_then(JsonValue::as_str), hj.get("pid").and_then(JsonValue::as_str)), (Some("0"), Some(pid.as_str())));
+    let threads: Vec<_> = (0..8)
+        .map(|i| {
+            let b = Arc::clone(&barrier);
+            thread::spawn(move || {
+                b.wait();
+                let dev = format!("concurrent_device_{i:04}");
+                let gj = http_post(
+                    addr,
+                    &format!("/api/login/createUser/guest?deviceID={dev}&timestamp=1795500800"),
+                    "application/x-www-form-urlencoded",
+                    b"",
+                    None,
+                )
+                .json();
+                let (uid, sid) = (
+                    gj.get("userID").and_then(JsonValue::as_str).unwrap(),
+                    gj.get("sessionID").and_then(JsonValue::as_str).unwrap(),
+                );
+                let login_resp = http_get(
+                    addr,
+                    &format!("/phone/login?userid={uid}&sessionid={sid}&uuid={dev}"),
+                    None,
+                );
+                let php_cookie = login_resp.cookies.get(COOKIE_PHPSESSID).unwrap().clone();
+                let pid = login_resp
+                    .json()
+                    .get("uid")
+                    .and_then(JsonValue::as_str)
+                    .unwrap()
+                    .to_string();
+                let hj = http_get(
+                    addr,
+                    &format!("/phone/gethash/?pid={pid}&uuid={dev}&group_id=2900161"),
+                    Some(&format!("PHPSESSID={php_cookie}")),
+                )
+                .json();
+                assert_eq!(
+                    (
+                        hj.get("errornu").and_then(JsonValue::as_str),
+                        hj.get("pid").and_then(JsonValue::as_str)
+                    ),
+                    (Some("0"), Some(pid.as_str()))
+                );
+            })
         })
-    }).collect();
+        .collect();
     for t in threads {
         t.join().unwrap();
     }
@@ -578,45 +1143,124 @@ fn test_31_http_head_and_options_headers_and_method_not_allowed() {
     let (_svc, _h, addr) = spawn_srv(ServerConfig::default());
     let opt = http_method(addr, "OPTIONS", "/phone/serverlist/");
     assert_eq!(opt.status, 204);
-    assert!(opt.headers.iter().any(|(k, v)| k.eq_ignore_ascii_case("allow") && v.contains("GET")));
+    assert!(opt
+        .headers
+        .iter()
+        .any(|(k, v)| k.eq_ignore_ascii_case("allow") && v.contains("GET")));
 
     let head = http_method(addr, "HEAD", "/admin/status");
     assert_eq!(head.status, 200);
     assert!(head.body.is_empty());
-    let cl: usize = head.headers.iter().find(|(k, _)| k.eq_ignore_ascii_case("content-length")).unwrap().1.parse().unwrap();
+    let cl: usize = head
+        .headers
+        .iter()
+        .find(|(k, _)| k.eq_ignore_ascii_case("content-length"))
+        .unwrap()
+        .1
+        .parse()
+        .unwrap();
     assert!(cl > 20);
 
-    assert_eq!(http_method(addr, "DELETE", "/phone/serverlist/").status, 405);
+    assert_eq!(
+        http_method(addr, "DELETE", "/phone/serverlist/").status,
+        405
+    );
 }
 
 #[test]
 fn test_32_post_phone_login_body_smuggling_and_duplicate_sign_rejected() {
-    let (_svc, _h, addr) = spawn_srv(ServerConfig { strict_sign: true, strict_auth_sig: false, strict_auth_token: false, ..ServerConfig::default() });
+    let (_svc, _h, addr) = spawn_srv(ServerConfig {
+        strict_sign: true,
+        strict_auth_sig: false,
+        strict_auth_token: false,
+        ..ServerConfig::default()
+    });
 
-    let query_only = sign_mapi_url("/phone/login?pl=android&os=win32&gn=vnsg2", 1_795_500_900, VNSG2_MAPI_APP_KEY);
-    let smuggle = http_post(addr, &query_only, "application/x-www-form-urlencoded", b"userid=1243831974477471744&sessionid=SID_smuggled", None);
-    assert_eq!(smuggle.json().get("err_code").and_then(JsonValue::as_i64), Some(403));
+    let query_only = sign_mapi_url(
+        "/phone/login?pl=android&os=win32&gn=vnsg2",
+        1_795_500_900,
+        VNSG2_MAPI_APP_KEY,
+    );
+    let smuggle = http_post(
+        addr,
+        &query_only,
+        "application/x-www-form-urlencoded",
+        b"userid=1243831974477471744&sessionid=SID_smuggled",
+        None,
+    );
+    assert_eq!(
+        smuggle.json().get("err_code").and_then(JsonValue::as_i64),
+        Some(403)
+    );
     assert!(smuggle.cookies.is_empty());
 
-    let signed_query = sign_mapi_url("/phone/login?userid=1243831974477471744&sessionid=SID_tok1&pl=android&os=win32&gn=vnsg2", 1_795_500_901, VNSG2_MAPI_APP_KEY);
-    assert_eq!(http_post(addr, &signed_query, "application/x-www-form-urlencoded", b"uuid=smuggled_uuid", None).json().get("err_code").and_then(JsonValue::as_i64), Some(403));
+    let signed_query = sign_mapi_url(
+        "/phone/login?userid=1243831974477471744&sessionid=SID_tok1&pl=android&os=win32&gn=vnsg2",
+        1_795_500_901,
+        VNSG2_MAPI_APP_KEY,
+    );
+    assert_eq!(
+        http_post(
+            addr,
+            &signed_query,
+            "application/x-www-form-urlencoded",
+            b"uuid=smuggled_uuid",
+            None
+        )
+        .json()
+        .get("err_code")
+        .and_then(JsonValue::as_i64),
+        Some(403)
+    );
 
-    let valid_signed = sign_mapi_url("/phone/serverlist/?pl=android&os=win32&gn=vnsg2", 1_795_500_902, VNSG2_MAPI_APP_KEY);
+    let valid_signed = sign_mapi_url(
+        "/phone/serverlist/?pl=android&os=win32&gn=vnsg2",
+        1_795_500_902,
+        VNSG2_MAPI_APP_KEY,
+    );
     let zero_sig = "0".repeat(32);
-    assert_eq!(http_get(addr, &format!("{valid_signed}&sign={zero_sig}"), None).json().get("err_code").and_then(JsonValue::as_i64), Some(403));
+    assert_eq!(
+        http_get(addr, &format!("{valid_signed}&sign={zero_sig}"), None)
+            .json()
+            .get("err_code")
+            .and_then(JsonValue::as_i64),
+        Some(403)
+    );
 
     let (_, raw_q) = valid_signed.split_once('?').unwrap();
     let (base_without_sign, valid_sig) = raw_q.rsplit_once("&sign=").unwrap();
-    assert_eq!(http_get(addr, &format!("/phone/serverlist/?{base_without_sign}&sign={zero_sig}&sign={valid_sig}"), None).json().get("err_code").and_then(JsonValue::as_i64), Some(403));
-    assert!(!verify_mapi_query_signature(&format!("{base_without_sign}&sign={valid_sig}&sign={valid_sig}"), &[VNSG2_MAPI_APP_KEY.to_string()]));
+    assert_eq!(
+        http_get(
+            addr,
+            &format!("/phone/serverlist/?{base_without_sign}&sign={zero_sig}&sign={valid_sig}"),
+            None
+        )
+        .json()
+        .get("err_code")
+        .and_then(JsonValue::as_i64),
+        Some(403)
+    );
+    assert!(!verify_mapi_query_signature(
+        &format!("{base_without_sign}&sign={valid_sig}&sign={valid_sig}"),
+        &[VNSG2_MAPI_APP_KEY.to_string()]
+    ));
 }
 
 #[test]
 fn test_33_consume_issued_game_hash_single_use_and_bindings() {
     let (svc, _h, addr) = spawn_srv(ServerConfig::default());
-    let login = http_get(addr, "/phone/login?userid=1243831974477471744&sessionid=SID_t33&uuid=dev_t33", None);
+    let login = http_get(
+        addr,
+        "/phone/login?userid=1243831974477471744&sessionid=SID_t33&uuid=dev_t33",
+        None,
+    );
     let cookie_hdr = format!("PHPSESSID={}", login.cookies.get(COOKIE_PHPSESSID).unwrap());
-    let gh = http_get(addr, "/phone/gethash?pid=636df6782106606d&group_id=2900161&uuid=dev_t33", Some(&cookie_hdr)).json();
+    let gh = http_get(
+        addr,
+        "/phone/gethash?pid=636df6782106606d&group_id=2900161&uuid=dev_t33",
+        Some(&cookie_hdr),
+    )
+    .json();
     let (hash, pid, qid, sid) = (
         gh.get("hash").and_then(JsonValue::as_str).unwrap(),
         gh.get("pid").and_then(JsonValue::as_str).unwrap(),
@@ -625,33 +1269,83 @@ fn test_33_consume_issued_game_hash_single_use_and_bindings() {
     );
 
     assert!(svc.verify_issued_game_hash(hash, pid).is_some());
-    for (q, s, u) in [(Some("999999999"), Some(sid), Some("dev_t33")), (Some(qid), Some("game9999999"), Some("dev_t33")), (Some(qid), Some(sid), Some("tampered_uuid")), (None, Some(sid), Some("dev_t33"))] {
+    for (q, s, u) in [
+        (Some("999999999"), Some(sid), Some("dev_t33")),
+        (Some(qid), Some("game9999999"), Some("dev_t33")),
+        (Some(qid), Some(sid), Some("tampered_uuid")),
+        (None, Some(sid), Some("dev_t33")),
+    ] {
         assert!(svc.consume_issued_game_hash(hash, pid, q, s, u).is_none());
     }
-    assert!(svc.consume_issued_game_hash(hash, pid, Some(qid), Some(sid), Some("dev_t33")).is_some());
-    assert!(svc.consume_issued_game_hash(hash, pid, Some(qid), Some(sid), Some("dev_t33")).is_none());
+    assert!(svc
+        .consume_issued_game_hash(hash, pid, Some(qid), Some(sid), Some("dev_t33"))
+        .is_some());
+    assert!(svc
+        .consume_issued_game_hash(hash, pid, Some(qid), Some(sid), Some("dev_t33"))
+        .is_none());
 }
 
 #[test]
 fn test_34_guest_account_cannot_be_hijacked_via_account_auth() {
-    let (_svc, _h, addr) = spawn_srv(ServerConfig { strict_auth_sig: true, ..ServerConfig::default() });
+    let (_svc, _h, addr) = spawn_srv(ServerConfig {
+        strict_auth_sig: true,
+        ..ServerConfig::default()
+    });
     let (dev, ts) = ("victim_device_secret_12345", "1795501000");
     let gsig = compute_guest_auth_sig(DEFAULT_AUTH_SECRET, DEFAULT_GTSDK_GAME_ID, dev, ts);
-    let create_url = format!("/api/login/createUser/guest?deviceID={dev}&timestamp={ts}&sig={gsig}&gameID=GCLIENT");
-    let gj = http_post(addr, &create_url, "application/x-www-form-urlencoded", b"", None).json();
+    let create_url = format!(
+        "/api/login/createUser/guest?deviceID={dev}&timestamp={ts}&sig={gsig}&gameID=GCLIENT"
+    );
+    let gj = http_post(
+        addr,
+        &create_url,
+        "application/x-www-form-urlencoded",
+        b"",
+        None,
+    )
+    .json();
     assert_eq!(gj.get("returnCode").and_then(JsonValue::as_str), Some("2"));
-    let expected_uid = gj.get("userID").and_then(JsonValue::as_str).unwrap().to_string();
+    let expected_uid = gj
+        .get("userID")
+        .and_then(JsonValue::as_str)
+        .unwrap()
+        .to_string();
 
     let guest_uname = format!("guest_{}", &md5_hex(dev)[..12]);
     let wrong_pw = md5_hex("TotallyWrongPassword999!");
-    let asig = compute_account_auth_sig(DEFAULT_AUTH_SECRET, DEFAULT_GTSDK_GAME_ID, &guest_uname, &wrong_pw, ts);
-    let hijack = http_post(addr, "/api/login/auth/account", "application/x-www-form-urlencoded", format!("u={guest_uname}&p={wrong_pw}&timestamp={ts}&sig={asig}&gameID=GCLIENT").as_bytes(), None);
+    let asig = compute_account_auth_sig(
+        DEFAULT_AUTH_SECRET,
+        DEFAULT_GTSDK_GAME_ID,
+        &guest_uname,
+        &wrong_pw,
+        ts,
+    );
+    let hijack = http_post(
+        addr,
+        "/api/login/auth/account",
+        "application/x-www-form-urlencoded",
+        format!("u={guest_uname}&p={wrong_pw}&timestamp={ts}&sig={asig}&gameID=GCLIENT").as_bytes(),
+        None,
+    );
     let hj = hijack.json();
     assert_eq!(hj.get("returnCode").and_then(JsonValue::as_str), Some("-1"));
     assert!(hj.get("sessionID").is_none() && hijack.cookies.is_empty());
 
-    let rj = http_post(addr, &create_url, "application/x-www-form-urlencoded", b"", None).json();
-    assert_eq!((rj.get("returnCode").and_then(JsonValue::as_str), rj.get("userID").and_then(JsonValue::as_str)), (Some("1"), Some(expected_uid.as_str())));
+    let rj = http_post(
+        addr,
+        &create_url,
+        "application/x-www-form-urlencoded",
+        b"",
+        None,
+    )
+    .json();
+    assert_eq!(
+        (
+            rj.get("returnCode").and_then(JsonValue::as_str),
+            rj.get("userID").and_then(JsonValue::as_str)
+        ),
+        (Some("1"), Some(expected_uid.as_str()))
+    );
 }
 
 #[test]
@@ -679,8 +1373,16 @@ fn test_35_opportunistic_ttl_eviction_reclaims_cookie_auth_and_hash_maps() {
             None,
         )
         .json();
-        let uid = gj.get("userID").and_then(JsonValue::as_str).unwrap().to_string();
-        let sid = gj.get("sessionID").and_then(JsonValue::as_str).unwrap().to_string();
+        let uid = gj
+            .get("userID")
+            .and_then(JsonValue::as_str)
+            .unwrap()
+            .to_string();
+        let sid = gj
+            .get("sessionID")
+            .and_then(JsonValue::as_str)
+            .unwrap()
+            .to_string();
         let login_resp = http_get(
             addr,
             &format!("/phone/login?userid={uid}&sessionid={sid}&uuid={dev}"),
@@ -688,7 +1390,12 @@ fn test_35_opportunistic_ttl_eviction_reclaims_cookie_auth_and_hash_maps() {
         );
         assert_eq!(login_resp.status, 200);
         let cookie = login_resp.cookies.get(COOKIE_PHPSESSID).unwrap().clone();
-        let pid = login_resp.json().get("pid").and_then(JsonValue::as_str).unwrap().to_string();
+        let pid = login_resp
+            .json()
+            .get("pid")
+            .and_then(JsonValue::as_str)
+            .unwrap()
+            .to_string();
         let hj = http_get(
             addr,
             &format!("/phone/gethash/?pid={pid}&uuid={dev}&group_id=2900161"),
@@ -705,8 +1412,20 @@ fn test_35_opportunistic_ttl_eviction_reclaims_cookie_auth_and_hash_maps() {
     }
 
     let before_st = http_get(addr, "/admin/status", None).json();
-    assert!(before_st.get("active_cookie_sessions").and_then(JsonValue::as_i64).unwrap() >= 40);
-    assert!(before_st.get("issued_hashes_count").and_then(JsonValue::as_i64).unwrap() >= 40);
+    assert!(
+        before_st
+            .get("active_cookie_sessions")
+            .and_then(JsonValue::as_i64)
+            .unwrap()
+            >= 40
+    );
+    assert!(
+        before_st
+            .get("issued_hashes_count")
+            .and_then(JsonValue::as_i64)
+            .unwrap()
+            >= 40
+    );
 
     // Advance past both 30s session TTL and 600s game-hash TTL
     svc.set_mock_time(Some(1_800_001_000));
@@ -749,18 +1468,24 @@ fn test_35_opportunistic_ttl_eviction_reclaims_cookie_auth_and_hash_maps() {
 
     let after_st = http_get(addr, "/admin/status", None).json();
     assert_eq!(
-        after_st.get("issued_hashes_count").and_then(JsonValue::as_i64),
+        after_st
+            .get("issued_hashes_count")
+            .and_then(JsonValue::as_i64),
         Some(0),
         "all 40 expired issued_hashes must be opportunistically evicted"
     );
     assert_eq!(
-        after_st.get("active_cookie_sessions").and_then(JsonValue::as_i64),
+        after_st
+            .get("active_cookie_sessions")
+            .and_then(JsonValue::as_i64),
         Some(35),
         "all expired cookie_sessions must be evicted, leaving only the 35 fresh ones"
     );
     // 35 fresh guest auth sessions + 1 built-in seeded fixture account
     assert_eq!(
-        after_st.get("active_auth_sessions").and_then(JsonValue::as_i64),
+        after_st
+            .get("active_auth_sessions")
+            .and_then(JsonValue::as_i64),
         Some(36),
         "all 40 expired auth_sessions must be evicted"
     );
@@ -777,13 +1502,21 @@ fn test_36_concurrent_auto_register_and_register_toctou_race_safety() {
             let b = Arc::clone(&barrier);
             thread::spawn(move || {
                 b.wait();
-                let body = format!(r#"{{"username":"race_reg_hero","password":"pw_same_secret","uuid":"u_{i}"}}"#);
-                http_post(addr, "/api/login/register", "application/json", body.as_bytes(), None)
-                    .json()
-                    .get("returnCode")
-                    .and_then(JsonValue::as_str)
-                    .unwrap_or("")
-                    .to_string()
+                let body = format!(
+                    r#"{{"username":"race_reg_hero","password":"pw_same_secret","uuid":"u_{i}"}}"#
+                );
+                http_post(
+                    addr,
+                    "/api/login/register",
+                    "application/json",
+                    body.as_bytes(),
+                    None,
+                )
+                .json()
+                .get("returnCode")
+                .and_then(JsonValue::as_str)
+                .unwrap_or("")
+                .to_string()
             })
         })
         .collect();
@@ -815,7 +1548,10 @@ fn test_36_concurrent_auto_register_and_register_toctou_race_safety() {
             })
         })
         .collect();
-    let auth_codes: Vec<String> = auth_handles.into_iter().map(|h| h.join().unwrap()).collect();
+    let auth_codes: Vec<String> = auth_handles
+        .into_iter()
+        .map(|h| h.join().unwrap())
+        .collect();
     assert_eq!(auth_codes.iter().filter(|c| c.as_str() == "2").count(), 1);
     assert_eq!(auth_codes.iter().filter(|c| c.as_str() == "1").count(), 9);
 
@@ -827,7 +1563,10 @@ fn test_36_concurrent_auto_register_and_register_toctou_race_safety() {
         None,
     )
     .json();
-    assert_eq!(wrong.get("returnCode").and_then(JsonValue::as_str), Some("-1"));
+    assert_eq!(
+        wrong.get("returnCode").and_then(JsonValue::as_str),
+        Some("-1")
+    );
 }
 
 #[test]
@@ -835,16 +1574,28 @@ fn test_37_json_direct_serde_uint64_duplicate_keys_and_large_object_dedup() {
     // 1. u64 > i64::MAX roundtrip and NaN/Inf serialization to null
     let raw_nums = r#"{"u_max":18446744073709551615,"i_min":-9223372036854775808,"small":42}"#;
     let parsed = parse_json(raw_nums).unwrap();
-    assert_eq!(parsed.get("u_max").and_then(JsonValue::as_u64), Some(u64::MAX));
+    assert_eq!(
+        parsed.get("u_max").and_then(JsonValue::as_u64),
+        Some(u64::MAX)
+    );
     assert_eq!(parsed.get("u_max").and_then(JsonValue::as_i64), None);
-    assert_eq!(parsed.get("i_min").and_then(JsonValue::as_i64), Some(i64::MIN));
-    assert_eq!(parsed.get("small"), Some(&JsonValue::Number(JsonNumber::Int(42))));
+    assert_eq!(
+        parsed.get("i_min").and_then(JsonValue::as_i64),
+        Some(i64::MIN)
+    );
+    assert_eq!(
+        parsed.get("small"),
+        Some(&JsonValue::Number(JsonNumber::Int(42)))
+    );
     assert_eq!(parsed.to_json_string(), raw_nums);
 
     let mut non_finite = JsonObject::new();
     non_finite.insert("nan", f64::NAN);
     non_finite.insert("inf", f64::INFINITY);
-    assert_eq!(JsonValue::Object(non_finite).to_json_string(), r#"{"nan":null,"inf":null}"#);
+    assert_eq!(
+        JsonValue::Object(non_finite).to_json_string(),
+        r#"{"nan":null,"inf":null}"#
+    );
 
     // 2. Duplicate keys in both small (<=16) and large (>16) JSON objects preserve order & last-value-wins
     let small_dup = parse_json(r#"{"a":1,"b":2,"a":99}"#).unwrap();

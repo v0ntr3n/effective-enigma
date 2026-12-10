@@ -50,6 +50,12 @@ jobs:
         continue-on-error: true
         shell: pwsh
         run: Set-MpPreference -DisableRealtimeMonitoring $true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install LuaJIT 2.1 bytecode verifier (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y luajit
       - name: Run cross-layer static architecture & Lua/PAK gate
         working-directory: .
         run: python3 tools/static_verify.py --repo-root .
@@ -66,8 +72,10 @@ jobs:
           cache-on-failure: 'true'
           save-if: ${{ github.ref == 'refs/heads/main' }}
           key: cobalt-ci-v1
-      - name: Clippy (all targets)
-        run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - name: Format check & Clippy (all targets)
+        run: |
+          cargo fmt --all -- --check
+          cargo clippy --locked --workspace --all-targets -- -D warnings
       - name: Install matching Windows C++ wire-test toolchain
         if: runner.os == 'Windows'
         id: msys2
@@ -104,6 +112,7 @@ jobs:
         run: |
           cargo nextest run --locked --workspace --no-fail-fast
           cargo test --locked --workspace --doc
+          cargo test --manifest-path ../tools/asset-packer/Cargo.toml
       - name: Windows TCP stress (100 iterations, compile once, parallel)
         if: runner.os == 'Windows'
         shell: pwsh

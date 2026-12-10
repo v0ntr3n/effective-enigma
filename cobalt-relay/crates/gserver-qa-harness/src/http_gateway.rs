@@ -346,13 +346,8 @@ fn handle_http_client(
         .find(|(k, _)| k.trim().eq_ignore_ascii_case("cookie"))
         .map(|(_, v)| v.trim().to_string());
 
-    let (status, set_cookie, body) = route_sdk_http_request(
-        target,
-        cookie_hdr.as_deref(),
-        cfg,
-        metrics,
-        cookie_sessions,
-    );
+    let (status, set_cookie, body) =
+        route_sdk_http_request(target, cookie_hdr.as_deref(), cfg, metrics, cookie_sessions);
     let status_text = status_reason(status);
     let cookie_line = set_cookie.map_or_else(String::new, |sc| format!("Set-Cookie: {sc}\r\n"));
     let resp = format!(

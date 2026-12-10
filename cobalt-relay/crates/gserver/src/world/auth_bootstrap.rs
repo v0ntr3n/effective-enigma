@@ -90,7 +90,12 @@ impl ServerWorld {
         guard.store.set_tm_scope(false);
 
         let prev_session_hash = (!session.session_token.is_empty())
-            .then(|| guard.session_login_hashes.get(&session.session_token).cloned())
+            .then(|| {
+                guard
+                    .session_login_hashes
+                    .get(&session.session_token)
+                    .cloned()
+            })
             .flatten();
         if self.config.verify_tickets {
             guard
@@ -127,7 +132,7 @@ impl ServerWorld {
                             && server_id_opt
                                 .is_some_and(|sid| sid == t.server_id || sid == t.group_id)
                             && if t.uuid.is_empty() {
-                                !uuid_opt.is_some_and(|u| !u.is_empty())
+                                uuid_opt.is_none_or(str::is_empty)
                             } else {
                                 uuid_opt == Some(t.uuid.as_str())
                             };
@@ -323,8 +328,7 @@ impl ServerWorld {
                     }
                 };
                 guard.gameplay.reset_tm_subsystems_for_player(uid);
-                let gp_tm =
-                    profile_to_gameplay_state_with_store(&tm_char, Some(&self.data_store));
+                let gp_tm = profile_to_gameplay_state_with_store(&tm_char, Some(&self.data_store));
                 guard.gameplay.register_player(gp_tm);
                 session.is_tm = true;
                 Self::ok_reply(req, session, Value::String("ok".to_string()), now_i64)
@@ -406,7 +410,10 @@ impl ServerWorld {
                             "Chúc Chúa Công chinh phạt Tam Quốc bách chiến bách thắng!",
                             vec![
                                 RewardEntry::Gold(10_000),
-                                RewardEntry::Item { tid: 16012, qty: 10 },
+                                RewardEntry::Item {
+                                    tid: 16012,
+                                    qty: 10,
+                                },
                             ],
                             now_ts,
                         );
@@ -551,9 +558,7 @@ impl ServerWorld {
                             .or_else(|| v.as_i64().map(|n| n.to_string()))
                     })
                     .unwrap_or_else(|| self.config.starter.default_group_id.clone());
-                let group_id = server_id_str
-                    .strip_prefix("game")
-                    .unwrap_or(&server_id_str);
+                let group_id = server_id_str.strip_prefix("game").unwrap_or(&server_id_str);
                 let pid_arg = req
                     .args
                     .get(1)
@@ -627,9 +632,7 @@ impl ServerWorld {
                         g.uid == prof.uid
                             && g.pid == prof.pid
                             && g.is_super_map == is_super_map
-                            && (req.token.is_empty()
-                                || req.token == "0"
-                                || req.token == g.token)
+                            && (req.token.is_empty() || req.token == "0" || req.token == g.token)
                     });
                     let Some(idx) = grant_idx else {
                         return Self::err_reply(req, "not_authenticated", now_i64);
@@ -924,10 +927,8 @@ impl ServerWorld {
                 } else {
                     Value::map(grid_entries)
                 };
-                let ret_val = Value::map([
-                    ("formation", formation_val),
-                    ("grid_formation", grid_val),
-                ]);
+                let ret_val =
+                    Value::map([("formation", formation_val), ("grid_formation", grid_val)]);
                 Self::ok_reply(req, session, ret_val, now_i64)
             }
 

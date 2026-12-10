@@ -1,0 +1,558 @@
+use super::tests::{boot_player_env, call};
+use super::*;
+use crate::bridge::u64_to_amf3;
+use gserver_player::{CurrencyType, JsonValue as PlayerJson};
+use gserver_protocol::Value;
+
+#[allow(clippy::too_many_arguments)]
+fn call_ep(
+    store: &mut PlayerStore,
+    gameplay: &mut GameplayEngine,
+    data_store: &GameDataStore,
+    uid: u64,
+    now_ts: u64,
+    seq: u64,
+    method: &str,
+    args: Vec<Value>,
+) -> Result<PlayerRpcSuccess, String> {
+    let (norm, is_tm) = normalize_player_method(method);
+    crate::event_pay_rpcs::try_handle_event_or_pay_rpc(
+        store,
+        gameplay,
+        data_store,
+        uid,
+        &RpcRequest::with_seq_id(method, seq, args, "tok"),
+        norm.as_str(),
+        is_tm,
+        now_ts,
+    )
+    .expect("event_pay handled")
+}
+
+#[test]
+fn wave1_readonly_and_noop_rpcs_do_not_persist_or_emit_spurious_pushes() {
+    let now_ts = 1_705_000_000u64;
+    let (tmp_dir, mut store, mut gameplay, data_store, uid) =
+        boot_player_env("wave1_readonly", "pid_w1_ro", "Wave1ReadOnly", now_ts);
+
+    // 1. trialRoad.getInfo: first call seeds va_map, subsequent calls are zero-write
+    let _ = call(
+        &mut store,
+        &mut gameplay,
+        &data_store,
+        uid,
+        now_ts,
+        1,
+        "trialRoad.getInfo",
+        vec![],
+    )
+    .expect("initial trialRoad.getInfo");
+    let rev_before = store.get_player(uid).unwrap().revision;
+    let wal_before = store.wal_size_bytes();
+    let tr_info = call(
+        &mut store,
+        &mut gameplay,
+        &data_store,
+        uid,
+        now_ts + 1,
+        2,
+        "trialRoad.getInfo",
+        vec![],
+    )
+    .expect("second trialRoad.getInfo");
+    assert!(tr_info.ret.get_field("va_map").is_some());
+    assert_eq!(store.get_player(uid).unwrap().revision, rev_before);
+    assert_eq!(store.wal_size_bytes(), wal_before);
+
+    // 2. clanBattleBoss.getInfo / CGCBBoss.getBaseInfo: only save_clan_boss_kv when newly inserted
+    let _ = call(
+        &mut store,
+        &mut gameplay,
+        &data_store,
+        uid,
+        now_ts + 2,
+        3,
+        "clanBattleBoss.getInfo",
+        vec![],
+    )
+    .expect("initial clanBattleBoss.getInfo");
+    let raw_kv = store
+        .get_kv_json("shared_clan_battle_boss_v1_main")
+        .unwrap()
+        .expect("clan boss kv exists");
+    let marked_kv = format!("{raw_kv}\n");
+    store
+        .set_kv_json("shared_clan_battle_boss_v1_main", &marked_kv, now_ts + 2)
+        .unwrap();
+    store
+        .mutate_player(uid, now_ts + 2, |pl| {
+            pl.event_state
+                .insert("clean_battle_boss".into(), PlayerJson::empty_object());
+            Ok(())
+        })
+        .unwrap();
+    let _ = call(
+        &mut store,
+        &mut gameplay,
+        &data_store,
+        uid,
+        now_ts + 3,
+        4,
+        "clanBattleBoss.getInfo",
+        vec![],
+    )
+    .expect("second clanBattleBoss.getInfo");
+    let _ = call(
+        &mut store,
+        &mut gameplay,
+        &data_store,
+        uid,
+        now_ts + 4,
+        5,
+        "CGCBBoss.getBaseInfo",
+        vec![],
+    )
+    .expect("CGCBBoss.getBaseInfo");
+    assert_eq!(
+        store
+            .get_kv_json("shared_clan_battle_boss_v1_main")
+            .unwrap()
+            .as_deref(),
+        Some(marked_kv.as_str()),
+        "read-only clanBattleBoss.getInfo must not overwrite existing guild KV"
+    );
+
+    // 3. activityWeekGift.getInfo: skip mutate_quiet once day/week buckets & rows exist
+    let _ = call_ep(
+        &mut store,
+        &mut gameplay,
+        &data_store,
+        uid,
+        now_ts + 5,
+        6,
+        "activityWeekGift.getInfo",
+        vec![],
+    )
+    .expect("initial activityWeekGift.getInfo");
+    let rev_wg = store.get_player(uid).unwrap().revision;
+    let wal_wg = store.wal_size_bytes();
+    let wg_res = call_ep(
+        &mut store,
+        &mut gameplay,
+        &data_store,
+        uid,
+        now_ts + 10,
+        7,
+        "activityWeekGift.getInfo",
+        vec![],
+    )
+    .expect("second activityWeekGift.getInfo");
+    assert!(wg_res.ret.get_field("day_gift").is_some());
+    assert!(wg_res.ret.get_field("week_gift").is_some());
+    assert_eq!(store.get_player(uid).unwrap().revision, rev_wg);
+    assert_eq!(store.wal_size_bytes(), wal_wg);
+
+    // 4. friend.*: skip writes for non-mutating methods, target_uid == 0, and idempotent duplicates
+    let rev_fr = store.get_player(uid).unwrap().revision;
+    let wal_fr = store.wal_size_bytes();
+    for (idx, (m, args)) in [
+        (
+            "friend.sendMsg",
+            vec![Value::Int(888), Value::String("hi".into())],
+        ),
+        ("friend.refuseFriend", vec![Value::Int(888)]),
+        ("friend.delBlack", vec![Value::Int(888)]),
+        (
+            "friend.requestFriendByName",
+            vec![Value::String("nobody".into())],
+        ),
+        ("friend.applyFriend", vec![Value::Int(0)]),
+        ("friend.delFriend", vec![Value::Int(888)]),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let _ = call_ep(
+            &mut store,
+            &mut gameplay,
+            &data_store,
+            uid,
+            now_ts + 20 + idx as u64,
+            20 + idx as u64,
+            m,
+            args,
+        )
+        .expect(m);
+    }
+    assert_eq!(store.get_player(uid).unwrap().revision, rev_fr);
+    assert_eq!(store.wal_size_bytes(), wal_fr);
+
+    let _ = call_ep(
+        &mut store,
+        &mut gameplay,
+        &data_store,
+        uid,
+        now_ts + 30,
+        30,
+        "friend.applyFriend",
+        vec![Value::Int(888)],
+    )
+    .expect("applyFriend 888");
+    assert_eq!(store.get_player(uid).unwrap().revision, rev_fr + 1);
+    let _ = call_ep(
+        &mut store,
+        &mut gameplay,
+        &data_store,
+        uid,
+        now_ts + 31,
+        31,
+        "friend.loveFriend",
+        vec![Value::Int(888)],
+    )
+    .expect("duplicate friend add 888");
+    assert_eq!(store.get_player(uid).unwrap().revision, rev_fr + 1);
+    let _ = call_ep(
+        &mut store,
+        &mut gameplay,
+        &data_store,
+        uid,
+        now_ts + 32,
+        32,
+        "friend.blackFriend",
+        vec![Value::Int(888)],
+    )
+    .expect("blackFriend 888");
+    assert_eq!(store.get_player(uid).unwrap().revision, rev_fr + 2);
+
+    // 5. friendEnergy.presentEnergy*: zero writes and zero caller_pushes
+    let rev_fe = store.get_player(uid).unwrap().revision;
+    let wal_fe = store.wal_size_bytes();
+    for (seq, m) in [
+        (40, "friendEnergy.presentEnergy"),
+        (41, "friendEnergy.presentEnergyForList"),
+    ] {
+        let res = call_ep(
+            &mut store,
+            &mut gameplay,
+            &data_store,
+            uid,
+            now_ts + seq,
+            seq,
+            m,
+            vec![Value::Int(888)],
+        )
+        .expect(m);
+        assert!(
+            res.caller_pushes.is_empty(),
+            "{m} must not emit spurious user.updateUser push"
+        );
+    }
+    assert_eq!(store.get_player(uid).unwrap().revision, rev_fe);
+    assert_eq!(store.wal_size_bytes(), wal_fe);
+
+    // 6. exchange.oneKeycomposeTreasure: skip mutate when no treasure fragments are composable
+    let rev_ex = store.get_player(uid).unwrap().revision;
+    let wal_ex = store.wal_size_bytes();
+    let comp = call(
+        &mut store,
+        &mut gameplay,
+        &data_store,
+        uid,
+        now_ts + 50,
+        50,
+        "exchange.oneKeycomposeTreasure",
+        vec![],
+    )
+    .expect("empty oneKeycomposeTreasure");
+    assert!(comp.caller_pushes.is_empty());
+    assert_eq!(store.get_player(uid).unwrap().revision, rev_ex);
+    assert_eq!(store.wal_size_bytes(), wal_ex);
+
+    let _ = std::fs::remove_dir_all(&tmp_dir);
+}
+
+#[test]
+fn wave1_trial_road_attack_syncs_gameplay_and_emits_vnsg2_user_update_without_fc() {
+    let now_ts = 1_706_000_000u64;
+    let (tmp_dir, mut store, mut gameplay, data_store, uid) =
+        boot_player_env("wave1_tr_atk", "pid_w1_tr", "Wave1Trial", now_ts);
+
+    store
+        .mutate_player(uid, now_ts, |p| {
+            p.level = 160;
+            for (slot, htid) in [(2u8, 102u32), (3, 201), (4, 301), (5, 401)] {
+                let hid = p.summon_hero(htid, 160)?;
+                p.formation.position.insert(slot, hid);
+            }
+            for h in p.heroes.values_mut() {
+                h.level = 160;
+                h.evolve_level = 15;
+                h.hero_star_level = 60;
+                h.hero_star_pos = 8;
+            }
+            p.recalculate_fight_force();
+            Ok(())
+        })
+        .expect("buff trial attacker");
+    resync_gameplay_with_store(&store, &mut gameplay, &data_store, uid);
+
+    let _ = call(
+        &mut store,
+        &mut gameplay,
+        &data_store,
+        uid,
+        now_ts + 1,
+        1,
+        "trialRoad.getInfo",
+        vec![],
+    )
+    .expect("trialRoad.getInfo");
+    let copper_before = store
+        .get_player(uid)
+        .unwrap()
+        .currency(CurrencyType::Copper);
+
+    let atk = call(
+        &mut store,
+        &mut gameplay,
+        &data_store,
+        uid,
+        now_ts + 2,
+        2,
+        "trialRoad.attack",
+        vec![Value::Int(1), Value::Int(1)],
+    )
+    .expect("trialRoad.attack");
+    assert_eq!(
+        atk.ret.get_field("errCode").and_then(Value::as_str),
+        Some("ok")
+    );
+
+    let copper_after = store
+        .get_player(uid)
+        .unwrap()
+        .currency(CurrencyType::Copper);
+    assert!(
+        copper_after > copper_before,
+        "winning trialRoad.attack must grant copper"
+    );
+    assert_eq!(
+        gameplay.players.get(&uid).unwrap().copper as u64,
+        copper_after,
+        "GameplayEngine copper must resync with PlayerStore copper after trialRoad.attack"
+    );
+
+    let upd = atk
+        .caller_pushes
+        .iter()
+        .find(|e| e.callback_name.as_deref() == Some("user.updateUser"))
+        .expect("trialRoad.attack must emit user.updateUser push on copper gain");
+    let payload = match &upd.ret {
+        Value::Array { dense, assoc } if assoc.is_empty() && !dense.is_empty() => &dense[0],
+        v => v,
+    };
+    assert!(payload.get_field("fight_force").is_some());
+    assert!(
+        payload.get_field("fc").is_none(),
+        "user.updateUser must NEVER contain fc"
+    );
+    assert!(
+        payload.get_field("fight_force_max").is_none(),
+        "user.updateUser must NEVER contain fight_force_max"
+    );
+
+    let _ = std::fs::remove_dir_all(&tmp_dir);
+}
+
+#[test]
+fn wave1_activity_8years_use_voucher_unlocks_flags_and_history_caps_at_50() {
+    let now_ts = 1_707_000_000u64;
+    let (tmp_dir, mut store, mut gameplay, data_store, uid) =
+        boot_player_env("wave1_8yr_hist", "pid_w1_8yr", "Wave1EightYr", now_ts);
+
+    store
+        .mutate_player(uid, now_ts, |p| {
+            p.grant_currency(gserver_player::CurrencyType::VoucherCoin, 10, now_ts);
+            Ok(())
+        })
+        .expect("grant voucher_coin");
+    for (seq, cid, expected_key) in [
+        (1u64, 1i32, "high_sign_unlocked"),
+        (2u64, 2i32, "high_edict_unlocked"),
+        (3u64, 3i32, "super_edict_unlocked"),
+    ] {
+        let _ = call_ep(
+            &mut store,
+            &mut gameplay,
+            &data_store,
+            uid,
+            now_ts + seq,
+            seq,
+            "activity8Years.useVoucher",
+            vec![Value::Int(cid)],
+        )
+        .expect("activity8Years.useVoucher");
+        let ey = store
+            .get_player(uid)
+            .unwrap()
+            .event_state
+            .get("eight_years")
+            .and_then(PlayerJson::as_object)
+            .expect("eight_years state");
+        assert_eq!(
+            ey.get(expected_key).and_then(PlayerJson::as_bool),
+            Some(true),
+            "cid={cid} must unlock {expected_key}"
+        );
+    }
+
+    // Verify history arrays cap at 50 entries
+    store
+        .register_account("pid_w1_def", "pid_w1_def", "Wave1Def", "tok2", now_ts)
+        .unwrap();
+    let uid_def = store
+        .create_character("pid_w1_def", "game2900161", 1, "Wave1Def", now_ts)
+        .unwrap()
+        .uid;
+    store
+        .mutate_player(uid, now_ts + 10, |p| {
+            p.grant_currency(CurrencyType::Gold, 5_000, now_ts + 10);
+            p.grant_currency(CurrencyType::Energy, 500, now_ts + 10);
+            Ok(())
+        })
+        .unwrap();
+    resync_gameplay_with_store(&store, &mut gameplay, &data_store, uid);
+    resync_gameplay_with_store(&store, &mut gameplay, &data_store, uid_def);
+    let _ = call(
+        &mut store,
+        &mut gameplay,
+        &data_store,
+        uid,
+        now_ts + 11,
+        11,
+        "rob.buyRobTimes",
+        vec![Value::Int(12)],
+    )
+    .expect("rob.buyRobTimes");
+
+    for i in 0..56u64 {
+        let _ = call(
+            &mut store,
+            &mut gameplay,
+            &data_store,
+            uid,
+            now_ts + 20 + i,
+            20 + i,
+            "rob.attack",
+            vec![u64_to_amf3(uid_def), Value::Int(183_001)],
+        )
+        .expect("rob.attack");
+    }
+    let recs = call(
+        &mut store,
+        &mut gameplay,
+        &data_store,
+        uid,
+        now_ts + 100,
+        100,
+        "rob.getBattleRecord",
+        vec![],
+    )
+    .expect("rob.getBattleRecord");
+    let recs_len = match recs.ret {
+        Value::Array { dense, .. } => dense.len(),
+        _ => 0,
+    };
+    assert_eq!(recs_len, 50, "battle_records must be capped at 50 entries");
+
+    let _ = std::fs::remove_dir_all(&tmp_dir);
+}
+
+#[test]
+fn w3_8_prefix_router_fast_exits_unknowns_and_pvp_helper_resolves_pid_and_guard() {
+    let now_ts = 1_708_000_000u64;
+    let (tmp_dir, mut store, mut gameplay, data_store, uid_a) =
+        boot_player_env("w3_8_router_pvp", "777001", "AttackerA", now_ts);
+    store
+        .register_account("888002", "888002", "DefenderByPid", "tok_pid", now_ts)
+        .unwrap();
+    let uid_b = store
+        .create_character("888002", "game2900161", 1, "DefenderByPid", now_ts)
+        .unwrap()
+        .uid;
+    assert_ne!(uid_b, 888_002);
+    resync_gameplay_with_store(&store, &mut gameplay, &data_store, uid_b);
+
+    for unknown in [
+        "ncopy.doBattle",
+        "guild.getGuildInfo",
+        "mail.getMailBoxList",
+        "ping_no_dot",
+        "",
+    ] {
+        let res = try_handle_player_rpc(
+            &mut store,
+            &mut gameplay,
+            &data_store,
+            uid_a,
+            &RpcRequest::with_seq_id(unknown, 1, vec![], "tok"),
+            now_ts,
+        );
+        assert!(
+            res.is_none(),
+            "non-player RPC {unknown:?} must fast-exit with None"
+        );
+    }
+
+    // PvP opponent helper resolves opponent by numeric pid (888002) in clanBattleBoss.attackUser
+    let pvp_pid_res = call(
+        &mut store,
+        &mut gameplay,
+        &data_store,
+        uid_a,
+        now_ts + 1,
+        2,
+        "clanBattleBoss.attackUser",
+        vec![Value::Int(1), Value::Int(1), Value::Int(888_002)],
+    )
+    .expect("attackUser by pid");
+    assert_eq!(
+        pvp_pid_res.ret.get_field("ret").and_then(Value::as_str),
+        Some("ok")
+    );
+    assert!(
+        matches!(pvp_pid_res.ret.get_field("fightRet"), Some(Value::ByteArray(b)) if !b.is_empty())
+    );
+
+    // Guard fallback when neither uid nor pid exists
+    let pvp_guard_res = call(
+        &mut store,
+        &mut gameplay,
+        &data_store,
+        uid_a,
+        now_ts + 2,
+        3,
+        "clanBattleBoss.attackUser",
+        vec![Value::Int(1), Value::Int(1), Value::Int(999_999)],
+    )
+    .expect("attackUser vs guard fallback");
+    assert_eq!(
+        pvp_guard_res.ret.get_field("ret").and_then(Value::as_str),
+        Some("ok")
+    );
+
+    // Self-rob via own numeric pid (777001) is also blocked by pid resolution
+    let self_pid_rob = call(
+        &mut store,
+        &mut gameplay,
+        &data_store,
+        uid_a,
+        now_ts + 3,
+        4,
+        "rob.attack",
+        vec![Value::Int(777_001), Value::Int(183_001)],
+    );
+    assert_eq!(self_pid_rob.err(), Some("cannot_rob_self".to_string()));
+
+    let _ = std::fs::remove_dir_all(&tmp_dir);
+}

@@ -1,6 +1,7 @@
 mod forge_furnace;
 mod hero_roster;
 mod inventory_use;
+mod refinery;
 
 use std::collections::BTreeMap;
 
@@ -11,8 +12,8 @@ use crate::models::{CurrencyType, HeroInstance, PlayerProfile, MAX_LUA_SAFE_INT}
 
 pub use forge_furnace::{
     ArmReinforceOutcome, ArmReinforceStep, ArmUpgradeOutcome, AwakeUpgradeOutcome,
-    ExploreSoulOutcome, GodArmAction, RefineryDecomposeKind, RefineryOutcome, RefineryRebornKind,
-    SpiritReinforceOutcome, TreasureReinforceOutcome, TreasureUpgradeOutcome,
+    ExploreSoulOutcome, GodArmAction, SpiritReinforceOutcome, TreasureReinforceOutcome,
+    TreasureUpgradeOutcome,
 };
 pub use hero_roster::{HeroEvolveVnsg2Outcome, HeroLevelUpOutcome, HeroLevelUpVnsg2Outcome};
 pub use inventory_use::{
@@ -20,13 +21,18 @@ pub use inventory_use::{
     RefinerySellOutcome, SellBagEntry, SellBagOutcome, UseBagItemOutcome, UseItemEffect,
     UseItemOutcome,
 };
+pub use refinery::{RefineryDecomposeKind, RefineryOutcome, RefineryRebornKind};
 
 pub(super) fn json_u64_flexible(v: &JsonValue) -> Option<u64> {
-    v.as_u64().or_else(|| v.as_str().and_then(|s| s.parse::<u64>().ok()))
+    v.as_u64()
+        .or_else(|| v.as_str().and_then(|s| s.parse::<u64>().ok()))
 }
 #[inline]
 pub(super) fn va_u64(it: &BagItem, key: &str, def: u64) -> u64 {
-    it.va_item_text.get(key).and_then(JsonValue::as_u64).unwrap_or(def)
+    it.va_item_text
+        .get(key)
+        .and_then(JsonValue::as_u64)
+        .unwrap_or(def)
 }
 
 #[inline]
@@ -70,7 +76,9 @@ pub(super) fn lookup_item_db_row(
         ("timeMachine_hero", "timeMachine_item_soul"),
     ];
     let order = if is_tm { &TM_FIRST } else { &MAIN_FIRST };
-    order.iter().find_map(|&(db, tbl)| dir.get_row_by_id(db, tbl, id64))
+    order
+        .iter()
+        .find_map(|&(db, tbl)| dir.get_row_by_id(db, tbl, id64))
 }
 
 pub(super) fn parse_db_u64(val: Option<&gserver_data::JsonValue>) -> Option<u64> {
@@ -81,7 +89,9 @@ pub(super) fn parse_db_u64(val: Option<&gserver_data::JsonValue>) -> Option<u64>
     }
 }
 
-pub(super) fn parse_db_reward_triplets(val: Option<&gserver_data::JsonValue>) -> Vec<(u32, u32, u64)> {
+pub(super) fn parse_db_reward_triplets(
+    val: Option<&gserver_data::JsonValue>,
+) -> Vec<(u32, u32, u64)> {
     let mut out = Vec::new();
     match val {
         Some(gserver_data::JsonValue::Array(arr)) => {
@@ -93,7 +103,9 @@ pub(super) fn parse_db_reward_triplets(val: Option<&gserver_data::JsonValue>) ->
                             parse_db_u64(trip.get(1)).unwrap_or(0) as u32,
                             parse_db_u64(trip.get(2)).unwrap_or(0),
                         );
-                        if pt > 0 && amt > 0 { out.push((pt, tpl, amt)); }
+                        if pt > 0 && amt > 0 {
+                            out.push((pt, tpl, amt));
+                        }
                     }
                 }
             }
@@ -102,8 +114,14 @@ pub(super) fn parse_db_reward_triplets(val: Option<&gserver_data::JsonValue>) ->
             for part in s.split("\\~").flat_map(|chunk| chunk.split(',')) {
                 let segs: Vec<&str> = part.trim().split('|').collect();
                 if segs.len() >= 3 {
-                    if let (Ok(pt), Ok(id), Ok(am)) = (segs[0].trim().parse::<u32>(), segs[1].trim().parse::<u32>(), segs[2].trim().parse::<u64>()) {
-                        if pt > 0 && am > 0 { out.push((pt, id, am)); }
+                    if let (Ok(pt), Ok(id), Ok(am)) = (
+                        segs[0].trim().parse::<u32>(),
+                        segs[1].trim().parse::<u32>(),
+                        segs[2].trim().parse::<u64>(),
+                    ) {
+                        if pt > 0 && am > 0 {
+                            out.push((pt, id, am));
+                        }
                     }
                 }
             }
@@ -119,7 +137,10 @@ pub(super) fn default_sell_copper_per_unit(tid: u32, class: ItemClass) -> u64 {
         ItemClass::Arm if tid >= 130_000 => 10_000,
         ItemClass::Arm => 5_000,
         ItemClass::Treasure | ItemClass::Awake | ItemClass::Pet | ItemClass::GodArm => 10_000,
-        ItemClass::GodAnimal | ItemClass::TopAnimal | ItemClass::SoulStone | ItemClass::SoulJade => 15_000,
+        ItemClass::GodAnimal
+        | ItemClass::TopAnimal
+        | ItemClass::SoulStone
+        | ItemClass::SoulJade => 15_000,
         ItemClass::Spirit => 3_000,
         ItemClass::HeroFragment => 2_000,
         _ => 1_000,
@@ -156,8 +177,14 @@ pub(super) fn build_refinery_reward_views(
 ) -> (JsonValue, JsonValue) {
     let (mut dict, mut triplets) = (BTreeMap::new(), Vec::new());
     for (&c, &amt) in currencies {
-        if amt == 0 { continue; }
-        triplets.push(JsonValue::Array(vec![JsonValue::from(currency_to_price_type(c)), JsonValue::from(0u32), JsonValue::from(amt)]));
+        if amt == 0 {
+            continue;
+        }
+        triplets.push(JsonValue::Array(vec![
+            JsonValue::from(currency_to_price_type(c)),
+            JsonValue::from(0u32),
+            JsonValue::from(amt),
+        ]));
         match c {
             CurrencyType::Copper => {
                 dict.insert("silver".into(), JsonValue::from(amt));
@@ -168,25 +195,40 @@ pub(super) fn build_refinery_reward_views(
                 dict.insert("hero_soul".into(), JsonValue::from(amt));
             }
             CurrencyType::JewelNum | CurrencyType::AwakeArmCoin => {
-                let prev = dict.get("jewel").and_then(JsonValue::as_u64).unwrap_or(0).max(amt);
+                let prev = dict
+                    .get("jewel")
+                    .and_then(JsonValue::as_u64)
+                    .unwrap_or(0)
+                    .max(amt);
                 dict.insert("jewel".into(), JsonValue::from(prev));
                 dict.insert("awakeArm_coin".into(), JsonValue::from(prev));
             }
-            other => { dict.insert(other.vnsg2_key().into(), JsonValue::from(amt)); }
+            other => {
+                dict.insert(other.vnsg2_key().into(), JsonValue::from(amt));
+            }
         }
     }
     let mut item_obj = BTreeMap::new();
     for (&tid, &cnt) in items {
         if cnt > 0 {
             item_obj.insert(tid.to_string(), JsonValue::from(cnt));
-            triplets.push(JsonValue::Array(vec![JsonValue::from(4u32), JsonValue::from(tid), JsonValue::from(cnt)]));
+            triplets.push(JsonValue::Array(vec![
+                JsonValue::from(4u32),
+                JsonValue::from(tid),
+                JsonValue::from(cnt),
+            ]));
         }
     }
     dict.insert("item".into(), JsonValue::Object(item_obj));
     (JsonValue::Object(dict), JsonValue::Array(triplets))
 }
 
-pub(super) const EXP_PILLS: [(u32, u64); 4] = [(17_004, 10_000), (17_003, 5_000), (17_002, 1_500), (17_001, 300)];
+pub(super) const EXP_PILLS: [(u32, u64); 4] = [
+    (17_004, 10_000),
+    (17_003, 5_000),
+    (17_002, 1_500),
+    (17_001, 300),
+];
 
 pub(super) fn split_exp_into_pills(mut exp: u64) -> BTreeMap<u32, u32> {
     let mut pills = BTreeMap::new();
@@ -196,7 +238,9 @@ pub(super) fn split_exp_into_pills(mut exp: u64) -> BTreeMap<u32, u32> {
             exp %= val;
         }
     }
-    if exp > 0 { *pills.entry(17_001).or_insert(0) += 1; }
+    if exp > 0 {
+        *pills.entry(17_001).or_insert(0) += 1;
+    }
     pills
 }
 
@@ -206,7 +250,13 @@ impl PlayerProfile {
         self.revision = self.revision.saturating_add(1);
     }
 
-    fn sync_coupled_currency(&mut self, currency: CurrencyType, val: u64, now_ts: u64, is_consume: bool) {
+    fn sync_coupled_currency(
+        &mut self,
+        currency: CurrencyType,
+        val: u64,
+        now_ts: u64,
+        is_consume: bool,
+    ) {
         let coupled = match currency {
             CurrencyType::Prestige => Some(CurrencyType::ArenaCoin),
             CurrencyType::ArenaCoin => Some(CurrencyType::Prestige),
@@ -220,9 +270,21 @@ impl PlayerProfile {
         };
         if let Some(other) = coupled {
             self.currencies.insert(other, val);
-        } else if currency == CurrencyType::Execution && (if is_consume { now_ts > 0 } else { self.execution_time == 0 }) {
+        } else if currency == CurrencyType::Execution
+            && (if is_consume {
+                now_ts > 0
+            } else {
+                self.execution_time == 0
+            })
+        {
             self.execution_time = now_ts;
-        } else if currency == CurrencyType::Energy && (if is_consume { now_ts > 0 } else { self.energy_time == 0 }) {
+        } else if currency == CurrencyType::Energy
+            && (if is_consume {
+                now_ts > 0
+            } else {
+                self.energy_time == 0
+            })
+        {
             self.energy_time = now_ts;
         }
     }
@@ -236,16 +298,32 @@ impl PlayerProfile {
         updated
     }
 
-    pub fn consume_currency(&mut self, currency: CurrencyType, amount: u64, now_ts: u64) -> Result<u64> {
+    pub fn consume_currency(
+        &mut self,
+        currency: CurrencyType,
+        amount: u64,
+        now_ts: u64,
+    ) -> Result<u64> {
         let available = self.currency(currency);
         if available < amount {
-            return Err(PlayerError::InsufficientCurrency { currency: currency.vnsg2_key(), available, required: amount });
+            return Err(PlayerError::InsufficientCurrency {
+                currency: currency.vnsg2_key(),
+                available,
+                required: amount,
+            });
         }
         let next = available - amount;
         self.currencies.insert(currency, next);
         if currency == CurrencyType::Gold && amount > 0 {
-            let prev = self.event_state.get("consume_gold_total").and_then(JsonValue::as_u64).unwrap_or(0);
-            self.event_state.insert("consume_gold_total".into(), JsonValue::from(prev.saturating_add(amount)));
+            let prev = self
+                .event_state
+                .get("consume_gold_total")
+                .and_then(JsonValue::as_u64)
+                .unwrap_or(0);
+            self.event_state.insert(
+                "consume_gold_total".into(),
+                JsonValue::from(prev.saturating_add(amount)),
+            );
         }
         self.sync_coupled_currency(currency, next, now_ts, true);
         self.bump_revision();
@@ -259,14 +337,22 @@ impl PlayerProfile {
             (CurrencyType::Energy, 900u64, 50u64, false),
         ] {
             let cur_val = self.currency(ct);
-            let ts = if is_exec { &mut self.execution_time } else { &mut self.energy_time };
+            let ts = if is_exec {
+                &mut self.execution_time
+            } else {
+                &mut self.energy_time
+            };
             if now_ts > *ts && *ts > 0 {
                 if cur_val < cap {
                     let ticks = (now_ts - *ts) / interval;
                     if ticks > 0 {
                         let next_val = cur_val.saturating_add(ticks).min(cap);
                         self.currencies.insert(ct, next_val);
-                        *ts = if next_val >= cap { now_ts } else { *ts + ticks * interval };
+                        *ts = if next_val >= cap {
+                            now_ts
+                        } else {
+                            *ts + ticks * interval
+                        };
                         changed = true;
                     }
                 } else {
@@ -274,7 +360,9 @@ impl PlayerProfile {
                 }
             }
         }
-        if changed { self.bump_revision(); }
+        if changed {
+            self.bump_revision();
+        }
     }
 
     pub(super) fn apply_player_exp_no_recalc(&mut self, exp_gain: u64) -> (u32, u32) {
@@ -299,40 +387,62 @@ impl PlayerProfile {
     }
 
     pub(super) fn bag_grid_usage(&self, bag_type: BagType) -> (u32, u32) {
-        let max_grids = self.inventory.grid_max_num.get(&bag_type).copied().unwrap_or_else(|| bag_type.default_max_grids());
-        let used = self.inventory.bags.get(&bag_type).map_or(0, |m| m.len() as u32);
+        let max_grids = self
+            .inventory
+            .grid_max_num
+            .get(&bag_type)
+            .copied()
+            .unwrap_or_else(|| bag_type.default_max_grids());
+        let used = self
+            .inventory
+            .bags
+            .get(&bag_type)
+            .map_or(0, |m| m.len() as u32);
         (used, max_grids)
     }
 
     pub(super) fn ensure_bag_grid_capacity(&self, bag_type: BagType, add_count: u32) -> Result<()> {
         let (used, max_grids) = self.bag_grid_usage(bag_type);
         if used.saturating_add(add_count) > max_grids {
-            return Err(PlayerError::BagFull { bag_type: bag_type.vnsg2_key(), max_grids });
+            return Err(PlayerError::BagFull {
+                bag_type: bag_type.vnsg2_key(),
+                max_grids,
+            });
         }
         Ok(())
     }
-
 
     pub(super) fn resolve_bag_gid_by_id_or_gid(&self, item_id_or_gid: u64) -> Result<u32> {
         if let Some((_, item)) = self.inventory.get_by_item_id(item_id_or_gid) {
             return Ok(item.gid);
         }
         if let Ok(gid) = u32::try_from(item_id_or_gid) {
-            if self.inventory.get_by_gid(gid).is_some() { return Ok(gid); }
+            if self.inventory.get_by_gid(gid).is_some() {
+                return Ok(gid);
+            }
         }
-        Err(PlayerError::ItemNotFound(format!("no bag item matching item_id_or_gid={item_id_or_gid}")))
+        Err(PlayerError::ItemNotFound(format!(
+            "no bag item matching item_id_or_gid={item_id_or_gid}"
+        )))
     }
 
     pub(super) fn validate_hero_removable(&self, hid: u64) -> Result<&HeroInstance> {
-        let hero = self.heroes.get(&hid).ok_or(PlayerError::HeroNotFound(hid))?;
+        let hero = self
+            .heroes
+            .get(&hid)
+            .ok_or(PlayerError::HeroNotFound(hid))?;
         if hero.is_protagonist() {
             return Err(PlayerError::ProtagonistCannotBeRemoved { hid });
         }
         if hero.is_lock != 0 {
-            return Err(PlayerError::ResourceLockedOrDeployed(format!("hero hid={hid} is locked")));
+            return Err(PlayerError::ResourceLockedOrDeployed(format!(
+                "hero hid={hid} is locked"
+            )));
         }
         if self.formation.is_hero_deployed(hid) {
-            return Err(PlayerError::ResourceLockedOrDeployed(format!("hero hid={hid} is currently deployed in formation")));
+            return Err(PlayerError::ResourceLockedOrDeployed(format!(
+                "hero hid={hid} is currently deployed in formation"
+            )));
         }
         Ok(hero)
     }
@@ -345,10 +455,14 @@ impl PlayerProfile {
         now_ts: u64,
     ) -> Result<()> {
         for (&ct, &amt) in reward_currencies {
-            if amt > 0 { self.grant_currency(ct, amt, now_ts); }
+            if amt > 0 {
+                self.grant_currency(ct, amt, now_ts);
+            }
         }
         for (&tid, &cnt) in reward_items {
-            if cnt > 0 { bag_deltas.merge(self.add_item_with_delta(tid, cnt, now_ts)?.1); }
+            if cnt > 0 {
+                bag_deltas.merge(self.add_item_with_delta(tid, cnt, now_ts)?.1);
+            }
         }
         self.recalculate_fight_force();
         self.bump_revision();
@@ -356,30 +470,49 @@ impl PlayerProfile {
     }
 
     pub(super) fn find_item_mut_anywhere(&mut self, item_id: u64) -> Result<(&mut BagItem, bool)> {
-        if let Some(it) = self.formation.iter_equipped_items_mut().find(|it| it.item_id == item_id) {
+        if let Some(it) = self
+            .formation
+            .iter_equipped_items_mut()
+            .find(|it| it.item_id == item_id)
+        {
             return Ok((it, false));
         }
         if let Some((_, it)) = self.inventory.get_mut_by_item_id(item_id) {
             return Ok((it, true));
         }
-        Err(PlayerError::ItemNotFound(format!("no equipped or bag item with item_id={item_id}")))
+        Err(PlayerError::ItemNotFound(format!(
+            "no equipped or bag item with item_id={item_id}"
+        )))
     }
 
     pub fn peek_item_anywhere(&self, item_id: u64) -> Result<(BagItem, bool)> {
-        if let Some(it) = self.formation.iter_equipped_items().find(|it| it.item_id == item_id) {
+        if let Some(it) = self
+            .formation
+            .iter_equipped_items()
+            .find(|it| it.item_id == item_id)
+        {
             return Ok((it.clone(), false));
         }
         if let Some((_, it)) = self.inventory.get_by_item_id(item_id) {
             return Ok((it.clone(), true));
         }
-        Err(PlayerError::ItemNotFound(format!("no equipped or bag item with item_id={item_id}")))
+        Err(PlayerError::ItemNotFound(format!(
+            "no equipped or bag item with item_id={item_id}"
+        )))
     }
 
-    pub(super) fn require_item_class(&self, item_id: u64, expected: ItemClass, fn_name: &str) -> Result<BagItem> {
+    pub(super) fn require_item_class(
+        &self,
+        item_id: u64,
+        expected: ItemClass,
+        fn_name: &str,
+    ) -> Result<BagItem> {
         let (snap, _) = self.peek_item_anywhere(item_id)?;
         let (class, _) = classify_template_id(snap.item_template_id)?;
         if class != expected {
-            return Err(PlayerError::InvalidParameter(format!("{fn_name} requires {expected:?} item, got {class:?}")));
+            return Err(PlayerError::InvalidParameter(format!(
+                "{fn_name} requires {expected:?} item, got {class:?}"
+            )));
         }
         Ok(snap)
     }
@@ -393,7 +526,9 @@ impl PlayerProfile {
         let out = {
             let (it_mut, in_bag) = self.find_item_mut_anywhere(item_id)?;
             let res = f(it_mut);
-            if in_bag { bag_deltas.record_item(it_mut.clone()); }
+            if in_bag {
+                bag_deltas.record_item(it_mut.clone());
+            }
             res
         };
         self.recalculate_fight_force();
@@ -437,7 +572,11 @@ impl PlayerProfile {
     ) -> Result<(u32, u64, BagDelta)> {
         self.require_item_class(item_id, expected, fn_name)?;
         let steps = num.max(1);
-        self.consume_currency(CurrencyType::Copper, u64::from(steps) * copper_per_step, now_ts)?;
+        self.consume_currency(
+            CurrencyType::Copper,
+            u64::from(steps) * copper_per_step,
+            now_ts,
+        )?;
         let mut bag_deltas = BagDelta::new();
         let (new_lv, new_exp) = self.mutate_item_and_finish(item_id, &mut bag_deltas, |it| {
             let cur_exp = if matches!(exp_key, "exp" | "reinforce_exp") {
@@ -448,12 +587,16 @@ impl PlayerProfile {
             let next_exp = cur_exp.saturating_add(u64::from(steps) * 100);
             let next_lv = va_u32(it, lv_key, base_lv).max(base_lv + (next_exp / 100) as u32);
             if matches!(exp_key, "exp" | "reinforce_exp") {
-                it.va_item_text.insert("reinforce_exp".into(), JsonValue::from(next_exp));
-                it.va_item_text.insert("exp".into(), JsonValue::from(next_exp));
+                it.va_item_text
+                    .insert("reinforce_exp".into(), JsonValue::from(next_exp));
+                it.va_item_text
+                    .insert("exp".into(), JsonValue::from(next_exp));
             } else {
-                it.va_item_text.insert(exp_key.into(), JsonValue::from(next_exp));
+                it.va_item_text
+                    .insert(exp_key.into(), JsonValue::from(next_exp));
             }
-            it.va_item_text.insert(lv_key.into(), JsonValue::from(next_lv));
+            it.va_item_text
+                .insert(lv_key.into(), JsonValue::from(next_lv));
             (next_lv, next_exp)
         })?;
         Ok((new_lv, new_exp, bag_deltas))
@@ -462,7 +605,9 @@ impl PlayerProfile {
     pub fn set_user_config(&mut self, key: impl Into<String>, value: JsonValue) -> Result<()> {
         let k = key.into();
         if k.is_empty() || k.len() > 128 {
-            return Err(PlayerError::InvalidParameter("vaConfig key must be 1..=128 bytes".into()));
+            return Err(PlayerError::InvalidParameter(
+                "vaConfig key must be 1..=128 bytes".into(),
+            ));
         }
         if self.va_config.get(&k) == Some(&value) {
             return Ok(());
@@ -474,7 +619,9 @@ impl PlayerProfile {
 
     pub fn remove_user_config(&mut self, key: &str) -> Option<JsonValue> {
         let removed = self.va_config.remove(key);
-        if removed.is_some() { self.bump_revision(); }
+        if removed.is_some() {
+            self.bump_revision();
+        }
         removed
     }
 }

@@ -1,26 +1,37 @@
+use super::ctx::*;
 use gserver_player::{
-    BagDelta, BagItem, BagType, CurrencyType, HeroInstance, JsonValue as PlayerJson,
-    PlayerError, PlayerProfile,
-    RefineryDecomposeKind, RefineryRebornKind,
+    BagDelta, BagItem, BagType, CurrencyType, HeroInstance, JsonValue as PlayerJson, PlayerError,
+    PlayerProfile, RefineryDecomposeKind, RefineryRebornKind,
 };
 use gserver_protocol::{RpcRequest, Value};
-use super::ctx::*;
 
 pub(super) fn decompose_kind_for_method(m: &str) -> Option<(RefineryDecomposeKind, bool, bool)> {
     let (base, preview) = m.strip_suffix("Preview").map_or((m, false), |s| (s, true));
     let (kind, ret_triplets) = match base {
-        "refinery.refineryHeroes" | "refinery.refineryHeros" | "refinery.refineryHero" => (RefineryDecomposeKind::Heroes, false),
+        "refinery.refineryHeroes" | "refinery.refineryHeros" | "refinery.refineryHero" => {
+            (RefineryDecomposeKind::Heroes, false)
+        }
         "refinery.refineryArm" => (RefineryDecomposeKind::Arm, false),
         "refinery.refineryTreasure" => (RefineryDecomposeKind::Treasure, false),
-        "refinery.refineryAwake" | "refinery.refineryAwakeItem" => (RefineryDecomposeKind::Awake, false),
+        "refinery.refineryAwake" | "refinery.refineryAwakeItem" => {
+            (RefineryDecomposeKind::Awake, false)
+        }
         "refinery.refineryPet" => (RefineryDecomposeKind::Pet, false),
         "refinery.refinerySpirit" => (RefineryDecomposeKind::Spirit, false),
-        "refinery.resolveSpirit" | "spirit.resolveSpirit" => (RefineryDecomposeKind::ResolveSpirit, false),
+        "refinery.resolveSpirit" | "spirit.resolveSpirit" => {
+            (RefineryDecomposeKind::ResolveSpirit, false)
+        }
         "refinery.refineryGodArm" => (RefineryDecomposeKind::GodArm, false),
-        "refinery.refineryGodAnimal" | "refinery.refineryTopAnimal" => (RefineryDecomposeKind::GodAnimal, false),
-        "refinery.refineryBrochures" | "refinery.refineryBrochure" => (RefineryDecomposeKind::Brochures, false),
+        "refinery.refineryGodAnimal" | "refinery.refineryTopAnimal" => {
+            (RefineryDecomposeKind::GodAnimal, false)
+        }
+        "refinery.refineryBrochures" | "refinery.refineryBrochure" => {
+            (RefineryDecomposeKind::Brochures, false)
+        }
         "refinery.refineryYanWu" => (RefineryDecomposeKind::YanWu, false),
-        "soulSkill.refinery" | "refinery.refinerySoulSkill" => (RefineryDecomposeKind::SoulSkill, true),
+        "soulSkill.refinery" | "refinery.refinerySoulSkill" => {
+            (RefineryDecomposeKind::SoulSkill, true)
+        }
         _ => return None,
     };
     Some((kind, preview, ret_triplets))
@@ -212,20 +223,17 @@ fn match_quality_tier(m: &str) -> Option<(&'static QualityTierSpec, bool)> {
         .map(|s| (s, false))
 }
 
-fn apply_item_tier_promotion(
-    it: &mut BagItem,
-    spec: &QualityTierSpec,
-    m: &str,
-    arg1_u32: u32,
-) {
+fn apply_item_tier_promotion(it: &mut BagItem, spec: &QualityTierSpec, m: &str, arg1_u32: u32) {
     if (m.starts_with("forge.choose") || m.starts_with("forge.change")) && m.contains("Route") {
         let rk = spec.route_key.unwrap_or("color_gold_route");
-        it.va_item_text.insert(rk.into(), PlayerJson::from(arg1_u32.max(1)));
+        it.va_item_text
+            .insert(rk.into(), PlayerJson::from(arg1_u32.max(1)));
         return;
     }
     if m.starts_with("forge.reset") && m.contains("Gift") {
         if let Some(gk) = spec.gift_key {
-            it.va_item_text.insert(format!("va_{gk}"), PlayerJson::empty_object());
+            it.va_item_text
+                .insert(format!("va_{gk}"), PlayerJson::empty_object());
         }
         return;
     }
@@ -277,19 +285,30 @@ fn apply_item_tier_promotion(
     }
     match spec.forge_tag {
         "Red" => {
-            it.va_item_text.insert("star_level".into(), PlayerJson::from(next_rank));
-            it.va_item_text.insert("godArm_red_rank".into(), PlayerJson::from(next_rank));
-            it.va_item_text.insert("godAnimal_red_rank".into(), PlayerJson::from(next_rank));
-            it.va_item_text.insert("godAnimal_red_level".into(), PlayerJson::from(next_level));
-            it.va_item_text.insert("topAnimal_red_rank".into(), PlayerJson::from(next_rank));
-            it.va_item_text.insert("topAnimal_red_level".into(), PlayerJson::from(next_level));
+            it.va_item_text
+                .insert("star_level".into(), PlayerJson::from(next_rank));
+            it.va_item_text
+                .insert("godArm_red_rank".into(), PlayerJson::from(next_rank));
+            it.va_item_text
+                .insert("godAnimal_red_rank".into(), PlayerJson::from(next_rank));
+            it.va_item_text
+                .insert("godAnimal_red_level".into(), PlayerJson::from(next_level));
+            it.va_item_text
+                .insert("topAnimal_red_rank".into(), PlayerJson::from(next_rank));
+            it.va_item_text
+                .insert("topAnimal_red_level".into(), PlayerJson::from(next_level));
         }
         "Gold" => {
-            it.va_item_text.insert("godArm_gold_rank".into(), PlayerJson::from(next_rank));
-            it.va_item_text.insert("godAnimal_gold_rank".into(), PlayerJson::from(next_rank));
-            it.va_item_text.insert("godAnimal_gold_level".into(), PlayerJson::from(next_level));
-            it.va_item_text.insert("topAnimal_gold_rank".into(), PlayerJson::from(next_rank));
-            it.va_item_text.insert("topAnimal_gold_level".into(), PlayerJson::from(next_level));
+            it.va_item_text
+                .insert("godArm_gold_rank".into(), PlayerJson::from(next_rank));
+            it.va_item_text
+                .insert("godAnimal_gold_rank".into(), PlayerJson::from(next_rank));
+            it.va_item_text
+                .insert("godAnimal_gold_level".into(), PlayerJson::from(next_level));
+            it.va_item_text
+                .insert("topAnimal_gold_rank".into(), PlayerJson::from(next_rank));
+            it.va_item_text
+                .insert("topAnimal_gold_level".into(), PlayerJson::from(next_level));
         }
         _ => {}
     }
@@ -349,7 +368,11 @@ fn promote_item_quality_tier_anywhere(
     Ok(bag_upserted)
 }
 
-pub(super) fn handle_quality_promotion(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> RpcResult {
+pub(super) fn handle_quality_promotion(
+    ctx: &mut RpcCtx<'_>,
+    req: &RpcRequest,
+    m: &str,
+) -> RpcResult {
     let (spec, is_forge_to) = match_quality_tier(m)?;
     let target = arg_i64(req, 0).unwrap_or(0);
     if target <= 0 {
@@ -400,7 +423,10 @@ pub(super) fn handle_quality_promotion(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m
                                 .and_then(PlayerJson::as_object)
                                 .cloned()
                                 .unwrap_or_default();
-                            let cur = gmap.get(&gift_id_arg).and_then(PlayerJson::as_i64).unwrap_or(0) as u32;
+                            let cur = gmap
+                                .get(&gift_id_arg)
+                                .and_then(PlayerJson::as_i64)
+                                .unwrap_or(0) as u32;
                             gmap.insert(gift_id_arg, PlayerJson::from(cur.saturating_add(1)));
                             p.va_config.insert(cfg_key, PlayerJson::Object(gmap));
                         }
@@ -443,7 +469,8 @@ pub(super) fn handle_quality_promotion(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m
             } else if m.starts_with("forge.oneKeyTo") {
                 let it = updated.peek_item_anywhere(tid_u64).ok();
                 let va_i = |k: &str, d: i32| {
-                    it.as_ref().and_then(|x| x.0.va_item_text.get(k))
+                    it.as_ref()
+                        .and_then(|x| x.0.va_item_text.get(k))
                         .and_then(PlayerJson::as_u64)
                         .map_or(d, |v| v as i32)
                 };
@@ -479,4 +506,3 @@ pub(super) fn handle_quality_promotion(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m
         },
     )
 }
-

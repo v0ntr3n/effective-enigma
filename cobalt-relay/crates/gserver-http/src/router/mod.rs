@@ -58,10 +58,7 @@ pub(super) fn param_trimmed<'a>(map: &'a BTreeMap<String, String>, key: &str) ->
     param_trimmed_or(map, key, "")
 }
 
-pub(super) fn param_first_trimmed<'a>(
-    map: &'a BTreeMap<String, String>,
-    keys: &[&str],
-) -> &'a str {
+pub(super) fn param_first_trimmed<'a>(map: &'a BTreeMap<String, String>, keys: &[&str]) -> &'a str {
     keys.iter()
         .find_map(|k| map.get(*k))
         .map_or("", |s| s.trim())
@@ -148,9 +145,10 @@ impl MapiService {
         let Ok(mut guard) = self.store.write() else {
             return;
         };
-        if guard.find_account_by_pid(&acct.pid).is_some_and(|ex| {
-            acct.password_hash.is_none() && !ex.password_hash.is_empty()
-        }) {
+        if guard
+            .find_account_by_pid(&acct.pid)
+            .is_some_and(|ex| acct.password_hash.is_none() && !ex.password_hash.is_empty())
+        {
             return;
         }
         guard.insert_account(AccountRecord {
@@ -191,7 +189,11 @@ impl MapiService {
 
     pub fn upsert_server(&self, entry: GameServerEntry) {
         if let Ok(mut guard) = self.store.write() {
-            if let Some(ex) = guard.servers.iter_mut().find(|s| s.groupid == entry.groupid) {
+            if let Some(ex) = guard
+                .servers
+                .iter_mut()
+                .find(|s| s.groupid == entry.groupid)
+            {
                 *ex = entry;
             } else {
                 guard.servers.push(entry);
@@ -298,8 +300,7 @@ impl HttpHandler for MapiService {
         }
         matches!(
             canonical_route_path(&req.path),
-            "/"
-                | "/health"
+            "/" | "/health"
                 | "/admin/status"
                 | "/version.lua"
                 | "/scripts/version.lua"

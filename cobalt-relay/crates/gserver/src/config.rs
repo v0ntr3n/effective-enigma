@@ -225,41 +225,121 @@ impl DaemonConfig {
         };
         for (key, val) in flat {
             match key {
-                "http_bind" => if let Some(s) = val.as_str() { self.http_bind = s.to_string(); },
-                "tcp_bind" => if let Some(s) = val.as_str() { self.tcp_bind = s.to_string(); },
-                "public_host" => if let Some(s) = val.as_str() { self.public_host = s.to_string(); },
-                "data_dir" => if let Some(s) = val.as_str() { self.data_dir = PathBuf::from(s); },
-                "db_export_dir" => if let Some(s) = val.as_str().filter(|s| !s.is_empty()) {
-                    self.db_export_dir = Some(PathBuf::from(s));
-                },
-                "bxh_snapshot_path" => if let Some(s) = val.as_str().filter(|s| !s.is_empty()) {
-                    self.bxh_snapshot_path = Some(PathBuf::from(s));
-                },
-                "strict_session" => if let Some(b) = as_bool(val) { self.strict_session = b; },
-                "strict_sign" => if let Some(b) = as_bool(val) { self.strict_sign = b; },
-                "strict_auth_sig" => if let Some(b) = as_bool(val) { self.strict_auth_sig = b; },
-                "strict_auth_token" => if let Some(b) = as_bool(val) { self.strict_auth_token = b; },
-                "verify_tickets" => if let Some(b) = as_bool(val) { self.verify_tickets = b; },
-                "strict_rpc" => if let Some(b) = as_bool(val) { self.strict_rpc = b; },
-                "strict_all" => if let Some(b) = as_bool(val) {
-                    self.strict_session = b;
-                    self.strict_sign = b;
-                    self.strict_auth_sig = b;
-                    self.strict_auth_token = b;
-                    self.verify_tickets = b;
-                    self.strict_rpc = b;
-                },
-                "compress_s2c_threshold" => if let Some(n) = as_u64(val) { self.compress_s2c_threshold = n as usize; },
-                "starter_level" => if let Some(n) = as_u64(val) { self.starter.initial_level = (n as u32).max(1); },
-                "starter_vip" => if let Some(n) = as_u64(val) { self.starter.initial_vip = n as u32; },
-                "starter_gold" => if let Some(n) = as_u64(val) { self.starter.gold = n; },
-                "starter_gold_bind" => if let Some(n) = as_u64(val) { self.starter.gold_bind = n; },
-                "starter_copper" => if let Some(n) = as_u64(val) { self.starter.copper = n; },
-                "starter_execution" => if let Some(n) = as_u64(val) { self.starter.execution = n; },
-                "starter_energy" => if let Some(n) = as_u64(val) { self.starter.energy = n; },
-                "server_open_time" => if let Some(s) = val.as_str().filter(|s| s.len() >= 14) {
-                    self.starter.server_open_time = s.to_string();
-                },
+                "http_bind" => {
+                    if let Some(s) = val.as_str() {
+                        self.http_bind = s.to_string();
+                    }
+                }
+                "tcp_bind" => {
+                    if let Some(s) = val.as_str() {
+                        self.tcp_bind = s.to_string();
+                    }
+                }
+                "public_host" => {
+                    if let Some(s) = val.as_str() {
+                        self.public_host = s.to_string();
+                    }
+                }
+                "data_dir" => {
+                    if let Some(s) = val.as_str() {
+                        self.data_dir = PathBuf::from(s);
+                    }
+                }
+                "db_export_dir" => {
+                    if let Some(s) = val.as_str().filter(|s| !s.is_empty()) {
+                        self.db_export_dir = Some(PathBuf::from(s));
+                    }
+                }
+                "bxh_snapshot_path" => {
+                    if let Some(s) = val.as_str().filter(|s| !s.is_empty()) {
+                        self.bxh_snapshot_path = Some(PathBuf::from(s));
+                    }
+                }
+                "strict_session" => {
+                    if let Some(b) = as_bool(val) {
+                        self.strict_session = b;
+                    }
+                }
+                "strict_sign" => {
+                    if let Some(b) = as_bool(val) {
+                        self.strict_sign = b;
+                    }
+                }
+                "strict_auth_sig" => {
+                    if let Some(b) = as_bool(val) {
+                        self.strict_auth_sig = b;
+                    }
+                }
+                "strict_auth_token" => {
+                    if let Some(b) = as_bool(val) {
+                        self.strict_auth_token = b;
+                    }
+                }
+                "verify_tickets" => {
+                    if let Some(b) = as_bool(val) {
+                        self.verify_tickets = b;
+                    }
+                }
+                "strict_rpc" => {
+                    if let Some(b) = as_bool(val) {
+                        self.strict_rpc = b;
+                    }
+                }
+                "strict_all" => {
+                    if let Some(b) = as_bool(val) {
+                        self.strict_session = b;
+                        self.strict_sign = b;
+                        self.strict_auth_sig = b;
+                        self.strict_auth_token = b;
+                        self.verify_tickets = b;
+                        self.strict_rpc = b;
+                    }
+                }
+                "compress_s2c_threshold" => {
+                    if let Some(n) = as_u64(val) {
+                        self.compress_s2c_threshold = n as usize;
+                    }
+                }
+                "starter_level" => {
+                    if let Some(n) = as_u64(val) {
+                        self.starter.initial_level = (n as u32).max(1);
+                    }
+                }
+                "starter_vip" => {
+                    if let Some(n) = as_u64(val) {
+                        self.starter.initial_vip = n as u32;
+                    }
+                }
+                "starter_gold" => {
+                    if let Some(n) = as_u64(val) {
+                        self.starter.gold = n;
+                    }
+                }
+                "starter_gold_bind" => {
+                    if let Some(n) = as_u64(val) {
+                        self.starter.gold_bind = n;
+                    }
+                }
+                "starter_copper" => {
+                    if let Some(n) = as_u64(val) {
+                        self.starter.copper = n;
+                    }
+                }
+                "starter_execution" => {
+                    if let Some(n) = as_u64(val) {
+                        self.starter.execution = n;
+                    }
+                }
+                "starter_energy" => {
+                    if let Some(n) = as_u64(val) {
+                        self.starter.energy = n;
+                    }
+                }
+                "server_open_time" => {
+                    if let Some(s) = val.as_str().filter(|s| s.len() >= 14) {
+                        self.starter.server_open_time = s.to_string();
+                    }
+                }
                 _ => {}
             }
         }
@@ -303,17 +383,11 @@ impl DaemonConfig {
             match vec[idx].as_str() {
                 "--config" => idx += 2,
                 "--http-addr" | "--http-bind" => {
-                    cfg.http_bind = vec
-                        .get(idx + 1)
-                        .ok_or("missing --http-addr value")?
-                        .clone();
+                    cfg.http_bind = vec.get(idx + 1).ok_or("missing --http-addr value")?.clone();
                     idx += 2;
                 }
                 "--tcp-addr" | "--tcp-bind" => {
-                    cfg.tcp_bind = vec
-                        .get(idx + 1)
-                        .ok_or("missing --tcp-addr value")?
-                        .clone();
+                    cfg.tcp_bind = vec.get(idx + 1).ok_or("missing --tcp-addr value")?.clone();
                     idx += 2;
                 }
                 "--public-host" => {
@@ -324,9 +398,8 @@ impl DaemonConfig {
                     idx += 2;
                 }
                 "--data-dir" => {
-                    cfg.data_dir = PathBuf::from(
-                        vec.get(idx + 1).ok_or("missing --data-dir value")?,
-                    );
+                    cfg.data_dir =
+                        PathBuf::from(vec.get(idx + 1).ok_or("missing --data-dir value")?);
                     idx += 2;
                 }
                 "--db-export-dir" => {

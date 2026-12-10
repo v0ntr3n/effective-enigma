@@ -79,5 +79,4 @@ pub(crate) fn validated_skill_ids_slice() -> &'static [u32] {
 pub static HERO_SKILL_ENTRIES: LazyLock<&'static [HeroSkillEntry]> =
     LazyLock::new(hero_skill_entries_slice);
 
-pub static VALIDATED_SKILL_IDS: LazyLock<&'static [u32]> =
-    LazyLock::new(validated_skill_ids_slice);
+pub static VALIDATED_SKILL_IDS: LazyLock<&'static [u32]> = LazyLock::new(validated_skill_ids_slice);

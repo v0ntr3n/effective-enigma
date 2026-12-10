@@ -58,10 +58,20 @@ pub struct Md5 {
 }
 
 impl Md5 {
-    pub fn new() -> Self { Self { inner: md5::Md5::new() } }
-    pub fn update(&mut self, input: &[u8]) { self.inner.update(input); }
-    pub fn finalize(self) -> [u8; 16] { self.inner.finalize().into() }
-    pub fn finalize_hex(self) -> String { bytes_to_hex_lower(&self.finalize()) }
+    pub fn new() -> Self {
+        Self {
+            inner: md5::Md5::new(),
+        }
+    }
+    pub fn update(&mut self, input: &[u8]) {
+        self.inner.update(input);
+    }
+    pub fn finalize(self) -> [u8; 16] {
+        self.inner.finalize().into()
+    }
+    pub fn finalize_hex(self) -> String {
+        bytes_to_hex_lower(&self.finalize())
+    }
 }
 
 pub fn bytes_to_hex_lower(bytes: &[u8]) -> String {
@@ -74,8 +84,12 @@ pub fn bytes_to_hex_lower(bytes: &[u8]) -> String {
     out
 }
 
-pub fn md5(data: &[u8]) -> [u8; 16] { md5::Md5::digest(data).into() }
-pub fn md5_hex(data: impl AsRef<[u8]>) -> String { bytes_to_hex_lower(&md5(data.as_ref())) }
+pub fn md5(data: &[u8]) -> [u8; 16] {
+    md5::Md5::digest(data).into()
+}
+pub fn md5_hex(data: impl AsRef<[u8]>) -> String {
+    bytes_to_hex_lower(&md5(data.as_ref()))
+}
 
 pub fn hmac_md5(key: &[u8], message: &[u8]) -> [u8; 16] {
     let mut mac = HmacMd5::new_from_slice(key).expect("HMAC accepts keys of any length");
@@ -89,7 +103,9 @@ pub fn hmac_md5_hex(key: &[u8], message: &[u8]) -> String {
 
 pub fn constant_time_eq_hex(a: &str, b: &str) -> bool {
     a.len() == b.len()
-        && a.bytes().zip(b.bytes()).fold(0u8, |d, (x, y)| d | (x.to_ascii_lowercase() ^ y.to_ascii_lowercase())) == 0
+        && a.bytes().zip(b.bytes()).fold(0u8, |d, (x, y)| {
+            d | (x.to_ascii_lowercase() ^ y.to_ascii_lowercase())
+        }) == 0
 }
 
 pub fn sort_url_params(url_or_query: &str, strip_sign_param: bool) -> String {
@@ -99,7 +115,9 @@ pub fn sort_url_params(url_or_query: &str, strip_sign_param: bool) -> String {
     };
     let mut parts: Vec<&str> = query
         .split('&')
-        .filter(|s| !s.is_empty() && (!strip_sign_param || !(s.starts_with("sign=") || *s == "sign")))
+        .filter(|s| {
+            !s.is_empty() && (!strip_sign_param || !(s.starts_with("sign=") || *s == "sign"))
+        })
         .collect();
     parts.sort_unstable();
     parts.concat()
@@ -120,20 +138,37 @@ pub fn verify_mapi_query_signature(raw_query: &str, accepted_keys: &[String]) ->
     let mut provided_sign: Option<&str> = None;
     for seg in raw_query.split('&').filter(|s| !s.is_empty()) {
         if let Some(val) = seg.strip_prefix("sign=") {
-            if provided_sign.replace(val).is_some() { return false; }
+            if provided_sign.replace(val).is_some() {
+                return false;
+            }
         } else if seg == "sign" {
             return false;
         }
     }
-    let Some(sig) = provided_sign.filter(|s| s.len() == 32) else { return false; };
+    let Some(sig) = provided_sign.filter(|s| s.len() == 32) else {
+        return false;
+    };
     let sorted = sort_url_params(raw_query, true);
-    accepted_keys.iter().any(|key| constant_time_eq_hex(sig, &md5_hex(format!("{sorted}{key}"))))
+    accepted_keys
+        .iter()
+        .any(|key| constant_time_eq_hex(sig, &md5_hex(format!("{sorted}{key}"))))
 }
 
-pub fn compute_account_auth_sig(ghk: &str, game_id: &str, username: &str, pass_md5: &str, timestamp: &str) -> String {
+pub fn compute_account_auth_sig(
+    ghk: &str,
+    game_id: &str,
+    username: &str,
+    pass_md5: &str,
+    timestamp: &str,
+) -> String {
     md5_hex(format!("{ghk}{game_id}{username}{pass_md5}{timestamp}"))
 }
 
-pub fn compute_guest_auth_sig(ghk: &str, game_id: &str, device_id: &str, timestamp: &str) -> String {
+pub fn compute_guest_auth_sig(
+    ghk: &str,
+    game_id: &str,
+    device_id: &str,
+    timestamp: &str,
+) -> String {
     md5_hex(format!("{ghk}{game_id}{device_id}{timestamp}"))
 }

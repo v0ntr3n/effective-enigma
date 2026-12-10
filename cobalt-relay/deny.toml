@@ -4,6 +4,13 @@ yanked = "deny"
 [licenses]
 allow = ["MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Unicode-3.0", "Unicode-DFS-2016", "Zlib", "CC0-1.0"]
 
+[[licenses.clarify]]
+name = "cfg_block"
+expression = "Apache-2.0"
+license-files = [
+    { path = "LICENSE", hash = 0xc9663a1e },
+]
+
 [bans]
 multiple-versions = "warn"
 wildcards = "deny"

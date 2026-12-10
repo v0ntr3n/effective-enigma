@@ -171,8 +171,12 @@ impl DtoValue {
     pub fn map(entries: impl IntoIterator<Item = (impl Into<String>, DtoValue)>) -> Self {
         Self::Map(entries.into_iter().map(|(k, v)| (k.into(), v)).collect())
     }
-    pub fn array(items: impl IntoIterator<Item = DtoValue>) -> Self { Self::Array(items.into_iter().collect()) }
-    pub fn str(s: impl Into<String>) -> Self { Self::Str(s.into()) }
+    pub fn array(items: impl IntoIterator<Item = DtoValue>) -> Self {
+        Self::Array(items.into_iter().collect())
+    }
+    pub fn str(s: impl Into<String>) -> Self {
+        Self::Str(s.into())
+    }
 
     pub fn as_i64(&self) -> Option<i64> {
         match self {
@@ -182,8 +186,12 @@ impl DtoValue {
             _ => None,
         }
     }
-    pub fn as_u32(&self) -> Option<u32> { self.as_i64().and_then(|v| u32::try_from(v).ok()) }
-    pub fn as_u64(&self) -> Option<u64> { self.as_i64().and_then(|v| u64::try_from(v).ok()) }
+    pub fn as_u32(&self) -> Option<u32> {
+        self.as_i64().and_then(|v| u32::try_from(v).ok())
+    }
+    pub fn as_u64(&self) -> Option<u64> {
+        self.as_i64().and_then(|v| u64::try_from(v).ok())
+    }
     pub fn as_bool(&self) -> Option<bool> {
         match self {
             Self::Bool(b) => Some(*b),
@@ -191,22 +199,84 @@ impl DtoValue {
             _ => None,
         }
     }
-    pub fn as_str(&self) -> Option<&str> { if let Self::Str(s) = self { Some(s) } else { None } }
-    pub fn as_bytes(&self) -> Option<&[u8]> { if let Self::Bytes(b) = self { Some(b) } else { None } }
-    pub fn as_array(&self) -> Option<&[DtoValue]> { if let Self::Array(a) = self { Some(a) } else { None } }
-    pub fn as_map(&self) -> Option<&BTreeMap<String, DtoValue>> { if let Self::Map(m) = self { Some(m) } else { None } }
-    pub fn get(&self, key: &str) -> Option<&DtoValue> { self.as_map()?.get(key) }
+    pub fn as_str(&self) -> Option<&str> {
+        if let Self::Str(s) = self {
+            Some(s)
+        } else {
+            None
+        }
+    }
+    pub fn as_bytes(&self) -> Option<&[u8]> {
+        if let Self::Bytes(b) = self {
+            Some(b)
+        } else {
+            None
+        }
+    }
+    pub fn as_array(&self) -> Option<&[DtoValue]> {
+        if let Self::Array(a) = self {
+            Some(a)
+        } else {
+            None
+        }
+    }
+    pub fn as_map(&self) -> Option<&BTreeMap<String, DtoValue>> {
+        if let Self::Map(m) = self {
+            Some(m)
+        } else {
+            None
+        }
+    }
+    pub fn get(&self, key: &str) -> Option<&DtoValue> {
+        self.as_map()?.get(key)
+    }
 }
 
-impl From<bool> for DtoValue { fn from(v: bool) -> Self { Self::Bool(v) } }
-impl From<i32> for DtoValue { fn from(v: i32) -> Self { Self::Int(i64::from(v)) } }
-impl From<i64> for DtoValue { fn from(v: i64) -> Self { Self::Int(v) } }
-impl From<u32> for DtoValue { fn from(v: u32) -> Self { Self::Int(i64::from(v)) } }
-impl From<u64> for DtoValue { fn from(v: u64) -> Self { i64::try_from(v).map_or_else(|_| Self::Float(v as f64), Self::Int) } }
-impl From<usize> for DtoValue { fn from(v: usize) -> Self { i64::try_from(v).map_or_else(|_| Self::Float(v as f64), Self::Int) } }
-impl From<f64> for DtoValue { fn from(v: f64) -> Self { Self::Float(v) } }
-impl From<&str> for DtoValue { fn from(v: &str) -> Self { Self::Str(v.to_owned()) } }
-impl From<String> for DtoValue { fn from(v: String) -> Self { Self::Str(v) } }
+impl From<bool> for DtoValue {
+    fn from(v: bool) -> Self {
+        Self::Bool(v)
+    }
+}
+impl From<i32> for DtoValue {
+    fn from(v: i32) -> Self {
+        Self::Int(i64::from(v))
+    }
+}
+impl From<i64> for DtoValue {
+    fn from(v: i64) -> Self {
+        Self::Int(v)
+    }
+}
+impl From<u32> for DtoValue {
+    fn from(v: u32) -> Self {
+        Self::Int(i64::from(v))
+    }
+}
+impl From<u64> for DtoValue {
+    fn from(v: u64) -> Self {
+        i64::try_from(v).map_or_else(|_| Self::Float(v as f64), Self::Int)
+    }
+}
+impl From<usize> for DtoValue {
+    fn from(v: usize) -> Self {
+        i64::try_from(v).map_or_else(|_| Self::Float(v as f64), Self::Int)
+    }
+}
+impl From<f64> for DtoValue {
+    fn from(v: f64) -> Self {
+        Self::Float(v)
+    }
+}
+impl From<&str> for DtoValue {
+    fn from(v: &str) -> Self {
+        Self::Str(v.to_owned())
+    }
+}
+impl From<String> for DtoValue {
+    fn from(v: String) -> Self {
+        Self::Str(v)
+    }
+}
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct RpcRequest {
@@ -224,31 +294,54 @@ impl RpcRequest {
         let method_str = method.into();
         let callback_name = format!("{method_str}_{req_id}");
         let raw_args = Some(DtoValue::Array(args.clone()));
-        Self { method: method_str, args, callback_name, token: req_id.to_string(), arg_zero: None, named_args: Vec::new(), raw_args }
+        Self {
+            method: method_str,
+            args,
+            callback_name,
+            token: req_id.to_string(),
+            arg_zero: None,
+            named_args: Vec::new(),
+            raw_args,
+        }
     }
 
     pub fn arg_zero(&self) -> Option<&DtoValue> {
-        self.arg_zero.as_ref().or_else(|| self.raw_args.as_ref().and_then(|r| r.get("0")))
+        self.arg_zero
+            .as_ref()
+            .or_else(|| self.raw_args.as_ref().and_then(|r| r.get("0")))
     }
 
     pub fn arg_at_lua0(&self, lua_idx: usize) -> Option<&DtoValue> {
         if lua_idx == 0 {
             return self.arg_zero();
         }
-        if let Some(v) = self.args.get(lua_idx - 1).filter(|v| !matches!(v, DtoValue::Null)) {
+        if let Some(v) = self
+            .args
+            .get(lua_idx - 1)
+            .filter(|v| !matches!(v, DtoValue::Null))
+        {
             return Some(v);
         }
-        self.raw_args.as_ref().and_then(|r| r.get(&lua_idx.to_string())).or_else(|| self.args.get(lua_idx - 1))
+        self.raw_args
+            .as_ref()
+            .and_then(|r| r.get(&lua_idx.to_string()))
+            .or_else(|| self.args.get(lua_idx - 1))
     }
 
     pub fn named_arg(&self, key: &str) -> Option<&DtoValue> {
-        self.named_args.iter().find(|(k, _)| k == key).map(|(_, v)| v).or_else(|| self.raw_args.as_ref().and_then(|r| r.get(key)))
+        self.named_args
+            .iter()
+            .find(|(k, _)| k == key)
+            .map(|(_, v)| v)
+            .or_else(|| self.raw_args.as_ref().and_then(|r| r.get(key)))
     }
 
     pub fn to_dto(&self) -> DtoValue {
         let args_dto = match &self.raw_args {
             Some(raw) => raw.clone(),
-            None if self.arg_zero.is_none() && self.named_args.is_empty() => DtoValue::Array(self.args.clone()),
+            None if self.arg_zero.is_none() && self.named_args.is_empty() => {
+                DtoValue::Array(self.args.clone())
+            }
             None => {
                 let mut m = BTreeMap::new();
                 if let Some(z) = &self.arg_zero {
@@ -267,7 +360,10 @@ impl RpcRequest {
             ("method", DtoValue::from(self.method.as_str())),
             ("args", args_dto),
             ("token", DtoValue::from(self.token.as_str())),
-            ("callback", DtoValue::map([("callbackName", DtoValue::from(self.callback_name.as_str()))])),
+            (
+                "callback",
+                DtoValue::map([("callbackName", DtoValue::from(self.callback_name.as_str()))]),
+            ),
         ])
     }
 }
@@ -283,15 +379,30 @@ pub struct RpcResponse {
 
 impl RpcResponse {
     pub fn ok(req: &RpcRequest, ret: DtoValue, time: u64) -> Self {
-        Self { err: "ok".into(), callback_name: req.callback_name.clone(), ret, time, token: req.token.clone() }
+        Self {
+            err: "ok".into(),
+            callback_name: req.callback_name.clone(),
+            ret,
+            time,
+            token: req.token.clone(),
+        }
     }
     pub fn error(req: &RpcRequest, err_code: impl Into<String>, time: u64) -> Self {
-        Self { err: err_code.into(), callback_name: req.callback_name.clone(), ret: DtoValue::Null, time, token: req.token.clone() }
+        Self {
+            err: err_code.into(),
+            callback_name: req.callback_name.clone(),
+            ret: DtoValue::Null,
+            time,
+            token: req.token.clone(),
+        }
     }
     pub fn to_dto(&self) -> DtoValue {
         DtoValue::map([
             ("err", DtoValue::from(self.err.as_str())),
-            ("callback", DtoValue::map([("callbackName", DtoValue::from(self.callback_name.as_str()))])),
+            (
+                "callback",
+                DtoValue::map([("callbackName", DtoValue::from(self.callback_name.as_str()))]),
+            ),
             ("ret", self.ret.clone()),
             ("time", DtoValue::from(self.time)),
             ("token", DtoValue::from(self.token.as_str())),
@@ -300,7 +411,10 @@ impl RpcResponse {
     pub fn into_dto(self) -> DtoValue {
         DtoValue::map([
             ("err", DtoValue::Str(self.err)),
-            ("callback", DtoValue::map([("callbackName", DtoValue::Str(self.callback_name))])),
+            (
+                "callback",
+                DtoValue::map([("callbackName", DtoValue::Str(self.callback_name))]),
+            ),
             ("ret", self.ret),
             ("time", DtoValue::from(self.time)),
             ("token", DtoValue::Str(self.token)),
@@ -317,12 +431,19 @@ pub struct PushPacket {
 
 impl PushPacket {
     pub fn new(callback_name: impl Into<String>, ret: DtoValue, time: u64) -> Self {
-        Self { callback_name: callback_name.into(), ret, time }
+        Self {
+            callback_name: callback_name.into(),
+            ret,
+            time,
+        }
     }
     pub fn to_dto(&self) -> DtoValue {
         DtoValue::map([
             ("err", DtoValue::from("ok")),
-            ("callback", DtoValue::map([("callbackName", DtoValue::from(self.callback_name.as_str()))])),
+            (
+                "callback",
+                DtoValue::map([("callbackName", DtoValue::from(self.callback_name.as_str()))]),
+            ),
             ("ret", self.ret.clone()),
             ("time", DtoValue::from(self.time)),
         ])
@@ -330,7 +451,10 @@ impl PushPacket {
     pub fn into_dto(self) -> DtoValue {
         DtoValue::map([
             ("err", DtoValue::from("ok")),
-            ("callback", DtoValue::map([("callbackName", DtoValue::Str(self.callback_name))])),
+            (
+                "callback",
+                DtoValue::map([("callbackName", DtoValue::Str(self.callback_name))]),
+            ),
             ("ret", self.ret),
             ("time", DtoValue::from(self.time)),
         ])
@@ -340,7 +464,10 @@ impl PushPacket {
 pub fn bundle_multi_envelope(response: &RpcResponse, pushes: &[PushPacket], time: u64) -> DtoValue {
     let (mut items, mut post_items) = (Vec::with_capacity(1 + pushes.len()), Vec::new());
     for p in pushes {
-        if matches!(p.callback_name.as_str(), "user.updateUser" | "tmUser.updateUser") {
+        if matches!(
+            p.callback_name.as_str(),
+            "user.updateUser" | "tmUser.updateUser"
+        ) {
             post_items.push(p.to_dto());
         } else {
             items.push(p.to_dto());
@@ -348,7 +475,11 @@ pub fn bundle_multi_envelope(response: &RpcResponse, pushes: &[PushPacket], time
     }
     items.push(response.to_dto());
     items.extend(post_items);
-    DtoValue::map([("err", DtoValue::from("ok")), ("ret", DtoValue::Array(items)), ("time", DtoValue::from(time))])
+    DtoValue::map([
+        ("err", DtoValue::from("ok")),
+        ("ret", DtoValue::Array(items)),
+        ("time", DtoValue::from(time)),
+    ])
 }
 
 const AMF3_NULL: u8 = 0x01;
@@ -389,7 +520,11 @@ fn write_u29(out: &mut Vec<u8>, val: u32) {
     } else if v < 0x4000 {
         out.extend_from_slice(&[((v >> 7) as u8 & 0x7F) | 0x80, (v & 0x7F) as u8]);
     } else if v < 0x20_0000 {
-        out.extend_from_slice(&[((v >> 14) as u8 & 0x7F) | 0x80, ((v >> 7) as u8 & 0x7F) | 0x80, (v & 0x7F) as u8]);
+        out.extend_from_slice(&[
+            ((v >> 14) as u8 & 0x7F) | 0x80,
+            ((v >> 7) as u8 & 0x7F) | 0x80,
+            (v & 0x7F) as u8,
+        ]);
     } else {
         out.extend_from_slice(&[
             ((v >> 22) as u8 & 0x7F) | 0x80,
@@ -429,7 +564,9 @@ fn read_amf3_str_raw(buf: &[u8], pos: &mut usize) -> Result<String, CodecError> 
     }
     let slice = &buf[*pos..*pos + len];
     *pos += len;
-    core::str::from_utf8(slice).map(str::to_owned).map_err(|_| CodecError::InvalidUtf8)
+    core::str::from_utf8(slice)
+        .map(str::to_owned)
+        .map_err(|_| CodecError::InvalidUtf8)
 }
 
 pub fn encode_amf3(val: &DtoValue) -> Vec<u8> {
@@ -511,7 +648,11 @@ fn decode_amf3_inner(
         AMF3_TRUE => Ok(DtoValue::Bool(true)),
         AMF3_INTEGER => {
             let raw = read_u29(buf, pos)?;
-            let s = if (raw & 0x1000_0000) != 0 { (raw | 0xE000_0000) as i32 } else { raw as i32 };
+            let s = if (raw & 0x1000_0000) != 0 {
+                (raw | 0xE000_0000) as i32
+            } else {
+                raw as i32
+            };
             Ok(DtoValue::Int(i64::from(s)))
         }
         AMF3_DOUBLE => {
@@ -540,7 +681,10 @@ fn decode_amf3_inner(
                 if key.is_empty() {
                     break;
                 }
-                assoc.insert(key, decode_amf3_inner(buf, pos, depth + 1, remaining_nodes)?);
+                assoc.insert(
+                    key,
+                    decode_amf3_inner(buf, pos, depth + 1, remaining_nodes)?,
+                );
             }
             let rem_bytes = buf.len().saturating_sub(*pos);
             if dense_len > rem_bytes {
@@ -573,7 +717,10 @@ fn decode_amf3_inner(
             }
             let mut map = BTreeMap::new();
             for name in sealed_names {
-                map.insert(name, decode_amf3_inner(buf, pos, depth + 1, remaining_nodes)?);
+                map.insert(
+                    name,
+                    decode_amf3_inner(buf, pos, depth + 1, remaining_nodes)?,
+                );
             }
             if is_dynamic {
                 loop {
@@ -581,7 +728,10 @@ fn decode_amf3_inner(
                     if key.is_empty() {
                         break;
                     }
-                    map.insert(key, decode_amf3_inner(buf, pos, depth + 1, remaining_nodes)?);
+                    map.insert(
+                        key,
+                        decode_amf3_inner(buf, pos, depth + 1, remaining_nodes)?,
+                    );
                 }
             }
             Ok(DtoValue::Map(map))
@@ -599,7 +749,11 @@ pub struct LcPacketFrame {
 
 impl LcPacketFrame {
     pub fn uncompressed(payload: Vec<u8>, multi: bool) -> Self {
-        Self { flags: [0, 1, 0, u8::from(multi)], checksum: [0u8; 16], payload }
+        Self {
+            flags: [0, 1, 0, u8::from(multi)],
+            checksum: [0u8; 16],
+            payload,
+        }
     }
 
     pub fn to_wire_bytes(&self) -> Vec<u8> {

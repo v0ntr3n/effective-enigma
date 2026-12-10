@@ -104,7 +104,10 @@ impl MapiService {
     pub(super) fn handle_version_lua(&self) -> HttpResponse {
         unwrap_resp((|| {
             let guard = self.read_store()?;
-            Ok(HttpResponse::text(200, build_version_lua(&guard.version_policy)))
+            Ok(HttpResponse::text(
+                200,
+                build_version_lua(&guard.version_policy),
+            ))
         })())
     }
 
@@ -136,7 +139,10 @@ impl MapiService {
         unwrap_resp((|| {
             self.check_mapi_signature(req)?;
             if param_str(&req.query, "format") == "html" {
-                return Ok(HttpResponse::html(200, self.config.supernotice_html.clone()));
+                return Ok(HttpResponse::html(
+                    200,
+                    self.config.supernotice_html.clone(),
+                ));
             }
             let return_type = param_or(
                 &req.query,
@@ -207,7 +213,9 @@ impl MapiService {
                 let mut store = self.write_store()?;
                 let now = store.now_secs();
                 if self.config.strict_auth_token {
-                    let resolved_uid = store.find_account_by_pid(user_id).map(|a| a.user_id.clone());
+                    let resolved_uid = store
+                        .find_account_by_pid(user_id)
+                        .map(|a| a.user_id.clone());
                     let valid = store.auth_sessions.get(session_id).is_some_and(|entry| {
                         !entry.is_expired(now)
                             && (entry.user_id == user_id
@@ -274,7 +282,8 @@ impl MapiService {
                     auth_exp,
                     now,
                 );
-                let cookie_sess = self.issue_cookie_session(&mut store, &pid, user_id, uuid, plname);
+                let cookie_sess =
+                    self.issue_cookie_session(&mut store, &pid, user_id, uuid, plname);
                 drop(store);
 
                 let mut resp = json_ok(jobj! {
@@ -324,7 +333,10 @@ impl MapiService {
             if pid.is_empty() {
                 return Ok(gethash_err(103, "no user", None));
             }
-            let cookies = [req.cookie(COOKIE_PHPSESSID), req.cookie(COOKIE_GAME_SESSION)];
+            let cookies = [
+                req.cookie(COOKIE_PHPSESSID),
+                req.cookie(COOKIE_GAME_SESSION),
+            ];
             if self.config.strict_session && cookies[0].is_none() && cookies[1].is_none() {
                 return Ok(gethash_err(102, "session time out", None));
             }

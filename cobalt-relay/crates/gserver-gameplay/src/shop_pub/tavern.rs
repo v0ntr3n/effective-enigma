@@ -34,14 +34,17 @@ impl RafflePool {
 
 const GREEN_HEROES: &[u32] = &[168, 169, 170, 263, 264, 365, 366, 464, 465];
 const BLUE_HEROES: &[u32] = &[153, 154, 155, 251, 253, 356, 357, 454, 455];
-const PURPLE_HEROES: &[u32] = &[121, 122, 123, 124, 125, 220, 221, 222, 223, 320, 321, 322, 419, 420, 421];
+const PURPLE_HEROES: &[u32] = &[
+    121, 122, 123, 124, 125, 220, 221, 222, 223, 320, 321, 322, 419, 420, 421,
+];
 const ORANGE_HEROES: &[u32] = &[106, 406, 314, 113, 203, 313, 310, 114, 410, 112, 208];
 
 pub const DIVINE_CHEST_29002_HEROES: &[u32] = &[
     108, 110, 111, 112, 113, 114, 115, 117, 209, 210, 211, 212, 213, 215, 216, 217, 308, 309, 310,
     311, 313, 314, 315, 317, 408, 410, 411, 412, 413, 414, 415, 417, 105, 214, 316, 418,
 ];
-pub const DIVINE_CHEST_29003_HEROES: &[u32] = &[106, 107, 109, 203, 207, 208, 306, 307, 312, 406, 407, 409];
+pub const DIVINE_CHEST_29003_HEROES: &[u32] =
+    &[106, 107, 109, 203, 207, 208, 306, 307, 312, 406, 407, 409];
 pub const RED_HERO_FRAGS: &[u32] = &[50102, 50202, 50302, 50402, 50101, 50201, 50301, 50401];
 pub const ORANGE_HERO_FRAGS: &[u32] = &[
     50116, 50204, 50303, 50403, 50103, 50206, 50304, 50404, 50104, 50205, 50305, 50405,
@@ -58,7 +61,13 @@ pub struct HotRotationEntry {
 }
 
 const fn rot(id: u32, htid: u32, frag: u32, o1: [u32; 3], o2: [u32; 7]) -> HotRotationEntry {
-    HotRotationEntry { raffle_hot_id: id, main_htid: htid, main_frag_tid: frag, other1_frags: o1, other2_frags: o2 }
+    HotRotationEntry {
+        raffle_hot_id: id,
+        main_htid: htid,
+        main_frag_tid: frag,
+        other1_frags: o1,
+        other2_frags: o2,
+    }
 }
 
 const WEI_O1: [u32; 3] = [50106, 50107, 50109];
@@ -71,19 +80,29 @@ const WU_O2: [u32; 7] = [50308, 50309, 50310, 50311, 50313, 50314, 50315];
 const QUN_O2: [u32; 7] = [50408, 50410, 50411, 50412, 50413, 50414, 50415];
 
 const HOT_ROTATION_TABLE: [HotRotationEntry; 12] = [
-    rot(1, 116, 50116, WEI_O1, WEI_O2), rot(2, 204, 50204, SHU_O1, SHU_O2),
-    rot(3, 303, 50303, WU_O1, WU_O2),   rot(4, 403, 50403, QUN_O1, QUN_O2),
-    rot(5, 103, 50103, WEI_O1, WEI_O2), rot(6, 206, 50206, SHU_O1, SHU_O2),
-    rot(7, 304, 50304, WU_O1, WU_O2),   rot(8, 404, 50404, QUN_O1, QUN_O2),
-    rot(9, 104, 50104, WEI_O1, WEI_O2), rot(10, 205, 50205, SHU_O1, SHU_O2),
-    rot(11, 305, 50305, WU_O1, WU_O2),  rot(12, 405, 50405, QUN_O1, QUN_O2),
+    rot(1, 116, 50116, WEI_O1, WEI_O2),
+    rot(2, 204, 50204, SHU_O1, SHU_O2),
+    rot(3, 303, 50303, WU_O1, WU_O2),
+    rot(4, 403, 50403, QUN_O1, QUN_O2),
+    rot(5, 103, 50103, WEI_O1, WEI_O2),
+    rot(6, 206, 50206, SHU_O1, SHU_O2),
+    rot(7, 304, 50304, WU_O1, WU_O2),
+    rot(8, 404, 50404, QUN_O1, QUN_O2),
+    rot(9, 104, 50104, WEI_O1, WEI_O2),
+    rot(10, 205, 50205, SHU_O1, SHU_O2),
+    rot(11, 305, 50305, WU_O1, WU_O2),
+    rot(12, 405, 50405, QUN_O1, QUN_O2),
 ];
 
 const RED_ROTATION_TABLE: [HotRotationEntry; 8] = [
-    rot(13, 102, 50102, WEI_O1, WEI_O2), rot(14, 202, 50202, SHU_O1, SHU_O2),
-    rot(15, 302, 50302, WU_O1, WU_O2),   rot(16, 402, 50402, QUN_O1, QUN_O2),
-    rot(17, 101, 50101, WEI_O1, WEI_O2), rot(18, 201, 50201, SHU_O1, SHU_O2),
-    rot(19, 301, 50301, WU_O1, WU_O2),   rot(20, 401, 50401, QUN_O1, QUN_O2),
+    rot(13, 102, 50102, WEI_O1, WEI_O2),
+    rot(14, 202, 50202, SHU_O1, SHU_O2),
+    rot(15, 302, 50302, WU_O1, WU_O2),
+    rot(16, 402, 50402, QUN_O1, QUN_O2),
+    rot(17, 101, 50101, WEI_O1, WEI_O2),
+    rot(18, 201, 50201, SHU_O1, SHU_O2),
+    rot(19, 301, 50301, WU_O1, WU_O2),
+    rot(20, 401, 50401, QUN_O1, QUN_O2),
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -176,8 +195,12 @@ impl PlayerRaffleState {
         let cur_day = now_ts / 86_400;
         if self.day_bucket == 0 {
             self.day_bucket = cur_day;
-            if self.warrior_get_free_time == 0 { self.warrior_get_free_time = now_ts; }
-            if self.divine_get_free_time == 0 { self.divine_get_free_time = now_ts; }
+            if self.warrior_get_free_time == 0 {
+                self.warrior_get_free_time = now_ts;
+            }
+            if self.divine_get_free_time == 0 {
+                self.divine_get_free_time = now_ts;
+            }
         } else if cur_day > self.day_bucket {
             self.day_bucket = cur_day;
             self.warrior_free_left_today = 5;
@@ -191,12 +214,21 @@ impl PlayerRaffleState {
             self.hot_refresh_count = 0;
             self.hot_va_hots[0].0 = self.hot_next_pos[0] % 12;
             self.hot_va_hots[1].0 = self.hot_next_pos[1] % 12;
-            self.hot_next_pos = [(self.hot_va_hots[0].0 + 2) % 12, (self.hot_va_hots[1].0 + 2) % 12];
+            self.hot_next_pos = [
+                (self.hot_va_hots[0].0 + 2) % 12,
+                (self.hot_va_hots[1].0 + 2) % 12,
+            ];
             self.red_va_hots[0].0 = self.red_next_pos[0] % 8;
             self.red_va_hots[1].0 = self.red_next_pos[1] % 8;
-            self.red_next_pos = [(self.red_va_hots[0].0 + 2) % 8, (self.red_va_hots[1].0 + 2) % 8];
+            self.red_next_pos = [
+                (self.red_va_hots[0].0 + 2) % 8,
+                (self.red_va_hots[1].0 + 2) % 8,
+            ];
         }
-        if self.divine_free_used_today > 0 && self.divine_free_ready_at > 0 && now_ts >= self.divine_free_ready_at {
+        if self.divine_free_used_today > 0
+            && self.divine_free_ready_at > 0
+            && now_ts >= self.divine_free_ready_at
+        {
             self.divine_free_used_today = 0;
             self.divine_free_ready_at = 0;
             self.divine_get_free_time = now_ts;
@@ -228,7 +260,12 @@ impl TavernRaffleEngine {
     pub const TOKEN_RECRUIT_SEAL: u32 = 16013;
 
     pub fn new(seed: u64) -> Self {
-        Self { rng: Rng64::new(seed), states: BTreeMap::new(), marquee_seq: 1, marquee_log: Vec::new() }
+        Self {
+            rng: Rng64::new(seed),
+            states: BTreeMap::new(),
+            marquee_seq: 1,
+            marquee_log: Vec::new(),
+        }
     }
     pub fn state_mut(&mut self, uid: u64) -> &mut PlayerRaffleState {
         self.states.entry(uid).or_default()
@@ -243,10 +280,24 @@ impl TavernRaffleEngine {
         self.states.remove(&uid);
     }
 
-    fn record_marquee(&mut self, uname: &str, now_ts: u64, raffle_type: u32, hero_htid: Option<u32>, item_tid: Option<u32>) {
+    fn record_marquee(
+        &mut self,
+        uname: &str,
+        now_ts: u64,
+        raffle_type: u32,
+        hero_htid: Option<u32>,
+        item_tid: Option<u32>,
+    ) {
         let id = self.marquee_seq;
         self.marquee_seq += 1;
-        self.marquee_log.push(RaffleMarqueeEntry { id, uname: uname.to_owned(), time: now_ts, raffle_type, hero_htid, item_tid });
+        self.marquee_log.push(RaffleMarqueeEntry {
+            id,
+            uname: uname.to_owned(),
+            time: now_ts,
+            raffle_type,
+            hero_htid,
+            item_tid,
+        });
         if self.marquee_log.len() > 100 {
             self.marquee_log.drain(0..self.marquee_log.len() - 100);
         }
@@ -258,42 +309,84 @@ impl TavernRaffleEngine {
         let refresh_ts = next_midnight_ts(now_ts);
         let rot_dto = |slots: &[(u32, [u32; 2]); 2], next: &[u32; 2], m: u32| {
             DtoValue::map([
-                ("va_hots", DtoValue::array(slots.iter().map(|&(pos, hp)| {
-                    DtoValue::map([
-                        ("pos", DtoValue::from(pos % m)),
-                        ("hot_pos", DtoValue::array([DtoValue::from(hp[0] % 3), DtoValue::from(hp[1] % 7)])),
-                    ])
-                }))),
-                ("next_hot_pos", DtoValue::array([DtoValue::from(next[0] % m), DtoValue::from(next[1] % m)])),
+                (
+                    "va_hots",
+                    DtoValue::array(slots.iter().map(|&(pos, hp)| {
+                        DtoValue::map([
+                            ("pos", DtoValue::from(pos % m)),
+                            (
+                                "hot_pos",
+                                DtoValue::array([
+                                    DtoValue::from(hp[0] % 3),
+                                    DtoValue::from(hp[1] % 7),
+                                ]),
+                            ),
+                        ])
+                    })),
+                ),
+                (
+                    "next_hot_pos",
+                    DtoValue::array([DtoValue::from(next[0] % m), DtoValue::from(next[1] % m)]),
+                ),
                 ("hot_refresh_time", DtoValue::from(refresh_ts)),
             ])
         };
         DtoValue::map([
-            ("raffle", DtoValue::map([
-                ("primary_free_num", DtoValue::from(5u32.saturating_sub(st.warrior_free_left_today))),
-                ("primary_free_time", DtoValue::from(st.warrior_free_ready_at)),
-                ("primary_get_free_time", DtoValue::from(st.warrior_get_free_time)),
-                ("senior_free_num", DtoValue::from(u32::from(st.divine_free_used_today > 0))),
-                ("senior_free_time", DtoValue::from(st.divine_free_ready_at)),
-                ("senior_get_free_time", DtoValue::from(st.divine_get_free_time)),
-                ("primary_raffle_num", DtoValue::from(st.warrior_pity_counter)),
-                ("senior_raffle_num", DtoValue::from(st.divine_pity_counter)),
-                ("senior_first_muti_raffle", DtoValue::from(u32::from(st.first_divine_ten_used))),
-                ("va_senior_luck_hero", dto_u32_set(&st.claimed_divine_boxes)),
-                ("senior_luck_num", DtoValue::from(st.divine_luck)),
-                ("hot_free_num", DtoValue::from(u32::from(st.hot_free_used > 0))),
-                ("hot_free_time", DtoValue::from(0u32)),
-                ("hot_get_free_time", DtoValue::from(st.hot_get_free_time)),
-                ("hot_luck_num", DtoValue::from(st.hot_luck)),
-                ("va_hot_luck_hero", dto_u32_set(&st.claimed_hot_boxes)),
-                ("hot_num_today", DtoValue::from(st.hot_num_today)),
-                ("red_free_num", DtoValue::from(u32::from(st.red_free_used > 0))),
-                ("red_free_time", DtoValue::from(0u32)),
-                ("red_get_free_time", DtoValue::from(st.red_get_free_time)),
-                ("red_luck_num", DtoValue::from(st.red_luck)),
-                ("va_red_luck_hero", dto_u32_set(&st.claimed_red_boxes)),
-                ("red_num_today", DtoValue::from(st.red_num_today)),
-            ])),
+            (
+                "raffle",
+                DtoValue::map([
+                    (
+                        "primary_free_num",
+                        DtoValue::from(5u32.saturating_sub(st.warrior_free_left_today)),
+                    ),
+                    (
+                        "primary_free_time",
+                        DtoValue::from(st.warrior_free_ready_at),
+                    ),
+                    (
+                        "primary_get_free_time",
+                        DtoValue::from(st.warrior_get_free_time),
+                    ),
+                    (
+                        "senior_free_num",
+                        DtoValue::from(u32::from(st.divine_free_used_today > 0)),
+                    ),
+                    ("senior_free_time", DtoValue::from(st.divine_free_ready_at)),
+                    (
+                        "senior_get_free_time",
+                        DtoValue::from(st.divine_get_free_time),
+                    ),
+                    (
+                        "primary_raffle_num",
+                        DtoValue::from(st.warrior_pity_counter),
+                    ),
+                    ("senior_raffle_num", DtoValue::from(st.divine_pity_counter)),
+                    (
+                        "senior_first_muti_raffle",
+                        DtoValue::from(u32::from(st.first_divine_ten_used)),
+                    ),
+                    ("va_senior_luck_hero", dto_u32_set(&st.claimed_divine_boxes)),
+                    ("senior_luck_num", DtoValue::from(st.divine_luck)),
+                    (
+                        "hot_free_num",
+                        DtoValue::from(u32::from(st.hot_free_used > 0)),
+                    ),
+                    ("hot_free_time", DtoValue::from(0u32)),
+                    ("hot_get_free_time", DtoValue::from(st.hot_get_free_time)),
+                    ("hot_luck_num", DtoValue::from(st.hot_luck)),
+                    ("va_hot_luck_hero", dto_u32_set(&st.claimed_hot_boxes)),
+                    ("hot_num_today", DtoValue::from(st.hot_num_today)),
+                    (
+                        "red_free_num",
+                        DtoValue::from(u32::from(st.red_free_used > 0)),
+                    ),
+                    ("red_free_time", DtoValue::from(0u32)),
+                    ("red_get_free_time", DtoValue::from(st.red_get_free_time)),
+                    ("red_luck_num", DtoValue::from(st.red_luck)),
+                    ("va_red_luck_hero", dto_u32_set(&st.claimed_red_boxes)),
+                    ("red_num_today", DtoValue::from(st.red_num_today)),
+                ]),
+            ),
             ("hot_raffle", rot_dto(&st.hot_va_hots, &st.hot_next_pos, 12)),
             ("red_raffle", rot_dto(&st.red_va_hots, &st.red_next_pos, 8)),
         ])
@@ -340,11 +433,21 @@ impl TavernRaffleEngine {
 
     pub(super) fn roll_luck(rng: &mut Rng64, t1: u32, t2: u32) -> (u32, u32) {
         let r = rng.gen_below(10_000);
-        let mult = if r < t1 { 1 } else if r < t2 { 2 } else { 4 };
+        let mult = if r < t1 {
+            1
+        } else if r < t2 {
+            2
+        } else {
+            4
+        };
         (10 * mult, mult)
     }
 
-    pub fn draw_auto_warrior(&mut self, player: &mut PlayerState, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+    pub fn draw_auto_warrior(
+        &mut self,
+        player: &mut PlayerState,
+        now_ts: u64,
+    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
         let remaining = {
             let st = self.states.entry(player.uid).or_default();
             st.sync_timers(now_ts);
@@ -364,8 +467,12 @@ impl TavernRaffleEngine {
         allow_free: bool,
         now_ts: u64,
     ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        if !(1..=10).contains(&count) { return Err("invalid_draw_count"); }
-        if !matches!(pool, RafflePool::Warrior | RafflePool::Divine) { return Err("unsupported_standard_pool"); }
+        if !(1..=10).contains(&count) {
+            return Err("invalid_draw_count");
+        }
+        if !matches!(pool, RafflePool::Warrior | RafflePool::Divine) {
+            return Err("unsupported_standard_pool");
+        }
 
         let mut st = self.states.entry(player.uid).or_default().clone();
         st.sync_timers(now_ts);
@@ -375,10 +482,14 @@ impl TavernRaffleEngine {
             Gold(i64),
         }
         let pay = if pool == RafflePool::Warrior {
-            if allow_free && st.warrior_free_left_today >= count && now_ts >= st.warrior_free_ready_at {
+            if allow_free
+                && st.warrior_free_left_today >= count
+                && now_ts >= st.warrior_free_ready_at
+            {
                 st.warrior_free_left_today -= count;
                 if count == 1 && st.warrior_free_left_today > 0 {
-                    st.warrior_free_ready_at = now_ts + 300u64.saturating_sub(vip_free_raffle_cd_release(player.vip));
+                    st.warrior_free_ready_at =
+                        now_ts + 300u64.saturating_sub(vip_free_raffle_cd_release(player.vip));
                 } else if st.warrior_free_left_today == 0 {
                     st.warrior_free_ready_at = next_midnight_ts(now_ts);
                 }
@@ -388,7 +499,11 @@ impl TavernRaffleEngine {
             } else {
                 return Err("not_enough_warrior_tokens");
             }
-        } else if count == 1 && allow_free && st.divine_free_used_today == 0 && now_ts >= st.divine_free_ready_at {
+        } else if count == 1
+            && allow_free
+            && st.divine_free_used_today == 0
+            && now_ts >= st.divine_free_ready_at
+        {
             st.divine_free_used_today = 1;
             st.divine_free_ready_at = next_midnight_ts(now_ts);
             StandardPay::Free
@@ -396,7 +511,15 @@ impl TavernRaffleEngine {
             StandardPay::Token(Self::TOKEN_DIVINE, count)
         } else {
             let disc = count == 10 && !st.first_divine_ten_used && vip_open_first_pick(player.vip);
-            let seal_cost = if count == 1 { 300 } else if disc { 900 } else if count == 10 { 2_850 } else { 300 * count };
+            let seal_cost = if count == 1 {
+                300
+            } else if disc {
+                900
+            } else if count == 10 {
+                2_850
+            } else {
+                300 * count
+            };
             let p = if player.bag.count_by_tid(Self::TOKEN_RECRUIT_SEAL) >= seal_cost {
                 StandardPay::Token(Self::TOKEN_RECRUIT_SEAL, seal_cost)
             } else if player.gold >= i64::from(seal_cost) {
@@ -404,54 +527,86 @@ impl TavernRaffleEngine {
             } else {
                 return Err("not_enough_gold_or_tokens");
             };
-            if count == 10 { st.first_divine_ten_used = true; }
+            if count == 10 {
+                st.first_divine_ten_used = true;
+            }
             p
         };
 
         let (mut bag_deltas, mut gold_spent) = (Vec::new(), false);
         match pay {
             StandardPay::Free => {}
-            StandardPay::Token(tok_tid, tok_qty) => bag_deltas.extend(player.bag.consume_item(tok_tid, tok_qty)?),
+            StandardPay::Token(tok_tid, tok_qty) => {
+                bag_deltas.extend(player.bag.consume_item(tok_tid, tok_qty)?)
+            }
             StandardPay::Gold(g) => {
                 player.gold -= g;
                 gold_spent = true;
             }
         }
 
-        let unit_copper = if pool == RafflePool::Warrior { 1_000 } else { 2_000 };
-        player.copper = player.copper.saturating_add(unit_copper * i64::from(count)).min(PlayerState::COPPER_CAP);
+        let unit_copper = if pool == RafflePool::Warrior {
+            1_000
+        } else {
+            2_000
+        };
+        player.copper = player
+            .copper
+            .saturating_add(unit_copper * i64::from(count))
+            .min(PlayerState::COPPER_CAP);
 
         let mut pushes = Vec::new();
-        if let Some(bp) = BagState::build_update_push(&bag_deltas, now_ts) { pushes.push(bp); }
+        if let Some(bp) = BagState::build_update_push(&bag_deltas, now_ts) {
+            pushes.push(bp);
+        }
 
-        let (mut reward_list, mut last_boom, mut boom_count, mut marquee_heroes) = (Vec::with_capacity(count as usize), 0u32, 0u32, Vec::new());
+        let (mut reward_list, mut last_boom, mut boom_count, mut marquee_heroes) =
+            (Vec::with_capacity(count as usize), 0u32, 0u32, Vec::new());
         for _ in 0..count {
             st.recruitment_num = st.recruitment_num.saturating_add(1);
             let htid = if pool == RafflePool::Warrior {
                 st.warrior_pity_counter += 1;
-                let force = (st.warrior_pity_counter + 1).is_multiple_of(10) || st.warrior_pity_counter.is_multiple_of(10);
+                let force = (st.warrior_pity_counter + 1).is_multiple_of(10)
+                    || st.warrior_pity_counter.is_multiple_of(10);
                 Self::roll_warrior(&mut self.rng, force)
             } else {
                 st.divine_pity_counter += 1;
-                let force = (st.divine_pity_counter + 3).is_multiple_of(10) || st.divine_pity_counter.is_multiple_of(10);
+                let force = (st.divine_pity_counter + 3).is_multiple_of(10)
+                    || st.divine_pity_counter.is_multiple_of(10);
                 let (gain, mult) = Self::roll_luck(&mut self.rng, 7_000, 9_000);
                 st.divine_luck = (st.divine_luck + gain).min(1_500);
                 last_boom = mult;
-                if mult > 1 { boom_count += 1; }
+                if mult > 1 {
+                    boom_count += 1;
+                }
                 Self::roll_divine(&mut self.rng, force)
             };
             let (hero, hero_push) = player.roster.recruit_hero_to_bench(htid, 1, now_ts);
-            if hero.quality >= 5 { marquee_heroes.push(hero.htid); }
+            if hero.quality >= 5 {
+                marquee_heroes.push(hero.htid);
+            }
             pushes.push(hero_push);
-            reward_list.push(DtoValue::map([(hero.htid.to_string(), DtoValue::from(hero.hid))]));
+            reward_list.push(DtoValue::map([(
+                hero.htid.to_string(),
+                DtoValue::from(hero.hid),
+            )]));
         }
 
         for m_htid in marquee_heroes {
             self.record_marquee(&player.uname, now_ts, pool as u32, Some(m_htid), None);
         }
-        pushes.push(PushPacket::new(PUSH_RECRUITMENT_ADD_NUM, DtoValue::from(count), now_ts));
-        let mut user_fields = vec![("copper", DtoValue::from(player.copper)), ("fight_force", DtoValue::from(player.fight_force()))];
-        if gold_spent { user_fields.push(("gold", DtoValue::from(player.gold))); }
+        pushes.push(PushPacket::new(
+            PUSH_RECRUITMENT_ADD_NUM,
+            DtoValue::from(count),
+            now_ts,
+        ));
+        let mut user_fields = vec![
+            ("copper", DtoValue::from(player.copper)),
+            ("fight_force", DtoValue::from(player.fight_force())),
+        ];
+        if gold_spent {
+            user_fields.push(("gold", DtoValue::from(player.gold)));
+        }
         pushes.push(PlayerState::build_user_update_push(user_fields, now_ts));
 
         let cur_luck = st.divine_luck;
@@ -460,8 +615,16 @@ impl TavernRaffleEngine {
         let ret = if pool == RafflePool::Warrior {
             DtoValue::map([("reward", DtoValue::Array(reward_list))])
         } else {
-            let boom_kv = if count == 1 { ("luck_boom", DtoValue::from(last_boom)) } else { ("luck_boom_num", DtoValue::from(boom_count)) };
-            DtoValue::map([("reward", DtoValue::Array(reward_list)), ("senior_luck_num", DtoValue::from(cur_luck)), boom_kv])
+            let boom_kv = if count == 1 {
+                ("luck_boom", DtoValue::from(last_boom))
+            } else {
+                ("luck_boom_num", DtoValue::from(boom_count))
+            };
+            DtoValue::map([
+                ("reward", DtoValue::Array(reward_list)),
+                ("senior_luck_num", DtoValue::from(cur_luck)),
+                boom_kv,
+            ])
         };
         Ok((ret, pushes))
     }
@@ -474,22 +637,33 @@ impl TavernRaffleEngine {
         count: u32,
         now_ts: u64,
     ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        if !matches!(pool, RafflePool::HotLimit | RafflePool::RedHero) || (count != 1 && count != 10) {
+        if !matches!(pool, RafflePool::HotLimit | RafflePool::RedHero)
+            || (count != 1 && count != 10)
+        {
             return Err("invalid_limit_draw");
         }
         let is_hot = pool == RafflePool::HotLimit;
         let slot_idx = (pos as usize) % 2;
-        let needed_seal: u32 = if count == 1 { if is_hot { 300 } else { 500 } } else { 4_000 };
+        let needed_seal: u32 = if count == 1 {
+            if is_hot {
+                300
+            } else {
+                500
+            }
+        } else {
+            4_000
+        };
         let (hot_cap, red_cap) = vip_limit_raffle_caps(player.vip);
 
         let mut st = self.states.entry(player.uid).or_default().clone();
         st.sync_timers(now_ts);
 
-        let is_free = count == 1 && if is_hot {
-            st.hot_free_used == 0 && now_ts >= st.hot_free_ready_at
-        } else {
-            st.red_free_used == 0 && now_ts >= st.red_free_ready_at
-        };
+        let is_free = count == 1
+            && if is_hot {
+                st.hot_free_used == 0 && now_ts >= st.hot_free_ready_at
+            } else {
+                st.red_free_used == 0 && now_ts >= st.red_free_ready_at
+            };
 
         enum HotRedPay {
             Free,
@@ -498,14 +672,20 @@ impl TavernRaffleEngine {
         }
         let pay = if is_free {
             if is_hot {
-                (st.hot_free_used, st.hot_get_free_time, st.hot_free_ready_at) = (1, now_ts, now_ts + 172_800);
+                (st.hot_free_used, st.hot_get_free_time, st.hot_free_ready_at) =
+                    (1, now_ts, now_ts + 172_800);
             } else {
-                (st.red_free_used, st.red_get_free_time, st.red_free_ready_at) = (1, now_ts, now_ts + 172_800);
+                (st.red_free_used, st.red_get_free_time, st.red_free_ready_at) =
+                    (1, now_ts, now_ts + 172_800);
             }
             HotRedPay::Free
         } else {
-            if is_hot && st.hot_num_today + count > hot_cap { return Err("exceed_vip_hot_limit"); }
-            if !is_hot && st.red_num_today + count > red_cap { return Err("exceed_vip_red_limit"); }
+            if is_hot && st.hot_num_today + count > hot_cap {
+                return Err("exceed_vip_hot_limit");
+            }
+            if !is_hot && st.red_num_today + count > red_cap {
+                return Err("exceed_vip_red_limit");
+            }
             let p = if player.bag.count_by_tid(Self::TOKEN_RECRUIT_SEAL) >= needed_seal {
                 HotRedPay::Seal(needed_seal)
             } else if player.gold >= i64::from(needed_seal) {
@@ -513,7 +693,11 @@ impl TavernRaffleEngine {
             } else {
                 return Err("not_enough_gold_or_seal");
             };
-            if is_hot { st.hot_num_today += count; } else { st.red_num_today += count; }
+            if is_hot {
+                st.hot_num_today += count;
+            } else {
+                st.red_num_today += count;
+            }
             p
         };
 
@@ -524,10 +708,26 @@ impl TavernRaffleEngine {
             let (p, s) = st.red_va_hots[slot_idx];
             (RED_ROTATION_TABLE[(p as usize) % 8], s)
         };
-        let bonus_copper = if count == 1 { if is_hot { 3_000i64 } else { 5_000i64 } } else { 0 };
+        let bonus_copper = if count == 1 {
+            if is_hot {
+                3_000i64
+            } else {
+                5_000i64
+            }
+        } else {
+            0
+        };
 
-        let (sub1, sub2) = (rot_entry.other1_frags[(sub_pos[0] as usize) % 3], rot_entry.other2_frags[(sub_pos[1] as usize) % 7]);
-        let (mut reward_entries, mut reward_dtos, mut last_boom, mut boom_count) = (Vec::with_capacity(count as usize), Vec::with_capacity(count as usize), 1u32, 0u32);
+        let (sub1, sub2) = (
+            rot_entry.other1_frags[(sub_pos[0] as usize) % 3],
+            rot_entry.other2_frags[(sub_pos[1] as usize) % 7],
+        );
+        let (mut reward_entries, mut reward_dtos, mut last_boom, mut boom_count) = (
+            Vec::with_capacity(count as usize),
+            Vec::with_capacity(count as usize),
+            1u32,
+            0u32,
+        );
         let (p_main, p_s1, p_s2) = if is_hot { (35, 55, 75) } else { (50, 65, 80) };
 
         for _ in 0..count {
@@ -535,15 +735,22 @@ impl TavernRaffleEngine {
                 let (gain, mult) = Self::roll_luck(&mut self.rng, 8_500, 9_500);
                 st.hot_luck = (st.hot_luck + gain).min(1_000);
                 last_boom = mult;
-                if mult > 1 { boom_count += 1; }
+                if mult > 1 {
+                    boom_count += 1;
+                }
             } else {
                 st.red_luck = (st.red_luck + 10).min(1_000);
             }
             let r = self.rng.gen_below(100);
-            let (tid, qty) = if r < p_main { (rot_entry.main_frag_tid, 5) }
-                else if r < p_s1 { (sub1, 3) }
-                else if r < p_s2 { (sub2, 3) }
-                else { (self.rng.pick(BONUS_ITEMS), 2) };
+            let (tid, qty) = if r < p_main {
+                (rot_entry.main_frag_tid, 5)
+            } else if r < p_s1 {
+                (sub1, 3)
+            } else if r < p_s2 {
+                (sub2, 3)
+            } else {
+                (self.rng.pick(BONUS_ITEMS), 2)
+            };
             reward_entries.push(RewardEntry::Item { tid, qty });
             reward_dtos.push(item_drop_dto(tid, qty));
         }
@@ -565,37 +772,66 @@ impl TavernRaffleEngine {
         let (mut bag_deltas, mut spent_gold) = (Vec::new(), false);
         match pay {
             HotRedPay::Free => {}
-            HotRedPay::Seal(q) => bag_deltas.extend(player.bag.consume_item(Self::TOKEN_RECRUIT_SEAL, q)?),
+            HotRedPay::Seal(q) => {
+                bag_deltas.extend(player.bag.consume_item(Self::TOKEN_RECRUIT_SEAL, q)?)
+            }
             HotRedPay::Gold(g) => {
                 player.gold -= g;
                 spent_gold = true;
             }
         }
         if bonus_copper > 0 {
-            player.copper = player.copper.saturating_add(bonus_copper).min(PlayerState::COPPER_CAP);
+            player.copper = player
+                .copper
+                .saturating_add(bonus_copper)
+                .min(PlayerState::COPPER_CAP);
         }
 
         let granted = grant_rewards_to_player(player, &reward_entries, now_ts)?;
         let (mut pre_pushes, mut post_pushes) = partition_pushes_around_response(granted);
-        if let Some(bp) = BagState::build_update_push(&bag_deltas, now_ts) { pre_pushes.insert(0, bp); }
+        if let Some(bp) = BagState::build_update_push(&bag_deltas, now_ts) {
+            pre_pushes.insert(0, bp);
+        }
         if spent_gold || bonus_copper > 0 {
             let mut ufields = vec![("copper", DtoValue::from(player.copper))];
-            if spent_gold { ufields.push(("gold", DtoValue::from(player.gold))); }
+            if spent_gold {
+                ufields.push(("gold", DtoValue::from(player.gold)));
+            }
             post_pushes.push(PlayerState::build_user_update_push(ufields, now_ts));
         }
         pre_pushes.extend(post_pushes);
 
         let ret = if is_hot {
-            let boom_kv = if count == 1 { ("luck_boom", DtoValue::from(last_boom)) } else { ("luck_boom_num", DtoValue::from(boom_count)) };
-            DtoValue::map([("reward", DtoValue::Array(reward_dtos)), ("hot_luck_num", DtoValue::from(st.hot_luck)), ("luck_num", DtoValue::from(st.hot_luck)), boom_kv])
+            let boom_kv = if count == 1 {
+                ("luck_boom", DtoValue::from(last_boom))
+            } else {
+                ("luck_boom_num", DtoValue::from(boom_count))
+            };
+            DtoValue::map([
+                ("reward", DtoValue::Array(reward_dtos)),
+                ("hot_luck_num", DtoValue::from(st.hot_luck)),
+                ("luck_num", DtoValue::from(st.hot_luck)),
+                boom_kv,
+            ])
         } else {
-            DtoValue::map([("reward", DtoValue::Array(reward_dtos)), ("red_luck_num", DtoValue::from(st.red_luck)), ("luck_num", DtoValue::from(st.red_luck)), ("luck_boom", DtoValue::from(last_boom))])
+            DtoValue::map([
+                ("reward", DtoValue::Array(reward_dtos)),
+                ("red_luck_num", DtoValue::from(st.red_luck)),
+                ("luck_num", DtoValue::from(st.red_luck)),
+                ("luck_boom", DtoValue::from(last_boom)),
+            ])
         };
         self.states.insert(player.uid, st);
         Ok((ret, pre_pushes))
     }
 
-    pub fn draw_limit_or_red(&mut self, player: &mut PlayerState, pool: RafflePool, count_or_pos: u32, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+    pub fn draw_limit_or_red(
+        &mut self,
+        player: &mut PlayerState,
+        pool: RafflePool,
+        count_or_pos: u32,
+        now_ts: u64,
+    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
         match (pool, count_or_pos) {
             (RafflePool::RedHero, p @ (0 | 1)) => self.draw_hot_or_red(player, pool, p, 1, now_ts),
             (_, c @ (1 | 10)) => self.draw_hot_or_red(player, pool, 0, c, now_ts),
@@ -603,21 +839,47 @@ impl TavernRaffleEngine {
         }
     }
 
-    pub fn buy_token(&mut self, player: &mut PlayerState, qty: u32, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+    pub fn buy_token(
+        &mut self,
+        player: &mut PlayerState,
+        qty: u32,
+        now_ts: u64,
+    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
         self.buy_token_by_tid(player, Self::TOKEN_RECRUIT_SEAL, qty, now_ts)
     }
 
-    pub fn buy_token_by_tid(&mut self, player: &mut PlayerState, tid: u32, qty: u32, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        if qty == 0 { return Err("invalid_qty"); }
-        let target_tid = if tid == Self::TOKEN_DIVINE || tid == Self::TOKEN_RECRUIT_SEAL { tid } else { Self::TOKEN_RECRUIT_SEAL };
+    pub fn buy_token_by_tid(
+        &mut self,
+        player: &mut PlayerState,
+        tid: u32,
+        qty: u32,
+        now_ts: u64,
+    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+        if qty == 0 {
+            return Err("invalid_qty");
+        }
+        let target_tid = if tid == Self::TOKEN_DIVINE || tid == Self::TOKEN_RECRUIT_SEAL {
+            tid
+        } else {
+            Self::TOKEN_RECRUIT_SEAL
+        };
         let cost = i64::from(qty);
-        if player.gold < cost { return Err("not_enough_gold"); }
-        if !player.bag.can_fit_item(target_tid, qty) { return Err("bag_full"); }
+        if player.gold < cost {
+            return Err("not_enough_gold");
+        }
+        if !player.bag.can_fit_item(target_tid, qty) {
+            return Err("bag_full");
+        }
         player.gold -= cost;
         let deltas = player.bag.add_item(target_tid, qty, now_ts)?;
         let mut pushes = Vec::new();
-        if let Some(bp) = BagState::build_update_push(&deltas, now_ts) { pushes.push(bp); }
-        pushes.push(PlayerState::build_user_update_push([("gold", DtoValue::from(player.gold))], now_ts));
+        if let Some(bp) = BagState::build_update_push(&deltas, now_ts) {
+            pushes.push(bp);
+        }
+        pushes.push(PlayerState::build_user_update_push(
+            [("gold", DtoValue::from(player.gold))],
+            now_ts,
+        ));
         Ok((DtoValue::from("ok"), pushes))
     }
 
@@ -647,10 +909,20 @@ impl TavernRaffleEngine {
         let new_luck = match pool {
             RafflePool::Divine => {
                 let (req, _) = resolve_tier(&[500, 1000, 1500])?;
-                if st.divine_luck < req { return Err("luck_not_enough"); }
-                if !st.claimed_divine_boxes.insert(req) { return Err("box_already_claimed"); }
-                let choices = if req == 1500 { DIVINE_CHEST_29003_HEROES } else { DIVINE_CHEST_29002_HEROES };
-                let &htid = choices.get(choice_or_pos as usize).ok_or("invalid_hero_choice_index")?;
+                if st.divine_luck < req {
+                    return Err("luck_not_enough");
+                }
+                if !st.claimed_divine_boxes.insert(req) {
+                    return Err("box_already_claimed");
+                }
+                let choices = if req == 1500 {
+                    DIVINE_CHEST_29003_HEROES
+                } else {
+                    DIVINE_CHEST_29002_HEROES
+                };
+                let &htid = choices
+                    .get(choice_or_pos as usize)
+                    .ok_or("invalid_hero_choice_index")?;
                 pushes.push(player.roster.recruit_hero_to_bench(htid, 1, now_ts).1);
                 if st.claimed_divine_boxes.len() >= 3 {
                     st.divine_luck = st.divine_luck.saturating_sub(1_500);
@@ -663,16 +935,34 @@ impl TavernRaffleEngine {
                 let (req, idx) = resolve_tier(&[250, 500, 750, 1000])?;
                 let (cur_luck, claimed, frag_tid, qty) = if is_hot {
                     let hp = (st.hot_va_hots[(choice_or_pos as usize) % 2].0 as usize) % 12;
-                    (&mut st.hot_luck, &mut st.claimed_hot_boxes, HOT_ROTATION_TABLE[hp].main_frag_tid, [10, 20, 30, 40][idx])
+                    (
+                        &mut st.hot_luck,
+                        &mut st.claimed_hot_boxes,
+                        HOT_ROTATION_TABLE[hp].main_frag_tid,
+                        [10, 20, 30, 40][idx],
+                    )
                 } else {
                     let rp = (st.red_va_hots[(choice_or_pos as usize) % 2].0 as usize) % 8;
-                    (&mut st.red_luck, &mut st.claimed_red_boxes, RED_ROTATION_TABLE[rp].main_frag_tid, [20, 35, 45, 60][idx])
+                    (
+                        &mut st.red_luck,
+                        &mut st.claimed_red_boxes,
+                        RED_ROTATION_TABLE[rp].main_frag_tid,
+                        [20, 35, 45, 60][idx],
+                    )
                 };
-                if *cur_luck < req { return Err("luck_not_enough"); }
-                if !claimed.insert(req) { return Err("box_already_claimed"); }
-                if !player.bag.can_fit_item(frag_tid, qty) { return Err("bag_full"); }
+                if *cur_luck < req {
+                    return Err("luck_not_enough");
+                }
+                if !claimed.insert(req) {
+                    return Err("box_already_claimed");
+                }
+                if !player.bag.can_fit_item(frag_tid, qty) {
+                    return Err("bag_full");
+                }
                 let deltas = player.bag.add_item(frag_tid, qty, now_ts)?;
-                if let Some(bp) = BagState::build_update_push(&deltas, now_ts) { pushes.push(bp); }
+                if let Some(bp) = BagState::build_update_push(&deltas, now_ts) {
+                    pushes.push(bp);
+                }
                 if claimed.len() >= 4 {
                     *cur_luck = cur_luck.saturating_sub(1_000);
                     claimed.clear();
@@ -686,10 +976,20 @@ impl TavernRaffleEngine {
         Ok((DtoValue::from(new_luck), pushes))
     }
 
-    pub fn refresh_hot_by_hand(&mut self, player: &mut PlayerState, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+    pub fn refresh_hot_by_hand(
+        &mut self,
+        player: &mut PlayerState,
+        now_ts: u64,
+    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
         let next_n = self.states.entry(player.uid).or_default().hot_refresh_count + 1;
-        let cost: i64 = match next_n { 1 => 100, 2 => 200, _ => 300 };
-        if player.gold < cost { return Err("not_enough_gold"); }
+        let cost: i64 = match next_n {
+            1 => 100,
+            2 => 200,
+            _ => 300,
+        };
+        if player.gold < cost {
+            return Err("not_enough_gold");
+        }
         player.gold -= cost;
         {
             let st = self.states.entry(player.uid).or_default();
@@ -705,28 +1005,58 @@ impl TavernRaffleEngine {
         }
         let mut info = self.get_info(player.uid, now_ts);
         if let Some(hot_sub) = info.get("hot_raffle").cloned() {
-            if let (Some(vh), Some(np), DtoValue::Map(m)) = (hot_sub.get("va_hots").cloned(), hot_sub.get("next_hot_pos").cloned(), &mut info) {
+            if let (Some(vh), Some(np), DtoValue::Map(m)) = (
+                hot_sub.get("va_hots").cloned(),
+                hot_sub.get("next_hot_pos").cloned(),
+                &mut info,
+            ) {
                 m.insert("va_hots".into(), vh);
                 m.insert("next_hot_pos".into(), np);
             }
         }
-        Ok((info, vec![PlayerState::build_user_update_push([("gold", DtoValue::from(player.gold))], now_ts)]))
+        Ok((
+            info,
+            vec![PlayerState::build_user_update_push(
+                [("gold", DtoValue::from(player.gold))],
+                now_ts,
+            )],
+        ))
     }
 
     pub fn get_recruitment_info(&mut self, uid: u64) -> DtoValue {
         let st = self.state_mut(uid);
-        DtoValue::map([("num", DtoValue::from(st.recruitment_num)), ("reward", dto_u32_set(&st.claimed_recruitment_tiers))])
+        DtoValue::map([
+            ("num", DtoValue::from(st.recruitment_num)),
+            ("reward", dto_u32_set(&st.claimed_recruitment_tiers)),
+        ])
     }
 
-    pub fn receive_recruitment_reward(&mut self, player: &mut PlayerState, tier_idx: u32, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+    pub fn receive_recruitment_reward(
+        &mut self,
+        player: &mut PlayerState,
+        tier_idx: u32,
+        now_ts: u64,
+    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
         const CONDITIONS: [u32; 9] = [10, 20, 40, 60, 80, 100, 130, 160, 200];
-        if !(1..=9).contains(&tier_idx) { return Err("invalid_recruitment_tier"); }
+        if !(1..=9).contains(&tier_idx) {
+            return Err("invalid_recruitment_tier");
+        }
         let mut st = self.state_mut(player.uid).clone();
-        if st.recruitment_num < CONDITIONS[(tier_idx - 1) as usize] { return Err("recruitment_num_not_enough"); }
-        if !st.claimed_recruitment_tiers.insert(tier_idx) { return Err("recruitment_reward_already_claimed"); }
+        if st.recruitment_num < CONDITIONS[(tier_idx - 1) as usize] {
+            return Err("recruitment_num_not_enough");
+        }
+        if !st.claimed_recruitment_tiers.insert(tier_idx) {
+            return Err("recruitment_reward_already_claimed");
+        }
         let rewards: &[RewardEntry] = match tier_idx {
-            1 => &[RewardEntry::Gold(100), RewardEntry::Item { tid: 16012, qty: 1 }],
-            2 => &[RewardEntry::Gold(200), RewardEntry::Item { tid: 16012, qty: 2 }],
+            1 => &[
+                RewardEntry::Gold(100),
+                RewardEntry::Item { tid: 16012, qty: 1 },
+            ],
+            2 => &[
+                RewardEntry::Gold(200),
+                RewardEntry::Item { tid: 16012, qty: 2 },
+            ],
             _ => &[RewardEntry::Item { tid: 33006, qty: 1 }],
         };
         let pushes = grant_rewards_to_player(player, rewards, now_ts)?;
@@ -743,8 +1073,12 @@ impl TavernRaffleEngine {
                 .take(limit.clamp(1, 50))
                 .map(|e| {
                     let mut va_item = BTreeMap::new();
-                    if let Some(h) = e.hero_htid { va_item.insert("1".into(), DtoValue::array([DtoValue::from(h)])); }
-                    if let Some(t) = e.item_tid { va_item.insert("2".into(), DtoValue::array([DtoValue::from(t)])); }
+                    if let Some(h) = e.hero_htid {
+                        va_item.insert("1".into(), DtoValue::array([DtoValue::from(h)]));
+                    }
+                    if let Some(t) = e.item_tid {
+                        va_item.insert("2".into(), DtoValue::array([DtoValue::from(t)]));
+                    }
                     DtoValue::map([
                         ("id", DtoValue::from(e.id)),
                         ("uname", DtoValue::from(e.uname.as_str())),

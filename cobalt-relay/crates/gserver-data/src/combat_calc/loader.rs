@@ -250,9 +250,11 @@ impl AuthenticGameDb {
             }
             "HERO_DESTINY" => {
                 if let Some(p) = split_tabs::<6>(line) {
-                    if let (Ok(id), Ok(group_id), Ok(position)) =
-                        (p[0].parse::<u32>(), p[1].parse::<u32>(), p[2].parse::<u32>())
-                    {
+                    if let (Ok(id), Ok(group_id), Ok(position)) = (
+                        p[0].parse::<u32>(),
+                        p[1].parse::<u32>(),
+                        p[2].parse::<u32>(),
+                    ) {
                         self.destiny_by_group.entry(group_id).or_default().push(
                             HeroDestinyNodeRow {
                                 id,

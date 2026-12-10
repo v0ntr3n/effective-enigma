@@ -31,7 +31,9 @@ impl fmt::Display for SignatureError {
 }
 
 pub fn sort_url_params(url_or_query: &str) -> String {
-    let query = url_or_query.split_once('?').map_or(url_or_query, |(_, q)| q);
+    let query = url_or_query
+        .split_once('?')
+        .map_or(url_or_query, |(_, q)| q);
     gserver_http::md5::sort_url_params(query, false)
 }
 
@@ -39,8 +41,13 @@ pub fn sign_platform_url(url: &str, time_sec: i64, sign_key: &str) -> String {
     gserver_http::md5::sign_mapi_url(url, time_sec, sign_key)
 }
 
-pub fn verify_platform_url_signature(url_or_query: &str, sign_key: &str) -> Result<(), SignatureError> {
-    let query = url_or_query.split_once('?').map_or(url_or_query, |(_, q)| q);
+pub fn verify_platform_url_signature(
+    url_or_query: &str,
+    sign_key: &str,
+) -> Result<(), SignatureError> {
+    let query = url_or_query
+        .split_once('?')
+        .map_or(url_or_query, |(_, q)| q);
     let actual = query
         .split('&')
         .filter_map(|seg| seg.strip_prefix("sign="))
@@ -50,7 +57,10 @@ pub fn verify_platform_url_signature(url_or_query: &str, sign_key: &str) -> Resu
     if gserver_http::md5::constant_time_eq_hex(&expected, actual) {
         Ok(())
     } else {
-        Err(SignatureError::InvalidSignature { expected, actual: actual.to_string() })
+        Err(SignatureError::InvalidSignature {
+            expected,
+            actual: actual.to_string(),
+        })
     }
 }
 
@@ -59,7 +69,9 @@ pub fn percent_decode(raw: &str) -> String {
 }
 
 pub fn parse_tolerant_query_params(url_or_query: &str) -> BTreeMap<String, String> {
-    let query = url_or_query.split_once('?').map_or(url_or_query, |(_, q)| q);
+    let query = url_or_query
+        .split_once('?')
+        .map_or(url_or_query, |(_, q)| q);
     let mut map = gserver_http::url::parse_query_params(query);
     map.retain(|k, _| !k.is_empty());
     map
@@ -91,12 +103,13 @@ impl fmt::Display for BtDecryptError {
 fn map_proto_bt_err(err: ProtoBtDecryptError) -> BtDecryptError {
     match err {
         ProtoBtDecryptError::TruncatedHeader { .. } => BtDecryptError::TruncatedMagicHeader,
-        ProtoBtDecryptError::PayloadLengthMismatch { header_payload_size, actual_payload_size } => {
-            BtDecryptError::PayloadLengthMismatch {
-                declared: header_payload_size,
-                actual: actual_payload_size,
-            }
-        }
+        ProtoBtDecryptError::PayloadLengthMismatch {
+            header_payload_size,
+            actual_payload_size,
+        } => BtDecryptError::PayloadLengthMismatch {
+            declared: header_payload_size,
+            actual: actual_payload_size,
+        },
         ProtoBtDecryptError::UnsupportedAlgoIndex(a) => BtDecryptError::UnsupportedAlgoIndex(a),
         ProtoBtDecryptError::InvalidKeyIndex(k) => BtDecryptError::InvalidKeyIndex(k),
     }

@@ -2,9 +2,8 @@
 
 use super::helpers::{
     lookup_act_daily_row, lookup_act_daily_shop_row, lookup_active_task_shop_ware,
-    lookup_dianquan_row, lookup_eight_years_charge, lookup_week_gift_row, ACT_DAILY_ROWS,
-    ACT_DAILY_SHOP_ROWS, ACT_WEEK_GIFT_ROWS, ACTIVE_TASK_SHOP_WARES, DIANQUAN_ROWS,
-    EIGHT_YEARS_CHARGES,
+    lookup_dianquan_row, lookup_eight_years_charge, lookup_week_gift_row, ACTIVE_TASK_SHOP_WARES,
+    ACT_DAILY_ROWS, ACT_DAILY_SHOP_ROWS, ACT_WEEK_GIFT_ROWS, DIANQUAN_ROWS, EIGHT_YEARS_CHARGES,
 };
 use super::specs::{
     lookup_bucket_claim_spec, lookup_event_info_spec, BUCKET_CLAIM_INDEX, BUCKET_CLAIM_SPECS,
@@ -75,7 +74,10 @@ fn spec_hash_indices_match_original_spec_tables_100_percent() {
         "every method across EVENT_INFO_SPECS must map uniquely in EVENT_INFO_INDEX"
     );
     for (expected_idx, spec) in EVENT_INFO_SPECS.iter().enumerate() {
-        assert!(!spec.methods.is_empty(), "EventInfoSpec methods cannot be empty");
+        assert!(
+            !spec.methods.is_empty(),
+            "EventInfoSpec methods cannot be empty"
+        );
         for &method in spec.methods {
             assert_eq!(EVENT_INFO_INDEX.get(method), Some(&expected_idx));
             let indexed = lookup_event_info_spec(method).expect("indexed EventInfoSpec");
@@ -90,7 +92,12 @@ fn spec_hash_indices_match_original_spec_tables_100_percent() {
             assert_eq!(indexed.state_key, linear.state_key);
         }
     }
-    for miss in ["", "unknown.getInfo", "pay.instantBuy", "superSign.receiveAccReward"] {
+    for miss in [
+        "",
+        "unknown.getInfo",
+        "pay.instantBuy",
+        "superSign.receiveAccReward",
+    ] {
         assert!(lookup_event_info_spec(miss).is_none());
         assert!(!EVENT_INFO_SPECS.iter().any(|s| s.methods.contains(&miss)));
     }
@@ -102,7 +109,10 @@ fn spec_hash_indices_match_original_spec_tables_100_percent() {
         "every method across BUCKET_CLAIM_SPECS must map uniquely in BUCKET_CLAIM_INDEX"
     );
     for (expected_idx, spec) in BUCKET_CLAIM_SPECS.iter().enumerate() {
-        assert!(!spec.methods.is_empty(), "BucketClaimSpec methods cannot be empty");
+        assert!(
+            !spec.methods.is_empty(),
+            "BucketClaimSpec methods cannot be empty"
+        );
         for &method in spec.methods {
             assert_eq!(BUCKET_CLAIM_INDEX.get(method), Some(&expected_idx));
             let indexed = lookup_bucket_claim_spec(method).expect("indexed BucketClaimSpec");
@@ -117,7 +127,12 @@ fn spec_hash_indices_match_original_spec_tables_100_percent() {
             assert_eq!(indexed.state_key, linear.state_key);
         }
     }
-    for miss in ["", "unknown.getReward", "pay.instantBuy", "superSign.getInfo"] {
+    for miss in [
+        "",
+        "unknown.getReward",
+        "pay.instantBuy",
+        "superSign.getInfo",
+    ] {
         assert!(lookup_bucket_claim_spec(miss).is_none());
         assert!(!BUCKET_CLAIM_SPECS.iter().any(|s| s.methods.contains(&miss)));
     }

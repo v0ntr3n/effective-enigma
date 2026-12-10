@@ -1,8 +1,8 @@
-use std::collections::BTreeMap;
+use super::ctx::*;
+use crate::bridge::{dto_to_amf3, player_json_to_amf3, u64_to_amf3};
 use gserver_player::{BagDelta, CurrencyType, JsonValue as PlayerJson, PlayerProfile};
 use gserver_protocol::{RpcRequest, Value};
-use crate::bridge::{dto_to_amf3, player_json_to_amf3, u64_to_amf3};
-use super::ctx::*;
+use std::collections::BTreeMap;
 
 fn animal_copy_neighbors(pos: u32) -> &'static [u32] {
     match pos {
@@ -112,12 +112,17 @@ pub(super) fn p13_enrich_attack_amf3(
     let fight_ret = Value::ByteArray(raw_rep);
     let battle_rec = Value::ByteArray(zlib_rep);
     if let Value::Object(ref mut obj) = base {
-        obj.dynamic_members.push(("ret".into(), Value::String("ok".into())));
-        obj.dynamic_members.push(("is_win".into(), Value::Bool(sim.is_win)));
-        obj.dynamic_members.push(("result".into(), Value::Int(i32::from(sim.is_win))));
-        obj.dynamic_members.push(("appraisal".into(), Value::Int(sim.appraisal as i32)));
+        obj.dynamic_members
+            .push(("ret".into(), Value::String("ok".into())));
+        obj.dynamic_members
+            .push(("is_win".into(), Value::Bool(sim.is_win)));
+        obj.dynamic_members
+            .push(("result".into(), Value::Int(i32::from(sim.is_win))));
+        obj.dynamic_members
+            .push(("appraisal".into(), Value::Int(sim.appraisal as i32)));
         obj.dynamic_members.push(("fightRet".into(), fight_ret));
-        obj.dynamic_members.push(("battleRecord".into(), battle_rec));
+        obj.dynamic_members
+            .push(("battleRecord".into(), battle_rec));
         for (k, v) in extra_fields {
             obj.dynamic_members.retain(|(ek, _)| ek != k);
             obj.dynamic_members.push((k.into(), v));
@@ -133,7 +138,11 @@ pub(super) fn p13_enrich_attack_amf3(
         ("fightRet".into(), fight_ret),
         ("battleRecord".into(), battle_rec),
     ];
-    if let Value::Array { assoc: ref old_assoc, .. } = base {
+    if let Value::Array {
+        assoc: ref old_assoc,
+        ..
+    } = base
+    {
         for (k, v) in old_assoc {
             if !assoc.iter().any(|(ak, _)| ak == k) {
                 assoc.push((k.clone(), v.clone()));
@@ -144,7 +153,10 @@ pub(super) fn p13_enrich_attack_amf3(
         assoc.retain(|(ek, _)| ek != k);
         assoc.push((k.into(), v));
     }
-    Value::Array { dense: Vec::new(), assoc }
+    Value::Array {
+        dense: Vec::new(),
+        assoc,
+    }
 }
 
 pub(super) fn p13_load_state(p: &PlayerProfile, key: &str) -> BTreeMap<String, PlayerJson> {
@@ -157,7 +169,11 @@ pub(super) fn p13_load_state(p: &PlayerProfile, key: &str) -> BTreeMap<String, P
 
 fn build_passcity_info_value(p: &PlayerProfile, state_key: &str) -> Value {
     let st = p13_load_state(p, state_key);
-    let get_i32 = |k: &str, d: i32| st.get(k).and_then(PlayerJson::as_i64).map_or(d, |v| v as i32);
+    let get_i32 = |k: &str, d: i32| {
+        st.get(k)
+            .and_then(PlayerJson::as_i64)
+            .map_or(d, |v| v as i32)
+    };
     let now_layer = get_i32("now_layer", 0);
     let max_layer = get_i32("max_layer", 0).max(now_layer);
     let saved_hp = st
@@ -174,8 +190,12 @@ fn build_passcity_info_value(p: &PlayerProfile, state_key: &str) -> Value {
     let mut arr_hero_entries = Vec::new();
     let mut arr_hero_hids = Vec::new();
     for (&slot, &hid) in &p.formation.position {
-        if hid == 0 { continue; }
-        let Some(h) = p.heroes.get(&hid) else { continue };
+        if hid == 0 {
+            continue;
+        }
+        let Some(h) = p.heroes.get(&hid) else {
+            continue;
+        };
         let stats = p.compute_single_hero_combat_stats(h);
         let max_hp = stats.max_hp.max(1);
         let cur_hp = saved_hp
@@ -189,24 +209,23 @@ fn build_passcity_info_value(p: &PlayerProfile, state_key: &str) -> Value {
             .unwrap_or(50)
             .clamp(0, 100) as i32;
         let hp_pct = ((cur_hp.saturating_mul(100)) / max_hp).clamp(0, 100) as i32;
-        let hero_fc = (stats.max_hp / 5 + stats.effective_atk * 4 + stats.pdef * 2 + stats.mdef * 2).max(1) as u64;
+        let hero_fc = (stats.max_hp / 5 + stats.effective_atk * 4 + stats.pdef * 2 + stats.mdef * 2)
+            .max(1) as u64;
         arr_hero_hids.push(u64_to_amf3(hid));
-        arr_hero_entries.push(
-            vmap!(
-                "hid" => hid,
-                "htid" => h.htid as i32,
-                "level" => h.level as i32,
-                "evolve_level" => h.evolve_level as i32,
-                "hero_fight_force" => hero_fc,
-                "hpPercent" => hp_pct,
-                "curHp" => cur_hp as u64,
-                "currHp" => cur_hp as u64,
-                "maxHp" => max_hp as u64,
-                "curRage" => cur_rage,
-                "maxRage" => 100i32,
-                "position" => (slot.saturating_sub(1)) as i32,
-            ),
-        );
+        arr_hero_entries.push(vmap!(
+            "hid" => hid,
+            "htid" => h.htid as i32,
+            "level" => h.level as i32,
+            "evolve_level" => h.evolve_level as i32,
+            "hero_fight_force" => hero_fc,
+            "hpPercent" => hp_pct,
+            "curHp" => cur_hp as u64,
+            "currHp" => cur_hp as u64,
+            "maxHp" => max_hp as u64,
+            "curRage" => cur_rage,
+            "maxRage" => 100i32,
+            "position" => (slot.saturating_sub(1)) as i32,
+        ));
     }
     let va_box_arr: Vec<Value> = st
         .get("opened_boxes")
@@ -255,13 +274,24 @@ pub(super) fn try_handle_pve_combat_modes_rpc(
     let now_ts = ctx.now_ts;
 
     if let Some(sub) = m.strip_prefix("passcity.") {
-        let state_key = if is_tm { "passcity_state_tm" } else { "passcity_state_main" };
+        let state_key = if is_tm {
+            "passcity_state_tm"
+        } else {
+            "passcity_state_main"
+        };
         return match sub {
             "getInfo" => ctx.read_profile(|p| build_passcity_info_value(p, state_key)),
             "gotoBattle" => ctx.mutate_quiet(|p| {
                 let mut st = p13_load_state(p, state_key);
-                let begin = st.get("begin_layer").and_then(PlayerJson::as_u64).unwrap_or(0);
-                let atk_num = st.get("attack_num").and_then(PlayerJson::as_u64).unwrap_or(0).saturating_add(1);
+                let begin = st
+                    .get("begin_layer")
+                    .and_then(PlayerJson::as_u64)
+                    .unwrap_or(0);
+                let atk_num = st
+                    .get("attack_num")
+                    .and_then(PlayerJson::as_u64)
+                    .unwrap_or(0)
+                    .saturating_add(1);
                 st.insert("stage".into(), PlayerJson::from(1u32));
                 st.insert("attack_num".into(), PlayerJson::from(atk_num));
                 st.insert("now_layer".into(), PlayerJson::from(begin));
@@ -291,12 +321,18 @@ pub(super) fn try_handle_pve_combat_modes_rpc(
             "recover" => ctx.mutate_sync_user(
                 |p| {
                     let mut st = p13_load_state(p, state_key);
-                    let free_used = st.get("recover_num_free").and_then(PlayerJson::as_u64).unwrap_or(0);
+                    let free_used = st
+                        .get("recover_num_free")
+                        .and_then(PlayerJson::as_u64)
+                        .unwrap_or(0);
                     if free_used == 0 {
                         st.insert("recover_num_free".into(), PlayerJson::from(1u32));
                     } else {
                         p.consume_currency(CurrencyType::Gold, 50, now_ts)?;
-                        let paid = st.get("recover_num").and_then(PlayerJson::as_u64).unwrap_or(0);
+                        let paid = st
+                            .get("recover_num")
+                            .and_then(PlayerJson::as_u64)
+                            .unwrap_or(0);
                         st.insert("recover_num".into(), PlayerJson::from(paid + 1));
                     }
                     st.remove("hero_hp");
@@ -313,7 +349,11 @@ pub(super) fn try_handle_pve_combat_modes_rpc(
                     |p| {
                         p.consume_currency(CurrencyType::Gold, 30 * cnt, now_ts)?;
                         let mut st = p13_load_state(p, state_key);
-                        let field = if is_elite { "elite_buy_attack_num" } else { "buy_attack_num" };
+                        let field = if is_elite {
+                            "elite_buy_attack_num"
+                        } else {
+                            "buy_attack_num"
+                        };
                         let prev = st.get(field).and_then(PlayerJson::as_u64).unwrap_or(0);
                         st.insert(field.into(), PlayerJson::from(prev + cnt));
                         p.va_config.insert(state_key.into(), PlayerJson::Object(st));
@@ -326,8 +366,16 @@ pub(super) fn try_handle_pve_combat_modes_rpc(
                 let Some((atk, st)) = p13_prepare_attacker(ctx, state_key) else {
                     return rpc_err("player_missing");
                 };
-                let PreparedAttacker { formation, mut team1, u1, .. } = atk;
-                let now_layer = st.get("now_layer").and_then(PlayerJson::as_u64).unwrap_or(0) as u32;
+                let PreparedAttacker {
+                    formation,
+                    mut team1,
+                    u1,
+                    ..
+                } = atk;
+                let now_layer = st
+                    .get("now_layer")
+                    .and_then(PlayerJson::as_u64)
+                    .unwrap_or(0) as u32;
                 let expected_layer = now_layer.saturating_add(1);
                 if expected_layer > 420 {
                     return rpc_err("passcity_all_cleared");
@@ -336,7 +384,11 @@ pub(super) fn try_handle_pve_combat_modes_rpc(
                     .filter(|&v| v > 0)
                     .map(|v| {
                         let u = v as u32;
-                        if u > 400_000 { u - 400_000 } else { u }
+                        if u > 400_000 {
+                            u - 400_000
+                        } else {
+                            u
+                        }
                     })
                     .unwrap_or(expected_layer);
                 if req_layer != expected_layer || !(1..=420).contains(&req_layer) {
@@ -345,14 +397,18 @@ pub(super) fn try_handle_pve_combat_modes_rpc(
 
                 if let Some(hp_obj) = st.get("hero_hp").and_then(PlayerJson::as_object) {
                     for u in &mut team1 {
-                        if let Some(saved) = hp_obj.get(&u.hid.to_string()).and_then(PlayerJson::as_i64) {
+                        if let Some(saved) =
+                            hp_obj.get(&u.hid.to_string()).and_then(PlayerJson::as_i64)
+                        {
                             u.cur_hp = saved.clamp(0, u.max_hp);
                         }
                     }
                 }
                 if let Some(rg_obj) = st.get("hero_rage").and_then(PlayerJson::as_object) {
                     for u in &mut team1 {
-                        if let Some(saved) = rg_obj.get(&u.hid.to_string()).and_then(PlayerJson::as_i64) {
+                        if let Some(saved) =
+                            rg_obj.get(&u.hid.to_string()).and_then(PlayerJson::as_i64)
+                        {
                             u.cur_rage = (saved as i32).clamp(0, u.max_rage);
                         }
                     }
@@ -366,9 +422,7 @@ pub(super) fn try_handle_pve_combat_modes_rpc(
                     monster_lv,
                 );
                 let extra_monsters = gserver_gameplay::battle_copy::build_stage_extra_monsters(
-                    strongh_id,
-                    &team1,
-                    monster_lv,
+                    strongh_id, &team1, monster_lv,
                 );
                 let u2 = gserver_gameplay::battle_copy::build_user_battle_dto(
                     0,
@@ -410,8 +464,12 @@ pub(super) fn try_handle_pve_combat_modes_rpc(
                         pst.insert("last_sim_layer".into(), PlayerJson::from(req_layer));
                         pst.insert("last_sim_win".into(), PlayerJson::from(sim.is_win));
                         pst.insert("last_sim_hp".into(), PlayerJson::Object(post_hp.clone()));
-                        pst.insert("last_sim_rage".into(), PlayerJson::Object(post_rage.clone()));
-                        p.va_config.insert(state_key.into(), PlayerJson::Object(pst));
+                        pst.insert(
+                            "last_sim_rage".into(),
+                            PlayerJson::Object(post_rage.clone()),
+                        );
+                        p.va_config
+                            .insert(state_key.into(), PlayerJson::Object(pst));
                         Ok(())
                     });
                     return rpc_ok(p13_enrich_attack_amf3(
@@ -423,26 +481,28 @@ pub(super) fn try_handle_pve_combat_modes_rpc(
                     ));
                 }
 
-                let (effective_win, final_hp, final_rage) = if st
-                    .get("last_sim_layer")
-                    .and_then(PlayerJson::as_u64)
-                    == Some(u64::from(req_layer))
-                {
-                    let w = st.get("last_sim_win").and_then(PlayerJson::as_bool).unwrap_or(sim.is_win);
-                    let h = st
-                        .get("last_sim_hp")
-                        .and_then(PlayerJson::as_object)
-                        .cloned()
-                        .unwrap_or(post_hp);
-                    let r = st
-                        .get("last_sim_rage")
-                        .and_then(PlayerJson::as_object)
-                        .cloned()
-                        .unwrap_or(post_rage);
-                    (w, h, r)
-                } else {
-                    (sim.is_win, post_hp, post_rage)
-                };
+                let (effective_win, final_hp, final_rage) =
+                    if st.get("last_sim_layer").and_then(PlayerJson::as_u64)
+                        == Some(u64::from(req_layer))
+                    {
+                        let w = st
+                            .get("last_sim_win")
+                            .and_then(PlayerJson::as_bool)
+                            .unwrap_or(sim.is_win);
+                        let h = st
+                            .get("last_sim_hp")
+                            .and_then(PlayerJson::as_object)
+                            .cloned()
+                            .unwrap_or(post_hp);
+                        let r = st
+                            .get("last_sim_rage")
+                            .and_then(PlayerJson::as_object)
+                            .cloned()
+                            .unwrap_or(post_rage);
+                        (w, h, r)
+                    } else {
+                        (sim.is_win, post_hp, post_rage)
+                    };
 
                 let pet_coin = 24 + u64::from(req_layer) * 4;
                 let copper = 2_500 + u64::from(req_layer) * 500;
@@ -454,7 +514,10 @@ pub(super) fn try_handle_pve_combat_modes_rpc(
                     pst.remove("last_sim_win");
                     if effective_win {
                         pst.insert("now_layer".into(), PlayerJson::from(req_layer));
-                        let prev_max = pst.get("max_layer").and_then(PlayerJson::as_u64).unwrap_or(0) as u32;
+                        let prev_max = pst
+                            .get("max_layer")
+                            .and_then(PlayerJson::as_u64)
+                            .unwrap_or(0) as u32;
                         let new_max = prev_max.max(req_layer);
                         pst.insert("max_layer".into(), PlayerJson::from(new_max));
                         pst.insert(
@@ -464,7 +527,8 @@ pub(super) fn try_handle_pve_combat_modes_rpc(
                         p.grant_currency(CurrencyType::PetCoin, pet_coin, now_ts);
                         p.grant_currency(CurrencyType::Copper, copper, now_ts);
                     }
-                    p.va_config.insert(state_key.into(), PlayerJson::Object(pst));
+                    p.va_config
+                        .insert(state_key.into(), PlayerJson::Object(pst));
                     Ok(())
                 }) {
                     return rpc_err(map_player_err(e));
@@ -489,7 +553,11 @@ pub(super) fn try_handle_pve_combat_modes_rpc(
                     .collect();
                 let drop = if effective_win {
                     Value::dense_array(vec![
-                        Value::dense_array(vec![Value::Int(28), Value::Int(0), u64_to_amf3(pet_coin)]),
+                        Value::dense_array(vec![
+                            Value::Int(28),
+                            Value::Int(0),
+                            u64_to_amf3(pet_coin),
+                        ]),
                         Value::dense_array(vec![Value::Int(1), Value::Int(0), u64_to_amf3(copper)]),
                     ])
                 } else {
@@ -533,7 +601,12 @@ pub(super) fn try_handle_pve_combat_modes_rpc(
                     let opened: Vec<u32> = st
                         .and_then(|m| m.get("opened_boxes"))
                         .and_then(PlayerJson::as_array)
-                        .map(|a| a.iter().filter_map(PlayerJson::as_u64).map(|v| v as u32).collect())
+                        .map(|a| {
+                            a.iter()
+                                .filter_map(PlayerJson::as_u64)
+                                .map(|v| v as u32)
+                                .collect()
+                        })
                         .unwrap_or_default();
                     (box_layer, opened)
                 };
@@ -570,14 +643,24 @@ pub(super) fn try_handle_pve_combat_modes_rpc(
                     return rpc_err("player_missing");
                 };
                 let PreparedAttacker { team1, u1, .. } = atk;
-                let max_layer = st.get("max_layer").and_then(PlayerJson::as_u64).unwrap_or(0) as u32;
-                let elite_cur = st.get("elite_cur_layer").and_then(PlayerJson::as_u64).unwrap_or(0) as u32;
+                let max_layer = st
+                    .get("max_layer")
+                    .and_then(PlayerJson::as_u64)
+                    .unwrap_or(0) as u32;
+                let elite_cur = st
+                    .get("elite_cur_layer")
+                    .and_then(PlayerJson::as_u64)
+                    .unwrap_or(0) as u32;
                 let elite_max = ((max_layer / 6).max(u32::from(max_layer > 0))).min(20);
                 let req_elite = arg_i64(req, 0)
                     .filter(|&v| v > 0)
                     .map(|v| {
                         let u = v as u32;
-                        if u > 40_000 { u - 40_000 } else { u }
+                        if u > 40_000 {
+                            u - 40_000
+                        } else {
+                            u
+                        }
                     })
                     .unwrap_or_else(|| elite_cur.saturating_add(1));
                 if req_elite == 0
@@ -630,10 +713,17 @@ pub(super) fn try_handle_pve_combat_modes_rpc(
                         let mut delta = BagDelta::new();
                         if is_win {
                             let mut pst = p13_load_state(p, state_key);
-                            pst.insert("elite_cur_layer".into(), PlayerJson::from(req_elite.max(elite_cur)));
-                            let used = pst.get("elite_attack_num").and_then(PlayerJson::as_u64).unwrap_or(0);
+                            pst.insert(
+                                "elite_cur_layer".into(),
+                                PlayerJson::from(req_elite.max(elite_cur)),
+                            );
+                            let used = pst
+                                .get("elite_attack_num")
+                                .and_then(PlayerJson::as_u64)
+                                .unwrap_or(0);
                             pst.insert("elite_attack_num".into(), PlayerJson::from(used + 1));
-                            p.va_config.insert(state_key.into(), PlayerJson::Object(pst));
+                            p.va_config
+                                .insert(state_key.into(), PlayerJson::Object(pst));
                             delta = p.add_item_with_delta(19_033, 6, now_ts)?.1;
                         }
                         Ok((delta, ()))
@@ -706,16 +796,28 @@ pub(super) fn try_handle_pve_combat_modes_rpc(
                                 opened.push(fl);
                             }
                         }
-                        pst.insert("opened_boxes".into(), PlayerJson::Array(opened.into_iter().map(PlayerJson::from).collect()));
-                        p.va_config.insert(state_key.into(), PlayerJson::Object(pst));
+                        pst.insert(
+                            "opened_boxes".into(),
+                            PlayerJson::Array(opened.into_iter().map(PlayerJson::from).collect()),
+                        );
+                        p.va_config
+                            .insert(state_key.into(), PlayerJson::Object(pst));
                         p.grant_currency(CurrencyType::PetCoin, pet_coin, now_ts);
                         p.grant_currency(CurrencyType::Copper, copper, now_ts);
                         Ok(())
                     },
                     |_, ()| {
                         let reward_arr = Value::dense_array(vec![
-                            Value::dense_array(vec![Value::Int(28), Value::Int(0), u64_to_amf3(pet_coin)]),
-                            Value::dense_array(vec![Value::Int(1), Value::Int(0), u64_to_amf3(copper)]),
+                            Value::dense_array(vec![
+                                Value::Int(28),
+                                Value::Int(0),
+                                u64_to_amf3(pet_coin),
+                            ]),
+                            Value::dense_array(vec![
+                                Value::Int(1),
+                                Value::Int(0),
+                                u64_to_amf3(copper),
+                            ]),
                         ]);
                         if is_assist {
                             vmap!("today" => 1, "yesterday" => 0, "reward" => reward_arr)
@@ -732,7 +834,10 @@ pub(super) fn try_handle_pve_combat_modes_rpc(
             }
             "sweepEliteNPC" | "sweepEliteNpcByAssistant" => {
                 let is_assist = sub == "sweepEliteNpcByAssistant";
-                let cnt = arg_i64(req, 1).or_else(|| arg_i64(req, 0)).unwrap_or(1).clamp(1, 10) as u32;
+                let cnt = arg_i64(req, 1)
+                    .or_else(|| arg_i64(req, 0))
+                    .unwrap_or(1)
+                    .clamp(1, 10) as u32;
                 let elite_cur = {
                     let Some(snap) = ctx.store.get_player(uid) else {
                         return rpc_err("player_missing");
@@ -812,9 +917,14 @@ pub(super) fn try_handle_pve_combat_modes_rpc(
                 let mut va_copy = Vec::new();
                 if let Some(ch_map) = chapters {
                     for (ch_k, ch_v) in ch_map {
-                        let star = ch_v.get("star").and_then(PlayerJson::as_i64).unwrap_or(0) as i32;
-                        let prize = ch_v.get("prize").and_then(PlayerJson::as_i64).unwrap_or(0) as i32;
-                        let is_pass = ch_v.get("is_pass").and_then(PlayerJson::as_i64).unwrap_or(0) as i32;
+                        let star =
+                            ch_v.get("star").and_then(PlayerJson::as_i64).unwrap_or(0) as i32;
+                        let prize =
+                            ch_v.get("prize").and_then(PlayerJson::as_i64).unwrap_or(0) as i32;
+                        let is_pass = ch_v
+                            .get("is_pass")
+                            .and_then(PlayerJson::as_i64)
+                            .unwrap_or(0) as i32;
                         va_copy.push((
                             ch_k.clone(),
                             vmap!("star" => star, "prize" => prize, "is_pass" => is_pass),
@@ -832,7 +942,8 @@ pub(super) fn try_handle_pve_combat_modes_rpc(
                 )
             }),
             "getCopy" => {
-                let ch = norm_chapter(arg_i64(req, 0).unwrap_or(i64::from(ch_base))).unwrap_or(ch_base);
+                let ch =
+                    norm_chapter(arg_i64(req, 0).unwrap_or(i64::from(ch_base))).unwrap_or(ch_base);
                 ctx.read_profile(|p| {
                     let st = p13_load_state(p, &state_key);
                     let sh_map = st
@@ -879,7 +990,8 @@ pub(super) fn try_handle_pve_combat_modes_rpc(
                         let left = st.get("left_num").and_then(PlayerJson::as_u64).unwrap_or(3);
                         st.insert("buy_num".into(), PlayerJson::from(buy + cnt));
                         st.insert("left_num".into(), PlayerJson::from(left + cnt));
-                        p.va_config.insert(state_key.clone(), PlayerJson::Object(st));
+                        p.va_config
+                            .insert(state_key.clone(), PlayerJson::Object(st));
                         Ok(())
                     },
                     |_, ()| Value::String("ok".into()),
@@ -903,12 +1015,18 @@ pub(super) fn try_handle_pve_combat_modes_rpc(
                             .or_insert_with(PlayerJson::empty_object)
                             .as_object_mut()
                             .expect("obj");
-                        let prev_mask = ch_obj.get("prize").and_then(PlayerJson::as_u64).unwrap_or(0) as u32;
+                        let prev_mask = ch_obj
+                            .get("prize")
+                            .and_then(PlayerJson::as_u64)
+                            .unwrap_or(0) as u32;
                         if (prev_mask & (1 << box_idx)) != 0 {
-                            return Err(gserver_player::PlayerError::InvalidParameter("already_claimed".into()));
+                            return Err(gserver_player::PlayerError::InvalidParameter(
+                                "already_claimed".into(),
+                            ));
                         }
                         ch_obj.insert("prize".into(), PlayerJson::from(prev_mask | (1 << box_idx)));
-                        p.va_config.insert(state_key.clone(), PlayerJson::Object(st));
+                        p.va_config
+                            .insert(state_key.clone(), PlayerJson::Object(st));
                         let (_, d) = p.add_item_with_delta(reward_tid, 2, now_ts)?;
                         Ok((d, ()))
                     },
@@ -942,11 +1060,19 @@ pub(super) fn try_handle_pve_combat_modes_rpc(
                             .or_insert_with(PlayerJson::empty_object)
                             .as_object_mut()
                             .expect("obj");
-                        if sh.get("va_strongh_box_reward").and_then(PlayerJson::as_u64).unwrap_or(0) > 0 {
-                            return Err(gserver_player::PlayerError::InvalidParameter("already_claimed".into()));
+                        if sh
+                            .get("va_strongh_box_reward")
+                            .and_then(PlayerJson::as_u64)
+                            .unwrap_or(0)
+                            > 0
+                        {
+                            return Err(gserver_player::PlayerError::InvalidParameter(
+                                "already_claimed".into(),
+                            ));
                         }
                         sh.insert("va_strongh_box_reward".into(), PlayerJson::from(1u32));
-                        p.va_config.insert(state_key.clone(), PlayerJson::Object(st));
+                        p.va_config
+                            .insert(state_key.clone(), PlayerJson::Object(st));
                         let (_, d) = p.add_item_with_delta(reward_tid, 1, now_ts)?;
                         Ok((d, ()))
                     },
@@ -954,7 +1080,6 @@ pub(super) fn try_handle_pve_combat_modes_rpc(
                 )
             }
             "attack" | "pass" => {
-                
                 let a0 = arg_i64(req, 0).unwrap_or(i64::from(ch_base));
                 let (ch, sid) = if a0 >= i64::from(ch_base * 100) {
                     let c = (a0 / 100) as u32;
@@ -984,7 +1109,7 @@ pub(super) fn try_handle_pve_combat_modes_rpc(
                 if left_num == 0 {
                     return rpc_err("no_attack_times");
                 }
-                
+
                 if ch > ch_base {
                     let prev_passed = st
                         .get("chapters")
@@ -996,7 +1121,7 @@ pub(super) fn try_handle_pve_combat_modes_rpc(
                         return rpc_err("chapter_locked");
                     }
                 }
-                
+
                 let sh_idx = sid % 100;
                 if sh_idx > 1 {
                     let prev_sid = sid - 1;
@@ -1021,9 +1146,7 @@ pub(super) fn try_handle_pve_combat_modes_rpc(
                     monster_lv,
                 );
                 let extra_monsters = gserver_gameplay::battle_copy::build_stage_extra_monsters(
-                    sid,
-                    &team1,
-                    monster_lv,
+                    sid, &team1, monster_lv,
                 );
                 let u2 = gserver_gameplay::battle_copy::build_user_battle_dto(
                     0,
@@ -1052,7 +1175,8 @@ pub(super) fn try_handle_pve_combat_modes_rpc(
                         pst.insert("last_sim_sid".into(), PlayerJson::from(sid));
                         pst.insert("last_sim_win".into(), PlayerJson::from(sim.is_win));
                         pst.insert("last_sim_stars".into(), PlayerJson::from(sim.stars));
-                        p.va_config.insert(state_key.clone(), PlayerJson::Object(pst));
+                        p.va_config
+                            .insert(state_key.clone(), PlayerJson::Object(pst));
                         Ok(())
                     });
                     return rpc_ok(p13_enrich_attack_amf3(
@@ -1064,15 +1188,25 @@ pub(super) fn try_handle_pve_combat_modes_rpc(
                     ));
                 }
 
-                let (is_win, stars) = if st.get("last_sim_sid").and_then(PlayerJson::as_u64) == Some(u64::from(sid)) {
+                let (is_win, stars) = if st.get("last_sim_sid").and_then(PlayerJson::as_u64)
+                    == Some(u64::from(sid))
+                {
                     (
-                        st.get("last_sim_win").and_then(PlayerJson::as_bool).unwrap_or(sim.is_win),
-                        st.get("last_sim_stars").and_then(PlayerJson::as_u64).map_or(sim.stars, |v| v as u32),
+                        st.get("last_sim_win")
+                            .and_then(PlayerJson::as_bool)
+                            .unwrap_or(sim.is_win),
+                        st.get("last_sim_stars")
+                            .and_then(PlayerJson::as_u64)
+                            .map_or(sim.stars, |v| v as u32),
                     )
                 } else {
                     (sim.is_win, sim.stars)
                 };
-                let star_mask = if is_win { ((1u32 << stars.clamp(1, 3)) - 1).min(7) } else { 0 };
+                let star_mask = if is_win {
+                    ((1u32 << stars.clamp(1, 3)) - 1).min(7)
+                } else {
+                    0
+                };
                 let copper_gain = 3_000 + u64::from(ch_offset) * 1_000 + u64::from(sh_idx) * 500;
                 let item_qty = 1 + (sh_idx / 4);
                 let (raw_rep, zlib_rep) = sim.to_both_report_bytes();
@@ -1200,9 +1334,17 @@ pub(super) fn try_handle_pve_combat_modes_rpc(
                 ctx.mutate_sync(
                     |p| {
                         let mut pst = p13_load_state(p, &state_key);
-                        pst.insert("left_num".into(), PlayerJson::from(left.saturating_sub(actual)));
-                        p.va_config.insert(state_key.clone(), PlayerJson::Object(pst));
-                        p.grant_currency(CurrencyType::Copper, copper_each * u64::from(actual), now_ts);
+                        pst.insert(
+                            "left_num".into(),
+                            PlayerJson::from(left.saturating_sub(actual)),
+                        );
+                        p.va_config
+                            .insert(state_key.clone(), PlayerJson::Object(pst));
+                        p.grant_currency(
+                            CurrencyType::Copper,
+                            copper_each * u64::from(actual),
+                            now_ts,
+                        );
                         let (_, d) = p.add_item_with_delta(reward_tid, actual, now_ts)?;
                         Ok((d, ()))
                     },
@@ -1224,11 +1366,19 @@ pub(super) fn try_handle_pve_combat_modes_rpc(
     }
 
     if let Some(sub) = m.strip_prefix("animalCopy.") {
-        let state_key = if is_tm { "animal_copy_state_tm" } else { "animal_copy_state_main" };
+        let state_key = if is_tm {
+            "animal_copy_state_tm"
+        } else {
+            "animal_copy_state_main"
+        };
         return match sub {
             "getInfo" => ctx.read_profile(|p| {
                 let st = p13_load_state(p, state_key);
-                let get_i = |k: &str, d: i32| st.get(k).and_then(PlayerJson::as_i64).map_or(d, |v| v as i32);
+                let get_i = |k: &str, d: i32| {
+                    st.get(k)
+                        .and_then(PlayerJson::as_i64)
+                        .map_or(d, |v| v as i32)
+                };
                 let va_box = st
                     .get("va_box")
                     .map(player_json_to_amf3)
@@ -1308,11 +1458,17 @@ pub(super) fn try_handle_pve_combat_modes_rpc(
                     return rpc_err("player_missing");
                 };
                 let PreparedAttacker { team1, u1, .. } = atk;
-                let pass_layer = st.get("pass_layer").and_then(PlayerJson::as_u64).unwrap_or(0) as u32;
+                let pass_layer = st
+                    .get("pass_layer")
+                    .and_then(PlayerJson::as_u64)
+                    .unwrap_or(0) as u32;
                 if layer > pass_layer + 1 {
                     return rpc_err("animal_layer_locked");
                 }
-                let challenge_num = st.get("challenge_num").and_then(PlayerJson::as_u64).unwrap_or(5);
+                let challenge_num = st
+                    .get("challenge_num")
+                    .and_then(PlayerJson::as_u64)
+                    .unwrap_or(5);
                 if challenge_num == 0 {
                     return rpc_err("no_challenge_times");
                 }
@@ -1320,13 +1476,20 @@ pub(super) fn try_handle_pve_combat_modes_rpc(
                     .get("passed_nodes")
                     .and_then(|m| m.get(&layer.to_string()))
                     .and_then(PlayerJson::as_array)
-                    .map(|a| a.iter().filter_map(PlayerJson::as_u64).map(|v| v as u32).collect())
+                    .map(|a| {
+                        a.iter()
+                            .filter_map(PlayerJson::as_u64)
+                            .map(|v| v as u32)
+                            .collect()
+                    })
                     .unwrap_or_default();
                 let reachable = if passed_vec.is_empty() {
                     animal_copy_neighbors(0).contains(&pos)
                 } else {
                     passed_vec.contains(&pos)
-                        || passed_vec.iter().any(|&pnode| animal_copy_neighbors(pnode).contains(&pos))
+                        || passed_vec
+                            .iter()
+                            .any(|&pnode| animal_copy_neighbors(pnode).contains(&pos))
                 };
                 if !reachable {
                     return rpc_err("animal_pos_locked");
@@ -1385,14 +1548,23 @@ pub(super) fn try_handle_pve_combat_modes_rpc(
                                 .expect("obj");
                             nodes_root.insert(
                                 layer.to_string(),
-                                PlayerJson::Array(pnodes.into_iter().map(PlayerJson::from).collect()),
+                                PlayerJson::Array(
+                                    pnodes.into_iter().map(PlayerJson::from).collect(),
+                                ),
                             );
                             pst.insert("cur_layer".into(), PlayerJson::from(layer));
                             pst.insert("cur_pos".into(), PlayerJson::from(pos));
                             if pos >= 10 {
-                                pst.insert("pass_layer".into(), PlayerJson::from(pass_layer.max(layer)));
+                                pst.insert(
+                                    "pass_layer".into(),
+                                    PlayerJson::from(pass_layer.max(layer)),
+                                );
                             }
-                            p.grant_currency(CurrencyType::GodanimalCoin, 50 * u64::from(layer), now_ts);
+                            p.grant_currency(
+                                CurrencyType::GodanimalCoin,
+                                50 * u64::from(layer),
+                                now_ts,
+                            );
                             delta = p.add_item_with_delta(18_001, 2, now_ts)?.1;
                         } else {
                             pst.insert(
@@ -1400,7 +1572,8 @@ pub(super) fn try_handle_pve_combat_modes_rpc(
                                 PlayerJson::from(challenge_num.saturating_sub(1)),
                             );
                         }
-                        p.va_config.insert(state_key.into(), PlayerJson::Object(pst));
+                        p.va_config
+                            .insert(state_key.into(), PlayerJson::Object(pst));
                         Ok((delta, ()))
                     },
                     |_, ()| {
@@ -1440,9 +1613,13 @@ pub(super) fn try_handle_pve_combat_modes_rpc(
                             .or_insert_with(PlayerJson::empty_object)
                             .as_object_mut()
                             .expect("obj");
-                        let prev = vbox.get(&layer.to_string()).and_then(PlayerJson::as_u64).unwrap_or(0);
+                        let prev = vbox
+                            .get(&layer.to_string())
+                            .and_then(PlayerJson::as_u64)
+                            .unwrap_or(0);
                         vbox.insert(layer.to_string(), PlayerJson::from(prev + u64::from(times)));
-                        p.va_config.insert(state_key.into(), PlayerJson::Object(pst));
+                        p.va_config
+                            .insert(state_key.into(), PlayerJson::Object(pst));
                         let (_, d) = p.add_item_with_delta(18_001, qty, now_ts)?;
                         Ok((d, ()))
                     },
@@ -1456,7 +1633,10 @@ pub(super) fn try_handle_pve_combat_modes_rpc(
             }
             "reset" => ctx.mutate_quiet(|p| {
                 let mut st = p13_load_state(p, state_key);
-                let r = st.get("reset_num").and_then(PlayerJson::as_u64).unwrap_or(0);
+                let r = st
+                    .get("reset_num")
+                    .and_then(PlayerJson::as_u64)
+                    .unwrap_or(0);
                 st.insert("reset_num".into(), PlayerJson::from(r + 1));
                 st.insert("cur_layer".into(), PlayerJson::from(1u32));
                 st.insert("cur_pos".into(), PlayerJson::from(0u32));
@@ -1474,8 +1654,14 @@ pub(super) fn try_handle_pve_combat_modes_rpc(
                     |p| {
                         p.consume_currency(CurrencyType::Gold, 25 * cnt, now_ts)?;
                         let mut st = p13_load_state(p, state_key);
-                        let cur = st.get("challenge_num").and_then(PlayerJson::as_u64).unwrap_or(5);
-                        let bought = st.get("challenge_buy_num").and_then(PlayerJson::as_u64).unwrap_or(0);
+                        let cur = st
+                            .get("challenge_num")
+                            .and_then(PlayerJson::as_u64)
+                            .unwrap_or(5);
+                        let bought = st
+                            .get("challenge_buy_num")
+                            .and_then(PlayerJson::as_u64)
+                            .unwrap_or(0);
                         st.insert("challenge_num".into(), PlayerJson::from(cur + cnt));
                         st.insert("challenge_buy_num".into(), PlayerJson::from(bought + cnt));
                         p.va_config.insert(state_key.into(), PlayerJson::Object(st));

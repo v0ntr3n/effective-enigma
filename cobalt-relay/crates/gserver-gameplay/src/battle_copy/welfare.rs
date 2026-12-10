@@ -1,15 +1,22 @@
 use std::collections::{BTreeMap, BTreeSet};
 
+use super::*;
 use crate::mail::{grant_rewards_to_player, RewardEntry};
 use crate::player::{BagCategory, BagDelta, BagState, PlayerState};
 use crate::protocol::{DtoValue, PushPacket};
-use super::*;
 
 fn set_to_dto_vec(map: &BTreeMap<u64, BTreeSet<u32>>, uid: u64) -> Vec<DtoValue> {
-    map.get(&uid).map(|s| s.iter().copied().map(DtoValue::from).collect()).unwrap_or_default()
+    map.get(&uid)
+        .map(|s| s.iter().copied().map(DtoValue::from).collect())
+        .unwrap_or_default()
 }
 
-fn import_u32_set(m: &BTreeMap<String, DtoValue>, key: &str, uid: u64, dst: &mut BTreeMap<u64, BTreeSet<u32>>) {
+fn import_u32_set(
+    m: &BTreeMap<String, DtoValue>,
+    key: &str,
+    uid: u64,
+    dst: &mut BTreeMap<u64, BTreeSet<u32>>,
+) {
     if let Some(arr) = m.get(key).and_then(DtoValue::as_array) {
         let set: BTreeSet<u32> = arr.iter().filter_map(DtoValue::as_u32).collect();
         if !set.is_empty() {
@@ -64,10 +71,16 @@ impl SignAndOnlineService {
     }
 
     pub fn get_sign_info_with_recharge(&self, uid: u64, recharge_nb: u64, now_ts: u64) -> DtoValue {
-        let signed_today = self.last_sign_day_bucket.get(&uid).copied() == Some(super::utc7_day_index(now_ts));
+        let signed_today =
+            self.last_sign_day_bucket.get(&uid).copied() == Some(super::utc7_day_index(now_ts));
         let sign_num = self.sign_days.get(&uid).copied().unwrap_or(0);
         let last_sign_ts = self.last_sign_timestamps.get(&uid).copied().unwrap_or(0);
-        let vip_multi_int = u32::from(self.last_sign_vip_claimed.get(&uid).copied().unwrap_or(false));
+        let vip_multi_int = u32::from(
+            self.last_sign_vip_claimed
+                .get(&uid)
+                .copied()
+                .unwrap_or(false),
+        );
 
         let mut va_recharge_sign = BTreeMap::new();
         for t in [8u32, 40, 100] {
@@ -91,7 +104,10 @@ impl SignAndOnlineService {
             ("vip_multi", DtoValue::from(vip_multi_int)),
             ("rechargeRmb", DtoValue::from(0u32)),
             ("today_gold_all", DtoValue::from(0u32)),
-            ("va_sign", DtoValue::Array((1..=sign_num).map(DtoValue::from).collect())),
+            (
+                "va_sign",
+                DtoValue::Array((1..=sign_num).map(DtoValue::from).collect()),
+            ),
             ("va_recharge_sign", DtoValue::Map(va_recharge_sign)),
             ("recharge_sign_num", DtoValue::from(0u32)),
             ("sign_time", DtoValue::from(last_sign_ts)),
@@ -101,13 +117,24 @@ impl SignAndOnlineService {
         ])
     }
 
-    pub fn sign_today(&mut self, player: &mut PlayerState, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+    pub fn sign_today(
+        &mut self,
+        player: &mut PlayerState,
+        now_ts: u64,
+    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
         let day_bucket = super::utc7_day_index(now_ts);
         if self.last_sign_day_bucket.get(&player.uid).copied() == Some(day_bucket) {
             return Err("already_signed_today");
         }
         let cur_day = self.sign_days.get(&player.uid).copied().unwrap_or(0) + 1;
-        let pushes = grant_rewards_to_player(player, &[RewardEntry::Gold(50 + i64::from(cur_day) * 10), RewardEntry::Copper(50_000)], now_ts)?;
+        let pushes = grant_rewards_to_player(
+            player,
+            &[
+                RewardEntry::Gold(50 + i64::from(cur_day) * 10),
+                RewardEntry::Copper(50_000),
+            ],
+            now_ts,
+        )?;
         self.sign_days.insert(player.uid, cur_day);
         self.last_sign_day_bucket.insert(player.uid, day_bucket);
         self.last_sign_timestamps.insert(player.uid, now_ts);
@@ -124,43 +151,97 @@ impl SignAndOnlineService {
         ))
     }
 
-    pub fn gain_acc_sign_reward(&mut self, player: &mut PlayerState, req_days: u32, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+    pub fn gain_acc_sign_reward(
+        &mut self,
+        player: &mut PlayerState,
+        req_days: u32,
+        now_ts: u64,
+    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
         if req_days == 0 || self.sign_days.get(&player.uid).copied().unwrap_or(0) < req_days {
             return Err("sign_days_not_enough");
         }
-        if self.acc_sign_claimed.get(&player.uid).is_some_and(|set| set.contains(&req_days)) {
+        if self
+            .acc_sign_claimed
+            .get(&player.uid)
+            .is_some_and(|set| set.contains(&req_days))
+        {
             return Err("acc_reward_already_claimed");
         }
-        let pushes = grant_rewards_to_player(player, &[RewardEntry::Gold(100), RewardEntry::Item { tid: 16012, qty: 1 }], now_ts)?;
-        self.acc_sign_claimed.entry(player.uid).or_default().insert(req_days);
+        let pushes = grant_rewards_to_player(
+            player,
+            &[
+                RewardEntry::Gold(100),
+                RewardEntry::Item { tid: 16012, qty: 1 },
+            ],
+            now_ts,
+        )?;
+        self.acc_sign_claimed
+            .entry(player.uid)
+            .or_default()
+            .insert(req_days);
         Ok((DtoValue::map([("ret", DtoValue::from("ok"))]), pushes))
     }
 
-    pub fn gain_vip_sign_reward(&mut self, player: &mut PlayerState, req_vip: u32, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        if self.last_sign_day_bucket.get(&player.uid).copied() != Some(super::utc7_day_index(now_ts)) {
+    pub fn gain_vip_sign_reward(
+        &mut self,
+        player: &mut PlayerState,
+        req_vip: u32,
+        now_ts: u64,
+    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+        if self.last_sign_day_bucket.get(&player.uid).copied()
+            != Some(super::utc7_day_index(now_ts))
+        {
             return Err("not_signed_today");
         }
         if player.vip < req_vip.max(1) {
             return Err("vip_not_enough");
         }
-        if self.last_sign_vip_claimed.get(&player.uid).copied().unwrap_or(false) {
+        if self
+            .last_sign_vip_claimed
+            .get(&player.uid)
+            .copied()
+            .unwrap_or(false)
+        {
             return Err("vip_bonus_already_claimed");
         }
         let cur_day = self.sign_days.get(&player.uid).copied().unwrap_or(1);
-        let pushes = grant_rewards_to_player(player, &[RewardEntry::Gold(50 + i64::from(cur_day) * 10)], now_ts)?;
+        let pushes = grant_rewards_to_player(
+            player,
+            &[RewardEntry::Gold(50 + i64::from(cur_day) * 10)],
+            now_ts,
+        )?;
         self.last_sign_vip_claimed.insert(player.uid, true);
         Ok((DtoValue::map([("ret", DtoValue::from("ok"))]), pushes))
     }
 
-    pub fn gain_recharge_sign_reward(&mut self, player: &mut PlayerState, charge_tier: u32, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+    pub fn gain_recharge_sign_reward(
+        &mut self,
+        player: &mut PlayerState,
+        charge_tier: u32,
+        now_ts: u64,
+    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
         if charge_tier == 0 {
             return Err("invalid_charge_tier");
         }
-        if self.recharge_sign_claimed.get(&player.uid).is_some_and(|set| set.contains(&charge_tier)) {
+        if self
+            .recharge_sign_claimed
+            .get(&player.uid)
+            .is_some_and(|set| set.contains(&charge_tier))
+        {
             return Err("already_claimed");
         }
-        let pushes = grant_rewards_to_player(player, &[RewardEntry::Gold(100), RewardEntry::Item { tid: 22102, qty: 2 }], now_ts)?;
-        self.recharge_sign_claimed.entry(player.uid).or_default().insert(charge_tier);
+        let pushes = grant_rewards_to_player(
+            player,
+            &[
+                RewardEntry::Gold(100),
+                RewardEntry::Item { tid: 22102, qty: 2 },
+            ],
+            now_ts,
+        )?;
+        self.recharge_sign_claimed
+            .entry(player.uid)
+            .or_default()
+            .insert(charge_tier);
         Ok((DtoValue::map([("ret", DtoValue::from("ok"))]), pushes))
     }
 
@@ -168,21 +249,40 @@ impl SignAndOnlineService {
         let va_sign: BTreeMap<String, DtoValue> = self
             .super_checkin_days
             .get(&uid)
-            .map(|days| days.iter().map(|(&d, &st)| (d.to_string(), DtoValue::from(st))).collect())
+            .map(|days| {
+                days.iter()
+                    .map(|(&d, &st)| (d.to_string(), DtoValue::from(st)))
+                    .collect()
+            })
             .unwrap_or_default();
         DtoValue::map([
-            ("cur_day", DtoValue::from(((super::utc7_day_index(now_ts) % 30) + 1) as u32)),
-            ("acc_num", DtoValue::from(self.super_checkin_acc.get(&uid).copied().unwrap_or(0))),
+            (
+                "cur_day",
+                DtoValue::from(((super::utc7_day_index(now_ts) % 30) + 1) as u32),
+            ),
+            (
+                "acc_num",
+                DtoValue::from(self.super_checkin_acc.get(&uid).copied().unwrap_or(0)),
+            ),
             ("va_sign", DtoValue::Map(va_sign)),
             ("va_reward", DtoValue::Array(Vec::new())),
         ])
     }
 
-    pub fn super_checkin_sign(&mut self, player: &mut PlayerState, day: u32, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+    pub fn super_checkin_sign(
+        &mut self,
+        player: &mut PlayerState,
+        day: u32,
+        now_ts: u64,
+    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
         if !(1..=30).contains(&day) {
             return Err("invalid_day");
         }
-        if self.super_checkin_days.get(&player.uid).is_some_and(|days| days.contains_key(&day)) {
+        if self
+            .super_checkin_days
+            .get(&player.uid)
+            .is_some_and(|days| days.contains_key(&day))
+        {
             return Err("already_checked_in");
         }
         let cur_day = ((super::utc7_day_index(now_ts) % 30) + 1) as u32;
@@ -193,30 +293,58 @@ impl SignAndOnlineService {
                 return Err("not_enough_gold");
             }
             player.gold -= 20;
-            pushes.push(PlayerState::build_user_update_push([("gold", DtoValue::from(player.gold))], now_ts));
+            pushes.push(PlayerState::build_user_update_push(
+                [("gold", DtoValue::from(player.gold))],
+                now_ts,
+            ));
             2u32
         } else {
             1u32
         };
-        match grant_rewards_to_player(player, &[RewardEntry::Gold(50), RewardEntry::Copper(30_000)], now_ts) {
+        match grant_rewards_to_player(
+            player,
+            &[RewardEntry::Gold(50), RewardEntry::Copper(30_000)],
+            now_ts,
+        ) {
             Ok(reward_pushes) => pushes.extend(reward_pushes),
             Err(e) => {
                 player.gold = prev_gold;
                 return Err(e);
             }
         }
-        self.super_checkin_days.entry(player.uid).or_default().insert(day, state);
+        self.super_checkin_days
+            .entry(player.uid)
+            .or_default()
+            .insert(day, state);
         Ok((DtoValue::map([("ret", DtoValue::from("ok"))]), pushes))
     }
 
-    pub fn super_checkin_fetch_reward(&mut self, player: &mut PlayerState, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        let signed_total = (self.super_checkin_days.get(&player.uid).map_or(0, BTreeMap::len) as u32)
+    pub fn super_checkin_fetch_reward(
+        &mut self,
+        player: &mut PlayerState,
+        now_ts: u64,
+    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+        let signed_total = (self
+            .super_checkin_days
+            .get(&player.uid)
+            .map_or(0, BTreeMap::len) as u32)
             .max(self.sign_days.get(&player.uid).copied().unwrap_or(0));
-        let acc_claimed = self.super_checkin_acc.get(&player.uid).copied().unwrap_or(0);
+        let acc_claimed = self
+            .super_checkin_acc
+            .get(&player.uid)
+            .copied()
+            .unwrap_or(0);
         if acc_claimed >= signed_total {
             return Err("not_enough_sign_days");
         }
-        let pushes = grant_rewards_to_player(player, &[RewardEntry::Gold(150), RewardEntry::Item { tid: 16012, qty: 1 }], now_ts)?;
+        let pushes = grant_rewards_to_player(
+            player,
+            &[
+                RewardEntry::Gold(150),
+                RewardEntry::Item { tid: 16012, qty: 1 },
+            ],
+            now_ts,
+        )?;
         *self.super_checkin_acc.entry(player.uid).or_insert(0) += 1;
         Ok((DtoValue::map([("ret", DtoValue::from("ok"))]), pushes))
     }
@@ -225,9 +353,21 @@ impl SignAndOnlineService {
         self.get_online_info_ext(player, false, 0)
     }
 
-    pub fn get_online_info_ext(&self, player: &PlayerState, is_open_online: bool, now_ts: u64) -> DtoValue {
+    pub fn get_online_info_ext(
+        &self,
+        player: &PlayerState,
+        is_open_online: bool,
+        now_ts: u64,
+    ) -> DtoValue {
         let day = super::utc7_day_index(now_ts);
-        let same_day = is_open_online || now_ts == 0 || self.online_day_bucket.get(&player.uid).copied().unwrap_or(day) == day;
+        let same_day = is_open_online
+            || now_ts == 0
+            || self
+                .online_day_bucket
+                .get(&player.uid)
+                .copied()
+                .unwrap_or(day)
+                == day;
         let claimed = if is_open_online {
             set_to_dto_vec(&self.claimed_open_online_tiers, player.uid)
         } else if same_day {
@@ -236,13 +376,21 @@ impl SignAndOnlineService {
             Vec::new()
         };
         let step = claimed.len() as u32;
-        let count_down = Self::online_tier_spec(step + 1).map_or(0, |(secs, _)| secs).saturating_sub(player.online_accum_secs);
+        let count_down = Self::online_tier_spec(step + 1)
+            .map_or(0, |(secs, _)| secs)
+            .saturating_sub(player.online_accum_secs);
         DtoValue::map([
             ("step", DtoValue::from(step)),
             ("begin_time", DtoValue::from(player.execution_time)),
             ("last_login_time", DtoValue::from(player.execution_time)),
-            ("total_online_time", DtoValue::from(player.online_accum_secs)),
-            ("accum_online_secs", DtoValue::from(player.online_accum_secs)),
+            (
+                "total_online_time",
+                DtoValue::from(player.online_accum_secs),
+            ),
+            (
+                "accum_online_secs",
+                DtoValue::from(player.online_accum_secs),
+            ),
             ("online_time", DtoValue::from(player.online_accum_secs)),
             ("count_down", DtoValue::from(count_down)),
             ("va_fetched", DtoValue::Array(claimed.clone())),
@@ -251,49 +399,97 @@ impl SignAndOnlineService {
         ])
     }
 
-    pub fn fetch_online_reward(&mut self, player: &mut PlayerState, tier_id: u32, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+    pub fn fetch_online_reward(
+        &mut self,
+        player: &mut PlayerState,
+        tier_id: u32,
+        now_ts: u64,
+    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
         self.fetch_online_reward_ext(player, tier_id, false, now_ts)
     }
 
-    pub fn fetch_online_reward_ext(&mut self, player: &mut PlayerState, tier_id: u32, is_open_online: bool, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+    pub fn fetch_online_reward_ext(
+        &mut self,
+        player: &mut PlayerState,
+        tier_id: u32,
+        is_open_online: bool,
+        now_ts: u64,
+    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
         let (req_secs, entry) = Self::online_tier_spec(tier_id).ok_or("invalid_online_tier")?;
         if player.online_accum_secs < req_secs {
             return Err("online_time_not_enough");
         }
         if !is_open_online && now_ts > 0 {
             let day = super::utc7_day_index(now_ts);
-            if self.online_day_bucket.get(&player.uid).copied().unwrap_or(day) != day {
+            if self
+                .online_day_bucket
+                .get(&player.uid)
+                .copied()
+                .unwrap_or(day)
+                != day
+            {
                 self.claimed_online_tiers.remove(&player.uid);
             }
             self.online_day_bucket.insert(player.uid, day);
         }
-        let target_map = if is_open_online { &mut self.claimed_open_online_tiers } else { &mut self.claimed_online_tiers };
-        if target_map.get(&player.uid).is_some_and(|c| c.contains(&tier_id)) {
+        let target_map = if is_open_online {
+            &mut self.claimed_open_online_tiers
+        } else {
+            &mut self.claimed_online_tiers
+        };
+        if target_map
+            .get(&player.uid)
+            .is_some_and(|c| c.contains(&tier_id))
+        {
             return Err("online_tier_already_claimed");
         }
         let pushes = grant_rewards_to_player(player, &[entry], now_ts)?;
         target_map.entry(player.uid).or_default().insert(tier_id);
-        Ok((DtoValue::map([("ret", DtoValue::from("ok")), ("id", DtoValue::from(tier_id))]), pushes))
+        Ok((
+            DtoValue::map([
+                ("ret", DtoValue::from("ok")),
+                ("id", DtoValue::from(tier_id)),
+            ]),
+            pushes,
+        ))
     }
 
     pub fn export_player_state(&self, uid: u64) -> Option<DtoValue> {
         let sign_days = self.sign_days.get(&uid).copied().unwrap_or(0);
         let day_bucket = self.last_sign_day_bucket.get(&uid).copied().unwrap_or(0);
         let last_ts = self.last_sign_timestamps.get(&uid).copied().unwrap_or(0);
-        let vip_claimed = self.last_sign_vip_claimed.get(&uid).copied().unwrap_or(false);
+        let vip_claimed = self
+            .last_sign_vip_claimed
+            .get(&uid)
+            .copied()
+            .unwrap_or(false);
         let acc_sign = set_to_dto_vec(&self.acc_sign_claimed, uid);
         let rec_sign = set_to_dto_vec(&self.recharge_sign_claimed, uid);
         let super_days: BTreeMap<String, DtoValue> = self
             .super_checkin_days
             .get(&uid)
-            .map(|m| m.iter().map(|(&k, &v)| (k.to_string(), DtoValue::from(v))).collect())
+            .map(|m| {
+                m.iter()
+                    .map(|(&k, &v)| (k.to_string(), DtoValue::from(v)))
+                    .collect()
+            })
             .unwrap_or_default();
         let super_acc = self.super_checkin_acc.get(&uid).copied().unwrap_or(0);
         let online_tiers = set_to_dto_vec(&self.claimed_online_tiers, uid);
         let open_online_tiers = set_to_dto_vec(&self.claimed_open_online_tiers, uid);
         let online_day = self.online_day_bucket.get(&uid).copied().unwrap_or(0);
 
-        if sign_days == 0 && day_bucket == 0 && last_ts == 0 && !vip_claimed && acc_sign.is_empty() && rec_sign.is_empty() && super_days.is_empty() && super_acc == 0 && online_tiers.is_empty() && open_online_tiers.is_empty() {
+        if sign_days == 0
+            && day_bucket == 0
+            && last_ts == 0
+            && !vip_claimed
+            && acc_sign.is_empty()
+            && rec_sign.is_empty()
+            && super_days.is_empty()
+            && super_acc == 0
+            && online_tiers.is_empty()
+            && open_online_tiers.is_empty()
+        {
             return None;
         }
         Some(DtoValue::map([
@@ -313,13 +509,25 @@ impl SignAndOnlineService {
 
     pub fn import_player_state(&mut self, uid: u64, data: &DtoValue) {
         let Some(m) = data.as_map() else { return };
-        if let Some(v) = m.get("sign_days").and_then(DtoValue::as_u32).filter(|&v| v > 0) {
+        if let Some(v) = m
+            .get("sign_days")
+            .and_then(DtoValue::as_u32)
+            .filter(|&v| v > 0)
+        {
             self.sign_days.insert(uid, v);
         }
-        if let Some(v) = m.get("day_bucket").and_then(DtoValue::as_u64).filter(|&v| v > 0) {
+        if let Some(v) = m
+            .get("day_bucket")
+            .and_then(DtoValue::as_u64)
+            .filter(|&v| v > 0)
+        {
             self.last_sign_day_bucket.insert(uid, v);
         }
-        if let Some(v) = m.get("last_ts").and_then(DtoValue::as_u64).filter(|&v| v > 0) {
+        if let Some(v) = m
+            .get("last_ts")
+            .and_then(DtoValue::as_u64)
+            .filter(|&v| v > 0)
+        {
             self.last_sign_timestamps.insert(uid, v);
         }
         if let Some(v) = m.get("vip_claimed").and_then(DtoValue::as_bool) {
@@ -328,17 +536,33 @@ impl SignAndOnlineService {
         import_u32_set(m, "acc_sign", uid, &mut self.acc_sign_claimed);
         import_u32_set(m, "rec_sign", uid, &mut self.recharge_sign_claimed);
         import_u32_set(m, "online_tiers", uid, &mut self.claimed_online_tiers);
-        import_u32_set(m, "open_online_tiers", uid, &mut self.claimed_open_online_tiers);
-        if let Some(v) = m.get("online_day").and_then(DtoValue::as_u64).filter(|&v| v > 0) {
+        import_u32_set(
+            m,
+            "open_online_tiers",
+            uid,
+            &mut self.claimed_open_online_tiers,
+        );
+        if let Some(v) = m
+            .get("online_day")
+            .and_then(DtoValue::as_u64)
+            .filter(|&v| v > 0)
+        {
             self.online_day_bucket.insert(uid, v);
         }
         if let Some(sm) = m.get("super_days").and_then(DtoValue::as_map) {
-            let map: BTreeMap<u32, u32> = sm.iter().filter_map(|(k, v)| Some((k.parse().ok()?, v.as_u32()?))).collect();
+            let map: BTreeMap<u32, u32> = sm
+                .iter()
+                .filter_map(|(k, v)| Some((k.parse().ok()?, v.as_u32()?)))
+                .collect();
             if !map.is_empty() {
                 self.super_checkin_days.insert(uid, map);
             }
         }
-        if let Some(v) = m.get("super_acc").and_then(DtoValue::as_u32).filter(|&v| v > 0) {
+        if let Some(v) = m
+            .get("super_acc")
+            .and_then(DtoValue::as_u32)
+            .filter(|&v| v > 0)
+        {
             self.super_checkin_acc.insert(uid, v);
         }
     }
@@ -363,39 +587,39 @@ pub struct DailyTaskEngine {
 
 fn daily_task_spec(task_id: u32) -> (u32, u32) {
     match task_id {
-        1 => (10, 15),  // Phó Bản Thường 10 lần
-        2 => (5, 10),   // Chiến Luận Võ 5 lần
-        3 => (3, 10),   // Tiêu diệt 3 Quân Phỉ
-        4 => (5, 5),    // Cường hóa trang bị 5 lần
-        5 => (3, 5),    // Luyện trang bị 3 lần
-        6 => (3, 10),   // Cường hóa trang sức 3 lần
-        7 => (1, 5),    // Tăng cấp Võ Tướng 1 lần
-        8 => (3, 10),   // Chiêu mộ Tướng 3 lần
-        9 => (1, 10),   // Dùng NB chiêu mộ Tướng 1 lần
-        10 => (5, 10),  // Mua 5 Thể Lực Đơn
-        11 => (5, 10),  // Mua 5 Hoạt Lực Đơn
-        12 => (1, 5),   // Dùng Điểm Kim 1 lần
-        13 => (3, 10),  // Khiêu chiến Boss TG 3 lần
-        14 => (3, 10),  // Khiêu chiến địch 3 lần
-        15 => (3, 10),  // Khiêu chiến Tháp Ma Hồn 3 lần
-        16 => (1, 5),   // Cống hiến bang 1 lần
-        17 => (5, 10),  // Tấn công Phó Bản Tinh Anh 5 lần
-        18 => (1, 10),  // Phó Bản Ngày 1 lần
-        19 => (3, 10),  // Diệt Cường Địch 3 lần
-        20 => (1, 5),   // Mua thẻ 2 tháng
-        21 => (10, 5),  // Liệp Hồn 10 lần
-        22 => (1, 5),   // Chiếm khoáng 1 lần
-        23 => (1, 10),  // Vượt Ải Trảm Tướng 1 lần
-        24 => (1, 10),  // Tổ đội Quần Anh Tranh Bá 1 lần
-        25 => (1, 5),   // Tỷ võ liên server 1 lần
-        26 => (1, 5),   // Chiến Thần Binh Chủng 1 lần
-        27 => (1, 5),   // Tạo mới Thần Thú Động 1 lần
-        28 => (10, 5),  // Tặng hoạt lực 10 hảo hữu
-        29 => (2, 5),   // Chiến Phó Bản Bang 2 lần
-        30 => (1, 5),   // Chiến Thí Luyện Bang 1 lần
-        31 => (5, 10),  // Tiêu diệt Địch Thế Giới 5 lần
-        32 => (1, 5),   // Nuôi Pet 1 lần
-        33 => (1, 10),  // Chiêu mộ Thần Binh Đài 1 lần
+        1 => (10, 15), // Phó Bản Thường 10 lần
+        2 => (5, 10),  // Chiến Luận Võ 5 lần
+        3 => (3, 10),  // Tiêu diệt 3 Quân Phỉ
+        4 => (5, 5),   // Cường hóa trang bị 5 lần
+        5 => (3, 5),   // Luyện trang bị 3 lần
+        6 => (3, 10),  // Cường hóa trang sức 3 lần
+        7 => (1, 5),   // Tăng cấp Võ Tướng 1 lần
+        8 => (3, 10),  // Chiêu mộ Tướng 3 lần
+        9 => (1, 10),  // Dùng NB chiêu mộ Tướng 1 lần
+        10 => (5, 10), // Mua 5 Thể Lực Đơn
+        11 => (5, 10), // Mua 5 Hoạt Lực Đơn
+        12 => (1, 5),  // Dùng Điểm Kim 1 lần
+        13 => (3, 10), // Khiêu chiến Boss TG 3 lần
+        14 => (3, 10), // Khiêu chiến địch 3 lần
+        15 => (3, 10), // Khiêu chiến Tháp Ma Hồn 3 lần
+        16 => (1, 5),  // Cống hiến bang 1 lần
+        17 => (5, 10), // Tấn công Phó Bản Tinh Anh 5 lần
+        18 => (1, 10), // Phó Bản Ngày 1 lần
+        19 => (3, 10), // Diệt Cường Địch 3 lần
+        20 => (1, 5),  // Mua thẻ 2 tháng
+        21 => (10, 5), // Liệp Hồn 10 lần
+        22 => (1, 5),  // Chiếm khoáng 1 lần
+        23 => (1, 10), // Vượt Ải Trảm Tướng 1 lần
+        24 => (1, 10), // Tổ đội Quần Anh Tranh Bá 1 lần
+        25 => (1, 5),  // Tỷ võ liên server 1 lần
+        26 => (1, 5),  // Chiến Thần Binh Chủng 1 lần
+        27 => (1, 5),  // Tạo mới Thần Thú Động 1 lần
+        28 => (10, 5), // Tặng hoạt lực 10 hảo hữu
+        29 => (2, 5),  // Chiến Phó Bản Bang 2 lần
+        30 => (1, 5),  // Chiến Thí Luyện Bang 1 lần
+        31 => (5, 10), // Tiêu diệt Địch Thế Giới 5 lần
+        32 => (1, 5),  // Nuôi Pet 1 lần
+        33 => (1, 10), // Chiêu mộ Thần Binh Đài 1 lần
         34..=39 => (1, 5),
         _ => (1, 10),
     }
@@ -411,7 +635,10 @@ fn lua_daily_task_status(internal_status: u32) -> u32 {
 
 fn daily_task_entry_dto(prog: &DailyTaskProgress) -> DtoValue {
     DtoValue::map([
-        ("task_status", DtoValue::from(lua_daily_task_status(prog.status))),
+        (
+            "task_status",
+            DtoValue::from(lua_daily_task_status(prog.status)),
+        ),
         ("status", DtoValue::from(prog.status)),
         ("num", DtoValue::from(prog.num)),
     ])
@@ -423,7 +650,15 @@ impl DailyTaskEngine {
         if map.is_empty() {
             for tid in 1..=39u32 {
                 let (target, score) = daily_task_spec(tid);
-                map.insert(tid, DailyTaskProgress { status: 0, num: 0, target, score });
+                map.insert(
+                    tid,
+                    DailyTaskProgress {
+                        status: 0,
+                        num: 0,
+                        target,
+                        score,
+                    },
+                );
             }
         }
     }
@@ -454,18 +689,28 @@ impl DailyTaskEngine {
         let _ = self.record_progress_push(uid, task_id, add_num);
     }
 
-    pub fn record_progress_push(&mut self, uid: u64, task_id: u32, add_num: u32) -> Option<PushPacket> {
+    pub fn record_progress_push(
+        &mut self,
+        uid: u64,
+        task_id: u32,
+        add_num: u32,
+    ) -> Option<PushPacket> {
         if task_id == 0 || add_num == 0 {
             return None;
         }
         self.ensure_seeded(uid);
         let (target, score) = daily_task_spec(task_id);
-        let entry = self
-            .tasks
-            .entry(uid)
-            .or_default()
-            .entry(task_id)
-            .or_insert(DailyTaskProgress { status: 0, num: 0, target, score });
+        let entry =
+            self.tasks
+                .entry(uid)
+                .or_default()
+                .entry(task_id)
+                .or_insert(DailyTaskProgress {
+                    status: 0,
+                    num: 0,
+                    target,
+                    score,
+                });
         if entry.status < 2 {
             entry.target = target;
             entry.score = score;
@@ -474,7 +719,11 @@ impl DailyTaskEngine {
                 entry.status = 1;
             }
             let payload = DtoValue::map([(task_id.to_string(), daily_task_entry_dto(entry))]);
-            return Some(PushPacket { callback_name: "dailytask.updateTask".to_owned(), ret: payload, time: 0 });
+            return Some(PushPacket {
+                callback_name: "dailytask.updateTask".to_owned(),
+                ret: payload,
+                time: 0,
+            });
         }
         None
     }
@@ -511,16 +760,31 @@ impl DailyTaskEngine {
             ("super_checkin_score", DtoValue::from(point)),
             ("level", DtoValue::from(player.level.max(1))),
             ("va_receive_point", DtoValue::Map(va_receive_point)),
-            ("va_active", DtoValue::map([("task", DtoValue::Map(va_active_task)), ("reward", DtoValue::Array(va_active_reward))])),
+            (
+                "va_active",
+                DtoValue::map([
+                    ("task", DtoValue::Map(va_active_task)),
+                    ("reward", DtoValue::Array(va_active_reward)),
+                ]),
+            ),
             ("dailytask", DtoValue::Map(dailytask_map)),
         ])
     }
 
-    pub fn receive_task(&mut self, player: &mut PlayerState, task_id: u32, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+    pub fn receive_task(
+        &mut self,
+        player: &mut PlayerState,
+        task_id: u32,
+        now_ts: u64,
+    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
         self.ensure_day(player.uid, now_ts);
         self.ensure_seeded(player.uid);
         let gained_score = {
-            let prog = self.tasks.get(&player.uid).and_then(|m| m.get(&task_id)).ok_or("task_not_found")?;
+            let prog = self
+                .tasks
+                .get(&player.uid)
+                .and_then(|m| m.get(&task_id))
+                .ok_or("task_not_found")?;
             if prog.status == 2 {
                 return Err("task_already_claimed");
             }
@@ -536,7 +800,11 @@ impl DailyTaskEngine {
             task_rewards = vec![RewardEntry::Gold(20), RewardEntry::Copper(20_000)];
         }
         let mut pushes = grant_rewards_to_player(player, &task_rewards, now_ts)?;
-        if let Some(prog) = self.tasks.get_mut(&player.uid).and_then(|m| m.get_mut(&task_id)) {
+        if let Some(prog) = self
+            .tasks
+            .get_mut(&player.uid)
+            .and_then(|m| m.get_mut(&task_id))
+        {
             prog.status = 2;
             pushes.push(PushPacket {
                 callback_name: "dailytask.updateTask".to_owned(),
@@ -546,23 +814,54 @@ impl DailyTaskEngine {
         }
         let p = self.active_points.entry(player.uid).or_insert(0);
         *p += gained_score;
-        Ok((DtoValue::map([("ret", DtoValue::from("ok")), ("active_point", DtoValue::from(*p))]), pushes))
+        Ok((
+            DtoValue::map([
+                ("ret", DtoValue::from("ok")),
+                ("active_point", DtoValue::from(*p)),
+            ]),
+            pushes,
+        ))
     }
 
-    pub fn receive_active_point(&mut self, player: &mut PlayerState, score_threshold: u32, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+    pub fn receive_active_point(
+        &mut self,
+        player: &mut PlayerState,
+        score_threshold: u32,
+        now_ts: u64,
+    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
         self.ensure_day(player.uid, now_ts);
-        if score_threshold == 0 || self.active_points.get(&player.uid).copied().unwrap_or(0) < score_threshold {
+        if score_threshold == 0
+            || self.active_points.get(&player.uid).copied().unwrap_or(0) < score_threshold
+        {
             return Err("active_point_not_enough");
         }
-        if self.claimed_score_boxes.get(&player.uid).is_some_and(|s| s.contains(&score_threshold)) {
+        if self
+            .claimed_score_boxes
+            .get(&player.uid)
+            .is_some_and(|s| s.contains(&score_threshold))
+        {
             return Err("box_already_claimed");
         }
-        let pushes = grant_rewards_to_player(player, &[RewardEntry::Gold(50), RewardEntry::Item { tid: 22102, qty: 1 }], now_ts)?;
-        self.claimed_score_boxes.entry(player.uid).or_default().insert(score_threshold);
+        let pushes = grant_rewards_to_player(
+            player,
+            &[
+                RewardEntry::Gold(50),
+                RewardEntry::Item { tid: 22102, qty: 1 },
+            ],
+            now_ts,
+        )?;
+        self.claimed_score_boxes
+            .entry(player.uid)
+            .or_default()
+            .insert(score_threshold);
         Ok((DtoValue::from("ok"), pushes))
     }
 
-    pub fn receive_all_task(&mut self, player: &mut PlayerState, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+    pub fn receive_all_task(
+        &mut self,
+        player: &mut PlayerState,
+        now_ts: u64,
+    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
         const ACTIVE_BOX_SCORES: [u32; 5] = [30, 60, 90, 120, 185];
         self.ensure_day(player.uid, now_ts);
         self.ensure_seeded(player.uid);
@@ -583,7 +882,14 @@ impl DailyTaskEngine {
             .count() as u32;
         let total_gold = i64::from(claimed_tasks * 20 + claimed_boxes * 50);
         let mut pushes = if total_gold > 0 {
-            grant_rewards_to_player(player, &[RewardEntry::Gold(total_gold), RewardEntry::Copper(i64::from(claimed_tasks) * 20_000)], now_ts)?
+            grant_rewards_to_player(
+                player,
+                &[
+                    RewardEntry::Gold(total_gold),
+                    RewardEntry::Copper(i64::from(claimed_tasks) * 20_000),
+                ],
+                now_ts,
+            )?
         } else {
             Vec::new()
         };
@@ -597,7 +903,11 @@ impl DailyTaskEngine {
             }
         }
         if !updated_map.is_empty() {
-            pushes.push(PushPacket { callback_name: "dailytask.updateTask".to_owned(), ret: DtoValue::Map(updated_map), time: now_ts });
+            pushes.push(PushPacket {
+                callback_name: "dailytask.updateTask".to_owned(),
+                ret: DtoValue::Map(updated_map),
+                time: now_ts,
+            });
         }
         self.active_points.insert(player.uid, total_pts);
         let boxes_mut = self.claimed_score_boxes.entry(player.uid).or_default();
@@ -606,22 +916,44 @@ impl DailyTaskEngine {
                 boxes_mut.insert(s);
             }
         }
-        Ok((DtoValue::map([("ret", DtoValue::from("ok")), ("active_point", DtoValue::from(total_pts))]), pushes))
+        Ok((
+            DtoValue::map([
+                ("ret", DtoValue::from("ok")),
+                ("active_point", DtoValue::from(total_pts)),
+            ]),
+            pushes,
+        ))
     }
 
     pub fn get_all_main_tasks(&self, _uid: u64) -> DtoValue {
         DtoValue::Map(BTreeMap::new())
     }
 
-    pub fn complete_main_task(&mut self, player: &mut PlayerState, task_id: u32, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+    pub fn complete_main_task(
+        &mut self,
+        player: &mut PlayerState,
+        task_id: u32,
+        now_ts: u64,
+    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
         if task_id == 0 {
             return Err("invalid_task_id");
         }
-        if self.completed_main_tasks.get(&player.uid).is_some_and(|s| s.contains(&task_id)) {
+        if self
+            .completed_main_tasks
+            .get(&player.uid)
+            .is_some_and(|s| s.contains(&task_id))
+        {
             return Err("task_already_completed");
         }
-        let pushes = grant_rewards_to_player(player, &[RewardEntry::Gold(50), RewardEntry::Copper(25_000)], now_ts)?;
-        self.completed_main_tasks.entry(player.uid).or_default().insert(task_id);
+        let pushes = grant_rewards_to_player(
+            player,
+            &[RewardEntry::Gold(50), RewardEntry::Copper(25_000)],
+            now_ts,
+        )?;
+        self.completed_main_tasks
+            .entry(player.uid)
+            .or_default()
+            .insert(task_id);
         Ok((DtoValue::from("ok"), pushes))
     }
 
@@ -633,7 +965,15 @@ impl DailyTaskEngine {
                 m.iter()
                     .filter(|(_, p)| p.status > 0 || p.num > 0)
                     .map(|(&tid, p)| {
-                        (tid.to_string(), DtoValue::array([DtoValue::from(p.status), DtoValue::from(p.num), DtoValue::from(p.target), DtoValue::from(p.score)]))
+                        (
+                            tid.to_string(),
+                            DtoValue::array([
+                                DtoValue::from(p.status),
+                                DtoValue::from(p.num),
+                                DtoValue::from(p.target),
+                                DtoValue::from(p.score),
+                            ]),
+                        )
                     })
                     .collect()
             })
@@ -657,22 +997,46 @@ impl DailyTaskEngine {
     pub fn import_player_state(&mut self, uid: u64, data: &DtoValue) {
         let Some(m) = data.as_map() else { return };
         self.ensure_seeded(uid);
-        if let Some(d) = m.get("day_bucket").and_then(DtoValue::as_u64).filter(|&d| d > 0) {
+        if let Some(d) = m
+            .get("day_bucket")
+            .and_then(DtoValue::as_u64)
+            .filter(|&d| d > 0)
+        {
             self.day_buckets.insert(uid, d);
         }
         if let Some(tm) = m.get("tasks").and_then(DtoValue::as_map) {
             let map = self.tasks.entry(uid).or_default();
             for (k, v) in tm {
                 let Ok(tid) = k.parse::<u32>() else { continue };
-                let Some(arr) = v.as_array().filter(|a| a.len() >= 4) else { continue };
+                let Some(arr) = v.as_array().filter(|a| a.len() >= 4) else {
+                    continue;
+                };
                 let (target, score) = daily_task_spec(tid);
                 let num = arr[1].as_u32().unwrap_or(0);
                 let saved_status = arr[0].as_u32().unwrap_or(0);
-                let status = if saved_status >= 2 { 2 } else if num >= target { 1 } else { 0 };
-                map.insert(tid, DailyTaskProgress { status, num, target, score });
+                let status = if saved_status >= 2 {
+                    2
+                } else if num >= target {
+                    1
+                } else {
+                    0
+                };
+                map.insert(
+                    tid,
+                    DailyTaskProgress {
+                        status,
+                        num,
+                        target,
+                        score,
+                    },
+                );
             }
         }
-        if let Some(v) = m.get("active_points").and_then(DtoValue::as_u32).filter(|&v| v > 0) {
+        if let Some(v) = m
+            .get("active_points")
+            .and_then(DtoValue::as_u32)
+            .filter(|&v| v > 0)
+        {
             self.active_points.insert(uid, v);
         }
         import_u32_set(m, "claimed_boxes", uid, &mut self.claimed_score_boxes);
@@ -695,7 +1059,12 @@ impl AchievementEngine {
     }
 
     pub fn record_achievement(&mut self, uid: u64, achieve_id: u32, progress_val: u32) {
-        let entry = self.progress.entry(uid).or_default().entry(achieve_id).or_insert((0, 0));
+        let entry = self
+            .progress
+            .entry(uid)
+            .or_default()
+            .entry(achieve_id)
+            .or_insert((0, 0));
         entry.0 = entry.0.max(progress_val);
     }
 
@@ -713,9 +1082,15 @@ impl AchievementEngine {
             ]));
         }
         DtoValue::map([
-            ("point", DtoValue::from(self.points.get(&uid).copied().unwrap_or(0))),
+            (
+                "point",
+                DtoValue::from(self.points.get(&uid).copied().unwrap_or(0)),
+            ),
             ("achievements", DtoValue::Array(achievements_arr)),
-            ("have_receive", DtoValue::Array(set_to_dto_vec(&self.claimed_boxes, uid))),
+            (
+                "have_receive",
+                DtoValue::Array(set_to_dto_vec(&self.claimed_boxes, uid)),
+            ),
         ])
     }
 
@@ -723,40 +1098,75 @@ impl AchievementEngine {
         DtoValue::Array(set_to_dto_vec(&self.claimed_boxes, uid))
     }
 
-    pub fn receive_achievement_prize(&mut self, player: &mut PlayerState, achieve_id: u32, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+    pub fn receive_achievement_prize(
+        &mut self,
+        player: &mut PlayerState,
+        achieve_id: u32,
+        now_ts: u64,
+    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
         if achieve_id == 0 {
             return Err("invalid_achieve_id");
         }
-        if self.progress.get(&player.uid).and_then(|m| m.get(&achieve_id)).is_some_and(|e| e.1 == 1) {
+        if self
+            .progress
+            .get(&player.uid)
+            .and_then(|m| m.get(&achieve_id))
+            .is_some_and(|e| e.1 == 1)
+        {
             return Err("achievement_already_claimed");
         }
         let mode = gserver_data::authentic_mode("achievement", achieve_id);
-        let mut ach_rewards = mode.map(|r| authentic_triples_to_rewards(&r.rewards)).unwrap_or_default();
+        let mut ach_rewards = mode
+            .map(|r| authentic_triples_to_rewards(&r.rewards))
+            .unwrap_or_default();
         if ach_rewards.is_empty() {
             ach_rewards = vec![RewardEntry::Gold(100), RewardEntry::Copper(50_000)];
         }
-        let ach_score = mode.and_then(|r| r.extra.parse::<u32>().ok()).filter(|&v| v > 0).unwrap_or(10);
+        let ach_score = mode
+            .and_then(|r| r.extra.parse::<u32>().ok())
+            .filter(|&v| v > 0)
+            .unwrap_or(10);
         let pushes = grant_rewards_to_player(player, &ach_rewards, now_ts)?;
-        self.progress.entry(player.uid).or_default().entry(achieve_id).or_insert((1, 0)).1 = 1;
+        self.progress
+            .entry(player.uid)
+            .or_default()
+            .entry(achieve_id)
+            .or_insert((1, 0))
+            .1 = 1;
         *self.points.entry(player.uid).or_insert(0) += ach_score;
         Ok((DtoValue::from("ok"), pushes))
     }
 
-    pub fn receive_achievement_point_prize(&mut self, player: &mut PlayerState, box_id: u32, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+    pub fn receive_achievement_point_prize(
+        &mut self,
+        player: &mut PlayerState,
+        box_id: u32,
+        now_ts: u64,
+    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
         if box_id == 0 {
             return Err("invalid_box_id");
         }
-        if self.claimed_boxes.get(&player.uid).is_some_and(|s| s.contains(&box_id)) {
+        if self
+            .claimed_boxes
+            .get(&player.uid)
+            .is_some_and(|s| s.contains(&box_id))
+        {
             return Err("box_already_claimed");
         }
         let mut box_rewards = gserver_data::authentic_mode("achievement_point", box_id)
             .map(|r| authentic_triples_to_rewards(&r.rewards))
             .unwrap_or_default();
         if box_rewards.is_empty() {
-            box_rewards = vec![RewardEntry::Gold(150), RewardEntry::Item { tid: 16012, qty: 2 }];
+            box_rewards = vec![
+                RewardEntry::Gold(150),
+                RewardEntry::Item { tid: 16012, qty: 2 },
+            ];
         }
         let pushes = grant_rewards_to_player(player, &box_rewards, now_ts)?;
-        self.claimed_boxes.entry(player.uid).or_default().insert(box_id);
+        self.claimed_boxes
+            .entry(player.uid)
+            .or_default()
+            .insert(box_id);
         Ok((DtoValue::from("ok"), pushes))
     }
 
@@ -764,14 +1174,27 @@ impl AchievementEngine {
         let prog_map: BTreeMap<String, DtoValue> = self
             .progress
             .get(&uid)
-            .map(|m| m.iter().map(|(&aid, &(d, r))| (aid.to_string(), DtoValue::array([DtoValue::from(d), DtoValue::from(r)]))).collect())
+            .map(|m| {
+                m.iter()
+                    .map(|(&aid, &(d, r))| {
+                        (
+                            aid.to_string(),
+                            DtoValue::array([DtoValue::from(d), DtoValue::from(r)]),
+                        )
+                    })
+                    .collect()
+            })
             .unwrap_or_default();
         let pts = self.points.get(&uid).copied().unwrap_or(0);
         let boxes = set_to_dto_vec(&self.claimed_boxes, uid);
         if prog_map.is_empty() && pts == 0 && boxes.is_empty() {
             return None;
         }
-        Some(DtoValue::map([("progress", DtoValue::Map(prog_map)), ("points", DtoValue::from(pts)), ("claimed_boxes", DtoValue::Array(boxes))]))
+        Some(DtoValue::map([
+            ("progress", DtoValue::Map(prog_map)),
+            ("points", DtoValue::from(pts)),
+            ("claimed_boxes", DtoValue::Array(boxes)),
+        ]))
     }
 
     pub fn import_player_state(&mut self, uid: u64, data: &DtoValue) {
@@ -781,14 +1204,21 @@ impl AchievementEngine {
                 .iter()
                 .filter_map(|(k, v)| {
                     let arr = v.as_array().filter(|a| a.len() >= 2)?;
-                    Some((k.parse().ok()?, (arr[0].as_u32().unwrap_or(0), arr[1].as_u32().unwrap_or(0))))
+                    Some((
+                        k.parse().ok()?,
+                        (arr[0].as_u32().unwrap_or(0), arr[1].as_u32().unwrap_or(0)),
+                    ))
                 })
                 .collect();
             if !map.is_empty() {
                 self.progress.insert(uid, map);
             }
         }
-        if let Some(v) = m.get("points").and_then(DtoValue::as_u32).filter(|&v| v > 0) {
+        if let Some(v) = m
+            .get("points")
+            .and_then(DtoValue::as_u32)
+            .filter(|&v| v > 0)
+        {
             self.points.insert(uid, v);
         }
         import_u32_set(m, "claimed_boxes", uid, &mut self.claimed_boxes);
@@ -835,7 +1265,11 @@ impl EatChickenService {
         DtoValue::Bool(!self.eaten_slots.contains(&(uid, local_day, window)))
     }
 
-    pub fn eat_chicken(&mut self, player: &mut PlayerState, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+    pub fn eat_chicken(
+        &mut self,
+        player: &mut PlayerState,
+        now_ts: u64,
+    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
         let local_day = super::utc7_day_index(now_ts);
         let slot = Self::window_for_timestamp(now_ts).max(1);
         if !self.eaten_slots.insert((player.uid, local_day, slot)) {
@@ -856,8 +1290,20 @@ impl EatChickenService {
             ],
             now_ts,
         )];
-        let drop = DtoValue::map([("execution", DtoValue::from(Self::EXEC_GAIN)), ("energy", DtoValue::from(Self::ENERGY_GAIN)), ("gold", DtoValue::from(Self::BONUS_GOLD))]);
-        Ok((DtoValue::map([("ret", DtoValue::from("ok")), ("power", DtoValue::from(Self::EXEC_GAIN)), ("vit", DtoValue::from(Self::ENERGY_GAIN)), ("drop", drop)]), pushes))
+        let drop = DtoValue::map([
+            ("execution", DtoValue::from(Self::EXEC_GAIN)),
+            ("energy", DtoValue::from(Self::ENERGY_GAIN)),
+            ("gold", DtoValue::from(Self::BONUS_GOLD)),
+        ]);
+        Ok((
+            DtoValue::map([
+                ("ret", DtoValue::from("ok")),
+                ("power", DtoValue::from(Self::EXEC_GAIN)),
+                ("vit", DtoValue::from(Self::ENERGY_GAIN)),
+                ("drop", drop),
+            ]),
+            pushes,
+        ))
     }
 
     pub fn export_player_state(&self, uid: u64) -> Option<DtoValue> {
@@ -891,13 +1337,55 @@ pub(super) struct RecoverRewardSpec {
 }
 
 pub(super) const RECOVER_REWARD_SPECS: &[RecoverRewardSpec] = &[
-    RecoverRewardSpec { id: 1, gold_cost: 20, copper_cost: 100_000, percentage: 8_000, rewards: &[(9, 0, 700), (4, 15005, 70)] },
-    RecoverRewardSpec { id: 2, gold_cost: 20, copper_cost: 100_000, percentage: 8_000, rewards: &[(1, 0, 50_000), (4, 17002, 2)] },
-    RecoverRewardSpec { id: 3, gold_cost: 50, copper_cost: 200_000, percentage: 8_000, rewards: &[(10, 0, 1_000), (4, 19002, 2)] },
-    RecoverRewardSpec { id: 4, gold_cost: 20, copper_cost: 100_000, percentage: 8_000, rewards: &[(14, 0, 60)] },
-    RecoverRewardSpec { id: 5, gold_cost: 20, copper_cost: 100_000, percentage: 8_000, rewards: &[(9, 0, 1_000), (6, 0, 1_000), (4, 15005, 40)] },
-    RecoverRewardSpec { id: 6, gold_cost: 50, copper_cost: 200_000, percentage: 8_000, rewards: &[(20, 0, 500), (1, 0, 100_000)] },
-    RecoverRewardSpec { id: 7, gold_cost: 20, copper_cost: 100_000, percentage: 8_000, rewards: &[(19, 0, 500), (4, 16012, 1)] },
+    RecoverRewardSpec {
+        id: 1,
+        gold_cost: 20,
+        copper_cost: 100_000,
+        percentage: 8_000,
+        rewards: &[(9, 0, 700), (4, 15005, 70)],
+    },
+    RecoverRewardSpec {
+        id: 2,
+        gold_cost: 20,
+        copper_cost: 100_000,
+        percentage: 8_000,
+        rewards: &[(1, 0, 50_000), (4, 17002, 2)],
+    },
+    RecoverRewardSpec {
+        id: 3,
+        gold_cost: 50,
+        copper_cost: 200_000,
+        percentage: 8_000,
+        rewards: &[(10, 0, 1_000), (4, 19002, 2)],
+    },
+    RecoverRewardSpec {
+        id: 4,
+        gold_cost: 20,
+        copper_cost: 100_000,
+        percentage: 8_000,
+        rewards: &[(14, 0, 60)],
+    },
+    RecoverRewardSpec {
+        id: 5,
+        gold_cost: 20,
+        copper_cost: 100_000,
+        percentage: 8_000,
+        rewards: &[(9, 0, 1_000), (6, 0, 1_000), (4, 15005, 40)],
+    },
+    RecoverRewardSpec {
+        id: 6,
+        gold_cost: 50,
+        copper_cost: 200_000,
+        percentage: 8_000,
+        rewards: &[(20, 0, 500), (1, 0, 100_000)],
+    },
+    RecoverRewardSpec {
+        id: 7,
+        gold_cost: 20,
+        copper_cost: 100_000,
+        percentage: 8_000,
+        rewards: &[(19, 0, 500), (4, 16012, 1)],
+    },
 ];
 
 #[derive(Debug, Clone, Default)]
@@ -917,7 +1405,11 @@ impl FindBackEngine {
         RECOVER_REWARD_SPECS.iter().find(|s| s.id == id)
     }
 
-    fn ensure_player_state(&mut self, player: &PlayerState, now_ts: u64) -> &mut FindBackPlayerState {
+    fn ensure_player_state(
+        &mut self,
+        player: &PlayerState,
+        now_ts: u64,
+    ) -> &mut FindBackPlayerState {
         let now_day = super::utc7_day_index(now_ts);
         let st = self.players.entry(player.uid).or_default();
         if !st.seeded {
@@ -957,9 +1449,17 @@ impl FindBackEngine {
             };
             let mut reward_arr = Vec::with_capacity(spec.rewards.len());
             for &(pt, tid, qty) in spec.rewards {
-                reward_arr.push(DtoValue::array([DtoValue::from(pt), DtoValue::from(tid), DtoValue::from(qty)]));
+                reward_arr.push(DtoValue::array([
+                    DtoValue::from(pt),
+                    DtoValue::from(tid),
+                    DtoValue::from(qty),
+                ]));
             }
-            out.push(DtoValue::map([("id", DtoValue::from(id)), ("num", DtoValue::from(num)), ("reward", DtoValue::Array(reward_arr))]));
+            out.push(DtoValue::map([
+                ("id", DtoValue::from(id)),
+                ("num", DtoValue::from(num)),
+                ("reward", DtoValue::Array(reward_arr)),
+            ]));
         }
         DtoValue::Array(out)
     }
@@ -988,9 +1488,17 @@ impl FindBackEngine {
             if *req > available_counts.get(&id).copied().unwrap_or(0) {
                 return Err("no_recover_reward");
             }
-            total_cost = total_cost.saturating_add(if recover_type == 1 { spec.gold_cost } else { spec.copper_cost });
+            total_cost = total_cost.saturating_add(if recover_type == 1 {
+                spec.gold_cost
+            } else {
+                spec.copper_cost
+            });
             for &(pt, tid, qty) in spec.rewards {
-                let scaled = if recover_type == 2 { (qty.saturating_mul(spec.percentage).saturating_add(9_999)) / 10_000 } else { qty };
+                let scaled = if recover_type == 2 {
+                    (qty.saturating_mul(spec.percentage).saturating_add(9_999)) / 10_000
+                } else {
+                    qty
+                };
                 if scaled > 0 {
                     pending_rewards.push((pt, tid, scaled));
                 }
@@ -999,13 +1507,21 @@ impl FindBackEngine {
 
         let cost_pt = if recover_type == 1 { 2 } else { 1 };
         if player.currency_by_price_type(cost_pt) < total_cost {
-            return Err(if recover_type == 1 { "not_enough_gold" } else { "not_enough_copper" });
+            return Err(if recover_type == 1 {
+                "not_enough_gold"
+            } else {
+                "not_enough_copper"
+            });
         }
         let mut item_reward_count = 0usize;
         for &(pt, tid, qty) in &pending_rewards {
             if pt == 4 && qty > 0 {
                 item_reward_count += 1;
-                if player.bag.count_by_tid(tid) == 0 && player.bag.is_category_full(BagCategory::from_template_id(tid)) {
+                if player.bag.count_by_tid(tid) == 0
+                    && player
+                        .bag
+                        .is_category_full(BagCategory::from_template_id(tid))
+                {
                     return Err("bag_full");
                 }
             }
@@ -1035,7 +1551,10 @@ impl FindBackEngine {
             match pt {
                 4 => {}
                 6 => {
-                    if let Some((k, v)) = player.add_currency_by_price_type(1, qty.saturating_mul(u64::from(player.level.max(1)))) {
+                    if let Some((k, v)) = player.add_currency_by_price_type(
+                        1,
+                        qty.saturating_mul(u64::from(player.level.max(1))),
+                    ) {
                         user_fields.insert(k, v);
                     }
                 }
@@ -1065,11 +1584,23 @@ impl FindBackEngine {
         Ok((DtoValue::from("ok"), pushes))
     }
 
-    pub fn recover(&mut self, player: &mut PlayerState, recover_type: u32, id: u32, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+    pub fn recover(
+        &mut self,
+        player: &mut PlayerState,
+        recover_type: u32,
+        id: u32,
+        now_ts: u64,
+    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
         self.recover_all(player, recover_type, &[id], now_ts)
     }
 
-    pub fn recover_all(&mut self, player: &mut PlayerState, recover_type: u32, ids: &[u32], now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+    pub fn recover_all(
+        &mut self,
+        player: &mut PlayerState,
+        recover_type: u32,
+        ids: &[u32],
+        now_ts: u64,
+    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
         self.ensure_player_state(player, now_ts);
         let st = self.players.entry(player.uid).or_default();
         Self::apply_batch_recovery(player, recover_type, ids, &mut st.counts, now_ts)
@@ -1080,7 +1611,12 @@ impl FindBackEngine {
         if !st.seeded && st.last_day == 0 && st.counts.is_empty() {
             return None;
         }
-        let counts_map: BTreeMap<String, DtoValue> = st.counts.iter().filter(|(_, &n)| n > 0).map(|(&id, &n)| (id.to_string(), DtoValue::from(n))).collect();
+        let counts_map: BTreeMap<String, DtoValue> = st
+            .counts
+            .iter()
+            .filter(|(_, &n)| n > 0)
+            .map(|(&id, &n)| (id.to_string(), DtoValue::from(n)))
+            .collect();
         Some(DtoValue::map([
             ("seeded", DtoValue::from(st.seeded)),
             ("last_day", DtoValue::from(st.last_day)),

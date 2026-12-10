@@ -42,17 +42,34 @@ impl Default for GameServerConfig {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ShutdownReason {
     CleanClientEof,
-    TruncatedFrameEof { buffered_bytes: usize },
-    IdleTimeoutTruncatedFrame { buffered_bytes: usize, idle_ms: u64 },
-    OversizedFrame { declared: u32, max: usize },
+    TruncatedFrameEof {
+        buffered_bytes: usize,
+    },
+    IdleTimeoutTruncatedFrame {
+        buffered_bytes: usize,
+        idle_ms: u64,
+    },
+    OversizedFrame {
+        declared: u32,
+        max: usize,
+    },
     ZeroLengthFrame,
     InvalidHeaderOrChecksum,
     ZlibError,
-    Amf3DepthBomb { depth: usize },
+    Amf3DepthBomb {
+        depth: usize,
+    },
     Amf3Malformed,
     DispatchError,
-    WriteError { kind: io::ErrorKind, raw_os_error: Option<i32> },
-    ReadError { kind: io::ErrorKind, raw_os_error: Option<i32>, buffered_bytes: usize },
+    WriteError {
+        kind: io::ErrorKind,
+        raw_os_error: Option<i32>,
+    },
+    ReadError {
+        kind: io::ErrorKind,
+        raw_os_error: Option<i32>,
+        buffered_bytes: usize,
+    },
     ServerShutdown,
 }
 
@@ -60,17 +77,36 @@ impl fmt::Display for ShutdownReason {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::CleanClientEof => write!(f, "CleanClientEof"),
-            Self::TruncatedFrameEof { buffered_bytes } => write!(f, "TruncatedFrameEof(buffered={buffered_bytes}B)"),
-            Self::IdleTimeoutTruncatedFrame { buffered_bytes, idle_ms } => write!(f, "IdleTimeoutTruncatedFrame(buffered={buffered_bytes}B, idle={idle_ms}ms)"),
-            Self::OversizedFrame { declared, max } => write!(f, "OversizedFrame(declared={declared}B, max={max}B)"),
+            Self::TruncatedFrameEof { buffered_bytes } => {
+                write!(f, "TruncatedFrameEof(buffered={buffered_bytes}B)")
+            }
+            Self::IdleTimeoutTruncatedFrame {
+                buffered_bytes,
+                idle_ms,
+            } => write!(
+                f,
+                "IdleTimeoutTruncatedFrame(buffered={buffered_bytes}B, idle={idle_ms}ms)"
+            ),
+            Self::OversizedFrame { declared, max } => {
+                write!(f, "OversizedFrame(declared={declared}B, max={max}B)")
+            }
             Self::ZeroLengthFrame => write!(f, "ZeroLengthFrame"),
             Self::InvalidHeaderOrChecksum => write!(f, "InvalidHeaderOrChecksum"),
             Self::ZlibError => write!(f, "ZlibError"),
             Self::Amf3DepthBomb { depth } => write!(f, "Amf3DepthBomb(depth={depth})"),
             Self::Amf3Malformed => write!(f, "Amf3Malformed"),
             Self::DispatchError => write!(f, "DispatchError"),
-            Self::WriteError { kind, raw_os_error } => write!(f, "WriteError(kind={kind:?}, os={raw_os_error:?})"),
-            Self::ReadError { kind, raw_os_error, buffered_bytes } => write!(f, "ReadError(kind={kind:?}, os={raw_os_error:?}, buffered={buffered_bytes}B)"),
+            Self::WriteError { kind, raw_os_error } => {
+                write!(f, "WriteError(kind={kind:?}, os={raw_os_error:?})")
+            }
+            Self::ReadError {
+                kind,
+                raw_os_error,
+                buffered_bytes,
+            } => write!(
+                f,
+                "ReadError(kind={kind:?}, os={raw_os_error:?}, buffered={buffered_bytes}B)"
+            ),
             Self::ServerShutdown => write!(f, "ServerShutdown"),
         }
     }
@@ -124,7 +160,9 @@ pub struct ServerTelemetry {
 }
 
 impl Default for ServerTelemetry {
-    fn default() -> Self { Self::new() }
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl ServerTelemetry {
@@ -150,17 +188,26 @@ impl ServerTelemetry {
     }
 
     pub fn elapsed_ms(&self, instant: Instant) -> u64 {
-        instant.saturating_duration_since(self.started_at).as_millis() as u64
+        instant
+            .saturating_duration_since(self.started_at)
+            .as_millis() as u64
     }
 
     pub fn connection_records(&self) -> Vec<ConnectionLifecycleRecord> {
-        let mut records = self.lifecycle_records.lock().map(|g| g.clone()).unwrap_or_default();
+        let mut records = self
+            .lifecycle_records
+            .lock()
+            .map(|g| g.clone())
+            .unwrap_or_default();
         records.sort_by_key(|r| r.conn_id);
         records
     }
 
     pub fn connection_record(&self, conn_id: u64) -> Option<ConnectionLifecycleRecord> {
-        self.lifecycle_records.lock().ok().and_then(|g| g.iter().find(|r| r.conn_id == conn_id).cloned())
+        self.lifecycle_records
+            .lock()
+            .ok()
+            .and_then(|g| g.iter().find(|r| r.conn_id == conn_id).cloned())
     }
 
     pub fn format_diagnostics(&self) -> String {
@@ -214,46 +261,75 @@ impl GameTcpServer {
         let telemetry = Arc::new(ServerTelemetry::new());
         let workers: Arc<Mutex<Vec<JoinHandle<()>>>> = Arc::new(Mutex::new(Vec::new()));
 
-        let (sd_cl, tel_cl, wk_cl) = (Arc::clone(&shutdown), Arc::clone(&telemetry), Arc::clone(&workers));
-        let handle = thread::Builder::new().name("qa-game-tcp-accept".into()).spawn(move || {
-            let mut conn_seq = 0u64;
-            while !sd_cl.load(Ordering::Acquire) {
-                match listener.accept() {
-                    Ok((stream, peer)) => {
-                        if sd_cl.load(Ordering::Acquire) {
-                            let _ = stream.shutdown(Shutdown::Both);
-                            break;
-                        }
-                        conn_seq += 1;
-                        tel_cl.accepted_connections.fetch_add(1, Ordering::AcqRel);
-                        let cur = tel_cl.active_connections.fetch_add(1, Ordering::AcqRel) + 1;
-                        let _ = tel_cl.peak_connections.fetch_max(cur, Ordering::AcqRel);
-
-                        let (cfg, tel, sd) = (config.clone(), Arc::clone(&tel_cl), Arc::clone(&sd_cl));
-                        if let Ok(worker) = thread::Builder::new().name(format!("qa-game-conn-{conn_seq}")).spawn(move || {
-                            handle_game_client(stream, Some(peer), conn_seq, &cfg, &tel, &sd);
-                            tel.active_connections.fetch_sub(1, Ordering::AcqRel);
-                        }) {
-                            if let Ok(mut list) = wk_cl.lock() {
-                                list.retain(|h| !h.is_finished());
-                                list.push(worker);
+        let (sd_cl, tel_cl, wk_cl) = (
+            Arc::clone(&shutdown),
+            Arc::clone(&telemetry),
+            Arc::clone(&workers),
+        );
+        let handle = thread::Builder::new()
+            .name("qa-game-tcp-accept".into())
+            .spawn(move || {
+                let mut conn_seq = 0u64;
+                while !sd_cl.load(Ordering::Acquire) {
+                    match listener.accept() {
+                        Ok((stream, peer)) => {
+                            if sd_cl.load(Ordering::Acquire) {
+                                let _ = stream.shutdown(Shutdown::Both);
+                                break;
                             }
-                        } else {
-                            tel_cl.active_connections.fetch_sub(1, Ordering::AcqRel);
-                        }
-                    }
-                    Err(ref e) if e.kind() == io::ErrorKind::WouldBlock => thread::sleep(Duration::from_millis(2)),
-                    Err(_) if sd_cl.load(Ordering::Acquire) => break,
-                    Err(_) => thread::sleep(Duration::from_millis(5)),
-                }
-            }
-        })?;
+                            conn_seq += 1;
+                            tel_cl.accepted_connections.fetch_add(1, Ordering::AcqRel);
+                            let cur = tel_cl.active_connections.fetch_add(1, Ordering::AcqRel) + 1;
+                            let _ = tel_cl.peak_connections.fetch_max(cur, Ordering::AcqRel);
 
-        Ok(Self { addr, shutdown, telemetry, accept_thread: Some(handle), workers })
+                            let (cfg, tel, sd) =
+                                (config.clone(), Arc::clone(&tel_cl), Arc::clone(&sd_cl));
+                            if let Ok(worker) = thread::Builder::new()
+                                .name(format!("qa-game-conn-{conn_seq}"))
+                                .spawn(move || {
+                                    handle_game_client(
+                                        stream,
+                                        Some(peer),
+                                        conn_seq,
+                                        &cfg,
+                                        &tel,
+                                        &sd,
+                                    );
+                                    tel.active_connections.fetch_sub(1, Ordering::AcqRel);
+                                })
+                            {
+                                if let Ok(mut list) = wk_cl.lock() {
+                                    list.retain(|h| !h.is_finished());
+                                    list.push(worker);
+                                }
+                            } else {
+                                tel_cl.active_connections.fetch_sub(1, Ordering::AcqRel);
+                            }
+                        }
+                        Err(ref e) if e.kind() == io::ErrorKind::WouldBlock => {
+                            thread::sleep(Duration::from_millis(2))
+                        }
+                        Err(_) if sd_cl.load(Ordering::Acquire) => break,
+                        Err(_) => thread::sleep(Duration::from_millis(5)),
+                    }
+                }
+            })?;
+
+        Ok(Self {
+            addr,
+            shutdown,
+            telemetry,
+            accept_thread: Some(handle),
+            workers,
+        })
     }
 
-    pub fn local_addr(&self) -> SocketAddr { self.addr }
-    pub fn telemetry(&self) -> &Arc<ServerTelemetry> { &self.telemetry }
+    pub fn local_addr(&self) -> SocketAddr {
+        self.addr
+    }
+    pub fn telemetry(&self) -> &Arc<ServerTelemetry> {
+        &self.telemetry
+    }
 
     pub fn stop(&mut self) {
         if !self.shutdown.swap(true, Ordering::AcqRel) {
@@ -271,7 +347,9 @@ impl GameTcpServer {
 }
 
 impl Drop for GameTcpServer {
-    fn drop(&mut self) { self.stop(); }
+    fn drop(&mut self) {
+        self.stop();
+    }
 }
 
 fn handle_game_client(
@@ -287,13 +365,17 @@ fn handle_game_client(
 
     let _ = stream.set_nonblocking(false);
     let _ = stream.set_nodelay(true);
-    let _ = stream.set_read_timeout(Some(cfg.read_timeout.clamp(Duration::from_millis(5), Duration::from_millis(50))));
+    let _ = stream.set_read_timeout(Some(
+        cfg.read_timeout
+            .clamp(Duration::from_millis(5), Duration::from_millis(50)),
+    ));
     let _ = stream.set_write_timeout(Some(cfg.write_timeout));
 
     let mut decoder = ServerRxStreamDecoder::new(cfg.max_frame_body_len, cfg.max_decompressed_len);
     let mut session_token = format!("tok_vnsg2_{conn_seq:06}");
     let mut read_buf = [0u8; 8192];
-    let (mut rx_bytes_total, mut tx_bytes_total, mut frames_decoded, mut frames_sent) = (0u64, 0u64, 0u64, 0u64);
+    let (mut rx_bytes_total, mut tx_bytes_total, mut frames_decoded, mut frames_sent) =
+        (0u64, 0u64, 0u64, 0u64);
     let (mut deferred_rejection, mut truncated_disconnect) = (None, false);
 
     let shutdown_reason = 'conn_loop: loop {
@@ -318,10 +400,19 @@ fn handle_game_client(
                     Ok(packets) => {
                         frames_decoded += packets.len() as u64;
                         for pkt in packets {
-                            match dispatch_client_rpc(&pkt.value, &mut session_token, conn_seq, cfg, telemetry) {
+                            match dispatch_client_rpc(
+                                &pkt.value,
+                                &mut session_token,
+                                conn_seq,
+                                cfg,
+                                telemetry,
+                            ) {
                                 Ok(Some(wire_out)) => {
                                     if let Err(we) = stream.write_all(&wire_out) {
-                                        break 'conn_loop ShutdownReason::WriteError { kind: we.kind(), raw_os_error: we.raw_os_error() };
+                                        break 'conn_loop ShutdownReason::WriteError {
+                                            kind: we.kind(),
+                                            raw_os_error: we.raw_os_error(),
+                                        };
                                     }
                                     tx_bytes_total += wire_out.len() as u64;
                                     frames_sent += 1;
@@ -332,7 +423,10 @@ fn handle_game_client(
                             }
                         }
                         if let Err(fe) = stream.flush() {
-                            break ShutdownReason::WriteError { kind: fe.kind(), raw_os_error: fe.raw_os_error() };
+                            break ShutdownReason::WriteError {
+                                kind: fe.kind(),
+                                raw_os_error: fe.raw_os_error(),
+                            };
                         }
                     }
                     Err(err) => {
@@ -343,20 +437,29 @@ fn handle_game_client(
                 }
             }
             Err(ref e) if e.kind() == io::ErrorKind::Interrupted => continue,
-            Err(ref e) if e.kind() == io::ErrorKind::WouldBlock || e.kind() == io::ErrorKind::TimedOut => {
+            Err(ref e)
+                if e.kind() == io::ErrorKind::WouldBlock || e.kind() == io::ErrorKind::TimedOut =>
+            {
                 if shutdown.load(Ordering::Acquire) {
                     break ShutdownReason::ServerShutdown;
                 }
                 let buffered_bytes = decoder.buffered_len();
                 if buffered_bytes > 0 && last_rx_at.elapsed() >= cfg.read_timeout {
                     truncated_disconnect = true;
-                    break ShutdownReason::IdleTimeoutTruncatedFrame { buffered_bytes, idle_ms: last_rx_at.elapsed().as_millis() as u64 };
+                    break ShutdownReason::IdleTimeoutTruncatedFrame {
+                        buffered_bytes,
+                        idle_ms: last_rx_at.elapsed().as_millis() as u64,
+                    };
                 }
             }
             Err(e) => {
                 let buffered_bytes = decoder.buffered_len();
                 truncated_disconnect = buffered_bytes > 0;
-                break ShutdownReason::ReadError { kind: e.kind(), raw_os_error: e.raw_os_error(), buffered_bytes };
+                break ShutdownReason::ReadError {
+                    kind: e.kind(),
+                    raw_os_error: e.raw_os_error(),
+                    buffered_bytes,
+                };
             }
         }
     };
@@ -370,7 +473,9 @@ fn handle_game_client(
         connected_at_ms: telemetry.elapsed_ms(connected_at),
         last_event_at_ms: telemetry.elapsed_ms(last_event_at),
         closed_at_ms: telemetry.elapsed_ms(closed_at),
-        duration_ms: closed_at.saturating_duration_since(connected_at).as_millis() as u64,
+        duration_ms: closed_at
+            .saturating_duration_since(connected_at)
+            .as_millis() as u64,
         rx_bytes_total,
         tx_bytes_total,
         frames_decoded,
@@ -379,16 +484,42 @@ fn handle_game_client(
         shutdown_reason,
     });
     if truncated_disconnect {
-        telemetry.clean_truncated_disconnects.fetch_add(1, Ordering::Release);
+        telemetry
+            .clean_truncated_disconnects
+            .fetch_add(1, Ordering::Release);
     }
     if let Some(ref err) = deferred_rejection {
         match err {
-            FrameError::OversizedBody { .. } => { telemetry.rejected_oversized_frames.fetch_add(1, Ordering::Release); }
-            FrameError::ZeroLengthBody => { telemetry.rejected_zero_frames.fetch_add(1, Ordering::Release); }
-            FrameError::Md5Mismatch { .. } | FrameError::InvalidClientFlags(_) => { telemetry.rejected_md5_frames.fetch_add(1, Ordering::Release); }
-            FrameError::Zlib(_) => { telemetry.rejected_zlib_frames.fetch_add(1, Ordering::Release); }
-            FrameError::Amf3(Amf3Error::MaxDepthExceeded { .. }) => { telemetry.rejected_amf3_depth_bombs.fetch_add(1, Ordering::Release); }
-            FrameError::Amf3(_) => { telemetry.rejected_amf3_malformed.fetch_add(1, Ordering::Release); }
+            FrameError::OversizedBody { .. } => {
+                telemetry
+                    .rejected_oversized_frames
+                    .fetch_add(1, Ordering::Release);
+            }
+            FrameError::ZeroLengthBody => {
+                telemetry
+                    .rejected_zero_frames
+                    .fetch_add(1, Ordering::Release);
+            }
+            FrameError::Md5Mismatch { .. } | FrameError::InvalidClientFlags(_) => {
+                telemetry
+                    .rejected_md5_frames
+                    .fetch_add(1, Ordering::Release);
+            }
+            FrameError::Zlib(_) => {
+                telemetry
+                    .rejected_zlib_frames
+                    .fetch_add(1, Ordering::Release);
+            }
+            FrameError::Amf3(Amf3Error::MaxDepthExceeded { .. }) => {
+                telemetry
+                    .rejected_amf3_depth_bombs
+                    .fetch_add(1, Ordering::Release);
+            }
+            FrameError::Amf3(_) => {
+                telemetry
+                    .rejected_amf3_malformed
+                    .fetch_add(1, Ordering::Release);
+            }
             _ => {}
         }
     }
@@ -396,13 +527,22 @@ fn handle_game_client(
 
 fn classify_rejection_reason(err: &FrameError) -> ShutdownReason {
     match err {
-        FrameError::OversizedBody { declared, max } => ShutdownReason::OversizedFrame { declared: *declared, max: *max },
+        FrameError::OversizedBody { declared, max } => ShutdownReason::OversizedFrame {
+            declared: *declared,
+            max: *max,
+        },
         FrameError::ZeroLengthBody => ShutdownReason::ZeroLengthFrame,
-        FrameError::Md5Mismatch { .. } | FrameError::InvalidClientFlags(_) => ShutdownReason::InvalidHeaderOrChecksum,
+        FrameError::Md5Mismatch { .. } | FrameError::InvalidClientFlags(_) => {
+            ShutdownReason::InvalidHeaderOrChecksum
+        }
         FrameError::Zlib(_) => ShutdownReason::ZlibError,
-        FrameError::Amf3(Amf3Error::MaxDepthExceeded { depth }) => ShutdownReason::Amf3DepthBomb { depth: *depth },
+        FrameError::Amf3(Amf3Error::MaxDepthExceeded { depth }) => {
+            ShutdownReason::Amf3DepthBomb { depth: *depth }
+        }
         FrameError::Amf3(_) => ShutdownReason::Amf3Malformed,
-        FrameError::ClientSocketClosed(_) | FrameError::LuaRuntimeCrash(_) => ShutdownReason::DispatchError,
+        FrameError::ClientSocketClosed(_) | FrameError::LuaRuntimeCrash(_) => {
+            ShutdownReason::DispatchError
+        }
     }
 }
 
@@ -416,24 +556,47 @@ fn dispatch_client_rpc(
     let verify = |val: &Amf3Value| {
         let h = audit_lua_client_hazards(val);
         if !h.is_empty() {
-            telemetry.lua_hazard_violations.fetch_add(h.len() as u64, Ordering::Relaxed);
+            telemetry
+                .lua_hazard_violations
+                .fetch_add(h.len() as u64, Ordering::Relaxed);
         }
     };
-    let method = req.get_field("method").and_then(Amf3Value::as_str).unwrap_or("unknown");
+    let method = req
+        .get_field("method")
+        .and_then(Amf3Value::as_str)
+        .unwrap_or("unknown");
     if method == "user.stat" || method == "user.guideEvent" {
-        telemetry.stat_msgs_ignored_cleanly.fetch_add(1, Ordering::Relaxed);
-        let resp = build_rpc_response("ok", "dummy", Amf3Value::empty_lua_table(), None, Some(cfg.server_time_sec));
+        telemetry
+            .stat_msgs_ignored_cleanly
+            .fetch_add(1, Ordering::Relaxed);
+        let resp = build_rpc_response(
+            "ok",
+            "dummy",
+            Amf3Value::empty_lua_table(),
+            None,
+            Some(cfg.server_time_sec),
+        );
         verify(&resp);
-        return Ok(Some(encode_server_single_frame(&resp, cfg.compress_responses)?));
+        return Ok(Some(encode_server_single_frame(
+            &resp,
+            cfg.compress_responses,
+        )?));
     }
     if method == "ping" || method == "user.ping" {
         telemetry.valid_rpcs_handled.fetch_add(1, Ordering::Relaxed);
         let resp = build_ping_response(cfg.server_time_sec);
         verify(&resp);
-        return Ok(Some(encode_server_single_frame(&resp, cfg.compress_responses)?));
+        return Ok(Some(encode_server_single_frame(
+            &resp,
+            cfg.compress_responses,
+        )?));
     }
 
-    let cb = req.get_field("callback").and_then(|c| c.get_field("callbackName")).and_then(Amf3Value::as_str).unwrap_or("dummy");
+    let cb = req
+        .get_field("callback")
+        .and_then(|c| c.get_field("callbackName"))
+        .and_then(Amf3Value::as_str)
+        .unwrap_or("dummy");
     telemetry.valid_rpcs_handled.fetch_add(1, Ordering::Relaxed);
 
     if method == "qa.multiBurst" {
@@ -441,7 +604,10 @@ fn dispatch_client_rpc(
         let reply = build_rpc_response(
             "ok",
             cb,
-            Amf3Value::anonymous_object(vec![("ok", Amf3Value::Integer(1)), ("serverTime", Amf3Value::from_i64_auto(cfg.server_time_sec))]),
+            Amf3Value::anonymous_object(vec![
+                ("ok", Amf3Value::Integer(1)),
+                ("serverTime", Amf3Value::from_i64_auto(cfg.server_time_sec)),
+            ]),
             None,
             None,
         );
@@ -458,7 +624,13 @@ fn dispatch_client_rpc(
         );
         verify(&reply);
         verify(&push);
-        return Ok(Some(encode_server_multi_frame(&[reply, push], Some(session_token), Some(cfg.server_time_sec), cfg.compress_responses, true)?));
+        return Ok(Some(encode_server_multi_frame(
+            &[reply, push],
+            Some(session_token),
+            Some(cfg.server_time_sec),
+            cfg.compress_responses,
+            true,
+        )?));
     }
 
     let ret = match method {
@@ -467,7 +639,10 @@ fn dispatch_client_rpc(
             Amf3Value::anonymous_object(vec![
                 ("res", Amf3Value::from_str("ok")),
                 ("uid", Amf3Value::Integer(52_592)),
-                ("qid", Amf3Value::from_i64_precision_safe(1_243_831_974_477_471_744)),
+                (
+                    "qid",
+                    Amf3Value::from_i64_precision_safe(1_243_831_974_477_471_744),
+                ),
                 ("serverTime", Amf3Value::from_i64_auto(cfg.server_time_sec)),
                 ("mergeServerTime", Amf3Value::from_i64_auto(1_667_530_800)),
                 ("emptyBag", Amf3Value::empty_lua_table()),
@@ -485,12 +660,26 @@ fn dispatch_client_rpc(
         ]),
         _ => Amf3Value::anonymous_object(vec![
             ("method", Amf3Value::from_str(method)),
-            ("echo", req.get_field("args").cloned().unwrap_or_else(Amf3Value::empty_lua_table)),
+            (
+                "echo",
+                req.get_field("args")
+                    .cloned()
+                    .unwrap_or_else(Amf3Value::empty_lua_table),
+            ),
             ("serverTime", Amf3Value::from_i64_auto(cfg.server_time_sec)),
         ]),
     };
 
-    let resp = build_rpc_response("ok", cb, ret, Some(session_token), Some(cfg.server_time_sec));
+    let resp = build_rpc_response(
+        "ok",
+        cb,
+        ret,
+        Some(session_token),
+        Some(cfg.server_time_sec),
+    );
     verify(&resp);
-    Ok(Some(encode_server_single_frame(&resp, cfg.compress_responses)?))
+    Ok(Some(encode_server_single_frame(
+        &resp,
+        cfg.compress_responses,
+    )?))
 }

@@ -6,40 +6,94 @@ use gserver_rpc_catalog::bootstrap::{BarrageState, EnterViewSnapshot};
 use crate::bridge::u64_to_amf3;
 
 const STAGE_B_EMPTY_ARRAY_METHODS: &[&str] = &[
-    "friendEnergy.getReceiveEnergyList", "friend.getRequestFriendList", "friend.getRecommendFriendList",
-    "friend.getBlackList", "friend.findFriend", "lordwar.getTempleInfo", "crossClanBattle.getTempleInfo",
-    "activityAnswer.getInfo", "bingfu.getInfo", "bingshu.getInfo", "activityRechargeGiftOpen.getInfo", "share.getSharedInfo",
-    "returnServerSign.getInfo", "activityLoginGiveGold.getInfo", "activityPower.getInfo", "joss.getJossInfo",
-    "huntDeer.getInfo", "activityTKCeremony.getBaseInfo",
-    "activityFestivalLanternriddle.getInfo", "activityTimeLimitGift.getInfo", "activityPhoto.getInfo",
-    "activityForwardPurchase.getInfo", "barrage.getBarrageRecord",
-    "survival.getInfo", "happyLottery.getInfo", "furnacesTreasures.getInfo",
+    "friendEnergy.getReceiveEnergyList",
+    "friend.getRequestFriendList",
+    "friend.getRecommendFriendList",
+    "friend.getBlackList",
+    "friend.findFriend",
+    "lordwar.getTempleInfo",
+    "crossClanBattle.getTempleInfo",
+    "activityAnswer.getInfo",
+    "bingfu.getInfo",
+    "bingshu.getInfo",
+    "activityRechargeGiftOpen.getInfo",
+    "share.getSharedInfo",
+    "returnServerSign.getInfo",
+    "activityLoginGiveGold.getInfo",
+    "activityPower.getInfo",
+    "joss.getJossInfo",
+    "huntDeer.getInfo",
+    "activityTKCeremony.getBaseInfo",
+    "activityFestivalLanternriddle.getInfo",
+    "activityTimeLimitGift.getInfo",
+    "activityPhoto.getInfo",
+    "activityForwardPurchase.getInfo",
+    "barrage.getBarrageRecord",
+    "survival.getInfo",
+    "happyLottery.getInfo",
+    "furnacesTreasures.getInfo",
     // Special Copy / World / PvP / Cross-Server empty-table & list routes
-    "kingRoad.getStronghInfo", "kingRoad.getRank",
+    "kingRoad.getStronghInfo",
+    "kingRoad.getRank",
     "activityMonsterNian.getStronghInfo",
     "team.enter",
-    "guildWar.getCityList", "guildWar.getAllSignupNum", "guildWar.getGuildSignUpList",
-    "guildWar.getSignUpList", "guildWar.getWarInfo", "guildWar.getLastWarInfo",
-    "clanRobGrain.refreshMap", "clanRobGrain.getInviteList", "clanRobGrain.getRankListInfo",
-    "clanRobGrain.getCanOfferListInfo", "clanRobGrain.getOfferList",
-    "boss.getTotalTop", "boss.getMaxTop",
-    "lordwar.getMyteamInfo", "lordwar.getMySupport", "lordwar.getMyRecord",
-    "lordwar.getSupportSucTop", "lordwar.serverReward", "lordwar.recordAdInfo",
-    "worldteam.getRankList", "worldteam.getGuildMember",
-    "unify.getWorldLastMsgs", "unify.getTopInfo", "unify.getRank", "unify.getSoloInfo",
-    "unify.getSoloApplyList", "unify.getUserRecord", "unify.getCountryRecord",
+    "guildWar.getCityList",
+    "guildWar.getAllSignupNum",
+    "guildWar.getGuildSignUpList",
+    "guildWar.getSignUpList",
+    "guildWar.getWarInfo",
+    "guildWar.getLastWarInfo",
+    "clanRobGrain.refreshMap",
+    "clanRobGrain.getInviteList",
+    "clanRobGrain.getRankListInfo",
+    "clanRobGrain.getCanOfferListInfo",
+    "clanRobGrain.getOfferList",
+    "boss.getTotalTop",
+    "boss.getMaxTop",
+    "lordwar.getMyteamInfo",
+    "lordwar.getMySupport",
+    "lordwar.getMyRecord",
+    "lordwar.getSupportSucTop",
+    "lordwar.serverReward",
+    "lordwar.recordAdInfo",
+    "worldteam.getRankList",
+    "worldteam.getGuildMember",
+    "unify.getWorldLastMsgs",
+    "unify.getTopInfo",
+    "unify.getRank",
+    "unify.getSoloInfo",
+    "unify.getSoloApplyList",
+    "unify.getUserRecord",
+    "unify.getCountryRecord",
     "unify.getCountryHomeUser",
-    "countryWar.getTaskInfo", "countryWar.getWorldLastMsgs", "countryWar.getDamageRank",
-    "countryWar.getKillRank", "countryWar.getDefendRank", "countryWar.getWorldLog",
-    "countryWar.getPersonalLog", "countryWar.getCountryInfo",
-    "huntDeer.getTop", "huntDeer.getUserRankList", "huntDeer.getGuildRankList", "huntDeer.getSelfBr",
+    "countryWar.getTaskInfo",
+    "countryWar.getWorldLastMsgs",
+    "countryWar.getDamageRank",
+    "countryWar.getKillRank",
+    "countryWar.getDefendRank",
+    "countryWar.getWorldLog",
+    "countryWar.getPersonalLog",
+    "countryWar.getCountryInfo",
+    "huntDeer.getTop",
+    "huntDeer.getUserRankList",
+    "huntDeer.getGuildRankList",
+    "huntDeer.getSelfBr",
     "heroGoldTask.getRankList",
-    "firstRide.getTaskInfo", "firstRide.getRoomList", "firstRide.getInviteList",
-    "firstRide.getWorshipInfo", "firstRide.getMyEncourage", "firstRide.getEncourageCountry",
+    "firstRide.getTaskInfo",
+    "firstRide.getRoomList",
+    "firstRide.getInviteList",
+    "firstRide.getWorshipInfo",
+    "firstRide.getMyEncourage",
+    "firstRide.getEncourageCountry",
     "firstRide.getEncouragePerson",
-    "crossGuildCopy.getTaskInfo", "crossGuildCopy.getGuildRankList", "crossGuildCopy.getJointMemberList",
-    "fodderBattle.getSchedule", "fodderBattle.getBattleMember", "fodderBattle.getTaskInfo",
-    "fodderBattle.getJointMemberList", "fodderBattle.getBattleLogListMain",
+    "crossGuildCopy.getTaskInfo",
+    "crossGuildCopy.getGuildRankList",
+    "crossGuildCopy.getJointMemberList",
+    "fodderBattle.getSchedule",
+    "fodderBattle.getBattleMember",
+    "fodderBattle.getTaskInfo",
+    "fodderBattle.getJointMemberList",
+    "fodderBattle.getBattleLogListMain",
     "crossGuildWarDev.getJointMemberList",
     "crossCrazyWar.getJointMemberList",
 ];
@@ -51,11 +105,14 @@ pub(super) fn stage_b_static_reply(method: &str, now_ts: u64, now_i64: i64) -> O
     }
     let ea = Value::empty_array;
     Some(match method {
-        "barrage.enterRoom" | "barrage.leaveRoom" | "barrage.set" | "messageBoard.sendMessage" => Value::Bool(true),
+        "barrage.enterRoom" | "barrage.leaveRoom" | "barrage.set" | "messageBoard.sendMessage" => {
+            Value::Bool(true)
+        }
         "envelopRain.getInfo" => {
             // `starPlay.db` `activity_red_packet` windows: 12:00..12:30 (43200..45000) & 18:00..18:30 (64800..66600)
             let sec_of_day = now_ts % 86_400;
-            let in_window = (43_200..45_000).contains(&sec_of_day) || (64_800..66_600).contains(&sec_of_day);
+            let in_window =
+                (43_200..45_000).contains(&sec_of_day) || (64_800..66_600).contains(&sec_of_day);
             Value::Bool(in_window)
         }
         "activityRechargeRebate.recieveReward"
@@ -112,11 +169,13 @@ pub(super) fn stage_b_static_reply(method: &str, now_ts: u64, now_i64: i64) -> O
             "last_rob_time" => 0,
             "server_list" => Value::dense_array(vec![vmap! { "server_id" => 2900161, "server_name" => "S1" }]),
         },
-        "firstRide.getAllRankList" | "firstRide.getRankList" | "firstRide.getCampRankList" => vmap! {
-            "rank_list" => ea(),
-            "my_score" => 0,
-            "my_rank" => 0,
-        },
+        "firstRide.getAllRankList" | "firstRide.getRankList" | "firstRide.getCampRankList" => {
+            vmap! {
+                "rank_list" => ea(),
+                "my_score" => 0,
+                "my_rank" => 0,
+            }
+        }
         "imperialcity.getServerList" => Value::dense_array(vec![vmap! {
             "server_id" => 2900161,
             "name" => "S1",
@@ -172,12 +231,19 @@ pub(super) fn stage_b_static_reply(method: &str, now_ts: u64, now_i64: i64) -> O
         | "fodderBattle.getLastChatMsg" => ea(),
         "smallgame.getInfo" => EnterViewSnapshot::default().to_amf3(),
         "barrage.get" => BarrageState::default().to_amf3(),
-        "activityRechargeRebate.getLotteryReward" => {
-            Value::dense_array(vec![Value::Int(((now_i64.unsigned_abs() % 10) + 1) as i32), Value::Int(1)])
+        "activityRechargeRebate.getLotteryReward" => Value::dense_array(vec![
+            Value::Int(((now_i64.unsigned_abs() % 10) + 1) as i32),
+            Value::Int(1),
+        ]),
+        "lordwar.getLordInfo" | "crossClanBattle.getInfo" | "crossClanBattle.getMyInfo" => {
+            vmap! { "ret" => "no", "round" => 0 }
         }
-        "lordwar.getLordInfo" | "crossClanBattle.getInfo" | "crossClanBattle.getMyInfo" => vmap! { "ret" => "no", "round" => 0 },
-        "crossClanBattle.getPromotionInfo" => vmap! { "arrProGuild" => ea(), "round" => 0, "status" => 0, "subRound" => 0 },
-        "shareInvite.getInfo" | "activityShareInvite.getInfo" => vmap! { "va_rec_share" => ea(), "va_rec_invite" => ea() },
+        "crossClanBattle.getPromotionInfo" => {
+            vmap! { "arrProGuild" => ea(), "round" => 0, "status" => 0, "subRound" => 0 }
+        }
+        "shareInvite.getInfo" | "activityShareInvite.getInfo" => {
+            vmap! { "va_rec_share" => ea(), "va_rec_invite" => ea() }
+        }
         "activity4YearBonFire.getInfo" => vmap! {
             "score" => 0, "num" => 0, "position" => 0, "total_num" => 0, "va_reward" => ea(), "va_server_reward" => ea()
         },
@@ -189,7 +255,10 @@ pub(super) fn stage_b_static_reply(method: &str, now_ts: u64, now_i64: i64) -> O
         "activityRechargeRebate.getInfo" => {
             let va_reward = (1..=6u32).map(|day| {
                 let (ach, sum) = if day == 1 { (1, 2000) } else { (0, 0) };
-                (day.to_string(), vmap! { "achieved" => ach, "received" => 0, "recharge_gold_sum" => sum })
+                (
+                    day.to_string(),
+                    vmap! { "achieved" => ach, "received" => 0, "recharge_gold_sum" => sum },
+                )
             });
             vmap! { "gift" => 0, "reached" => 0, "raffle" => 3, "va_reward" => Value::map(va_reward) }
         }
@@ -197,14 +266,24 @@ pub(super) fn stage_b_static_reply(method: &str, now_ts: u64, now_i64: i64) -> O
             "brochure_strategy_level" => 1, "va_brochure_strategy" => ea(), "va_get_brochure_strategy" => ea()
         },
         "timeMachine.getInfo" => vmap! { "ret" => "ok", "is_open" => true },
-        "timeMachineCopy.getStronghRecord" => vmap! { "first" => ea(), "min_fight_force" => ea(), "top10" => ea() },
-        "playerTitle.getAllPlayerTitle" => vmap! { "titleArr" => ea(), "equipTitle" => 0, "equipAttrTitle" => 0 },
-        "collection.getInfo" | "collection.getOtherInfo" | "top.getOtherCollectionInfo" | "book.getBookInfo" => {
-            let mut entries: Vec<(String, Value)> = (1..=10).map(|i| (i.to_string(), ea())).collect();
+        "timeMachineCopy.getStronghRecord" => {
+            vmap! { "first" => ea(), "min_fight_force" => ea(), "top10" => ea() }
+        }
+        "playerTitle.getAllPlayerTitle" => {
+            vmap! { "titleArr" => ea(), "equipTitle" => 0, "equipAttrTitle" => 0 }
+        }
+        "collection.getInfo"
+        | "collection.getOtherInfo"
+        | "top.getOtherCollectionInfo"
+        | "book.getBookInfo" => {
+            let mut entries: Vec<(String, Value)> =
+                (1..=10).map(|i| (i.to_string(), ea())).collect();
             let pages = Value::map((1..=5).map(|i| (format!("page_{i}"), ea())));
             entries.extend([
-                ("scoreRewardStatus".into(), pages), ("likedRewardStatus".into(), ea()),
-                ("likedNum".into(), Value::Int(0)), ("todayLikeNum".into(), Value::Int(0)),
+                ("scoreRewardStatus".into(), pages),
+                ("likedRewardStatus".into(), ea()),
+                ("likedNum".into(), Value::Int(0)),
+                ("todayLikeNum".into(), Value::Int(0)),
             ]);
             Value::map(entries)
         }
@@ -305,7 +384,9 @@ pub(super) fn stage_b_static_reply(method: &str, now_ts: u64, now_i64: i64) -> O
             "score" => 0,
             "hero_max_fight_force" => 100_000,
         },
-        "godarmMonster.getInfo" => vmap! { "total_count" => 0, "max_layer" => 0, "buy_count" => 0, "attack_count" => 0, "last_layer" => 0 },
+        "godarmMonster.getInfo" => {
+            vmap! { "total_count" => 0, "max_layer" => 0, "buy_count" => 0, "attack_count" => 0, "last_layer" => 0 }
+        }
         "contest.getContestInfo" => vmap! { "ret" => "data_empty" },
         "animalCopy.getInfo" => vmap! {
             "reset_num" => 0, "challenge_num" => 0, "pass_layer" => 0, "cur_layer" => 1,
@@ -403,7 +484,9 @@ pub(super) fn stage_b_static_reply(method: &str, now_ts: u64, now_i64: i64) -> O
             },
         },
         "countryWar.getCountryRank" => Value::dense_array(
-            (1..=4i32).map(|cid| vmap! { "country_id" => cid, "score" => 0 }).collect()
+            (1..=4i32)
+                .map(|cid| vmap! { "country_id" => cid, "score" => 0 })
+                .collect(),
         ),
         "guildWar.getBaseData" => vmap! { "round" => 0, "status" => 0, "session" => 1 },
         "guildWar.enterHall" => ea(),
@@ -449,7 +532,9 @@ pub(super) fn stage_b_static_reply(method: &str, now_ts: u64, now_i64: i64) -> O
             "va_data" => vmap! { "task" => ea(), "goods" => ea(), "reward" => ea() },
         },
         "armHouse.getInfo" => vmap! { "exp" => 0, "rank" => 0, "todayExp" => 0 },
-        "twinsBattle.getBaseInfo" => vmap! { "is_open" => false, "bHaveTeam" => false, "tasks" => ea() },
+        "twinsBattle.getBaseInfo" => {
+            vmap! { "is_open" => false, "bHaveTeam" => false, "tasks" => ea() }
+        }
         "crossServerRobGrain.getInfo" => vmap! {
             "cross_guild_uid" => 0, "cross_guild_position" => 0, "new_cart_quality" => ea(),
             "self_cart" => ea(), "group_cart" => ea(), "fast_cart" => ea(),

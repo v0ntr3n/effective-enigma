@@ -38,9 +38,9 @@ pub const SHOP_REFRESH_TYPE_ADD_FREE: u32 = 4;
 pub fn partition_pushes_around_response(
     pushes: Vec<PushPacket>,
 ) -> (Vec<PushPacket>, Vec<PushPacket>) {
-    pushes
-        .into_iter()
-        .partition(|p| p.callback_name != push::USER_UPDATE && p.callback_name != "tmUser.updateUser")
+    pushes.into_iter().partition(|p| {
+        p.callback_name != push::USER_UPDATE && p.callback_name != "tmUser.updateUser"
+    })
 }
 
 pub(super) fn dto_u32_set(s: &BTreeSet<u32>) -> DtoValue {
@@ -55,7 +55,10 @@ pub(super) fn parse_u32_set(m: &BTreeMap<String, DtoValue>, key: &str) -> BTreeS
 }
 
 pub(super) fn item_drop_dto(tid: u32, qty: u32) -> DtoValue {
-    DtoValue::map([("item", DtoValue::map([(tid.to_string(), DtoValue::from(qty))]))])
+    DtoValue::map([(
+        "item",
+        DtoValue::map([(tid.to_string(), DtoValue::from(qty))]),
+    )])
 }
 
 pub(super) fn next_midnight_ts(now_ts: u64) -> u64 {
@@ -69,7 +72,13 @@ pub struct Rng64 {
 
 impl Rng64 {
     pub fn new(seed: u64) -> Self {
-        Self { state: if seed == 0 { 0x9E37_79B9_7F4A_7C15 } else { seed } }
+        Self {
+            state: if seed == 0 {
+                0x9E37_79B9_7F4A_7C15
+            } else {
+                seed
+            },
+        }
     }
     pub fn next_u64(&mut self) -> u64 {
         let mut x = self.state;
@@ -105,14 +114,34 @@ pub const fn vip_open_first_pick(vip: u32) -> bool {
 
 pub const fn vip_limit_raffle_caps(vip: u32) -> (u32, u32) {
     const CAPS: [(u32, u32); 14] = [
-        (30, 15), (40, 20), (50, 25), (60, 30), (70, 40), (80, 45), (90, 50),
-        (100, 55), (110, 60), (125, 65), (140, 70), (160, 75), (180, 78), (200, 80),
+        (30, 15),
+        (40, 20),
+        (50, 25),
+        (60, 30),
+        (70, 40),
+        (80, 45),
+        (90, 50),
+        (100, 55),
+        (110, 60),
+        (125, 65),
+        (140, 70),
+        (160, 75),
+        (180, 78),
+        (200, 80),
     ];
-    if (vip as usize) < CAPS.len() { CAPS[vip as usize] } else { (200, 100) }
+    if (vip as usize) < CAPS.len() {
+        CAPS[vip as usize]
+    } else {
+        (200, 100)
+    }
 }
 
 pub const fn vip_secondary_recruit_cap(vip: u32) -> u32 {
-    if vip >= 10 { 100 } else { 50 + (vip / 2) * 10 }
+    if vip >= 10 {
+        100
+    } else {
+        50 + (vip / 2) * 10
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -169,7 +198,11 @@ pub fn total_cost_for_stepped(
     let end = cursor + u64::from(buy_num);
     let mut total = 0u128;
     for &(up_to, step_add) in increase_steps {
-        let step_end = if up_to == u32::MAX { end } else { end.min(u64::from(up_to)) };
+        let step_end = if up_to == u32::MAX {
+            end
+        } else {
+            end.min(u64::from(up_to))
+        };
         if cursor < step_end {
             let unit = u128::from(unit_price).checked_add(u128::from(step_add))?;
             total = total.checked_add(u128::from(step_end - cursor).checked_mul(unit)?)?;
@@ -209,7 +242,11 @@ impl ShopOffer {
         if self.max_buy == u32::MAX {
             return u32::MAX;
         }
-        let mut limit = if is_multi { self.max_buy.saturating_mul(5) } else { self.max_buy };
+        let mut limit = if is_multi {
+            self.max_buy.saturating_mul(5)
+        } else {
+            self.max_buy
+        };
         if !self.vip_buy_table.is_empty() {
             let extra = self
                 .vip_buy_table
@@ -229,7 +266,11 @@ impl ShopOffer {
     }
 
     pub fn to_dto(&self) -> DtoValue {
-        let wire_max = if self.max_buy == u32::MAX { -1 } else { i64::from(self.max_buy) };
+        let wire_max = if self.max_buy == u32::MAX {
+            -1
+        } else {
+            i64::from(self.max_buy)
+        };
         DtoValue::map([
             ("idx", DtoValue::from(self.idx)),
             ("id", DtoValue::from(self.id)),
@@ -275,60 +316,191 @@ pub(super) struct ShopTypeConfig {
 }
 
 pub(super) fn config_for_shop_type(shop_type: u32) -> ShopTypeConfig {
-    let (is_random_refresh, slot_count, free_upper_limit, free_cd_secs, refresh_token_qty, refresh_res_type, refresh_price, daily_refresh_limit) = match shop_type {
-        1  => (true,  6,  3,  7_200, 1, None,     20, 40),
-        3  => (true,  6, 10,  7_200, 1, Some(15), 20, 40),
-        10 => (true,  6, 10,  7_200, 1, Some(23), 200, 20),
-        12 => (true,  6,  0,  7_200, 2, None,    100, 20),
-        14 => (true,  6, 10,  7_200, 1, Some(28), 20, 18),
-        19 => (true,  8, 10,  7_200, 1, Some(34), 20, 15),
-        21 => (true,  6, 10,  7_200, 1, Some(46), 20, 20),
-        22 => (true,  6, 10, 21_600, 1, Some(50), 20, 20),
-        23 => (true,  6, 10, 21_600, 1, Some(53), 20, 30),
-        _  => (false, 0,  0, 86_400, 0, None,     20, 20),
+    let (
+        is_random_refresh,
+        slot_count,
+        free_upper_limit,
+        free_cd_secs,
+        refresh_token_qty,
+        refresh_res_type,
+        refresh_price,
+        daily_refresh_limit,
+    ) = match shop_type {
+        1 => (true, 6, 3, 7_200, 1, None, 20, 40),
+        3 => (true, 6, 10, 7_200, 1, Some(15), 20, 40),
+        10 => (true, 6, 10, 7_200, 1, Some(23), 200, 20),
+        12 => (true, 6, 0, 7_200, 2, None, 100, 20),
+        14 => (true, 6, 10, 7_200, 1, Some(28), 20, 18),
+        19 => (true, 8, 10, 7_200, 1, Some(34), 20, 15),
+        21 => (true, 6, 10, 7_200, 1, Some(46), 20, 20),
+        22 => (true, 6, 10, 21_600, 1, Some(50), 20, 20),
+        23 => (true, 6, 10, 21_600, 1, Some(53), 20, 30),
+        _ => (false, 0, 0, 86_400, 0, None, 20, 20),
     };
-    ShopTypeConfig { is_random_refresh, slot_count, free_upper_limit, free_cd_secs, refresh_token_qty, refresh_res_type, refresh_price, daily_refresh_limit }
+    ShopTypeConfig {
+        is_random_refresh,
+        slot_count,
+        free_upper_limit,
+        free_cd_secs,
+        refresh_token_qty,
+        refresh_res_type,
+        refresh_price,
+        daily_refresh_limit,
+    }
 }
 
 pub(super) type StaticWareRow = (u32, u32, u32, u32, u32, u64, i32, u32, u32, u32);
 
 pub(super) const INC_STAMINA_PILL: &[(u32, u64)] = &[
-    (3, 0), (5, 10), (7, 20), (9, 30), (11, 40), (13, 50), (15, 60), (17, 70), (999, 80),
+    (3, 0),
+    (5, 10),
+    (7, 20),
+    (9, 30),
+    (11, 40),
+    (13, 50),
+    (15, 60),
+    (17, 70),
+    (999, 80),
 ];
 pub(super) const INC_EXP_BOOK: &[(u32, u64)] = &[
-    (2, 0), (4, 10), (6, 20), (8, 30), (10, 40), (12, 50), (14, 60), (16, 70), (999, 80),
+    (2, 0),
+    (4, 10),
+    (6, 20),
+    (8, 30),
+    (10, 40),
+    (12, 50),
+    (14, 60),
+    (16, 70),
+    (999, 80),
 ];
 pub(super) const INC_REVIVE: &[(u32, u64)] = &[
-    (1, 0), (2, 10), (3, 20), (4, 30), (5, 40), (6, 50), (7, 60), (8, 70), (9, 80), (10, 90),
+    (1, 0),
+    (2, 10),
+    (3, 20),
+    (4, 30),
+    (5, 40),
+    (6, 50),
+    (7, 60),
+    (8, 70),
+    (9, 80),
+    (10, 90),
 ];
 pub(super) const INC_COMPASS: &[(u32, u64)] = &[
-    (3, 0), (6, 10), (9, 20), (12, 30), (15, 40), (18, 50), (21, 60), (24, 70),
-    (27, 80), (30, 90), (33, 100), (36, 110), (39, 120), (42, 130), (45, 140), (99_999, 150),
+    (3, 0),
+    (6, 10),
+    (9, 20),
+    (12, 30),
+    (15, 40),
+    (18, 50),
+    (21, 60),
+    (24, 70),
+    (27, 80),
+    (30, 90),
+    (33, 100),
+    (36, 110),
+    (39, 120),
+    (42, 130),
+    (45, 140),
+    (99_999, 150),
 ];
-pub(super) const INC_REBEL_TOKEN: &[(u32, u64)] = &[
-    (5, 0), (10, 5), (20, 10), (30, 20), (40, 25), (999, 30),
-];
+pub(super) const INC_REBEL_TOKEN: &[(u32, u64)] =
+    &[(5, 0), (10, 5), (20, 10), (30, 20), (40, 25), (999, 30)];
 pub(super) const INC_PET_BOX: &[(u32, u64)] = &[(1, 0), (2, 20), (999, 40)];
 
 pub(super) const VIP_BUY_PILL: &[(u32, u32)] = &[
-    (0, 5), (1, 14), (2, 17), (3, 18), (4, 19), (5, 20), (6, 22), (7, 24), (8, 26),
-    (9, 28), (10, 30), (11, 32), (12, 34), (13, 36), (14, 38), (15, 40), (16, 42),
+    (0, 5),
+    (1, 14),
+    (2, 17),
+    (3, 18),
+    (4, 19),
+    (5, 20),
+    (6, 22),
+    (7, 24),
+    (8, 26),
+    (9, 28),
+    (10, 30),
+    (11, 32),
+    (12, 34),
+    (13, 36),
+    (14, 38),
+    (15, 40),
+    (16, 42),
 ];
 pub(super) const VIP_BUY_GOLD_BOX: &[(u32, u32)] = &[
-    (0, 0), (1, 1), (2, 3), (3, 5), (4, 7), (5, 9), (6, 11), (7, 13), (8, 15),
-    (9, 17), (10, 19), (11, 21), (12, 23), (13, 25), (14, 27), (15, 29), (16, 31),
+    (0, 0),
+    (1, 1),
+    (2, 3),
+    (3, 5),
+    (4, 7),
+    (5, 9),
+    (6, 11),
+    (7, 13),
+    (8, 15),
+    (9, 17),
+    (10, 19),
+    (11, 21),
+    (12, 23),
+    (13, 25),
+    (14, 27),
+    (15, 29),
+    (16, 31),
 ];
 pub(super) const VIP_BUY_EXP_BOOK: &[(u32, u32)] = &[
-    (0, 0), (1, 2), (2, 4), (3, 6), (4, 8), (5, 10), (6, 12), (7, 14), (8, 16),
-    (9, 18), (10, 20), (11, 22), (12, 24), (13, 26), (14, 28), (15, 30), (16, 32),
+    (0, 0),
+    (1, 2),
+    (2, 4),
+    (3, 6),
+    (4, 8),
+    (5, 10),
+    (6, 12),
+    (7, 14),
+    (8, 16),
+    (9, 18),
+    (10, 20),
+    (11, 22),
+    (12, 24),
+    (13, 26),
+    (14, 28),
+    (15, 30),
+    (16, 32),
 ];
 pub(super) const VIP_BUY_BLUE_TREAS: &[(u32, u32)] = &[
-    (0, 0), (1, 4), (2, 8), (3, 12), (4, 16), (5, 20), (6, 24), (7, 28), (8, 32),
-    (9, 36), (10, 40), (11, 44), (12, 48), (13, 52), (14, 56), (15, 60), (16, 64),
+    (0, 0),
+    (1, 4),
+    (2, 8),
+    (3, 12),
+    (4, 16),
+    (5, 20),
+    (6, 24),
+    (7, 28),
+    (8, 32),
+    (9, 36),
+    (10, 40),
+    (11, 44),
+    (12, 48),
+    (13, 52),
+    (14, 56),
+    (15, 60),
+    (16, 64),
 ];
 pub(super) const VIP_BUY_REBEL: &[(u32, u32)] = &[
-    (0, 0), (1, 5), (2, 10), (3, 15), (4, 20), (5, 25), (6, 30), (7, 35), (8, 40),
-    (9, 45), (10, 50), (11, 55), (12, 60), (13, 65), (14, 70), (15, 75), (16, 80),
+    (0, 0),
+    (1, 5),
+    (2, 10),
+    (3, 15),
+    (4, 20),
+    (5, 25),
+    (6, 30),
+    (7, 35),
+    (8, 40),
+    (9, 45),
+    (10, 50),
+    (11, 55),
+    (12, 60),
+    (13, 65),
+    (14, 70),
+    (15, 75),
+    (16, 80),
 ];
 
 pub(super) fn offer_from_static_row(idx: u32, row: StaticWareRow) -> ShopOffer {
@@ -343,7 +515,11 @@ pub(super) fn offer_from_static_row(idx: u32, row: StaticWareRow) -> ShopOffer {
         unit_price,
         max_buy: if lim < 0 { u32::MAX } else { lim as u32 },
         bought: 0,
-        need_item: (nkind > 0).then_some(ShopNeedItem { kind: nkind, tid: ntid, qty: nqty }),
+        need_item: (nkind > 0).then_some(ShopNeedItem {
+            kind: nkind,
+            tid: ntid,
+            qty: nqty,
+        }),
         increase_steps: &[],
         vip_lv_inc: 0,
         vip_buy_table: &[],

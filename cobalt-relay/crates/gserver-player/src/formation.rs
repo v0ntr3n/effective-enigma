@@ -38,7 +38,11 @@ impl EquipSlotType {
             7 => Self::Awake,
             8 => Self::Pet,
             9 => Self::GodArm,
-            _ => return Err(PlayerError::InvalidFormationSlot(format!("equipment slot type must be in 1..=9, got {slot}"))),
+            _ => {
+                return Err(PlayerError::InvalidFormationSlot(format!(
+                    "equipment slot type must be in 1..=9, got {slot}"
+                )))
+            }
         })
     }
 
@@ -52,7 +56,10 @@ impl EquipSlotType {
             Self::GodArm => ItemClass::GodArm,
         };
         if class != expected {
-            return Err(PlayerError::EquipTypeMismatch { slot_type: self as u8, item_template_id });
+            return Err(PlayerError::EquipTypeMismatch {
+                slot_type: self as u8,
+                item_template_id,
+            });
         }
         Ok(())
     }
@@ -79,11 +86,20 @@ impl FormationBookState {
         let mut lv_info = BTreeMap::new();
         if let Some(lv) = r.opt_obj("lv_info")? {
             for (k, v) in lv {
-                let id: u32 = k.parse().map_err(|_| PlayerError::Json("invalid formationBook lv_info key".into()))?;
-                lv_info.insert(id, v.as_u64().and_then(|n| u32::try_from(n).ok()).unwrap_or(0));
+                let id: u32 = k
+                    .parse()
+                    .map_err(|_| PlayerError::Json("invalid formationBook lv_info key".into()))?;
+                lv_info.insert(
+                    id,
+                    v.as_u64().and_then(|n| u32::try_from(n).ok()).unwrap_or(0),
+                );
             }
         }
-        Ok(Self { cur_use: r.opt_u32("cur_use", 0)?, lv_info, reset_num: r.opt_u32("reset_num", 0)? })
+        Ok(Self {
+            cur_use: r.opt_u32("cur_use", 0)?,
+            lv_info,
+            reset_num: r.opt_u32("reset_num", 0)?,
+        })
     }
 }
 
@@ -116,7 +132,9 @@ pub struct FormationState {
 }
 
 impl Default for FormationState {
-    fn default() -> Self { Self::new() }
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 fn empty_6_submaps() -> BTreeMap<u8, BTreeMap<u8, BagItem>> {
@@ -160,16 +178,20 @@ impl FormationState {
     pub fn with_protagonist(protagonist_hid: u64) -> Self {
         let mut f = Self::new();
         f.position.insert(1, protagonist_hid);
-        f.grid_formation.insert(DEFAULT_SQUAD_TO_GRID[0], protagonist_hid);
+        f.grid_formation
+            .insert(DEFAULT_SQUAD_TO_GRID[0], protagonist_hid);
         f
     }
 
     pub fn is_hero_deployed(&self, hid: u64) -> bool {
-        hid != 0 && [
-            self.position.values().any(|&h| h == hid),
-            self.partner.values().any(|&h| h == hid),
-            self.buddy.values().any(|&h| h == hid),
-        ].into_iter().any(|x| x)
+        hid != 0
+            && [
+                self.position.values().any(|&h| h == hid),
+                self.partner.values().any(|&h| h == hid),
+                self.buddy.values().any(|&h| h == hid),
+            ]
+            .into_iter()
+            .any(|x| x)
     }
 
     /// Iterates across all 10 equipped-item maps (`arming`, `spirit`, `yan_wu`, `brochure`,
@@ -207,9 +229,13 @@ impl FormationState {
         .chain(self.soul_stone.values_mut())
         .chain(self.soul_jade.values_mut())
         .chain(
-            [&mut self.godanimal, &mut self.topanimal, &mut self.protection]
-                .into_iter()
-                .flat_map(|m| m.values_mut().flatten()),
+            [
+                &mut self.godanimal,
+                &mut self.topanimal,
+                &mut self.protection,
+            ]
+            .into_iter()
+            .flat_map(|m| m.values_mut().flatten()),
         )
     }
 
@@ -218,10 +244,16 @@ impl FormationState {
     }
 
     pub fn squad_slot_of(&self, hid: u64) -> Option<u8> {
-        self.position.iter().find_map(|(&slot, &h)| (h == hid).then_some(slot))
+        self.position
+            .iter()
+            .find_map(|(&slot, &h)| (h == hid).then_some(slot))
     }
 
-    pub fn update_partner_slot_and_recalc(profile: &mut PlayerProfile, slot: u8, hid: u64) -> Option<u64> {
+    pub fn update_partner_slot_and_recalc(
+        profile: &mut PlayerProfile,
+        slot: u8,
+        hid: u64,
+    ) -> Option<u64> {
         let prev = profile.formation.partner.insert(slot, hid);
         profile.recalculate_fight_force();
         prev
@@ -230,7 +262,12 @@ impl FormationState {
     pub fn clear_partner_slots_and_recalc(profile: &mut PlayerProfile, slots: &[u8]) -> Vec<u64> {
         let mut removed = Vec::new();
         for &s in slots {
-            if let Some(val) = profile.formation.partner.get_mut(&s).filter(|&&mut v| v > 0) {
+            if let Some(val) = profile
+                .formation
+                .partner
+                .get_mut(&s)
+                .filter(|&&mut v| v > 0)
+            {
                 removed.push(*val);
                 *val = 0;
             }
@@ -239,7 +276,11 @@ impl FormationState {
         removed
     }
 
-    pub fn update_buddy_slot_and_recalc(profile: &mut PlayerProfile, slot: u8, hid: u64) -> Option<u64> {
+    pub fn update_buddy_slot_and_recalc(
+        profile: &mut PlayerProfile,
+        slot: u8,
+        hid: u64,
+    ) -> Option<u64> {
         if hid > 0 {
             profile.formation.buddy_level_info.entry(slot).or_insert(1);
         }
@@ -252,24 +293,39 @@ impl FormationState {
         let active_hids: Vec<u64> = self.position.values().copied().collect();
         let mut seen = Vec::with_capacity(6);
         self.grid_formation.retain(|&cell, hid| {
-            is_valid_battle_grid_cell(cell) && active_hids.contains(hid) && if seen.contains(hid) { false } else { seen.push(*hid); true }
+            is_valid_battle_grid_cell(cell)
+                && active_hids.contains(hid)
+                && if seen.contains(hid) {
+                    false
+                } else {
+                    seen.push(*hid);
+                    true
+                }
         });
 
         for (&slot, &hid) in &self.position {
             if hid == 0 || self.grid_formation.values().any(|&h| h == hid) {
                 continue;
             }
-            let pref = DEFAULT_SQUAD_TO_GRID.get(usize::from(slot.saturating_sub(1))).copied().unwrap_or(3);
+            let pref = DEFAULT_SQUAD_TO_GRID
+                .get(usize::from(slot.saturating_sub(1)))
+                .copied()
+                .unwrap_or(3);
             if is_valid_battle_grid_cell(pref) && !self.grid_formation.contains_key(&pref) {
                 self.grid_formation.insert(pref, hid);
-            } else if let Some(g) = DEFAULT_SQUAD_TO_GRID.into_iter().find(|g| !self.grid_formation.contains_key(g)) {
+            } else if let Some(g) = DEFAULT_SQUAD_TO_GRID
+                .into_iter()
+                .find(|g| !self.grid_formation.contains_key(g))
+            {
                 self.grid_formation.insert(g, hid);
             }
         }
     }
 
     pub fn to_vnsg2_formation_get(&self) -> JsonValue {
-        let f_map = self.grid_formation.iter()
+        let f_map = self
+            .grid_formation
+            .iter()
             .filter(|(&g, &h)| h > 0 && is_valid_battle_grid_cell(g))
             .map(|(g, &h)| (g.to_string(), JsonValue::from(h)))
             .collect();
@@ -277,30 +333,54 @@ impl FormationState {
     }
 
     fn build_subslot_dict(map_opt: Option<&BTreeMap<u8, BagItem>>, min_slots: u8) -> JsonValue {
-        let max_slot = map_opt.and_then(|m| m.keys().copied().max()).unwrap_or(min_slots).max(min_slots);
-        JsonValue::Object((1..=max_slot).map(|sub| {
-            let val = map_opt.and_then(|m| m.get(&sub)).map_or_else(JsonValue::empty_object, BagItem::to_wire_json);
-            (sub.to_string(), val)
-        }).collect())
+        let max_slot = map_opt
+            .and_then(|m| m.keys().copied().max())
+            .unwrap_or(min_slots)
+            .max(min_slots);
+        JsonValue::Object(
+            (1..=max_slot)
+                .map(|sub| {
+                    let val = map_opt
+                        .and_then(|m| m.get(&sub))
+                        .map_or_else(JsonValue::empty_object, BagItem::to_wire_json);
+                    (sub.to_string(), val)
+                })
+                .collect(),
+        )
     }
 
-    fn serialize_animal_map(map: &BTreeMap<u8, Option<BagItem>>, include_empty_zero: bool) -> JsonValue {
+    fn serialize_animal_map(
+        map: &BTreeMap<u8, Option<BagItem>>,
+        include_empty_zero: bool,
+    ) -> JsonValue {
         let mut out = BTreeMap::new();
         for (&slot, entry) in map {
             match entry {
-                Some(item) => { out.insert(slot.to_string(), item.to_wire_json()); }
-                None if include_empty_zero => { out.insert(slot.to_string(), JsonValue::from(0u32)); }
+                Some(item) => {
+                    out.insert(slot.to_string(), item.to_wire_json());
+                }
+                None if include_empty_zero => {
+                    out.insert(slot.to_string(), JsonValue::from(0u32));
+                }
                 None => {}
             }
         }
         JsonValue::Object(out)
     }
 
-    fn serialize_support_map(map: &BTreeMap<u8, u64>, max_slot: u8, heroes: &BTreeMap<u64, HeroInstance>) -> (JsonValue, Vec<JsonValue>) {
+    fn serialize_support_map(
+        map: &BTreeMap<u8, u64>,
+        max_slot: u8,
+        heroes: &BTreeMap<u64, HeroInstance>,
+    ) -> (JsonValue, Vec<JsonValue>) {
         let (mut obj, mut arr) = (BTreeMap::new(), Vec::new());
         for (&slot, &hid) in map {
             if (1..=max_slot).contains(&slot) {
-                let valid = if hid > 0 && heroes.contains_key(&hid) { hid } else { 0 };
+                let valid = if hid > 0 && heroes.contains_key(&hid) {
+                    hid
+                } else {
+                    0
+                };
                 obj.insert(slot.to_string(), JsonValue::from(valid));
                 arr.push(JsonValue::from(valid));
             }
@@ -311,14 +391,19 @@ impl FormationState {
     pub fn to_vnsg2_position_info(&self, heroes: &BTreeMap<u64, HeroInstance>) -> JsonValue {
         let (mut pos_obj, mut classic_squad) = (BTreeMap::new(), Vec::with_capacity(6));
         for slot in 1..=6u8 {
-            if let Some(&hid) = self.position.get(&slot).filter(|&&h| h > 0 && heroes.contains_key(&h)) {
+            if let Some(&hid) = self
+                .position
+                .get(&slot)
+                .filter(|&&h| h > 0 && heroes.contains_key(&h))
+            {
                 pos_obj.insert(slot.to_string(), JsonValue::from(hid));
                 classic_squad.push(JsonValue::from(hid));
             } else {
                 classic_squad.push(JsonValue::from(0u64));
             }
         }
-        let (partner_val, arr_little_friend) = Self::serialize_support_map(&self.partner, 6, heroes);
+        let (partner_val, arr_little_friend) =
+            Self::serialize_support_map(&self.partner, 6, heroes);
         let (buddy_val, _) = Self::serialize_support_map(&self.buddy, 8, heroes);
 
         let mut buddy_lv_obj = BTreeMap::new();
@@ -330,27 +415,56 @@ impl FormationState {
             }
         }
 
-        let (mut arming_arr, mut spirit_arr, mut yan_wu_arr, mut brochure_arr, mut soul_skill_arr) =
-            (Vec::with_capacity(6), Vec::with_capacity(6), Vec::with_capacity(6), Vec::with_capacity(6), Vec::with_capacity(6));
+        let (mut arming_arr, mut spirit_arr, mut yan_wu_arr, mut brochure_arr, mut soul_skill_arr) = (
+            Vec::with_capacity(6),
+            Vec::with_capacity(6),
+            Vec::with_capacity(6),
+            Vec::with_capacity(6),
+            Vec::with_capacity(6),
+        );
         let (mut soul_stone_obj, mut soul_jade_obj) = (BTreeMap::new(), BTreeMap::new());
 
         for slot in 1..=6u8 {
-            let slot_arm = self.arming.get(&slot).map(|m| {
-                m.iter().filter(|(&k, _)| (1..=9).contains(&k)).map(|(k, it)| (k.to_string(), it.to_wire_json())).collect()
-            }).unwrap_or_default();
+            let slot_arm = self
+                .arming
+                .get(&slot)
+                .map(|m| {
+                    m.iter()
+                        .filter(|(&k, _)| (1..=9).contains(&k))
+                        .map(|(k, it)| (k.to_string(), it.to_wire_json()))
+                        .collect()
+                })
+                .unwrap_or_default();
             arming_arr.push(JsonValue::Object(slot_arm));
             spirit_arr.push(Self::build_subslot_dict(self.spirit.get(&slot), 6));
             yan_wu_arr.push(Self::build_subslot_dict(self.yan_wu.get(&slot), 4));
             brochure_arr.push(Self::build_subslot_dict(self.brochure.get(&slot), 6));
             soul_skill_arr.push(Self::build_subslot_dict(self.soul_skill.get(&slot), 6));
-            soul_stone_obj.insert(slot.to_string(), self.soul_stone.get(&slot).map_or_else(JsonValue::empty_object, BagItem::to_wire_json));
-            soul_jade_obj.insert(slot.to_string(), self.soul_jade.get(&slot).map_or_else(JsonValue::empty_object, BagItem::to_wire_json));
+            soul_stone_obj.insert(
+                slot.to_string(),
+                self.soul_stone
+                    .get(&slot)
+                    .map_or_else(JsonValue::empty_object, BagItem::to_wire_json),
+            );
+            soul_jade_obj.insert(
+                slot.to_string(),
+                self.soul_jade
+                    .get(&slot)
+                    .map_or_else(JsonValue::empty_object, BagItem::to_wire_json),
+            );
         }
 
-        let bounded_u32 = |m: &BTreeMap<u8, u32>| JsonValue::Object(
-            m.iter().filter(|(&p, _)| (1..=6).contains(&p)).map(|(p, &t)| (p.to_string(), JsonValue::from(t))).collect()
-        );
-        let attr_skins_obj = self.attr_skins.iter()
+        let bounded_u32 = |m: &BTreeMap<u8, u32>| {
+            JsonValue::Object(
+                m.iter()
+                    .filter(|(&p, _)| (1..=6).contains(&p))
+                    .map(|(p, &t)| (p.to_string(), JsonValue::from(t)))
+                    .collect(),
+            )
+        };
+        let attr_skins_obj = self
+            .attr_skins
+            .iter()
             .filter(|(&p, &s)| (1..=6).contains(&p) && s > 0)
             .map(|(p, &s)| (p.to_string(), jobj! { "skin_id" => s }))
             .collect();
@@ -401,7 +515,9 @@ impl FormationState {
                 return;
             };
             let key = bt.vnsg2_key();
-            let gid_counter = next_synthetic_gid.entry(key).or_insert_with(|| bt.grid_start());
+            let gid_counter = next_synthetic_gid
+                .entry(key)
+                .or_insert_with(|| bt.grid_start());
             let gid = if item.gid >= bt.grid_start() && item.gid <= bt.grid_end() {
                 item.gid
             } else {
@@ -464,7 +580,8 @@ impl FormationState {
                 pos_obj.insert(s.to_string(), JsonValue::from(hid));
             }
         }
-        let (partner_val, arr_little_friend) = Self::serialize_support_map(&self.partner, 6, &profile.heroes);
+        let (partner_val, arr_little_friend) =
+            Self::serialize_support_map(&self.partner, 6, &profile.heroes);
         let (buddy_val, _) = Self::serialize_support_map(&self.buddy, 8, &profile.heroes);
 
         let squad_stats = profile.compute_squad_combat_stats();
@@ -509,17 +626,33 @@ impl FormationState {
                 );
                 let equip_obj = slot
                     .and_then(|s| self.arming.get(&s))
-                    .map(|m| m.iter().map(|(k, it)| (k.to_string(), it.to_wire_json())).collect())
+                    .map(|m| {
+                        m.iter()
+                            .map(|(k, it)| (k.to_string(), it.to_wire_json()))
+                            .collect()
+                    })
                     .unwrap_or_default();
                 hm.insert("equip".into(), JsonValue::Object(equip_obj));
-                hm.insert("spirit".into(), Self::build_subslot_dict(slot.and_then(|s| self.spirit.get(&s)), 6));
-                hm.insert("yanWu".into(), Self::build_subslot_dict(slot.and_then(|s| self.yan_wu.get(&s)), 4));
-                hm.insert("brochure".into(), Self::build_subslot_dict(slot.and_then(|s| self.brochure.get(&s)), 6));
+                hm.insert(
+                    "spirit".into(),
+                    Self::build_subslot_dict(slot.and_then(|s| self.spirit.get(&s)), 6),
+                );
+                hm.insert(
+                    "yanWu".into(),
+                    Self::build_subslot_dict(slot.and_then(|s| self.yan_wu.get(&s)), 4),
+                );
+                hm.insert(
+                    "brochure".into(),
+                    Self::build_subslot_dict(slot.and_then(|s| self.brochure.get(&s)), 6),
+                );
             }
             if let Some(s) = slot {
                 arr_hero.insert(s.to_string(), h_val.clone());
                 pill_overview.insert(hid.to_string(), hero.to_vnsg2_pill_summary());
-            } else if hero.hero_pill_rank > 0 || hero.hero_pill_level > 0 || !hero.va_inlay.is_empty() {
+            } else if hero.hero_pill_rank > 0
+                || hero.hero_pill_level > 0
+                || !hero.va_inlay.is_empty()
+            {
                 pill_overview.insert(hid.to_string(), hero.to_vnsg2_pill_summary());
             }
             all_heros.insert(hid.to_string(), h_val);
@@ -528,7 +661,13 @@ impl FormationState {
         let single_slots = |m: &BTreeMap<u8, BagItem>| {
             JsonValue::Object(
                 (1..=6u8)
-                    .map(|s| (s.to_string(), m.get(&s).map_or_else(JsonValue::empty_object, BagItem::to_wire_json)))
+                    .map(|s| {
+                        (
+                            s.to_string(),
+                            m.get(&s)
+                                .map_or_else(JsonValue::empty_object, BagItem::to_wire_json),
+                        )
+                    })
                     .collect(),
             )
         };
@@ -581,14 +720,31 @@ impl FormationState {
     }
 
     pub fn to_storage_json(&self) -> JsonValue {
-        let nested = |outer: &BTreeMap<u8, BTreeMap<u8, BagItem>>| JsonValue::Object(
-            outer.iter().filter(|(_, sub)| !sub.is_empty()).map(|(pos, sub)| {
-                (pos.to_string(), JsonValue::Object(sub.iter().map(|(k, it)| (k.to_string(), it.to_wire_json())).collect()))
-            }).collect()
-        );
-        let single = |m: &BTreeMap<u8, BagItem>| JsonValue::Object(
-            m.iter().map(|(pos, it)| (pos.to_string(), it.to_wire_json())).collect()
-        );
+        let nested = |outer: &BTreeMap<u8, BTreeMap<u8, BagItem>>| {
+            JsonValue::Object(
+                outer
+                    .iter()
+                    .filter(|(_, sub)| !sub.is_empty())
+                    .map(|(pos, sub)| {
+                        (
+                            pos.to_string(),
+                            JsonValue::Object(
+                                sub.iter()
+                                    .map(|(k, it)| (k.to_string(), it.to_wire_json()))
+                                    .collect(),
+                            ),
+                        )
+                    })
+                    .collect(),
+            )
+        };
+        let single = |m: &BTreeMap<u8, BagItem>| {
+            JsonValue::Object(
+                m.iter()
+                    .map(|(pos, it)| (pos.to_string(), it.to_wire_json()))
+                    .collect(),
+            )
+        };
         jobj! {
             "position" => map_to_obj(&self.position),
             "grid_formation" => map_to_obj(&self.grid_formation),
@@ -625,27 +781,46 @@ impl FormationState {
         let read_u8_u64 = |opt: Option<&BTreeMap<String, JsonValue>>| -> Result<BTreeMap<u8, u64>> {
             let mut out = BTreeMap::new();
             for (k, v) in opt.into_iter().flatten() {
-                let slot: u8 = k.parse().map_err(|_| PlayerError::Json(format!("invalid slot key '{k}'")))?;
-                out.insert(slot, v.as_u64().ok_or_else(|| PlayerError::Json("invalid u64 in formation map".into()))?);
+                let slot: u8 = k
+                    .parse()
+                    .map_err(|_| PlayerError::Json(format!("invalid slot key '{k}'")))?;
+                out.insert(
+                    slot,
+                    v.as_u64()
+                        .ok_or_else(|| PlayerError::Json("invalid u64 in formation map".into()))?,
+                );
             }
             Ok(out)
         };
         let read_u8_u32 = |opt: Option<&BTreeMap<String, JsonValue>>| -> Result<BTreeMap<u8, u32>> {
             let mut out = BTreeMap::new();
             for (k, v) in opt.into_iter().flatten() {
-                let slot: u8 = k.parse().map_err(|_| PlayerError::Json(format!("invalid slot key '{k}'")))?;
-                let id = v.as_u64().and_then(|n| u32::try_from(n).ok()).ok_or_else(|| PlayerError::Json("invalid u32 in formation map".into()))?;
+                let slot: u8 = k
+                    .parse()
+                    .map_err(|_| PlayerError::Json(format!("invalid slot key '{k}'")))?;
+                let id = v
+                    .as_u64()
+                    .and_then(|n| u32::try_from(n).ok())
+                    .ok_or_else(|| PlayerError::Json("invalid u32 in formation map".into()))?;
                 out.insert(slot, id);
             }
             Ok(out)
         };
-        let read_nested = |opt: Option<&BTreeMap<String, JsonValue>>, target: &mut BTreeMap<u8, BTreeMap<u8, BagItem>>| -> Result<()> {
+        let read_nested = |opt: Option<&BTreeMap<String, JsonValue>>,
+                           target: &mut BTreeMap<u8, BTreeMap<u8, BagItem>>|
+         -> Result<()> {
             for (pos_str, slot_val) in opt.into_iter().flatten() {
-                let pos: u8 = pos_str.parse().map_err(|_| PlayerError::Json("invalid nested slot pos".into()))?;
-                let slot_map = slot_val.as_object().ok_or_else(|| PlayerError::Json("nested equip slot must be object".into()))?;
+                let pos: u8 = pos_str
+                    .parse()
+                    .map_err(|_| PlayerError::Json("invalid nested slot pos".into()))?;
+                let slot_map = slot_val
+                    .as_object()
+                    .ok_or_else(|| PlayerError::Json("nested equip slot must be object".into()))?;
                 let dest = target.entry(pos).or_default();
                 for (sub_str, item_val) in slot_map {
-                    let sub: u8 = sub_str.parse().map_err(|_| PlayerError::Json("invalid nested sub-slot".into()))?;
+                    let sub: u8 = sub_str
+                        .parse()
+                        .map_err(|_| PlayerError::Json("invalid nested sub-slot".into()))?;
                     if item_val.as_object().is_some_and(|o| !o.is_empty()) {
                         dest.insert(sub, BagItem::from_json(item_val)?);
                     }
@@ -653,24 +828,38 @@ impl FormationState {
             }
             Ok(())
         };
-        let read_single = |opt: Option<&BTreeMap<String, JsonValue>>| -> Result<BTreeMap<u8, BagItem>> {
-            let mut out = BTreeMap::new();
-            for (pos_str, item_val) in opt.into_iter().flatten() {
-                let pos: u8 = pos_str.parse().map_err(|_| PlayerError::Json("invalid single item slot".into()))?;
-                if item_val.as_object().is_some_and(|o| !o.is_empty()) {
-                    out.insert(pos, BagItem::from_json(item_val)?);
+        let read_single =
+            |opt: Option<&BTreeMap<String, JsonValue>>| -> Result<BTreeMap<u8, BagItem>> {
+                let mut out = BTreeMap::new();
+                for (pos_str, item_val) in opt.into_iter().flatten() {
+                    let pos: u8 = pos_str
+                        .parse()
+                        .map_err(|_| PlayerError::Json("invalid single item slot".into()))?;
+                    if item_val.as_object().is_some_and(|o| !o.is_empty()) {
+                        out.insert(pos, BagItem::from_json(item_val)?);
+                    }
                 }
-            }
-            Ok(out)
-        };
-        let read_animals = |opt: Option<&BTreeMap<String, JsonValue>>, default_tid: u32| -> Result<BTreeMap<u8, Option<BagItem>>> {
+                Ok(out)
+            };
+        let read_animals = |opt: Option<&BTreeMap<String, JsonValue>>,
+                            default_tid: u32|
+         -> Result<BTreeMap<u8, Option<BagItem>>> {
             let mut out = BTreeMap::new();
             for (k, v) in opt.into_iter().flatten() {
-                let slot: u8 = k.parse().map_err(|_| PlayerError::Json(format!("invalid animal slot '{k}'")))?;
+                let slot: u8 = k
+                    .parse()
+                    .map_err(|_| PlayerError::Json(format!("invalid animal slot '{k}'")))?;
                 if v.as_object().is_some_and(|o| !o.is_empty()) {
                     out.insert(slot, Some(BagItem::from_json(v)?));
                 } else if let Some(n) = v.as_u64() {
-                    out.insert(slot, if n == 0 { None } else { Some(BagItem::new(0, n, default_tid, 1, 0)?) });
+                    out.insert(
+                        slot,
+                        if n == 0 {
+                            None
+                        } else {
+                            Some(BagItem::new(0, n, default_tid, 1, 0)?)
+                        },
+                    );
                 }
             }
             Ok(out)
@@ -702,12 +891,21 @@ impl FormationState {
         state.soul_jade = read_single(r.opt_obj("soul_jade")?)?;
 
         if let Some(js) = r.opt_arr("joint_skill")? {
-            state.joint_skill.extend(js.iter().filter_map(|v| v.as_u64().and_then(|n| u32::try_from(n).ok())));
+            state.joint_skill.extend(
+                js.iter()
+                    .filter_map(|v| v.as_u64().and_then(|n| u32::try_from(n).ok())),
+            );
         }
         if let Some(ae) = r.opt_obj("attr_extra")? {
             for (k, v) in ae {
-                let attr_id: u32 = k.parse().map_err(|_| PlayerError::Json("invalid attr_extra key".into()))?;
-                state.attr_extra.insert(attr_id, v.as_i64().ok_or_else(|| PlayerError::Json("invalid attr_extra value".into()))?);
+                let attr_id: u32 = k
+                    .parse()
+                    .map_err(|_| PlayerError::Json("invalid attr_extra key".into()))?;
+                state.attr_extra.insert(
+                    attr_id,
+                    v.as_i64()
+                        .ok_or_else(|| PlayerError::Json("invalid attr_extra value".into()))?,
+                );
             }
         }
 
@@ -717,7 +915,11 @@ impl FormationState {
         }
         state.soul_power = r.opt_u32("soul_power", 0)?;
         state.soul_jade_qi = r.opt_u32("soul_jade_qi", 0)?;
-        if state.grid_formation.keys().any(|&c| !is_valid_battle_grid_cell(c)) {
+        if state
+            .grid_formation
+            .keys()
+            .any(|&c| !is_valid_battle_grid_cell(c))
+        {
             state.sync_grid_with_squad();
         }
         Ok(state)
@@ -748,9 +950,11 @@ mod pillar31_tests {
 
         // Equip weapon 101_101 on slot 1 and inlay authentic pills on protagonist
         let wpn = p.add_item(101_101, 1, 1_700_000_010).expect("add weapon")[0].clone();
-        p.equip_item(1, crate::EquipSlotType::Weapon, wpn.gid).expect("equip weapon");
+        p.equip_item(1, crate::EquipSlotType::Weapon, wpn.gid)
+            .expect("equip weapon");
         let main_hid = p.protagonist_hid;
-        p.add_item(1_200_301, 2, 1_700_000_010).expect("add pill 1200301");
+        p.add_item(1_200_301, 2, 1_700_000_010)
+            .expect("add pill 1200301");
         let (cfg_id, pos, _) = p
             .hero_pill_inlay(main_hid, Some(1), 1_700_000_020)
             .expect("inlay slot 1");
@@ -767,13 +971,27 @@ mod pillar31_tests {
             .and_then(|v| v.get("88001"))
             .and_then(|v| v.as_object())
             .expect("userInfo entry");
-        assert!(!uinfo.contains_key("dress_id"), "dress_id == 0 must not be emitted in userInfo");
+        assert!(
+            !uinfo.contains_key("dress_id"),
+            "dress_id == 0 must not be emitted in userInfo"
+        );
         assert_eq!(root.get("uname").and_then(|v| v.as_str()), Some("TriệuVân"));
 
         // Must carry VNSG2 + classic keys: arrHero, squad, littleFriend, attrExtra, pill, bagInfo
-        assert!(root.get("arrHero").and_then(|v| v.as_object()).is_some_and(|m| !m.is_empty()));
-        assert_eq!(root.get("squad").and_then(|v| v.as_array()).map(|a| a.len()), Some(6));
-        assert!(root.get("littleFriend").and_then(|v| v.as_object()).is_some());
+        assert!(root
+            .get("arrHero")
+            .and_then(|v| v.as_object())
+            .is_some_and(|m| !m.is_empty()));
+        assert_eq!(
+            root.get("squad")
+                .and_then(|v| v.as_array())
+                .map(|a| a.len()),
+            Some(6)
+        );
+        assert!(root
+            .get("littleFriend")
+            .and_then(|v| v.as_object())
+            .is_some());
         assert!(root.get("attrExtra").and_then(|v| v.as_object()).is_some());
 
         // Pill summary must reference authentic pill_config 1..=35 and authentic item_pill TIDs
@@ -781,7 +999,10 @@ mod pillar31_tests {
             .get("pill")
             .and_then(|v| v.get(&main_hid.to_string()))
             .expect("protagonist pill summary");
-        assert_eq!(pill_entry.get("config_id").and_then(|v| v.as_u64()), Some(1));
+        assert_eq!(
+            pill_entry.get("config_id").and_then(|v| v.as_u64()),
+            Some(1)
+        );
         let inlaid_tid = pill_entry
             .get("items")
             .and_then(|v| v.get("1"))
@@ -790,12 +1011,34 @@ mod pillar31_tests {
         assert!(is_authentic_item_pill_tid(inlaid_tid));
 
         // bagInfo must hydrate all sub-tables so pack_gamedata / ArenaScene never hit nil
-        let bag_info = root.get("bagInfo").and_then(|v| v.as_object()).expect("bagInfo object");
+        let bag_info = root
+            .get("bagInfo")
+            .and_then(|v| v.as_object())
+            .expect("bagInfo object");
         for sub in [
-            "arm", "treas", "treasure", "godarm", "god_arm", "fightSoul", "spirit",
-            "pocket", "brochure", "tally", "bingfu_fragment", "chariot", "pet",
-            "awake", "god_animal", "godanimal", "top_animal", "topanimal", "props", "item",
-            "gridStart", "gridMaxNum", "gridOpenTimes",
+            "arm",
+            "treas",
+            "treasure",
+            "godarm",
+            "god_arm",
+            "fightSoul",
+            "spirit",
+            "pocket",
+            "brochure",
+            "tally",
+            "bingfu_fragment",
+            "chariot",
+            "pet",
+            "awake",
+            "god_animal",
+            "godanimal",
+            "top_animal",
+            "topanimal",
+            "props",
+            "item",
+            "gridStart",
+            "gridMaxNum",
+            "gridOpenTimes",
         ] {
             assert!(
                 bag_info.get(sub).and_then(|v| v.as_object()).is_some(),
@@ -803,7 +1046,11 @@ mod pillar31_tests {
             );
         }
         assert!(
-            !bag_info.get("arm").and_then(|v| v.as_object()).unwrap().is_empty(),
+            !bag_info
+                .get("arm")
+                .and_then(|v| v.as_object())
+                .unwrap()
+                .is_empty(),
             "equipped weapon must be projected into opponent bagInfo.arm"
         );
     }

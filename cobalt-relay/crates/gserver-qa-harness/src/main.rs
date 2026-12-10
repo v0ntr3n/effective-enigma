@@ -11,17 +11,29 @@ use gserver_qa_harness::server::{GameServerConfig, GameTcpServer};
 
 fn main() {
     let args: Vec<String> = env::args().collect();
-    let (mut serve_mode, mut http_addr, mut tcp_addr, mut fuzz_iters) =
-        (false, "127.0.0.1:18080".to_string(), "127.0.0.1:18160".to_string(), 2_500usize);
+    let (mut serve_mode, mut http_addr, mut tcp_addr, mut fuzz_iters) = (
+        false,
+        "127.0.0.1:18080".to_string(),
+        "127.0.0.1:18160".to_string(),
+        2_500usize,
+    );
 
     let mut i = 1;
     while i < args.len() {
         match args[i].as_str() {
             "--serve" => serve_mode = true,
-            "--http-addr" if i + 1 < args.len() => { http_addr = args[i + 1].clone(); i += 1; }
-            "--tcp-addr" if i + 1 < args.len() => { tcp_addr = args[i + 1].clone(); i += 1; }
+            "--http-addr" if i + 1 < args.len() => {
+                http_addr = args[i + 1].clone();
+                i += 1;
+            }
+            "--tcp-addr" if i + 1 < args.len() => {
+                tcp_addr = args[i + 1].clone();
+                i += 1;
+            }
             "--fuzz-iters" if i + 1 < args.len() => {
-                if let Ok(n) = args[i + 1].parse() { fuzz_iters = n; }
+                if let Ok(n) = args[i + 1].parse() {
+                    fuzz_iters = n;
+                }
                 i += 1;
             }
             "--help" | "-h" => {
@@ -34,21 +46,29 @@ fn main() {
     }
 
     if serve_mode {
-        let game_server = GameTcpServer::start(&tcp_addr, GameServerConfig::default()).expect("bind GameTcpServer");
+        let game_server = GameTcpServer::start(&tcp_addr, GameServerConfig::default())
+            .expect("bind GameTcpServer");
         let bound_tcp = game_server.local_addr();
         let http_cfg = HttpGatewayConfig {
             game_tcp_host: bound_tcp.ip().to_string(),
             game_tcp_port: bound_tcp.port(),
             ..HttpGatewayConfig::default()
         };
-        let http_gateway = HttpSdkGateway::start(&http_addr, http_cfg).expect("bind HttpSdkGateway");
-        println!("[gserver-qa-harness] HTTP=http://{} TCP={bound_tcp}", http_gateway.local_addr());
+        let http_gateway =
+            HttpSdkGateway::start(&http_addr, http_cfg).expect("bind HttpSdkGateway");
+        println!(
+            "[gserver-qa-harness] HTTP=http://{} TCP={bound_tcp}",
+            http_gateway.local_addr()
+        );
         loop {
             thread::sleep(Duration::from_secs(5));
             let tel = game_server.telemetry();
             println!(
                 "[telemetry] http_reqs={} tcp_accepted={} active={} rpcs={} rejected_dos={}",
-                http_gateway.metrics().total_requests.load(Ordering::Relaxed),
+                http_gateway
+                    .metrics()
+                    .total_requests
+                    .load(Ordering::Relaxed),
                 tel.accepted_connections.load(Ordering::Relaxed),
                 tel.active_connections.load(Ordering::Relaxed),
                 tel.valid_rpcs_handled.load(Ordering::Relaxed),

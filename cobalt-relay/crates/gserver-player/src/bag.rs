@@ -129,13 +129,24 @@ impl BagType {
         })
     }
 
-    pub const fn grid_start(self) -> u32 { self.gid_range().0 }
-    pub const fn grid_end(self) -> u32 { self.gid_range().1 }
+    pub const fn grid_start(self) -> u32 {
+        self.gid_range().0
+    }
+    pub const fn grid_end(self) -> u32 {
+        self.gid_range().1
+    }
 
     pub const fn default_max_grids(self) -> u32 {
         match self {
-            Self::Arm | Self::Treasure | Self::Spirit | Self::Pet | Self::GodArm
-            | Self::Gem | Self::YanWuSoul | Self::Counsellor | Self::CounsellorEquip => 200,
+            Self::Arm
+            | Self::Treasure
+            | Self::Spirit
+            | Self::Pet
+            | Self::GodArm
+            | Self::Gem
+            | Self::YanWuSoul
+            | Self::Counsellor
+            | Self::CounsellorEquip => 200,
             Self::Awake | Self::GodAnimal | Self::TopAnimal => 100,
             _ => 10_000,
         }
@@ -143,17 +154,30 @@ impl BagType {
 
     pub const fn buy_storage_step(self) -> Option<u32> {
         match self {
-            Self::Arm | Self::Treasure | Self::Spirit | Self::Pet | Self::CounsellorEquip => Some(10),
-            Self::Awake | Self::GodArm | Self::GodAnimal | Self::Gem
-            | Self::YanWuSoul | Self::Counsellor | Self::TopAnimal => Some(5),
+            Self::Arm | Self::Treasure | Self::Spirit | Self::Pet | Self::CounsellorEquip => {
+                Some(10)
+            }
+            Self::Awake
+            | Self::GodArm
+            | Self::GodAnimal
+            | Self::Gem
+            | Self::YanWuSoul
+            | Self::Counsellor
+            | Self::TopAnimal => Some(5),
             _ => None,
         }
     }
 
     pub const fn buy_storage_limit(self) -> Option<u32> {
         match self {
-            Self::Arm | Self::Treasure | Self::Spirit | Self::Pet | Self::Gem
-            | Self::YanWuSoul | Self::Counsellor | Self::CounsellorEquip => Some(40),
+            Self::Arm
+            | Self::Treasure
+            | Self::Spirit
+            | Self::Pet
+            | Self::Gem
+            | Self::YanWuSoul
+            | Self::Counsellor
+            | Self::CounsellorEquip => Some(40),
             Self::Awake => Some(100),
             Self::GodArm => Some(80),
             Self::GodAnimal | Self::TopAnimal => Some(20),
@@ -174,14 +198,27 @@ impl BagType {
     pub const fn is_stackable(self) -> bool {
         !matches!(
             self,
-            Self::Arm | Self::Treasure | Self::Awake | Self::Spirit | Self::Pet | Self::GodArm
-            | Self::GodAnimal | Self::Brochure | Self::SoulSkill | Self::YanWu | Self::Counsellor
-            | Self::CounsellorEquip | Self::SoulStone | Self::SoulJade | Self::TopAnimal
+            Self::Arm
+                | Self::Treasure
+                | Self::Awake
+                | Self::Spirit
+                | Self::Pet
+                | Self::GodArm
+                | Self::GodAnimal
+                | Self::Brochure
+                | Self::SoulSkill
+                | Self::YanWu
+                | Self::Counsellor
+                | Self::CounsellorEquip
+                | Self::SoulStone
+                | Self::SoulJade
+                | Self::TopAnimal
         )
     }
 
     pub const fn is_template_stackable(self, template_id: u32) -> bool {
-        self.is_stackable() || (matches!(self, Self::Treasure) && matches!(template_id, 181_001 | 181_002))
+        self.is_stackable()
+            || (matches!(self, Self::Treasure) && matches!(template_id, 181_001 | 181_002))
     }
 
     pub fn from_gid(gid: u32) -> Option<Self> {
@@ -194,14 +231,56 @@ impl BagType {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ItemClass {
-    Normal, Direct, RandGift, Dress, HeroFragment, Arm, Treasure, Spirit, Awake, Pet,
-    GodArm, GodAnimal, HeroLegend, Brochure, HalidomFragment, Gem, GodArmGem, Pill,
-    BingFuFragment, SoulSkill, SoulSkillFragment, Virtual, StatueFragment, BingShuFragment,
-    JobSkill, JobSkillFragment, ArmFragment, AwakeFragment, PetFragment, GodArmFragment,
-    GodAnimalFragment, HeroLegendFragment, BrochureFragment, YanWu, YanWuFragment, YanWuSoul,
-    CounsellorFragment, Counsellor, CounsellorEquip, CounsellorEquipFragment, SoulStone,
-    SoulStoneFragment, SoulJade, SoulJadeFragment, WareHouse, PloyFragment, TopAnimal,
-    TopAnimalFragment, GreatSealFragment, TreasureFragment,
+    Normal,
+    Direct,
+    RandGift,
+    Dress,
+    HeroFragment,
+    Arm,
+    Treasure,
+    Spirit,
+    Awake,
+    Pet,
+    GodArm,
+    GodAnimal,
+    HeroLegend,
+    Brochure,
+    HalidomFragment,
+    Gem,
+    GodArmGem,
+    Pill,
+    BingFuFragment,
+    SoulSkill,
+    SoulSkillFragment,
+    Virtual,
+    StatueFragment,
+    BingShuFragment,
+    JobSkill,
+    JobSkillFragment,
+    ArmFragment,
+    AwakeFragment,
+    PetFragment,
+    GodArmFragment,
+    GodAnimalFragment,
+    HeroLegendFragment,
+    BrochureFragment,
+    YanWu,
+    YanWuFragment,
+    YanWuSoul,
+    CounsellorFragment,
+    Counsellor,
+    CounsellorEquip,
+    CounsellorEquipFragment,
+    SoulStone,
+    SoulStoneFragment,
+    SoulJade,
+    SoulJadeFragment,
+    WareHouse,
+    PloyFragment,
+    TopAnimal,
+    TopAnimalFragment,
+    GreatSealFragment,
+    TreasureFragment,
 }
 
 pub fn classify_template_id(tid: u32) -> Result<(ItemClass, BagType)> {
@@ -234,7 +313,9 @@ pub fn classify_template_id(tid: u32) -> Result<(ItemClass, BagType)> {
         1_850_001..=1_900_000 => (C::JobSkillFragment, B::JobSkillFragment),
         1_900_001..=2_000_000 => (C::SoulSkillFragment, B::Item),
         3_100_001..=3_200_000 => (C::ArmFragment, B::Fragment),
-        3_200_001..=3_300_000 | 400_000_001..=500_000_000 => (C::TreasureFragment, B::TreasureFragment),
+        3_200_001..=3_300_000 | 400_000_001..=500_000_000 => {
+            (C::TreasureFragment, B::TreasureFragment)
+        }
         3_300_001..=3_400_000 => (C::AwakeFragment, B::AwakeFragment),
         3_400_001..=3_500_000 => (C::PetFragment, B::PetFragment),
         3_500_001..=3_600_000 => (C::GodArmFragment, B::GodArmFragment),
@@ -257,20 +338,36 @@ pub fn classify_template_id(tid: u32) -> Result<(ItemClass, BagType)> {
         5_400_001..=5_500_000 => (C::TopAnimal, B::TopAnimal),
         5_500_001..=5_600_000 => (C::TopAnimalFragment, B::TopAnimalFragment),
         5_600_001..=5_700_000 => (C::GreatSealFragment, B::GreatSealFragment),
-        _ => return Err(PlayerError::InvalidParameter(format!("item_template_id {tid} is outside all ItemFactory.lua ranges"))),
+        _ => {
+            return Err(PlayerError::InvalidParameter(format!(
+                "item_template_id {tid} is outside all ItemFactory.lua ranges"
+            )))
+        }
     })
 }
 
 pub fn default_va_item_text(class: ItemClass) -> BTreeMap<String, JsonValue> {
     let mut m = BTreeMap::new();
     let set_u32 = |m: &mut BTreeMap<String, JsonValue>, kvs: &[(&str, u32)]| {
-        for &(k, v) in kvs { m.insert(k.into(), JsonValue::from(v)); }
+        for &(k, v) in kvs {
+            m.insert(k.into(), JsonValue::from(v));
+        }
     };
     let set_obj = |m: &mut BTreeMap<String, JsonValue>, keys: &[&str]| {
-        for &k in keys { m.insert(k.into(), JsonValue::empty_object()); }
+        for &k in keys {
+            m.insert(k.into(), JsonValue::empty_object());
+        }
     };
     let set_gold = |m: &mut BTreeMap<String, JsonValue>| {
-        for p in ["gold", "dark_gold", "purple_gold", "color_gold", "nirvana_gold", "gild_gold", "iron_gold"] {
+        for p in [
+            "gold",
+            "dark_gold",
+            "purple_gold",
+            "color_gold",
+            "nirvana_gold",
+            "gild_gold",
+            "iron_gold",
+        ] {
             m.insert(format!("{p}_rank"), JsonValue::from(0u32));
             m.insert(format!("{p}_level"), JsonValue::from(0u32));
         }
@@ -278,67 +375,211 @@ pub fn default_va_item_text(class: ItemClass) -> BTreeMap<String, JsonValue> {
 
     match class {
         ItemClass::Arm => {
-            set_u32(&mut m, &[("reinforce_level", 1), ("reinforce_exp", 0), ("reinforce_cost", 0), ("progress_level", 0), ("progress_exp", 0), ("star_level", 0), ("rune_id", 0), ("runeId", 0)]);
+            set_u32(
+                &mut m,
+                &[
+                    ("reinforce_level", 1),
+                    ("reinforce_exp", 0),
+                    ("reinforce_cost", 0),
+                    ("progress_level", 0),
+                    ("progress_exp", 0),
+                    ("star_level", 0),
+                    ("rune_id", 0),
+                    ("runeId", 0),
+                ],
+            );
             m.insert("refineryLock".into(), JsonValue::from(false));
             set_obj(&mut m, &["wash"]);
             set_gold(&mut m);
         }
         ItemClass::Treasure => {
-            set_u32(&mut m, &[("reinforce_level", 1), ("reinforce_exp", 0), ("reinforce_cost", 0), ("progress_level", 0), ("progress_exp", 0), ("star_level", 0)]);
+            set_u32(
+                &mut m,
+                &[
+                    ("reinforce_level", 1),
+                    ("reinforce_exp", 0),
+                    ("reinforce_cost", 0),
+                    ("progress_level", 0),
+                    ("progress_exp", 0),
+                    ("star_level", 0),
+                ],
+            );
             set_gold(&mut m);
         }
         ItemClass::Awake => {
-            set_u32(&mut m, &[("reinforce_level", 1), ("reinforce_exp", 0), ("progress_level", 0), ("progress_exp", 0), ("star_level", 0)]);
+            set_u32(
+                &mut m,
+                &[
+                    ("reinforce_level", 1),
+                    ("reinforce_exp", 0),
+                    ("progress_level", 0),
+                    ("progress_exp", 0),
+                    ("star_level", 0),
+                ],
+            );
             set_gold(&mut m);
         }
         ItemClass::Pet => {
-            set_u32(&mut m, &[("reinforce_level", 1), ("reinforce_exp", 0), ("exp", 0), ("reinforce_cost", 0), ("progress_level", 1), ("progress_exp", 0), ("break_level", 0)]);
+            set_u32(
+                &mut m,
+                &[
+                    ("reinforce_level", 1),
+                    ("reinforce_exp", 0),
+                    ("exp", 0),
+                    ("reinforce_cost", 0),
+                    ("progress_level", 1),
+                    ("progress_exp", 0),
+                    ("break_level", 0),
+                ],
+            );
             set_gold(&mut m);
         }
         ItemClass::GodArm => {
-            set_u32(&mut m, &[("upgrade_level", 0), ("progress_level", 0), ("godArm_lock", 0), ("godArm_red_rank", 0), ("godArm_gold_rank", 0)]);
-            set_obj(&mut m, &["godArm_wash", "godArm_last_wash", "godArm_wash_cost", "godArm_real_wash", "godArm_real_wash_count", "godArm_real_wash_last_info", "godArm_va_gem"]);
+            set_u32(
+                &mut m,
+                &[
+                    ("upgrade_level", 0),
+                    ("progress_level", 0),
+                    ("godArm_lock", 0),
+                    ("godArm_red_rank", 0),
+                    ("godArm_gold_rank", 0),
+                ],
+            );
+            set_obj(
+                &mut m,
+                &[
+                    "godArm_wash",
+                    "godArm_last_wash",
+                    "godArm_wash_cost",
+                    "godArm_real_wash",
+                    "godArm_real_wash_count",
+                    "godArm_real_wash_last_info",
+                    "godArm_va_gem",
+                ],
+            );
             set_gold(&mut m);
         }
-        ItemClass::Spirit => set_u32(&mut m, &[("reinforce_level", 1), ("reinforce_exp", 0), ("progress_level", 0), ("total_exp", 0), ("gold_rank", 0), ("dark_gold_rank", 0), ("purple_gold_rank", 0)]),
-        ItemClass::Dress => set_u32(&mut m, &[("dress_level", 1), ("reinforce_level", 1), ("progress_level", 0), ("exp", 0)]),
+        ItemClass::Spirit => set_u32(
+            &mut m,
+            &[
+                ("reinforce_level", 1),
+                ("reinforce_exp", 0),
+                ("progress_level", 0),
+                ("total_exp", 0),
+                ("gold_rank", 0),
+                ("dark_gold_rank", 0),
+                ("purple_gold_rank", 0),
+            ],
+        ),
+        ItemClass::Dress => set_u32(
+            &mut m,
+            &[
+                ("dress_level", 1),
+                ("reinforce_level", 1),
+                ("progress_level", 0),
+                ("exp", 0),
+            ],
+        ),
         ItemClass::GodAnimal => {
-            set_u32(&mut m, &[
-                ("reinforce_level", 1), ("reinforce_exp", 0), ("exp", 0), ("reinforce_cost", 0),
-                ("star_level", 0), ("progress_level", 0), ("progress_exp", 0),
-                ("godAnimal_red_rank", 0), ("godAnimal_red_level", 0),
-                ("route", 0), ("purple_gold_route", 0), ("color_gold_route", 0), ("nirvana_gold_route", 0),
-                ("origin_quality", 6),
-            ]);
+            set_u32(
+                &mut m,
+                &[
+                    ("reinforce_level", 1),
+                    ("reinforce_exp", 0),
+                    ("exp", 0),
+                    ("reinforce_cost", 0),
+                    ("star_level", 0),
+                    ("progress_level", 0),
+                    ("progress_exp", 0),
+                    ("godAnimal_red_rank", 0),
+                    ("godAnimal_red_level", 0),
+                    ("route", 0),
+                    ("purple_gold_route", 0),
+                    ("color_gold_route", 0),
+                    ("nirvana_gold_route", 0),
+                    ("origin_quality", 6),
+                ],
+            );
             set_gold(&mut m);
         }
         ItemClass::TopAnimal => {
-            set_u32(&mut m, &[
-                ("reinforce_level", 1), ("reinforce_exp", 0), ("exp", 0), ("reinforce_cost", 0),
-                ("star_level", 0), ("progress_level", 0), ("progress_exp", 0),
-                ("topAnimal_red_rank", 0), ("topAnimal_red_level", 0),
-                ("route", 0), ("purple_gold_route", 0), ("color_gold_route", 0), ("nirvana_gold_route", 0),
-                ("origin_quality", 11),
-            ]);
+            set_u32(
+                &mut m,
+                &[
+                    ("reinforce_level", 1),
+                    ("reinforce_exp", 0),
+                    ("exp", 0),
+                    ("reinforce_cost", 0),
+                    ("star_level", 0),
+                    ("progress_level", 0),
+                    ("progress_exp", 0),
+                    ("topAnimal_red_rank", 0),
+                    ("topAnimal_red_level", 0),
+                    ("route", 0),
+                    ("purple_gold_route", 0),
+                    ("color_gold_route", 0),
+                    ("nirvana_gold_route", 0),
+                    ("origin_quality", 11),
+                ],
+            );
             set_gold(&mut m);
         }
         ItemClass::Brochure => {
-            set_u32(&mut m, &[("brochure_lock", 0), ("reinforce_level", 0), ("reinforce_exp", 0), ("progress_level", 0), ("red_rank", 0), ("red_level", 0)]);
+            set_u32(
+                &mut m,
+                &[
+                    ("brochure_lock", 0),
+                    ("reinforce_level", 0),
+                    ("reinforce_exp", 0),
+                    ("progress_level", 0),
+                    ("red_rank", 0),
+                    ("red_level", 0),
+                ],
+            );
             set_gold(&mut m);
         }
-        ItemClass::SoulSkill => set_u32(&mut m, &[("reinforce_level", 1), ("reinforce_exp", 0), ("reinforce_cost", 0), ("star_level", 0), ("progress_level", 0)]),
+        ItemClass::SoulSkill => set_u32(
+            &mut m,
+            &[
+                ("reinforce_level", 1),
+                ("reinforce_exp", 0),
+                ("reinforce_cost", 0),
+                ("star_level", 0),
+                ("progress_level", 0),
+            ],
+        ),
         ItemClass::YanWu => {
             set_u32(&mut m, &[("reinforce_level", 0), ("progress_level", 1)]);
             set_obj(&mut m, &["yanwu_soul"]);
         }
         ItemClass::Counsellor => {
-            set_u32(&mut m, &[("progress_level", 1), ("total_exp", 0), ("star_level", 0), ("counsellor_awake", 0)]);
+            set_u32(
+                &mut m,
+                &[
+                    ("progress_level", 1),
+                    ("total_exp", 0),
+                    ("star_level", 0),
+                    ("counsellor_awake", 0),
+                ],
+            );
             set_obj(&mut m, &["counsellor_wash"]);
         }
         ItemClass::CounsellorEquip => set_u32(&mut m, &[("progress_level", 0), ("star_level", 0)]),
         ItemClass::SoulStone | ItemClass::SoulJade => {
-            let key = if class == ItemClass::SoulStone { "soul_stone_power" } else { "soul_jade_qi" };
-            set_u32(&mut m, &[("upgrade_level", 0), ("star_level", 0), ("wash_num", 0), (key, 0)]);
+            let key = if class == ItemClass::SoulStone {
+                "soul_stone_power"
+            } else {
+                "soul_jade_qi"
+            };
+            set_u32(
+                &mut m,
+                &[
+                    ("upgrade_level", 0),
+                    ("star_level", 0),
+                    ("wash_num", 0),
+                    (key, 0),
+                ],
+            );
             set_obj(&mut m, &["item_unlock", "wash_attr", "halo_attr"]);
         }
         _ => {}
@@ -384,29 +625,62 @@ pub struct BagItem {
 }
 
 impl BagItem {
-    pub fn new(gid: u32, item_id: u64, item_template_id: u32, item_num: u32, item_time: u64) -> Result<Self> {
+    pub fn new(
+        gid: u32,
+        item_id: u64,
+        item_template_id: u32,
+        item_num: u32,
+        item_time: u64,
+    ) -> Result<Self> {
         let (class, _) = classify_template_id(item_template_id)?;
         let mut va_item_text = default_va_item_text(class);
         if matches!(class, ItemClass::GodAnimal | ItemClass::TopAnimal) {
-            let origin_q = u32::from(gserver_data::AuthenticGameDb::global().item_origin_quality(item_template_id));
+            let origin_q = u32::from(
+                gserver_data::AuthenticGameDb::global().item_origin_quality(item_template_id),
+            );
             va_item_text.insert("origin_quality".into(), JsonValue::from(origin_q));
-            va_item_text.entry("route".into()).or_insert(JsonValue::Int(0));
+            va_item_text
+                .entry("route".into())
+                .or_insert(JsonValue::Int(0));
         }
-        Ok(Self { gid, item_id, item_template_id, item_num, item_time, item_bind: 0, va_item_text })
+        Ok(Self {
+            gid,
+            item_id,
+            item_template_id,
+            item_num,
+            item_time,
+            item_bind: 0,
+            va_item_text,
+        })
     }
 
     pub fn is_locked(&self) -> bool {
-        self.va_item_text.get("refineryLock").and_then(JsonValue::as_bool) == Some(true)
-            || ["godArm_lock", "brochure_lock"].iter().any(|k| self.va_item_text.get(*k).and_then(JsonValue::as_u64).unwrap_or(0) != 0)
+        self.va_item_text
+            .get("refineryLock")
+            .and_then(JsonValue::as_bool)
+            == Some(true)
+            || ["godArm_lock", "brochure_lock"].iter().any(|k| {
+                self.va_item_text
+                    .get(*k)
+                    .and_then(JsonValue::as_u64)
+                    .unwrap_or(0)
+                    != 0
+            })
     }
 
     pub fn to_wire_json(&self) -> JsonValue {
         let mut va = self.va_item_text.clone();
         sync_va_item_key_aliases(self.item_template_id, &mut va);
-        if matches!(classify_template_id(self.item_template_id), Ok((ItemClass::GodAnimal | ItemClass::TopAnimal, _))) {
+        if matches!(
+            classify_template_id(self.item_template_id),
+            Ok((ItemClass::GodAnimal | ItemClass::TopAnimal, _))
+        ) {
             va.entry("route".into()).or_insert(JsonValue::Int(0));
             va.entry("origin_quality".into()).or_insert_with(|| {
-                JsonValue::from(u32::from(gserver_data::AuthenticGameDb::global().item_origin_quality(self.item_template_id)))
+                JsonValue::from(u32::from(
+                    gserver_data::AuthenticGameDb::global()
+                        .item_origin_quality(self.item_template_id),
+                ))
             });
         }
         jobj! {
@@ -444,11 +718,17 @@ pub struct BagDelta {
 }
 
 impl BagDelta {
-    pub fn new() -> Self { Self::default() }
-    pub fn is_empty(&self) -> bool { self.upserted.is_empty() && self.removed_gids.is_empty() }
+    pub fn new() -> Self {
+        Self::default()
+    }
+    pub fn is_empty(&self) -> bool {
+        self.upserted.is_empty() && self.removed_gids.is_empty()
+    }
 
     pub fn record_item(&mut self, item: BagItem) {
-        if item.gid == 0 { return; }
+        if item.gid == 0 {
+            return;
+        }
         if item.item_num == 0 {
             self.record_remove(item.gid);
         } else {
@@ -458,7 +738,9 @@ impl BagDelta {
     }
 
     pub fn record_items<I: IntoIterator<Item = BagItem>>(&mut self, items: I) {
-        for item in items { self.record_item(item); }
+        for item in items {
+            self.record_item(item);
+        }
     }
 
     pub fn record_remove(&mut self, gid: u32) {
@@ -469,8 +751,12 @@ impl BagDelta {
     }
 
     pub fn merge(&mut self, other: BagDelta) {
-        for gid in other.removed_gids { self.record_remove(gid); }
-        for (_, item) in other.upserted { self.record_item(item); }
+        for gid in other.removed_gids {
+            self.record_remove(gid);
+        }
+        for (_, item) in other.upserted {
+            self.record_item(item);
+        }
     }
 
     pub fn to_gid_map_json(&self) -> JsonValue {
@@ -479,7 +765,11 @@ impl BagDelta {
             map.insert(gid.to_string(), JsonValue::empty_object());
         }
         for (&gid, item) in &self.upserted {
-            let v = if item.item_num == 0 { JsonValue::empty_object() } else { item.to_wire_json() };
+            let v = if item.item_num == 0 {
+                JsonValue::empty_object()
+            } else {
+                item.to_wire_json()
+            };
             map.insert(gid.to_string(), v);
         }
         JsonValue::Object(map)
@@ -510,12 +800,15 @@ impl PartialEq for InventoryState {
 }
 
 impl Default for InventoryState {
-    fn default() -> Self { Self::new() }
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl InventoryState {
     pub fn new() -> Self {
-        let (mut grid_max_num, mut grid_open_times, mut bags) = (BTreeMap::new(), BTreeMap::new(), BTreeMap::new());
+        let (mut grid_max_num, mut grid_open_times, mut bags) =
+            (BTreeMap::new(), BTreeMap::new(), BTreeMap::new());
         let mut next_free_gid_hints = [0u32; 42];
         for bag in BagType::ALL {
             grid_max_num.insert(bag, bag.default_max_grids());
@@ -594,7 +887,9 @@ impl InventoryState {
         let item_id = item.item_id;
         let sub = self.bags.entry(bag_type).or_default();
         if let Some(prev) = sub.insert(gid, item) {
-            if prev.item_id != item_id && self.item_index.get(&prev.item_id) == Some(&(bag_type, gid)) {
+            if prev.item_id != item_id
+                && self.item_index.get(&prev.item_id) == Some(&(bag_type, gid))
+            {
                 self.item_index.remove(&prev.item_id);
             }
         }
@@ -623,9 +918,14 @@ impl InventoryState {
     }
 
     pub fn count_by_template(&self, template_id: u32) -> u64 {
-        let Ok((_, bag_type)) = classify_template_id(template_id) else { return 0; };
+        let Ok((_, bag_type)) = classify_template_id(template_id) else {
+            return 0;
+        };
         self.bags.get(&bag_type).map_or(0, |sub| {
-            sub.values().filter(|it| it.item_template_id == template_id).map(|it| u64::from(it.item_num)).sum()
+            sub.values()
+                .filter(|it| it.item_template_id == template_id)
+                .map(|it| u64::from(it.item_num))
+                .sum()
         })
     }
 
@@ -638,9 +938,11 @@ impl InventoryState {
     }
 
     fn scan_by_item_id(&self, item_id: u64) -> Option<(BagType, &BagItem)> {
-        self.bags
-            .iter()
-            .find_map(|(&bt, sub)| sub.values().find(|it| it.item_id == item_id).map(|it| (bt, it)))
+        self.bags.iter().find_map(|(&bt, sub)| {
+            sub.values()
+                .find(|it| it.item_id == item_id)
+                .map(|it| (bt, it))
+        })
     }
 
     pub fn get_by_item_id(&self, item_id: u64) -> Option<(BagType, &BagItem)> {
@@ -687,20 +989,35 @@ impl InventoryState {
 
     pub fn find_first_by_template(&self, template_id: u32) -> Option<&BagItem> {
         let (_, bag_type) = classify_template_id(template_id).ok()?;
-        self.bags.get(&bag_type)?.values().find(|it| it.item_template_id == template_id)
+        self.bags
+            .get(&bag_type)?
+            .values()
+            .find(|it| it.item_template_id == template_id)
     }
 
     pub fn next_free_gid(&self, bag_type: BagType) -> Result<u32> {
         let (start, hard_end) = bag_type.gid_range();
-        let max_grids = self.grid_max_num.get(&bag_type).copied().unwrap_or_else(|| bag_type.default_max_grids());
-        let sub = self.bags.get(&bag_type).ok_or_else(|| PlayerError::InvalidParameter("missing sub-bag".into()))?;
+        let max_grids = self
+            .grid_max_num
+            .get(&bag_type)
+            .copied()
+            .unwrap_or_else(|| bag_type.default_max_grids());
+        let sub = self
+            .bags
+            .get(&bag_type)
+            .ok_or_else(|| PlayerError::InvalidParameter("missing sub-bag".into()))?;
         if sub.len() as u32 >= max_grids {
-            return Err(PlayerError::BagFull { bag_type: bag_type.vnsg2_key(), max_grids });
+            return Err(PlayerError::BagFull {
+                bag_type: bag_type.vnsg2_key(),
+                max_grids,
+            });
         }
         if sub.is_empty() {
             return Ok(start);
         }
-        let cap_end = start.saturating_add(max_grids.saturating_sub(1)).min(hard_end);
+        let cap_end = start
+            .saturating_add(max_grids.saturating_sub(1))
+            .min(hard_end);
         let hint = self.next_free_gid_hints[bag_type.index()].max(start);
         if hint <= cap_end && !sub.contains_key(&hint) {
             return Ok(hint);
@@ -709,13 +1026,19 @@ impl InventoryState {
         (start..wrap_end)
             .chain(hint..=cap_end)
             .find(|cand| !sub.contains_key(cand))
-            .ok_or(PlayerError::BagFull { bag_type: bag_type.vnsg2_key(), max_grids })
+            .ok_or(PlayerError::BagFull {
+                bag_type: bag_type.vnsg2_key(),
+                max_grids,
+            })
     }
 
     pub fn insert_instance(&mut self, mut item: BagItem) -> Result<BagItem> {
         let (_, bag_type) = classify_template_id(item.item_template_id)?;
         if bag_type.is_template_stackable(item.item_template_id) {
-            if let Some(existing) = self.bags.get_mut(&bag_type).and_then(|sub| sub.values_mut().find(|it| it.item_template_id == item.item_template_id)) {
+            if let Some(existing) = self.bags.get_mut(&bag_type).and_then(|sub| {
+                sub.values_mut()
+                    .find(|it| it.item_template_id == item.item_template_id)
+            }) {
                 existing.item_num = existing.item_num.saturating_add(item.item_num.max(1));
                 return Ok(existing.clone());
             }
@@ -727,34 +1050,64 @@ impl InventoryState {
 
     pub fn expand_bag_grids(&mut self, bag_type: BagType, add_grids: u32, add_times: u32) {
         let hard_cap = bag_type.grid_end() - bag_type.grid_start() + 1;
-        let max_entry = self.grid_max_num.entry(bag_type).or_insert_with(|| bag_type.default_max_grids());
+        let max_entry = self
+            .grid_max_num
+            .entry(bag_type)
+            .or_insert_with(|| bag_type.default_max_grids());
         *max_entry = max_entry.saturating_add(add_grids).min(hard_cap);
         let times_entry = self.grid_open_times.entry(bag_type).or_insert(0);
         *times_entry = times_entry.saturating_add(add_times);
     }
 
-    pub fn to_bag_update_payload(delta: &BagDelta) -> JsonValue { delta.to_bag_update_payload() }
-    pub fn to_vnsg2_bag_info(&self) -> JsonValue { self.to_vnsg2_bag_info_filtered(false) }
-    pub fn to_vnsg2_tm_bag_info(&self) -> JsonValue { self.to_vnsg2_bag_info_filtered(true) }
+    pub fn to_bag_update_payload(delta: &BagDelta) -> JsonValue {
+        delta.to_bag_update_payload()
+    }
+    pub fn to_vnsg2_bag_info(&self) -> JsonValue {
+        self.to_vnsg2_bag_info_filtered(false)
+    }
+    pub fn to_vnsg2_tm_bag_info(&self) -> JsonValue {
+        self.to_vnsg2_bag_info_filtered(true)
+    }
 
     fn to_vnsg2_bag_info_filtered(&self, include_tm_warehouse: bool) -> JsonValue {
         let mut root = BTreeMap::new();
-        root.insert("daily_use".into(), JsonValue::Object(
-            self.daily_use.iter().map(|(tid, c)| (tid.to_string(), JsonValue::from(*c))).collect()
-        ));
+        root.insert(
+            "daily_use".into(),
+            JsonValue::Object(
+                self.daily_use
+                    .iter()
+                    .map(|(tid, c)| (tid.to_string(), JsonValue::from(*c)))
+                    .collect(),
+            ),
+        );
 
-        let (mut grid_start, mut grid_max, mut grid_open) = (BTreeMap::new(), BTreeMap::new(), BTreeMap::new());
+        let (mut grid_start, mut grid_max, mut grid_open) =
+            (BTreeMap::new(), BTreeMap::new(), BTreeMap::new());
         for bag in BagType::ALL {
             let key = bag.vnsg2_key();
             grid_start.insert(key.into(), JsonValue::from(bag.grid_start()));
-            grid_max.insert(key.into(), JsonValue::from(self.grid_max_num.get(&bag).copied().unwrap_or_else(|| bag.default_max_grids())));
-            grid_open.insert(key.into(), JsonValue::from(self.grid_open_times.get(&bag).copied().unwrap_or(0)));
+            grid_max.insert(
+                key.into(),
+                JsonValue::from(
+                    self.grid_max_num
+                        .get(&bag)
+                        .copied()
+                        .unwrap_or_else(|| bag.default_max_grids()),
+                ),
+            );
+            grid_open.insert(
+                key.into(),
+                JsonValue::from(self.grid_open_times.get(&bag).copied().unwrap_or(0)),
+            );
 
             let mut sub_obj = BTreeMap::new();
             if bag != BagType::WareHouse || include_tm_warehouse {
                 if let Some(sub) = self.bags.get(&bag) {
                     for (gid, item) in sub {
-                        if !(include_tm_warehouse && bag == BagType::Item && matches!(item.item_template_id, 20911 | 21000)) {
+                        if !(include_tm_warehouse
+                            && bag == BagType::Item
+                            && matches!(item.item_template_id, 20911 | 21000))
+                        {
                             sub_obj.insert(gid.to_string(), item.to_wire_json());
                         }
                     }
@@ -805,17 +1158,25 @@ impl InventoryState {
                 .or_insert_with(JsonValue::empty_object);
         }
         for &(alias, src) in ALIASES {
-            let val = root.get(src).cloned().unwrap_or_else(JsonValue::empty_object);
+            let val = root
+                .get(src)
+                .cloned()
+                .unwrap_or_else(JsonValue::empty_object);
             root.entry(alias.into()).or_insert(val);
         }
         for empty_sub in ["dress", "chariot", "chariotFrag"] {
-            root.entry(empty_sub.into()).or_insert_with(JsonValue::empty_object);
+            root.entry(empty_sub.into())
+                .or_insert_with(JsonValue::empty_object);
         }
-        root.entry("daily_use".into()).or_insert_with(JsonValue::empty_object);
+        root.entry("daily_use".into())
+            .or_insert_with(JsonValue::empty_object);
 
         for (meta_key, default_fn) in [
             ("gridStart", BagType::grid_start as fn(BagType) -> u32),
-            ("gridMaxNum", BagType::default_max_grids as fn(BagType) -> u32),
+            (
+                "gridMaxNum",
+                BagType::default_max_grids as fn(BagType) -> u32,
+            ),
         ] {
             let mut meta = root
                 .get(meta_key)
@@ -831,7 +1192,8 @@ impl InventoryState {
                     meta.entry(alias.into()).or_insert(v);
                 }
             }
-            meta.entry("chariot".into()).or_insert_with(|| JsonValue::from(200u32));
+            meta.entry("chariot".into())
+                .or_insert_with(|| JsonValue::from(200u32));
             root.insert(meta_key.into(), JsonValue::Object(meta));
         }
 
@@ -850,20 +1212,39 @@ impl InventoryState {
                 open_meta.entry(alias.into()).or_insert(v);
             }
         }
-        open_meta.entry("chariot".into()).or_insert_with(|| JsonValue::from(0u32));
+        open_meta
+            .entry("chariot".into())
+            .or_insert_with(|| JsonValue::from(0u32));
         root.insert("gridOpenTimes".into(), JsonValue::Object(open_meta));
     }
 
     pub fn to_storage_json(&self) -> JsonValue {
-        let (mut grid_max, mut grid_open, mut bags_obj) = (BTreeMap::new(), BTreeMap::new(), BTreeMap::new());
+        let (mut grid_max, mut grid_open, mut bags_obj) =
+            (BTreeMap::new(), BTreeMap::new(), BTreeMap::new());
         for bag in BagType::ALL {
             let key = bag.vnsg2_key();
-            grid_max.insert(key.into(), JsonValue::from(self.grid_max_num.get(&bag).copied().unwrap_or_else(|| bag.default_max_grids())));
-            grid_open.insert(key.into(), JsonValue::from(self.grid_open_times.get(&bag).copied().unwrap_or(0)));
+            grid_max.insert(
+                key.into(),
+                JsonValue::from(
+                    self.grid_max_num
+                        .get(&bag)
+                        .copied()
+                        .unwrap_or_else(|| bag.default_max_grids()),
+                ),
+            );
+            grid_open.insert(
+                key.into(),
+                JsonValue::from(self.grid_open_times.get(&bag).copied().unwrap_or(0)),
+            );
             if let Some(sub) = self.bags.get(&bag).filter(|s| !s.is_empty()) {
-                bags_obj.insert(key.into(), JsonValue::Object(
-                    sub.iter().map(|(gid, it)| (gid.to_string(), it.to_wire_json())).collect()
-                ));
+                bags_obj.insert(
+                    key.into(),
+                    JsonValue::Object(
+                        sub.iter()
+                            .map(|(gid, it)| (gid.to_string(), it.to_wire_json()))
+                            .collect(),
+                    ),
+                );
             }
         }
         jobj! {
@@ -879,15 +1260,26 @@ impl InventoryState {
         let r = JsonObjReader::new(val, "InventoryState")?;
         if let Some(daily) = r.opt_obj("daily_use")? {
             for (k, v) in daily {
-                let tid: u32 = k.parse().map_err(|_| PlayerError::Json(format!("invalid daily_use key '{k}'")))?;
-                let num = v.as_u64().and_then(|n| u32::try_from(n).ok()).ok_or_else(|| PlayerError::Json("invalid daily_use count".into()))?;
+                let tid: u32 = k
+                    .parse()
+                    .map_err(|_| PlayerError::Json(format!("invalid daily_use key '{k}'")))?;
+                let num = v
+                    .as_u64()
+                    .and_then(|n| u32::try_from(n).ok())
+                    .ok_or_else(|| PlayerError::Json("invalid daily_use count".into()))?;
                 state.daily_use.insert(tid, num);
             }
         }
-        for (field, dest) in [("grid_max_num", &mut state.grid_max_num), ("grid_open_times", &mut state.grid_open_times)] {
+        for (field, dest) in [
+            ("grid_max_num", &mut state.grid_max_num),
+            ("grid_open_times", &mut state.grid_open_times),
+        ] {
             if let Some(obj) = r.opt_obj(field)? {
                 for (k, v) in obj {
-                    if let (Some(bt), Some(n)) = (BagType::from_key(k), v.as_u64().and_then(|x| u32::try_from(x).ok())) {
+                    if let (Some(bt), Some(n)) = (
+                        BagType::from_key(k),
+                        v.as_u64().and_then(|x| u32::try_from(x).ok()),
+                    ) {
                         dest.insert(bt, n);
                     }
                 }
@@ -895,11 +1287,16 @@ impl InventoryState {
         }
         if let Some(bags_obj) = r.opt_obj("bags")? {
             for (k, sub_val) in bags_obj {
-                let bt = BagType::from_key(k).ok_or_else(|| PlayerError::Json(format!("unknown sub-bag key '{k}'")))?;
-                let sub_map = sub_val.as_object().ok_or_else(|| PlayerError::Json(format!("sub-bag '{k}' must be object")))?;
+                let bt = BagType::from_key(k)
+                    .ok_or_else(|| PlayerError::Json(format!("unknown sub-bag key '{k}'")))?;
+                let sub_map = sub_val
+                    .as_object()
+                    .ok_or_else(|| PlayerError::Json(format!("sub-bag '{k}' must be object")))?;
                 let target = state.bags.entry(bt).or_default();
                 for (gid_str, item_val) in sub_map {
-                    let gid: u32 = gid_str.parse().map_err(|_| PlayerError::Json(format!("invalid gid '{gid_str}'")))?;
+                    let gid: u32 = gid_str
+                        .parse()
+                        .map_err(|_| PlayerError::Json(format!("invalid gid '{gid_str}'")))?;
                     let mut item = BagItem::from_json(item_val)?;
                     item.gid = gid;
                     target.insert(gid, item);

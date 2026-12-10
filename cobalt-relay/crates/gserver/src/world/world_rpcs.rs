@@ -8,7 +8,9 @@ use gserver_gameplay::town::TownRoomManager;
 use gserver_player::{CurrencyType, JsonValue as PlayerJson};
 use gserver_protocol::{S2cEnvelope, Value};
 
-use crate::bridge::{dto_to_amf3, player_json_to_amf3, profile_to_gameplay_state_with_store, u64_to_amf3};
+use crate::bridge::{
+    dto_to_amf3, player_json_to_amf3, profile_to_gameplay_state_with_store, u64_to_amf3,
+};
 use crate::bxh_snapshot::build_self_rank_entry;
 
 use super::{ConnectionSession, HandledRpc, LoggedInRpcCtx, ServerWorld, WorldInner};
@@ -63,7 +65,10 @@ impl ServerWorld {
                     Ok(opt) => opt.unwrap_or(1001),
                     Err(code) => return Some(Self::err_reply(req, &code, now_i64)),
                 };
-                let gp_dto = guard.gameplay.copy.get_chapter_ext(uid, chap_id, copy_is_tm);
+                let gp_dto = guard
+                    .gameplay
+                    .copy
+                    .get_chapter_ext(uid, chap_id, copy_is_tm);
                 let mut ret_val = dto_to_amf3(&gp_dto, true);
                 // Populate `va_copy` required by `CopyInfoDataController` & `MainScene:isGuideFirstFight`!
                 // Scope first-fight tutorial synthesis strictly to chapter 1001 (`100101`).
@@ -71,15 +76,26 @@ impl ServerWorld {
                 if let Some(info_map) = gp_dto.get("va_copy_info").and_then(|v| v.as_map()) {
                     for (stage_k, rec) in info_map {
                         let raw_stars = rec.get("star").and_then(|s| s.as_i64()).unwrap_or(0);
-                        let stars = if !copy_is_tm && chap_id == 1001 && stage_k == "100101" && raw_stars == 0 {
+                        let stars = if !copy_is_tm
+                            && chap_id == 1001
+                            && stage_k == "100101"
+                            && raw_stars == 0
+                        {
                             3
                         } else {
                             raw_stars
                         };
                         let reset_num = rec.get("reset_num").and_then(|r| r.as_i64()).unwrap_or(0);
                         let pass_num = rec.get("pass").and_then(|p| p.as_i64()).unwrap_or(0);
-                        let effective_pass = if pass_num > 0 { pass_num } else if stars > 0 { 1 } else { 0 };
-                        let box_status = rec.get("box_status").and_then(|b| b.as_i64()).unwrap_or(0);
+                        let effective_pass = if pass_num > 0 {
+                            pass_num
+                        } else if stars > 0 {
+                            1
+                        } else {
+                            0
+                        };
+                        let box_status =
+                            rec.get("box_status").and_then(|b| b.as_i64()).unwrap_or(0);
                         va_copy_entries.push((
                             stage_k.clone(),
                             Value::map([
@@ -87,12 +103,18 @@ impl ServerWorld {
                                 ("normal_star", Value::Int(stars as i32)),
                                 ("star_status", Value::Int(0)),
                                 ("pass", Value::Int(effective_pass as i32)),
-                                ("box_reward", Value::Int(if box_status >= 2 { 1 } else { 0 })),
+                                (
+                                    "box_reward",
+                                    Value::Int(if box_status >= 2 { 1 } else { 0 }),
+                                ),
                             ]),
                         ));
                     }
                 }
-                if !copy_is_tm && chap_id == 1001 && !va_copy_entries.iter().any(|(k, _)| k == "100101") {
+                if !copy_is_tm
+                    && chap_id == 1001
+                    && !va_copy_entries.iter().any(|(k, _)| k == "100101")
+                {
                     va_copy_entries.push((
                         "100101".to_string(),
                         Value::map([
@@ -114,9 +136,13 @@ impl ServerWorld {
                 let Some(profile) = guard.store.get_player(uid).cloned() else {
                     return Some(Self::err_reply(req, "player_missing", now_i64));
                 };
-                let msg = req.args.get(1).and_then(Value::as_str)
+                let msg = req
+                    .args
+                    .get(1)
+                    .and_then(Value::as_str)
                     .or_else(|| req.args.first().and_then(Value::as_str))
-                    .unwrap_or("").to_string();
+                    .unwrap_or("")
+                    .to_string();
                 let mut payload = vec![
                     ("sender_uname", Value::String(profile.uname.clone())),
                     ("sender_uid", u64_to_amf3(uid)),
@@ -129,24 +155,37 @@ impl ServerWorld {
                 if profile.dress_id > 0 {
                     payload.push(("dress_id", Value::Int(profile.dress_id as i32)));
                 }
-                let push_env = S2cEnvelope::push("re.barrage.sendmessage", Value::map(payload)).with_time(now_i64);
-                let peer_envelopes = self.peers.read().keys().copied()
+                let push_env = S2cEnvelope::push("re.barrage.sendmessage", Value::map(payload))
+                    .with_time(now_i64);
+                let peer_envelopes = self
+                    .peers
+                    .read()
+                    .keys()
+                    .copied()
                     .filter(|&peer_uid| peer_uid != uid)
                     .map(|peer_uid| (peer_uid, push_env.clone()))
                     .collect();
-                let mut main_env = S2cEnvelope::ok_response(&req.callback_name, Value::Bool(true)).with_time(now_i64);
+                let mut main_env = S2cEnvelope::ok_response(&req.callback_name, Value::Bool(true))
+                    .with_time(now_i64);
                 if !session.session_token.is_empty() {
                     main_env = main_env.with_token(session.session_token.clone());
                 }
-                HandledRpc { caller_envelopes: vec![main_env, push_env], peer_envelopes }
+                HandledRpc {
+                    caller_envelopes: vec![main_env, push_env],
+                    peer_envelopes,
+                }
             }
 
             "evaluate.getHeroEvaluate" => {
-                let htid = match crate::player_rpcs::parse_optional_nonneg_u32(req.args.first(), "invalid_htid") {
+                let htid = match crate::player_rpcs::parse_optional_nonneg_u32(
+                    req.args.first(),
+                    "invalid_htid",
+                ) {
                     Ok(opt) => opt.unwrap_or(0),
                     Err(code) => return Some(Self::err_reply(req, &code, now_i64)),
                 };
-                let (mut praise_eids, mut hot_evals, mut other_evals) = (Vec::new(), Vec::new(), Vec::new());
+                let (mut praise_eids, mut hot_evals, mut other_evals) =
+                    (Vec::new(), Vec::new(), Vec::new());
                 for e in guard.evaluates.get(&htid).cloned().unwrap_or_default() {
                     if e.praised_uids.contains(&uid) {
                         praise_eids.push(Value::Int(e.eid as i32));
@@ -163,48 +202,74 @@ impl ServerWorld {
                         ("negative", Value::Int(e.negative as i32)),
                         ("va_message", va_msg),
                     ]);
-                    if e.praise > 0 { hot_evals.push(item); } else { other_evals.push(item); }
+                    if e.praise > 0 {
+                        hot_evals.push(item);
+                    } else {
+                        other_evals.push(item);
+                    }
                 }
-                Self::ok_reply(req, session, Value::map([
-                    ("praiseEids", Value::dense_array(praise_eids)),
-                    ("hotEvaluate", Value::dense_array(hot_evals)),
-                    ("otherEvaluate", Value::dense_array(other_evals)),
-                ]), now_i64)
+                Self::ok_reply(
+                    req,
+                    session,
+                    Value::map([
+                        ("praiseEids", Value::dense_array(praise_eids)),
+                        ("hotEvaluate", Value::dense_array(hot_evals)),
+                        ("otherEvaluate", Value::dense_array(other_evals)),
+                    ]),
+                    now_i64,
+                )
             }
 
             "evaluate.doEvaluate" => {
                 let Some(profile) = guard.store.get_player(uid).cloned() else {
                     return Some(Self::err_reply(req, "player_missing", now_i64));
                 };
-                let htid = match crate::player_rpcs::parse_optional_nonneg_u32(req.args.first(), "invalid_htid") {
+                let htid = match crate::player_rpcs::parse_optional_nonneg_u32(
+                    req.args.first(),
+                    "invalid_htid",
+                ) {
                     Ok(opt) => opt.unwrap_or(0),
                     Err(code) => return Some(Self::err_reply(req, &code, now_i64)),
                 };
-                let msg = req.args.get(1).and_then(Value::as_str).unwrap_or("").to_string();
+                let msg = req
+                    .args
+                    .get(1)
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .to_string();
                 guard.eval_seq += 1;
                 let eid = guard.eval_seq;
-                guard.evaluates.entry(htid).or_default().push(HeroEvalEntry {
-                    eid,
-                    sender_uid: uid,
-                    sender_uname: profile.uname,
-                    sender_utid: profile.utid,
-                    message: msg,
-                    praise: 0,
-                    negative: 0,
-                    praised_uids: BTreeSet::new(),
-                });
+                guard
+                    .evaluates
+                    .entry(htid)
+                    .or_default()
+                    .push(HeroEvalEntry {
+                        eid,
+                        sender_uid: uid,
+                        sender_uname: profile.uname,
+                        sender_utid: profile.utid,
+                        message: msg,
+                        praise: 0,
+                        negative: 0,
+                        praised_uids: BTreeSet::new(),
+                    });
                 Self::ok_reply(req, session, Value::Int(eid as i32), now_i64)
             }
 
             "evaluate.praise" | "evaluate.negative" => {
-                let Ok(Some(eid)) = crate::player_rpcs::parse_optional_positive_u32(req.args.first(), "invalid_eval_id") else {
+                let Ok(Some(eid)) = crate::player_rpcs::parse_optional_positive_u32(
+                    req.args.first(),
+                    "invalid_eval_id",
+                ) else {
                     return Some(Self::err_reply(req, "invalid_eval_id", now_i64));
                 };
                 let is_praise = norm_world_method == "evaluate.praise";
                 for list in guard.evaluates.values_mut() {
                     if let Some(entry) = list.iter_mut().find(|e| e.eid == eid) {
                         if is_praise {
-                            if entry.praised_uids.insert(uid) { entry.praise += 1; }
+                            if entry.praised_uids.insert(uid) {
+                                entry.praise += 1;
+                            }
                         } else {
                             entry.negative += 1;
                         }
@@ -216,51 +281,99 @@ impl ServerWorld {
 
             "friend.getFriendInfo" => {
                 let mut flist = Vec::new();
-                if let Some(p) = session.logged_in_uid.and_then(|u| guard.store.get_player(u)) {
-                    if let Some(fobj) = p.event_state.get("friends_state").and_then(|v| v.get("friends")).and_then(|v| v.as_object()) {
+                if let Some(p) = session
+                    .logged_in_uid
+                    .and_then(|u| guard.store.get_player(u))
+                {
+                    if let Some(fobj) = p
+                        .event_state
+                        .get("friends_state")
+                        .and_then(|v| v.get("friends"))
+                        .and_then(|v| v.as_object())
+                    {
                         for fuid in fobj.keys().filter_map(|s| s.parse::<u64>().ok()) {
                             let fp = guard.store.get_player(fuid);
                             flist.push(Value::map([
                                 ("uid", Value::Int(fuid as i32)),
-                                ("uname", Value::String(fp.map_or_else(|| format!("Player{fuid}"), |x| x.uname.clone()))),
+                                (
+                                    "uname",
+                                    Value::String(fp.map_or_else(
+                                        || format!("Player{fuid}"),
+                                        |x| x.uname.clone(),
+                                    )),
+                                ),
                                 ("utid", Value::Int(fp.map_or(1, |x| x.utid as i32))),
                                 ("level", Value::Int(fp.map_or(1, |x| x.level as i32))),
-                                ("fight_force", Value::Int(fp.map_or(1000, |x| x.fc.min(i32::MAX as u64) as i32))),
+                                (
+                                    "fight_force",
+                                    Value::Int(
+                                        fp.map_or(1000, |x| x.fc.min(i32::MAX as u64) as i32),
+                                    ),
+                                ),
                                 ("status", Value::Int(1)),
                             ]));
                         }
                     }
                 }
-                Self::ok_reply(req, session, Value::map([
-                    ("friendList", Value::dense_array(flist)),
-                    ("blackList", Value::empty_array()),
-                    ("todayPresentUids", Value::empty_array()),
-                    ("todayReceiveTimes", Value::Int(0)),
-                ]), now_i64)
+                Self::ok_reply(
+                    req,
+                    session,
+                    Value::map([
+                        ("friendList", Value::dense_array(flist)),
+                        ("blackList", Value::empty_array()),
+                        ("todayPresentUids", Value::empty_array()),
+                        ("todayReceiveTimes", Value::Int(0)),
+                    ]),
+                    now_i64,
+                )
             }
 
             "classicWar.getClassicWarInfo" => {
                 let (uname, htid, fc, lv) = guard.store.get_player(uid).map_or_else(
                     || ("ChuaCong".to_string(), 1i32, 1_000u64, 1i32),
-                    |p| (p.uname.clone(), p.utid.max(1) as i32, p.fc, p.level.max(1) as i32),
+                    |p| {
+                        (
+                            p.uname.clone(),
+                            p.utid.max(1) as i32,
+                            p.fc,
+                            p.level.max(1) as i32,
+                        )
+                    },
                 );
                 let time_cfg = Value::map([
-                    ("period_bgn_time", u64_to_amf3(now_ts.saturating_sub(86_400))),
+                    (
+                        "period_bgn_time",
+                        u64_to_amf3(now_ts.saturating_sub(86_400)),
+                    ),
                     ("attack_end_time", u64_to_amf3(now_ts + 5 * 86_400)),
                     ("reward_end_time", u64_to_amf3(now_ts + 6 * 86_400)),
                     ("period_end_time", u64_to_amf3(now_ts + 7 * 86_400)),
                 ]);
-                Self::ok_reply(req, session, Value::map([
-                    ("ret", Value::String("ok".into())), ("uname", Value::String(uname)),
-                    ("htid", Value::Int(htid)), ("fight_force", u64_to_amf3(fc)),
-                    ("no_reward_num", Value::Int(0)), ("rank", Value::Int(0)),
-                    ("top_rank", Value::Int(0)), ("reward_num", Value::Int(0)),
-                    ("buy_num", Value::Int(0)), ("point", Value::Int(0)),
-                    ("team_title", Value::Int(1)), ("today_level", Value::Int(lv)),
-                    ("reward_info", Value::empty_array()),
-                    ("myTeamInfo", Value::map([("ret", Value::String("no".into()))])),
-                    ("time_config", time_cfg),
-                ]), now_i64)
+                Self::ok_reply(
+                    req,
+                    session,
+                    Value::map([
+                        ("ret", Value::String("ok".into())),
+                        ("uname", Value::String(uname)),
+                        ("htid", Value::Int(htid)),
+                        ("fight_force", u64_to_amf3(fc)),
+                        ("no_reward_num", Value::Int(0)),
+                        ("rank", Value::Int(0)),
+                        ("top_rank", Value::Int(0)),
+                        ("reward_num", Value::Int(0)),
+                        ("buy_num", Value::Int(0)),
+                        ("point", Value::Int(0)),
+                        ("team_title", Value::Int(1)),
+                        ("today_level", Value::Int(lv)),
+                        ("reward_info", Value::empty_array()),
+                        (
+                            "myTeamInfo",
+                            Value::map([("ret", Value::String("no".into()))]),
+                        ),
+                        ("time_config", time_cfg),
+                    ]),
+                    now_i64,
+                )
             }
 
             "guild.getGuildList" | "guild.getGuildListByName" => {
@@ -268,33 +381,43 @@ impl ServerWorld {
                 let limit = req.args.get(1).and_then(Value::as_i64).unwrap_or(10).max(1) as usize;
                 let query = (norm_world_method == "guild.getGuildListByName")
                     .then(|| req.args.get(2).and_then(Value::as_str).unwrap_or(""));
-                let dto = guard.gameplay.cross_guild.get_guild_list(uid, offset, limit, query, &guard.gameplay.players);
+                let dto = guard.gameplay.cross_guild.get_guild_list(
+                    uid,
+                    offset,
+                    limit,
+                    query,
+                    &guard.gameplay.players,
+                );
                 Self::ok_reply(req, session, dto_to_amf3(&dto, true), now_i64)
             }
 
             "top.get" => {
-                let tab = req.args.first().and_then(Value::as_str).unwrap_or("fight_force_max");
+                let tab = req
+                    .args
+                    .first()
+                    .and_then(Value::as_str)
+                    .unwrap_or("fight_force_max");
                 let self_profile = guard.store.get_player(uid);
-                let ret_val = self.bxh_snapshot.build_top_get_reply_with(
-                    tab,
-                    self_profile,
-                    || guard.store.all_players(),
-                );
+                let ret_val = self
+                    .bxh_snapshot
+                    .build_top_get_reply_with(tab, self_profile, || guard.store.all_players());
                 Self::ok_reply(req, session, ret_val, now_i64)
             }
 
             "top.getWorldFightForceRank" => {
                 let self_profile = guard.store.get_player(uid);
-                let ret_val = self.bxh_snapshot.build_world_fight_force_reply_with(
-                    self_profile,
-                    || guard.store.all_players(),
-                );
+                let ret_val = self
+                    .bxh_snapshot
+                    .build_world_fight_force_reply_with(self_profile, || guard.store.all_players());
                 Self::ok_reply(req, session, ret_val, now_i64)
             }
 
             "top.getUserInfo" => {
                 let target_uid = if req.args.len() >= 3 {
-                    req.args.get(2).and_then(Value::as_i64).or_else(|| req.args.first().and_then(Value::as_i64))
+                    req.args
+                        .get(2)
+                        .and_then(Value::as_i64)
+                        .or_else(|| req.args.first().and_then(Value::as_i64))
                 } else {
                     req.args.first().and_then(Value::as_i64)
                 }
@@ -306,7 +429,11 @@ impl ServerWorld {
                         .and_then(Value::as_str)
                         .and_then(|pid_s| {
                             self.bxh_snapshot.find_uid_by_pid(pid_s).or_else(|| {
-                                guard.store.all_players().find(|p| p.pid == pid_s).map(|p| p.uid)
+                                guard
+                                    .store
+                                    .all_players()
+                                    .find(|p| p.pid == pid_s)
+                                    .map(|p| p.uid)
                             })
                         })
                         .unwrap_or(uid)
@@ -339,25 +466,49 @@ impl ServerWorld {
             "top.getWorldCopyStarRank" | "top.getWorldDotaLayerRank" => {
                 let is_copy = norm_world_method == "top.getWorldCopyStarRank";
                 let offset = req.args.first().and_then(Value::as_i64).unwrap_or(0).max(0) as usize;
-                let limit = req.args.get(1).and_then(Value::as_i64).unwrap_or(100).clamp(1, 100) as usize;
+                let limit = req
+                    .args
+                    .get(1)
+                    .and_then(Value::as_i64)
+                    .unwrap_or(100)
+                    .clamp(1, 100) as usize;
                 let self_profile = guard.store.get_player(uid).cloned();
                 let mut rows: Vec<_> = Self::collect_all_persisted_profiles(&guard.store)
                     .into_iter()
                     .map(|p| {
                         if is_copy {
-                            let (stars, chap, stage) = guard.gameplay.copy.player_copy_star_summary(p.uid, req_is_tm);
-                            (p, stars, vec![("star_normal", stars), ("normal", chap), ("normal_id", stage)])
+                            let (stars, chap, stage) = guard
+                                .gameplay
+                                .copy
+                                .player_copy_star_summary(p.uid, req_is_tm);
+                            (
+                                p,
+                                stars,
+                                vec![
+                                    ("star_normal", stars),
+                                    ("normal", chap),
+                                    ("normal_id", stage),
+                                ],
+                            )
                         } else {
                             let layer = if req_is_tm {
                                 guard.gameplay.tm_dota_tower.max_normal_layer(p.uid)
                             } else {
                                 guard.gameplay.dota_tower.max_normal_layer(p.uid)
                             };
-                            (p, layer, vec![("normal_layer", layer), ("max_layer", layer)])
+                            (
+                                p,
+                                layer,
+                                vec![("normal_layer", layer), ("max_layer", layer)],
+                            )
                         }
                     })
                     .collect();
-                rows.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| b.0.fc.cmp(&a.0.fc)).then_with(|| b.0.level.cmp(&a.0.level)));
+                rows.sort_by(|a, b| {
+                    b.1.cmp(&a.1)
+                        .then_with(|| b.0.fc.cmp(&a.0.fc))
+                        .then_with(|| b.0.level.cmp(&a.0.level))
+                });
                 let mut rank_obj = BTreeMap::new();
                 let mut self_entry = None;
                 for (idx, (p, _, fields)) in rows.into_iter().enumerate() {
@@ -368,19 +519,39 @@ impl ServerWorld {
                             m.insert(k.to_string(), PlayerJson::from(v));
                         }
                     }
-                    if p.uid == uid { self_entry = Some(entry.clone()); }
-                    if idx >= offset && rank_obj.len() < limit { rank_obj.insert(r.to_string(), entry); }
+                    if p.uid == uid {
+                        self_entry = Some(entry.clone());
+                    }
+                    if idx >= offset && rank_obj.len() < limit {
+                        rank_obj.insert(r.to_string(), entry);
+                    }
                 }
                 let self_json = self_entry.unwrap_or_else(|| {
-                    self_profile.as_ref().map(|p| build_self_rank_entry(p, Some(1))).unwrap_or_else(PlayerJson::empty_object)
+                    self_profile
+                        .as_ref()
+                        .map(|p| build_self_rank_entry(p, Some(1)))
+                        .unwrap_or_else(PlayerJson::empty_object)
                 });
-                let out = BTreeMap::from([("rank".to_string(), PlayerJson::Object(rank_obj)), ("self".to_string(), self_json)]);
-                Self::ok_reply(req, session, player_json_to_amf3(&PlayerJson::Object(out)), now_i64)
+                let out = BTreeMap::from([
+                    ("rank".to_string(), PlayerJson::Object(rank_obj)),
+                    ("self".to_string(), self_json),
+                ]);
+                Self::ok_reply(
+                    req,
+                    session,
+                    player_json_to_amf3(&PlayerJson::Object(out)),
+                    now_i64,
+                )
             }
 
             "top.getTMCrossGuildFightForceRank" => {
                 let offset = req.args.first().and_then(Value::as_i64).unwrap_or(0).max(0) as usize;
-                let limit = req.args.get(1).and_then(Value::as_i64).unwrap_or(20).clamp(1, 100) as usize;
+                let limit = req
+                    .args
+                    .get(1)
+                    .and_then(Value::as_i64)
+                    .unwrap_or(20)
+                    .clamp(1, 100) as usize;
                 let self_profile = guard.store.get_player(uid).cloned();
                 let local_profiles = Self::collect_all_persisted_profiles(&guard.store);
 
@@ -388,7 +559,13 @@ impl ServerWorld {
                 for p in &local_profiles {
                     let (gid, gname, lv, icon, sid) =
                         if let Some(cg) = guard.gameplay.cross_guild.get_guild_for_player(p.uid) {
-                            (cg.guild_id, cg.guild_name.clone(), cg.guild_level, cg.guild_icon, cg.leader_serverid)
+                            (
+                                cg.guild_id,
+                                cg.guild_name.clone(),
+                                cg.guild_level,
+                                cg.guild_icon,
+                                cg.leader_serverid,
+                            )
                         } else {
                             let gid = if p.cross_guild_id > 0 {
                                 p.cross_guild_id
@@ -397,14 +574,25 @@ impl ServerWorld {
                             } else {
                                 10_000 + (p.uid % 10_000)
                             };
-                            (gid, format!("Quân Đoàn {}", p.uname), 5u32, 1u32, p.server_id)
+                            (
+                                gid,
+                                format!("Quân Đoàn {}", p.uname),
+                                5u32,
+                                1u32,
+                                p.server_id,
+                            )
                         };
-                    let entry = by_guild.entry(gid).or_insert_with(|| (gname, lv, 0u64, sid, icon));
+                    let entry = by_guild
+                        .entry(gid)
+                        .or_insert_with(|| (gname, lv, 0u64, sid, icon));
                     entry.2 = entry.2.saturating_add(p.fc);
                 }
                 if by_guild.is_empty() {
                     let sid = self_profile.as_ref().map_or(2_900_161, |p| p.server_id);
-                    by_guild.insert(10_001, ("Quân Đoàn Thời Không".to_string(), 5, 500_000, sid, 1));
+                    by_guild.insert(
+                        10_001,
+                        ("Quân Đoàn Thời Không".to_string(), 5, 500_000, sid, 1),
+                    );
                 }
 
                 let mut guild_rows: Vec<(u64, String, u32, u64, u32, u32)> = by_guild
@@ -414,18 +602,30 @@ impl ServerWorld {
                 guild_rows.sort_by(|a, b| b.3.cmp(&a.3).then_with(|| a.0.cmp(&b.0)));
 
                 let my_gid = self_profile.as_ref().map_or(0, |p| {
-                    guard.gameplay.cross_guild.get_guild_for_player(p.uid).map(|g| g.guild_id).unwrap_or_else(|| {
-                        if p.cross_guild_id > 0 {
-                            p.cross_guild_id
-                        } else if p.guild_id > 0 {
-                            p.guild_id
-                        } else {
-                            10_000 + (p.uid % 10_000)
-                        }
-                    })
+                    guard
+                        .gameplay
+                        .cross_guild
+                        .get_guild_for_player(p.uid)
+                        .map(|g| g.guild_id)
+                        .unwrap_or_else(|| {
+                            if p.cross_guild_id > 0 {
+                                p.cross_guild_id
+                            } else if p.guild_id > 0 {
+                                p.guild_id
+                            } else {
+                                10_000 + (p.uid % 10_000)
+                            }
+                        })
                 });
 
-                let build_guild_row = |rank_num: u32, gid: u64, name: &str, lv: u32, fc: u64, sid: u32, icon: u32| -> PlayerJson {
+                let build_guild_row = |rank_num: u32,
+                                       gid: u64,
+                                       name: &str,
+                                       lv: u32,
+                                       fc: u64,
+                                       sid: u32,
+                                       icon: u32|
+                 -> PlayerJson {
                     let mut m = BTreeMap::new();
                     m.insert("rank".to_string(), PlayerJson::from(rank_num));
                     m.insert("guild_id".to_string(), PlayerJson::from(gid));
@@ -465,18 +665,29 @@ impl ServerWorld {
                 let self_json = self_entry.unwrap_or_else(|| {
                     let sid = self_profile.as_ref().map_or(2_900_161, |p| p.server_id);
                     let fc = self_profile.as_ref().map_or(0, |p| p.fc);
-                    let gname = self_profile.as_ref().map_or_else(String::new, |p| format!("Quân Đoàn {}", p.uname));
+                    let gname = self_profile
+                        .as_ref()
+                        .map_or_else(String::new, |p| format!("Quân Đoàn {}", p.uname));
                     build_guild_row(0, my_gid, &gname, 1, fc, sid, 1)
                 });
                 let mut out = BTreeMap::new();
                 out.insert("rank".to_string(), PlayerJson::Object(rank_obj));
                 out.insert("self".to_string(), self_json);
-                Self::ok_reply(req, session, player_json_to_amf3(&PlayerJson::Object(out)), now_i64)
+                Self::ok_reply(
+                    req,
+                    session,
+                    player_json_to_amf3(&PlayerJson::Object(out)),
+                    now_i64,
+                )
             }
 
             "top.getFormation" | "top.getFullPlatFormation" | "top.getWorldFormation" => {
-                let mut resolved_uid: Option<u64> =
-                    req.args.get(2).and_then(Value::as_i64).filter(|&n| n > 0).map(|n| n as u64);
+                let mut resolved_uid: Option<u64> = req
+                    .args
+                    .get(2)
+                    .and_then(Value::as_i64)
+                    .filter(|&n| n > 0)
+                    .map(|n| n as u64);
                 let mut resolved_pid: Option<String> = None;
                 if let Some(a1) = req.args.get(1) {
                     if let Some(s) = a1.as_str() {
@@ -493,7 +704,11 @@ impl ServerWorld {
                     }
                 }
 
-                let target_sid = req.args.first().and_then(Value::as_i64).and_then(|n| u32::try_from(n).ok());
+                let target_sid = req
+                    .args
+                    .first()
+                    .and_then(Value::as_i64)
+                    .and_then(|n| u32::try_from(n).ok());
                 let matched_local = resolved_uid
                     .and_then(|id| guard.store.get_player(id))
                     .or_else(|| {
@@ -501,7 +716,9 @@ impl ServerWorld {
                             guard
                                 .store
                                 .all_players()
-                                .find(|p| p.pid == *pid && target_sid.is_none_or(|s| p.server_id == s))
+                                .find(|p| {
+                                    p.pid == *pid && target_sid.is_none_or(|s| p.server_id == s)
+                                })
                                 .or_else(|| guard.store.all_players().find(|p| p.pid == *pid))
                         })
                     });
@@ -512,7 +729,9 @@ impl ServerWorld {
                 }
 
                 let snap_uid = resolved_uid.or_else(|| {
-                    resolved_pid.as_deref().and_then(|pid| self.bxh_snapshot.find_uid_by_pid(pid))
+                    resolved_pid
+                        .as_deref()
+                        .and_then(|pid| self.bxh_snapshot.find_uid_by_pid(pid))
                 });
                 if let Some(suid) = snap_uid {
                     if let Some(snap_form) = self.bxh_snapshot.get_other_formation(suid) {
@@ -521,13 +740,25 @@ impl ServerWorld {
                 }
 
                 let parsed_guard_uid = resolved_uid.or_else(|| {
-                    resolved_pid.as_deref().and_then(|s| s.strip_prefix("pid_").unwrap_or(s).parse::<u64>().ok())
+                    resolved_pid
+                        .as_deref()
+                        .and_then(|s| s.strip_prefix("pid_").unwrap_or(s).parse::<u64>().ok())
                 });
                 if let Some(guard_dto) = parsed_guard_uid
-                    .and_then(|id| guard.gameplay.arena.build_other_formation_dto(id, req_is_tm))
+                    .and_then(|id| {
+                        guard
+                            .gameplay
+                            .arena
+                            .build_other_formation_dto(id, req_is_tm)
+                    })
                     .or_else(|| guard.gameplay.arena.build_other_formation_dto(1, req_is_tm))
                 {
-                    return Some(Self::ok_reply(req, session, dto_to_amf3(&guard_dto, true), now_i64));
+                    return Some(Self::ok_reply(
+                        req,
+                        session,
+                        dto_to_amf3(&guard_dto, true),
+                        now_i64,
+                    ));
                 }
                 let fallback_val = guard
                     .store
@@ -573,20 +804,35 @@ impl ServerWorld {
                     if let Some(p) = leader_profile {
                         let mut entry = build_self_rank_entry(&p, Some(1));
                         if let PlayerJson::Object(ref mut m) = entry {
-                            m.insert("fight_force_max".to_string(), PlayerJson::from(p.fight_force_max.max(p.fc)));
+                            m.insert(
+                                "fight_force_max".to_string(),
+                                PlayerJson::from(p.fight_force_max.max(p.fc)),
+                            );
                         }
                         (p.uid, Some(entry))
                     } else if let Some(cg) = cg_opt {
-                        let ff = cg.members.get(&cg.leader_uid).map_or(500_000, |m| m.fight_force);
+                        let ff = cg
+                            .members
+                            .get(&cg.leader_uid)
+                            .map_or(500_000, |m| m.fight_force);
                         let mut m = BTreeMap::new();
                         m.insert("rank".to_string(), PlayerJson::from(1u32));
                         m.insert("uid".to_string(), PlayerJson::from(cg.leader_uid));
                         m.insert("pid".to_string(), PlayerJson::from(cg.leader_pid.clone()));
-                        m.insert("server_id".to_string(), PlayerJson::from(cg.leader_serverid));
-                        m.insert("uname".to_string(), PlayerJson::from(cg.leader_name.clone()));
+                        m.insert(
+                            "server_id".to_string(),
+                            PlayerJson::from(cg.leader_serverid),
+                        );
+                        m.insert(
+                            "uname".to_string(),
+                            PlayerJson::from(cg.leader_name.clone()),
+                        );
                         m.insert("utid".to_string(), PlayerJson::from(cg.leader_utid.max(1)));
                         m.insert("htid".to_string(), PlayerJson::from(cg.leader_utid.max(1)));
-                        m.insert("level".to_string(), PlayerJson::from(cg.leader_level.max(1)));
+                        m.insert(
+                            "level".to_string(),
+                            PlayerJson::from(cg.leader_level.max(1)),
+                        );
                         m.insert("vip".to_string(), PlayerJson::from(0u32));
                         m.insert("fight_force".to_string(), PlayerJson::from(ff));
                         m.insert("fight_force_max".to_string(), PlayerJson::from(ff));
@@ -597,12 +843,18 @@ impl ServerWorld {
                         m.insert("praised_num".to_string(), PlayerJson::from(0u32));
                         m.insert("guild_id".to_string(), PlayerJson::from(cg.guild_id));
                         m.insert("cross_guild_id".to_string(), PlayerJson::from(cg.guild_id));
-                        m.insert("guild_name".to_string(), PlayerJson::from(cg.guild_name.clone()));
+                        m.insert(
+                            "guild_name".to_string(),
+                            PlayerJson::from(cg.guild_name.clone()),
+                        );
                         (cg.leader_uid, Some(PlayerJson::Object(m)))
                     } else if let Some(p) = guard.store.get_player(uid).cloned() {
                         let mut entry = build_self_rank_entry(&p, Some(1));
                         if let PlayerJson::Object(ref mut m) = entry {
-                            m.insert("fight_force_max".to_string(), PlayerJson::from(p.fight_force_max.max(p.fc)));
+                            m.insert(
+                                "fight_force_max".to_string(),
+                                PlayerJson::from(p.fight_force_max.max(p.fc)),
+                            );
                         }
                         (p.uid, Some(entry))
                     } else {
@@ -630,10 +882,17 @@ impl ServerWorld {
                     p.grant_currency(gserver_player::CurrencyType::Gold, 188, now_ts);
                     Ok(())
                 }) {
-                    let code = e.wire_error_code().map(ToOwned::to_owned).unwrap_or_else(|| e.to_string());
+                    let code = e
+                        .wire_error_code()
+                        .map(ToOwned::to_owned)
+                        .unwrap_or_else(|| e.to_string());
                     return Some(Self::err_reply(req, &code, now_i64));
                 }
-                if let Some(gp) = guard.gameplay.players_map_mut(ctx.is_tm_realm).get_mut(&uid) {
+                if let Some(gp) = guard
+                    .gameplay
+                    .players_map_mut(ctx.is_tm_realm)
+                    .get_mut(&uid)
+                {
                     gp.gold = gp.gold.saturating_add(188);
                 }
                 Self::ok_reply(req, session, Value::Int(188), now_i64)
@@ -642,10 +901,20 @@ impl ServerWorld {
             "worldteam.getWorldTeamInfo" => {
                 let (uname, htid, fc, lv) = guard.store.get_player(uid).map_or_else(
                     || ("ChuaCong".to_string(), 1i32, 1_000u64, 1i32),
-                    |p| (p.uname.clone(), p.utid.max(1) as i32, p.fc, p.level.max(1) as i32),
+                    |p| {
+                        (
+                            p.uname.clone(),
+                            p.utid.max(1) as i32,
+                            p.fc,
+                            p.level.max(1) as i32,
+                        )
+                    },
                 );
                 let time_cfg = Value::map([
-                    ("period_bgn_time", u64_to_amf3(now_ts.saturating_sub(86_400))),
+                    (
+                        "period_bgn_time",
+                        u64_to_amf3(now_ts.saturating_sub(86_400)),
+                    ),
                     ("attack_bgn_time", u64_to_amf3(now_ts.saturating_sub(3_600))),
                     ("attack_end_time", u64_to_amf3(now_ts + 5 * 86_400)),
                     ("reward_end_time", u64_to_amf3(now_ts + 6 * 86_400)),
@@ -670,7 +939,13 @@ impl ServerWorld {
                         ("today_level", Value::Int(lv)),
                         ("top_rank", Value::Int(0)),
                         ("rank", Value::Int(0)),
-                        ("myTeamInfo", Value::map([("ret", Value::String("no".into())), ("team_info", Value::empty_array())])),
+                        (
+                            "myTeamInfo",
+                            Value::map([
+                                ("ret", Value::String("no".into())),
+                                ("team_info", Value::empty_array()),
+                            ]),
+                        ),
                         ("time_config", time_cfg),
                     ]),
                     now_i64,
@@ -777,7 +1052,19 @@ impl ServerWorld {
             | "crossCrazyWar.userEnter" => {
                 let (uname_s, utid_i, lv_i, vip_i, fc_u, sid_i, dress_i, avatar_i, gid_u) =
                     guard.store.get_player(uid).map_or_else(
-                        || ("ChuaCong".to_string(), 1i32, 1i32, 0i32, 100_000u64, 2_900_161i32, 1i32, 0i32, 0u64),
+                        || {
+                            (
+                                "ChuaCong".to_string(),
+                                1i32,
+                                1i32,
+                                0i32,
+                                100_000u64,
+                                2_900_161i32,
+                                1i32,
+                                0i32,
+                                0u64,
+                            )
+                        },
                         |p| {
                             let cg_id = guard
                                 .gameplay
@@ -992,7 +1279,11 @@ impl ServerWorld {
                 let day_key = now_ts.saturating_add(7 * 3_600) / 86_400;
                 let st = load_hero_legend_copy_state(guard.store.get_player(uid), day_key);
                 if st.attack_num >= 5 {
-                    return Some(Self::err_reply(req, "hero_legend_copy_no_attempts", now_i64));
+                    return Some(Self::err_reply(
+                        req,
+                        "hero_legend_copy_no_attempts",
+                        now_i64,
+                    ));
                 }
                 let Some(prof) = guard.store.get_player(uid).cloned() else {
                     return Some(Self::err_reply(req, "player_missing", now_i64));
@@ -1007,8 +1298,12 @@ impl ServerWorld {
                 );
                 guard.gameplay.players.insert(uid, gp_player.clone());
                 guard.hydrated_revisions.insert((uid, false), cur_sig);
-                let mlv = ((chap_id.saturating_sub(7001)) * 2 + (strongh_id % 100).max(1) + 40).max(1);
-                let battle_dto = guard.gameplay.copy.attack_custom_stage(&gp_player, strongh_id, mlv);
+                let mlv =
+                    ((chap_id.saturating_sub(7001)) * 2 + (strongh_id % 100).max(1) + 40).max(1);
+                let battle_dto = guard
+                    .gameplay
+                    .copy
+                    .attack_custom_stage(&gp_player, strongh_id, mlv);
                 Self::ok_reply(req, session, dto_to_amf3(&battle_dto, true), now_i64)
             }
 
@@ -1056,7 +1351,9 @@ impl ServerWorld {
                         .values()
                         .map(|it| (it.star_status & 0b111).count_ones())
                         .sum();
-                    if strongh_id % 100 >= 4 || ch.stronghs.values().filter(|it| it.is_pass).count() >= 4 {
+                    if strongh_id % 100 >= 4
+                        || ch.stronghs.values().filter(|it| it.is_pass).count() >= 4
+                    {
                         ch.is_pass = true;
                         let next_chap = chap_id.saturating_add(1);
                         if next_chap <= 7050 {
@@ -1084,7 +1381,9 @@ impl ServerWorld {
                             now_i64,
                         );
                         if let Some(p) = guard.store.get_player(uid) {
-                            reply.caller_envelopes.push(crate::player_rpcs::build_user_update_env(p, false, now_i64));
+                            reply
+                                .caller_envelopes
+                                .push(crate::player_rpcs::build_user_update_env(p, false, now_i64));
                         }
                         reply
                     }
@@ -1107,7 +1406,12 @@ impl ServerWorld {
                     .and_then(Value::as_i64)
                     .and_then(|v| u32::try_from(v).ok())
                     .unwrap_or(base_sid + 1);
-                let times = req.args.get(2).and_then(Value::as_i64).unwrap_or(1).clamp(1, 5) as u32;
+                let times = req
+                    .args
+                    .get(2)
+                    .and_then(Value::as_i64)
+                    .unwrap_or(1)
+                    .clamp(1, 5) as u32;
                 let day_key = now_ts.saturating_add(7 * 3_600) / 86_400;
                 let mut err_out: Option<&'static str> = None;
                 let mut_res = guard.store.mutate_player(uid, now_ts, |p| {
@@ -1146,7 +1450,9 @@ impl ServerWorld {
                             now_i64,
                         );
                         if let Some(p) = guard.store.get_player(uid) {
-                            reply.caller_envelopes.push(crate::player_rpcs::build_user_update_env(p, false, now_i64));
+                            reply
+                                .caller_envelopes
+                                .push(crate::player_rpcs::build_user_update_env(p, false, now_i64));
                         }
                         reply
                     }
@@ -1191,9 +1497,12 @@ impl ServerWorld {
                 }
                 match mut_res {
                     Ok(()) => {
-                        let mut reply = Self::ok_reply(req, session, Value::String("ok".into()), now_i64);
+                        let mut reply =
+                            Self::ok_reply(req, session, Value::String("ok".into()), now_i64);
                         if let Some(p) = guard.store.get_player(uid) {
-                            reply.caller_envelopes.push(crate::player_rpcs::build_user_update_env(p, false, now_i64));
+                            reply
+                                .caller_envelopes
+                                .push(crate::player_rpcs::build_user_update_env(p, false, now_i64));
                         }
                         reply
                     }
@@ -1233,9 +1542,12 @@ impl ServerWorld {
                 }
                 match mut_res {
                     Ok(()) => {
-                        let mut reply = Self::ok_reply(req, session, Value::String("ok".into()), now_i64);
+                        let mut reply =
+                            Self::ok_reply(req, session, Value::String("ok".into()), now_i64);
                         if let Some(p) = guard.store.get_player(uid) {
-                            reply.caller_envelopes.push(crate::player_rpcs::build_user_update_env(p, false, now_i64));
+                            reply
+                                .caller_envelopes
+                                .push(crate::player_rpcs::build_user_update_env(p, false, now_i64));
                         }
                         reply
                     }
@@ -1244,13 +1556,15 @@ impl ServerWorld {
             }
 
             "top.getSelf" => {
-                let tab = req.args.first().and_then(Value::as_str).unwrap_or("fight_force_max");
+                let tab = req
+                    .args
+                    .first()
+                    .and_then(Value::as_str)
+                    .unwrap_or("fight_force_max");
                 let self_profile = guard.store.get_player(uid);
-                let ret_val = self.bxh_snapshot.build_top_self_reply_with(
-                    tab,
-                    self_profile,
-                    || guard.store.all_players(),
-                );
+                let ret_val =
+                    self.bxh_snapshot
+                        .build_top_self_reply_with(tab, self_profile, || guard.store.all_players());
                 Self::ok_reply(req, session, ret_val, now_i64)
             }
 
@@ -1296,13 +1610,21 @@ fn load_hero_legend_copy_state(
         .and_then(|p| p.raffle_state.get("hero_legend_copy"))
         .and_then(PlayerJson::as_object)
     {
-        let saved_day = obj.get("day_key").and_then(PlayerJson::as_u64).unwrap_or(day_key);
+        let saved_day = obj
+            .get("day_key")
+            .and_then(PlayerJson::as_u64)
+            .unwrap_or(day_key);
         if saved_day == day_key {
-            state.attack_num = obj.get("attack_num").and_then(PlayerJson::as_u64).unwrap_or(0) as u32;
+            state.attack_num = obj
+                .get("attack_num")
+                .and_then(PlayerJson::as_u64)
+                .unwrap_or(0) as u32;
         }
         if let Some(ch_map) = obj.get("chapters").and_then(PlayerJson::as_object) {
             for (k, v) in ch_map {
-                let Ok(chap_id) = k.parse::<u32>() else { continue };
+                let Ok(chap_id) = k.parse::<u32>() else {
+                    continue;
+                };
                 let Some(co) = v.as_object() else { continue };
                 let mut rec = HeroLegendChapterRec {
                     star: co.get("star").and_then(PlayerJson::as_u64).unwrap_or(0) as u32,
@@ -1317,9 +1639,21 @@ fn load_hero_legend_copy_state(
                         rec.stronghs.insert(
                             sid,
                             HeroLegendStronghRec {
-                                is_pass: so.get("is_pass").and_then(PlayerJson::as_u64).unwrap_or(0) != 0,
-                                star_status: so.get("star_status").and_then(PlayerJson::as_u64).unwrap_or(0) as u32,
-                                box_reward: so.get("box_reward").and_then(PlayerJson::as_u64).unwrap_or(0) != 0,
+                                is_pass: so
+                                    .get("is_pass")
+                                    .and_then(PlayerJson::as_u64)
+                                    .unwrap_or(0)
+                                    != 0,
+                                star_status: so
+                                    .get("star_status")
+                                    .and_then(PlayerJson::as_u64)
+                                    .unwrap_or(0)
+                                    as u32,
+                                box_reward: so
+                                    .get("box_reward")
+                                    .and_then(PlayerJson::as_u64)
+                                    .unwrap_or(0)
+                                    != 0,
                             },
                         );
                     }
@@ -1343,13 +1677,19 @@ fn save_hero_legend_copy_state(
             let mut sm = BTreeMap::new();
             sm.insert("is_pass".to_owned(), PlayerJson::from(u32::from(s.is_pass)));
             sm.insert("star_status".to_owned(), PlayerJson::from(s.star_status));
-            sm.insert("box_reward".to_owned(), PlayerJson::from(u32::from(s.box_reward)));
+            sm.insert(
+                "box_reward".to_owned(),
+                PlayerJson::from(u32::from(s.box_reward)),
+            );
             s_obj.insert(sid.to_string(), PlayerJson::Object(sm));
         }
         let mut cm = BTreeMap::new();
         cm.insert("star".to_owned(), PlayerJson::from(ch.star));
         cm.insert("prize".to_owned(), PlayerJson::from(ch.prize));
-        cm.insert("is_pass".to_owned(), PlayerJson::from(u32::from(ch.is_pass)));
+        cm.insert(
+            "is_pass".to_owned(),
+            PlayerJson::from(u32::from(ch.is_pass)),
+        );
         cm.insert("stronghs".to_owned(), PlayerJson::Object(s_obj));
         ch_obj.insert(chap_id.to_string(), PlayerJson::Object(cm));
     }
@@ -1357,5 +1697,7 @@ fn save_hero_legend_copy_state(
     root.insert("day_key".to_owned(), PlayerJson::from(st.day_key));
     root.insert("attack_num".to_owned(), PlayerJson::from(st.attack_num));
     root.insert("chapters".to_owned(), PlayerJson::Object(ch_obj));
-    profile.raffle_state.insert("hero_legend_copy".to_owned(), PlayerJson::Object(root));
+    profile
+        .raffle_state
+        .insert("hero_legend_copy".to_owned(), PlayerJson::Object(root));
 }

@@ -11,57 +11,130 @@ pub enum ProtocolError {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Amf3Error {
-    UnexpectedEof { offset: usize, needed: usize, remaining: usize },
-    InvalidMarker { marker: u8, offset: usize },
-    InvalidStringRef { index: usize, table_len: usize, offset: usize },
-    InvalidObjectRef { index: usize, table_len: usize, offset: usize },
-    InvalidTraitRef { index: usize, table_len: usize, offset: usize },
-    CyclicObjectRef { index: usize, offset: usize },
-    RecursionLimitExceeded { max_depth: usize, offset: usize },
-    AllocationLimitExceeded { kind: &'static str, requested: usize, limit: usize, offset: usize },
-    LengthOverflow { kind: &'static str, len: usize },
-    InvalidUtf8 { offset: usize },
+    UnexpectedEof {
+        offset: usize,
+        needed: usize,
+        remaining: usize,
+    },
+    InvalidMarker {
+        marker: u8,
+        offset: usize,
+    },
+    InvalidStringRef {
+        index: usize,
+        table_len: usize,
+        offset: usize,
+    },
+    InvalidObjectRef {
+        index: usize,
+        table_len: usize,
+        offset: usize,
+    },
+    InvalidTraitRef {
+        index: usize,
+        table_len: usize,
+        offset: usize,
+    },
+    CyclicObjectRef {
+        index: usize,
+        offset: usize,
+    },
+    RecursionLimitExceeded {
+        max_depth: usize,
+        offset: usize,
+    },
+    AllocationLimitExceeded {
+        kind: &'static str,
+        requested: usize,
+        limit: usize,
+        offset: usize,
+    },
+    LengthOverflow {
+        kind: &'static str,
+        len: usize,
+    },
+    InvalidUtf8 {
+        offset: usize,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ZlibError {
     UnexpectedEof,
-    InvalidZlibHeader { cmf: u8, flg: u8 },
+    InvalidZlibHeader {
+        cmf: u8,
+        flg: u8,
+    },
     PresetDictionaryUnsupported,
     InvalidBlockType,
-    StoredLengthMismatch { len: u16, nlen: u16 },
-    InvalidDynamicHeader { hlit: usize, hdist: usize, hclen: usize },
+    StoredLengthMismatch {
+        len: u16,
+        nlen: u16,
+    },
+    InvalidDynamicHeader {
+        hlit: usize,
+        hdist: usize,
+        hclen: usize,
+    },
     InvalidHuffmanTable(&'static str),
     InvalidHuffmanCode,
     InvalidCodeLengthRepeat,
-    InvalidBackReference { distance: usize, output_len: usize },
-    OutputLimitExceeded { max_output_size: usize },
-    Adler32Mismatch { expected: u32, actual: u32 },
+    InvalidBackReference {
+        distance: usize,
+        output_len: usize,
+    },
+    OutputLimitExceeded {
+        max_output_size: usize,
+    },
+    Adler32Mismatch {
+        expected: u32,
+        actual: u32,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FrameError {
     ZeroBodyLength,
-    BodyTooLarge { body_len: u32, max_body_len: u32 },
-    PayloadOverflow { len: usize },
+    BodyTooLarge {
+        body_len: u32,
+        max_body_len: u32,
+    },
+    PayloadOverflow {
+        len: usize,
+    },
     InvalidLcFlags([u8; 4]),
-    Md5Mismatch { expected: [u8; 16], actual: [u8; 16] },
+    Md5Mismatch {
+        expected: [u8; 16],
+        actual: [u8; 16],
+    },
     UnrecognizedC2sHeader([u8; 8]),
-    InvalidMultiSubPacket { offset: usize, declared_len: usize, remaining: usize },
+    InvalidMultiSubPacket {
+        offset: usize,
+        declared_len: usize,
+        remaining: usize,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum EnvelopeError {
     ExpectedMap,
     MissingField(&'static str),
-    InvalidFieldType { field: &'static str, expected: &'static str },
+    InvalidFieldType {
+        field: &'static str,
+        expected: &'static str,
+    },
     EmptyMultiBatch,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BtDecryptError {
-    TruncatedHeader { len: usize },
-    PayloadLengthMismatch { header_payload_size: u32, actual_payload_size: usize },
+    TruncatedHeader {
+        len: usize,
+    },
+    PayloadLengthMismatch {
+        header_payload_size: u32,
+        actual_payload_size: usize,
+    },
     UnsupportedAlgoIndex(u8),
     InvalidKeyIndex(u8),
 }
@@ -121,7 +194,9 @@ impl fmt::Display for EnvelopeError {
         match self {
             Self::ExpectedMap => write!(f, "expected AMF3 Object or associative Array envelope"),
             Self::MissingField(field) => write!(f, "missing required envelope field '{field}'"),
-            Self::InvalidFieldType { field, expected } => write!(f, "envelope field '{field}' expected {expected}"),
+            Self::InvalidFieldType { field, expected } => {
+                write!(f, "envelope field '{field}' expected {expected}")
+            }
             Self::EmptyMultiBatch => write!(f, "multi S2C envelope must contain at least 1 item"),
         }
     }

@@ -79,7 +79,10 @@ fn workspace_allowlist() -> BTreeMap<&'static str, &'static [&'static str]> {
         ("gserver-player", &["gserver-data"][..]),
         ("gserver-gameplay", &["gserver-data"][..]),
         ("gserver-rpc-catalog", &["gserver-protocol"][..]),
-        ("gserver-qa-harness", &["gserver-http", "gserver-protocol"][..]),
+        (
+            "gserver-qa-harness",
+            &["gserver-http", "gserver-protocol"][..],
+        ),
         (
             "gserver",
             &[
@@ -438,7 +441,10 @@ fn all_source_files_respect_modular_loc_ceiling_and_canonical_amf3() {
         }
     }
     all_src_rs.sort();
-    assert!(!all_src_rs.is_empty(), "expected Rust source files under crates/*/src");
+    assert!(
+        !all_src_rs.is_empty(),
+        "expected Rust source files under crates/*/src"
+    );
 
     let mut amf3_files = Vec::new();
     let mut oversized = Vec::new();
@@ -453,7 +459,10 @@ fn all_source_files_respect_modular_loc_ceiling_and_canonical_amf3() {
         let content = fs::read_to_string(rs).expect("read .rs source");
         let loc = content.lines().count();
         if loc > MAX_SRC_FILE_LOC && !fname.starts_with("generated_") {
-            oversized.push(format!("{} ({loc} LOC > {MAX_SRC_FILE_LOC})", rel.display()));
+            oversized.push(format!(
+                "{} ({loc} LOC > {MAX_SRC_FILE_LOC})",
+                rel.display()
+            ));
         }
         if content.contains("allow(dead_code)") || content.contains("allow(unused_imports)") {
             forbidden_allows.push(rel.display().to_string());

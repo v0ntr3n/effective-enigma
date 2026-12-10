@@ -32,9 +32,18 @@ fn format_u64_stack(mut n: u64, buf: &mut [u8; 20]) -> &str {
 
 #[derive(Debug)]
 pub enum LoaderError {
-    Io { path: PathBuf, source: std::io::Error },
-    Json { path: PathBuf, source: JsonError },
-    InvalidFormat { path: PathBuf, detail: String },
+    Io {
+        path: PathBuf,
+        source: std::io::Error,
+    },
+    Json {
+        path: PathBuf,
+        source: JsonError,
+    },
+    InvalidFormat {
+        path: PathBuf,
+        detail: String,
+    },
 }
 
 impl std::fmt::Display for LoaderError {
@@ -47,7 +56,12 @@ impl std::fmt::Display for LoaderError {
                 write!(f, "JSON error in '{}': {}", path.display(), source)
             }
             Self::InvalidFormat { path, detail } => {
-                write!(f, "Invalid GServer export format in '{}': {}", path.display(), detail)
+                write!(
+                    f,
+                    "Invalid GServer export format in '{}': {}",
+                    path.display(),
+                    detail
+                )
             }
         }
     }
@@ -660,7 +674,10 @@ impl GameDataStore {
             return true;
         }
         if let Some(dir) = &self.export_dir {
-            if dir.get_row_by_id("town", "town", u64::from(town_id)).is_some() {
+            if dir
+                .get_row_by_id("town", "town", u64::from(town_id))
+                .is_some()
+            {
                 return true;
             }
         }
