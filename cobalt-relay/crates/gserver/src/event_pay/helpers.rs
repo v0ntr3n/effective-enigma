@@ -1246,7 +1246,20 @@ fn add_sub_currency(profile: &mut PlayerProfile, state_key: &str, field: &str, a
 }
 
 pub(super) fn add_eight_years_currency(profile: &mut PlayerProfile, field: &str, add_val: u64) {
-    add_sub_currency(profile, "eight_years", field, add_val);
+    let default_base = match field {
+        "edict_score" => 200,
+        "year_score" => 100,
+        "dinner_score" => 50,
+        "lucky_ticket" => 5,
+        "wheel_ticket" => 2,
+        _ => 0,
+    };
+    with_sub_obj_mut(profile, "eight_years", |m| {
+        m.insert(
+            field.into(),
+            PlayerJson::from(obj_u64(m, field, default_base).saturating_add(add_val)),
+        );
+    });
 }
 
 pub(crate) fn grant_triplets(

@@ -665,9 +665,16 @@ pub(super) fn try_handle_festival_activities_rpc(
         | "activity8Years.recvLuckyReward"
         | "activity8Years.recvWheelReward"
         | "activity8Years.recvTaskReward" => {
-            let arg_id = match parse_optional_positive_u32(arg_val(req, 0), "invalid_arg_id") {
-                Ok(opt) => opt.unwrap_or(1),
-                Err(code) => return rpc_err(code),
+            let arg_id = if matches!(
+                m,
+                "activity8Years.oneKeyRecvEdictReward" | "activity8Years.recvLuckyDailyReward"
+            ) {
+                1
+            } else {
+                match parse_optional_positive_u32(arg_val(req, 0), "invalid_arg_id") {
+                    Ok(opt) => opt.unwrap_or(1),
+                    Err(code) => return rpc_err(code),
+                }
             };
             let arg1 = req.args.get(1).and_then(Value::as_i64).unwrap_or(1).max(1) as u32;
             ctx.mutate_sync_ok(|p| {
@@ -764,6 +771,9 @@ pub(super) fn try_handle_festival_activities_rpc(
                         ey.insert("edict_info".into(), PlayerJson::Object(ei));
                     }
                     "activity8Years.recvLuckyDailyReward" => {
+                        if obj_bool(&ey, "lucky_daily_reward", false) {
+                            return Err(PlayerError::InvalidParameter("have received".into()));
+                        }
                         ey.insert("lucky_daily_reward".into(), PlayerJson::Bool(true));
                         rewards.extend_from_slice(&[(2, 0, 100), (4, 22_102, 2)]);
                     }
@@ -779,18 +789,27 @@ pub(super) fn try_handle_festival_activities_rpc(
                     }
                     "activity8Years.recvDinnerReward" => {
                         let mut di = obj_nested(&ey, "dinner_info");
+                        if obj_bool(&di, &k, false) {
+                            return Err(PlayerError::InvalidParameter("have received".into()));
+                        }
                         di.insert(k, PlayerJson::Bool(true));
                         ey.insert("dinner_info".into(), PlayerJson::Object(di));
                         rewards.extend_from_slice(&[(2, 0, 100), (4, 22_102, 2)]);
                     }
                     "activity8Years.recvLuckyReward" => {
                         let mut lr = obj_nested(&ey, "lucky_reward");
+                        if obj_bool(&lr, &k, false) {
+                            return Err(PlayerError::InvalidParameter("have received".into()));
+                        }
                         lr.insert(k, PlayerJson::Bool(true));
                         ey.insert("lucky_reward".into(), PlayerJson::Object(lr));
                         rewards.extend_from_slice(&[(2, 0, 100), (4, 22_102, 2)]);
                     }
                     "activity8Years.recvWheelReward" => {
                         let mut wr = obj_nested(&ey, "wheel_reward");
+                        if obj_bool(&wr, &k, false) {
+                            return Err(PlayerError::InvalidParameter("have received".into()));
+                        }
                         wr.insert(k, PlayerJson::Bool(true));
                         ey.insert("wheel_reward".into(), PlayerJson::Object(wr));
                         rewards.extend_from_slice(&[(2, 0, 100), (4, 22_102, 2)]);
