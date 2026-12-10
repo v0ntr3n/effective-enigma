@@ -474,7 +474,10 @@ target_link_libraries(gclient_platform PUBLIC gclient_assets)
 set(GCLIENT_APP_SOURCES
     src/main.cpp
     src/AppDelegate.h
+    src/AppDelegateInternal.h
     src/AppDelegate.cpp
+    src/AppDelegate_Lua.cpp
+    src/AppDelegate_Headless.cpp
     ${GCLIENT_COMMON_HEADERS}
 )
 if(WIN32)
@@ -599,6 +602,7 @@ if(GCLIENT_BUILD_TESTS)
             src/diagnostics/CrashAndTelemetry.cpp
             src/diagnostics/UiDevToolsServer.cpp
             src/bindings/NetworkResilienceHook.cpp
+            src/bindings/NetworkResilienceHook_Chunks.cpp
         DEFINITIONS
             GCLIENT_STANDALONE_BUILD=1
             GCLIENT_STANDALONE_LUA_CALLBACKS=1

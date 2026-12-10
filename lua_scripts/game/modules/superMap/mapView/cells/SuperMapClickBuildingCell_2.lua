@@ -8,8 +8,12 @@ function ctor(self)
   super.ctor(self)
   self:initLayout()
 end
+_layoutName = "UI_clanContend_click_build_cell2"
+function _getMainData(self)
+  return g.mainData
+end
 function initLayout(self)
-  self.panel = g.baseJsonUI:new("UI_clanContend_click_build_cell2")
+  self.panel = g.baseJsonUI:new(self._layoutName)
   self:addChild(self.panel)
   self.Image_tishi = self.panel:getUIByName("Image_tishi")
   self.Image_tx = self.panel:getUIByName("Image_tx")
@@ -18,7 +22,7 @@ function setData(self, data, index)
   super.setData(self, data, index)
   self.buildInfo = data.buildInfo
   self.userInfo = data.user
-  self.userData = g.mainData.superMapMapData.userData
+  self.userData = self:_getMainData().superMapMapData.userData
   self.selfInfo = self.userData:getSelfInfo()
   self.Image_tishi:setVisible(self.userInfo.BaseUserInfo.Uid == self.selfInfo.BaseUserInfo.Uid)
   self:setHeadImage(self.userInfo.BaseUserInfo)

@@ -693,12 +693,25 @@ local function _mainDotToTmDot(name)
   end
   return nil
 end
+local function _resolveNativeTmAlias(tmSlash)
+  local nativeFn = rawget(_G, "__KESTREL_RESOLVE_TM_ALIAS__")
+  if type(nativeFn) == "function" then
+    local ok, target = pcall(nativeFn, tmSlash)
+    if ok and type(target) == "string" and target ~= "" then
+      return target
+    end
+  end
+  return nil
+end
 local function _hasTmModule(tmDot)
   if not tmDot then
     return false
   end
   local tmSlash = string.gsub(tmDot, "%.", "/")
   if TMContext._aliasRegistry[tmDot] or TMContext._aliasRegistry[tmSlash] or package.preload[tmDot] or package.preload[tmSlash] or package.loaded[tmDot] or package.loaded[tmSlash] then
+    return true
+  end
+  if _resolveNativeTmAlias(tmSlash) ~= nil then
     return true
   end
   local P = rawget(_G, "__KESTREL_PACKS_CACHE__")
@@ -1122,6 +1135,27 @@ function TMContext.registerAliasMap(aliasTable)
   return count
 end
 function TMContext.installAllAliases()
+  if not TMContext._nativeAliasLoaderInstalled then
+    local loaders = package.loaders or package.searchers
+    if type(loaders) == "table" then
+      TMContext._nativeAliasLoaderInstalled = true
+      table.insert(loaders, 2, function(modName)
+        local dotSpec, slashSpec = _normalizeSpec(modName)
+        if not slashSpec then
+          return nil
+        end
+        local baseTarget = _resolveNativeTmAlias(slashSpec)
+        if baseTarget then
+          _registerSingleAlias(slashSpec, baseTarget)
+          local pre = package.preload[dotSpec] or package.preload[slashSpec]
+          if type(pre) == "function" then
+            return pre
+          end
+        end
+        return nil
+      end)
+    end
+  end
   local total = 0
   for i = 1, #TMContext.DEFAULT_ALIAS_MODULES do
     local modSpec = TMContext.DEFAULT_ALIAS_MODULES[i]

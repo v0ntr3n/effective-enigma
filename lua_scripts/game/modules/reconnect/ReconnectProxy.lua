@@ -62,6 +62,16 @@ self.is_connecting=false
 _clearAllTimers(self)
 return
 end
+local nativePhase=rawget(_G,"__KESTREL_CONN_RECONNECT_PHASE__")
+if type(nativePhase)=="function"then
+local okP,phase=pcall(nativePhase)
+if okP and type(phase)=="number"and phase>0 then
+if g and g.loadingManager and type(g.loadingManager.showReconnectLoading)=="function"then
+pcall(g.loadingManager.showReconnectLoading,g.loadingManager)
+end
+return
+end
+end
 if g and g.openTest==false and g.tipsManager and type(g.tipsManager.showTextTips)=="function"then
 pcall(function()g.tipsManager:showTextTips(lang("translate_397")..tostring(des or""))end)
 end

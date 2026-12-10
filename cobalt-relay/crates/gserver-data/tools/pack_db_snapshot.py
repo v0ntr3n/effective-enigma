@@ -1053,15 +1053,69 @@ def unpack_snapshot(blob: bytes) -> dict[str, str]:
     return out
 
 
+def _kdbx_fnv1a64(s: str) -> int:
+    h = 14695981039346656037
+    for b in s.encode("utf-8"):
+        h ^= b
+        h = (h * 1099511628211) & 0xFFFFFFFFFFFFFFFF
+    return 1 if h == 0 else h
+
+
+def pack_kdbx_mmap(sections: dict[str, str]) -> bytes:
+    """Packs sections into flat zero-GC binary indexed KDBX100 mmap image matching KestrelDbMmapReader.h."""
+    entries = sorted(sections.items())
+    bucket_count = 1
+    while bucket_count < max(16, len(entries) * 2):
+        bucket_count <<= 1
+    header_size = 48
+    buckets_offset = header_size
+    blob_offset = buckets_offset + bucket_count * 32
+    blob = bytearray()
+    buckets: list[tuple[int, int, int, int, int]] = [(0, 0, 0, 0, 0)] * bucket_count
+    mask = bucket_count - 1
+    for name, body_str in entries:
+        name_b = name.encode("utf-8")
+        body_b = body_str.encode("utf-8")
+        name_off = blob_offset + len(blob)
+        blob.extend(name_b)
+        data_off = blob_offset + len(blob)
+        blob.extend(body_b)
+        h = _kdbx_fnv1a64(name)
+        idx = h & mask
+        while buckets[idx][0] != 0:
+            idx = (idx + 1) & mask
+        buckets[idx] = (h, name_off, len(name_b), data_off, len(body_b))
+    total_bytes = blob_offset + len(blob)
+    header = struct.pack(
+        "<8sIIIIQQQ",
+        b"KDBX100\x00",
+        1,
+        bucket_count,
+        len(entries),
+        0,
+        buckets_offset,
+        blob_offset,
+        total_bytes,
+    )
+    bucket_bytes = b"".join(struct.pack("<QIIQQ", *b) for b in buckets)
+    return header + bucket_bytes + bytes(blob)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Pack or verify gserver_tables.bin.z snapshot.")
     ap.add_argument("--verify", action="store_true", help="Verify existing gserver_tables.bin.z")
+    ap.add_argument("--emit-kdbx", type=Path, default=None, help="Emit zero-GC KDBX100 mmap DB snapshot")
     ap.add_argument("--pak", type=Path, default=DEFAULT_PAK_PATH, help="Path to omg3q_assets.pak")
     args = ap.parse_args()
     if args.verify:
         secs = unpack_snapshot(SNAPSHOT_PATH.read_bytes())
         assert len(secs) == len(SECTION_FILES), f"expected {len(SECTION_FILES)} sections, got {len(secs)}"
         print(f"Verified {SNAPSHOT_PATH.name}: {len(secs)} sections, {SNAPSHOT_PATH.stat().st_size:,} B")
+        if args.emit_kdbx is not None:
+            kdbx = pack_kdbx_mmap(secs)
+            args.emit_kdbx.parent.mkdir(parents=True, exist_ok=True)
+            args.emit_kdbx.write_bytes(kdbx)
+            print(f"Emitted KDBX100 zero-GC mmap snapshot: {args.emit_kdbx} ({len(kdbx):,} B)")
         return 0
 
     existing = unpack_snapshot(SNAPSHOT_PATH.read_bytes()) if SNAPSHOT_PATH.exists() else {}

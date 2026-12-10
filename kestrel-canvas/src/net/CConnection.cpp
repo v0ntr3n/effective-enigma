@@ -1054,6 +1054,69 @@ bool CConnection::checkTimeouts(std::chrono::steady_clock::time_point now, const
     return false;
 }
 
+namespace {
+std::atomic<uint8_t> g_globalReconnectPhase{0};
+std::atomic<uint64_t> g_globalActiveEpoch{0};
+} // namespace
+
+void CConnection::setReconnectPhase(ReconnectPhase phase) noexcept {
+    const uint8_t raw = static_cast<uint8_t>(phase);
+    reconnectPhase_.store(raw, std::memory_order_release);
+    g_globalReconnectPhase.store(raw, std::memory_order_release);
+    g_globalActiveEpoch.store(epoch_.load(std::memory_order_acquire), std::memory_order_release);
+}
+
+uint32_t CConnection::nextReconnectBackoffMs() noexcept {
+    const uint32_t attempt = reconnectAttempt_.fetch_add(1, std::memory_order_acq_rel);
+    const uint32_t shift = (attempt < 4u) ? attempt : 4u;
+    return 500u << shift; // 500ms, 1s, 2s, 4s, capped at 8s
+}
+
+void CConnection::resetReconnectBackoff() noexcept {
+    reconnectAttempt_.store(0, std::memory_order_release);
+    setReconnectPhase(ReconnectPhase::Idle);
+}
+
+void CConnection::recordUnackedFrame(uint64_t seqId, std::string frame) {
+    if (seqId == 0 || frame.empty()) return;
+    std::lock_guard<std::mutex> lock(unackedMutex_);
+    while (unackedFrames_.size() >= kMaxUnackedFrames) {
+        unackedFrames_.pop_front();
+    }
+    unackedFrames_.push_back(UnackedFrame{seqId, std::move(frame)});
+}
+
+void CConnection::acknowledgeSequence(uint64_t seqId) {
+    if (seqId == 0) return;
+    std::lock_guard<std::mutex> lock(unackedMutex_);
+    while (!unackedFrames_.empty() && unackedFrames_.front().seqId <= seqId) {
+        unackedFrames_.pop_front();
+    }
+}
+
+std::vector<CConnection::UnackedFrame> CConnection::takeUnackedFramesForReplay() {
+    std::lock_guard<std::mutex> lock(unackedMutex_);
+    std::vector<UnackedFrame> out;
+    out.reserve(unackedFrames_.size());
+    for (auto& entry : unackedFrames_) {
+        out.push_back(entry);
+    }
+    return out;
+}
+
+void CConnection::clearUnackedFrames() {
+    std::lock_guard<std::mutex> lock(unackedMutex_);
+    unackedFrames_.clear();
+}
+
+uint8_t CConnection::globalReconnectPhase() noexcept {
+    return g_globalReconnectPhase.load(std::memory_order_acquire);
+}
+
+uint64_t CConnection::globalActiveEpoch() noexcept {
+    return g_globalActiveEpoch.load(std::memory_order_acquire);
+}
+
 void CConnection::notifyClosedOnMainThread(int wsaError, const char* reason) {
     ScopedRetain selfGuard(this);
     if (closeNotified_) return;

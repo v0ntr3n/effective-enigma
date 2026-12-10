@@ -97,6 +97,21 @@ public:
         Closed
     };
 
+    // Single-authority client reconnect FSM (#13) eliminating Split-Brain races between C++ and Lua.
+    enum class ReconnectPhase : uint8_t {
+        Idle = 0,
+        BackoffWaiting = 1,
+        Reconnecting = 2,
+        Resyncing = 3
+    };
+
+    struct UnackedFrame {
+        uint64_t seqId = 0;
+        std::string payload;
+    };
+
+    static constexpr size_t kMaxUnackedFrames = 64;
+
     using HeadCallback = std::function<uint32_t(const char* headerData, size_t headerSize)>;
     using BodyCallback = std::function<void(const char* bodyData, size_t bodySize,
                                             const char* headerData, size_t headerSize)>;
@@ -168,6 +183,23 @@ public:
     bool isConnected() const noexcept { return getState() == State::Connected; }
     SOCKET nativeHandle() const noexcept { return socket_.load(std::memory_order_acquire); }
     uint64_t connectionEpoch() const noexcept { return epoch_.load(std::memory_order_acquire); }
+    uint64_t nextSequenceId() noexcept { return nextSeqId_.fetch_add(1, std::memory_order_acq_rel) + 1; }
+    uint64_t lastSequenceId() const noexcept { return nextSeqId_.load(std::memory_order_acquire); }
+
+    ReconnectPhase reconnectPhase() const noexcept {
+        return static_cast<ReconnectPhase>(reconnectPhase_.load(std::memory_order_acquire));
+    }
+    void setReconnectPhase(ReconnectPhase phase) noexcept;
+    uint32_t nextReconnectBackoffMs() noexcept;
+    void resetReconnectBackoff() noexcept;
+
+    void recordUnackedFrame(uint64_t seqId, std::string frame);
+    void acknowledgeSequence(uint64_t seqId);
+    std::vector<UnackedFrame> takeUnackedFramesForReplay();
+    void clearUnackedFrames();
+
+    static uint8_t globalReconnectPhase() noexcept;
+    static uint64_t globalActiveEpoch() noexcept;
 
     const ProtocolTraceRingBuffer& traceBuffer() const noexcept { return trace_; }
 
@@ -250,6 +282,11 @@ private:
     uint32_t readTimeoutMs_ = 0;
     std::atomic<int64_t> connectStartMs_{0};
     std::atomic<int64_t> lastActivityMs_{0};
+    std::atomic<uint64_t> nextSeqId_{0};
+    std::atomic<uint8_t> reconnectPhase_{0};
+    std::atomic<uint32_t> reconnectAttempt_{0};
+    mutable std::mutex unackedMutex_;
+    std::deque<UnackedFrame> unackedFrames_;
 
     ProtocolTraceRingBuffer trace_;
 };

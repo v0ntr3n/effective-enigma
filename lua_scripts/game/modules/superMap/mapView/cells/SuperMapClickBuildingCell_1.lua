@@ -5,8 +5,15 @@ function ctor(self)
   super.ctor(self)
   self:initLayout()
 end
+_layoutName = "UI_clanContend_click_build_cell1"
+function _getMainData(self)
+  return g.mainData
+end
+function _getDatabaseManager(self)
+  return g.databaseManager
+end
 function initLayout(self)
-  self.panel = g.baseJsonUI:new("UI_clanContend_click_build_cell1")
+  self.panel = g.baseJsonUI:new(self._layoutName)
   self:addChild(self.panel)
   self.Image_tishi_left = self.panel:getUIByName("Image_tishi_left")
   self.Image_tishi_right = self.panel:getUIByName("Image_tishi_right")
@@ -18,9 +25,8 @@ function setData(self, data, index)
   super.setData(self, data, index)
   self.buildInfo = data.buildInfo
   self.doBattleBeginArmyDto = data.doBattleBeginArmyDto
-  self.userData = g.mainData.superMapMapData.userData
+  self.userData = self:_getMainData().superMapMapData.userData
   self.selfInfo = self.userData:getSelfInfo()
-  self.userData = g.mainData.superMapMapData.userData
   self.leftUserData = self.userData:getUserData(self.doBattleBeginArmyDto.AtkUid)
   self:setHeadImageLeft()
   self.Image_tishi_left:setVisible(self.doBattleBeginArmyDto.AtkUid == self.selfInfo.BaseUserInfo.Uid)
@@ -40,7 +46,7 @@ function setData(self, data, index)
 end
 function setCityHead(self)
   self:_removeCityHead()
-  local dbData = g.databaseManager.superMapCityReader:getRowById(self.buildInfo.BuildId)
+  local dbData = self:_getDatabaseManager().superMapCityReader:getRowById(self.buildInfo.BuildId)
   self.head = ImageView:create()
   self.head:ignoreContentAdaptWithSize(false)
   self.head:setAnchorPoint(CCPoint(0.5, 0.5))
@@ -109,7 +115,7 @@ function _removeHeadImage2(self)
 end
 function addTime(self)
   if self._timeLblAdapter then
-    local configReader = g.databaseManager.clanContendReader:getRowById(1)
+    local configReader = self:_getDatabaseManager().clanContendReader:getRowById(1)
     local nowTime = g.timeManager:getServerTime()
     local needTime = configReader.attackBuild_time
     local reduice_time = self.doBattleBeginArmyDto.BeginTime + needTime - nowTime

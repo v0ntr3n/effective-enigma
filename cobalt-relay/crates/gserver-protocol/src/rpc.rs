@@ -75,6 +75,10 @@ pub struct RpcRequest {
     pub arg_zero: Option<Value>,
     pub named_args: Vec<(String, Value)>,
     pub raw_args: Option<Value>,
+    /// Monotonic client connection epoch synced with `CConnection::connectionEpoch()` (#13).
+    pub session_epoch: Option<u64>,
+    /// Monotonic per-epoch sequence ID for server-side replay deduplication (#12, #13).
+    pub seq_id: Option<u64>,
 }
 
 impl RpcRequest {
@@ -93,7 +97,20 @@ impl RpcRequest {
             arg_zero: None,
             named_args: Vec::new(),
             raw_args,
+            session_epoch: None,
+            seq_id: None,
         }
+    }
+
+    pub fn with_epoch_seq(mut self, session_epoch: u64, seq_id: u64) -> Self {
+        self.session_epoch = Some(session_epoch);
+        self.seq_id = Some(seq_id);
+        self
+    }
+
+    /// Returns `(session_epoch, seq_id)` when present on the request for replay deduplication.
+    pub fn epoch_seq(&self) -> Option<(u64, u64)> {
+        Some((self.session_epoch?, self.seq_id?))
     }
 
     pub fn with_seq_id(
@@ -165,7 +182,7 @@ impl RpcRequest {
                 }
             }
         };
-        Value::map([
+        let mut fields = vec![
             ("method", Value::String(self.method.clone())),
             ("args", args_val),
             ("token", Value::String(self.token.clone())),
@@ -173,7 +190,14 @@ impl RpcRequest {
                 "callback",
                 Value::map([("callbackName", Value::String(self.callback_name.clone()))]),
             ),
-        ])
+        ];
+        if let Some(ep) = self.session_epoch {
+            fields.push(("epoch", Value::Double(ep as f64)));
+        }
+        if let Some(seq) = self.seq_id {
+            fields.push(("seq", Value::Double(seq as f64)));
+        }
+        Value::map(fields)
     }
 
     pub fn to_amf3_bytes(&self) -> Result<Vec<u8>, ProtocolError> {
@@ -197,6 +221,12 @@ impl RpcRequest {
         enc.begin_anonymous_dynamic_object();
         enc.write_dynamic_str_field("callbackName", &self.callback_name)?;
         enc.end_dynamic_object();
+        if let Some(ep) = self.session_epoch {
+            enc.write_dynamic_value_field("epoch", &Value::Double(ep as f64), 1)?;
+        }
+        if let Some(seq) = self.seq_id {
+            enc.write_dynamic_value_field("seq", &Value::Double(seq as f64), 1)?;
+        }
         enc.end_dynamic_object();
         Ok(enc.into_bytes())
     }
@@ -294,6 +324,16 @@ impl RpcRequest {
             .get_field("callback")
             .ok_or(EnvelopeError::MissingField("callback"))?;
         let callback_name = extract_callback_name(cb_val)?;
+        let session_epoch = opt_i64_field(val, "epoch")?.and_then(|v| u64::try_from(v).ok());
+        let seq_id = opt_i64_field(val, "seq")?
+            .and_then(|v| u64::try_from(v).ok())
+            .or_else(|| {
+                session_epoch.and_then(|_| {
+                    callback_name
+                        .rsplit_once('_')
+                        .and_then(|(_, tail)| tail.parse::<u64>().ok())
+                })
+            });
         Ok(Self {
             method,
             args,
@@ -302,6 +342,8 @@ impl RpcRequest {
             arg_zero,
             named_args,
             raw_args,
+            session_epoch,
+            seq_id,
         })
     }
 
@@ -578,5 +620,27 @@ pub fn decode_s2c_frame_batch(frame: &S2cFrame) -> Result<DecodedS2cBatch, Proto
             time: items.last().and_then(|e| e.time),
             items,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rpc_request_session_epoch_and_seq_id_roundtrip_wire_compatible() {
+        let req = RpcRequest::with_seq_id("shop.buy", 42, vec![Value::Int(101)], "tok_1")
+            .with_epoch_seq(7, 42);
+        let bytes = req.to_amf3_bytes().expect("encode rpc");
+        let decoded = RpcRequest::from_amf3_bytes(&bytes).expect("decode rpc");
+        assert_eq!(decoded.method, "shop.buy");
+        assert_eq!(decoded.callback_name, "shop.buy_42");
+        assert_eq!(decoded.epoch_seq(), Some((7, 42)));
+
+        // Legacy request without epoch/seq still decodes with None
+        let legacy = RpcRequest::with_seq_id("shop.buy", 99, vec![Value::Int(101)], "tok_1");
+        let lbytes = legacy.to_amf3_bytes().expect("encode legacy rpc");
+        let ldec = RpcRequest::from_amf3_bytes(&lbytes).expect("decode legacy rpc");
+        assert_eq!(ldec.epoch_seq(), None);
     }
 }
