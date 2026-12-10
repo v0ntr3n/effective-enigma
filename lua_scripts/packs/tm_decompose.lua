@@ -620,7 +620,7 @@ b[2])d:setLabelName(e["awake_name"])d:setIconHeadPic(e["awake_head_pic"])end end
 end end)_R("game/game_TM/modules_TM/decompose/getRewardTip/GetRewardTip",function(...)module(...,_SM
 "decompose.getRewardTip.GetRewardTip",_PS)super=super.super DecomposeGainItemCell=_RT
 "decompose.getRewardTip.DecomposeGainItemCell"DecomposeConst=require(
-"game..game_TM.modules_TM.decompose.decomposeConst.DecomposeConst")_B(_M,"ctor",6513)_BT(_M,"sortGodGem",7756)_B(_M,
+"game.game_TM.modules_TM.decompose.decomposeConst.DecomposeConst")_B(_M,"ctor",6513)_BT(_M,"sortGodGem",7756)_B(_M,
 "init",8175,"setPanelData",8412)_BT(_M,"getName",406)end)_R("game/game_TM/modules_TM/decompose/reborn/RebornItemPanel",
 function(...)module(...,_SM"decompose.reborn.RebornItemPanel",_PS)super=super.super BaseItemIcon=require
 "game.game_TM.struct_TM.itemIcon.BaseItemIcon"BaseHeroIcon=require"game.game_TM.struct_TM.heroIcon.BaseHeroIcon"

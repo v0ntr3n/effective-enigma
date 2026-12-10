@@ -1,7 +1,9 @@
 local _P=require("packs.init")local _R=_P.r local _B=_P.b local _PS=package.seeall local _SU=_P.su
 local function _getPidNoteKey(noteKey)
-if type(g)~="table"or g.pid==nil or tostring(g.pid)==""or type(g.noteConst)~="table"then return nil end
-local suffix=g.noteConst[noteKey]
+if type(g)~="table"or g.pid==nil or tostring(g.pid)==""then return nil end
+local nc=(_G.TMContext and _G.TMContext.getMain and _G.TMContext.getMain("noteConst"))or g.noteConst
+if type(nc)~="table"then return nil end
+local suffix=nc[noteKey]
 if suffix==nil then return nil end
 return tostring(g.pid)..tostring(suffix)
 end
@@ -61,7 +63,8 @@ return false end for i=0,ch:count()-1 do local n=ch:objectAtIndex(i)if n and not
 and n:isVisible()then if not n.getChildrenCount or n:getChildrenCount()>0 then return true end end end return false end if
 hasVisibleChild(lm.panelLayer)then return true end local curScene=g.moduleManager and g.moduleManager.getCurrentSceneName and
 g.moduleManager.getCurrentSceneName()if curScene and curScene~="game.modules.main.MainScene"and curScene~=
-"game.modules.fight.FightScene"then return true end return false end)return ok and blocked or false end function isShow(self)
+"game.modules.fight.FightScene"and curScene~="game.game_TM.modules_TM.main.MainScene"and curScene~=
+"game.game_TM.modules_TM.fight.FightScene"then return true end return false end)return ok and blocked or false end function isShow(self)
 if type(g)~="table"or g.pid==nil or tostring(g.pid)==""then return false end
 local qoKey=_getPidNoteKey("NOTE_QUICK_OPEN")
 local tsqKey=_getPidNoteKey("NOTE_TIME_SCALE_QUICK")
@@ -70,8 +73,9 @@ local cfgReader=g.databaseManager and g.databaseManager.currentConfigReader
 if not cfgReader or type(cfgReader.getQuickenLevelLimit)~="function"then return false end
 local ud=CCUserDefault and CCUserDefault.sharedUserDefault and CCUserDefault:sharedUserDefault()
 if not ud then return false end
-local level_limit=(tonumber(g.mainData and g.mainData.userdata and g.mainData.userdata.level)or 0)>=(tonumber(
-cfgReader:getQuickenLevelLimit())or 0)
+local mainLv=tonumber(g.mainData and g.mainData.userdata and g.mainData.userdata.level)or 0
+local tmLv=tonumber(g.mainData_TM and g.mainData_TM.userdata and g.mainData_TM.userdata.level)or 0
+local level_limit=math.max(mainLv,tmLv)>=(tonumber(cfgReader:getQuickenLevelLimit())or 0)
 local speed_open=ud:getBoolForKey(qoKey)
 local setting_visble=not ud:getBoolForKey(tsqKey)
 return level_limit and speed_open and setting_visble and(not self:_hasOverlayBlockingGear())end

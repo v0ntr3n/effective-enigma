@@ -1120,11 +1120,12 @@ pub(super) fn try_handle_declarative_info(ctx: &mut RpcCtx<'_>, m: &str) -> RpcR
         "activitySevenStar.getInfo" => ctx.read_profile(|p| {
             let rot = nested_ref(sub_obj_ref(p, "rotating_event_state"), "activitySevenStar");
             let is_rec = !rot.is_empty();
+            let reward_ids = Value::map((1..=7u32).map(|i| (i.to_string(), Value::Int(1))));
             vmap!(
                 "ret" => "ok",
                 "is_rec" => is_rec,
                 "claimed" => nested_amf_ref(sub_obj_ref(p, "rotating_event_state"), "activitySevenStar"),
-                "crossInfo" => vmap!("arrRewardId" => Value::empty_array()),
+                "crossInfo" => vmap!("arrRewardId" => reward_ids, "sizeId" => 1),
             )
         }),
         "activitySignInJoy.getInfo" => ctx.read_profile(|p| {

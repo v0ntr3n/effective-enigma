@@ -905,7 +905,14 @@ impl DotaTowerEngine {
     }
 
     pub fn reset(&mut self, player: &mut PlayerState, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+        self.reset_with_cap(player, 3, now_ts)
+    }
+
+    pub fn reset_with_cap(&mut self, player: &mut PlayerState, max_resets: u32, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
         let st = self.players.entry(player.uid).or_default();
+        if st.normal_reset_num >= max_resets {
+            return Err("reset_limit_reached");
+        }
         let cost = if st.normal_reset_num == 0 { 0i64 } else { 50 };
         if player.gold < cost {
             return Err("not_enough_gold");

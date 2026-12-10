@@ -114,7 +114,10 @@ pub(super) fn handle_refinery_decompose_or_reborn(
     let uid = ctx.uid;
     let now_ts = ctx.now_ts;
     if let Some((decomp_kind, preview_only, ret_triplets)) = decompose_kind_for_method(m) {
-        let target_ids = if m == "refinery.resolveSpirit" {
+        let is_soul_skill = matches!(m, "soulSkill.refinery" | "refinery.refinerySoulSkill");
+        let soul_skill_preview = is_soul_skill && arg_val(req, 1).and_then(Value::as_i64) == Some(0);
+        let effective_preview = preview_only || soul_skill_preview;
+        let target_ids = if matches!(m, "refinery.resolveSpirit" | "refinery.refineryGodArm") {
             let mut ids = Vec::new();
             if let Some(Value::Object(map)) = arg_val(req, 0) {
                 for (k, _) in map.iter() {
@@ -124,6 +127,12 @@ pub(super) fn handle_refinery_decompose_or_reborn(
                 }
             }
             if ids.is_empty() { parse_target_id_list(req) } else { ids }
+        } else if is_soul_skill {
+            let mut ids = Vec::new();
+            if let Some(first) = arg_val(req, 0) {
+                collect_u64_ids_from_value(first, &mut ids);
+            }
+            ids
         } else {
             parse_target_id_list(req)
         };
@@ -131,13 +140,13 @@ pub(super) fn handle_refinery_decompose_or_reborn(
             return rpc_err("empty_refinery_targets");
         }
         let make_ret = |o: &RefineryOutcome| {
-            if m == "refinery.resolveSpirit" && !preview_only {
+            if !effective_preview && !ret_triplets && m != "refinery.refineryYanWu" {
                 Value::String("ok".into())
             } else {
                 player_json_to_amf3(if ret_triplets { &o.reward_triplets } else { &o.reward_dict })
             }
         };
-        if preview_only {
+        if effective_preview {
             let Some(mut cloned) = ctx.store.get_player(uid).cloned() else {
                 return rpc_err("player_missing");
             };
@@ -157,21 +166,38 @@ pub(super) fn handle_refinery_decompose_or_reborn(
     }
 
     if let Some((reborn_kind, preview_only, ret_triplets)) = reborn_kind_for_method(m) {
-        let target_ids = parse_target_id_list(req);
+        let is_soul_skill = matches!(m, "soulSkill.reborn" | "refinery.rebornSoulSkill");
+        let soul_skill_preview = is_soul_skill && arg_val(req, 1).and_then(Value::as_i64) == Some(0);
+        let effective_preview = preview_only || soul_skill_preview;
+        let target_ids = if is_soul_skill {
+            let mut ids = Vec::new();
+            if let Some(first) = arg_val(req, 0) {
+                collect_u64_ids_from_value(first, &mut ids);
+            }
+            ids
+        } else {
+            parse_target_id_list(req)
+        };
         let Some(&target_id) = target_ids.first() else {
             return rpc_err("invalid_reborn_target");
         };
-        let keep_destiny = req
-            .args
-            .get(1)
-            .and_then(|v| match v {
+        let keep_destiny = if is_soul_skill {
+            None
+        } else {
+            req.args.get(1).and_then(|v| match v {
                 Value::Bool(b) => Some(*b),
                 _ => v.as_i64().map(|n| n != 0),
-            });
-        let make_ret = |o: &RefineryOutcome| {
-            player_json_to_amf3(if ret_triplets { &o.reward_triplets } else { &o.reward_dict })
+            })
         };
-        if preview_only {
+        let returns_dict_on_exec = matches!(m, "dress.rebornDress" | "refinery.rebornDress");
+        let make_ret = |o: &RefineryOutcome| {
+            if !effective_preview && !ret_triplets && !returns_dict_on_exec {
+                Value::String("ok".into())
+            } else {
+                player_json_to_amf3(if ret_triplets { &o.reward_triplets } else { &o.reward_dict })
+            }
+        };
+        if effective_preview {
             let Some(mut cloned) = ctx.store.get_player(uid).cloned() else {
                 return rpc_err("player_missing");
             };
@@ -813,16 +839,29 @@ pub(super) fn try_handle_economy_bag_rpc(
         "forge.oneKeyUpgradeStar" => {
             let target = arg_i64(req, 0).unwrap_or(0);
             if target <= 0 {
-                return rpc_ok(Value::Int(1));
+                return rpc_err("invalid_item_id");
             }
             ctx.mutate_sync(
                 |p| {
-                    let ups = bump_item_va_u32_anywhere(p, target as u64, "star_level")?;
-                    let new_lv = ups
-                        .first()
-                        .and_then(|it| it.va_item_text.get("star_level"))
+                    let cur_item = p.peek_item_anywhere(target as u64).map(|(it, _)| it)?;
+                    let cur_lv = cur_item
+                        .va_item_text
+                        .get("star_level")
                         .and_then(PlayerJson::as_u64)
-                        .unwrap_or(1) as i32;
+                        .unwrap_or(0) as u32;
+                    if cur_lv >= 5 {
+                        return Err(PlayerError::InvalidParameter("already_max_star".into()));
+                    }
+                    let copper_cost = u64::from(cur_lv + 1) * 10_000;
+                    if p.currency(CurrencyType::Copper) >= copper_cost {
+                        p.consume_currency(CurrencyType::Copper, copper_cost, now_ts)?;
+                    }
+                    let ups = bump_item_va_u32_anywhere(p, target as u64, "star_level")?;
+                    let new_lv = p
+                        .peek_item_anywhere(target as u64)
+                        .ok()
+                        .and_then(|(it, _)| it.va_item_text.get("star_level").and_then(PlayerJson::as_u64))
+                        .unwrap_or(u64::from(cur_lv + 1)) as i32;
                     Ok((bag_delta_from_upserted(ups), new_lv))
                 },
                 |_, new_lv| Value::Int(new_lv),

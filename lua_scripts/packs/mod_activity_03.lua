@@ -615,7 +615,7 @@ NOTE_HUNSHI_RAFFLE_TIME_REFRESH,a)removeNotification(g.noteConst.BAG_DATA_CHANGE
 NOTE_HUNSHI_RAFFLE_TASK_REDPOINT,a)end _B(_M,"loadRes",3903,"removeRes",3904)function dispose(a)if a._drawSoundId then
 AudioEngine.stopEffect(a._drawSoundId)end for b=1,5 do if a._armature[b]then a._armature[b]:removeFromParentAndCleanup(true)a
 ._armature[b]=nil end if a._armature_down[b]then a._armature_down[b]:removeFromParentAndCleanup(true)a._armature_down[b]=nil
-end end a._loc_hero:removeAllChildrenWithCleanup(true)a._listView_hero:removeAllChildrenWithCleanup(true)a._proxy=nil a:
+end end a._loc_hero:removeAllChildrenWithCleanup(true)a._listView_hero:removeAllItems()a._proxy=nil a:
 removeNoter()a:clearTimer()a:removeRes()a.RaffleMessageItem:dispose()super.dispose(a)end _B(_M,"clearTimer",3695,"ctor",6553)
 function dataReady(a)a:initData()a:initLayout()a:updateLayer()a:updateToken()a:addNoter()a:playAudio()a.RaffleMessageItem=
 RaffleMessageItem:new(6)a:addWidget(a.RaffleMessageItem)a.RaffleMessageItem:setPosition(ccp(816,78))end function updateToken(

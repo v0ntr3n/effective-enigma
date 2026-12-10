@@ -391,8 +391,8 @@ godArm_realwash_config["godarm_wash_money"][c]if(g.mainData.bagData:getNumByTemp
 else if(g.spendManager:checkIsEnoughByInfo(h[1],h[3],true)==false)then return false else return true,"use_res"end end end
 function sendGodArmOneKeyRealWash(a,b,c,d,e)local f,h=a:isCanRealWash(b,c)if(f==false)then return end g.network:sendMsg(
 "forge.godArmOneKeyRealWash",function(d,f)a:onGodArmOneKeyRealWash(d,f,b,c,h,e)end,{b.id,c-1,d})end function
-onGodArmOneKeyRealWash(a,b,c,d,e,f,h)d:setLastRealWashId(e,b["washId"])d:addRealWashCount(e)local i=b["cost"]if(b["cost"][1]
-~=4)then g.spendManager:spendByInfo(i[1],i[3])end if(h)then h(b)end end function sendGodArmRealWash(a,b,c,d)local e,f=a:
+onGodArmOneKeyRealWash(a,b,c,d,e,f,h)if type(b)~="table"then return end d:setLastRealWashId(e,b["washId"])d:addRealWashCount(e)local i=b["cost"]if type(i)=="table"and i[1]
+~=4 then g.spendManager:spendByInfo(i[1],i[3])end if(h)then h(b)end end function sendGodArmRealWash(a,b,c,d)local e,f=a:
 isCanRealWash(b,c)if(e==false)then return end g.network:sendMsg("forge.godArmRealWash",function(e,g)a:onGodArmRealWash(e,g,b,
 c,f,d)end,{b.id,c-1})end function onGodArmRealWash(a,b,c,d,e,f,h)if(f=="use_res")then local i=a.godArm_realwash_config[
 "godarm_wash_money"][e]g.spendManager:spendByInfo(i[1],i[3])end d:setLastRealWashId(e,b)d:addRealWashCount(e)if(h)then h()end
@@ -1017,8 +1017,8 @@ function getName(a)return g.panelNameConst.godArmRealWashAutoAlertPanel end end)
 "game/modules/godArm/component/GodArmRealWashAutoResultPanel",function()return function(...)module(...,seeall("ui.BasePanel")
 ,package.seeall)function ctor(self,options,args)super.ctor(self) if not args then if self.abortCtor then self:abortCtor()else self._closedDuringCtor=true end return end self.ret=args self:initLayout()self:setOutSideClose(true)end
 function initLayout(self)self.panel=g.baseJsonUI:new("UI_heroDetail_autowash_result")self:addWidget(self.panel)self.panel:
-getUIByName("Label_desc4"):setText(string.format(lang("translate_1025"),self.ret["refreshNum"]))self.panel:getUIByName(
-"Label_name"):setText(string.format(lang("translate_1025"),self.ret["refreshNum"]))local record=g.databaseManager.
+getUIByName("Label_desc4"):setText(string.format(lang("translate_1025"),self.ret["refreshNum"]or 1))self.panel:getUIByName(
+"Label_name"):setText(string.format(lang("translate_1025"),self.ret["refreshNum"]or 1))local record=g.databaseManager.
 godArmRealwashReader:getRowById(self.ret["washId"])self.panel:getUIByName("Label_star"):setText(record["star"])self.panel:
 getUIByName("Label_name"):setText(record["des"])local color=ccc3(g.qualityColourConst.getColourByQualityId(record["quality"])
 )self.panel:getUIByName("Label_star"):setColor(color)self.panel:getUIByName("Label_name"):setColor(color)self.panel:

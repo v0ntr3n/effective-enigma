@@ -227,12 +227,12 @@ unify_power_add_num+b sendNotification(g.unifyWorldConst.UNIFY_WORLD_POWER_CHANG
 a:getInfo().unify_food-f sendNotification(g.unifyWorldConst.UNIFY_WORLD_GRAIN_CHANGE)if c then c()end end end,{b})end
 function setMyPower(a,b)local c=a:getMyPowerInfo().power local d=c+b a:getInfo().power=d end function getMyRank(a,b)g.network
 :sendMsg(g.netConst.CS_UNIFY_WORLD_GET_RANK,function(a,c)if b then b(a)end end,{})end function getBuffRecord(a,b)g.network:
-sendMsg(g.netConst.CS_UNIFY_WORLD_GET_BUFF_RECORD,function(c,d)local e={}e.my={}e.other={}local f=a:getMyCountryId()for h,i
-in pairs(c.va_buff_attack)do if next(i)~=nil then for j,k in pairs(i)do local l={}l._type="attack"l.country_id=h for m,n in
+sendMsg(g.netConst.CS_UNIFY_WORLD_GET_BUFF_RECORD,function(c,d)local e={}e.my={}e.other={}local f=a:getMyCountryId()if type(c)=="table"then for h,i
+in pairs(c.va_buff_attack or{})do if type(i)=="table"and next(i)~=nil then for j,k in pairs(i)do local l={}l._type="attack"l.country_id=h for m,n in
 pairs(k)do l[m]=n end if tonumber(h)==tonumber(f)then l.my=true table.insert(e.my,l)else l.my=false table.insert(e.other,l)
-end end end end for o,p in pairs(c.va_buff_attack_user)do if next(p)~=nil then for q,r in pairs(p)do local s={}s._type=
+end end end end for o,p in pairs(c.va_buff_attack_user or{})do if type(p)=="table"and next(p)~=nil then for q,r in pairs(p)do local s={}s._type=
 "attack_self"s.country_id=o for t,u in pairs(r)do s[t]=u end if tonumber(o)==tonumber(f)then s.my=true table.insert(e.my,s)
-else s.my=false table.insert(e.other,s)end end end end table.sort(e.my,function(a,b)if a.time and b.time then return a.time<b
+else s.my=false table.insert(e.other,s)end end end end end table.sort(e.my,function(a,b)if a.time and b.time then return a.time<b
 .time end end)table.sort(e.other,function(a,b)if a.time and b.time then return a.time<b.time end end)g.mainData.
 unifyWorldData.buy_buff_record=e if b then b(e)end end,{})end function getBuffAddToPercent(a,b,c,d,e,f)local h=g.mainData.
 unifyWorldData:getDbConfigData().giftid1[1][1]/100 local i=g.mainData.unifyWorldData:getDbConfigData().giftid2[1][1]/100
@@ -255,9 +255,9 @@ flag_for_client=(not f.flag_for_client)and true or false a:setInfo(f)sendNotific
 UNIFY_WORLD_REFRESH_BUY_TIMES)end end,{b})end function getCityRank(a,b,c)g.network:sendMsg(g.netConst.
 CS_UNIFY_WORLD_GET_COUNTRY_RANK,function(a,d)local e=g.mainData.unifyWorldData:calculateScoreMap()if c=="end"then e=g.
 mainData.unifyWorldData.info.country_total_score_arr end local f={}if g.util:getTblLen(e)<=0 then if b then b(f)end return
-end local h=0 for i,j in pairs(e)do h=h+1 f[h]={}f[h].country_id=i f[h].score=j f[h].fight_force=a[i].fight_force end table.
+end local h=0 for i,j in pairs(e)do h=h+1 f[h]={}f[h].country_id=i f[h].score=j f[h].fight_force=(type(a)=="table"and type(a[i])=="table"and a[i].fight_force)or 0 end table.
 sort(f,function(a,b)return a.score>b.score end)if b then b(f)end end,{})end function getUpdateFightInfo(a,b)g.network:
-sendMsg(g.netConst.CS_UNIFY_WORLD_UPDATE_FIGHT_INFO,function(a,b)if a.err=="ok"then g.alertSuspend:showAlert(lang
+sendMsg(g.netConst.CS_UNIFY_WORLD_UPDATE_FIGHT_INFO,function(a,b)if type(a)~="table"then return end if a.err=="ok"then g.alertSuspend:showAlert(lang
 "translate_2956")return end if a.err=="not_open"then g.alertSuspend:showAlert(lang"translate_2957")return end if a.err==
 "change"then g.alertSuspend:showAlert(lang"translate_2958")return end if a.err=="cd"then g.alertSuspend:showAlert(lang
 "translate_2959")return end end,{})end function getSingleCombatList(a,b)g.network:sendMsg(g.netConst.

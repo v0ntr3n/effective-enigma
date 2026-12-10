@@ -157,7 +157,7 @@ open(g.panelNameConst.mineCsTechPopPanel,pop_info)end function onGetEnemyInfo(se
 processMineData(v)v.templateId=g.databaseManager.mineCsPageReader:getRowById(v.page).mine_ids[v.position]end local sortFunc=
 function(a,b)if a.attack_num>b.attack_num then return true elseif a.attack_num==b.attack_num then return a.update_time>b.
 update_time else return false end end table.sort(ret,sortFunc)self._mainData.enemyData=ret if cb then cb()end end function
-onQuickFind(self,ret)if ret.ret=="ok"then local pageId for k,v in pairs(ret.pageInfo)do pageId=k end local tmpData=g.
+onQuickFind(self,ret)if type(ret)=="table"and ret.ret=="ok"and type(ret.pageInfo)=="table"then local pageId for k,v in pairs(ret.pageInfo)do pageId=k end local tmpData=g.
 databaseManager.mineCsPageReader:getRowById(pageId)local fieldId=tmpData.field local pageOrder=tmpData.page_order self:
 onJumpToPage(ret.pageInfo,fieldId,pageOrder)else g.alertSuspend:showAlert(lang("mineCs_12"))end end function onLeaveMine(self
 ,ret)local data=self._mainData.selfInfo[1]if data and g.util:isMeBySidAndPid(data.pid,data.server_id)then local tData=self.

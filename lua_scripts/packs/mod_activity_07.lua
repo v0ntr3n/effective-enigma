@@ -603,7 +603,7 @@ a)removeNotification(g.noteConst.BAG_DATA_CHANGE,a)removeNotification(g.noteCons
 _B(_M,"loadRes",3903,"removeRes",3904)function dispose(a)if a._drawSoundId then AudioEngine.stopEffect(a._drawSoundId)
 end for b=1,4 do if a._armature[b]then a._armature[b]:removeFromParentAndCleanup(true)a._armature[b]=nil end if a._armature_down[
 b]then a._armature_down[b]:removeFromParentAndCleanup(true)a._armature_down[b]=nil end end a._loc_hero:removeAllChildrenWithCleanup(
-true)a._listView_hero:removeAllChildrenWithCleanup(true)a._proxy=nil a:removeNoter()a:clearTimer()a:removeRes()a.RaffleMessageItem:dispose()
+true)a._listView_hero:removeAllItems()a._proxy=nil a:removeNoter()a:clearTimer()a:removeRes()a.RaffleMessageItem:dispose()
 super.dispose(a)end _B(_M,"clearTimer",3695,"ctor",6553)function dataReady(a)a:initData()a:initLayout()a:updateLayer()a:updateToken()
 a:addNoter()a:playAudio()a.RaffleMessageItem=RaffleMessageItem:new(5)a:addWidget(a.RaffleMessageItem)a.RaffleMessageItem:setPosition(
 ccp(816,78))end function updateToken(a)local b=g.mainData.actFamousraffleData:getCostDataByType(1)local c=b[2]local d=g.mainData.bagData:getNumByTempId(

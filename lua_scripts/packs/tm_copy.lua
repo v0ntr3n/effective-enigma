@@ -549,8 +549,8 @@ COPY_SUCCESS_WIN_LVUP_EXP="copy/zhandoushengliTX_shengji_jingyantiao"COPY_SUCCES
 "copy/jingyanshengjiTX_up"COPY_SUCCESS_WIN_LVUP_EXP_DOWN="copy/jingyanshengjiTX_down"COPY_SUCCESS_WIN_ITEM=
 "copy/diaoluowupinTX"ONE_KEY_PASS_TYPE={TYPE_COPY=1,TYPE_TOWER=2,}function ctor(a,b,c)g.assetManager:addSpriteFrameByName(
 "UI_cuplicate")super.ctor(a)a._data=c end _B(_M,"showFinished",129)function _initLayout(a)local b=g.databaseManager.currentConfigReader:getQuickenMultipleMax()
-local c=(b-1)/g.databaseManager.currentConfigReader:getQuickenGearNum()local d=g.localDataManager:getNumber(g.pid..g.noteConst_TM.NOTE_TIME_SCALE)
-or 0 d=d<=0 and(1+c)or d local e=CCUserDefault:sharedUserDefault():getBoolForKey(g.pid..g.noteConst_TM.NOTE_QUICK_OPEN)
+local c=(b-1)/g.databaseManager.currentConfigReader:getQuickenGearNum()local nc=(_G.TMContext and _G.TMContext.getMain and _G.TMContext.getMain("noteConst"))or g.noteConst local d=g.localDataManager:getNumber(g.pid..nc.NOTE_TIME_SCALE)
+or 0 d=d<=0 and(1+c)or d local e=CCUserDefault:sharedUserDefault():getBoolForKey(g.pid..nc.NOTE_QUICK_OPEN)
 if e then CCDirector:sharedDirector():getScheduler():setTimeScale(d)else CCDirector:sharedDirector():getScheduler():setTimeScale(
 1)end g.assetManager:loadRes(COPY_SUCCESS_WIN_TITLE)g.assetManager:loadRes(COPY_SUCCESS_WIN_STAR)g.assetManager:loadRes(
 COPY_SUCCESS_WIN_HERO)g.assetManager:loadRes(COPY_SUCCESS_WIN_HERO_BACK)g.assetManager:loadRes(

@@ -150,8 +150,8 @@ pub(super) fn stage_b_static_reply(method: &str, now_ts: u64, now_i64: i64) -> O
         | "assistant.setAutoUse"
         | "assistant.setParams"
         | "fodderBattle.sendChatMsg"
-        | "activityTimeLimitGift.openByFront"
         | "shareInvite.recInviteReward" => Value::String("ok".into()),
+        "activityTimeLimitGift.openByFront" => vmap! { "ret" => "ok" },
         "assistant.runAssist" => vmap! {
             "log" => vmap! {
                 "num" => 1,

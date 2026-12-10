@@ -445,7 +445,8 @@ impl GameplayEngine {
                 }
                 "dota.reset" | "dota.resetNormalTower" | "purgatory.reset" => {
                     let tower = if is_tm { tm_dota_tower } else { dota_tower };
-                    push_res(tower.reset(active_players.get_mut(&uid).unwrap(), now_ts), client_pushes)
+                    let cap = if is_tm { 1 } else { 3 };
+                    push_res(tower.reset_with_cap(active_players.get_mut(&uid).unwrap(), cap, now_ts), client_pushes)
                 }
                 "dota.buyAtkNum" | "dota.buyNormalAttackNum" | "dota.buyEliteAtkNum" | "dota.buyEliteAttackNum"
                 | "purgatory.buyAtkNum" | "purgatory.buyTime" | "purgatory.buyPurgatoryNum" => {

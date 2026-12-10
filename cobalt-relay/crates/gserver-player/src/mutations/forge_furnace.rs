@@ -221,8 +221,9 @@ impl PlayerProfile {
         now_ts: u64,
     ) -> Result<RefineryOutcome> {
         const REBORN_GOLD_COST: u64 = 50;
-        if !preview_only && self.currency(CurrencyType::Gold) < REBORN_GOLD_COST {
-            return Err(PlayerError::InsufficientCurrency { currency: CurrencyType::Gold.vnsg2_key(), available: self.currency(CurrencyType::Gold), required: REBORN_GOLD_COST });
+        let reborn_gold_cost = if self.is_tm_profile() { 0 } else { REBORN_GOLD_COST };
+        if !preview_only && reborn_gold_cost > 0 && self.currency(CurrencyType::Gold) < reborn_gold_cost {
+            return Err(PlayerError::InsufficientCurrency { currency: CurrencyType::Gold.vnsg2_key(), available: self.currency(CurrencyType::Gold), required: reborn_gold_cost });
         }
 
         let (mut reward_currencies, mut reward_items) = (BTreeMap::new(), BTreeMap::new());
@@ -232,8 +233,16 @@ impl PlayerProfile {
             RefineryRebornKind::Hero | RefineryRebornKind::OrangeHero => {
                 let hero = self.validate_hero_removable(target_id)?;
                 let preserve_dest = keep_destiny.unwrap_or(false);
+                let quality_tiers = hero.gold_rank + hero.gold_level
+                    + hero.dark_gold_rank + hero.dark_gold_level
+                    + hero.purple_gold_rank + hero.purple_gold_level
+                    + hero.color_gold_rank + hero.color_gold_level
+                    + hero.nirvana_gold_rank + hero.nirvana_gold_level
+                    + hero.gild_gold_rank + hero.gild_gold_level
+                    + hero.iron_gold_rank + hero.iron_gold_level;
                 if !(hero.level > 1 || hero.exp > 0 || hero.evolve_level > 0 || hero.upgrade_level > 0
-                    || hero.awake_rank > 0 || hero.awake_level > 0 || hero.hero_star_level > 1 || (!preserve_dest && hero.destiny > 0))
+                    || hero.awake_rank > 0 || hero.awake_level > 0 || hero.hero_star_level > 1
+                    || quality_tiers > 0 || (!preserve_dest && hero.destiny > 0))
                 {
                     return Err(PlayerError::InvalidParameter(format!("hero hid={target_id} is already Lv.1 with zero invested resources")));
                 }
@@ -264,10 +273,20 @@ impl PlayerProfile {
                 if !preserve_dest && hero.destiny > 0 {
                     *reward_items.entry(10_015).or_insert(0) += hero.destiny * 10;
                 }
+                if quality_tiers > 0 {
+                    *reward_currencies.entry(CurrencyType::Copper).or_insert(0) += u64::from(quality_tiers) * 25_000;
+                    *reward_items.entry(10_010).or_insert(0) += quality_tiers * 20;
+                }
                 if !preview_only {
-                    self.consume_currency(CurrencyType::Gold, REBORN_GOLD_COST, now_ts)?;
-                    let h = self.heroes.get_mut(&target_id).expect("verified");
+                    if reborn_gold_cost > 0 {
+                        self.consume_currency(CurrencyType::Gold, reborn_gold_cost, now_ts)?;
+                    }
+                    let h = self.heroes.get_mut(&target_id).ok_or(PlayerError::HeroNotFound(target_id))?;
                     (h.level, h.exp, h.evolve_level, h.upgrade_level, h.awake_rank, h.awake_level, h.hero_star_level, h.hero_star_pos) = (1, 0, 0, 0, 0, 0, 1, 0);
+                    (h.gold_rank, h.gold_level, h.dark_gold_rank, h.dark_gold_level) = (0, 0, 0, 0);
+                    (h.purple_gold_rank, h.purple_gold_level, h.color_gold_rank, h.color_gold_level) = (0, 0, 0, 0);
+                    (h.nirvana_gold_rank, h.nirvana_gold_level, h.gild_gold_rank, h.gild_gold_level) = (0, 0, 0, 0);
+                    (h.iron_gold_rank, h.iron_gold_level) = (0, 0);
                     if !preserve_dest { h.destiny = 0; }
                 }
                 reset_hid = Some(target_id);
@@ -296,8 +315,10 @@ impl PlayerProfile {
                 }
                 *reward_currencies.entry(CurrencyType::Copper).or_insert(0) += u64::from(pill_cnt) * 5_000;
                 if !preview_only {
-                    self.consume_currency(CurrencyType::Gold, REBORN_GOLD_COST, now_ts)?;
-                    let h = self.heroes.get_mut(&target_id).expect("verified");
+                    if reborn_gold_cost > 0 {
+                        self.consume_currency(CurrencyType::Gold, reborn_gold_cost, now_ts)?;
+                    }
+                    let h = self.heroes.get_mut(&target_id).ok_or(PlayerError::HeroNotFound(target_id))?;
                     (h.hero_pill_rank, h.hero_pill_level) = (0, 0);
                     h.va_inlay.clear();
                 }
@@ -311,7 +332,9 @@ impl PlayerProfile {
                     *reward_items.entry(10_015).or_insert(0) += (lv - 1) * 5;
                     *reward_currencies.entry(CurrencyType::Copper).or_insert(0) += u64::from(lv - 1) * 10_000;
                     if !preview_only {
-                        self.consume_currency(CurrencyType::Gold, REBORN_GOLD_COST, now_ts)?;
+                        if reborn_gold_cost > 0 {
+                            self.consume_currency(CurrencyType::Gold, reborn_gold_cost, now_ts)?;
+                        }
                         if let Some(it) = self.inventory.get_mut_by_gid(gid) {
                             it.va_item_text = default_va_item_text(ItemClass::Dress);
                             bag_deltas.record_item(it.clone());
@@ -325,14 +348,38 @@ impl PlayerProfile {
                     *reward_items.entry(10_015).or_insert(0) += (lv - 1) * 5;
                     *reward_currencies.entry(CurrencyType::Copper).or_insert(0) += u64::from(lv - 1) * 10_000;
                     if !preview_only {
-                        self.consume_currency(CurrencyType::Gold, REBORN_GOLD_COST, now_ts)?;
+                        if reborn_gold_cost > 0 {
+                            self.consume_currency(CurrencyType::Gold, reborn_gold_cost, now_ts)?;
+                        }
                         self.dress_info.insert(fid, 1); self.recalculate_fight_force();
                     }
                 }
             }
+            RefineryRebornKind::Rune => {
+                let item = self.peek_item_anywhere(target_id).map(|(it, _)| it).or_else(|_| {
+                    let gid = self.resolve_bag_gid_by_id_or_gid(target_id)?;
+                    self.inventory.get_by_gid(gid).cloned().ok_or_else(|| PlayerError::ItemNotFound(format!("gid={gid} missing")))
+                })?;
+                let rune_val = va_u32(&item, "rune_id", 0).max(va_u32(&item, "runeId", 0));
+                if rune_val == 0 {
+                    return Err(PlayerError::InvalidParameter(format!("item item_id={} has no rune to reborn", item.item_id)));
+                }
+                let rune_tier = if rune_val >= 1_000_000 { (rune_val % 100).max(1) } else { rune_val };
+                *reward_currencies.entry(CurrencyType::Copper).or_insert(0) += u64::from(rune_tier) * 5_000;
+                reset_item_id = Some(item.item_id);
+                if !preview_only {
+                    if reborn_gold_cost > 0 {
+                        self.consume_currency(CurrencyType::Gold, reborn_gold_cost, now_ts)?;
+                    }
+                    self.mutate_item_and_finish(item.item_id, &mut bag_deltas, |it| {
+                        it.va_item_text.insert("rune_id".into(), JsonValue::from(0));
+                        it.va_item_text.insert("runeId".into(), JsonValue::from(0));
+                    })?;
+                }
+            }
             _ => {
                 let gid = self.resolve_bag_gid_by_id_or_gid(target_id)?;
-                let item = self.inventory.get_by_gid(gid).cloned().expect("resolved");
+                let item = self.inventory.get_by_gid(gid).cloned().ok_or_else(|| PlayerError::ItemNotFound(format!("gid={gid} missing")))?;
                 if item.is_locked() || self.formation.is_item_equipped(item.item_id) {
                     return Err(PlayerError::ResourceLockedOrDeployed(format!("item item_id={} is locked or equipped", item.item_id)));
                 }
@@ -343,16 +390,35 @@ impl PlayerProfile {
                 }
                 reset_item_id = Some(item.item_id);
                 if !preview_only {
-                    self.consume_currency(CurrencyType::Gold, REBORN_GOLD_COST, now_ts)?;
+                    if reborn_gold_cost > 0 {
+                        self.consume_currency(CurrencyType::Gold, reborn_gold_cost, now_ts)?;
+                    }
                     if let Some(it) = self.inventory.get_mut_by_gid(gid) {
-                        it.va_item_text = default_va_item_text(class);
+                        let mut fresh_va = default_va_item_text(class);
+                        if class == ItemClass::GodArm {
+                            for keep_key in [
+                                "quality_gold_rank", "quality_gold_level",
+                                "quality_red_rank", "quality_red_level",
+                                "break_level", "godArm_lock",
+                                "godArm_real_wash", "godArm_real_wash_count",
+                                "gold_rank", "gold_level", "dark_gold_rank", "dark_gold_level",
+                                "purple_gold_rank", "purple_gold_level", "color_gold_rank", "color_gold_level",
+                                "nirvana_gold_rank", "nirvana_gold_level", "gild_gold_rank", "gild_gold_level",
+                                "iron_gold_rank", "iron_gold_level",
+                            ] {
+                                if let Some(val) = it.va_item_text.get(keep_key).cloned() {
+                                    fresh_va.insert(keep_key.into(), val);
+                                }
+                            }
+                        }
+                        it.va_item_text = fresh_va;
                         bag_deltas.record_item(it.clone());
                     }
                 }
             }
         }
 
-        let gold_spent = if preview_only { 0 } else { REBORN_GOLD_COST };
+        let gold_spent = if preview_only { 0 } else { reborn_gold_cost };
         if !preview_only {
             self.apply_refinery_grants(&reward_currencies, &reward_items, &mut bag_deltas, now_ts)?;
         }
@@ -389,7 +455,12 @@ impl PlayerProfile {
                     *items.entry(10_012).or_insert(0) += 2;
                 }
                 if prog_lv > 0 || prog_exp > 0 {
-                    *items.entry(10_012).or_insert(0) += prog_lv * 5 + (prog_exp / 100).max(1);
+                    let refund_stones = if prog_exp > 0 {
+                        (prog_exp / 25).max(1)
+                    } else {
+                        prog_lv * 5
+                    };
+                    *items.entry(10_012).or_insert(0) += refund_stones;
                 }
                 add_cur(CurrencyType::Copper, u64::from(star_lv) * 10_000);
                 let rune_val = va_u32(item, "rune_id", 0).max(va_u32(item, "runeId", 0));
@@ -426,6 +497,16 @@ impl PlayerProfile {
             ItemClass::GodArm => {
                 if include_base_melt_value { add_cur(CurrencyType::GodarmCoin, 500); }
                 add_cur(CurrencyType::GodarmCoin, u64::from(up_lv) * 150 + u64::from(prog_lv) * 400);
+                if let Some(cost_obj) = item.va_item_text.get("godArm_wash_cost").and_then(JsonValue::as_object) {
+                    for (k, v) in cost_obj {
+                        if let (Ok(tid), Some(cnt)) = (k.parse::<u32>(), v.as_u64()) {
+                            let c = cnt.min(u64::from(u32::MAX)) as u32;
+                            if c > 0 {
+                                *items.entry(tid).or_insert(0) += c;
+                            }
+                        }
+                    }
+                }
             }
             ItemClass::GodAnimal | ItemClass::TopAnimal => {
                 if include_base_melt_value { add_cur(CurrencyType::GodanimalCoin, 500); }
@@ -439,9 +520,9 @@ impl PlayerProfile {
             }
             ItemClass::SoulStone | ItemClass::SoulJade => {
                 let wash_num = va_u64(item, "wash_num", 0);
-                if up_lv > 0 || star_lv > 0 || wash_num > 0 {
-                    add_cur(CurrencyType::Copper, u64::from(up_lv + star_lv) * 20_000);
-                    add_cur(CurrencyType::HunshixilianCoin, wash_num * 30 + u64::from(up_lv) * 20);
+                if reinf_lv > 1 || prog_lv > 0 || up_lv > 0 || star_lv > 0 || wash_num > 0 {
+                    add_cur(CurrencyType::Copper, u64::from(reinf_lv.saturating_sub(1) + prog_lv + up_lv + star_lv) * 20_000);
+                    add_cur(CurrencyType::HunshixilianCoin, wash_num * 30 + u64::from(prog_lv + up_lv) * 20);
                 }
             }
             _ => {
@@ -781,16 +862,24 @@ impl PlayerProfile {
         }
         let (level, exp) = self.mutate_item_and_finish(item_id, &mut bag_deltas, |it| {
             let mut lv = va_u32(it, "progress_level", 0);
-            let mut exp = va_u32(it, "progress_exp", 0).saturating_add(added_exp);
+            let raw_exp = va_u32(it, "progress_exp", 0);
+            let base_total = if authentic_stones { arm_refine_total_exp(quality, lv) } else { lv.saturating_mul(500) };
+            let cur_rem = if raw_exp >= base_total { raw_exp - base_total } else { raw_exp };
+            let mut rem = cur_rem.saturating_add(added_exp);
             while lv < 100 {
                 let need = if authentic_stones { arm_refine_need_exp(quality, lv) } else { 500 };
-                if exp < need { break; }
-                exp -= need;
+                if rem < need { break; }
+                rem -= need;
                 lv += 1;
             }
+            let cumulative = if authentic_stones {
+                arm_refine_total_exp(quality, lv).saturating_add(rem)
+            } else {
+                lv.saturating_mul(500).saturating_add(rem)
+            };
             it.va_item_text.insert("progress_level".into(), JsonValue::from(lv));
-            it.va_item_text.insert("progress_exp".into(), JsonValue::from(exp));
-            (lv, exp)
+            it.va_item_text.insert("progress_exp".into(), JsonValue::from(cumulative));
+            (lv, cumulative)
         })?;
         Ok(ArmUpgradeOutcome { item_id, level, exp, bag_deltas })
     }
@@ -808,16 +897,18 @@ impl PlayerProfile {
             .get(&snap.item_template_id)
             .map_or(5, |e| e.quality);
         let cur_lv = va_u32(&snap, "progress_level", 0);
-        let cur_exp = va_u32(&snap, "progress_exp", 0);
+        let raw_exp = va_u32(&snap, "progress_exp", 0);
+        let cur_base = arm_refine_total_exp(quality, cur_lv);
+        let cur_rem = if raw_exp >= cur_base { raw_exp - cur_base } else { raw_exp };
         let target_lv = cur_lv.saturating_add(levels.max(1)).min(100);
         if cur_lv >= target_lv {
-            return Ok((ArmUpgradeOutcome { item_id, level: cur_lv, exp: cur_exp, bag_deltas: BagDelta::new() }, BTreeMap::new()));
+            return Ok((ArmUpgradeOutcome { item_id, level: cur_lv, exp: cur_base.saturating_add(cur_rem), bag_deltas: BagDelta::new() }, BTreeMap::new()));
         }
         let mut need_exp = 0u32;
         for lv in cur_lv..target_lv {
             need_exp = need_exp.saturating_add(arm_refine_need_exp(quality, lv));
         }
-        need_exp = need_exp.saturating_sub(cur_exp);
+        need_exp = need_exp.saturating_sub(cur_rem);
 
         let mut avail = [(0u32, 0u32, 0u32); 4];
         let mut total_avail_exp = 0u32;
@@ -870,16 +961,19 @@ impl PlayerProfile {
         }
         let (level, exp) = self.mutate_item_and_finish(item_id, &mut bag_deltas, |it| {
             let mut lv = va_u32(it, "progress_level", 0);
-            let mut exp = va_u32(it, "progress_exp", 0).saturating_add(added_exp);
+            let raw = va_u32(it, "progress_exp", 0);
+            let base = arm_refine_total_exp(quality, lv);
+            let mut rem = if raw >= base { raw - base } else { raw }.saturating_add(added_exp);
             while lv < 100 {
                 let need = arm_refine_need_exp(quality, lv);
-                if exp < need { break; }
-                exp -= need;
+                if rem < need { break; }
+                rem -= need;
                 lv += 1;
             }
+            let cumulative = arm_refine_total_exp(quality, lv).saturating_add(rem);
             it.va_item_text.insert("progress_level".into(), JsonValue::from(lv));
-            it.va_item_text.insert("progress_exp".into(), JsonValue::from(exp));
-            (lv, exp)
+            it.va_item_text.insert("progress_exp".into(), JsonValue::from(cumulative));
+            (lv, cumulative)
         })?;
         Ok((ArmUpgradeOutcome { item_id, level, exp, bag_deltas }, consume))
     }
@@ -1196,6 +1290,9 @@ impl PlayerProfile {
         let mut spent_19007 = 0u32;
         match action {
             GodArmAction::Upgrade => {
+                if cur_up >= 10 {
+                    return Err(PlayerError::InvalidParameter("already_max_level".into()));
+                }
                 let need_19008 = (cur_up + 1).saturating_mul(360);
                 if !is_ten && self.inventory.count_by_template(19_008) >= u64::from(need_19008) {
                     bag_deltas.merge(self.remove_item_by_template_with_delta(19_008, need_19008)?.1);
@@ -1334,15 +1431,17 @@ impl PlayerProfile {
         Ok(bag_deltas)
     }
 
-    pub fn godarm_real_wash(&mut self, item_id: u64, slot_idx: usize, now_ts: u64) -> Result<(u32, BagDelta)> {
+    pub fn godarm_real_wash(&mut self, item_id: u64, slot_idx: usize, now_ts: u64) -> Result<(u32, bool, BagDelta)> {
         self.require_item_class(item_id, ItemClass::GodArm, "godarm_real_wash")?;
         let idx = slot_idx.min(3);
         let mut bag_deltas = BagDelta::new();
-        if self.inventory.count_by_template(19_011) >= 1 {
+        let used_gold = if self.inventory.count_by_template(19_011) >= 1 {
             bag_deltas.merge(self.remove_item_by_template_with_delta(19_011, 1)?.1);
+            false
         } else {
             self.consume_currency(CurrencyType::Gold, 20, now_ts)?;
-        }
+            true
+        };
         let wash_id = 101 + ((now_ts.wrapping_add(self.revision).wrapping_add(idx as u64 * 7)) % 19) as u32;
         self.mutate_item_and_finish(item_id, &mut bag_deltas, |it| {
             let mut last = read_godarm_quad(&it.va_item_text, "godArm_real_wash_last_info");
@@ -1352,7 +1451,7 @@ impl PlayerProfile {
             cnt[idx] = cnt[idx].saturating_add(1);
             it.va_item_text.insert("godArm_real_wash_count".into(), godarm_quad_json(cnt));
         })?;
-        Ok((wash_id, bag_deltas))
+        Ok((wash_id, used_gold, bag_deltas))
     }
 
     pub fn godarm_real_wash_commit(&mut self, item_id: u64, slot_idx: usize, save: bool) -> Result<BagDelta> {
@@ -1429,6 +1528,14 @@ impl PlayerProfile {
         self.bump_revision();
         Ok(ExploreSoulOutcome { created_spirits, spirit_coin_gained, copper_spent, gold_spent, npc_stage, bag_deltas })
     }
+}
+
+fn arm_refine_total_exp(quality: u8, lv: u32) -> u32 {
+    let mut sum = 0u32;
+    for step in 0..lv.min(100) {
+        sum = sum.saturating_add(arm_refine_need_exp(quality, step));
+    }
+    sum
 }
 
 fn arm_refine_need_exp(quality: u8, lv: u32) -> u32 {

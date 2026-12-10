@@ -161,7 +161,7 @@ noteConst.MINE_REFRESH_TECH_PANEL)cb()local pop_info={}pop_info["name"]=lang("mi
 onGetEnemyInfo(self,ret,cb)for k,v in pairs(ret)do v.templateId=g.databaseManager.minePageReader:getRowById(v.page).mine_ids[
 v.position]end local sortFunc=function(a,b)if a.attack_num>b.attack_num then return true elseif a.attack_num==b.attack_num
 then return a.update_time>b.update_time else return false end end table.sort(ret,sortFunc)self._mainData.enemyData=ret if cb
-then cb()end end function onQuickFind(self,ret)if ret.ret=="ok"then local pageId for k,v in pairs(ret.pageInfo)do pageId=k
+then cb()end end function onQuickFind(self,ret)if type(ret)=="table"and ret.ret=="ok"and type(ret.pageInfo)=="table"then local pageId for k,v in pairs(ret.pageInfo)do pageId=k
 end local tmpData=g.databaseManager.minePageReader:getRowById(pageId)local fieldId=tmpData.field local pageOrder=tmpData.
 page_order self:onJumpToPage(ret.pageInfo,fieldId,pageOrder)else g.alertSuspend:showAlert(lang("mine_12"))end end function
 onLeaveMine(self,ret)self:refreshFinishTime()g.network:removePushCallback(g.netConst.SC_MINE_REFRESH_MINE)self:

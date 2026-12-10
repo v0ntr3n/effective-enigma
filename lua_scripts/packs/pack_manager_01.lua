@@ -515,7 +515,7 @@ tonumber(b)or b,c,d)end return a:link(b,c,d)end _B(_M,"getLinkType",1259,"getFin
 _isTM=true _ins=nil _M=getfenv(1)_B(_M,"ins",4937)function onBagChange(a)g.mainData_TM.ployData:checkRedPoint()g.mainData_TM.collectionData:checkRedPoint()
 g.mainData_TM.greatSealData:checkRedPoint(true)end end)_R("game/game_TM/manager_TM/ModuleManagerProxy",function()return
 function(...)module(...,seeall("lib.Class"),package.seeall)local TMContext=require("core.TMContext")_ins=nil function
-ins(self)_ins=_ins or self:new()return _ins end function ctor(self)self.moduleManager=g.moduleManager self._moduleMap={}
+ins(self)_ins=_ins or self:new()return _ins end function ctor(self)self.moduleManager=g.moduleManager self._moduleMap=setmetatable({},{__newindex=function(t,k,v)if k~=nil then rawset(t,k,v)end end})
 self._conflicMap={}self:_initTMConfig()end function _initTMConfig(self)local moduleMap=self._moduleMap moduleMap[g.sceneNameConst_TM.mainScene]
 ={openMode=self.moduleManager.openScene,isNotShowSwitchLoading=true}moduleMap[g.sceneNameConst_TM.formationScene]={
 openMode=self.moduleManager.openScene,isNotShowSwitchLoading=true}moduleMap[g.sceneNameConst_TM.formationSceneOther]={

@@ -1011,10 +1011,14 @@ pub(super) fn try_handle_recruit_exchange_rpc(
                     }
                 }
             }
-            rpc_ok_str()
+            if matches!(m, "friend.addFriend" | "friend.sendMsg") {
+                rpc_ok(vmap!("ret" => "ok"))
+            } else {
+                rpc_ok_str()
+            }
         }
 
-        "friendEnergy.presentEnergy" | "friendEnergy.presentEnergyForList" => rpc_ok_str(),
+        "friendEnergy.presentEnergy" | "friendEnergy.presentEnergyForList" => rpc_ok(vmap!("ret" => "ok")),
 
         "friendEnergy.receiveEnergy" => {
             ctx.mutate_sync_user(
@@ -1322,25 +1326,33 @@ pub(super) fn try_handle_recruit_exchange_rpc(
             let num = req.args.get(1).and_then(Value::as_i64).unwrap_or(1).clamp(1, 99) as u32;
             ctx.mutate_sync(
                 |p| {
+                    let gold_cost = u64::from(num).saturating_mul(50);
+                    p.consume_currency(CurrencyType::Gold, gold_cost, now_ts)?;
                     let mut bm = get_sub_obj(p, "act_businessman");
                     let next_all = obj_u64(&bm, "all_num", 0).saturating_add(u64::from(num));
                     bm.insert("all_num".into(), PlayerJson::from(next_all));
                     let dk = format!("discount_num_{item_idx}");
                     let next_d = obj_u64(&bm, &dk, 0).saturating_add(u64::from(num));
                     bm.insert(dk, PlayerJson::from(next_d));
+                    let mut all_slots = [0i32; 12];
+                    for (idx, slot) in all_slots.iter_mut().enumerate() {
+                        let k = format!("discount_num_{}", idx + 1);
+                        *slot = obj_u64(&bm, &k, 0) as i32;
+                    }
+                    let recharge_id = obj_u64(&bm, "recharge_id", 0) as i32;
+                    let schedule_full = obj_u64(&bm, "schedule_full_time", 0);
                     set_sub_obj(p, "act_businessman", bm);
                     let (d, _) = grant_triplets(p, &[(4, 16_012, u64::from(num))], now_ts)?;
-                    Ok((d, (next_all, next_d)))
+                    Ok((d, (next_all, recharge_id, schedule_full, all_slots)))
                 },
-                |_, (next_all, next_d)| {
+                |_, (next_all, recharge_id, schedule_full, all_slots)| {
                     let mut m_entries = vec![
                         ("all_num".to_string(), Value::Int(next_all as i32)),
-                        ("recharge_id".to_string(), Value::Int(0)),
-                        ("schedule_full_time".to_string(), Value::Int(0)),
+                        ("recharge_id".to_string(), Value::Int(recharge_id)),
+                        ("schedule_full_time".to_string(), u64_to_amf3(schedule_full)),
                     ];
-                    for i in 1..=12u32 {
-                        let v = if i == item_idx { next_d as i32 } else { 0 };
-                        m_entries.push((format!("discount_num_{i}"), Value::Int(v)));
+                    for (idx, v) in all_slots.into_iter().enumerate() {
+                        m_entries.push((format!("discount_num_{}", idx + 1), Value::Int(v)));
                     }
                     Value::map(m_entries)
                 },

@@ -894,7 +894,7 @@ require("game.game_TM.modules_TM.heroUnion.HeroUnionEncourageInfo")FormationBook
 SoulJadeInfo=require("game.struct.hero.SoulJadeInfo")arming=nil spirit=nil yanWu=nil soulSkill=nil position=nil partner=
 nil unionMap=nil armUnionMap=nil htidMap_pos=nil htidMap_partner=nil union_need_hero_map=nil union_need_arm_map=nil
 need_awake_map=nil attrList_giftAddAll=nil function toString(self)return"HeroFormationData"end function methodName(self)
-return g.netConst_TM.CS_FORMATION_GET_POSITION_INFO end function ctor(self)super.ctor(self)regNotification(g.noteConst_TM.BAG_DATA_CHANGE,
+return g.netConst_TM.CS_FORMATION_GET_POSITION_INFO end function ctor(self)super.ctor(self)self.position={}self.partner={}self.buddy={}regNotification(g.noteConst_TM.BAG_DATA_CHANGE,
 self._bagChangeHandler,self)end function _bagChangeHandler(self,data)data=data.data.send_data or{}local changeTypeMap=
 nil for bagType,v in pairs(data.changeBagTypes)do if bagType==g.bagConsts.BAG_GOD_ANIMAL then changeTypeMap=v break end
 end if self.godAnimalData and next(self.godAnimalData)and changeTypeMap then local unions={}for k,v in pairs(self.godAnimalData)
@@ -1280,12 +1280,12 @@ self["buddy"])do local heroInfo=g.mainData_TM.herosData:getHeroInfo(hid)if(heroI
 end return temp end function onHeroTitleChange(self,prototype)local bChange=false for i=1,3 do local hid=self.buddy[i]if
 hid and hid~=0 then local heroInfo=g.mainData_TM.herosData:getHeroInfo(hid)if prototype==heroInfo.record.prototype then
 bChange=true break end end end if bChange then self:setAttrBuddyAddAllCalculateFlag()end end function getHeroInfo(self,
-pos)local hid=self.position[pos]if(hid==nil)then return nil end local heroInfo=g.mainData_TM.herosData:getHeroInfo(hid)
-return heroInfo end function getHeroNum(self)local num=0 for _,hid in pairs(self.position)do if(hid~=0)then num=num+1
-end end return num end function getPartnerNum(self)local num=0 for _,hid in pairs(self.partner)do if(hid~=0)then num=num
-+1 end end return num end function getPartnerHeroInfo(self,pos)local hid=self.partner[pos]if(hid==0)then return nil end
-local heroInfo=g.mainData_TM.herosData:getHeroInfo(hid)return heroInfo end function getBuddyHeroInfo(self,pos)local hid=
-self.buddy[pos]if(hid==0)then return nil end local heroInfo=g.mainData_TM.herosData:getHeroInfo(hid)return heroInfo end
+pos)if not self.position then return nil end local hid=self.position[pos]if(hid==nil)then return nil end local heroInfo=g.mainData_TM.herosData:getHeroInfo(hid)
+return heroInfo end function getHeroNum(self)if not self.position then return 0 end local num=0 for _,hid in pairs(self.position)do if(hid~=0)then num=num+1
+end end return num end function getPartnerNum(self)if not self.partner then return 0 end local num=0 for _,hid in pairs(self.partner)do if(hid~=0)then num=num
++1 end end return num end function getPartnerHeroInfo(self,pos)if not self.partner then return nil end local hid=self.partner[pos]if(hid==nil or hid==0)then return nil end
+local heroInfo=g.mainData_TM.herosData:getHeroInfo(hid)return heroInfo end function getBuddyHeroInfo(self,pos)if not self.buddy then return nil end local hid=
+self.buddy[pos]if(hid==nil or hid==0)then return nil end local heroInfo=g.mainData_TM.herosData:getHeroInfo(hid)return heroInfo end
 function getArmInfo(self,index)local armInfo=self.arming[index]return armInfo end function getSpiritInfo(self,index)
 local spiritInfo=self.spirit[index]return spiritInfo end function getYanWuInfo(self,index)local yanWuInfo=self.yanWu[
 index]return yanWuInfo end function getBrochureInfo(self,index)local brochureInfo=self.brochure[index]return

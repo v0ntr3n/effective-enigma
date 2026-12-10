@@ -608,9 +608,9 @@ return d end S[4302]=function(a,b)super.ctor(a,b)a.proxy=ActivityDiscountProxy:i
 ...)a:dataReady()end)end S[4303]=function(a,b)if a._tempCartTimerId>0 then g.timerManager:removeTimer(a._tempCartTimerId)
 end a._tempCartTimerId=-1 a._tempCartInfo=nil a._tempCartType=0 end S[4304]=function(a,b)if b>#a._cartFilter then g.alertSuspend:showAlert(
 lang("translate_3918")..tostring(b))return true end return a._cartFilter[b]end S[4305]=function(a,b)if type(b)~="table"
-then b={}end a.list=toarray(b["formation"])a:_updateMap()a:_updateHidIndexMap()end S[4306]=function(a,b)local c=a.buddy[
-b]if(c==0)then return nil end local d=g.mainData.herosData:getHeroInfo(c)return d end S[4307]=function(a,b)local c=a.partner[
-b]if(c==0)then return nil end local d=g.mainData.herosData:getHeroInfo(c)return d end S[4308]=function(a,b)local c=a.position[
+then b={}end a.list=toarray(b["formation"])a:_updateMap()a:_updateHidIndexMap()end S[4306]=function(a,b)if not a.buddy then return nil end local c=a.buddy[
+b]if(c==nil or c==0)then return nil end local d=g.mainData.herosData:getHeroInfo(c)return d end S[4307]=function(a,b)if not a.partner then return nil end local c=a.partner[
+b]if(c==nil or c==0)then return nil end local d=g.mainData.herosData:getHeroInfo(c)return d end S[4308]=function(a,b)if not a.position then return nil end local c=a.position[
 b]if(c==nil)then return nil end local d=g.mainData.herosData:getHeroInfo(c)return d end S[4309]=function(a,b)local c=
 tonumber(b.gid)local d=a:getBagByGid(c)d[c]=b a.bagItemTbAdd=true a._equipTypeCache=nil end S[4310]=function(a,b)local c
 =function(c,d)a:onGetRecommendFriendList(c,d,b)end g.network:sendMsg(g.netConst.CS_FRIEND_GETRECOMMENDFRIENDLIST,c)end S[

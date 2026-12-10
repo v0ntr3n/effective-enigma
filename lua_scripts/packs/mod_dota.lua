@@ -4,18 +4,14 @@ NORMAL_PASS=0 NORMAL_CURRENT=1 NORMAL_UNOPEN=2 BOX_UNOPEN=0 BOX_OPEN=1 CELLTYPE_
 SWEEP_ING=1 SWEEP_OK=2 RESET_MAX_TIMES=3 end)_R("game/modules/dota/DotaProxy",function(...)module(...,_SC"BaseProxy",_PS)
 FightProxy=require("game.battle.fight.FightProxy"):ins()DotaConst=_RM"dota.DotaConst.DotaConst"DTO=_RS
 "ListViewUnfixedHeightDto"_B(_M,"ins",951)function ctor(a)super.ctor(a)a.isAction=false end function essentialData(a)return{g
-.mainData.userdata,g.mainData.dotaData,g.mainData.shopTowerData,g.mainData.petBookData}end function getStronghData(a)return g
-.mainData.dotaData.normalData end function dotaUp(a,b)g.mainData.dotaData:dotaUp(b)end function checkElite(a)g.mainData.
-dotaData:checkElite()end function delLives(a)g.mainData.dotaData:delLives()end function addLives(a)g.mainData.dotaData:
-addLives()end function getCurrentData(a)return g.mainData.dotaData:getCurrentData()end function openBox(a,b)g.mainData.
-dotaData:openBox(b)end function getIsOpen(a)local md=(a._getMainData and a:_getMainData())or g.mainData return(md and md.dotaData and md.dotaData.is_open)or 0 end function getOpenBoxNum(a)return a._openBoxNum or 0 end function getOpenBoxPrice(a,b)local db=(a._getDatabaseManager and a:_getDatabaseManager())or g.databaseManager local arr=db.dotaConfigReader:getOpenBoxPrice()return a:getCurrentTowerGold(tonumber(b)or 0,arr)or 0 end function getBoxDropItemsByIndex(a,b)return(a._boxDropItems and a._boxDropItems[b])or{}end function getAllBoxDrop(a)return a._allBoxDrops or{}end function openBoxReward(a,b)g.network:sendMsg(a:boxRewardMethodName(),function(c,d)a._openBoxNum=(a._openBoxNum or 0)+1 local cur=a:getCurrentData()local items=(cur and type(cur.data)=="table"and cur.data)or{}a._boxDropItems=a._boxDropItems or{}a._boxDropItems[a._openBoxNum]=items a._allBoxDrops=a._allBoxDrops or{}for _,it in ipairs(items)do table.insert(a._allBoxDrops,it)end if b then b(items)end end,{})end function closeBoxReward(a,b)a._openBoxNum=0 if b then b()end end function checkPlayDialog(a)local b=a:
-getCurrentData()if b:getType()==a.DotaConst.CELLTYPE_STRONGH then if b.data.id>g.mainData.dotaData.normal_max_attack_layer
-then return true else return false end else return false end end function setBoxOpen(a)local b=a:getCurrentData()g.
-rewardManager:addRewardsByFixTb(b.data,false)b.status=a.DotaConst.BOX_OPEN b.isCurrent=false a:openBox(true)end function
-getLives(a)return g.databaseManager.dotaConfigReader:getDefeatTimes()-g.mainData.dotaData.lose_times+g.mainData.dotaData.
-normal_buy_attack_num-g.mainData.dotaData.normal_buy_attack_num_used end function getNormalDota(a)return g.mainData.dotaData.
-normal_layer end function getNormalDotaMax(a)return g.mainData.dotaData.normal_max_layer end function addRewards(a)g.
-rewardManager:addRewardsByFixTb(a:getAddReward(a:getCurrentData().data.reward),false)end _B(_M,"getAddReward",7321,
+.mainData.userdata,g.mainData.dotaData,g.mainData.shopTowerData,g.mainData.petBookData}end function getStronghData(a)local md=(a._getMainData and a:_getMainData())or g.mainData return md.dotaData.normalData end function dotaUp(a,b)local md=(a._getMainData and a:_getMainData())or g.mainData md.dotaData:dotaUp(b)end function checkElite(a)local md=(a._getMainData and a:_getMainData())or g.mainData md.dotaData:checkElite()end function delLives(a)local md=(a._getMainData and a:_getMainData())or g.mainData md.dotaData:delLives()end function addLives(a)local md=(a._getMainData and a:_getMainData())or g.mainData md.dotaData:addLives()end function getCurrentData(a)local md=(a._getMainData and a:_getMainData())or g.mainData return md.dotaData:getCurrentData()end function openBox(a,b)local md=(a._getMainData and a:_getMainData())or g.mainData md.dotaData:openBox(b)end function getIsOpen(a)local md=(a._getMainData and a:_getMainData())or g.mainData return(md and md.dotaData and md.dotaData.is_open)or 0 end function getOpenBoxNum(a)return a._openBoxNum or 0 end function getOpenBoxPrice(a,b)local db=(a._getDatabaseManager and a:_getDatabaseManager())or g.databaseManager local arr=db.dotaConfigReader:getOpenBoxPrice()return a:getCurrentTowerGold(tonumber(b)or 0,arr)or 0 end function getBoxDropItemsByIndex(a,b)return(a._boxDropItems and a._boxDropItems[b])or{}end function getAllBoxDrop(a)return a._allBoxDrops or{}end function openBoxReward(a,b)g.network:sendMsg(a:boxRewardMethodName(),function(c,d)a._openBoxNum=(a._openBoxNum or 0)+1 local cur=a:getCurrentData()local items=(cur and type(cur.data)=="table"and cur.data)or{}a._boxDropItems=a._boxDropItems or{}a._boxDropItems[a._openBoxNum]=items a._allBoxDrops=a._allBoxDrops or{}for _,it in ipairs(items)do table.insert(a._allBoxDrops,it)end if b then b(items)end end,{})end function closeBoxReward(a,b)a._openBoxNum=0 if b then b()end end function checkPlayDialog(a)local b=a:
+getCurrentData()if b:getType()==a.DotaConst.CELLTYPE_STRONGH then local md=(a._getMainData and a:_getMainData())or g.mainData if b.data.id>md.dotaData.normal_max_attack_layer
+then return true else return false end else return false end end function setBoxOpen(a)local b=a:getCurrentData()local rm=(a._getMainData and a:_getMainData()==g.mainData_TM and g.rewardManager_TM)or g.rewardManager
+rm:addRewardsByFixTb(b.data,false)b.status=a.DotaConst.BOX_OPEN b.isCurrent=false a:openBox(true)end function
+getLives(a)local md=(a._getMainData and a:_getMainData())or g.mainData local db=(a._getDatabaseManager and a:_getDatabaseManager())or g.databaseManager return db.dotaConfigReader:getDefeatTimes()-md.dotaData.lose_times+md.dotaData.
+normal_buy_attack_num-md.dotaData.normal_buy_attack_num_used end function getNormalDota(a)local md=(a._getMainData and a:_getMainData())or g.mainData return md.dotaData.
+normal_layer end function getNormalDotaMax(a)local md=(a._getMainData and a:_getMainData())or g.mainData return md.dotaData.normal_max_layer end function addRewards(a)local rm=(a._getMainData and a:_getMainData()==g.mainData_TM and g.rewardManager_TM)or g.rewardManager
+rm:addRewardsByFixTb(a:getAddReward(a:getCurrentData().data.reward),false)end _B(_M,"getAddReward",7321,
 "getAddBackReward",6431)function normalAttack(a)g.network:sendMsg(a:normalAttackMethodName(),function(b,c)a:onNormalAttack(b,
 c)end,{a:getCurrentData().data.id})end function onNormalAttack(a,b,c)g.guideManager:register(a)local d=g.databaseManager.
 copyReader:getCopyInfoById(a:getCurrentData().data.strongh_id)FightProxy:clearData()local e=a:getCurrentData().data.id<=a:
@@ -26,24 +22,21 @@ mainData.dotaData.normal_max_attack_layer=c[1]end end function checkIsFirst(a)lo
 normalAttackMethodName(a)return g.netConst.CS_DOTA_ATTACK_NORMAL_TOWER end function normalAttackResult(a,b,c,d)g.guideManager
 :nextStep(a._guideDto)g.network:sendMsg(a:normalAttackResultMethodName(),function(c,d)a:onNormalAttackResult(c,d,b)end,{a:
 getCurrentData().data.id,c,d})end _B(_M,"onNormalAttackResult",2699)function normalAttackResultMethodName(a)return g.netConst
-.CS_DOTA_RESULT_NORMAL_TOWER end function getNormalCanBuyTimes(a)return g.mainData.dotaData:getNormalCanBuyTimes()end
-function getNormalCurrentBuyPrice(a)return a:getNormalPriceByTimes(g.mainData.dotaData.normal_buy_attack_num)end function
-getNormalPriceByTimes(a,b)local c=g.databaseManager.dotaConfigReader:getNormalTimesPrice()local d=a:getCurrentTowerGold(b,c)
+.CS_DOTA_RESULT_NORMAL_TOWER end function getNormalCanBuyTimes(a)local md=(a._getMainData and a:_getMainData())or g.mainData return md.dotaData:getNormalCanBuyTimes()end
+function getNormalCurrentBuyPrice(a)local md=(a._getMainData and a:_getMainData())or g.mainData return a:getNormalPriceByTimes(md.dotaData.normal_buy_attack_num)end function
+getNormalPriceByTimes(a,b)local db=(a._getDatabaseManager and a:_getDatabaseManager())or g.databaseManager local c=db.dotaConfigReader:getNormalTimesPrice()local d=a:getCurrentTowerGold(b,c)
 return d end function buyNormalDotaTimes(a,b)g.network:sendMsg(a:buyNormalDotaTimesMethodName(),function(c,d)a:
-onBuyNormalDotaTimes(c,d,b)end,{1})end function onBuyNormalDotaTimes(a,b,c,d)if b=="ok"then g.spendManager:spendByInfo(g.
-priceTypeConst.GOLD,a:getNormalCurrentBuyPrice())g.mainData.dotaData:addNormalAttackBuyTimes(1)d()end end function
+onBuyNormalDotaTimes(c,d,b)end,{1})end function onBuyNormalDotaTimes(a,b,c,d)if b=="ok"then local md=(a._getMainData and a:_getMainData())or g.mainData local sm=(md==g.mainData_TM and g.spendManager_TM)or g.spendManager sm:spendByInfo(g.
+priceTypeConst.GOLD,a:getNormalCurrentBuyPrice())md.dotaData:addNormalAttackBuyTimes(1)d()end end function
 buyNormalDotaTimesMethodName(a)return g.netConst.CS_DOTA_NORMAL_BUY_TIMES end function checkReset(a)local b=a:getCurrentData(
 )if not b then return false end if b:getType()==a.DotaConst.CELLTYPE_BOX then return false end local c=b.data.id if c==1 and
 a:getLives()>0 then return true end return false end function checkBoxIsOpen(a)local b=a:getCurrentData()if not b then return
 true end if b:getType()==a.DotaConst.CELLTYPE_BOX then return b.status==a.DotaConst.BOX_OPEN else return true end end
-function getCanResetTimes(a)return a:getResetTimes()-g.mainData.dotaData.normal_reset end function getResetTimes(a)if g.
-databaseManager.dotaConfigReader:getResetTimesLevel()<=g.mainData.userdata.level then local b=1+g.databaseManager.vipReader:
-getDotaResetTimes(g.mainData.userdata.vip)if b>a.DotaConst.RESET_MAX_TIMES then return a.DotaConst.RESET_MAX_TIMES end return
-b else return g.databaseManager.vipReader:getDotaResetTimes(g.mainData.userdata.vip)end end function getResetGold(a)local b=g
-.mainData.dotaData.normal_reset local c=g.databaseManager.dotaConfigReader:getResetGold()for d,e in ipairs(c)do if b<e[1]then
-return e[2]end end end function resetDota(a,b)g.network:sendMsg(a:resetDotaMethodName(),function(c,d)a:onResetDota(c,d,b)end,
-{})end function onResetDota(a,b,c,d)if b=="ok"then g.spendManager:spendByInfo(g.priceTypeConst.GOLD,a:getResetGold())g.
-mainData.dotaData:resetNormalDota()d()else Logger.showFatal("试练塔重置发送请求没通过")end end function
+function getCanResetTimes(a)local md=(a._getMainData and a:_getMainData())or g.mainData return math.max(0,a:getResetTimes()-(md.dotaData.normal_reset or 0))end function getResetTimes(a)local md=(a._getMainData and a:_getMainData())or g.mainData local db=(a._getDatabaseManager and a:_getDatabaseManager())or g.databaseManager if db.dotaConfigReader:getResetTimesLevel()<=md.userdata.level then local b=1+db.vipReader:
+getDotaResetTimes(md.userdata.vip)if b>a.DotaConst.RESET_MAX_TIMES then return a.DotaConst.RESET_MAX_TIMES end return
+b else return db.vipReader:getDotaResetTimes(md.userdata.vip)end end function getResetGold(a)local md=(a._getMainData and a:_getMainData())or g.mainData local db=(a._getDatabaseManager and a:_getDatabaseManager())or g.databaseManager local b=md.dotaData.normal_reset local c=db.dotaConfigReader:getResetGold()for d,e in ipairs(c)do if b<e[1]then
+return e[2]end end return 0 end function resetDota(a,b)g.network:sendMsg(a:resetDotaMethodName(),function(c,d)a:onResetDota(c,d,b)end,
+{})end function onResetDota(a,b,c,d)if b=="ok"then local md=(a._getMainData and a:_getMainData())or g.mainData local sm=(md==g.mainData_TM and g.spendManager_TM)or g.spendManager sm:spendByInfo(g.priceTypeConst.GOLD,a:getResetGold())md.dotaData:resetNormalDota()d()else Logger.showFatal("试练塔重置发送请求没通过")end end function
 resetDotaMethodName(a)return g.netConst.CS_DOTA_RESET end _B(_M,"breakSweepCb",105)function sweep(a,b)a._breakSweepCb=false g
 .network:sendMsg(a:sweepMethodName(),function(c,d)a:onSweep(c,d,b)end,{})end function onSweep(a,b,c,d)if b=="ok"then a:
 addRewards()if not a._breakSweepCb and d~=nil then d(a:getRewardData())end a:dotaUp(true)if a:getCurrentData():getType()==a.
@@ -57,10 +50,10 @@ for m,n in pairs(l.data)do local o=n[1]local p=n[2]local q=n[3]if o==g.priceType
 r={}local s=g.util:mergeRewards(e)r["coins"]=s local t={}for u,v in pairs(f)do for w,x in pairs(v)do local y={u,w,x}table.
 insert(t,y)end end r["items"]=t c(r)end end function sweepMethodName(a)return g.netConst.CS_DOTA_SWEEP end function
 getRewardData(a)local b=DTO:new()b:setData({type=1,reward=a:getCurrentData()})b:setCellHeight(160)return b end function
-getChapter(a)return g.mainData.dotaData.chapter end function checkBox(a)return g.mainData.dotaData:checkBox()end function
+getChapter(a)local md=(a._getMainData and a:_getMainData())or g.mainData return md.dotaData.chapter end function checkBox(a)local md=(a._getMainData and a:_getMainData())or g.mainData return md.dotaData:checkBox()end function
 getEliteDotaTb(a)local b={}for c,d in pairs(a:getEliteDotaData())do if not(d==-1)then table.insert(b,d)end end return b end
-function getEliteDotaData(a)return g.mainData.dotaData.eliteData end function getEliteCurrent(a)return g.mainData.dotaData:
-getEliteLayer()end function getEliteMaxLayer(a)return g.mainData.dotaData.elite_max_layer+1 end function getEliteCurrentData(
+function getEliteDotaData(a)local md=(a._getMainData and a:_getMainData())or g.mainData return md.dotaData.eliteData end function getEliteCurrent(a)local md=(a._getMainData and a:_getMainData())or g.mainData return md.dotaData:
+getEliteLayer()end function getEliteMaxLayer(a)local md=(a._getMainData and a:_getMainData())or g.mainData return md.dotaData.elite_max_layer+1 end function getEliteCurrentData(
 a)local b=a:getEliteCurrent()local c=a:getEliteDotaData()return c[b]end function getEliteNextData(a)local b=a:
 getEliteMaxLayer()local c=a:getEliteDotaData()return c[b]end function getEliteDotaDataIndex(a)local b=a:getEliteDotaData()[a.
 index]local c=b.dbItem.reward if g.mainData.activityBackData:isBackOpen()then c=a:getAddBackReward(c)end if b.isPass==false
@@ -534,17 +527,17 @@ d=a._reward["coins"]or{}for e=1,c do local f=a._panel:getUIByName("Image_reward"
 :loadTexture(i)h:setText(d[e][3])else f:setVisible(false)h:setText("")end end a:updateList()end function updateList(a)a.
 _items=a._reward["items"]or{}local b=#a._items if b>0 and b<4 then local c=a._list_view:getPositionX()+(a._list_view:getSize(
 ).width-130*b-30*(b-1))/2 a._list_view:setPositionX(c)end a._list_adapter:resetData(a._items)if b>0 then local d=a.
-_list_adapter:getShowAllCell()a:moveMotion(d)end end function moveMotion(a,b)a._list_adapter:setTouchMovedEnabled(false)local
+_list_adapter:getShowAllCell()a:moveMotion(d)else a._btn_sure:setVisible(true)end end function moveMotion(a,b)a._list_adapter:setTouchMovedEnabled(false)local
 c=function()a._list_adapter:setTouchMovedEnabled(true)g.util:performWithDelay(a,function()a._btn_sure:setVisible(true)end,
 0.15)end a:showItemsByStep(b,c,0.15)end function showItemsByStep(a,b,c,d)local e=function()if#a._items>10 then a.
 _list_adapter:scrollToPercent(100,1)else a._list_view:setTouchEnabled(false)end if c then c()end end local f=#b for h=1,f do
 local i=b[h]i:setVisible(false)end local j=function(a,b)a:setVisible(true)local c=function()local b=UIEffectUtil:
 playArmatureOnce("dangewupinhuode",nil,ccp(90,72),1,a)AudioEngine.playEffectByID(400)b:setScale(1.2)end UIEffectUtil:
 playFadeIn(a,1,15,c)g.util:performWithDelay(a,function()b()end,d)end local k=1 local l=nil l=function()if f<k then e()else j(
-b[k],l)k=k+1 end end g.util:performWithDelay(b[k],l,d)end function dotaBackUpdate(a)if a.chapter<a._proxy:getChapter()then if
-a._proxy:getCurrentData():getType()==a.DotaConst.CELLTYPE_BOX then if a._proxy:checkBox()then sendNotification(g.noteConst.
-DOTA_CHANGE_CHAPTER)else sendNotification(g.noteConst.DOTA_SWEEP_UPDATE)end else sendNotification(g.noteConst.
-DOTA_CHANGE_CHAPTER)end else sendNotification(g.noteConst.DOTA_SWEEP_UPDATE)end end _B(_M,"createTabEvent",2752,
+b[k],l)k=k+1 end end g.util:performWithDelay(b[k],l,d)end function dotaBackUpdate(a)local nc=(_G.TMContext and _G.TMContext.isActive and _G.TMContext.isActive()and g.noteConst_TM)or g.noteConst if a.chapter<a._proxy:getChapter()then if
+a._proxy:getCurrentData():getType()==a.DotaConst.CELLTYPE_BOX then if a._proxy:checkBox()then sendNotification(nc.
+DOTA_CHANGE_CHAPTER)else sendNotification(nc.DOTA_SWEEP_UPDATE)end else sendNotification(nc.
+DOTA_CHANGE_CHAPTER)end else sendNotification(nc.DOTA_SWEEP_UPDATE)end end _B(_M,"createTabEvent",2752,
 "createTabSound",1933)function getName(a)return g.panelNameConst.dotaQuickSweepPanel end end)_R(
 "game/modules/dota/dotaSweep/DotaSweepItemCell",function(...)module(...,_SU"BaseListViewCell",_PS)_B(_M,"ctor",223,"setData",
 2506)function createIcon(a,b)if a.icon==nil then a.icon=g.priceIconFactory:createIconByTable(b,g.priceTypeConst.TYPE_5,true)a

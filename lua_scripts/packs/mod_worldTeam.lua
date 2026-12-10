@@ -134,7 +134,7 @@ showAlert(lang("translate_1203"))else g.moduleManager.open(g.sceneNameConst.worl
 sendGetWorldTeamInfo(a,b)g.network:sendMsg("worldteam.getWorldTeamInfo",function(c,d)a:onGetWorldTeamInfo(c,d,b)end)end
 function onGetWorldTeamInfo(a,b,c,d)a.worldTeamInfo=WorldTeamInfo:new()a.worldTeamInfo:init(b)local e=g.databaseManager.
 vipReader:getWorldTeamOffrewardTime(g.mainData.userdata.vip)a.worldTeamInfo["rewardNum_free"]=a.worldTeamConfig["rewardNum"]a
-.worldTeamInfo["no_reward_num_total"]=e if(b["myTeamInfo"]["ret"]=="ok")then a.teamInfo=TeamInfo:new()a.teamInfo:init(b[
+.worldTeamInfo["no_reward_num_total"]=e if type(b)=="table"and type(b["myTeamInfo"])=="table"and b["myTeamInfo"]["ret"]=="ok"then a.teamInfo=TeamInfo:new()a.teamInfo:init(b[
 "myTeamInfo"]["team_info"])end if(d)then d()end end function sendGetRankList(a,b)g.network:sendMsg("worldteam.getRankList",
 function(c,d)a:onGetRankList(c,d,b)end)end function onGetRankList(a,b,c,d)a.rankInfo=b if(d)then d()end end _B(_M,
 "sendGetRecord",2,"onGetRecord",2)function sendBuyRewardNum(a,b,c,d)if(a.worldTeamInfo:isInAttackTime()==false)then g.

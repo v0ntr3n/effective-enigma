@@ -717,10 +717,28 @@ impl PlayerProfile {
         }
         let mut wash_attrs = Vec::new();
         for wkey in ["wash", "godArm_wash", "wash_attr"] {
-            if let Some(wmap) = item.va_item_text.get(wkey).and_then(JsonValue::as_object) {
-                for (ak, av) in wmap {
-                    if let (Ok(affix), Some(val)) = (ak.parse::<u16>(), av.as_i64()) {
-                        wash_attrs.push((affix, val));
+            if let Some(wval) = item.va_item_text.get(wkey) {
+                if let Some(wmap) = wval.as_object() {
+                    for (ak, av) in wmap {
+                        if let (Ok(affix), Some(val)) = (ak.parse::<u16>(), av.as_i64()) {
+                            wash_attrs.push((affix, val));
+                        }
+                    }
+                } else if wkey == "godArm_wash" {
+                    if let Some(arr) = wval.as_array() {
+                        let hp = arr.first().and_then(JsonValue::as_i64).unwrap_or(0);
+                        let atk = arr.get(1).and_then(JsonValue::as_i64).unwrap_or(0);
+                        let def = arr.get(2).and_then(JsonValue::as_i64).unwrap_or(0);
+                        if hp != 0 {
+                            wash_attrs.push((1, hp));
+                        }
+                        if atk != 0 {
+                            wash_attrs.push((9, atk));
+                        }
+                        if def != 0 {
+                            wash_attrs.push((4, def));
+                            wash_attrs.push((5, def));
+                        }
                     }
                 }
             }

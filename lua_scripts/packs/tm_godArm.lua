@@ -403,8 +403,8 @@ local x=a.panel:getUIByName("Label_attr_after5")x:setPositionY(x:getPositionY()-
 "game/game_TM/modules_TM/godArm/component/GodArmRealWashAutoResultPanel",function()return function(...)module(...,_SM
 "godArm.component.GodArmRealWashAutoResultPanel",_PS)super=super.super function initLayout(self)self.panel=g.baseJsonUI:new(
 "UI_heroDetail_autowash_result")self:addWidget(self.panel)self.panel:getUIByName("Label_desc4"):setText(string.format(lang(
-"translate_1025"),self.ret["refreshNum"]))self.panel:getUIByName("Label_name"):setText(string.format(lang("translate_1025"),
-self.ret["refreshNum"]))local record=g.databaseManager_TM.godArmRealwashReader:getRowById(self.ret["washId"])self.panel:
+"translate_1025"),self.ret["refreshNum"]or 1))self.panel:getUIByName("Label_name"):setText(string.format(lang("translate_1025"),
+self.ret["refreshNum"]or 1))local record=g.databaseManager_TM.godArmRealwashReader:getRowById(self.ret["washId"])self.panel:
 getUIByName("Label_star"):setText(record["star"])self.panel:getUIByName("Label_name"):setText(record["des"])local color=ccc3(
 g.qualityColourConst.getColourByQualityId(record["quality"]))self.panel:getUIByName("Label_star"):setColor(color)self.panel:
 getUIByName("Label_name"):setColor(color)self.panel:getUIByName("Label_star"):setPosition(ccp(80,-20))self.panel:getUIByName(

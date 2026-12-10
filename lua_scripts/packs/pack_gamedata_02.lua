@@ -996,9 +996,8 @@ checkHasRewardRp()end function checkHasRechargeRp(a)return a._rechargeId>0 end f
 getRewardConfigtList()for c,d in pairs(b)do if(not a._allBenefitInfo[d["id"]])and a._allPeopleNum>=d["count"]then return
 true end end return false end function resetRpState(a)g.actRedPointManager.rpNodes[g.activityConst.ACTIVITY_38]:
 clearState()g.actRedPointManager:setActBtnRp(g.activityConst.ACTIVITY_38)a.redPointStatus=not a.redPointStatus end
-function getDiscountMaxScore(a)local b=g.festivalManager:getDb(g.festivalConst.ACTIVITY_BUSINESSMAN):getRowById(1)return
-b.max or 100 end function getRechargeConfigById(a,b)local c=g.festivalManager:getDb(g.festivalConst.ACTIVITY_BUSINESSMAN
-):getRowById(1)local d=c.recharge[b]local e=c.gold[b]return{recharge=d,gold=e}end function getDiscountScore(a)return a.
+function getDiscountMaxScore(a)local db=g.festivalManager:getDb(g.festivalConst.ACTIVITY_BUSINESSMAN)local b=db and db:getRowById(1)return
+(b and b.max)or 100 end function getRechargeConfigById(a,b)local db=g.festivalManager:getDb(g.festivalConst.ACTIVITY_BUSINESSMAN)local c=db and db:getRowById(1)if not c then return{recharge=0,gold=0}end local d=c.recharge and c.recharge[b]local e=c.gold and c.gold[b]return{recharge=d,gold=e}end function getDiscountScore(a)return a.
 _score end function getDiscountPeopleNumById(a,b)return a._discountPeopleNumInfo[b]or 0 end function getAllPeopleNum(a)
 return a._allPeopleNum end function isRecharge(a)return a._isRecharge end function getRechargeId(a)return a._rechargeId
 end function getRechargeNum(a)return a._clientRechargeNum end function getPosByDiscountId(a,b)return a._discountInfo[b]
@@ -1006,8 +1005,8 @@ end function getDiscountSelfBuyNumById(a,b)return a._discountBuyNumInfo[b]or 0 e
 return a._discountBuyInfo[b]or 0 end function isReceiveBenifitById(a,b)return a._allBenefitInfo[b]end function
 getFullScoreTime(a)return a._fullScoreTime or 0 end function getRechargeLessTime(a)local db=g.festivalManager:getDb(g.
 festivalConst.ACTIVITY_BUSINESSMAN)local b=db and db:getRowById(1)if not b or not b.dis_time then return 0 end local c=a:getFullScoreTime()+b.dis_time*3600 return c-g.timeManager:
-getServerTime()end function getRewardConfigtList(a)local b={}local c=g.festivalManager:getDb(g.festivalConst.
-ACTIVITY_BUSINESSMAN):getRowById(1)local d=1 while(true)do local e=c["number"..d]if e then b[d]={id=d,count=e,rewards=c[
+getServerTime()end function getRewardConfigtList(a)local b={}local db=g.festivalManager:getDb(g.festivalConst.
+ACTIVITY_BUSINESSMAN)local c=db and db:getRowById(1)if not c then return b end local d=1 while(true)do local e=c["number"..d]if e then b[d]={id=d,count=e,rewards=c[
 "all_reward"..d],}else break end d=d+1 end return b end end)_R("game/gamedata/ActivityCakeData",function(...)module(...,
 _SC"BindableData",_PS)SELF_TIER=3 WORLD_TIER=nil function ctor(a)a._rewardedIdSelf={}a.va_world={}a._rewardedWorldLevel=
 0 end _B(_M,"methodName",282)function checkIsOpen(a)if not g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.

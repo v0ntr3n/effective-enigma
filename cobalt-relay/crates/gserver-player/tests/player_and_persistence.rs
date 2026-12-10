@@ -1238,10 +1238,10 @@ fn test_48_forge_reinforce_arm_auto_reinforce_slots_1_to_4_only_upgrade_wash_tre
     assert_eq!(partial_arm.level, 0);
     assert_eq!(partial_arm.exp, 10);
     assert_eq!(cons1.get(&10_201), Some(&2));
-    p.add_item(10_204, 2, 140).unwrap(); // +100 EXP -> reaches lv 1 with 40 EXP leftover
+    p.add_item(10_204, 2, 140).unwrap(); // +100 EXP -> reaches lv 1 (70) + 40 leftover = 110 cumulative
     let (full_arm, cons2) = p.upgrade_arm_levels_vnsg2(arm2.item_id, 1, 141).unwrap();
     assert_eq!(full_arm.level, 1);
-    assert_eq!(full_arm.exp, 40);
+    assert_eq!(full_arm.exp, 110);
     assert_eq!(cons2.get(&10_204), Some(&2));
     let exp_out = p.explore_soul(3, false, false, 140).unwrap();
     assert_eq!(exp_out.created_spirits.len(), 3);

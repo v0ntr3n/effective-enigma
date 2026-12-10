@@ -960,7 +960,7 @@ function()d=d-1 if d==0 then c()end end for f,g in ipairs(b.strongh_link)do copy
 g,e,a)end else c()end else c()end end S[6459]=function(a,b,c)if"not_In_Guild"==b then g.mainData.legionCrossServerData:quitLegion()
 return elseif"ok"==b then a._apply_Offset=0 g.mainData.legionCrossServerMemberData:clearApplyList()sendNotification(g.noteConst.NOTE_LEGION_CROSS_SERVER_CLEAR_APPLY)
 elseif"failed"==b then g.mainData.legionCrossServerMemberData:clearApplyList()a._apply_Offset=0 a:doApplyList()else a:showReturnMessage(
-b)end end S[6460]=function(a)a.listViewSkill:removeAllChildrenWithCleanup(true)local b=a.item:getNextSkills()for c,d in
+b)end end S[6460]=function(a)a.listViewSkill:removeAllItems()local b=a.item:getNextSkills()for c,d in
 ipairs(b)do local e=PloyProgressSkillItem:new()local f=a.item.progress_level local g=d[1]local h=1 e:setSkillId(d[2],g,h,
 f)a.listViewSkill:pushBackCustomItem(e)end end S[6461]=function(a)a.panel=g.baseJsonUI:new("UI_lineUp_main")a:initFormationSlot()
 a.ui=a.panel local b=a.panel:getUIByName("Panel_1")b:setTouchEnabled(false)a.label_num=a.panel:getUIByName(

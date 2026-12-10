@@ -818,6 +818,10 @@ function TMContext._bindInheritedChain(modTbl, startCls, opts)
     end
     setmetatable(sv, {
       __index = function(_, k)
+      local clsVal = rawget(cls, k)
+      if clsVal ~= nil then
+        return clsVal
+      end
       if type(nextSup) == "table" then
         local svVal = nextSup[k]
         if svVal ~= nil then
@@ -865,6 +869,8 @@ function TMContext._bindInheritedChain(modTbl, startCls, opts)
               end
             elseif remapFields then
               modTbl[k] = TMContext._remapMainValueToTM(k, v)
+            elseif rawget(modTbl, k) == nil or (startSup ~= nil and rawget(modTbl, k) == startSup[k]) then
+              modTbl[k] = v
             end
           end
         end
@@ -1007,6 +1013,15 @@ local function _registerSingleAlias(tmSpec, specOrBase)
               end
             end
           else
+            for k, v in pairs(baseMod) do
+              if type(v) ~= "function" and not SKIP_FIELD_KEYS[k] and preExisting[k] == nil then
+                if baseSup == nil or baseSup[k] ~= v then
+                  if rawget(modTbl, k) == nil or (baseSup ~= nil and rawget(modTbl, k) == baseSup[k]) then
+                    modTbl[k] = v
+                  end
+                end
+              end
+            end
             _applyExtStatements(modTbl, extSpec.s)
           end
           local fnEnv = modTbl

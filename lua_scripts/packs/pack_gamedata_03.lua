@@ -2031,8 +2031,7 @@ MasterInfo=_RS"hero.MasterInfo"HeroConst=_RC"HeroConst"RpNode=_RS"redPoint.RpNod
 "heroFormation.AttrCalculateUtil"HeroUtil=_RM"hero.HeroUtil"FormationUtil=_RM"heroFormation.FormationUtil"AttrConst=_RC
 "AttrConst"HeroUnionEncourageInfo=_RM"heroUnion.HeroUnionEncourageInfo"FormationBookInfo=_RS"hero.FormationBookInfo"
 MoraleCalculateData=_RM"heroFormation.MoraleCalculateData"SoulStoneInfo=_RS"hero.SoulStoneInfo"SoulJadeInfo=_RS
-"hero.SoulJadeInfo"HeroSkinInfo=_RS"hero.HeroSkinInfo"arming=nil spirit=nil yanWu=nil soulSkill=nil position=nil partner
-=nil unionMap=nil armUnionMap=nil htidMap_pos=nil htidMap_partner=nil union_need_hero_map=nil union_need_arm_map=nil
+"hero.SoulJadeInfo"HeroSkinInfo=_RS"hero.HeroSkinInfo"arming=nil spirit=nil yanWu=nil soulSkill=nil position={}partner={}buddy={} unionMap=nil armUnionMap=nil htidMap_pos=nil htidMap_partner=nil union_need_hero_map=nil union_need_arm_map=nil
 need_awake_map=nil attrList_giftAddAll=nil function toString(a)return"HeroFormationData"end _B(_M,"methodName",308,
 "ctor",2418)function _bagChangeHandler(a,b)b=b.data.send_data or{}local c=nil for d,e in pairs(b.changeBagTypes)do if d
 ==g.bagConsts.BAG_GOD_ANIMAL then c=e break end end for f,h in pairs(b.changeBagTypes)do if f==g.bagConsts.

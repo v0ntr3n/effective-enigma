@@ -501,14 +501,20 @@ pub(super) fn try_handle_forge_mine_progression_rpc(
             let one_key = m == "forge.godArmOneKeyRealWash";
             ctx.mutate_sync(
                 |p| {
-                    let (wid, d) = p.godarm_real_wash(item_id, slot_idx, now_ts)?;
-                    Ok((d, wid))
+                    let (wid, used_gold, d) = p.godarm_real_wash(item_id, slot_idx, now_ts)?;
+                    Ok((d, (wid, used_gold)))
                 },
-                |_, wid| {
+                |_, (wid, used_gold)| {
                     if one_key {
+                        let cost = if used_gold {
+                            Value::dense_array(vec![Value::Int(2), Value::Int(0), Value::Int(20)])
+                        } else {
+                            Value::dense_array(vec![Value::Int(4), Value::Int(19_011), Value::Int(1)])
+                        };
                         vmap!(
                             "washId" => wid as i32,
-                            "cost" => Value::dense_array(vec![Value::Int(4), Value::Int(19_011), Value::Int(1)]),
+                            "refreshNum" => 1,
+                            "cost" => cost,
                         )
                     } else {
                         Value::Int(wid as i32)

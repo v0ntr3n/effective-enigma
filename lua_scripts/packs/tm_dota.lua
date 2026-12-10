@@ -183,17 +183,17 @@ cancelCb=nil,sureCb=cb,tip1=lang("dota_buy_attack_tip4"),tip2=string.format(lang
 "dota_buy_vip_think"),sureBtnText=lang("dota_buy_vip_recharge")}g.moduleManager.open(g.panelNameConst.vipNotEnoughPanel,tb)
 end end function reset(self)local canResetTimes=self.proxy:getCanResetTimes()if canResetTimes>0 then if self.proxy:
 checkReset()then g.alertSuspend:showAlert(lang("dota_no_reset_tip"))return end if not self.proxy:checkBoxIsOpen()then g.
-alertSuspend:showAlert(lang("dota_has_box_tip"))return else self:resetTip()end else g.alertSuspend:showAlert(lang(lang(
-"dota_no_reset")))end end function sweeping(self)local canResetTimes=self.proxy:getLives()if canResetTimes<=0 then g.
+alertSuspend:showAlert(lang("dota_has_box_tip"))return else self:resetTip()end else g.alertSuspend:showAlert(lang(
+"dota_no_reset"))end end function sweeping(self)local canResetTimes=self.proxy:getLives()if canResetTimes<=0 then g.
 alertSuspend:showAlert(lang("dota_attack_times_no_enough"))return end local level=g.mainData_TM.userdata.level local vip=g.
 mainData_TM.userdata.vip local openLevel=g.databaseManager_TM.dotaConfigReader:getSweepOpenLevel()local quick_sweep=g.
-databaseManager_TM.dotaConfigReader:getQuickSweepOpenLevel()if level>=openLevel then local normal_dota_max=self.proxy:
+databaseManager_TM.dotaConfigReader:getQuickSweepOpenLevel()local vipSweep=(g.databaseManager_TM.vipReader and g.databaseManager_TM.vipReader.getDotaSweepOpen and g.databaseManager_TM.vipReader:getDotaSweepOpen(vip)==1)or(g.databaseManager and g.databaseManager.vipReader and g.databaseManager.vipReader.getDotaSweepOpen and g.databaseManager.vipReader:getDotaSweepOpen(vip)==1)if level>=openLevel or vipSweep then local normal_dota_max=self.proxy:
 getNormalDotaMax()local normal_dota=self.proxy:getNormalDota()if normal_dota_max<1 then g.alertSuspend:showAlert(lang(
 "dota_no_sweep_layer"))elseif normal_dota==normal_dota_max then g.alertSuspend:showAlert(lang("dota_no_sweep"))else local
 callback=function()g.moduleManager.open(g.panelNameConst_TM.dotaSweepPanel)end local confirmCbFun=function()if level>=
-quick_sweep then g.moduleManager.open(g.panelNameConst_TM.dotaQuickSweepPanel)else g.moduleManager.open(g.panelNameConst_TM.
+quick_sweep or vipSweep then g.moduleManager.open(g.panelNameConst_TM.dotaQuickSweepPanel)else g.moduleManager.open(g.panelNameConst_TM.
 dotaSweepPanel)end end local text=string.format(lang("dota_sweep_tip"),normal_dota_max)g.alertManager:showRichTextAlert(text,
-confirmCbFun)end end end function backScene(self)self:_setLives()self:update_coin()super.backScene(self)end function dispose(
+confirmCbFun)end else g.alertSuspend:showAlert(string.format(lang("dota_sweep_open_tip"),openLevel))end end function backScene(self)self:_setLives()self:update_coin()super.backScene(self)end function dispose(
 self)self:_clearScheduler()sendNotification(g.menuConst_TM.NOTE_CAMPAIGN_CLEAR_STATE,{key=g.menuConst_TM.CAMPAIGN_TOWER})super.
 dispose(self)end function _clearScheduler(self)if self._schedulerId and self._schedulerId~=-1 then g.timerManager:
 removeTimer(self._schedulerId)end self._schedulerId=nil end function setStarItems(self,items)self:_clearScheduler()self.
