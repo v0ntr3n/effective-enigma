@@ -17,6 +17,7 @@ const MAX_TCP_LIFECYCLE_RECORDS: usize = 2_048;
 const READ_POLL_SLICE: Duration = Duration::from_millis(50);
 const PARTIAL_FRAME_IDLE_TIMEOUT: Duration = Duration::from_secs(30);
 const WRITE_SOCKET_TIMEOUT: Duration = Duration::from_secs(30);
+const IDLE_WORKER_REAP_TICKS: u32 = 200;
 
 /// Deterministic shutdown classification for [`TcpGameServerHandle`] client connections.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -111,6 +112,24 @@ impl TcpServerTelemetry {
     }
 }
 
+fn reap_finished_workers(workers: &Mutex<Vec<JoinHandle<()>>>) -> usize {
+    let Ok(mut list) = workers.lock() else {
+        return 0;
+    };
+    let mut reaped = 0usize;
+    let mut idx = 0;
+    while idx < list.len() {
+        if list[idx].is_finished() {
+            let handle = list.swap_remove(idx);
+            let _ = handle.join();
+            reaped += 1;
+        } else {
+            idx += 1;
+        }
+    }
+    reaped
+}
+
 /// Handle to a running TCP AMF3 game server listener.
 pub struct TcpGameServerHandle {
     local_addr: SocketAddr,
@@ -127,6 +146,11 @@ impl TcpGameServerHandle {
 
     pub fn telemetry(&self) -> &Arc<TcpServerTelemetry> {
         &self.telemetry
+    }
+
+    /// Joins and removes all completed client connection worker thread handles.
+    pub fn prune_finished_workers(&self) -> usize {
+        reap_finished_workers(&self.workers)
     }
 
     pub fn stop(&mut self) {
@@ -171,6 +195,7 @@ pub fn spawn_tcp_game_server<A: ToSocketAddrs>(
         .name("gserver-tcp-accept".into())
         .spawn(move || {
             let mut conn_seq = 0u64;
+            let mut idle_ticks = 0u32;
             while !shutdown_flag.load(Ordering::SeqCst) {
                 match listener.accept() {
                     Ok((stream, peer)) => {
@@ -178,6 +203,7 @@ pub fn spawn_tcp_game_server<A: ToSocketAddrs>(
                             let _ = stream.shutdown(Shutdown::Both);
                             break;
                         }
+                        idle_ticks = 0;
                         conn_seq += 1;
                         telemetry_accept
                             .accepted_connections
@@ -209,8 +235,8 @@ pub fn spawn_tcp_game_server<A: ToSocketAddrs>(
                                 tel_clone.active_connections.fetch_sub(1, Ordering::AcqRel);
                             })
                         {
+                            let _ = reap_finished_workers(&workers_accept);
                             if let Ok(mut list) = workers_accept.lock() {
-                                list.retain(|h| !h.is_finished());
                                 list.push(worker);
                             }
                         } else {
@@ -220,6 +246,11 @@ pub fn spawn_tcp_game_server<A: ToSocketAddrs>(
                         }
                     }
                     Err(ref e) if e.kind() == io::ErrorKind::WouldBlock => {
+                        idle_ticks = idle_ticks.wrapping_add(1);
+                        if idle_ticks >= IDLE_WORKER_REAP_TICKS {
+                            idle_ticks = 0;
+                            let _ = reap_finished_workers(&workers_accept);
+                        }
                         thread::sleep(Duration::from_millis(5));
                     }
                     Err(_) => {
@@ -325,20 +356,25 @@ fn handle_client_connection(
                             let handled = world.handle_rpc(&mut session, &req);
 
                             if session.logged_in_uid != was_logged_in {
+                                if let Some(old_uid) = was_logged_in {
+                                    world.unbind_peer_stream(old_uid, &writer);
+                                }
                                 if let Some(uid) = session.logged_in_uid {
                                     world.bind_peer_stream(uid, Arc::clone(&writer));
                                 }
                             }
 
-                            for env in &handled.caller_envelopes {
-                                if world.write_envelope(&writer, env).is_err() {
-                                    world.broadcast_peer_pushes(handled.peer_envelopes);
-                                    break 'conn_loop TcpShutdownReason::WriteError(
-                                        io::ErrorKind::BrokenPipe,
-                                    );
+                            if !handled.caller_envelopes.is_empty() {
+                                match world.write_envelopes_coalesced(&writer, &handled.caller_envelopes) {
+                                    Ok(sent_n) => {
+                                        responses_sent += sent_n as u64;
+                                        last_event_at = Instant::now();
+                                    }
+                                    Err(err) => {
+                                        world.broadcast_peer_pushes(handled.peer_envelopes);
+                                        break 'conn_loop TcpShutdownReason::WriteError(err.kind());
+                                    }
                                 }
-                                responses_sent += 1;
-                                last_event_at = Instant::now();
                             }
                             world.broadcast_peer_pushes(handled.peer_envelopes);
                         }

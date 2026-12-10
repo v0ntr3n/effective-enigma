@@ -1,6 +1,10 @@
-//! Deterministic RFC 8259 JSON AST backed by `serde_json` (`BTreeMap` canonical key order).
+//! Deterministic RFC 8259 JSON AST backed by `serde` + `serde_json` (`BTreeMap` canonical key order).
 
 use std::collections::BTreeMap;
+use std::fmt;
+
+use serde::de::{self, MapAccess, SeqAccess, Visitor};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::error::{PlayerError, Result};
 
@@ -26,22 +30,132 @@ macro_rules! jobj {
 }
 pub(crate) use jobj;
 
+impl Serialize for JsonValue {
+    fn serialize<S: Serializer>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error> {
+        match self {
+            Self::Null => serializer.serialize_unit(),
+            Self::Bool(b) => serializer.serialize_bool(*b),
+            Self::Int(n) => serializer.serialize_i64(*n),
+            Self::UInt(n) => serializer.serialize_u64(*n),
+            Self::Float(f) => {
+                if f.is_finite() {
+                    serializer.serialize_f64(*f)
+                } else {
+                    serializer.serialize_unit()
+                }
+            }
+            Self::Str(s) => serializer.serialize_str(s),
+            Self::Array(a) => a.serialize(serializer),
+            Self::Object(m) => m.serialize(serializer),
+        }
+    }
+}
+
+struct JsonValueVisitor;
+
+impl<'de> Visitor<'de> for JsonValueVisitor {
+    type Value = JsonValue;
+
+    fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("any valid JSON value")
+    }
+
+    #[inline]
+    fn visit_bool<E>(self, value: bool) -> std::result::Result<JsonValue, E> {
+        Ok(JsonValue::Bool(value))
+    }
+
+    #[inline]
+    fn visit_i64<E>(self, value: i64) -> std::result::Result<JsonValue, E> {
+        if value >= 0 {
+            Ok(JsonValue::UInt(value as u64))
+        } else {
+            Ok(JsonValue::Int(value))
+        }
+    }
+
+    #[inline]
+    fn visit_u64<E>(self, value: u64) -> std::result::Result<JsonValue, E> {
+        Ok(JsonValue::UInt(value))
+    }
+
+    #[inline]
+    fn visit_f64<E>(self, value: f64) -> std::result::Result<JsonValue, E> {
+        Ok(JsonValue::Float(value))
+    }
+
+    #[inline]
+    fn visit_str<E: de::Error>(self, value: &str) -> std::result::Result<JsonValue, E> {
+        Ok(JsonValue::Str(value.to_owned()))
+    }
+
+    #[inline]
+    fn visit_string<E>(self, value: String) -> std::result::Result<JsonValue, E> {
+        Ok(JsonValue::Str(value))
+    }
+
+    #[inline]
+    fn visit_none<E>(self) -> std::result::Result<JsonValue, E> {
+        Ok(JsonValue::Null)
+    }
+
+    #[inline]
+    fn visit_some<D: Deserializer<'de>>(
+        self,
+        deserializer: D,
+    ) -> std::result::Result<JsonValue, D::Error> {
+        Deserialize::deserialize(deserializer)
+    }
+
+    #[inline]
+    fn visit_unit<E>(self) -> std::result::Result<JsonValue, E> {
+        Ok(JsonValue::Null)
+    }
+
+    fn visit_seq<A: SeqAccess<'de>>(
+        self,
+        mut seq: A,
+    ) -> std::result::Result<JsonValue, A::Error> {
+        let mut vec = Vec::with_capacity(seq.size_hint().unwrap_or(0).min(4096));
+        while let Some(elem) = seq.next_element()? {
+            vec.push(elem);
+        }
+        Ok(JsonValue::Array(vec))
+    }
+
+    fn visit_map<A: MapAccess<'de>>(
+        self,
+        mut map: A,
+    ) -> std::result::Result<JsonValue, A::Error> {
+        let mut obj = BTreeMap::new();
+        while let Some((key, value)) = map.next_entry::<String, JsonValue>()? {
+            obj.insert(key, value);
+        }
+        Ok(JsonValue::Object(obj))
+    }
+}
+
+impl<'de> Deserialize<'de> for JsonValue {
+    #[inline]
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> std::result::Result<Self, D::Error> {
+        deserializer.deserialize_any(JsonValueVisitor)
+    }
+}
+
 impl JsonValue {
     pub fn empty_object() -> Self { Self::Object(BTreeMap::new()) }
     pub fn empty_array() -> Self { Self::Array(Vec::new()) }
 
     pub fn parse(input: &str) -> Result<Self> {
-        serde_json::from_str::<serde_json::Value>(input)
-            .map(Self::from_serde_value)
-            .map_err(|e| PlayerError::Json(e.to_string()))
+        serde_json::from_str::<Self>(input).map_err(|e| PlayerError::Json(e.to_string()))
     }
 
     pub fn to_json_string(&self) -> String {
-        serde_json::to_string(&self.to_serde_value()).unwrap_or_else(|_| "null".into())
+        serde_json::to_string(self).unwrap_or_else(|_| "null".into())
     }
 
     pub fn to_json_pretty(&self) -> String {
-        let mut s = serde_json::to_string_pretty(&self.to_serde_value()).unwrap_or_else(|_| "null".into());
+        let mut s = serde_json::to_string_pretty(self).unwrap_or_else(|_| "null".into());
         s.push('\n');
         s
     }
@@ -75,32 +189,6 @@ impl JsonValue {
             Self::Int(n) => Some(*n as f64),
             Self::UInt(n) => Some(*n as f64),
             _ => None,
-        }
-    }
-
-    fn to_serde_value(&self) -> serde_json::Value {
-        match self {
-            Self::Null => serde_json::Value::Null,
-            Self::Bool(b) => serde_json::Value::Bool(*b),
-            Self::Int(n) => serde_json::Value::Number((*n).into()),
-            Self::UInt(n) => serde_json::Value::Number((*n).into()),
-            Self::Float(f) => serde_json::Number::from_f64(*f).map_or(serde_json::Value::Null, serde_json::Value::Number),
-            Self::Str(s) => serde_json::Value::String(s.clone()),
-            Self::Array(a) => serde_json::Value::Array(a.iter().map(Self::to_serde_value).collect()),
-            Self::Object(m) => serde_json::Value::Object(m.iter().map(|(k, v)| (k.clone(), v.to_serde_value())).collect()),
-        }
-    }
-
-    fn from_serde_value(val: serde_json::Value) -> Self {
-        match val {
-            serde_json::Value::Null => Self::Null,
-            serde_json::Value::Bool(b) => Self::Bool(b),
-            serde_json::Value::Number(n) => n.as_u64().map(Self::UInt)
-                .or_else(|| n.as_i64().map(Self::Int))
-                .unwrap_or_else(|| Self::Float(n.as_f64().unwrap_or(0.0))),
-            serde_json::Value::String(s) => Self::Str(s),
-            serde_json::Value::Array(a) => Self::Array(a.into_iter().map(Self::from_serde_value).collect()),
-            serde_json::Value::Object(m) => Self::Object(m.into_iter().map(|(k, v)| (k, Self::from_serde_value(v))).collect()),
         }
     }
 }

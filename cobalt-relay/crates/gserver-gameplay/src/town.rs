@@ -167,28 +167,39 @@ impl TownRoomManager {
         };
 
         let mut target_inst_id = 1u32;
-        while self.instances.get(&(cfg.town_id, target_inst_id)).is_some_and(|i| i.occupants.len() >= cfg.max_visible_players) {
-            target_inst_id += 1;
+        for (&(_, inst_id), inst) in self.instances.range((cfg.town_id, 1)..=(cfg.town_id, u32::MAX)) {
+            if inst_id > target_inst_id || inst.occupants.len() < cfg.max_visible_players {
+                break;
+            }
+            target_inst_id = inst_id.saturating_add(1);
         }
         let (x, y) = cfg.clamp_point(req_x.unwrap_or(cfg.spawn_x), req_y.unwrap_or(cfg.spawn_y));
         let presence = TownPlayerPresence::from_player(player, cfg.town_id, target_inst_id, x, y);
+        let self_icuid = presence.icuid.clone();
+        let presence_dto = presence.to_dto();
         let inst = self.instances.entry((cfg.town_id, target_inst_id)).or_insert_with(|| TownInstance {
             config: cfg.clone(),
             occupants: BTreeMap::new(),
         });
 
-        let add_pkt = PushPacket::new(push::TOWN_ADD_PLAYER, presence.to_dto(), now_ts);
-        broadcasts.extend(inst.occupants.keys().copied().filter(|&p| p != player.uid).map(|p| (p, add_pkt.clone())));
-        inst.occupants.insert(player.uid, presence.clone());
+        if !inst.occupants.is_empty() {
+            let add_pkt = PushPacket::new(push::TOWN_ADD_PLAYER, presence_dto.clone(), now_ts);
+            broadcasts.extend(inst.occupants.keys().copied().filter(|&p| p != player.uid).map(|p| (p, add_pkt.clone())));
+        }
+        inst.occupants.insert(player.uid, presence);
         self.player_loc.insert(player.uid, (cfg.town_id, target_inst_id));
 
-        let peers: Vec<DtoValue> = inst.occupants.values().map(TownPlayerPresence::to_dto).collect();
+        let peers: Vec<DtoValue> = inst
+            .occupants
+            .iter()
+            .map(|(&occ_uid, occ)| if occ_uid == player.uid { presence_dto.clone() } else { occ.to_dto() })
+            .collect();
         Ok((
             DtoValue::map([
                 ("ret", DtoValue::from("ok")),
                 ("town_id", DtoValue::from(cfg.town_id)),
                 ("instance_id", DtoValue::from(target_inst_id)),
-                ("self_icuid", DtoValue::from(presence.icuid.as_str())),
+                ("self_icuid", DtoValue::from(self_icuid)),
                 ("x", DtoValue::from(x)),
                 ("y", DtoValue::from(y)),
                 ("speed", DtoValue::from(cfg.walk_speed)),

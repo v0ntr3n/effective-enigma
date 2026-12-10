@@ -8,6 +8,7 @@
 //! - `[9]`: `u8` `key_index` (`0..=15` => `off_CC01A0[key_index]`)
 //! - `[10..32]`: `u8[22]` reserved (`0x00`)
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{OnceLock, RwLock};
 
 pub const BT_DECRYPT_MAGIC: u32 = 0xFEFE_FEFE;
@@ -15,24 +16,6 @@ pub const BT_DECRYPT_HEADER_SIZE: usize = 32;
 pub const BT_MAX_KEY_INDEX: u8 = 15;
 pub const BT_KEY_TABLE_COUNT: usize = 16;
 pub const BT_MAX_KEY_LENGTH: usize = 508;
-
-/// Base 128-entry seed array `aP_1` from `07_bt_decrypt_keys.inc` (`libcocos2dlua.so`).
-pub const AP_1: [u32; 128] = [
-    0x70, 0x96, 0xB2, 0x9D, 0xD0, 0x52, 0x19, 0x9A, 0x79, 0xC6, 0xD9, 0x6C, 0x6B, 0xBD, 0xDC, 0x4C,
-    0x51, 0x52, 0xAC, 0xFA, 0x99, 0x5C, 0x65, 0x71, 0x9B, 0x06, 0x80, 0x4A, 0x02, 0x6E, 0x20, 0x02,
-    0x40, 0x10, 0x04, 0x80, 0x04, 0x08, 0x01, 0x40, 0x99, 0x72, 0x05, 0x4C, 0x10, 0x56, 0x9E, 0x29,
-    0xF0, 0x97, 0x70, 0x4A, 0x04, 0x5B, 0x87, 0xE0, 0x27, 0x58, 0xB2, 0x53, 0x53, 0x4D, 0xAF, 0x38,
-    0xBE, 0xCB, 0x3E, 0x3F, 0x16, 0x40, 0xAD, 0x2F, 0xB3, 0x33, 0x7C, 0x43, 0x89, 0x1B, 0xEC, 0xF9,
-    0x33, 0x5D, 0x44, 0xB6, 0x38, 0x4B, 0x98, 0x5F, 0xA3, 0xCA, 0xB3, 0x76, 0x18, 0x63, 0xAF, 0x57,
-    0xAE, 0x6D, 0x16, 0x45, 0x2E, 0x43, 0x74, 0x61, 0x76, 0xF0, 0xA4, 0x7F, 0x8C, 0x91, 0x79, 0xBF,
-    0x6E, 0x3D, 0x76, 0xA6, 0x88, 0x8E, 0x07, 0x2C, 0x12, 0xED, 0x22, 0x86, 0xCE, 0x98, 0xF7, 0x74,
-];
-
-/// Prime index lookup table from `07_bt_decrypt_keys.inc`.
-pub const PRIME_INDICES: [u32; 32] = [
-    2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71, 73, 79, 83, 89,
-    93, 97, 101, 103, 107, 109, 113, 119,
-];
 
 /// `[0]` `encrypt_hash_header` (`len = 32`)
 pub const KEY_00: [u8; 32] = [
@@ -133,6 +116,8 @@ pub const BT_DEFAULT_KEY_TABLES: [&[u8]; BT_KEY_TABLE_COUNT] = [
     &KEY_0A, &KEY_0B, &KEY_0C, &KEY_0D, &KEY_0E, &KEY_0F,
 ];
 
+static HAS_RUNTIME_KEYS: AtomicBool = AtomicBool::new(false);
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u32)]
 pub enum DecryptStatus {
@@ -208,9 +193,14 @@ fn read_le_u32(bytes: &[u8]) -> u32 {
 
 /// Returns `true` if built-in or runtime `bt_decrypt` key tables are available.
 pub fn has_decrypt_keys() -> bool {
-    if let Ok(guard) = runtime_keys().read() {
-        if guard.iter().any(|slot| slot.as_ref().is_some_and(|v| !v.is_empty())) {
-            return true;
+    if HAS_RUNTIME_KEYS.load(Ordering::Acquire) {
+        if let Ok(guard) = runtime_keys().read() {
+            if guard
+                .iter()
+                .any(|slot| slot.as_ref().is_some_and(|v| !v.is_empty()))
+            {
+                return true;
+            }
         }
     }
     BT_DEFAULT_KEY_TABLES.iter().any(|k| !k.is_empty())
@@ -223,6 +213,7 @@ pub fn register_key_table(key_index: u8, key_data: &[u8]) -> bool {
     }
     if let Ok(mut guard) = runtime_keys().write() {
         guard[usize::from(key_index)] = Some(key_data.to_vec());
+        HAS_RUNTIME_KEYS.store(true, Ordering::Release);
         true
     } else {
         false
@@ -235,18 +226,22 @@ pub fn clear_runtime_key_tables() {
         for slot in guard.iter_mut() {
             *slot = None;
         }
+        HAS_RUNTIME_KEYS.store(false, Ordering::Release);
     }
 }
 
+#[inline]
 fn with_resolved_key<R>(key_index: u8, f: impl FnOnce(&[u8]) -> R) -> Option<R> {
     if key_index > BT_MAX_KEY_INDEX {
         return None;
     }
     let idx = usize::from(key_index);
-    if let Ok(guard) = runtime_keys().read() {
-        if let Some(custom) = guard[idx].as_deref() {
-            if !custom.is_empty() {
-                return Some(f(custom));
+    if HAS_RUNTIME_KEYS.load(Ordering::Acquire) {
+        if let Ok(guard) = runtime_keys().read() {
+            if let Some(custom) = guard[idx].as_deref() {
+                if !custom.is_empty() {
+                    return Some(f(custom));
+                }
             }
         }
     }
@@ -258,33 +253,41 @@ fn with_resolved_key<R>(key_index: u8, f: impl FnOnce(&[u8]) -> R) -> Option<R> 
     }
 }
 
-/// Checks whether a buffer starts with a complete 32-byte `0xFEFEFEFE` header.
-pub fn is_bt_encrypted_buffer(data: &[u8]) -> bool {
-    data.len() >= BT_DECRYPT_HEADER_SIZE && read_le_u32(&data[..4]) == BT_DECRYPT_MAGIC
+#[inline]
+fn xor_even_bytes_in_place(payload: &mut [u8], key: &[u8]) {
+    let payload_len = payload.len();
+    if payload_len == 0 {
+        return;
+    }
+    let key_len = key.len();
+    if key_len == 1 {
+        let k0 = key[0];
+        for slot in payload.iter_mut().step_by(2) {
+            *slot ^= k0;
+        }
+        return;
+    }
+    let mut k_idx = payload_len % key_len;
+    let mut i = 0usize;
+    while i < payload_len {
+        payload[i] ^= key[k_idx];
+        i += 2;
+        k_idx += 2;
+        if k_idx >= key_len {
+            k_idx -= key_len;
+        }
+    }
 }
 
-/// Direct port of `decrypt_basic` (`0x340e4c` in `libcocos2dlua.so`).
-///
-/// Operates in-place on `data[32..]` and does **not** strip the 32-byte header.
-pub fn decrypt_basic_in_place(data: &mut [u8]) -> Result<DecryptResult, DecryptResult> {
-    if data.len() < BT_DECRYPT_HEADER_SIZE {
-        let magic = if data.len() >= 4 { read_le_u32(&data[..4]) } else { 0 };
-        return Err(DecryptResult {
-            status: DecryptStatus::TruncatedHeader,
-            magic,
-            algo_index: 0,
-            key_index: 0,
-            header_payload_size: 0,
-            actual_payload_size: 0,
-            message: "Buffer smaller than 32-byte GServer header".to_string(),
-        });
-    }
-
-    let magic = read_le_u32(&data[0..4]);
-    let header_payload_size = read_le_u32(&data[4..8]);
-    let algo_index = data[8];
-    let key_index = data[9];
-    let payload_len = data.len() - BT_DECRYPT_HEADER_SIZE;
+#[inline]
+fn validate_bt_header_32(
+    header: &[u8; BT_DECRYPT_HEADER_SIZE],
+    payload_len: usize,
+) -> Result<(u32, u8, u8), DecryptResult> {
+    let magic = read_le_u32(&header[0..4]);
+    let header_payload_size = read_le_u32(&header[4..8]);
+    let algo_index = header[8];
+    let key_index = header[9];
 
     if magic != BT_DECRYPT_MAGIC {
         return Err(DecryptResult {
@@ -334,24 +337,49 @@ pub fn decrypt_basic_in_place(data: &mut [u8]) -> Result<DecryptResult, DecryptR
         });
     }
 
+    Ok((header_payload_size, algo_index, key_index))
+}
+
+/// Checks whether a buffer starts with a complete 32-byte `0xFEFEFEFE` header.
+pub fn is_bt_encrypted_buffer(data: &[u8]) -> bool {
+    data.len() >= BT_DECRYPT_HEADER_SIZE && read_le_u32(&data[..4]) == BT_DECRYPT_MAGIC
+}
+
+/// Direct port of `decrypt_basic` (`0x340e4c` in `libcocos2dlua.so`).
+///
+/// Operates in-place on `data[32..]` and does **not** strip the 32-byte header.
+pub fn decrypt_basic_in_place(data: &mut [u8]) -> Result<DecryptResult, DecryptResult> {
+    if data.len() < BT_DECRYPT_HEADER_SIZE {
+        let magic = if data.len() >= 4 {
+            read_le_u32(&data[..4])
+        } else {
+            0
+        };
+        return Err(DecryptResult {
+            status: DecryptStatus::TruncatedHeader,
+            magic,
+            algo_index: 0,
+            key_index: 0,
+            header_payload_size: 0,
+            actual_payload_size: 0,
+            message: "Buffer smaller than 32-byte GServer header".to_string(),
+        });
+    }
+
+    let (hdr_slice, payload) = data.split_at_mut(BT_DECRYPT_HEADER_SIZE);
+    let mut header = [0u8; BT_DECRYPT_HEADER_SIZE];
+    header.copy_from_slice(hdr_slice);
+    let payload_len = payload.len();
+    let (header_payload_size, algo_index, key_index) = validate_bt_header_32(&header, payload_len)?;
+
     let applied = with_resolved_key(key_index, |key| {
-        if payload_len > 0 {
-            let payload = &mut data[BT_DECRYPT_HEADER_SIZE..];
-            let key_len = key.len();
-            let offset = payload_len % key_len;
-            let mut i = 0usize;
-            while i < payload_len {
-                let idx = (i + offset) % key_len;
-                payload[i] ^= key[idx];
-                i += 2;
-            }
-        }
+        xor_even_bytes_in_place(payload, key);
     });
 
     if applied.is_none() {
         return Err(DecryptResult {
             status: DecryptStatus::MissingKeyTable,
-            magic,
+            magic: BT_DECRYPT_MAGIC,
             algo_index,
             key_index,
             header_payload_size,
@@ -362,7 +390,7 @@ pub fn decrypt_basic_in_place(data: &mut [u8]) -> Result<DecryptResult, DecryptR
 
     Ok(DecryptResult {
         status: DecryptStatus::Ok,
-        magic,
+        magic: BT_DECRYPT_MAGIC,
         algo_index,
         key_index,
         header_payload_size,
@@ -430,7 +458,10 @@ pub fn bt_decrypt(data: &mut [u8], size: &mut usize) -> bool {
 /// Decrypts `raw` if it carries a `0xFEFEFEFE` header, or returns `raw.to_vec()` unchanged for
 /// unencrypted plaintext assets (while still rejecting corrupted/truncated `0xFEFEFEFE` containers).
 pub fn bt_decrypt_vec(raw: &[u8]) -> Result<Vec<u8>, DecryptResult> {
-    if raw.len() >= 4 && raw.len() < BT_DECRYPT_HEADER_SIZE && read_le_u32(&raw[..4]) == BT_DECRYPT_MAGIC {
+    if raw.len() >= 4
+        && raw.len() < BT_DECRYPT_HEADER_SIZE
+        && read_le_u32(&raw[..4]) == BT_DECRYPT_MAGIC
+    {
         return Err(DecryptResult {
             status: DecryptStatus::TruncatedHeader,
             magic: BT_DECRYPT_MAGIC,
@@ -447,13 +478,52 @@ pub fn bt_decrypt_vec(raw: &[u8]) -> Result<Vec<u8>, DecryptResult> {
     bt_decrypt_strict(raw)
 }
 
-/// Strictly decrypts a `0xFEFEFEFE` container into a freshly allocated payload `Vec<u8>`.
+/// Strictly decrypts a `0xFEFEFEFE` container directly into a freshly allocated payload `Vec<u8>`
+/// without copying the 32-byte header or executing a `copy_within` `memmove`.
 pub fn bt_decrypt_strict(raw: &[u8]) -> Result<Vec<u8>, DecryptResult> {
-    let mut work = raw.to_vec();
-    let mut sz = work.len();
-    decrypt_buffer_in_place(&mut work, &mut sz)?;
-    work.truncate(sz);
-    Ok(work)
+    if raw.len() < BT_DECRYPT_HEADER_SIZE {
+        if raw.len() >= 4 && read_le_u32(&raw[..4]) == BT_DECRYPT_MAGIC {
+            return Err(DecryptResult {
+                status: DecryptStatus::TruncatedHeader,
+                magic: BT_DECRYPT_MAGIC,
+                algo_index: 0,
+                key_index: 0,
+                header_payload_size: 0,
+                actual_payload_size: 0,
+                message: "Truncated 0xFEFEFEFE header (< 32 bytes)".to_string(),
+            });
+        }
+        return Err(DecryptResult {
+            status: DecryptStatus::NotEncrypted,
+            magic: 0,
+            algo_index: 0,
+            key_index: 0,
+            header_payload_size: 0,
+            actual_payload_size: raw.len(),
+            message: "Buffer shorter than 32-byte header; treating as plaintext".to_string(),
+        });
+    }
+
+    let mut header = [0u8; BT_DECRYPT_HEADER_SIZE];
+    header.copy_from_slice(&raw[..BT_DECRYPT_HEADER_SIZE]);
+    let payload_src = &raw[BT_DECRYPT_HEADER_SIZE..];
+    let payload_len = payload_src.len();
+    let (header_payload_size, algo_index, key_index) = validate_bt_header_32(&header, payload_len)?;
+
+    with_resolved_key(key_index, |key| {
+        let mut out = payload_src.to_vec();
+        xor_even_bytes_in_place(&mut out, key);
+        out
+    })
+    .ok_or_else(|| DecryptResult {
+        status: DecryptStatus::MissingKeyTable,
+        magic: BT_DECRYPT_MAGIC,
+        algo_index,
+        key_index,
+        header_payload_size,
+        actual_payload_size: payload_len,
+        message: "Key table slot is empty".to_string(),
+    })
 }
 
 /// Symmetric `0xFEFEFEFE` container encoder (for roundtrip tests and tooling).
@@ -498,6 +568,7 @@ pub fn bt_encrypt_vec(
     Ok(out)
 }
 
+#[inline]
 fn hex_nibble(b: u8) -> Option<u8> {
     match b {
         b'0'..=b'9' => Some(b - b'0'),
@@ -507,33 +578,67 @@ fn hex_nibble(b: u8) -> Option<u8> {
     }
 }
 
-fn hex_decode(trimmed: &[u8]) -> Option<Vec<u8>> {
-    if trimmed.len() < 2 || !trimmed.len().is_multiple_of(2) {
+#[inline]
+fn hex_decode_into(src: &[u8], dst: &mut [u8]) -> bool {
+    if src.len() != dst.len() * 2 {
+        return false;
+    }
+    for (idx, slot) in dst.iter_mut().enumerate() {
+        let Some(hi) = hex_nibble(src[idx * 2]) else {
+            return false;
+        };
+        let Some(lo) = hex_nibble(src[idx * 2 + 1]) else {
+            return false;
+        };
+        *slot = (hi << 4) | lo;
+    }
+    true
+}
+
+fn hex_decode(src: &[u8]) -> Option<Vec<u8>> {
+    if !src.len().is_multiple_of(2) {
         return None;
     }
-    let mut out = Vec::with_capacity(trimmed.len() / 2);
-    let mut i = 0usize;
-    while i < trimmed.len() {
-        let hi = hex_nibble(trimmed[i])?;
-        let lo = hex_nibble(trimmed[i + 1])?;
-        out.push((hi << 4) | lo);
-        i += 2;
+    let mut out = vec![0u8; src.len() / 2];
+    if hex_decode_into(src, &mut out) {
+        Some(out)
+    } else {
+        None
     }
-    Some(out)
 }
 
 /// Exact port of `CTable::getRowById` cell decryption in `CConfigManager.cpp`:
-/// trims trailing ASCII whitespace, hex-decodes even-length hex strings starting with
-/// `FEFEFEFE`, runs `bt_decrypt`, and returns UTF-8 text (or returns plaintext cells as-is).
+/// trims trailing ASCII whitespace, checks the `"FEFEFEFE"` ASCII hex prefix before allocating,
+/// hex-decodes even-length hex strings, runs `bt_decrypt`, and returns UTF-8 text (or returns plaintext cells as-is).
 pub fn decrypt_babeltime_cell(raw_col: &str) -> Result<String, DecryptResult> {
     let trimmed = raw_col.trim_end_matches(['\r', '\n', ' ', '\t']);
-    if trimmed.len() >= 64 && trimmed.len().is_multiple_of(2) {
-        if let Some(mut decoded) = hex_decode(trimmed.as_bytes()) {
-            if is_bt_encrypted_buffer(&decoded) {
-                let mut sz = decoded.len();
-                decrypt_buffer_in_place(&mut decoded, &mut sz)?;
-                decoded.truncate(sz);
-                return Ok(String::from_utf8_lossy(&decoded).into_owned());
+    let bytes = trimmed.as_bytes();
+    if bytes.len() >= 64
+        && bytes.len().is_multiple_of(2)
+        && bytes[..8].eq_ignore_ascii_case(b"fefefefe")
+    {
+        let mut header = [0u8; BT_DECRYPT_HEADER_SIZE];
+        if hex_decode_into(&bytes[..64], &mut header) {
+            if let Some(mut payload) = hex_decode(&bytes[64..]) {
+                let payload_len = payload.len();
+                let (header_payload_size, algo_index, key_index) =
+                    validate_bt_header_32(&header, payload_len)?;
+                let applied = with_resolved_key(key_index, |key| {
+                    xor_even_bytes_in_place(&mut payload, key);
+                });
+                if applied.is_none() {
+                    return Err(DecryptResult {
+                        status: DecryptStatus::MissingKeyTable,
+                        magic: BT_DECRYPT_MAGIC,
+                        algo_index,
+                        key_index,
+                        header_payload_size,
+                        actual_payload_size: payload_len,
+                        message: "Key table slot is empty".to_string(),
+                    });
+                }
+                return Ok(String::from_utf8(payload)
+                    .unwrap_or_else(|e| String::from_utf8_lossy(&e.into_bytes()).into_owned()));
             }
         }
     }

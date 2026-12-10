@@ -7,6 +7,8 @@
 
 use std::collections::BTreeMap;
 
+use crate::authentic_db::AuthenticRewardTriple;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BtColumnKind {
     Scalar,
@@ -118,6 +120,24 @@ pub struct RewardTriple {
     pub reward_type: u32,
     pub template_id: u32,
     pub count: u64,
+}
+
+impl From<AuthenticRewardTriple> for RewardTriple {
+    #[inline]
+    fn from(value: AuthenticRewardTriple) -> Self {
+        Self {
+            reward_type: value.rtype,
+            template_id: value.id,
+            count: value.qty,
+        }
+    }
+}
+
+impl From<&AuthenticRewardTriple> for RewardTriple {
+    #[inline]
+    fn from(value: &AuthenticRewardTriple) -> Self {
+        Self::from(*value)
+    }
 }
 
 impl RewardTriple {

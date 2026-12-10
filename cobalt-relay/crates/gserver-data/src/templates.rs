@@ -15,9 +15,12 @@ use crate::json::{parse_json, JsonError, JsonValue};
 pub static EMBEDDED_CURATED_JSON: LazyLock<&'static str> =
     LazyLock::new(|| crate::data_section("curated_templates.json"));
 
-/// Parses the embedded `curated_templates.json` document into a [`JsonValue`] tree.
+static PARSED_EMBEDDED_CURATED_JSON: LazyLock<Result<JsonValue, JsonError>> =
+    LazyLock::new(|| parse_json(*EMBEDDED_CURATED_JSON));
+
+/// Returns the cached parsed [`JsonValue`] tree for embedded `curated_templates.json`.
 pub fn embedded_curated_json() -> Result<JsonValue, JsonError> {
-    parse_json(*EMBEDDED_CURATED_JSON)
+    PARSED_EMBEDDED_CURATED_JSON.clone()
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -216,6 +219,39 @@ impl BagLimitTemplate {
     }
 }
 
+struct PrecomputedExp231 {
+    cum_by_end: [u64; 231],
+    next_zero: [u16; 231],
+}
+
+static PRECOMPUTED_LEVEL_EXP: LazyLock<Vec<PrecomputedExp231>> = LazyLock::new(|| {
+    LEVEL_EXP_CURVES
+        .iter()
+        .map(|c| {
+            let mut cum_by_end = [0u64; 231];
+            cum_by_end[0] = c.exp_by_index[0];
+            for i in 1..231 {
+                cum_by_end[i] = cum_by_end[i - 1].saturating_add(c.exp_by_index[i]);
+            }
+            let cap = (c.max_level as usize).min(231);
+            let mut next_zero = [cap as u16; 231];
+            for i in (0..231).rev() {
+                if i >= cap || c.exp_by_index[i] == 0 {
+                    next_zero[i] = i as u16;
+                } else if i + 1 < cap {
+                    next_zero[i] = next_zero[i + 1];
+                } else {
+                    next_zero[i] = cap as u16;
+                }
+            }
+            PrecomputedExp231 {
+                cum_by_end,
+                next_zero,
+            }
+        })
+        .collect()
+});
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct LevelExpCurveTemplate {
     pub curve_id: u32,
@@ -225,13 +261,27 @@ pub struct LevelExpCurveTemplate {
 }
 
 impl LevelExpCurveTemplate {
+    #[inline]
+    fn precomputed(&self) -> Option<&'static PrecomputedExp231> {
+        let idx = usize::try_from(self.curve_id.wrapping_sub(1)).ok()?;
+        if idx < LEVEL_EXP_CURVES.len() && std::ptr::eq(self, &LEVEL_EXP_CURVES[idx]) {
+            return PRECOMPUTED_LEVEL_EXP.get(idx);
+        }
+        LEVEL_EXP_CURVES
+            .iter()
+            .position(|c| std::ptr::eq(self, c))
+            .and_then(|pos| PRECOMPUTED_LEVEL_EXP.get(pos))
+    }
+
     pub fn next_level_need_exp(&self, current_level: u32) -> u64 {
         let idx = usize::try_from(current_level).unwrap_or(usize::MAX);
         self.exp_by_index.get(idx).copied().unwrap_or(0)
     }
 
     pub fn can_level_up(&self, current_level: u32) -> bool {
-        current_level >= 1 && current_level < self.max_level && self.next_level_need_exp(current_level) > 0
+        current_level >= 1
+            && current_level < self.max_level
+            && self.next_level_need_exp(current_level) > 0
     }
 
     pub fn total_exp_for_level(&self, target_level: u32) -> u64 {
@@ -241,6 +291,9 @@ impl LevelExpCurveTemplate {
         let end_idx = usize::try_from(target_level - 1)
             .unwrap_or(self.exp_by_index.len() - 1)
             .min(self.exp_by_index.len() - 1);
+        if let Some(pre) = self.precomputed() {
+            return pre.cum_by_end[end_idx];
+        }
         self.exp_by_index[..=end_idx]
             .iter()
             .fold(0u64, |acc, &v| acc.saturating_add(v))
@@ -248,7 +301,31 @@ impl LevelExpCurveTemplate {
 
     pub fn level_from_total_exp(&self, total_exp: u64, old_level: u32) -> u32 {
         let mut new_level = old_level.max(1);
-        while total_exp >= self.total_exp_for_level(new_level + 1) && self.can_level_up(new_level) {
+        if let Some(pre) = self.precomputed() {
+            let start_idx = new_level as usize;
+            if new_level >= self.max_level || start_idx >= 231 {
+                return new_level;
+            }
+            let eff_end = usize::from(pre.next_zero[start_idx]);
+            if eff_end <= start_idx {
+                return new_level;
+            }
+            let gain = pre.cum_by_end[start_idx..eff_end]
+                .partition_point(|&need| need <= total_exp) as u32;
+            return new_level + gain;
+        }
+
+        let mut cum = if new_level == 1 {
+            self.exp_by_index[0]
+        } else {
+            self.total_exp_for_level(new_level)
+        };
+        while self.can_level_up(new_level) {
+            let next_total = cum.saturating_add(self.next_level_need_exp(new_level));
+            if total_exp < next_total {
+                break;
+            }
+            cum = next_total;
             new_level += 1;
         }
         new_level
@@ -267,11 +344,29 @@ pub fn hero_by_htid(htid: u32) -> Option<&'static HeroTemplate> {
     HEROES.iter().find(|h| h.matches_any_tier(htid))
 }
 
+#[inline]
+fn eq_case_insensitive_no_alloc(candidate: &str, query: &str) -> bool {
+    if query.is_ascii() {
+        return candidate.is_ascii() && candidate.eq_ignore_ascii_case(query);
+    }
+    if candidate.is_ascii() {
+        return false;
+    }
+    candidate == query
+        || candidate
+            .chars()
+            .flat_map(char::to_lowercase)
+            .eq(query.chars().flat_map(char::to_lowercase))
+}
+
 pub fn hero_by_name(query: &str) -> Option<&'static HeroTemplate> {
-    let q = query.trim().to_lowercase();
-    HEROES
-        .iter()
-        .find(|h| h.name_en.to_lowercase() == q || h.name_vi.to_lowercase() == q)
+    let q = query.trim();
+    if q.is_empty() {
+        return None;
+    }
+    HEROES.iter().find(|h| {
+        eq_case_insensitive_no_alloc(h.name_en, q) || eq_case_insensitive_no_alloc(h.name_vi, q)
+    })
 }
 
 pub fn is_valid_hero_htid(htid: u32) -> bool {

@@ -118,7 +118,7 @@ impl<'a> RpcCtx<'a> {
     }
 
     #[allow(clippy::too_many_arguments)]
-    pub fn finish_sync(
+    fn finish_sync_inner(
         &mut self,
         delta: Option<&BagDelta>,
         new_hids: &[u64],
@@ -126,9 +126,16 @@ impl<'a> RpcCtx<'a> {
         extra_pushes: Vec<S2cEnvelope>,
         peer_pushes: Vec<(u64, S2cEnvelope)>,
         refresh_pid: bool,
+        sync_cross_guild: bool,
         make_ret: impl FnOnce(&PlayerProfile) -> Value,
     ) -> RpcResult {
-        resync_gameplay_with_store(self.store, self.gameplay, self.data_store, self.uid);
+        resync_gameplay_with_store_opts(
+            self.store,
+            self.gameplay,
+            self.data_store,
+            self.uid,
+            sync_cross_guild,
+        );
         let updated = self.store.get_player(self.uid).expect("exists");
         let mut pushes = Vec::new();
         if let Some(hp) = build_new_heroes_env(updated, new_hids, self.is_tm, self.now_i64) {
@@ -142,6 +149,70 @@ impl<'a> RpcCtx<'a> {
             pushes.push(build_user_update_env(updated, self.is_tm, self.now_i64));
         }
         let refresh_roles_pid = refresh_pid.then(|| updated.pid.clone());
+        Some(Ok(PlayerRpcSuccess {
+            ret: make_ret(updated),
+            caller_pushes: pushes,
+            peer_pushes,
+            refresh_roles_pid,
+        }))
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn finish_sync(
+        &mut self,
+        delta: Option<&BagDelta>,
+        new_hids: &[u64],
+        push_user: bool,
+        extra_pushes: Vec<S2cEnvelope>,
+        peer_pushes: Vec<(u64, S2cEnvelope)>,
+        refresh_pid: bool,
+        make_ret: impl FnOnce(&PlayerProfile) -> Value,
+    ) -> RpcResult {
+        self.finish_sync_inner(
+            delta,
+            new_hids,
+            push_user,
+            extra_pushes,
+            peer_pushes,
+            refresh_pid,
+            true,
+            make_ret,
+        )
+    }
+
+    pub fn finish_sync_bag_only(
+        &mut self,
+        delta: &BagDelta,
+        make_ret: impl FnOnce(&PlayerProfile) -> Value,
+    ) -> RpcResult {
+        self.finish_sync_inner(
+            Some(delta),
+            &[],
+            false,
+            Vec::new(),
+            Vec::new(),
+            false,
+            false,
+            make_ret,
+        )
+    }
+
+    pub fn finish_sync_appearance(
+        &mut self,
+        make_ret: impl FnOnce(&PlayerProfile) -> Value,
+    ) -> RpcResult {
+        resync_gameplay_with_store_opts(
+            self.store,
+            self.gameplay,
+            self.data_store,
+            self.uid,
+            true,
+        );
+        let peer_pushes =
+            super::mine::collect_town_peer_pushes(self.gameplay, self.uid, self.now_ts, self.now_i64);
+        let updated = self.store.get_player(self.uid).expect("exists");
+        let pushes = vec![build_user_update_env(updated, self.is_tm, self.now_i64)];
+        let refresh_roles_pid = Some(updated.pid.clone());
         Some(Ok(PlayerRpcSuccess {
             ret: make_ret(updated),
             caller_pushes: pushes,
@@ -198,15 +269,7 @@ impl<'a> RpcCtx<'a> {
         G: FnOnce(&PlayerProfile, R) -> Value,
     {
         match self.store.mutate_player(self.uid, self.now_ts, f) {
-            Ok((delta, out)) => self.finish_sync(
-                Some(&delta),
-                &[],
-                false,
-                Vec::new(),
-                Vec::new(),
-                false,
-                |u| make_ret(u, out),
-            ),
+            Ok((delta, out)) => self.finish_sync_bag_only(&delta, |u| make_ret(u, out)),
             Err(e) => rpc_err(map_player_err(e)),
         }
     }
@@ -353,15 +416,27 @@ pub(crate) fn build_new_heroes_env(
     Some(S2cEnvelope::push(cb, Value::map(entries)).with_time(now_i64))
 }
 
-pub(crate) fn resync_gameplay_with_store(
+pub(crate) const MAX_HISTORY_ENTRIES: usize = 50;
+
+#[inline]
+pub(crate) fn push_capped_history(vec: &mut Vec<PlayerJson>, entry: PlayerJson) {
+    vec.push(entry);
+    if vec.len() > MAX_HISTORY_ENTRIES {
+        vec.drain(0..vec.len() - MAX_HISTORY_ENTRIES);
+    }
+}
+
+pub(crate) fn resync_gameplay_with_store_opts(
     store: &PlayerStore,
     gameplay: &mut GameplayEngine,
     data_store: &GameDataStore,
     uid: u64,
+    sync_cross_guild: bool,
 ) {
     if let Some(profile) = store.get_player(uid) {
         let mut gp = profile_to_gameplay_state_with_store(profile, Some(data_store));
-        if let Some(prev) = gameplay.players.get(&uid) {
+        let gp_uid = gp.uid;
+        if let Some(prev) = gameplay.players.get(&gp_uid).or_else(|| gameplay.players.get(&uid)) {
             gp.online_accum_secs = prev.online_accum_secs;
             gp.chat_ban_until = prev.chat_ban_until;
         }
@@ -371,8 +446,19 @@ pub(crate) fn resync_gameplay_with_store(
         } else if profile.va_config.get("fresher_reward_claimed").and_then(PlayerJson::as_bool) == Some(true) {
             gameplay.copy.set_fresher_reward_index(uid, 2);
         }
-        gameplay.cross_guild.sync_players(&mut gameplay.players);
+        if sync_cross_guild {
+            gameplay.cross_guild.sync_players(&mut gameplay.players);
+        }
     }
+}
+
+pub(crate) fn resync_gameplay_with_store(
+    store: &PlayerStore,
+    gameplay: &mut GameplayEngine,
+    data_store: &GameDataStore,
+    uid: u64,
+) {
+    resync_gameplay_with_store_opts(store, gameplay, data_store, uid, true);
 }
 
 pub(crate) fn arg_val(req: &RpcRequest, idx: usize) -> Option<&Value> {

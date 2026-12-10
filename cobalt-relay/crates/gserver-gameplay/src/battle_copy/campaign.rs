@@ -26,6 +26,79 @@ pub fn tm_chapter_stage_ids(chapter_id: u32) -> Vec<u32> {
     }
 }
 
+const fn is_stage_in_main_chapter(chapter_id: u32, copy_id: u32) -> bool {
+    if chapter_id < 1000 || copy_id < 100_000 || copy_id / 100 != chapter_id {
+        return false;
+    }
+    let idx = copy_id % 100;
+    match chapter_id {
+        1000 => idx == 1,
+        1001 => matches!(idx, 1 | 2 | 3 | 5 | 6),
+        1002 => idx >= 1 && idx <= 6,
+        1003 => idx >= 1 && idx <= 8,
+        1111 => idx >= 1 && idx <= 30,
+        1004..=1204 => idx >= 1 && idx <= 10,
+        2001 | 2002 => idx >= 1 && idx <= 3,
+        2003..=2170 => idx >= 1 && idx <= 4,
+        _ => false,
+    }
+}
+
+const fn is_stage_in_chapter_for_mode(chapter_id: u32, copy_id: u32, is_tm: bool) -> bool {
+    if is_tm && chapter_id >= 1001 && chapter_id <= 1150 {
+        if copy_id / 100 != chapter_id {
+            return false;
+        }
+        let idx = copy_id % 100;
+        idx >= 1 && idx <= 10
+    } else {
+        is_stage_in_main_chapter(chapter_id, copy_id)
+    }
+}
+
+const fn chapter_has_stages(chapter_id: u32, is_tm: bool) -> bool {
+    if is_tm && chapter_id >= 1001 && chapter_id <= 1150 {
+        true
+    } else {
+        matches!(chapter_id, 1000..=1204 | 2001..=2170)
+    }
+}
+
+const fn last_stage_for_chapter(chapter_id: u32, is_tm: bool) -> Option<u32> {
+    if is_tm && chapter_id >= 1001 && chapter_id <= 1150 {
+        return Some(chapter_id * 100 + 10);
+    }
+    match chapter_id {
+        1000 => Some(100_001),
+        1001 => Some(100_106),
+        1002 => Some(100_206),
+        1003 => Some(100_308),
+        1111 => Some(111_130),
+        1004..=1204 => Some(chapter_id * 100 + 10),
+        2001 | 2002 => Some(chapter_id * 100 + 3),
+        2003..=2170 => Some(chapter_id * 100 + 4),
+        _ => None,
+    }
+}
+
+const fn prev_stage_in_chapter(chapter_id: u32, copy_id: u32, is_tm: bool) -> Option<u32> {
+    let idx = copy_id % 100;
+    if is_tm && chapter_id >= 1001 && chapter_id <= 1150 {
+        return if idx > 1 { Some(copy_id - 1) } else { None };
+    }
+    if chapter_id == 1001 {
+        return match idx {
+            1 => None,
+            2 => Some(100_101),
+            3 => Some(100_102),
+            5 => Some(100_103),
+            6 => Some(100_105),
+            _ => None,
+        };
+    }
+    if idx > 1 { Some(copy_id - 1) } else { None }
+}
+
 pub fn next_open_chapter_id(chapter_id: u32) -> Option<u32> {
     match chapter_id {
         1000..=1203 | 2001..=2169 => Some(chapter_id + 1),
@@ -60,12 +133,13 @@ fn calc_star_status(chapter_id: u32, stars: u32) -> u32 {
 }
 
 fn build_exec_exp_push(player: &PlayerState, prev_level: u32, now_ts: u64) -> PushPacket {
-    let mut fields = vec![
+    let mut fields = Vec::with_capacity(5);
+    fields.extend_from_slice(&[
         ("execution", DtoValue::from(player.execution)),
         ("execution_time", DtoValue::from(player.execution_time)),
         ("exp", DtoValue::from(player.exp)),
         ("fight_force", DtoValue::from(player.fight_force())),
-    ];
+    ]);
     if player.level != prev_level {
         fields.push(("level", DtoValue::from(player.level)));
     }
@@ -138,7 +212,10 @@ impl CopyCampaignEngine {
     }
 
     pub fn get_record_blob(&self, brid: u64) -> Option<Vec<u8>> {
-        self.battle_records.get(&brid).map(SimulatedBattle::to_amf3_report_bytes)
+        self.battle_records
+            .get(&brid)
+            .or_else(|| self.pending_battles.values().find_map(|p| (p.brid == brid).then_some(&p.sim)))
+            .map(SimulatedBattle::to_amf3_report_bytes)
     }
 
     fn copy_type_for_chapter(chapter_id: u32) -> u32 {
@@ -178,10 +255,6 @@ impl CopyCampaignEngine {
         chapters
     }
 
-    fn stage_ids_for(chapter_id: u32, is_tm: bool) -> Vec<u32> {
-        if is_tm { tm_chapter_stage_ids(chapter_id) } else { chapter_stage_ids(chapter_id) }
-    }
-
     pub fn get_list(&mut self, uid: u64, copy_type: u32) -> DtoValue {
         self.get_list_ext(uid, copy_type, false)
     }
@@ -189,25 +262,30 @@ impl CopyCampaignEngine {
     pub fn get_list_ext(&mut self, uid: u64, copy_type: u32, is_tm: bool) -> DtoValue {
         let fresher_idx = self.fresher_reward_index.get(&uid).copied().unwrap_or(0);
         let chapters = self.ensure_player_chapters(uid, is_tm, copy_type);
-        let copy_data: BTreeMap<String, DtoValue> = chapters
-            .iter()
-            .map(|(&chap_id, chap)| {
-                let total_star: u32 = chap.stages.values().map(|s| s.stars).sum();
-                let passed_count = chap.stages.values().filter(|s| s.stars > 0).count() as u32;
-                let box_num = chap.stages.values().filter(|s| s.box_claimed).count() as u32;
-                (
-                    chap_id.to_string(),
-                    DtoValue::map([
-                        ("star", DtoValue::from(total_star)),
-                        ("score", DtoValue::from(total_star)),
-                        ("prize", DtoValue::from(chap.prize_mask)),
-                        ("prized_num", DtoValue::from(chap.prize_mask)),
-                        ("pass_strongh", DtoValue::from(passed_count)),
-                        ("box_reward_num", DtoValue::from(box_num)),
-                    ]),
-                )
-            })
-            .collect();
+        let mut copy_data = BTreeMap::new();
+        for (&chap_id, chap) in chapters.iter() {
+            let (mut total_star, mut passed_count, mut box_num) = (0u32, 0u32, 0u32);
+            for s in chap.stages.values() {
+                total_star += s.stars;
+                if s.stars > 0 {
+                    passed_count += 1;
+                }
+                if s.box_claimed {
+                    box_num += 1;
+                }
+            }
+            copy_data.insert(
+                chap_id.to_string(),
+                DtoValue::map([
+                    ("star", DtoValue::from(total_star)),
+                    ("score", DtoValue::from(total_star)),
+                    ("prize", DtoValue::from(chap.prize_mask)),
+                    ("prized_num", DtoValue::from(chap.prize_mask)),
+                    ("pass_strongh", DtoValue::from(passed_count)),
+                    ("box_reward_num", DtoValue::from(box_num)),
+                ]),
+            );
+        }
         DtoValue::map([("fresherRewardIndex", DtoValue::from(fresher_idx)), ("copyData", DtoValue::Map(copy_data))])
     }
 
@@ -218,17 +296,19 @@ impl CopyCampaignEngine {
     pub fn get_chapter_ext(&mut self, uid: u64, chapter_id: u32, is_tm: bool) -> DtoValue {
         let copy_type = Self::copy_type_for_chapter(chapter_id);
         let chap_opt = self.ensure_player_chapters(uid, is_tm, copy_type).get(&chapter_id);
-        let total_score: u32 = chap_opt.map_or(0, |c| c.stages.values().map(|s| s.stars).sum());
+        let mut total_score = 0u32;
         let prize_mask = chap_opt.map_or(0, |c| c.prize_mask);
         let mut strongholds = BTreeMap::new();
         let mut va_copy = BTreeMap::new();
 
         if let Some(chap) = chap_opt {
             for (&copy_id, rec) in &chap.stages {
+                total_score += rec.stars;
                 let daily_cap = Self::max_daily_attacks_for_stage(chapter_id, copy_id, is_tm);
                 let less_num = ((rec.resets_today + 1) * daily_cap).saturating_sub(rec.attacks_today);
+                let key = copy_id.to_string();
                 strongholds.insert(
-                    copy_id.to_string(),
+                    key.clone(),
                     DtoValue::map([
                         ("copy_id", DtoValue::from(copy_id)),
                         ("star", DtoValue::from(rec.stars)),
@@ -239,7 +319,7 @@ impl CopyCampaignEngine {
                     ]),
                 );
                 va_copy.insert(
-                    copy_id.to_string(),
+                    key,
                     DtoValue::map([
                         ("reset", DtoValue::from(rec.resets_today)),
                         ("normal_star", DtoValue::from(rec.stars)),
@@ -261,10 +341,8 @@ impl CopyCampaignEngine {
     }
 
     fn validate_stage_in_chapter(chapter_id: u32, copy_id: u32, allow_tm: bool) -> bool {
-        if chapter_id < 1000 || copy_id < 100_000 || copy_id / 100 != chapter_id {
-            return false;
-        }
-        chapter_stage_ids(chapter_id).contains(&copy_id) || (allow_tm && tm_chapter_stage_ids(chapter_id).contains(&copy_id))
+        is_stage_in_main_chapter(chapter_id, copy_id)
+            || (allow_tm && is_stage_in_chapter_for_mode(chapter_id, copy_id, true))
     }
 
     fn validate_stage_unlocked(&mut self, uid: u64, chapter_id: u32, copy_id: u32, is_tutorial: bool, is_tm: bool) -> Result<(), &'static str> {
@@ -274,9 +352,10 @@ impl CopyCampaignEngine {
         if is_tutorial || chapter_id == 1000 {
             return Ok(());
         }
+        if !is_stage_in_chapter_for_mode(chapter_id, copy_id, is_tm) {
+            return Err("invalid_copy_stage");
+        }
         let copy_type = Self::copy_type_for_chapter(chapter_id);
-        let stage_list = Self::stage_ids_for(chapter_id, is_tm);
-        let stage_idx = stage_list.iter().position(|&id| id == copy_id).ok_or("invalid_copy_stage")?;
         let chapters = self.ensure_player_chapters(uid, is_tm, copy_type);
         if chapters.get(&chapter_id).and_then(|c| c.stages.get(&copy_id)).is_some_and(|r| r.stars > 0) {
             return Ok(());
@@ -284,16 +363,16 @@ impl CopyCampaignEngine {
         let is_start = (copy_type == 1 && chapter_id == 1001) || (copy_type == 2 && chapter_id == 2001);
         if !is_start {
             let prev_chapter = chapter_id.saturating_sub(1);
-            let prev_ok = Self::stage_ids_for(prev_chapter, is_tm)
-                .last()
-                .copied()
+            let prev_ok = last_stage_for_chapter(prev_chapter, is_tm)
                 .is_some_and(|last| chapters.get(&prev_chapter).and_then(|c| c.stages.get(&last)).is_some_and(|r| r.stars > 0));
             if !prev_ok {
                 return Err("chapter_locked");
             }
         }
-        if stage_idx > 0 && !chapters.get(&chapter_id).and_then(|c| c.stages.get(&stage_list[stage_idx - 1])).is_some_and(|r| r.stars > 0) {
-            return Err("stage_locked");
+        if let Some(prev_stage) = prev_stage_in_chapter(chapter_id, copy_id, is_tm) {
+            if !chapters.get(&chapter_id).and_then(|c| c.stages.get(&prev_stage)).is_some_and(|r| r.stars > 0) {
+                return Err("stage_locked");
+            }
         }
         Ok(())
     }
@@ -335,21 +414,26 @@ impl CopyCampaignEngine {
         let base_chap = if copy_type == 2 { 2001 } else { 1001 };
         let monster_lv = if is_tutorial { 1 } else { ((chapter_id.saturating_sub(base_chap)) * 5 + (copy_id % 100).max(1)).max(1) };
 
-        let team1 = extract_player_combat_units(player);
+        let (team1, my_fc) = extract_player_combat_units_with_fc(player);
         let team2 = build_stage_team2_ext(copy_id, is_tm, 90_000_001, monster_lv);
         let drops = build_authentic_stage_drops(copy_id, is_tm, player.level, brid);
-        let u1 = build_user_battle_dto_with_utid(player.uid, &player.uname, player.utid, player.level, player.vip, player.fight_force(), player.dress_id);
+        let u1 = build_user_battle_dto_with_utid(player.uid, &player.uname, player.utid, player.level, player.vip, my_fc, player.dress_id);
         let u2 = build_user_battle_dto(0, &format!("StageBoss_{copy_id}"), monster_lv, 0, u64::from(monster_lv) * 1_500, 0);
-        let sim = simulate_battle_with_extra(brid, false, &team1, &team2, u1, u2, &drops, build_stage_extra_monsters(copy_id, &team1, monster_lv));
+        let mut sim = simulate_battle_with_extra(brid, false, &team1, &team2, u1, u2, &drops, build_stage_extra_monsters(copy_id, &team1, monster_lv));
 
-        let mut attack_dto = sim.server_attack_dto.clone();
+        let report_bytes = sim.to_amf3_report_bytes();
+        let mut attack_dto = std::mem::replace(&mut sim.server_attack_dto, DtoValue::Null);
         if let DtoValue::Map(ref mut m) = attack_dto {
             m.insert("ret".to_owned(), DtoValue::from("ok"));
             m.insert("appraisal".to_owned(), DtoValue::from(sim.appraisal));
-            m.insert("fightRet".to_owned(), DtoValue::Bytes(sim.to_amf3_report_bytes()));
+            m.insert("fightRet".to_owned(), DtoValue::Bytes(report_bytes));
         }
-        self.battle_records.insert(brid, sim.clone());
-        self.pending_battles.insert((player.uid, is_tm), PendingStageBattle { brid, is_tm, chapter_id, copy_id, sim, drops });
+        if let Some(prev_pending) = self.pending_battles.insert(
+            (player.uid, is_tm),
+            PendingStageBattle { brid, is_tm, chapter_id, copy_id, sim, drops },
+        ) {
+            self.battle_records.insert(prev_pending.brid, prev_pending.sim);
+        }
         Ok(attack_dto)
     }
 
@@ -373,12 +457,16 @@ impl CopyCampaignEngine {
         let (copy_type, exec_cost) = self.check_exec_and_daily_cap(player, chapter_id, copy_id, is_tm)?;
         let pending = match self.pending_battles.remove(&(player.uid, is_tm)) {
             Some(p) if p.chapter_id == chapter_id && p.copy_id == copy_id && p.is_tm == is_tm => p,
-            _ => {
+            other_opt => {
+                if let Some(old_p) = other_opt {
+                    self.battle_records.insert(old_p.brid, old_p.sim);
+                }
                 let _ = self.attack_stage_ext(player, chapter_id, copy_id, false, is_tm)?;
                 self.pending_battles.remove(&(player.uid, is_tm)).ok_or("no_active_battle")?
             }
         };
         if !pending.sim.is_win {
+            self.battle_records.insert(pending.brid, pending.sim);
             return Ok((
                 DtoValue::map([
                     ("battle_result", DtoValue::from(0u32)),
@@ -390,20 +478,25 @@ impl CopyCampaignEngine {
             ));
         }
 
-        let mut staged = player.clone();
-        let prev_progress = self.progress.get(&(staged.uid, is_tm, copy_type)).cloned();
-        let prev_elite = (!is_tm && copy_type == 1).then(|| self.progress.get(&(staged.uid, false, 2)).cloned()).flatten();
+        let mut pushes = match grant_rewards_to_player(player, &pending.drops, now_ts) {
+            Ok(p) => p,
+            Err(e) => {
+                self.pending_battles.insert((player.uid, is_tm), pending);
+                return Err(e);
+            }
+        };
 
-        staged.execution = staged.execution.saturating_sub(exec_cost);
-        staged.execution_time = now_ts;
-        let exp_gain = u64::from(staged.level.max(1)) * 60;
-        Self::add_player_exp_with_level_up(&mut staged, exp_gain);
+        let prev_level = player.level;
+        player.execution = player.execution.saturating_sub(exec_cost);
+        player.execution_time = now_ts;
+        let exp_gain = u64::from(prev_level.max(1)) * 60;
+        Self::add_player_exp_with_level_up(player, exp_gain);
 
         let new_stars = pending.sim.stars.max(1);
-        let is_final_stage = Self::stage_ids_for(chapter_id, is_tm).last().copied() == Some(copy_id);
+        let is_final_stage = last_stage_for_chapter(chapter_id, is_tm) == Some(copy_id);
         let mut unlocked_chapters = Vec::new();
         let chap_score = {
-            let chapters = self.ensure_player_chapters(staged.uid, is_tm, copy_type);
+            let chapters = self.ensure_player_chapters(player.uid, is_tm, copy_type);
             let chap = chapters.entry(chapter_id).or_default();
             let rec = chap.stages.entry(copy_id).or_default();
             rec.stars = rec.stars.max(new_stars);
@@ -412,58 +505,40 @@ impl CopyCampaignEngine {
             if is_final_stage {
                 if let Some(next_chap) = next_open_chapter_id(chapter_id).filter(|nc| !chapters.contains_key(nc)) {
                     chapters.entry(next_chap).or_default();
-                    unlocked_chapters.push(next_chap);
+                    unlocked_chapters.push(DtoValue::from(next_chap));
                 }
             }
             total_score
         };
 
-        if !is_tm && copy_type == 1 && is_final_stage && staged.level >= 26 && (1001..=1170).contains(&chapter_id) {
+        if !is_tm && copy_type == 1 && is_final_stage && player.level >= 26 && (1001..=1170).contains(&chapter_id) {
             let elite_chap = chapter_id + 1000;
-            let elite_chaps = self.ensure_player_chapters(staged.uid, false, 2);
+            let elite_chaps = self.ensure_player_chapters(player.uid, false, 2);
             if elite_chap == 2001
-                || elite_chaps
-                    .get(&(elite_chap - 1))
-                    .and_then(|prev| chapter_stage_ids(elite_chap - 1).last().and_then(|s| prev.stages.get(s)))
+                || last_stage_for_chapter(elite_chap - 1, false)
+                    .and_then(|s| elite_chaps.get(&(elite_chap - 1)).and_then(|prev| prev.stages.get(&s)))
                     .is_some_and(|r| r.stars > 0)
             {
                 elite_chaps.entry(elite_chap).or_default();
             }
         }
 
-        let mut pushes = match grant_rewards_to_player(&mut staged, &pending.drops, now_ts) {
-            Ok(p) => p,
-            Err(e) => {
-                match prev_progress {
-                    Some(prev) => { self.progress.insert((staged.uid, is_tm, copy_type), prev); }
-                    None => { self.progress.remove(&(staged.uid, is_tm, copy_type)); }
-                }
-                if !is_tm && copy_type == 1 {
-                    match prev_elite {
-                        Some(prev_el) => { self.progress.insert((staged.uid, false, 2), prev_el); }
-                        None => { self.progress.remove(&(staged.uid, false, 2)); }
-                    }
-                }
-                self.pending_battles.insert((staged.uid, is_tm), pending);
-                return Err(e);
-            }
-        };
-        let prev_level = player.level;
-        *player = staged;
+        let brid = pending.brid;
+        let drop_dto = build_copy_drop_dto(&pending.drops);
+        self.battle_records.insert(brid, pending.sim);
         pushes.insert(0, build_exec_exp_push(player, prev_level, now_ts));
 
-        let drop_dto = build_copy_drop_dto(&pending.drops);
         let ret = DtoValue::map([
             ("ret", DtoValue::from("ok")),
             ("battle_result", DtoValue::from(1u32)),
-            ("brid", DtoValue::from(pending.brid)),
+            ("brid", DtoValue::from(brid)),
             ("star", DtoValue::from(new_stars)),
             ("score", DtoValue::from(chap_score)),
             ("star_status", DtoValue::from(calc_star_status(chapter_id, new_stars))),
             ("exp", DtoValue::from(exp_gain)),
             ("drop", drop_dto.clone()),
             ("reward", drop_dto),
-            ("new_copy_or_base", DtoValue::Array(unlocked_chapters.into_iter().map(DtoValue::from).collect())),
+            ("new_copy_or_base", DtoValue::Array(unlocked_chapters)),
             ("star_fragment", DtoValue::Map(BTreeMap::new())),
         ]);
         Ok((ret, pushes))
@@ -473,7 +548,9 @@ impl CopyCampaignEngine {
         if !Self::validate_stage_in_chapter(chapter_id, copy_id, is_tm) {
             return Err("invalid_copy_stage");
         }
-        self.pending_battles.remove(&(uid, is_tm));
+        if let Some(p) = self.pending_battles.remove(&(uid, is_tm)) {
+            self.battle_records.insert(p.brid, p.sim);
+        }
         Ok(DtoValue::map([("ret", DtoValue::from("ok"))]))
     }
 
@@ -615,7 +692,7 @@ impl CopyCampaignEngine {
         now_ts: u64,
         is_tm: bool,
     ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        if Self::stage_ids_for(chapter_id, is_tm).is_empty() {
+        if !chapter_has_stages(chapter_id, is_tm) {
             return Err("invalid_copy_stage");
         }
         let &req_stars = chapter_star_thresholds(chapter_id).get(box_idx as usize).ok_or("invalid_box_idx")?;
@@ -720,8 +797,7 @@ impl CopyCampaignEngine {
             .get(&(uid, true, 1))
             .and_then(|chaps| {
                 chaps
-                    .iter()
-                    .filter(|(&c, _)| (1001..=1150).contains(&c))
+                    .range(1001..=1150)
                     .flat_map(|(_, ch)| ch.stages.iter())
                     .filter(|(_, r)| r.stars > 0)
                     .map(|(&s, _)| s)
@@ -738,59 +814,78 @@ impl CopyCampaignEngine {
         let max_stages = (player.execution / exec_cost).min(10) as usize;
         let start_chap = self
             .ensure_player_chapters(player.uid, true, 1)
-            .keys()
-            .copied()
-            .filter(|&c| (1001..=1150).contains(&c))
-            .max()
-            .unwrap_or(1001);
+            .range(1001..=1150)
+            .next_back()
+            .map_or(1001, |(&c, _)| c);
 
-        let mut staged = player.clone();
-        let prev_progress = self.progress.get(&(staged.uid, true, 1)).cloned();
+        let orig_level = player.level;
+        let orig_exp = player.exp;
+        let orig_exec = player.execution;
+        let orig_exec_time = player.execution_time;
+        let orig_main_hero_lv_exp = player
+            .roster
+            .heroes
+            .get(&player.roster.formation[0])
+            .map(|h| (h.level, h.exp));
+
+        let rollback_player = |p: &mut PlayerState| {
+            p.level = orig_level;
+            p.exp = orig_exp;
+            p.execution = orig_exec;
+            p.execution_time = orig_exec_time;
+            if let Some((hlv, hexp)) = orig_main_hero_lv_exp {
+                if let Some(mh) = p.roster.heroes.get_mut(&p.roster.formation[0]) {
+                    let changed = mh.level != hlv;
+                    mh.level = hlv;
+                    mh.exp = hexp;
+                    if changed {
+                        mh.recalculate_stats();
+                    }
+                }
+            }
+        };
+
+        let mut committed_steps: Vec<(u32, u32, bool, bool)> = Vec::with_capacity(max_stages);
         let (mut swept_count, mut cur_chap, mut total_exp) = (0u32, start_chap, 0u64);
-        let (mut all_drops, mut extra_rewards) = (Vec::new(), Vec::new());
+        let mut all_drops = Vec::with_capacity(max_stages * 5 + 4);
+        let mut extra_rewards = Vec::with_capacity(2);
         let mut blocked_by_fc = false;
 
         while (swept_count as usize) < max_stages && (1001..=1150).contains(&cur_chap) {
-            let stage_ids = tm_chapter_stage_ids(cur_chap);
             let next_stage = {
-                let chap = self.ensure_player_chapters(staged.uid, true, 1).entry(cur_chap).or_default();
-                stage_ids.iter().copied().find(|sid| chap.stages.get(sid).is_none_or(|r| r.stars == 0))
+                let chaps = self.progress.get(&(player.uid, true, 1));
+                let chap_opt = chaps.and_then(|m| m.get(&cur_chap));
+                (1..=10u32)
+                    .map(|i| cur_chap * 100 + i)
+                    .find(|sid| {
+                        let already_swept_now = committed_steps.iter().any(|&(c, s, _, _)| c == cur_chap && s == *sid);
+                        !already_swept_now && chap_opt.and_then(|c| c.stages.get(sid)).is_none_or(|r| r.stars == 0)
+                    })
             };
             let Some(stage_id) = next_stage else {
                 if cur_chap < 1150 {
                     cur_chap += 1;
-                    self.ensure_player_chapters(staged.uid, true, 1).entry(cur_chap).or_default();
                     continue;
                 }
                 break;
             };
 
-            // Frontier (`stars == 0`) anti-bypass gate matching `tm_copy.lua`:
-            // Requires `player.fight_force() >= stage_combat * 13 / 10`!
             let stage_combat = Self::tm_stage_combat_power(stage_id);
             let req_fc = stage_combat.saturating_mul(13) / 10;
-            if staged.fight_force() < req_fc {
+            if player.fight_force() < req_fc {
                 blocked_by_fc = true;
                 break;
             }
 
-            let is_final = stage_ids.last().copied() == Some(stage_id);
-            {
-                let chapters = self.ensure_player_chapters(staged.uid, true, 1);
-                let rec = chapters.entry(cur_chap).or_default().stages.entry(stage_id).or_default();
-                rec.stars = 3;
-                rec.attacks_today += 1;
-                if is_final && cur_chap < 1150 {
-                    chapters.entry(cur_chap + 1).or_default();
-                }
-            }
+            let is_final = stage_id == cur_chap * 100 + 10;
+            committed_steps.push((cur_chap, stage_id, true, is_final));
             swept_count += 1;
-            staged.execution = staged.execution.saturating_sub(exec_cost);
-            staged.execution_time = now_ts;
-            let stage_exp = u64::from(staged.level.max(1)) * 60;
+            player.execution = player.execution.saturating_sub(exec_cost);
+            player.execution_time = now_ts;
+            let stage_exp = u64::from(player.level.max(1)) * 60;
             total_exp += stage_exp;
-            Self::add_player_exp_with_level_up(&mut staged, stage_exp);
-            all_drops.extend(build_authentic_stage_drops(stage_id, true, staged.level, now_ts.wrapping_add(u64::from(swept_count))));
+            Self::add_player_exp_with_level_up(player, stage_exp);
+            all_drops.extend(build_authentic_stage_drops(stage_id, true, player.level, now_ts.wrapping_add(u64::from(swept_count))));
             if is_final {
                 extra_rewards.push(RewardEntry::Item { tid: 22102, qty: 2 });
             }
@@ -798,54 +893,61 @@ impl CopyCampaignEngine {
 
         if swept_count == 0 {
             if blocked_by_fc {
-                match prev_progress {
-                    Some(prev) => { self.progress.insert((staged.uid, true, 1), prev); }
-                    None => { self.progress.remove(&(staged.uid, true, 1)); }
-                }
+                rollback_player(player);
                 return Err("fight_force_not_enough");
             }
-            // All TM chapters `1001..=1150` cleared -> re-sweep final cleared 3-star stage `115_010`
             let frontier_chap = cur_chap.min(1150);
-            let sid = *tm_chapter_stage_ids(frontier_chap).last().unwrap_or(&100_110);
+            let sid = frontier_chap * 100 + 10;
             let already_3star = self
-                .ensure_player_chapters(staged.uid, true, 1)
+                .ensure_player_chapters(player.uid, true, 1)
                 .get(&frontier_chap)
                 .and_then(|c| c.stages.get(&sid))
                 .is_some_and(|r| r.stars >= 3);
             if !already_3star {
+                rollback_player(player);
                 return Err("nothing_to_sweep");
             }
-            let rec = self.ensure_player_chapters(staged.uid, true, 1).entry(frontier_chap).or_default().stages.entry(sid).or_default();
-            rec.attacks_today += 1;
+            committed_steps.push((frontier_chap, sid, false, false));
             swept_count = 1;
-            staged.execution = staged.execution.saturating_sub(exec_cost);
-            staged.execution_time = now_ts;
-            let stage_exp = u64::from(staged.level.max(1)) * 60;
+            player.execution = player.execution.saturating_sub(exec_cost);
+            player.execution_time = now_ts;
+            let stage_exp = u64::from(player.level.max(1)) * 60;
             total_exp += stage_exp;
-            Self::add_player_exp_with_level_up(&mut staged, stage_exp);
-            all_drops.extend(build_authentic_stage_drops(sid, true, staged.level, now_ts));
+            Self::add_player_exp_with_level_up(player, stage_exp);
+            all_drops.extend(build_authentic_stage_drops(sid, true, player.level, now_ts));
         }
 
-        let mut combined_grants = all_drops.clone();
-        combined_grants.extend(extra_rewards.iter().copied());
-        let mut pushes = match grant_rewards_to_player(&mut staged, &combined_grants, now_ts) {
+        let drop_dto = build_copy_drop_dto(&all_drops);
+        all_drops.extend(extra_rewards.iter().copied());
+        let mut pushes = match grant_rewards_to_player(player, &all_drops, now_ts) {
             Ok(p) => p,
             Err(e) => {
-                match prev_progress {
-                    Some(prev) => { self.progress.insert((staged.uid, true, 1), prev); }
-                    None => { self.progress.remove(&(staged.uid, true, 1)); }
-                }
+                rollback_player(player);
                 return Err(e);
             }
         };
-        let prev_level = player.level;
-        *player = staged;
-        pushes.insert(0, build_exec_exp_push(player, prev_level, now_ts));
 
+        {
+            let chapters = self.ensure_player_chapters(player.uid, true, 1);
+            for (chap_id, sid, set_stars, is_final) in committed_steps {
+                let rec = chapters.entry(chap_id).or_default().stages.entry(sid).or_default();
+                if set_stars {
+                    rec.stars = 3;
+                }
+                rec.attacks_today += 1;
+                if is_final && chap_id < 1150 {
+                    chapters.entry(chap_id + 1).or_default();
+                }
+            }
+        }
+
+        pushes.insert(0, build_exec_exp_push(player, orig_level, now_ts));
+
+        let reward_triplets: Vec<DtoValue> = extra_rewards.into_iter().map(RewardEntry::to_triplet_dto).collect();
         let ret = DtoValue::map([
             ("ret", DtoValue::from("ok")),
-            ("drop", build_copy_drop_dto(&all_drops)),
-            ("reward", DtoValue::Array(extra_rewards.into_iter().map(RewardEntry::to_triplet_dto).collect())),
+            ("drop", drop_dto),
+            ("reward", DtoValue::Array(reward_triplets)),
             ("list", self.get_list_ext(player.uid, 1, true)),
             ("exp", DtoValue::from(total_exp)),
             ("trader_exp", DtoValue::from(u64::from(swept_count) * 10)),
@@ -858,29 +960,29 @@ impl CopyCampaignEngine {
 
     fn serialize_chapters_by_type(copy_type: u32, chapters: &BTreeMap<u32, ChapterProgress>) -> BTreeMap<String, DtoValue> {
         let default_chap = if copy_type == 2 { 2001 } else { 1001 };
-        chapters
-            .iter()
-            .filter_map(|(&chap_id, chap)| {
-                let stages_map: BTreeMap<String, DtoValue> = chap
-                    .stages
-                    .iter()
-                    .map(|(&copy_id, rec)| {
-                        (
-                            copy_id.to_string(),
-                            DtoValue::map([
-                                ("stars", DtoValue::from(rec.stars)),
-                                ("attacks_today", DtoValue::from(rec.attacks_today)),
-                                ("resets_today", DtoValue::from(rec.resets_today)),
-                                ("box_claimed", DtoValue::from(rec.box_claimed)),
-                            ]),
-                        )
-                    })
-                    .collect();
-                (!stages_map.is_empty() || chap.prize_mask != 0 || chap_id != default_chap).then(|| {
-                    (chap_id.to_string(), DtoValue::map([("prize_mask", DtoValue::from(chap.prize_mask)), ("stages", DtoValue::Map(stages_map))]))
-                })
-            })
-            .collect()
+        let mut out = BTreeMap::new();
+        for (&chap_id, chap) in chapters {
+            if chap.stages.is_empty() && chap.prize_mask == 0 && chap_id == default_chap {
+                continue;
+            }
+            let mut stages_map = BTreeMap::new();
+            for (&copy_id, rec) in &chap.stages {
+                stages_map.insert(
+                    copy_id.to_string(),
+                    DtoValue::map([
+                        ("stars", DtoValue::from(rec.stars)),
+                        ("attacks_today", DtoValue::from(rec.attacks_today)),
+                        ("resets_today", DtoValue::from(rec.resets_today)),
+                        ("box_claimed", DtoValue::from(rec.box_claimed)),
+                    ]),
+                );
+            }
+            out.insert(
+                chap_id.to_string(),
+                DtoValue::map([("prize_mask", DtoValue::from(chap.prize_mask)), ("stages", DtoValue::Map(stages_map))]),
+            );
+        }
+        out
     }
 
     fn import_chapters_map(&mut self, uid: u64, is_tm: bool, by_type: &BTreeMap<String, DtoValue>) {
@@ -911,15 +1013,13 @@ impl CopyCampaignEngine {
     pub fn export_player_progress(&self, uid: u64) -> DtoValue {
         let mut by_type = BTreeMap::new();
         let mut tm_by_type = BTreeMap::new();
-        for (&(p_uid, is_tm, copy_type), chapters) in &self.progress {
-            if p_uid == uid {
-                let chap_map = Self::serialize_chapters_by_type(copy_type, chapters);
-                if !chap_map.is_empty() {
-                    if is_tm {
-                        tm_by_type.insert(copy_type.to_string(), DtoValue::Map(chap_map));
-                    } else {
-                        by_type.insert(copy_type.to_string(), DtoValue::Map(chap_map));
-                    }
+        for (&(_, is_tm, copy_type), chapters) in self.progress.range((uid, false, 0)..=(uid, true, u32::MAX)) {
+            let chap_map = Self::serialize_chapters_by_type(copy_type, chapters);
+            if !chap_map.is_empty() {
+                if is_tm {
+                    tm_by_type.insert(copy_type.to_string(), DtoValue::Map(chap_map));
+                } else {
+                    by_type.insert(copy_type.to_string(), DtoValue::Map(chap_map));
                 }
             }
         }
@@ -951,11 +1051,10 @@ impl CopyCampaignEngine {
         let Some(chaps) = self.progress.get(&(uid, is_tm, 1)) else { return (0, 0, 0) };
         let (mut star_total, mut best_chap, mut best_stage) = (0u32, 0u32, 0u32);
         for (&chap_id, chap) in chaps {
-            let valid = Self::stage_ids_for(chap_id, is_tm);
             for (&stage_id, rec) in &chap.stages {
                 if rec.stars > 0 {
                     star_total = star_total.saturating_add(rec.stars);
-                    if valid.contains(&stage_id) && stage_id > best_stage {
+                    if is_stage_in_chapter_for_mode(chap_id, stage_id, is_tm) && stage_id > best_stage {
                         best_stage = stage_id;
                         best_chap = chap_id;
                     }
@@ -1035,9 +1134,15 @@ impl DailyCopyEngine {
                 || ((copy_type_id * 100 + 1)..=(copy_type_id * 100 + 22)).contains(&point_id))
     }
 
-    fn is_point_unlocked(slot: &DailyCopySlot, copy_type_id: u32, point_id: u32) -> bool {
+    fn is_point_unlocked_opt(slot: Option<&DailyCopySlot>, copy_type_id: u32, point_id: u32) -> bool {
         let tier = point_id % 100;
-        if tier <= 1 || slot.passed_points.contains(&point_id) {
+        if tier <= 1 {
+            return true;
+        }
+        let Some(slot) = slot else {
+            return false;
+        };
+        if slot.passed_points.contains(&point_id) {
             return true;
         }
         let prev_tier = tier - 1;
@@ -1067,7 +1172,7 @@ impl DailyCopyEngine {
             ]);
         }
         let mut copy_map = BTreeMap::new();
-        let mut all_passed = Vec::new();
+        let mut all_passed = Vec::with_capacity(18);
         for cid in 1..=9u32 {
             let slot = self.slots.entry((uid, cid)).or_default();
             let max_pass = slot.passed_points.iter().copied().max_by_key(|&p| (p % 100, p)).unwrap_or(0);
@@ -1094,21 +1199,21 @@ impl DailyCopyEngine {
             return Err("invalid_daily_copy_point");
         }
         {
-            let cur_slot = self.slots.get(&(player.uid, copy_type_id)).cloned().unwrap_or_default();
-            if !Self::is_point_unlocked(&cur_slot, copy_type_id, point_id) {
+            let cur_slot = self.slots.get(&(player.uid, copy_type_id));
+            if !Self::is_point_unlocked_opt(cur_slot, copy_type_id, point_id) {
                 return Err("point_locked");
             }
-            if cur_slot.last_num == 0 && cur_slot.passed_points.contains(&point_id) {
+            if cur_slot.is_some_and(|s| s.last_num == 0 && s.passed_points.contains(&point_id)) {
                 return Err("daily_copy_no_attempts");
             }
         }
         let _ = self.slots.entry((player.uid, copy_type_id)).or_default();
         let brid = copy_engine.alloc_brid();
         let tier = (point_id % 100).max(1);
-        let team1 = extract_player_combat_units(player);
+        let (team1, my_fc) = extract_player_combat_units_with_fc(player);
         let team2 = build_stage_team2_ext(point_id, player.is_tm, 91_000_001, tier * 3);
         let drops = Self::point_rewards(copy_type_id, point_id);
-        let u1 = build_user_battle_dto_with_utid(player.uid, &player.uname, player.utid, player.level, player.vip, player.fight_force(), player.dress_id);
+        let u1 = build_user_battle_dto_with_utid(player.uid, &player.uname, player.utid, player.level, player.vip, my_fc, player.dress_id);
         let mut sim = simulate_battle(brid, false, &team1, &team2, u1, build_user_battle_dto(0, &format!("DailyBoss_{point_id}"), tier * 3, 0, u64::from(tier) * 2_000, 0), &drops);
         let enemy_total_hp: i64 = team2.iter().map(|u| u.max_hp.max(1)).sum::<i64>().max(1);
         let dealt: i64 = sim
@@ -1132,7 +1237,8 @@ impl DailyCopyEngine {
                 m.insert("isWin".to_owned(), DtoValue::from(true));
             }
         }
-        let (server_dto, is_win) = (sim.server_attack_dto.clone(), sim.is_win);
+        let is_win = sim.is_win;
+        let server_dto = std::mem::replace(&mut sim.server_attack_dto, DtoValue::Null);
         copy_engine.record_battle(sim);
         self.pending.insert(
             player.uid,
@@ -1150,32 +1256,41 @@ impl DailyCopyEngine {
         if !Self::is_valid_point(copy_type_id, point_id) {
             return Err("invalid_daily_copy_point");
         }
-        let Some(pending) = self.pending.get(&player.uid).cloned() else {
-            return Err("no_pending_battle");
+        let (pend_ctype, pend_pid, pend_win) = {
+            let Some(pending) = self.pending.get(&player.uid) else {
+                return Err("no_pending_battle");
+            };
+            (pending.copy_type_id, pending.point_id, pending.is_win)
         };
-        if pending.copy_type_id != copy_type_id || pending.point_id != point_id {
+        if pend_ctype != copy_type_id || pend_pid != point_id {
             return Err("no_pending_battle");
         }
-        if !pending.is_win {
+        if !pend_win {
             self.pending.remove(&player.uid);
             return Err("battle_lost");
         }
 
-        let mut slot = self.slots.get(&(player.uid, copy_type_id)).cloned().unwrap_or_default();
-        if !Self::is_point_unlocked(&slot, copy_type_id, point_id) {
-            return Err("point_locked");
-        }
-        if !slot.passed_points.insert(point_id) {
-            if slot.last_num == 0 {
+        let already_passed = {
+            let cur_slot = self.slots.get(&(player.uid, copy_type_id));
+            if !Self::is_point_unlocked_opt(cur_slot, copy_type_id, point_id) {
+                return Err("point_locked");
+            }
+            let passed = cur_slot.is_some_and(|s| s.passed_points.contains(&point_id));
+            if passed && cur_slot.is_some_and(|s| s.last_num == 0) {
                 return Err("daily_copy_no_attempts");
             }
-            slot.last_num -= 1;
-        }
+            passed
+        };
         let rewards = Self::point_rewards(copy_type_id, point_id);
         let pushes = grant_rewards_to_player(player, &rewards, now_ts)?;
         self.pending.remove(&player.uid);
+        let slot = self.slots.entry((player.uid, copy_type_id)).or_default();
+        if already_passed {
+            slot.last_num -= 1;
+        } else {
+            slot.passed_points.insert(point_id);
+        }
         let last_num = slot.last_num;
-        self.slots.insert((player.uid, copy_type_id), slot);
         Ok((
             DtoValue::map([
                 ("ret", DtoValue::from("ok")),
@@ -1192,18 +1307,20 @@ impl DailyCopyEngine {
         if !Self::is_valid_point(copy_type_id, point_id) {
             return Err("invalid_daily_copy_point");
         }
-        let mut slot = self.slots.get(&(player.uid, copy_type_id)).cloned().unwrap_or_default();
-        if !slot.passed_points.contains(&point_id) {
-            return Err("point_not_passed");
+        {
+            let cur_slot = self.slots.get(&(player.uid, copy_type_id));
+            if !cur_slot.is_some_and(|s| s.passed_points.contains(&point_id)) {
+                return Err("point_not_passed");
+            }
+            if cur_slot.map_or(2, |s| s.last_num) == 0 {
+                return Err("daily_copy_no_attempts");
+            }
         }
-        if slot.last_num == 0 {
-            return Err("daily_copy_no_attempts");
-        }
-        slot.last_num -= 1;
         let rewards = Self::point_rewards(copy_type_id, point_id);
         let pushes = grant_rewards_to_player(player, &rewards, now_ts)?;
+        let slot = self.slots.entry((player.uid, copy_type_id)).or_default();
+        slot.last_num -= 1;
         let last_num = slot.last_num;
-        self.slots.insert((player.uid, copy_type_id), slot);
         Ok((DtoValue::map([("ret", DtoValue::from("ok")), ("last_num", DtoValue::from(last_num)), ("drop", build_copy_drop_dto(&rewards))]), pushes))
     }
 
@@ -1213,19 +1330,17 @@ impl DailyCopyEngine {
         _is_tm: bool,
         now_ts: u64,
     ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        let mut swept_pairs: Vec<(u32, u32)> = Vec::new();
-        let mut total_rewards: Vec<RewardEntry> = Vec::new();
+        let mut swept_pairs: Vec<(u32, u32)> = Vec::with_capacity(9);
+        let mut total_rewards: Vec<RewardEntry> = Vec::with_capacity(18);
 
-        for cid in 1..=9u32 {
-            if let Some(slot) = self.slots.get(&(player.uid, cid)) {
-                if slot.last_num > 0 {
-                    if let Some(max_point) = slot.passed_points.iter().copied().max_by_key(|&p| (p % 100, p)) {
-                        let unit_rewards = Self::point_rewards(cid, max_point);
-                        for _ in 0..slot.last_num {
-                            total_rewards.extend_from_slice(&unit_rewards);
-                        }
-                        swept_pairs.push((cid, max_point));
+        for (&(_, cid), slot) in self.slots.range((player.uid, 1)..=(player.uid, 9)) {
+            if slot.last_num > 0 {
+                if let Some(max_point) = slot.passed_points.iter().copied().max_by_key(|&p| (p % 100, p)) {
+                    let unit_rewards = Self::point_rewards(cid, max_point);
+                    for _ in 0..slot.last_num {
+                        total_rewards.extend_from_slice(&unit_rewards);
                     }
+                    swept_pairs.push((cid, max_point));
                 }
             }
         }
@@ -1254,10 +1369,10 @@ impl DailyCopyEngine {
         if player.gold < cost {
             return Err("not_enough_gold");
         }
-        let cur = self.slots.get(&(player.uid, copy_type_id)).cloned().unwrap_or_default();
+        let (cur_buy, cur_last) = self.slots.get(&(player.uid, copy_type_id)).map_or((0, 2), |s| (s.buy_num, s.last_num));
         let (new_buy, new_last) = (
-            cur.buy_num.checked_add(count).ok_or("buy_limit_reached")?,
-            cur.last_num.checked_add(count).ok_or("buy_limit_reached")?,
+            cur_buy.checked_add(count).ok_or("buy_limit_reached")?,
+            cur_last.checked_add(count).ok_or("buy_limit_reached")?,
         );
         player.gold -= cost;
         let slot = self.slots.entry((player.uid, copy_type_id)).or_default();
@@ -1270,8 +1385,7 @@ impl DailyCopyEngine {
     pub fn export_player_state(&self, uid: u64) -> Option<DtoValue> {
         let slots_map: BTreeMap<String, DtoValue> = self
             .slots
-            .iter()
-            .filter(|&(&(u, _), _)| u == uid)
+            .range((uid, 0)..=(uid, u32::MAX))
             .map(|(&(_, ctype), slot)| {
                 (
                     ctype.to_string(),

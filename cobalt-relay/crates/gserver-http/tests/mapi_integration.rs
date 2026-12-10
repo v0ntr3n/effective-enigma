@@ -653,3 +653,210 @@ fn test_34_guest_account_cannot_be_hijacked_via_account_auth() {
     let rj = http_post(addr, &create_url, "application/x-www-form-urlencoded", b"", None).json();
     assert_eq!((rj.get("returnCode").and_then(JsonValue::as_str), rj.get("userID").and_then(JsonValue::as_str)), (Some("1"), Some(expected_uid.as_str())));
 }
+
+#[test]
+fn test_35_opportunistic_ttl_eviction_reclaims_cookie_auth_and_hash_maps() {
+    let (svc, _h, addr) = spawn_srv(ServerConfig {
+        strict_session: true,
+        strict_auth_token: true,
+        session_ttl_secs: 30,
+        ..ServerConfig::default()
+    });
+    svc.set_mock_time(Some(1_800_000_000));
+
+    let mut first_sid = String::new();
+    let mut first_uid = String::new();
+    let mut first_pid = String::new();
+    let mut first_cookie = String::new();
+
+    for i in 0..40 {
+        let dev = format!("ttl_evict_dev_{i:03}");
+        let gj = http_post(
+            addr,
+            &format!("/api/login/createUser/guest?deviceID={dev}&timestamp=1800000000"),
+            "application/x-www-form-urlencoded",
+            b"",
+            None,
+        )
+        .json();
+        let uid = gj.get("userID").and_then(JsonValue::as_str).unwrap().to_string();
+        let sid = gj.get("sessionID").and_then(JsonValue::as_str).unwrap().to_string();
+        let login_resp = http_get(
+            addr,
+            &format!("/phone/login?userid={uid}&sessionid={sid}&uuid={dev}"),
+            None,
+        );
+        assert_eq!(login_resp.status, 200);
+        let cookie = login_resp.cookies.get(COOKIE_PHPSESSID).unwrap().clone();
+        let pid = login_resp.json().get("pid").and_then(JsonValue::as_str).unwrap().to_string();
+        let hj = http_get(
+            addr,
+            &format!("/phone/gethash/?pid={pid}&uuid={dev}&group_id=2900161"),
+            Some(&format!("PHPSESSID={cookie}")),
+        )
+        .json();
+        assert_eq!(hj.get("errornu").and_then(JsonValue::as_str), Some("0"));
+        if i == 0 {
+            first_sid = sid;
+            first_uid = uid;
+            first_pid = pid;
+            first_cookie = cookie;
+        }
+    }
+
+    let before_st = http_get(addr, "/admin/status", None).json();
+    assert!(before_st.get("active_cookie_sessions").and_then(JsonValue::as_i64).unwrap() >= 40);
+    assert!(before_st.get("issued_hashes_count").and_then(JsonValue::as_i64).unwrap() >= 40);
+
+    // Advance past both 30s session TTL and 600s game-hash TTL
+    svc.set_mock_time(Some(1_800_001_000));
+
+    // Expired auth token rejected under strict_auth_token
+    let exp_login = http_get(
+        addr,
+        &format!("/phone/login?userid={first_uid}&sessionid={first_sid}&uuid=ttl_evict_dev_000"),
+        None,
+    );
+    assert_eq!(exp_login.status, 401);
+
+    // Expired cookie returns HTTP 200 with BOTH errornu="102" and err_code=102
+    let exp_hash = http_get(
+        addr,
+        &format!("/phone/gethash/?pid={first_pid}&uuid=ttl_evict_dev_000&group_id=2900161"),
+        Some(&format!("PHPSESSID={first_cookie}")),
+    );
+    assert_eq!(exp_hash.status, 200);
+    let exp_j = exp_hash.json();
+    assert_eq!(
+        (
+            exp_j.get("errornu").and_then(JsonValue::as_str),
+            exp_j.get("err_code").and_then(JsonValue::as_i64),
+        ),
+        (Some("102"), Some(102))
+    );
+
+    // Perform normal traffic writes to cross the opportunistic eviction interval (64 writes)
+    for i in 0..35 {
+        let dev = format!("ttl_fresh_dev_{i:03}");
+        let _ = http_post(
+            addr,
+            &format!("/api/login/createUser/guest?deviceID={dev}&timestamp=1800001000"),
+            "application/x-www-form-urlencoded",
+            b"",
+            None,
+        );
+    }
+
+    let after_st = http_get(addr, "/admin/status", None).json();
+    assert_eq!(
+        after_st.get("issued_hashes_count").and_then(JsonValue::as_i64),
+        Some(0),
+        "all 40 expired issued_hashes must be opportunistically evicted"
+    );
+    assert_eq!(
+        after_st.get("active_cookie_sessions").and_then(JsonValue::as_i64),
+        Some(35),
+        "all expired cookie_sessions must be evicted, leaving only the 35 fresh ones"
+    );
+    // 35 fresh guest auth sessions + 1 built-in seeded fixture account
+    assert_eq!(
+        after_st.get("active_auth_sessions").and_then(JsonValue::as_i64),
+        Some(36),
+        "all 40 expired auth_sessions must be evicted"
+    );
+}
+
+#[test]
+fn test_36_concurrent_auto_register_and_register_toctou_race_safety() {
+    let (_svc, _h, addr) = spawn_srv(ServerConfig::default());
+
+    // 1. Concurrent /api/login/register for identical username: strictly 1 winner ("2"), 11 duplicates ("-2")
+    let barrier = Arc::new(std::sync::Barrier::new(12));
+    let reg_handles: Vec<_> = (0..12)
+        .map(|i| {
+            let b = Arc::clone(&barrier);
+            thread::spawn(move || {
+                b.wait();
+                let body = format!(r#"{{"username":"race_reg_hero","password":"pw_same_secret","uuid":"u_{i}"}}"#);
+                http_post(addr, "/api/login/register", "application/json", body.as_bytes(), None)
+                    .json()
+                    .get("returnCode")
+                    .and_then(JsonValue::as_str)
+                    .unwrap_or("")
+                    .to_string()
+            })
+        })
+        .collect();
+    let reg_codes: Vec<String> = reg_handles.into_iter().map(|h| h.join().unwrap()).collect();
+    assert_eq!(reg_codes.iter().filter(|c| c.as_str() == "2").count(), 1);
+    assert_eq!(reg_codes.iter().filter(|c| c.as_str() == "-2").count(), 11);
+
+    // 2. Concurrent /api/login/auth/account auto-registration with unlocked PBKDF2:
+    //    10 threads with the right password all succeed (1 created "2", 9 signed-in "1");
+    //    wrong password rejected afterwards without corrupting credentials.
+    let barrier2 = Arc::new(std::sync::Barrier::new(10));
+    let auth_handles: Vec<_> = (0..10)
+        .map(|_| {
+            let b = Arc::clone(&barrier2);
+            thread::spawn(move || {
+                b.wait();
+                http_post(
+                    addr,
+                    "/api/login/auth/account?u=race_auto_hero&password=SharedAutoPass!",
+                    "application/x-www-form-urlencoded",
+                    b"",
+                    None,
+                )
+                .json()
+                .get("returnCode")
+                .and_then(JsonValue::as_str)
+                .unwrap_or("")
+                .to_string()
+            })
+        })
+        .collect();
+    let auth_codes: Vec<String> = auth_handles.into_iter().map(|h| h.join().unwrap()).collect();
+    assert_eq!(auth_codes.iter().filter(|c| c.as_str() == "2").count(), 1);
+    assert_eq!(auth_codes.iter().filter(|c| c.as_str() == "1").count(), 9);
+
+    let wrong = http_post(
+        addr,
+        "/api/login/auth/account?u=race_auto_hero&password=WrongPassword!",
+        "application/x-www-form-urlencoded",
+        b"",
+        None,
+    )
+    .json();
+    assert_eq!(wrong.get("returnCode").and_then(JsonValue::as_str), Some("-1"));
+}
+
+#[test]
+fn test_37_json_direct_serde_uint64_duplicate_keys_and_large_object_dedup() {
+    // 1. u64 > i64::MAX roundtrip and NaN/Inf serialization to null
+    let raw_nums = r#"{"u_max":18446744073709551615,"i_min":-9223372036854775808,"small":42}"#;
+    let parsed = parse_json(raw_nums).unwrap();
+    assert_eq!(parsed.get("u_max").and_then(JsonValue::as_u64), Some(u64::MAX));
+    assert_eq!(parsed.get("u_max").and_then(JsonValue::as_i64), None);
+    assert_eq!(parsed.get("i_min").and_then(JsonValue::as_i64), Some(i64::MIN));
+    assert_eq!(parsed.get("small"), Some(&JsonValue::Number(JsonNumber::Int(42))));
+    assert_eq!(parsed.to_json_string(), raw_nums);
+
+    let mut non_finite = JsonObject::new();
+    non_finite.insert("nan", f64::NAN);
+    non_finite.insert("inf", f64::INFINITY);
+    assert_eq!(JsonValue::Object(non_finite).to_json_string(), r#"{"nan":null,"inf":null}"#);
+
+    // 2. Duplicate keys in both small (<=16) and large (>16) JSON objects preserve order & last-value-wins
+    let small_dup = parse_json(r#"{"a":1,"b":2,"a":99}"#).unwrap();
+    assert_eq!(small_dup.to_json_string(), r#"{"a":99,"b":2}"#);
+
+    let mut large_parts: Vec<String> = (0..40).map(|i| format!(r#""k{i}":{i}"#)).collect();
+    large_parts.push(r#""k5":555"#.into());
+    large_parts.push(r#""k39":3999"#.into());
+    let large_raw = format!("{{{}}}", large_parts.join(","));
+    let large_parsed = parse_json(&large_raw).unwrap();
+    let obj = large_parsed.as_object().unwrap();
+    assert_eq!(obj.len(), 40);
+    assert_eq!(obj.get_i64("k5"), Some(555));
+    assert_eq!(obj.get_i64("k39"), Some(3999));
+}

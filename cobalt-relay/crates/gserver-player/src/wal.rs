@@ -1,3 +1,4 @@
+use std::fmt::Write as _;
 use std::fs::{self, File, OpenOptions};
 use std::io::{BufRead, BufReader, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
@@ -58,25 +59,40 @@ pub struct WalRecord {
 
 impl WalRecord {
     pub fn new(seq: u64, timestamp: u64, op: WalOp) -> Self {
-        let payload_json = op.to_payload_json();
-        let crc32 = crc32_ieee(Self::signing_str(seq, timestamp, op.op_tag(), &payload_json).as_bytes());
+        let payload_str = op.to_payload_json().to_json_string();
+        let crc32 = Self::compute_crc32(seq, timestamp, op.op_tag(), &payload_str);
         Self { seq, timestamp, op, crc32 }
     }
 
-    fn signing_str(seq: u64, timestamp: u64, op_tag: &str, payload_json: &JsonValue) -> String {
-        format!("{seq}:{timestamp}:{op_tag}:{}", payload_json.to_json_string())
+    fn new_encoded(seq: u64, timestamp: u64, op: WalOp) -> (Self, String) {
+        let op_tag = op.op_tag();
+        let payload_str = op.to_payload_json().to_json_string();
+        let crc32 = Self::compute_crc32(seq, timestamp, op_tag, &payload_str);
+        let line = Self::format_jsonl_line(seq, timestamp, op_tag, crc32, &payload_str);
+        (Self { seq, timestamp, op, crc32 }, line)
+    }
+
+    fn compute_crc32(seq: u64, timestamp: u64, op_tag: &str, payload_str: &str) -> u32 {
+        let mut prefix = String::with_capacity(64);
+        let _ = write!(prefix, "{seq}:{timestamp}:{op_tag}:");
+        let mut hasher = crc32fast::Hasher::new();
+        hasher.update(prefix.as_bytes());
+        hasher.update(payload_str.as_bytes());
+        hasher.finalize()
+    }
+
+    fn format_jsonl_line(seq: u64, timestamp: u64, op_tag: &str, crc32: u32, payload_str: &str) -> String {
+        let mut line = String::with_capacity(payload_str.len() + 96);
+        let _ = writeln!(
+            line,
+            "{{\"crc32\":{crc32},\"op\":\"{op_tag}\",\"payload\":{payload_str},\"seq\":{seq},\"ts\":{timestamp}}}"
+        );
+        line
     }
 
     pub fn to_jsonl_line(&self) -> String {
-        let mut line = jobj! {
-            "seq" => self.seq,
-            "ts" => self.timestamp,
-            "op" => self.op.op_tag(),
-            "crc32" => self.crc32,
-            "payload" => self.op.to_payload_json(),
-        }.to_json_string();
-        line.push('\n');
-        line
+        let payload_str = self.op.to_payload_json().to_json_string();
+        Self::format_jsonl_line(self.seq, self.timestamp, self.op.op_tag(), self.crc32, &payload_str)
     }
 
     pub fn parse_and_verify(line_str: &str, line: usize) -> Result<Self> {
@@ -89,7 +105,8 @@ impl WalRecord {
         let expected_crc = r.req_u32("crc32").map_err(corrupt)?;
         let payload = r.req_val("payload").map_err(corrupt)?;
 
-        let actual_crc = crc32_ieee(Self::signing_str(seq, timestamp, &op_tag, payload).as_bytes());
+        let payload_str = payload.to_json_string();
+        let actual_crc = Self::compute_crc32(seq, timestamp, &op_tag, &payload_str);
         if actual_crc != expected_crc {
             return Err(PlayerError::WalCorrupted {
                 line,
@@ -190,8 +207,7 @@ impl WriteAheadLog {
     pub fn size_bytes(&self) -> u64 { self.size_bytes }
 
     pub fn append(&mut self, timestamp: u64, op: WalOp) -> Result<WalRecord> {
-        let record = WalRecord::new(self.next_seq, timestamp, op);
-        let line = record.to_jsonl_line();
+        let (record, line) = WalRecord::new_encoded(self.next_seq, timestamp, op);
         let fh = self.file.as_mut().ok_or_else(|| PlayerError::Io(std::io::Error::other("WAL file handle closed")))?;
         fh.write_all(line.as_bytes())?;
         fh.sync_data()?;
@@ -202,7 +218,7 @@ impl WriteAheadLog {
 
     pub fn reset_with_checkpoint(&mut self, timestamp: u64) -> Result<u64> {
         let cp_seq = self.next_seq;
-        let line = WalRecord::new(cp_seq, timestamp, WalOp::Checkpoint { seq: cp_seq }).to_jsonl_line();
+        let (_, line) = WalRecord::new_encoded(cp_seq, timestamp, WalOp::Checkpoint { seq: cp_seq });
         let tmp_path = self.path.with_extension("wal.ckpt.tmp");
         {
             let mut tmp = OpenOptions::new().create(true).write(true).truncate(true).open(&tmp_path)?;

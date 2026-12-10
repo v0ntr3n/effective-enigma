@@ -15,6 +15,21 @@ use crate::hero_skills::{
 use crate::json::{parse_json, JsonError, JsonValue};
 use crate::templates::{is_valid_hero_htid, is_valid_item_tid, is_valid_town_id};
 
+#[inline]
+fn format_u64_stack(mut n: u64, buf: &mut [u8; 20]) -> &str {
+    if n == 0 {
+        buf[19] = b'0';
+        return std::str::from_utf8(&buf[19..20]).unwrap_or("0");
+    }
+    let mut pos = 20usize;
+    while n > 0 {
+        pos -= 1;
+        buf[pos] = b'0' + (n % 10) as u8;
+        n /= 10;
+    }
+    std::str::from_utf8(&buf[pos..20]).unwrap_or("")
+}
+
 #[derive(Debug)]
 pub enum LoaderError {
     Io { path: PathBuf, source: std::io::Error },
@@ -66,9 +81,12 @@ impl ExportedTable {
         self.rows_by_id.is_empty()
     }
 
-    /// Retrieves a row by integer ID (matching `CTable::getRowById` integer/string dual lookup).
+    /// Retrieves a row by integer ID (matching `CTable::getRowById` integer/string dual lookup)
+    /// without allocating a temporary `String` on the heap.
     pub fn get_by_id(&self, id: u64) -> Option<&JsonValue> {
-        self.rows_by_id.get(&id.to_string())
+        let mut buf = [0u8; 20];
+        let key = format_u64_stack(id, &mut buf);
+        self.rows_by_id.get(key)
     }
 
     /// Retrieves a row by string key (e.g. `"xiahoudun_nh"` in `hero_model.db` or `"201"` in `hero.db`).
@@ -82,7 +100,8 @@ impl ExportedTable {
 pub struct ExportedDatabaseDir {
     root_dir: PathBuf,
     manifest_entries: Vec<TableManifestEntry>,
-    loaded_tables: BTreeMap<(String, String), ExportedTable>,
+    loaded_tables: BTreeMap<String, BTreeMap<String, ExportedTable>>,
+    loaded_count: usize,
 }
 
 impl ExportedDatabaseDir {
@@ -169,6 +188,7 @@ impl ExportedDatabaseDir {
             root_dir: root,
             manifest_entries: entries,
             loaded_tables: BTreeMap::new(),
+            loaded_count: 0,
         })
     }
 
@@ -181,7 +201,7 @@ impl ExportedDatabaseDir {
     }
 
     pub fn loaded_table_count(&self) -> usize {
-        self.loaded_tables.len()
+        self.loaded_count
     }
 
     /// Loads `(database, table)` from disk if not yet cached and returns a reference to it.
@@ -190,24 +210,35 @@ impl ExportedDatabaseDir {
         database: &str,
         table: &str,
     ) -> Result<&ExportedTable, LoaderError> {
-        let key = (database.to_string(), table.to_string());
-        if !self.loaded_tables.contains_key(&key) {
+        let already_loaded = self
+            .loaded_tables
+            .get(database)
+            .is_some_and(|m| m.contains_key(table));
+        if !already_loaded {
             let rel = self
                 .manifest_entries
                 .iter()
                 .find(|e| e.database == database && e.table == table)
-                .map(|e| e.relative_path.clone())
-                .unwrap_or_else(|| format!("{database}/{table}.json"));
-            let table_path = self.root_dir.join(rel);
+                .map(|e| e.relative_path.as_str());
+            let table_path = match rel {
+                Some(r) => self.root_dir.join(r),
+                None => self.root_dir.join(format!("{database}/{table}.json")),
+            };
             let parsed = Self::read_table_file(&table_path)?;
-            self.loaded_tables.insert(key.clone(), parsed);
+            let db_map = self.loaded_tables.entry(database.to_string()).or_default();
+            if db_map.insert(table.to_string(), parsed).is_none() {
+                self.loaded_count += 1;
+            }
         }
-        Ok(self.loaded_tables.get(&key).expect("just inserted"))
+        Ok(self
+            .loaded_tables
+            .get(database)
+            .and_then(|m| m.get(table))
+            .expect("just inserted"))
     }
 
     pub fn get_loaded_table(&self, database: &str, table: &str) -> Option<&ExportedTable> {
-        self.loaded_tables
-            .get(&(database.to_string(), table.to_string()))
+        self.loaded_tables.get(database)?.get(table)
     }
 
     pub fn get_row_by_id(&self, database: &str, table: &str, id: u64) -> Option<&JsonValue> {
@@ -259,13 +290,23 @@ impl ExportedDatabaseDir {
             })
             .unwrap_or_default();
 
-        let rows_arr = doc
-            .get("rows")
-            .and_then(JsonValue::as_array)
-            .ok_or_else(|| LoaderError::InvalidFormat {
-                path: path.to_path_buf(),
-                detail: "missing 'rows' array".to_string(),
-            })?;
+        let rows_arr = match doc {
+            JsonValue::Object(mut map) => match map.remove("rows") {
+                Some(JsonValue::Array(arr)) => arr,
+                _ => {
+                    return Err(LoaderError::InvalidFormat {
+                        path: path.to_path_buf(),
+                        detail: "missing 'rows' array".to_string(),
+                    });
+                }
+            },
+            _ => {
+                return Err(LoaderError::InvalidFormat {
+                    path: path.to_path_buf(),
+                    detail: "missing 'rows' array".to_string(),
+                });
+            }
+        };
 
         let mut rows_by_id = BTreeMap::new();
         for row in rows_arr {
@@ -274,7 +315,7 @@ impl ExportedDatabaseDir {
                 Some(JsonValue::Str(s)) => s.clone(),
                 _ => continue,
             };
-            rows_by_id.insert(key, row.clone());
+            rows_by_id.insert(key, row);
         }
 
         Ok(ExportedTable {

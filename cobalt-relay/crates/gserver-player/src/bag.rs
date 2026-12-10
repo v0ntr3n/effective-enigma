@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use crate::error::{PlayerError, Result};
 use crate::json::{jobj, JsonObjReader, JsonValue};
@@ -10,6 +10,11 @@ macro_rules! define_bag_types {
 
         impl BagType {
             pub const ALL: [BagType; 42] = [$(Self::$var),+];
+
+            #[inline]
+            pub(crate) const fn index(self) -> usize {
+                self as usize
+            }
 
             pub const fn vnsg2_key(self) -> &'static str {
                 match self { $(Self::$var => $key),+ }
@@ -273,7 +278,7 @@ pub fn default_va_item_text(class: ItemClass) -> BTreeMap<String, JsonValue> {
 
     match class {
         ItemClass::Arm => {
-            set_u32(&mut m, &[("reinforce_level", 1), ("reinforce_exp", 0), ("reinforce_cost", 0), ("progress_level", 0), ("progress_exp", 0), ("star_level", 0), ("rune_id", 0)]);
+            set_u32(&mut m, &[("reinforce_level", 1), ("reinforce_exp", 0), ("reinforce_cost", 0), ("progress_level", 0), ("progress_exp", 0), ("star_level", 0), ("rune_id", 0), ("runeId", 0)]);
             m.insert("refineryLock".into(), JsonValue::from(false));
             set_obj(&mut m, &["wash"]);
             set_gold(&mut m);
@@ -287,7 +292,7 @@ pub fn default_va_item_text(class: ItemClass) -> BTreeMap<String, JsonValue> {
             set_gold(&mut m);
         }
         ItemClass::Pet => {
-            set_u32(&mut m, &[("reinforce_level", 1), ("reinforce_exp", 0), ("reinforce_cost", 0), ("progress_level", 1), ("progress_exp", 0), ("break_level", 0)]);
+            set_u32(&mut m, &[("reinforce_level", 1), ("reinforce_exp", 0), ("exp", 0), ("reinforce_cost", 0), ("progress_level", 1), ("progress_exp", 0), ("break_level", 0)]);
             set_gold(&mut m);
         }
         ItemClass::GodArm => {
@@ -299,7 +304,7 @@ pub fn default_va_item_text(class: ItemClass) -> BTreeMap<String, JsonValue> {
         ItemClass::Dress => set_u32(&mut m, &[("dress_level", 1), ("reinforce_level", 1), ("progress_level", 0), ("exp", 0)]),
         ItemClass::GodAnimal => {
             set_u32(&mut m, &[
-                ("reinforce_level", 1), ("reinforce_exp", 0), ("reinforce_cost", 0),
+                ("reinforce_level", 1), ("reinforce_exp", 0), ("exp", 0), ("reinforce_cost", 0),
                 ("star_level", 0), ("progress_level", 0), ("progress_exp", 0),
                 ("godAnimal_red_rank", 0), ("godAnimal_red_level", 0),
                 ("route", 0), ("purple_gold_route", 0), ("color_gold_route", 0), ("nirvana_gold_route", 0),
@@ -309,7 +314,7 @@ pub fn default_va_item_text(class: ItemClass) -> BTreeMap<String, JsonValue> {
         }
         ItemClass::TopAnimal => {
             set_u32(&mut m, &[
-                ("reinforce_level", 1), ("reinforce_exp", 0), ("reinforce_cost", 0),
+                ("reinforce_level", 1), ("reinforce_exp", 0), ("exp", 0), ("reinforce_cost", 0),
                 ("star_level", 0), ("progress_level", 0), ("progress_exp", 0),
                 ("topAnimal_red_rank", 0), ("topAnimal_red_level", 0),
                 ("route", 0), ("purple_gold_route", 0), ("color_gold_route", 0), ("nirvana_gold_route", 0),
@@ -339,6 +344,32 @@ pub fn default_va_item_text(class: ItemClass) -> BTreeMap<String, JsonValue> {
         _ => {}
     }
     m
+}
+
+fn sync_va_item_key_aliases(item_template_id: u32, va: &mut BTreeMap<String, JsonValue>) {
+    match classify_template_id(item_template_id) {
+        Ok((ItemClass::Arm, _)) if va.contains_key("rune_id") || va.contains_key("runeId") => {
+            let rune = va
+                .get("rune_id")
+                .and_then(JsonValue::as_u64)
+                .unwrap_or(0)
+                .max(va.get("runeId").and_then(JsonValue::as_u64).unwrap_or(0));
+            va.insert("rune_id".into(), JsonValue::from(rune));
+            va.insert("runeId".into(), JsonValue::from(rune));
+        }
+        Ok((ItemClass::Pet | ItemClass::GodAnimal | ItemClass::TopAnimal, _))
+            if va.contains_key("reinforce_exp") || va.contains_key("exp") =>
+        {
+            let exp = va
+                .get("reinforce_exp")
+                .and_then(JsonValue::as_u64)
+                .unwrap_or(0)
+                .max(va.get("exp").and_then(JsonValue::as_u64).unwrap_or(0));
+            va.insert("reinforce_exp".into(), JsonValue::from(exp));
+            va.insert("exp".into(), JsonValue::from(exp));
+        }
+        _ => {}
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -371,6 +402,7 @@ impl BagItem {
 
     pub fn to_wire_json(&self) -> JsonValue {
         let mut va = self.va_item_text.clone();
+        sync_va_item_key_aliases(self.item_template_id, &mut va);
         if matches!(classify_template_id(self.item_template_id), Ok((ItemClass::GodAnimal | ItemClass::TopAnimal, _))) {
             va.entry("route".into()).or_insert(JsonValue::Int(0));
             va.entry("origin_quality".into()).or_insert_with(|| {
@@ -390,14 +422,17 @@ impl BagItem {
 
     pub fn from_json(val: &JsonValue) -> Result<Self> {
         let r = JsonObjReader::new(val, "BagItem")?;
+        let item_template_id = r.req_u32("item_template_id")?;
+        let mut va_item_text = r.opt_obj("va_item_text")?.cloned().unwrap_or_default();
+        sync_va_item_key_aliases(item_template_id, &mut va_item_text);
         Ok(Self {
             gid: r.opt_u32("gid", 0)?,
             item_id: r.req_u64("item_id")?,
-            item_template_id: r.req_u32("item_template_id")?,
+            item_template_id,
             item_num: r.req_u32("item_num")?,
             item_time: r.opt_u64("item_time", 0)?,
             item_bind: r.opt_u8("item_bind", 0)?,
-            va_item_text: r.opt_obj("va_item_text")?.cloned().unwrap_or_default(),
+            va_item_text,
         })
     }
 }
@@ -455,12 +490,23 @@ impl BagDelta {
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug)]
 pub struct InventoryState {
     pub daily_use: BTreeMap<u32, u32>,
     pub grid_max_num: BTreeMap<BagType, u32>,
     pub grid_open_times: BTreeMap<BagType, u32>,
     pub bags: BTreeMap<BagType, BTreeMap<u32, BagItem>>,
+    item_index: HashMap<u64, (BagType, u32)>,
+    next_free_gid_hints: [u32; 42],
+}
+
+impl PartialEq for InventoryState {
+    fn eq(&self, other: &Self) -> bool {
+        self.daily_use == other.daily_use
+            && self.grid_max_num == other.grid_max_num
+            && self.grid_open_times == other.grid_open_times
+            && self.bags == other.bags
+    }
 }
 
 impl Default for InventoryState {
@@ -470,12 +516,110 @@ impl Default for InventoryState {
 impl InventoryState {
     pub fn new() -> Self {
         let (mut grid_max_num, mut grid_open_times, mut bags) = (BTreeMap::new(), BTreeMap::new(), BTreeMap::new());
+        let mut next_free_gid_hints = [0u32; 42];
         for bag in BagType::ALL {
             grid_max_num.insert(bag, bag.default_max_grids());
             grid_open_times.insert(bag, 0);
             bags.insert(bag, BTreeMap::new());
+            next_free_gid_hints[bag.index()] = bag.grid_start();
         }
-        Self { daily_use: BTreeMap::new(), grid_max_num, grid_open_times, bags }
+        Self {
+            daily_use: BTreeMap::new(),
+            grid_max_num,
+            grid_open_times,
+            bags,
+            item_index: HashMap::new(),
+            next_free_gid_hints,
+        }
+    }
+
+    #[inline]
+    fn bags_total_len(&self) -> usize {
+        self.bags.values().map(BTreeMap::len).sum()
+    }
+
+    pub fn rebuild_indices(&mut self) {
+        self.item_index.clear();
+        for bag in BagType::ALL {
+            let (start, hard_end) = bag.gid_range();
+            let mut hint = start;
+            if let Some(sub) = self.bags.get(&bag) {
+                for (&gid, it) in sub {
+                    self.item_index.insert(it.item_id, (bag, gid));
+                }
+                while hint <= hard_end && sub.contains_key(&hint) {
+                    hint += 1;
+                }
+            }
+            self.next_free_gid_hints[bag.index()] = hint;
+        }
+    }
+
+    pub(crate) fn sync_indices_if_needed(&mut self) {
+        if self.bags_total_len() != self.item_index.len() {
+            self.rebuild_indices();
+            return;
+        }
+        for bag in BagType::ALL {
+            let hint = self.next_free_gid_hints[bag.index()];
+            let Some(sub) = self.bags.get(&bag) else {
+                continue;
+            };
+            if sub.is_empty() {
+                if hint != bag.grid_start() {
+                    self.next_free_gid_hints[bag.index()] = bag.grid_start();
+                }
+                continue;
+            }
+            if sub.contains_key(&hint) {
+                self.rebuild_indices();
+                return;
+            }
+            if let Some((&fgid, fit)) = sub.first_key_value() {
+                if self.item_index.get(&fit.item_id) != Some(&(bag, fgid)) {
+                    self.rebuild_indices();
+                    return;
+                }
+            }
+            if let Some((&lgid, lit)) = sub.last_key_value() {
+                if self.item_index.get(&lit.item_id) != Some(&(bag, lgid)) {
+                    self.rebuild_indices();
+                    return;
+                }
+            }
+        }
+    }
+
+    pub(crate) fn insert_at_gid(&mut self, bag_type: BagType, gid: u32, item: BagItem) {
+        let item_id = item.item_id;
+        let sub = self.bags.entry(bag_type).or_default();
+        if let Some(prev) = sub.insert(gid, item) {
+            if prev.item_id != item_id && self.item_index.get(&prev.item_id) == Some(&(bag_type, gid)) {
+                self.item_index.remove(&prev.item_id);
+            }
+        }
+        self.item_index.insert(item_id, (bag_type, gid));
+        let idx = bag_type.index();
+        if gid == self.next_free_gid_hints[idx] {
+            let hard_end = bag_type.grid_end();
+            let mut h = gid.saturating_add(1);
+            while h <= hard_end && sub.contains_key(&h) {
+                h += 1;
+            }
+            self.next_free_gid_hints[idx] = h;
+        }
+    }
+
+    pub(crate) fn remove_at_gid(&mut self, bag_type: BagType, gid: u32) -> Option<BagItem> {
+        let removed = self.bags.get_mut(&bag_type)?.remove(&gid)?;
+        if self.item_index.get(&removed.item_id) == Some(&(bag_type, gid)) {
+            self.item_index.remove(&removed.item_id);
+        }
+        let idx = bag_type.index();
+        if gid >= bag_type.grid_start() && gid < self.next_free_gid_hints[idx] {
+            self.next_free_gid_hints[idx] = gid;
+        }
+        Some(removed)
     }
 
     pub fn count_by_template(&self, template_id: u32) -> u64 {
@@ -493,12 +637,52 @@ impl InventoryState {
         self.bags.get_mut(&BagType::from_gid(gid)?)?.get_mut(&gid)
     }
 
+    fn scan_by_item_id(&self, item_id: u64) -> Option<(BagType, &BagItem)> {
+        self.bags
+            .iter()
+            .find_map(|(&bt, sub)| sub.values().find(|it| it.item_id == item_id).map(|it| (bt, it)))
+    }
+
     pub fn get_by_item_id(&self, item_id: u64) -> Option<(BagType, &BagItem)> {
-        self.bags.iter().find_map(|(&bt, sub)| sub.values().find(|it| it.item_id == item_id).map(|it| (bt, it)))
+        if let Some(&(bt, gid)) = self.item_index.get(&item_id) {
+            if let Some(it) = self.bags.get(&bt).and_then(|sub| sub.get(&gid)) {
+                if it.item_id == item_id {
+                    return Some((bt, it));
+                }
+            }
+            return self.scan_by_item_id(item_id);
+        }
+        if self.bags_total_len() != self.item_index.len() {
+            return self.scan_by_item_id(item_id);
+        }
+        None
     }
 
     pub fn get_mut_by_item_id(&mut self, item_id: u64) -> Option<(BagType, &mut BagItem)> {
-        self.bags.iter_mut().find_map(|(&bt, sub)| sub.values_mut().find(|it| it.item_id == item_id).map(|it| (bt, it)))
+        if let Some(&(bt, gid)) = self.item_index.get(&item_id) {
+            let valid = self
+                .bags
+                .get(&bt)
+                .and_then(|sub| sub.get(&gid))
+                .is_some_and(|it| it.item_id == item_id);
+            if valid {
+                return self
+                    .bags
+                    .get_mut(&bt)
+                    .and_then(|sub| sub.get_mut(&gid))
+                    .map(|it| (bt, it));
+            }
+            self.rebuild_indices();
+        } else if self.bags_total_len() != self.item_index.len() {
+            self.rebuild_indices();
+        } else {
+            return None;
+        }
+        let &(bt, gid) = self.item_index.get(&item_id)?;
+        self.bags
+            .get_mut(&bt)
+            .and_then(|sub| sub.get_mut(&gid))
+            .map(|it| (bt, it))
     }
 
     pub fn find_first_by_template(&self, template_id: u32) -> Option<&BagItem> {
@@ -513,8 +697,17 @@ impl InventoryState {
         if sub.len() as u32 >= max_grids {
             return Err(PlayerError::BagFull { bag_type: bag_type.vnsg2_key(), max_grids });
         }
+        if sub.is_empty() {
+            return Ok(start);
+        }
         let cap_end = start.saturating_add(max_grids.saturating_sub(1)).min(hard_end);
-        (start..=cap_end)
+        let hint = self.next_free_gid_hints[bag_type.index()].max(start);
+        if hint <= cap_end && !sub.contains_key(&hint) {
+            return Ok(hint);
+        }
+        let wrap_end = hint.min(cap_end.saturating_add(1));
+        (start..wrap_end)
+            .chain(hint..=cap_end)
             .find(|cand| !sub.contains_key(cand))
             .ok_or(PlayerError::BagFull { bag_type: bag_type.vnsg2_key(), max_grids })
     }
@@ -528,7 +721,7 @@ impl InventoryState {
             }
         }
         item.gid = self.next_free_gid(bag_type)?;
-        self.bags.entry(bag_type).or_default().insert(item.gid, item.clone());
+        self.insert_at_gid(bag_type, item.gid, item.clone());
         Ok(item)
     }
 
@@ -713,6 +906,7 @@ impl InventoryState {
                 }
             }
         }
+        state.rebuild_indices();
         Ok(state)
     }
 }

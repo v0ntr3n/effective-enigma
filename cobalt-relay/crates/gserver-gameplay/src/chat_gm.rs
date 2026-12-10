@@ -325,8 +325,8 @@ pub fn build_chat_push_dto(
 pub struct ChatService {
     pub max_history_per_channel: usize,
     pub max_char_len: usize,
-    history: BTreeMap<ChatChannel, VecDeque<DtoValue>>,
-    personal_history: BTreeMap<u64, VecDeque<DtoValue>>,
+    history: BTreeMap<ChatChannel, VecDeque<Vec<u8>>>,
+    personal_history: BTreeMap<u64, VecDeque<Vec<u8>>>,
     main_pop_history: VecDeque<DtoValue>,
     next_pop_id: u64,
 }
@@ -421,16 +421,17 @@ impl ChatService {
         if channel != ChatChannel::Guild && sender.level < 40 && sender.vip < 2 {
             return fail(ChatErrorCode::NotOpen, 0);
         }
-        if channel == ChatChannel::Guild && sender.guild_name.is_empty() {
+        if channel == ChatChannel::Guild && sender.guild_id == 0 && sender.guild_name.is_empty() {
             return fail(ChatErrorCode::NoTeam, 0);
         }
 
         let push_dto = build_chat_push_dto(channel, msg_type, text, sender.uid, &sender.uname, sender.utid, sender.level, sender.vip, sender.quality, sender.fight_force(), "", 0, now_ts);
+        let encoded_bytes = encode_amf3(&push_dto);
         let q = self.history.entry(channel).or_default();
         if q.len() >= self.max_history_per_channel {
             q.pop_front();
         }
-        q.push_back(push_dto.clone());
+        q.push_back(encoded_bytes);
 
         let pkt = PushPacket::new(push::CHAT_GET_MSG, push_dto, now_ts);
         let peers = all_online_uids.iter().copied().filter(|&u| u != sender.uid).map(|u| (u, pkt.clone())).collect();
@@ -461,12 +462,20 @@ impl ChatService {
         };
 
         let dto = build_chat_push_dto(ChatChannel::Private, msg_type, text, sender.uid, &sender.uname, sender.utid, sender.level, sender.vip, sender.quality, sender.fight_force(), target_uname, target_quality, now_ts);
-        for uid in [sender.uid, target_uid] {
+        let encoded_bytes = encode_amf3(&dto);
+        let max_len = self.max_history_per_channel;
+        let mut push_personal = |uid: u64, bytes: Vec<u8>| {
             let q = self.personal_history.entry(uid).or_default();
-            if q.len() >= self.max_history_per_channel {
+            if q.len() >= max_len {
                 q.pop_front();
             }
-            q.push_back(dto.clone());
+            q.push_back(bytes);
+        };
+        if sender.uid == target_uid {
+            push_personal(sender.uid, encoded_bytes);
+        } else {
+            push_personal(sender.uid, encoded_bytes.clone());
+            push_personal(target_uid, encoded_bytes);
         }
         let pkt = PushPacket::new(push::CHAT_GET_MSG, dto, now_ts);
         let peers = if target_uid != sender.uid { vec![(target_uid, pkt.clone())] } else { Vec::new() };
@@ -476,13 +485,13 @@ impl ChatService {
     pub fn get_channel_last_msgs(&self, channel: ChatChannel) -> DtoValue {
         self.history
             .get(&channel)
-            .map_or_else(|| DtoValue::Array(Vec::new()), |q| DtoValue::Array(q.iter().rev().map(|d| DtoValue::Bytes(encode_amf3(d))).collect()))
+            .map_or_else(|| DtoValue::Array(Vec::new()), |q| DtoValue::Array(q.iter().rev().map(|b| DtoValue::Bytes(b.clone())).collect()))
     }
 
     pub fn get_personal_last_msgs(&self, uid: u64) -> DtoValue {
         self.personal_history
             .get(&uid)
-            .map_or_else(|| DtoValue::Array(Vec::new()), |q| DtoValue::Array(q.iter().rev().map(|d| DtoValue::Bytes(encode_amf3(d))).collect()))
+            .map_or_else(|| DtoValue::Array(Vec::new()), |q| DtoValue::Array(q.iter().rev().map(|b| DtoValue::Bytes(b.clone())).collect()))
     }
 }
 

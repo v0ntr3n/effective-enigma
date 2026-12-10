@@ -65,11 +65,12 @@ impl SignAndOnlineService {
         let last_sign_ts = self.last_sign_timestamps.get(&uid).copied().unwrap_or(0);
         let vip_multi_int = u32::from(self.last_sign_vip_claimed.get(&uid).copied().unwrap_or(false));
 
-        let mut va_recharge_sign: BTreeMap<String, DtoValue> = [8u32, 40, 100]
-            .into_iter()
-            .filter(|&t| recharge_nb >= u64::from(t))
-            .map(|t| (t.to_string(), DtoValue::from(false)))
-            .collect();
+        let mut va_recharge_sign = BTreeMap::new();
+        for t in [8u32, 40, 100] {
+            if recharge_nb >= u64::from(t) {
+                va_recharge_sign.insert(t.to_string(), DtoValue::from(false));
+            }
+        }
         if let Some(claimed) = self.recharge_sign_claimed.get(&uid) {
             for &tier in claimed {
                 va_recharge_sign.insert(tier.to_string(), DtoValue::from(true));
@@ -181,20 +182,25 @@ impl SignAndOnlineService {
             return Err("already_checked_in");
         }
         let cur_day = (((now_ts / 86_400) % 30) + 1) as u32;
-        let mut staged = player.clone();
-        let mut pushes = Vec::new();
+        let prev_gold = player.gold;
+        let mut pushes = Vec::with_capacity(3);
         let state = if day < cur_day {
-            if staged.gold < 20 {
+            if player.gold < 20 {
                 return Err("not_enough_gold");
             }
-            staged.gold -= 20;
-            pushes.push(PlayerState::build_user_update_push([("gold", DtoValue::from(staged.gold))], now_ts));
+            player.gold -= 20;
+            pushes.push(PlayerState::build_user_update_push([("gold", DtoValue::from(player.gold))], now_ts));
             2u32
         } else {
             1u32
         };
-        pushes.extend(grant_rewards_to_player(&mut staged, &[RewardEntry::Gold(50), RewardEntry::Copper(30_000)], now_ts)?);
-        *player = staged;
+        match grant_rewards_to_player(player, &[RewardEntry::Gold(50), RewardEntry::Copper(30_000)], now_ts) {
+            Ok(reward_pushes) => pushes.extend(reward_pushes),
+            Err(e) => {
+                player.gold = prev_gold;
+                return Err(e);
+            }
+        }
         self.super_checkin_days.entry(player.uid).or_default().insert(day, state);
         Ok((DtoValue::map([("ret", DtoValue::from("ok"))]), pushes))
     }
@@ -351,17 +357,21 @@ impl DailyTaskEngine {
         let mut dailytask_map = BTreeMap::new();
         let mut va_active_task = BTreeMap::new();
         for (&tid, prog) in &self.tasks[&player.uid] {
-            dailytask_map.insert(tid.to_string(), DtoValue::map([("status", DtoValue::from(prog.status)), ("num", DtoValue::from(prog.num))]));
-            va_active_task.insert(tid.to_string(), DtoValue::from(prog.num));
+            let key = tid.to_string();
+            dailytask_map.insert(key.clone(), DtoValue::map([("status", DtoValue::from(prog.status)), ("num", DtoValue::from(prog.num))]));
+            va_active_task.insert(key, DtoValue::from(prog.num));
         }
         let mut va_receive_point = BTreeMap::new();
-        let mut va_active_reward = Vec::new();
-        if let Some(boxes) = self.claimed_score_boxes.get(&player.uid) {
+        let va_active_reward = if let Some(boxes) = self.claimed_score_boxes.get(&player.uid) {
+            let mut arr = Vec::with_capacity(boxes.len());
             for &sc in boxes {
                 va_receive_point.insert(sc.to_string(), DtoValue::from(1u32));
-                va_active_reward.push(DtoValue::from(sc));
+                arr.push(DtoValue::from(sc));
             }
-        }
+            arr
+        } else {
+            Vec::new()
+        };
         DtoValue::map([
             ("point", DtoValue::from(point)),
             ("active_point", DtoValue::from(point)),
@@ -414,27 +424,41 @@ impl DailyTaskEngine {
 
     pub fn receive_all_task(&mut self, player: &mut PlayerState, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
         self.ensure_seeded(player.uid);
-        let mut staged_tasks = self.tasks.get(&player.uid).cloned().unwrap_or_default();
         let (mut claimed_tasks, mut added_score) = (0u32, 0u32);
-        for prog in staged_tasks.values_mut() {
-            if prog.status < 2 && prog.num >= prog.target {
-                prog.status = 2;
-                claimed_tasks += 1;
-                added_score += prog.score.max(20);
+        if let Some(task_map) = self.tasks.get(&player.uid) {
+            for prog in task_map.values() {
+                if prog.status < 2 && prog.num >= prog.target {
+                    claimed_tasks += 1;
+                    added_score += prog.score.max(20);
+                }
             }
         }
         let total_pts = self.active_points.get(&player.uid).copied().unwrap_or(0) + added_score;
-        let mut staged_boxes = self.claimed_score_boxes.get(&player.uid).cloned().unwrap_or_default();
-        let claimed_boxes = [20u32, 40, 60, 80, 100, 120].into_iter().filter(|&s| total_pts >= s && staged_boxes.insert(s)).count() as u32;
+        let existing_boxes = self.claimed_score_boxes.get(&player.uid);
+        let claimed_boxes = [20u32, 40, 60, 80, 100, 120]
+            .into_iter()
+            .filter(|&s| total_pts >= s && !existing_boxes.is_some_and(|b| b.contains(&s)))
+            .count() as u32;
         let total_gold = i64::from(claimed_tasks * 20 + claimed_boxes * 50);
         let pushes = if total_gold > 0 {
             grant_rewards_to_player(player, &[RewardEntry::Gold(total_gold), RewardEntry::Copper(i64::from(claimed_tasks) * 20_000)], now_ts)?
         } else {
             Vec::new()
         };
-        self.tasks.insert(player.uid, staged_tasks);
+        if let Some(task_map) = self.tasks.get_mut(&player.uid) {
+            for prog in task_map.values_mut() {
+                if prog.status < 2 && prog.num >= prog.target {
+                    prog.status = 2;
+                }
+            }
+        }
         self.active_points.insert(player.uid, total_pts);
-        self.claimed_score_boxes.insert(player.uid, staged_boxes);
+        let boxes_mut = self.claimed_score_boxes.entry(player.uid).or_default();
+        for s in [20u32, 40, 60, 80, 100, 120] {
+            if total_pts >= s {
+                boxes_mut.insert(s);
+            }
+        }
         Ok((DtoValue::map([("ret", DtoValue::from("ok")), ("active_point", DtoValue::from(total_pts))]), pushes))
     }
 
@@ -534,10 +558,14 @@ impl AchievementEngine {
         if map.is_empty() {
             map.insert(100_001, (1, 0));
         }
-        let achievements_arr: Vec<DtoValue> = map
-            .iter()
-            .map(|(&aid, &(data, reward_send))| DtoValue::map([("achieve_id", DtoValue::from(aid)), ("data", DtoValue::from(data)), ("reward_send", DtoValue::from(reward_send))]))
-            .collect();
+        let mut achievements_arr = Vec::with_capacity(map.len());
+        for (&aid, &(data, reward_send)) in map.iter() {
+            achievements_arr.push(DtoValue::map([
+                ("achieve_id", DtoValue::from(aid)),
+                ("data", DtoValue::from(data)),
+                ("reward_send", DtoValue::from(reward_send)),
+            ]));
+        }
         DtoValue::map([
             ("point", DtoValue::from(self.points.get(&uid).copied().unwrap_or(0))),
             ("achievements", DtoValue::Array(achievements_arr)),
@@ -641,7 +669,14 @@ impl EatChickenService {
     }
 
     pub fn clear_player_state(&mut self, uid: u64) {
-        self.eaten_slots.retain(|&(u, _, _)| u != uid);
+        let to_remove: Vec<(u64, u64, u32)> = self
+            .eaten_slots
+            .range((uid, 0, 0)..=(uid, u64::MAX, u32::MAX))
+            .copied()
+            .collect();
+        for key in to_remove {
+            self.eaten_slots.remove(&key);
+        }
     }
 
     pub fn get_info(&self, uid: u64, now_ts: u64) -> DtoValue {
@@ -674,8 +709,7 @@ impl EatChickenService {
     pub fn export_player_state(&self, uid: u64) -> Option<DtoValue> {
         let slots: Vec<DtoValue> = self
             .eaten_slots
-            .iter()
-            .filter(|&&(u, _, _)| u == uid)
+            .range((uid, 0, 0)..=(uid, u64::MAX, u32::MAX))
             .map(|&(_, day, slot)| DtoValue::array([DtoValue::from(day), DtoValue::from(slot)]))
             .collect();
         (!slots.is_empty()).then_some(DtoValue::Array(slots))
@@ -759,20 +793,20 @@ impl FindBackEngine {
 
     pub fn get_info(&mut self, player: &PlayerState, now_ts: u64) -> DtoValue {
         let st = self.ensure_player_state(player, now_ts);
-        let out: Vec<DtoValue> = st
-            .counts
-            .iter()
-            .filter(|(_, &num)| num > 0)
-            .filter_map(|(&id, &num)| {
-                let spec = Self::spec_for_id(id)?;
-                let reward_arr: Vec<DtoValue> = spec
-                    .rewards
-                    .iter()
-                    .map(|&(pt, tid, qty)| DtoValue::array([DtoValue::from(pt), DtoValue::from(tid), DtoValue::from(qty)]))
-                    .collect();
-                Some(DtoValue::map([("id", DtoValue::from(id)), ("num", DtoValue::from(num)), ("reward", DtoValue::Array(reward_arr))]))
-            })
-            .collect();
+        let mut out = Vec::with_capacity(st.counts.len());
+        for (&id, &num) in &st.counts {
+            if num == 0 {
+                continue;
+            }
+            let Some(spec) = Self::spec_for_id(id) else {
+                continue;
+            };
+            let mut reward_arr = Vec::with_capacity(spec.rewards.len());
+            for &(pt, tid, qty) in spec.rewards {
+                reward_arr.push(DtoValue::array([DtoValue::from(pt), DtoValue::from(tid), DtoValue::from(qty)]));
+            }
+            out.push(DtoValue::map([("id", DtoValue::from(id)), ("num", DtoValue::from(num)), ("reward", DtoValue::Array(reward_arr))]));
+        }
         DtoValue::Array(out)
     }
 
@@ -791,7 +825,7 @@ impl FindBackEngine {
         }
         let mut req_counts: BTreeMap<u32, u32> = BTreeMap::new();
         let mut total_cost: u64 = 0;
-        let mut pending_rewards: Vec<(u32, u32, u64)> = Vec::new();
+        let mut pending_rewards: Vec<(u32, u32, u64)> = Vec::with_capacity(ids.len() * 2);
 
         for &id in ids {
             let spec = Self::spec_for_id(id).ok_or("invalid_recover_id")?;
@@ -813,34 +847,52 @@ impl FindBackEngine {
         if player.currency_by_price_type(cost_pt) < total_cost {
             return Err(if recover_type == 1 { "not_enough_gold" } else { "not_enough_copper" });
         }
+        let mut item_reward_count = 0usize;
         for &(pt, tid, qty) in &pending_rewards {
-            if pt == 4 && qty > 0 && player.bag.count_by_tid(tid) == 0 && player.bag.is_category_full(BagCategory::from_template_id(tid)) {
-                return Err("bag_full");
+            if pt == 4 && qty > 0 {
+                item_reward_count += 1;
+                if player.bag.count_by_tid(tid) == 0 && player.bag.is_category_full(BagCategory::from_template_id(tid)) {
+                    return Err("bag_full");
+                }
             }
         }
 
-        let mut staged = player.clone();
+        let saved_bag = (item_reward_count > 1).then(|| player.bag.clone());
+        let mut bag_deltas: Vec<BagDelta> = Vec::with_capacity(item_reward_count);
+        for &(pt, tid, qty) in &pending_rewards {
+            if pt == 4 {
+                match player.bag.add_item(tid, qty as u32, now_ts) {
+                    Ok(deltas) => bag_deltas.extend(deltas),
+                    Err(e) => {
+                        if let Some(backup) = saved_bag {
+                            player.bag = backup;
+                        }
+                        return Err(e);
+                    }
+                }
+            }
+        }
+
         let mut user_fields: BTreeMap<&'static str, DtoValue> = BTreeMap::new();
-        if let Some((k, v)) = staged.spend_currency_by_price_type(cost_pt, total_cost)? {
+        if let Some((k, v)) = player.spend_currency_by_price_type(cost_pt, total_cost)? {
             user_fields.insert(k, v);
         }
-        let mut bag_deltas: Vec<BagDelta> = Vec::new();
-        for (pt, tid, qty) in pending_rewards {
+        for (pt, _tid, qty) in pending_rewards {
             match pt {
-                4 => bag_deltas.extend(staged.bag.add_item(tid, qty as u32, now_ts)?),
+                4 => {}
                 6 => {
-                    if let Some((k, v)) = staged.add_currency_by_price_type(1, qty.saturating_mul(u64::from(staged.level.max(1)))) {
+                    if let Some((k, v)) = player.add_currency_by_price_type(1, qty.saturating_mul(u64::from(player.level.max(1)))) {
                         user_fields.insert(k, v);
                     }
                 }
                 other_pt => {
-                    if let Some((k, v)) = staged.add_currency_by_price_type(other_pt, qty) {
+                    if let Some((k, v)) = player.add_currency_by_price_type(other_pt, qty) {
                         user_fields.insert(k, v);
                     }
                 }
             }
         }
-        *player = staged;
+
         for (id, used) in req_counts {
             if let Some(cur) = available_counts.get_mut(&id) {
                 *cur = cur.saturating_sub(used);
@@ -849,7 +901,7 @@ impl FindBackEngine {
                 }
             }
         }
-        let mut pushes = Vec::new();
+        let mut pushes = Vec::with_capacity(2);
         if let Some(bp) = BagState::build_update_push(&bag_deltas, now_ts) {
             pushes.push(bp);
         }

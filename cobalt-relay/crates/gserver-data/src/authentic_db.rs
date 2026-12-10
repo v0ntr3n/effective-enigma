@@ -1,7 +1,19 @@
 //! Full authentic OMG 3Q (`vnsg2`) static game database tables unpacked from `gserver_tables.bin.z`.
 
 use std::collections::BTreeMap;
-use std::sync::OnceLock;
+use std::sync::{LazyLock, OnceLock};
+
+use crate::bt_row::RewardTriple;
+
+#[inline]
+fn split_tabs<const N: usize>(line: &str) -> Option<[&str; N]> {
+    let mut it = line.split('\t');
+    let mut out = [""; N];
+    for slot in &mut out {
+        *slot = it.next()?;
+    }
+    Some(out)
+}
 
 /// Raw reward triple parsed from Babeltime `type|id|qty` strings.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -9,6 +21,24 @@ pub struct AuthenticRewardTriple {
     pub rtype: u32,
     pub id: u32,
     pub qty: u64,
+}
+
+impl From<RewardTriple> for AuthenticRewardTriple {
+    #[inline]
+    fn from(value: RewardTriple) -> Self {
+        Self {
+            rtype: value.reward_type,
+            id: value.template_id,
+            qty: value.count,
+        }
+    }
+}
+
+impl From<&RewardTriple> for AuthenticRewardTriple {
+    #[inline]
+    fn from(value: &RewardTriple) -> Self {
+        Self::from(*value)
+    }
 }
 
 /// Parses a Babeltime `\~`-separated list of `type|id|qty` reward triples.
@@ -21,8 +51,14 @@ pub fn parse_reward_triples(raw: &str) -> Vec<AuthenticRewardTriple> {
             }
             let mut it = t.split('|');
             let rt = it.next()?.trim().parse::<u32>().ok()?;
-            let id = it.next().and_then(|s| s.trim().parse::<u32>().ok()).unwrap_or(0);
-            let qty = it.next().and_then(|s| s.trim().parse::<u64>().ok()).unwrap_or(0);
+            let id = it
+                .next()
+                .and_then(|s| s.trim().parse::<u32>().ok())
+                .unwrap_or(0);
+            let qty = it
+                .next()
+                .and_then(|s| s.trim().parse::<u64>().ok())
+                .unwrap_or(0);
             (rt > 0 && qty > 0).then_some(AuthenticRewardTriple { rtype: rt, id, qty })
         })
         .collect()
@@ -46,7 +82,10 @@ fn parse_monster_pairs(raw: &str) -> Vec<(u32, u8)> {
         let Some(mid) = it.next().and_then(|s| s.parse::<u32>().ok()) else {
             continue;
         };
-        let pos = it.next().and_then(|s| s.parse::<u8>().ok()).unwrap_or(out.len() as u8 % 6);
+        let pos = it
+            .next()
+            .and_then(|s| s.parse::<u8>().ok())
+            .unwrap_or(out.len() as u8 % 6);
         if mid > 0 {
             out.push((mid, pos.min(5)));
         }
@@ -81,6 +120,12 @@ pub struct AuthenticItemRow {
     pub sell_price: u32,
 }
 
+struct PrecomputedAuthenticExp {
+    curve_ref: &'static AuthenticExpCurve,
+    cum_by_end: Vec<u64>,
+    next_zero: Vec<u32>,
+}
+
 #[derive(Debug, Clone)]
 pub struct AuthenticExpCurve {
     pub curve_id: u32,
@@ -88,26 +133,71 @@ pub struct AuthenticExpCurve {
 }
 
 impl AuthenticExpCurve {
+    #[inline]
+    fn precomputed(&self) -> Option<&'static PrecomputedAuthenticExp> {
+        let entry = EXP_PRECOMPUTED_DB.get(&self.curve_id)?;
+        std::ptr::eq(self, entry.curve_ref).then_some(entry)
+    }
+
     pub fn max_level(&self) -> u32 {
         self.exp_by_level.len().saturating_sub(1) as u32
     }
 
     pub fn next_level_need_exp(&self, current_level: u32) -> u64 {
-        self.exp_by_level.get(current_level as usize).copied().unwrap_or(0)
+        self.exp_by_level
+            .get(current_level as usize)
+            .copied()
+            .unwrap_or(0)
     }
 
     pub fn total_exp_for_level(&self, target_level: u32) -> u64 {
-        if target_level <= 1 {
+        if target_level <= 1 || self.exp_by_level.is_empty() {
             return 0;
         }
         let end = (target_level as usize - 1).min(self.exp_by_level.len().saturating_sub(1));
-        self.exp_by_level[..=end].iter().fold(0u64, |acc, &v| acc.saturating_add(v))
+        if let Some(pre) = self.precomputed() {
+            return pre.cum_by_end[end];
+        }
+        self.exp_by_level[..=end]
+            .iter()
+            .fold(0u64, |acc, &v| acc.saturating_add(v))
     }
 
     pub fn level_from_total_exp(&self, total_exp: u64, old_level: u32) -> u32 {
         let mut lv = old_level.max(1);
         let max_lv = self.max_level().max(1);
-        while lv < max_lv && self.next_level_need_exp(lv) > 0 && total_exp >= self.total_exp_for_level(lv + 1) {
+        if lv >= max_lv {
+            return lv;
+        }
+        if let Some(pre) = self.precomputed() {
+            let start_idx = lv as usize;
+            if start_idx >= pre.next_zero.len() {
+                return lv;
+            }
+            let eff_end = pre.next_zero[start_idx] as usize;
+            if eff_end <= start_idx {
+                return lv;
+            }
+            let gain = pre.cum_by_end[start_idx..eff_end]
+                .partition_point(|&need| need <= total_exp) as u32;
+            return lv + gain;
+        }
+
+        let mut cum = if lv == 1 {
+            self.exp_by_level.first().copied().unwrap_or(0)
+        } else {
+            self.total_exp_for_level(lv)
+        };
+        while lv < max_lv {
+            let step = self.next_level_need_exp(lv);
+            if step == 0 {
+                break;
+            }
+            let next_total = cum.saturating_add(step);
+            if total_exp < next_total {
+                break;
+            }
+            cum = next_total;
             lv += 1;
         }
         lv
@@ -189,12 +279,84 @@ static DISCOVER_DB: OnceLock<BTreeMap<u32, AuthenticDiscoverCityRow>> = OnceLock
 static MODES_DB: OnceLock<BTreeMap<(String, u32), AuthenticModeRow>> = OnceLock::new();
 static RAFFLE_DB: OnceLock<BTreeMap<String, Vec<AuthenticRaffleEntry>>> = OnceLock::new();
 
-pub fn authentic_heroes() -> &'static BTreeMap<u32, AuthenticHeroRow> {
-    HEROES_DB.get_or_init(|| {
-        let mut m = BTreeMap::new();
-        for line in crate::data_section("authentic_heroes.tsv").lines().skip(1) {
-            let p: Vec<&str> = line.split('\t').collect();
-            if let Some(Ok(htid)) = p.first().filter(|_| p.len() >= 14).map(|s| s.parse::<u32>()) {
+static EXP_PRECOMPUTED_DB: LazyLock<BTreeMap<u32, PrecomputedAuthenticExp>> = LazyLock::new(|| {
+    let mut m = BTreeMap::new();
+    for (&curve_id, curve) in authentic_exp_curves() {
+        let len = curve.exp_by_level.len();
+        let mut cum_by_end = Vec::with_capacity(len);
+        let mut acc = 0u64;
+        for &v in &curve.exp_by_level {
+            acc = acc.saturating_add(v);
+            cum_by_end.push(acc);
+        }
+        let cap = len.saturating_sub(1);
+        let mut next_zero = vec![cap as u32; len];
+        for i in (0..len).rev() {
+            if i >= cap || curve.exp_by_level[i] == 0 {
+                next_zero[i] = i as u32;
+            } else if i + 1 < cap {
+                next_zero[i] = next_zero[i + 1];
+            } else {
+                next_zero[i] = cap as u32;
+            }
+        }
+        m.insert(
+            curve_id,
+            PrecomputedAuthenticExp {
+                curve_ref: curve,
+                cum_by_end,
+                next_zero,
+            },
+        );
+    }
+    m
+});
+
+type ModesByKindMap = BTreeMap<&'static str, Vec<(u32, &'static AuthenticModeRow)>>;
+
+static MODES_BY_KIND: LazyLock<ModesByKindMap> = LazyLock::new(|| {
+    let mut m: ModesByKindMap = BTreeMap::new();
+    for ((kind, id), row) in authentic_modes() {
+        m.entry(kind.as_str()).or_default().push((*id, row));
+    }
+    m
+});
+
+struct ArenaRankIndex {
+    ranges: Vec<(u32, u32, &'static AuthenticModeRow)>,
+    fallback: Option<&'static AuthenticModeRow>,
+    sorted_disjoint: bool,
+}
+
+static ARENA_RANK_INDEX: LazyLock<ArenaRankIndex> = LazyLock::new(|| {
+    let mut ranges: Vec<(u32, u32, &'static AuthenticModeRow)> = Vec::new();
+    let mut fallback: Option<&'static AuthenticModeRow> = None;
+    if let Some(rows) = MODES_BY_KIND.get("arena_rank") {
+        for &(_, row) in rows {
+            fallback = Some(row);
+            if let Some((lo, hi)) = row
+                .extra
+                .split_once('-')
+                .and_then(|(a, b)| Some((a.parse::<u32>().ok()?, b.parse::<u32>().ok()?)))
+            {
+                ranges.push((lo, hi, row));
+            }
+        }
+    }
+    let sorted_disjoint = ranges.iter().all(|&(lo, hi, _)| lo <= hi)
+        && ranges.windows(2).all(|w| w[0].1 < w[1].0);
+    ArenaRankIndex {
+        ranges,
+        fallback,
+        sorted_disjoint,
+    }
+});
+
+fn parse_heroes(raw: &str) -> BTreeMap<u32, AuthenticHeroRow> {
+    let mut m = BTreeMap::new();
+    for line in raw.lines().skip(1) {
+        if let Some(p) = split_tabs::<14>(line) {
+            if let Ok(htid) = p[0].parse::<u32>() {
                 m.insert(
                     htid,
                     AuthenticHeroRow {
@@ -216,20 +378,15 @@ pub fn authentic_heroes() -> &'static BTreeMap<u32, AuthenticHeroRow> {
                 );
             }
         }
-        m
-    })
+    }
+    m
 }
 
-pub fn authentic_hero(htid: u32) -> Option<&'static AuthenticHeroRow> {
-    authentic_heroes().get(&htid)
-}
-
-pub fn authentic_items() -> &'static BTreeMap<u32, AuthenticItemRow> {
-    ITEMS_DB.get_or_init(|| {
-        let mut m = BTreeMap::new();
-        for line in crate::data_section("authentic_items.tsv").lines().skip(1) {
-            let p: Vec<&str> = line.split('\t').collect();
-            if let Some(Ok(tid)) = p.first().filter(|_| p.len() >= 5).map(|s| s.parse::<u32>()) {
+fn parse_items(raw: &str) -> BTreeMap<u32, AuthenticItemRow> {
+    let mut m = BTreeMap::new();
+    for line in raw.lines().skip(1) {
+        if let Some(p) = split_tabs::<5>(line) {
+            if let Ok(tid) = p[0].parse::<u32>() {
                 m.insert(
                     tid,
                     AuthenticItemRow {
@@ -242,39 +399,37 @@ pub fn authentic_items() -> &'static BTreeMap<u32, AuthenticItemRow> {
                 );
             }
         }
-        m
-    })
+    }
+    m
 }
 
-pub fn authentic_item(tid: u32) -> Option<&'static AuthenticItemRow> {
-    authentic_items().get(&tid)
-}
-
-pub fn authentic_exp_curves() -> &'static BTreeMap<u32, AuthenticExpCurve> {
-    EXP_DB.get_or_init(|| {
-        let mut m = BTreeMap::new();
-        for line in crate::data_section("authentic_exp_curves.tsv").lines().skip(1) {
-            if let Some((id_s, vals_s)) = line.split_once('\t') {
-                if let Ok(curve_id) = id_s.parse::<u32>() {
-                    let exp_by_level = vals_s.split(',').map(|s| s.trim().parse::<u64>().unwrap_or(0)).collect();
-                    m.insert(curve_id, AuthenticExpCurve { curve_id, exp_by_level });
-                }
+fn parse_exp_curves(raw: &str) -> BTreeMap<u32, AuthenticExpCurve> {
+    let mut m = BTreeMap::new();
+    for line in raw.lines().skip(1) {
+        if let Some((id_s, vals_s)) = line.split_once('\t') {
+            if let Ok(curve_id) = id_s.parse::<u32>() {
+                let exp_by_level = vals_s
+                    .split(',')
+                    .map(|s| s.trim().parse::<u64>().unwrap_or(0))
+                    .collect();
+                m.insert(
+                    curve_id,
+                    AuthenticExpCurve {
+                        curve_id,
+                        exp_by_level,
+                    },
+                );
             }
         }
-        m
-    })
+    }
+    m
 }
 
-pub fn authentic_exp_curve(curve_id: u32) -> Option<&'static AuthenticExpCurve> {
-    authentic_exp_curves().get(&curve_id)
-}
-
-pub fn authentic_vips() -> &'static BTreeMap<u32, AuthenticVipRow> {
-    VIP_DB.get_or_init(|| {
-        let mut m = BTreeMap::new();
-        for line in crate::data_section("authentic_vip.tsv").lines().skip(1) {
-            let p: Vec<&str> = line.split('\t').collect();
-            if let Some(Ok(vip)) = p.first().filter(|_| p.len() >= 10).map(|s| s.parse::<u32>()) {
+fn parse_vips(raw: &str) -> BTreeMap<u32, AuthenticVipRow> {
+    let mut m = BTreeMap::new();
+    for line in raw.lines().skip(1) {
+        if let Some(p) = split_tabs::<10>(line) {
+            if let Ok(vip) = p[0].parse::<u32>() {
                 m.insert(
                     vip,
                     AuthenticVipRow {
@@ -292,20 +447,15 @@ pub fn authentic_vips() -> &'static BTreeMap<u32, AuthenticVipRow> {
                 );
             }
         }
-        m
-    })
+    }
+    m
 }
 
-pub fn authentic_vip(vip: u32) -> Option<&'static AuthenticVipRow> {
-    authentic_vips().get(&vip)
-}
-
-pub fn authentic_stages() -> &'static BTreeMap<(bool, u32), AuthenticStageRow> {
-    STAGES_DB.get_or_init(|| {
-        let mut m = BTreeMap::new();
-        for line in crate::data_section("authentic_stages.tsv").lines().skip(1) {
-            let p: Vec<&str> = line.split('\t').collect();
-            if let Some(Ok(stage_id)) = p.first().filter(|_| p.len() >= 9).map(|s| s.parse::<u32>()) {
+fn parse_stages(raw: &str) -> BTreeMap<(bool, u32), AuthenticStageRow> {
+    let mut m = BTreeMap::new();
+    for line in raw.lines().skip(1) {
+        if let Some(p) = split_tabs::<9>(line) {
+            if let Ok(stage_id) = p[0].parse::<u32>() {
                 let is_tm = p[1] == "1";
                 m.insert(
                     (is_tm, stage_id),
@@ -323,20 +473,15 @@ pub fn authentic_stages() -> &'static BTreeMap<(bool, u32), AuthenticStageRow> {
                 );
             }
         }
-        m
-    })
+    }
+    m
 }
 
-pub fn authentic_stage(stage_id: u32, is_tm: bool) -> Option<&'static AuthenticStageRow> {
-    authentic_stages().get(&(is_tm, stage_id))
-}
-
-pub fn authentic_chapters() -> &'static BTreeMap<(bool, u32), AuthenticChapterRow> {
-    CHAPTERS_DB.get_or_init(|| {
-        let mut m = BTreeMap::new();
-        for line in crate::data_section("authentic_chapters.tsv").lines().skip(1) {
-            let p: Vec<&str> = line.split('\t').collect();
-            if let Some(Ok(chapter_id)) = p.first().filter(|_| p.len() >= 6).map(|s| s.parse::<u32>()) {
+fn parse_chapters(raw: &str) -> BTreeMap<(bool, u32), AuthenticChapterRow> {
+    let mut m = BTreeMap::new();
+    for line in raw.lines().skip(1) {
+        if let Some(p) = split_tabs::<6>(line) {
+            if let Ok(chapter_id) = p[0].parse::<u32>() {
                 let is_tm = p[1] == "1";
                 m.insert(
                     (is_tm, chapter_id),
@@ -351,20 +496,15 @@ pub fn authentic_chapters() -> &'static BTreeMap<(bool, u32), AuthenticChapterRo
                 );
             }
         }
-        m
-    })
+    }
+    m
 }
 
-pub fn authentic_chapter(chapter_id: u32, is_tm: bool) -> Option<&'static AuthenticChapterRow> {
-    authentic_chapters().get(&(is_tm, chapter_id))
-}
-
-pub fn authentic_discover_cities() -> &'static BTreeMap<u32, AuthenticDiscoverCityRow> {
-    DISCOVER_DB.get_or_init(|| {
-        let mut m = BTreeMap::new();
-        for line in crate::data_section("authentic_discover.tsv").lines().skip(1) {
-            let p: Vec<&str> = line.split('\t').collect();
-            if let Some(Ok(city_id)) = p.first().filter(|_| p.len() >= 7).map(|s| s.parse::<u32>()) {
+fn parse_discover(raw: &str) -> BTreeMap<u32, AuthenticDiscoverCityRow> {
+    let mut m = BTreeMap::new();
+    for line in raw.lines().skip(1) {
+        if let Some(p) = split_tabs::<7>(line) {
+            if let Ok(city_id) = p[0].parse::<u32>() {
                 m.insert(
                     city_id,
                     AuthenticDiscoverCityRow {
@@ -379,8 +519,157 @@ pub fn authentic_discover_cities() -> &'static BTreeMap<u32, AuthenticDiscoverCi
                 );
             }
         }
-        m
-    })
+    }
+    m
+}
+
+fn parse_modes(raw: &str) -> BTreeMap<(String, u32), AuthenticModeRow> {
+    let mut m = BTreeMap::new();
+    for line in raw.lines().skip(1) {
+        if let Some(p) = split_tabs::<5>(line) {
+            if let Ok(id) = p[1].parse::<u32>() {
+                let kind = p[0].to_owned();
+                m.insert(
+                    (kind.clone(), id),
+                    AuthenticModeRow {
+                        kind,
+                        id,
+                        extra: p[2].to_owned(),
+                        monsters: parse_monster_pairs(p[3]),
+                        rewards: parse_reward_triples(p[4]),
+                    },
+                );
+            }
+        }
+    }
+    m
+}
+
+fn parse_raffle(raw: &str) -> BTreeMap<String, Vec<AuthenticRaffleEntry>> {
+    let mut m: BTreeMap<String, Vec<AuthenticRaffleEntry>> = BTreeMap::new();
+    for line in raw.lines().skip(1) {
+        if let Some(p) = split_tabs::<5>(line) {
+            if let Ok(htid) = p[1].parse::<u32>() {
+                if crate::templates::is_valid_hero_htid(htid)
+                    && !crate::combat_calc::is_qa_test_hero_htid(htid)
+                {
+                    m.entry(p[0].to_owned())
+                        .or_default()
+                        .push(AuthenticRaffleEntry {
+                            htid,
+                            quality: p[2].parse().unwrap_or(4),
+                            country: p[3].parse().unwrap_or(1),
+                            weight: p[4].parse().unwrap_or(100),
+                        });
+                }
+            }
+        }
+    }
+    m
+}
+
+pub(crate) struct AuthenticDbSections<'a> {
+    pub heroes: &'a str,
+    pub items: &'a str,
+    pub exp_curves: &'a str,
+    pub vip: &'a str,
+    pub stages: &'a str,
+    pub chapters: &'a str,
+    pub discover: &'a str,
+    pub modes: &'a str,
+    pub raffle: &'a str,
+}
+
+pub(crate) fn hydrate_from_sections(sections: &AuthenticDbSections<'_>) {
+    let _ = HEROES_DB.get_or_init(|| parse_heroes(sections.heroes));
+    let _ = ITEMS_DB.get_or_init(|| parse_items(sections.items));
+    let _ = EXP_DB.get_or_init(|| parse_exp_curves(sections.exp_curves));
+    let _ = VIP_DB.get_or_init(|| parse_vips(sections.vip));
+    let _ = STAGES_DB.get_or_init(|| parse_stages(sections.stages));
+    let _ = CHAPTERS_DB.get_or_init(|| parse_chapters(sections.chapters));
+    let _ = DISCOVER_DB.get_or_init(|| parse_discover(sections.discover));
+    let _ = MODES_DB.get_or_init(|| parse_modes(sections.modes));
+    let _ = RAFFLE_DB.get_or_init(|| parse_raffle(sections.raffle));
+}
+
+pub fn authentic_heroes() -> &'static BTreeMap<u32, AuthenticHeroRow> {
+    if let Some(m) = HEROES_DB.get() {
+        return m;
+    }
+    crate::ensure_core_tables_hydrated();
+    HEROES_DB.get().expect("HEROES_DB hydrated")
+}
+
+pub fn authentic_hero(htid: u32) -> Option<&'static AuthenticHeroRow> {
+    authentic_heroes().get(&htid)
+}
+
+pub fn authentic_items() -> &'static BTreeMap<u32, AuthenticItemRow> {
+    if let Some(m) = ITEMS_DB.get() {
+        return m;
+    }
+    crate::ensure_core_tables_hydrated();
+    ITEMS_DB.get().expect("ITEMS_DB hydrated")
+}
+
+pub fn authentic_item(tid: u32) -> Option<&'static AuthenticItemRow> {
+    authentic_items().get(&tid)
+}
+
+pub fn authentic_exp_curves() -> &'static BTreeMap<u32, AuthenticExpCurve> {
+    if let Some(m) = EXP_DB.get() {
+        return m;
+    }
+    crate::ensure_core_tables_hydrated();
+    EXP_DB.get().expect("EXP_DB hydrated")
+}
+
+pub fn authentic_exp_curve(curve_id: u32) -> Option<&'static AuthenticExpCurve> {
+    authentic_exp_curves().get(&curve_id)
+}
+
+pub fn authentic_vips() -> &'static BTreeMap<u32, AuthenticVipRow> {
+    if let Some(m) = VIP_DB.get() {
+        return m;
+    }
+    crate::ensure_core_tables_hydrated();
+    VIP_DB.get().expect("VIP_DB hydrated")
+}
+
+pub fn authentic_vip(vip: u32) -> Option<&'static AuthenticVipRow> {
+    authentic_vips().get(&vip)
+}
+
+pub fn authentic_stages() -> &'static BTreeMap<(bool, u32), AuthenticStageRow> {
+    if let Some(m) = STAGES_DB.get() {
+        return m;
+    }
+    crate::ensure_core_tables_hydrated();
+    STAGES_DB.get().expect("STAGES_DB hydrated")
+}
+
+pub fn authentic_stage(stage_id: u32, is_tm: bool) -> Option<&'static AuthenticStageRow> {
+    authentic_stages().get(&(is_tm, stage_id))
+}
+
+pub fn authentic_chapters() -> &'static BTreeMap<(bool, u32), AuthenticChapterRow> {
+    if let Some(m) = CHAPTERS_DB.get() {
+        return m;
+    }
+    crate::ensure_core_tables_hydrated();
+    CHAPTERS_DB.get().expect("CHAPTERS_DB hydrated")
+}
+
+pub fn authentic_chapter(chapter_id: u32, is_tm: bool) -> Option<&'static AuthenticChapterRow> {
+    authentic_chapters().get(&(is_tm, chapter_id))
+}
+
+pub fn authentic_discover_cities() -> &'static BTreeMap<u32, AuthenticDiscoverCityRow> {
+    if let Some(m) = DISCOVER_DB.get() {
+        return m;
+    }
+    crate::ensure_core_tables_hydrated();
+    DISCOVER_DB.get().expect("DISCOVER_DB hydrated")
 }
 
 pub fn authentic_discover_city(city_id: u32) -> Option<&'static AuthenticDiscoverCityRow> {
@@ -388,74 +677,48 @@ pub fn authentic_discover_city(city_id: u32) -> Option<&'static AuthenticDiscove
 }
 
 pub fn authentic_modes() -> &'static BTreeMap<(String, u32), AuthenticModeRow> {
-    MODES_DB.get_or_init(|| {
-        let mut m = BTreeMap::new();
-        for line in crate::data_section("authentic_modes.tsv").lines().skip(1) {
-            let p: Vec<&str> = line.split('\t').collect();
-            if p.len() >= 5 {
-                if let Ok(id) = p[1].parse::<u32>() {
-                    let kind = p[0].to_owned();
-                    m.insert(
-                        (kind.clone(), id),
-                        AuthenticModeRow {
-                            kind,
-                            id,
-                            extra: p[2].to_owned(),
-                            monsters: parse_monster_pairs(p[3]),
-                            rewards: parse_reward_triples(p[4]),
-                        },
-                    );
-                }
-            }
-        }
-        m
-    })
+    if let Some(m) = MODES_DB.get() {
+        return m;
+    }
+    crate::ensure_core_tables_hydrated();
+    MODES_DB.get().expect("MODES_DB hydrated")
 }
 
+#[inline]
 pub fn authentic_mode(kind: &str, id: u32) -> Option<&'static AuthenticModeRow> {
-    authentic_modes().get(&(kind.to_owned(), id))
+    let rows = MODES_BY_KIND.get(kind)?;
+    rows.binary_search_by_key(&id, |&(rid, _)| rid)
+        .ok()
+        .map(|idx| rows[idx].1)
 }
 
 pub fn authentic_arena_rank_reward(rank: u32) -> Option<&'static AuthenticModeRow> {
     let target = rank.max(1);
-    let mut fallback: Option<&'static AuthenticModeRow> = None;
-    for ((kind, _), row) in authentic_modes() {
-        if kind == "arena_rank" {
-            fallback = Some(row);
-            if let Some((lo, hi)) = row
-                .extra
-                .split_once('-')
-                .and_then(|(a, b)| Some((a.parse::<u32>().ok()?, b.parse::<u32>().ok()?)))
-            {
-                if (lo..=hi).contains(&target) {
-                    return Some(row);
-                }
+    let idx_data = &*ARENA_RANK_INDEX;
+    if idx_data.sorted_disjoint {
+        let pos = idx_data.ranges.partition_point(|&(lo, _, _)| lo <= target);
+        if pos > 0 {
+            let (lo, hi, row) = idx_data.ranges[pos - 1];
+            if (lo..=hi).contains(&target) {
+                return Some(row);
             }
         }
+        return idx_data.fallback;
     }
-    fallback
+    for &(lo, hi, row) in &idx_data.ranges {
+        if (lo..=hi).contains(&target) {
+            return Some(row);
+        }
+    }
+    idx_data.fallback
 }
 
 pub fn authentic_raffle_pools() -> &'static BTreeMap<String, Vec<AuthenticRaffleEntry>> {
-    RAFFLE_DB.get_or_init(|| {
-        let mut m: BTreeMap<String, Vec<AuthenticRaffleEntry>> = BTreeMap::new();
-        for line in crate::data_section("authentic_raffle.tsv").lines().skip(1) {
-            let p: Vec<&str> = line.split('\t').collect();
-            if p.len() >= 5 {
-                if let Ok(htid) = p[1].parse::<u32>() {
-                    if crate::templates::is_valid_hero_htid(htid) && !crate::combat_calc::is_qa_test_hero_htid(htid) {
-                        m.entry(p[0].to_owned()).or_default().push(AuthenticRaffleEntry {
-                            htid,
-                            quality: p[2].parse().unwrap_or(4),
-                            country: p[3].parse().unwrap_or(1),
-                            weight: p[4].parse().unwrap_or(100),
-                        });
-                    }
-                }
-            }
-        }
-        m
-    })
+    if let Some(m) = RAFFLE_DB.get() {
+        return m;
+    }
+    crate::ensure_core_tables_hydrated();
+    RAFFLE_DB.get().expect("RAFFLE_DB hydrated")
 }
 
 pub fn pick_authentic_raffle_hero(
@@ -465,7 +728,11 @@ pub fn pick_authentic_raffle_hero(
 ) -> Option<AuthenticRaffleEntry> {
     let entries = authentic_raffle_pools().get(pool_name)?;
     let pick_from = |pred: &dyn Fn(&AuthenticRaffleEntry) -> bool| -> Option<AuthenticRaffleEntry> {
-        let total: u64 = entries.iter().filter(|e| pred(e)).map(|e| u64::from(e.weight.max(1))).sum();
+        let total: u64 = entries
+            .iter()
+            .filter(|e| pred(e))
+            .map(|e| u64::from(e.weight.max(1)))
+            .sum();
         if total == 0 {
             return None;
         }
@@ -517,10 +784,17 @@ mod tests {
         assert!(!city1.first_reward.is_empty());
         assert!(!city1.reward_scan.is_empty());
 
-        for (k, id) in [("babel", 1), ("devil", 1), ("soaring", 1), ("rebel", 1), ("awake", 500001)] {
+        for (k, id) in [
+            ("babel", 1),
+            ("devil", 1),
+            ("soaring", 1),
+            ("rebel", 1),
+            ("awake", 500001),
+        ] {
             assert!(authentic_mode(k, id).is_some_and(|r| !r.monsters.is_empty()));
         }
         assert!(authentic_arena_rank_reward(1).is_some_and(|r| !r.rewards.is_empty()));
+        assert!(authentic_arena_rank_reward(9_999_999).is_some_and(|r| r.id == 21));
         for (k, id) in [("daily_task", 1), ("achievement", 80001), ("online", 1)] {
             assert!(authentic_mode(k, id).is_some_and(|r| !r.rewards.is_empty()));
         }

@@ -1,7 +1,7 @@
 # cobalt-relay — Agent Instructions (Domain-Only)
 
 ## Build & Verify
-- `cargo test --workspace --offline` (std-only, zero external crates, `unsafe_code = "forbid"` enforced by `architecture_invariants`).
+- `cargo test --workspace --locked --offline` (shared workspace dependencies in root `Cargo.toml`, `unsafe_code = "forbid"` and DAG crate boundaries enforced by `architecture_invariants`).
 - `cargo clippy --workspace --all-targets --offline -- -D warnings`
 
 ## Non-Derivable External Client Contracts (`vnsg2` C++/Lua)

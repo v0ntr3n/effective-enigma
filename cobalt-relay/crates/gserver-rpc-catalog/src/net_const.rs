@@ -1,7 +1,9 @@
 #![allow(non_upper_case_globals)]
 
-use std::io::Read;
+use std::collections::{HashMap, HashSet};
 use std::sync::LazyLock;
+
+use gserver_protocol::zlib::zlib_decompress;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum RpcDirection {
@@ -58,8 +60,8 @@ pub const CS_USER_LOGIN: &str = "user.login";
 pub const CS_USER_USERLOGIN: &str = "user.userLogin";
 
 pub(crate) fn decode_zlib_tsv(bytes: &[u8]) -> &'static str {
-    let mut s = String::new();
-    flate2::read::ZlibDecoder::new(bytes).read_to_string(&mut s).expect("valid zlib TSV");
+    let raw = zlib_decompress(bytes).expect("valid zlib TSV");
+    let s = String::from_utf8(raw).expect("valid UTF-8 TSV");
     Box::leak(s.into_boxed_str())
 }
 
@@ -75,7 +77,12 @@ fn parse_entries(tsv: &'static str) -> Vec<NetConstEntry> {
                 "R" => RpcDirection::RewardOrEventPush,
                 _ => RpcDirection::Other,
             };
-            Some(NetConstEntry { const_name, method, line: ln.parse().unwrap_or(0), direction })
+            Some(NetConstEntry {
+                const_name,
+                method,
+                line: ln.parse().unwrap_or(0),
+                direction,
+            })
         })
         .collect()
 }
@@ -83,29 +90,72 @@ fn parse_entries(tsv: &'static str) -> Vec<NetConstEntry> {
 static ALL_NET_CONSTS_VEC: LazyLock<Vec<NetConstEntry>> =
     LazyLock::new(|| parse_entries(decode_zlib_tsv(include_bytes!("data/net_consts.tsv.zlib"))));
 
-pub static ALL_NET_CONSTS: LazyLock<&'static [NetConstEntry]> = LazyLock::new(|| ALL_NET_CONSTS_VEC.as_slice());
+pub static ALL_NET_CONSTS: LazyLock<&'static [NetConstEntry]> =
+    LazyLock::new(|| ALL_NET_CONSTS_VEC.as_slice());
 
 pub const INLINE_RPC_LITERALS: &[(&str, &str)] = &[
-    ("INLINE_USER_STAT", "user.stat"), ("INLINE_USER_GUIDE_EVENT", "user.guideEvent"),
-    ("INLINE_HALIDOM_GET_INFO", "halidom.getInfo"), ("INLINE_BARRAGE_GET", "barrage.get"),
-    ("INLINE_BARRAGE_SET", "barrage.set"), ("INLINE_BARRAGE_ENTER_ROOM", "barrage.enterRoom"),
-    ("INLINE_BARRAGE_LEAVE_ROOM", "barrage.leaveRoom"), ("INLINE_BARRAGE_SEND", "barrage.sendBarrage"),
-    ("INLINE_BARRAGE_GET_RECORD", "barrage.getBarrageRecord"), ("INLINE_BARRAGE_SEND_GW", "barrage.sendGuildWarBarrage"),
-    ("INLINE_BARRAGE_GET_GW_RECORD", "barrage.getGWBarrageRecord"), ("INLINE_TM_HERO_BOOK_GET_INFO", "tmHeroBook.getInfo"),
-    ("INLINE_TM_TRANSFER_SEX_GET_INFO", "tmTransferSex.getInfo"), ("INLINE_PUSH_COPPER_OVER_MAX", "re.user.copperOverMax"),
-    ("INLINE_PUSH_SERVER_NOTIFY", "SERVER_NOTIFY"), ("INLINE_PUSH_DUMMY_CALLBACK", "dummy"),
+    ("INLINE_USER_STAT", "user.stat"),
+    ("INLINE_USER_GUIDE_EVENT", "user.guideEvent"),
+    ("INLINE_HALIDOM_GET_INFO", "halidom.getInfo"),
+    ("INLINE_BARRAGE_GET", "barrage.get"),
+    ("INLINE_BARRAGE_SET", "barrage.set"),
+    ("INLINE_BARRAGE_ENTER_ROOM", "barrage.enterRoom"),
+    ("INLINE_BARRAGE_LEAVE_ROOM", "barrage.leaveRoom"),
+    ("INLINE_BARRAGE_SEND", "barrage.sendBarrage"),
+    ("INLINE_BARRAGE_GET_RECORD", "barrage.getBarrageRecord"),
+    ("INLINE_BARRAGE_SEND_GW", "barrage.sendGuildWarBarrage"),
+    ("INLINE_BARRAGE_GET_GW_RECORD", "barrage.getGWBarrageRecord"),
+    ("INLINE_TM_HERO_BOOK_GET_INFO", "tmHeroBook.getInfo"),
+    ("INLINE_TM_TRANSFER_SEX_GET_INFO", "tmTransferSex.getInfo"),
+    ("INLINE_PUSH_COPPER_OVER_MAX", "re.user.copperOverMax"),
+    ("INLINE_PUSH_SERVER_NOTIFY", "SERVER_NOTIFY"),
+    ("INLINE_PUSH_DUMMY_CALLBACK", "dummy"),
 ];
 
+static BY_CONST_NAME_INDEX: LazyLock<HashMap<&'static str, &'static NetConstEntry>> =
+    LazyLock::new(|| {
+        let mut map = HashMap::with_capacity(ALL_NET_CONSTS.len());
+        for entry in *ALL_NET_CONSTS {
+            map.entry(entry.const_name).or_insert(entry);
+        }
+        map
+    });
+
+static FIRST_BY_METHOD_INDEX: LazyLock<HashMap<&'static str, &'static NetConstEntry>> =
+    LazyLock::new(|| {
+        let mut map = HashMap::with_capacity(ALL_NET_CONSTS.len());
+        for entry in *ALL_NET_CONSTS {
+            map.entry(entry.method).or_insert(entry);
+        }
+        map
+    });
+
+static KNOWN_RPC_METHODS: LazyLock<HashSet<&'static str>> = LazyLock::new(|| {
+    let mut set = HashSet::with_capacity(
+        ALL_NET_CONSTS.len() + INLINE_RPC_LITERALS.len() + tm::ALL_TM_NET_CONSTS.len(),
+    );
+    for entry in *ALL_NET_CONSTS {
+        set.insert(entry.method);
+    }
+    for &(_, method) in INLINE_RPC_LITERALS {
+        set.insert(method);
+    }
+    for entry in *tm::ALL_TM_NET_CONSTS {
+        set.insert(entry.method);
+    }
+    set
+});
+
 pub fn by_const_name(name: &str) -> Option<&'static NetConstEntry> {
-    ALL_NET_CONSTS.iter().find(|e| e.const_name == name)
+    BY_CONST_NAME_INDEX.get(name).copied()
 }
+
 pub fn first_by_method(method: &str) -> Option<&'static NetConstEntry> {
-    ALL_NET_CONSTS.iter().find(|e| e.method == method)
+    FIRST_BY_METHOD_INDEX.get(method).copied()
 }
+
 pub fn is_known_rpc(method: &str) -> bool {
-    ALL_NET_CONSTS.iter().any(|e| e.method == method)
-        || INLINE_RPC_LITERALS.iter().any(|(_, m)| *m == method)
-        || tm::ALL_TM_NET_CONSTS.iter().any(|e| e.method == method)
+    KNOWN_RPC_METHODS.contains(method)
 }
 
 pub mod tm {
@@ -113,8 +163,11 @@ pub mod tm {
     use std::sync::LazyLock;
 
     pub const NET_CONST_TM_COUNT: usize = 2021;
-    static ALL_TM_NET_CONSTS_VEC: LazyLock<Vec<NetConstEntry>> =
-        LazyLock::new(|| parse_entries(decode_zlib_tsv(include_bytes!("data/net_consts_tm.tsv.zlib"))));
+    static ALL_TM_NET_CONSTS_VEC: LazyLock<Vec<NetConstEntry>> = LazyLock::new(|| {
+        parse_entries(decode_zlib_tsv(include_bytes!(
+            "data/net_consts_tm.tsv.zlib"
+        )))
+    });
     pub static ALL_TM_NET_CONSTS: LazyLock<&'static [NetConstEntry]> =
         LazyLock::new(|| ALL_TM_NET_CONSTS_VEC.as_slice());
 }

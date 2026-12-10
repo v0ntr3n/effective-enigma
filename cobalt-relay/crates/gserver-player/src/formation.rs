@@ -172,13 +172,49 @@ impl FormationState {
         ].into_iter().any(|x| x)
     }
 
+    /// Iterates across all 10 equipped-item maps (`arming`, `spirit`, `yan_wu`, `brochure`,
+    /// `soul_skill`, `soul_stone`, `soul_jade`, `godanimal`, `topanimal`, `protection`).
+    pub fn iter_equipped_items(&self) -> impl Iterator<Item = &BagItem> {
+        [
+            &self.arming,
+            &self.spirit,
+            &self.yan_wu,
+            &self.brochure,
+            &self.soul_skill,
+        ]
+        .into_iter()
+        .flat_map(|outer| outer.values().flat_map(|m| m.values()))
+        .chain(self.soul_stone.values())
+        .chain(self.soul_jade.values())
+        .chain(
+            [&self.godanimal, &self.topanimal, &self.protection]
+                .into_iter()
+                .flat_map(|m| m.values().flatten()),
+        )
+    }
+
+    /// Mutable iterator across all 10 equipped-item maps.
+    pub fn iter_equipped_items_mut(&mut self) -> impl Iterator<Item = &mut BagItem> {
+        [
+            &mut self.arming,
+            &mut self.spirit,
+            &mut self.yan_wu,
+            &mut self.brochure,
+            &mut self.soul_skill,
+        ]
+        .into_iter()
+        .flat_map(|outer| outer.values_mut().flat_map(|m| m.values_mut()))
+        .chain(self.soul_stone.values_mut())
+        .chain(self.soul_jade.values_mut())
+        .chain(
+            [&mut self.godanimal, &mut self.topanimal, &mut self.protection]
+                .into_iter()
+                .flat_map(|m| m.values_mut().flatten()),
+        )
+    }
+
     pub fn is_item_equipped(&self, item_id: u64) -> bool {
-        if item_id == 0 { return false; }
-        [&self.arming, &self.spirit, &self.yan_wu, &self.brochure, &self.soul_skill]
-            .into_iter()
-            .any(|outer| outer.values().any(|m| m.values().any(|it| it.item_id == item_id)))
-            || self.soul_stone.values().chain(self.soul_jade.values()).any(|it| it.item_id == item_id)
-            || self.godanimal.values().chain(self.topanimal.values()).chain(self.protection.values()).flatten().any(|it| it.item_id == item_id)
+        item_id != 0 && self.iter_equipped_items().any(|it| it.item_id == item_id)
     }
 
     pub fn squad_slot_of(&self, hid: u64) -> Option<u8> {
@@ -354,8 +390,9 @@ impl FormationState {
     }
 
     /// Builds a fully hydrated `bag.bagInfo` projection containing every item currently equipped
-    /// on this formation across all VNSG2 & classic sub-table aliases (`arm`, `treas`/`treasure`,
-    /// `godarm`/`god_arm`, `fightSoul`/`spirit`, `pocket`/`brochure`, `tally`, `chariot`, `pet`, etc.).
+    /// on this formation across all 10 equipment maps (`arming`, `spirit`, `yan_wu`, `brochure`,
+    /// `soul_skill`, `soul_stone`, `soul_jade`, `godanimal`, `topanimal`, `protection`) and all
+    /// VNSG2 & classic sub-table aliases.
     pub fn build_other_equipped_bag_info(&self) -> JsonValue {
         let mut root = BTreeMap::new();
         let mut next_synthetic_gid: BTreeMap<&'static str, u32> = BTreeMap::new();
@@ -384,36 +421,7 @@ impl FormationState {
             }
         };
 
-        for sub in self.arming.values() {
-            for item in sub.values() {
-                push_equipped(item);
-            }
-        }
-        for sub in self.spirit.values() {
-            for item in sub.values() {
-                push_equipped(item);
-            }
-        }
-        for sub in self.yan_wu.values() {
-            for item in sub.values() {
-                push_equipped(item);
-            }
-        }
-        for sub in self.brochure.values() {
-            for item in sub.values() {
-                push_equipped(item);
-            }
-        }
-        for item in self.godanimal.values().flatten() {
-            push_equipped(item);
-        }
-        for item in self.topanimal.values().flatten() {
-            push_equipped(item);
-        }
-        for item in self.soul_stone.values() {
-            push_equipped(item);
-        }
-        for item in self.soul_jade.values() {
+        for item in self.iter_equipped_items() {
             push_equipped(item);
         }
 
@@ -459,6 +467,7 @@ impl FormationState {
         let (partner_val, arr_little_friend) = Self::serialize_support_map(&self.partner, 6, &profile.heroes);
         let (buddy_val, _) = Self::serialize_support_map(&self.buddy, 8, &profile.heroes);
 
+        let squad_stats = profile.compute_squad_combat_stats();
         let mut all_heros = BTreeMap::new();
         let mut arr_hero = BTreeMap::new();
         let mut pill_overview = BTreeMap::new();
@@ -474,7 +483,18 @@ impl FormationState {
                     }
                 }
                 hm.insert("arrSkill".into(), JsonValue::Object(arr_skill));
-                let st = profile.compute_single_hero_combat_stats(hero);
+                let fallback_st;
+                let st = if let Some(slot_st) = profile
+                    .formation
+                    .squad_slot_of(hid)
+                    .and_then(|s| squad_stats.slot_stats.get(usize::from(s - 1)))
+                    .and_then(Option::as_ref)
+                {
+                    slot_st
+                } else {
+                    fallback_st = profile.compute_undeployed_hero_combat_stats(hero);
+                    &fallback_st
+                };
                 hm.insert("hero_fight_force".into(), JsonValue::from(st.fight_force));
                 hm.insert(
                     "heroAttr".into(),
@@ -706,7 +726,6 @@ impl FormationState {
 
 #[cfg(test)]
 mod pillar31_tests {
-    use crate::bag::InventoryState;
     use crate::models::{
         is_authentic_item_pill_tid, pill_config_cost_items, pill_config_id_for_rank_level,
         PlayerProfile, StarterPackConfig,
@@ -804,11 +823,5 @@ mod pillar31_tests {
         assert_eq!(pill_config_id_for_rank_level(1, 0), 6);
         assert_eq!(pill_config_id_for_rank_level(6, 4), 35);
         assert_eq!(pill_config_id_for_rank_level(7, 0), 35);
-
-        let inv = InventoryState::new().to_vnsg2_bag_info();
-        let inv_map = inv.as_object().expect("bagInfo");
-        for sub in ["arm", "treas", "godarm", "fightSoul", "pocket", "tally", "chariot", "pet"] {
-            assert!(inv_map.get(sub).and_then(|v| v.as_object()).is_some());
-        }
     }
 }

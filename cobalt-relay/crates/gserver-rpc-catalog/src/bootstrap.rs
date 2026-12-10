@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
-use crate::amf3::Amf3Value;
-use crate::envelope::{RpcRequestEnvelope, RpcResponseEnvelope};
+use gserver_protocol::{Amf3Object, RpcRequest, S2cEnvelope, Value};
+
 use crate::net_const;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -35,7 +35,16 @@ const fn spec(
     request_args_schema: &'static str,
     response_ret_schema: &'static str,
 ) -> BootstrapRpcSpec {
-    BootstrapRpcSpec { step_order, phase, net_const_name, method, unconditional_on_login, lua_caller, request_args_schema, response_ret_schema }
+    BootstrapRpcSpec {
+        step_order,
+        phase,
+        net_const_name,
+        method,
+        unconditional_on_login,
+        lua_caller,
+        request_args_schema,
+        response_ret_schema,
+    }
 }
 
 use BootstrapPhase::{
@@ -149,31 +158,54 @@ impl Default for UserProfile {
     fn default() -> Self {
         let now = 1_795_496_852_i64;
         Self {
-            uid: 100_001, pid: "636df6782106606d".into(), uname: "ChúaCôngVN".into(),
-            utid: 1, level: 10, vip: 0, vip_exp: 0, exp: 0, copper: 100_000, gold: 500, gold_bind: 0,
-            gold_recharge_accum_all: 0, is_recharge: 0, execution: 120, execution_time: now,
-            buy_execution_accum: 0, buy_execution_time: now, energy: 30, energy_time: now,
-            server_open_time: "20260101000000".into(), server_id: 1, group_id: "game1".into(),
-            login_time: now, last_login_time: now, online_accum_time: 0, destiny: -1, destiny_star: 0,
-            fc: 12_500, fight_force_max: 12_500, major_hid: 10_000_001,
+            uid: 100_001,
+            pid: "636df6782106606d".into(),
+            uname: "ChúaCôngVN".into(),
+            utid: 1,
+            level: 10,
+            vip: 0,
+            vip_exp: 0,
+            exp: 0,
+            copper: 100_000,
+            gold: 500,
+            gold_bind: 0,
+            gold_recharge_accum_all: 0,
+            is_recharge: 0,
+            execution: 120,
+            execution_time: now,
+            buy_execution_accum: 0,
+            buy_execution_time: now,
+            energy: 30,
+            energy_time: now,
+            server_open_time: "20260101000000".into(),
+            server_id: 1,
+            group_id: "game1".into(),
+            login_time: now,
+            last_login_time: now,
+            online_accum_time: 0,
+            destiny: -1,
+            destiny_star: 0,
+            fc: 12_500,
+            fight_force_max: 12_500,
+            major_hid: 10_000_001,
         }
     }
 }
 
 impl UserProfile {
-    pub fn to_before_login_amf3(&self) -> Amf3Value {
-        Amf3Value::map_from([
-            ("uid", Amf3Value::Int(self.uid)),
-            ("uname", Amf3Value::String(self.uname.clone())),
-            ("utid", Amf3Value::Int(self.utid)),
-            ("level", Amf3Value::Int(self.level)),
-            ("vip", Amf3Value::Int(self.vip)),
-            ("dress_id", Amf3Value::Int(0)),
+    pub fn to_before_login_amf3(&self) -> Value {
+        Value::map([
+            ("uid", Value::from(self.uid)),
+            ("uname", Value::String(self.uname.clone())),
+            ("utid", Value::from(self.utid)),
+            ("level", Value::from(self.level)),
+            ("vip", Value::from(self.vip)),
+            ("dress_id", Value::Int(0)),
         ])
     }
 
-    pub fn to_get_user_amf3(&self) -> Amf3Value {
-        let mut m = BTreeMap::new();
+    pub fn to_get_user_amf3(&self) -> Value {
+        let mut obj = Amf3Object::anonymous_dynamic();
         for (k, v) in [
             ("uid", self.uid), ("utid", self.utid), ("level", self.level), ("vip", self.vip),
             ("vip_exp", self.vip_exp), ("exp", self.exp), ("copper", self.copper), ("gold", self.gold),
@@ -190,21 +222,23 @@ impl UserProfile {
             ("lordwar_coin", 0), ("world_team_coin", 0), ("world_person_score", 0), ("voucher_coin", 0),
             ("time_machine_voucher_coin", 0), ("iron_gold_coin", 0),
         ] {
-            m.insert(k.to_owned(), Amf3Value::Int(v));
+            obj.insert(k, Value::from(v));
         }
         for (k, s) in [
-            ("pid", &self.pid), ("uname", &self.uname),
-            ("server_open_time", &self.server_open_time), ("group_id", &self.group_id),
+            ("pid", &self.pid),
+            ("uname", &self.uname),
+            ("server_open_time", &self.server_open_time),
+            ("group_id", &self.group_id),
         ] {
-            m.insert(k.to_owned(), Amf3Value::String(s.clone()));
+            obj.insert(k, Value::String(s.clone()));
         }
         for k in ["dress_info", "dress_expire", "dress_hero_info", "va_avatar"] {
-            m.insert(k.to_owned(), Amf3Value::empty_map());
+            obj.insert(k, Value::empty_array());
         }
         for k in ["fiend_close", "cross_guild_close", "open_carnival2_close"] {
-            m.insert(k.to_owned(), Amf3Value::Bool(false));
+            obj.insert(k, Value::Bool(false));
         }
-        Amf3Value::Map(m)
+        Value::Object(obj)
     }
 }
 
@@ -228,12 +262,24 @@ impl Default for VaConfig {
 }
 
 impl VaConfig {
-    pub fn to_amf3(&self) -> Amf3Value {
-        Amf3Value::map_from([
-            ("guide_id", Amf3Value::Int(self.guide_id)),
-            ("guide_once_ids", Amf3Value::Array(self.guide_once_ids.iter().copied().map(Amf3Value::Int).collect())),
-            ("is_first_fighten", Amf3Value::Bool(self.is_first_fighten)),
-            ("opened_copy_chapters", Amf3Value::Array(self.opened_copy_chapters.iter().copied().map(Amf3Value::Int).collect())),
+    pub fn to_amf3(&self) -> Value {
+        Value::map([
+            ("guide_id", Value::from(self.guide_id)),
+            (
+                "guide_once_ids",
+                Value::dense_array(self.guide_once_ids.iter().copied().map(Value::from).collect()),
+            ),
+            ("is_first_fighten", Value::Bool(self.is_first_fighten)),
+            (
+                "opened_copy_chapters",
+                Value::dense_array(
+                    self.opened_copy_chapters
+                        .iter()
+                        .copied()
+                        .map(Value::from)
+                        .collect(),
+                ),
+            ),
         ])
     }
 }
@@ -244,36 +290,44 @@ pub struct FormationSquad {
 }
 
 impl FormationSquad {
-    pub fn with_major_hero(major_hid: i64) -> Self { Self { slots: [major_hid, 0, 0, 0, 0, 0] } }
-    pub fn to_amf3(&self) -> Amf3Value {
-        Amf3Value::map_from([("formation", Amf3Value::Array(self.slots.into_iter().map(Amf3Value::Int).collect()))])
+    pub fn with_major_hero(major_hid: i64) -> Self {
+        Self {
+            slots: [major_hid, 0, 0, 0, 0, 0],
+        }
+    }
+
+    pub fn to_amf3(&self) -> Value {
+        Value::map([(
+            "formation",
+            Value::dense_array(self.slots.into_iter().map(Value::from).collect()),
+        )])
     }
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct BagSnapshot {
-    pub items: BTreeMap<String, Amf3Value>,
+    pub items: BTreeMap<String, Value>,
 }
 
 impl BagSnapshot {
-    pub fn to_amf3(&self) -> Amf3Value {
+    pub fn to_amf3(&self) -> Value {
         let map_table = |pairs: &[(&str, i64)]| {
-            Amf3Value::Map(pairs.iter().map(|&(k, v)| (k.to_owned(), Amf3Value::Int(v))).collect())
+            Value::map(pairs.iter().map(|&(k, v)| (k, Value::from(v))))
         };
-        let mut root = BTreeMap::new();
-        root.insert("daily_use".into(), Amf3Value::empty_map());
-        root.insert("gridStart".into(), map_table(BAG_GRID_START_DEFAULTS));
-        root.insert("gridMaxNum".into(), map_table(BAG_GRID_MAX_DEFAULTS));
-        root.insert("gridOpenTimes".into(), map_table(BAG_GRID_OPEN_TIMES_DEFAULTS));
+        let mut root = Amf3Object::anonymous_dynamic();
+        root.insert("daily_use", Value::empty_array());
+        root.insert("gridStart", map_table(BAG_GRID_START_DEFAULTS));
+        root.insert("gridMaxNum", map_table(BAG_GRID_MAX_DEFAULTS));
+        root.insert("gridOpenTimes", map_table(BAG_GRID_OPEN_TIMES_DEFAULTS));
         for &sub in BAG_SUBBAG_KEYS {
             let val = if sub == "item" && !self.items.is_empty() {
-                Amf3Value::Map(self.items.clone())
+                Value::map(self.items.iter().map(|(k, v)| (k.clone(), v.clone())))
             } else {
-                Amf3Value::empty_map()
+                Value::empty_array()
             };
-            root.insert(sub.to_owned(), val);
+            root.insert(sub, val);
         }
-        Amf3Value::Map(root)
+        Value::Object(root)
     }
 }
 
@@ -287,11 +341,16 @@ pub struct HeroDto {
 
 impl HeroDto {
     pub fn protagonist(hid: i64, utid: i64, level: i64) -> Self {
-        Self { hid, htid: utid, level, evolve_level: 0 }
+        Self {
+            hid,
+            htid: utid,
+            level,
+            evolve_level: 0,
+        }
     }
 
-    pub fn to_amf3(&self) -> Amf3Value {
-        let mut m = BTreeMap::new();
+    pub fn to_amf3(&self) -> Value {
+        let mut obj = Amf3Object::anonymous_dynamic();
         for (k, v) in [
             ("hid", self.hid), ("htid", self.htid), ("level", self.level), ("exp", 0),
             ("evolve_level", self.evolve_level), ("dress_id", 0), ("upgrade_level", 0), ("is_lock", 0),
@@ -301,15 +360,15 @@ impl HeroDto {
             ("gild_gold_rank", 0), ("gild_gold_level", 0), ("iron_gold_rank", 0), ("iron_gold_level", 0),
             ("hero_pill_rank", 0), ("hero_pill_level", 0), ("hero_star_pos", 0), ("hero_star_level", 1),
         ] {
-            m.insert(k.to_owned(), Amf3Value::Int(v));
+            obj.insert(k, Value::from(v));
         }
         for k in [
             "va_fail_reward", "va_use_wash", "va_last_wash", "va_wash_count",
             "va_color_gold_gift", "va_nirvana_gold_gift", "va_gild_gold_gift", "va_iron_gold_gift", "va_inlay",
         ] {
-            m.insert(k.to_owned(), Amf3Value::empty_map());
+            obj.insert(k, Value::empty_array());
         }
-        Amf3Value::Map(m)
+        Value::Object(obj)
     }
 }
 
@@ -321,33 +380,54 @@ pub struct HeroFormationSnapshot {
 
 impl HeroFormationSnapshot {
     pub fn with_protagonist(major_hid: i64, utid: i64, level: i64) -> Self {
-        Self { position: [major_hid, 0, 0, 0, 0, 0], heroes: vec![HeroDto::protagonist(major_hid, utid, level)] }
+        Self {
+            position: [major_hid, 0, 0, 0, 0, 0],
+            heroes: vec![HeroDto::protagonist(major_hid, utid, level)],
+        }
     }
 
-    pub fn to_amf3(&self) -> Amf3Value {
-        let all_heros = self.heroes.iter().map(|h| (h.hid.to_string(), h.to_amf3())).collect();
-        let six_by_n = |n: usize| {
-            Amf3Value::Array((0..6).map(|_| Amf3Value::Array((0..n).map(|_| Amf3Value::empty_map()).collect())).collect())
+    pub fn to_amf3(&self) -> Value {
+        let all_heros = if self.heroes.is_empty() {
+            Value::empty_array()
+        } else {
+            Value::map(self.heroes.iter().map(|h| (h.hid.to_string(), h.to_amf3())))
         };
-        let mut root = BTreeMap::new();
-        root.insert("position".into(), Amf3Value::Array(self.position.into_iter().map(Amf3Value::Int).collect()));
-        root.insert("allHeros".into(), Amf3Value::Map(all_heros));
-        root.insert("arming".into(), Amf3Value::Array((0..6).map(|_| Amf3Value::empty_map()).collect()));
+        let six_by_n = |n: usize| {
+            Value::dense_array(
+                (0..6)
+                    .map(|_| Value::dense_array((0..n).map(|_| Value::empty_array()).collect()))
+                    .collect(),
+            )
+        };
+        let mut root = Amf3Object::anonymous_dynamic();
+        root.insert(
+            "position",
+            Value::dense_array(self.position.into_iter().map(Value::from).collect()),
+        );
+        root.insert("allHeros", all_heros);
+        root.insert(
+            "arming",
+            Value::dense_array((0..6).map(|_| Value::empty_array()).collect()),
+        );
         for (k, n) in [("spirit", 6), ("yanWu", 4), ("brochure", 6), ("soulSkill", 6)] {
-            root.insert(k.into(), six_by_n(n));
+            root.insert(k, six_by_n(n));
         }
         for k in [
             "partner", "buddy", "buddyLevelInfo", "godanimal", "topanimal", "protection", "jointSkill",
             "bingfu", "bingshu", "jobSkill", "arrCounsellor", "soulStone", "soulJade", "attrSkins",
         ] {
-            root.insert(k.into(), Amf3Value::empty_map());
+            root.insert(k, Value::empty_array());
         }
-        root.insert("morePowerOpenCount".into(), Amf3Value::Int(0));
+        root.insert("morePowerOpenCount", Value::Int(0));
         root.insert(
-            "formationBook".into(),
-            Amf3Value::map_from([("cur_use", Amf3Value::Int(0)), ("lv_info", Amf3Value::empty_map()), ("reset_num", Amf3Value::Int(0))]),
+            "formationBook",
+            Value::map([
+                ("cur_use", Value::Int(0)),
+                ("lv_info", Value::empty_array()),
+                ("reset_num", Value::Int(0)),
+            ]),
         );
-        Amf3Value::Map(root)
+        Value::Object(root)
     }
 }
 
@@ -358,22 +438,27 @@ pub struct CopyListSnapshot {
 }
 
 impl Default for CopyListSnapshot {
-    fn default() -> Self { Self { fresher_reward_index: 0, chapter_1001_stars: 3 } }
+    fn default() -> Self {
+        Self {
+            fresher_reward_index: 0,
+            chapter_1001_stars: 3,
+        }
+    }
 }
 
 impl CopyListSnapshot {
-    pub fn to_amf3(&self) -> Amf3Value {
-        Amf3Value::map_from([
-            ("fresherRewardIndex", Amf3Value::Int(self.fresher_reward_index)),
+    pub fn to_amf3(&self) -> Value {
+        Value::map([
+            ("fresherRewardIndex", Value::from(self.fresher_reward_index)),
             (
                 "copyData",
-                Amf3Value::map_from([(
+                Value::map([(
                     "1001",
-                    Amf3Value::map_from([
-                        ("star", Amf3Value::Int(self.chapter_1001_stars)),
-                        ("prize", Amf3Value::Int(0)),
-                        ("pass_strongh", Amf3Value::Int(1)),
-                        ("box_reward_num", Amf3Value::Int(0)),
+                    Value::map([
+                        ("star", Value::from(self.chapter_1001_stars)),
+                        ("prize", Value::Int(0)),
+                        ("pass_strongh", Value::Int(1)),
+                        ("box_reward_num", Value::Int(0)),
                     ]),
                 )]),
             ),
@@ -389,22 +474,28 @@ pub struct CopyChapterSnapshot {
 }
 
 impl Default for CopyChapterSnapshot {
-    fn default() -> Self { Self { chapter_id: 1001, first_stage_normal_star: 3, first_stage_pass: 1 } }
+    fn default() -> Self {
+        Self {
+            chapter_id: 1001,
+            first_stage_normal_star: 3,
+            first_stage_pass: 1,
+        }
+    }
 }
 
 impl CopyChapterSnapshot {
-    pub fn to_amf3(&self) -> Amf3Value {
+    pub fn to_amf3(&self) -> Value {
         let stage_key = format!("{}01", self.chapter_id);
-        Amf3Value::map_from([(
+        Value::map([(
             "va_copy",
-            Amf3Value::map_from([(
+            Value::map([(
                 stage_key.as_str(),
-                Amf3Value::map_from([
-                    ("reset", Amf3Value::Int(0)),
-                    ("normal_star", Amf3Value::Int(self.first_stage_normal_star)),
-                    ("star_status", Amf3Value::Int(0)),
-                    ("pass", Amf3Value::Int(self.first_stage_pass)),
-                    ("box_reward", Amf3Value::Int(0)),
+                Value::map([
+                    ("reset", Value::Int(0)),
+                    ("normal_star", Value::from(self.first_stage_normal_star)),
+                    ("star_status", Value::Int(0)),
+                    ("pass", Value::from(self.first_stage_pass)),
+                    ("box_reward", Value::Int(0)),
                 ]),
             )]),
         )])
@@ -417,13 +508,21 @@ pub struct EnterViewSnapshot {
 }
 
 impl Default for EnterViewSnapshot {
-    fn default() -> Self { Self { adopted_gates: vec![1, 2] } }
+    fn default() -> Self {
+        Self {
+            adopted_gates: vec![1, 2],
+        }
+    }
 }
 
 impl EnterViewSnapshot {
-    pub fn to_amf3(&self) -> Amf3Value {
-        let adopt_list = self.adopted_gates.iter().map(|g| (g.to_string(), Amf3Value::Int(1))).collect();
-        Amf3Value::map_from([("adopt_list", Amf3Value::Map(adopt_list))])
+    pub fn to_amf3(&self) -> Value {
+        let adopt_list = if self.adopted_gates.is_empty() {
+            Value::empty_array()
+        } else {
+            Value::map(self.adopted_gates.iter().map(|g| (g.to_string(), Value::Int(1))))
+        };
+        Value::map([("adopt_list", adopt_list)])
     }
 }
 
@@ -434,19 +533,31 @@ pub struct BarrageState {
 }
 
 impl BarrageState {
-    pub fn to_amf3(&self) -> Amf3Value {
-        Amf3Value::map_from([("is_open", Amf3Value::Bool(self.is_open)), ("send_time", Amf3Value::Int(self.send_time))])
+    pub fn to_amf3(&self) -> Value {
+        Value::map([
+            ("is_open", Value::Bool(self.is_open)),
+            ("send_time", Value::from(self.send_time)),
+        ])
     }
 }
 
-pub fn build_random_names_ret(count: usize, gender: i64) -> Amf3Value {
+pub fn build_random_names_ret(count: usize, gender: i64) -> Value {
     let pool = if gender == 0 {
         &["ĐiêuThuyền", "TiểuKiều", "ĐạiKiều", "TônThượngHương", "ChânCơ"][..]
     } else {
         &["LongVương", "ChiếnThần", "TriệuVânVN", "QuanVũVN", "LữBốVN"][..]
     };
     let n = count.clamp(1, 20);
-    Amf3Value::Array((0..n).map(|i| Amf3Value::map_from([("name", Amf3Value::String(format!("{}{}", pool[i % pool.len()], i + 1)))])).collect())
+    Value::dense_array(
+        (0..n)
+            .map(|i| {
+                Value::map([(
+                    "name",
+                    Value::String(format!("{}{}", pool[i % pool.len()], i + 1)),
+                )])
+            })
+            .collect(),
+    )
 }
 
 #[derive(Debug, Clone)]
@@ -499,39 +610,62 @@ impl BootstrapSession {
         s
     }
 
-    pub fn handle_request(&mut self, req: &RpcRequestEnvelope) -> RpcResponseEnvelope {
+    pub fn handle_request(&mut self, req: &RpcRequest) -> S2cEnvelope {
         self.handled_methods.push(req.method.clone());
         let ret = match req.method.as_str() {
-            net_const::CS_USER_LOGIN | "user.stat" | "user.guideEvent" | net_const::CS_USER_USERLOGIN => Amf3Value::string("ok"),
+            net_const::CS_USER_LOGIN
+            | "user.stat"
+            | "user.guideEvent"
+            | net_const::CS_USER_USERLOGIN => Value::String("ok".into()),
             net_const::CS_GET_USER_BEFRO_LOGIN => {
-                if self.has_created_role { self.profile.to_before_login_amf3() } else { Amf3Value::empty_map() }
+                if self.has_created_role {
+                    self.profile.to_before_login_amf3()
+                } else {
+                    Value::empty_array()
+                }
             }
             net_const::CS_USER_GET_RANDOM_NAME => {
-                let count = req.args.first().and_then(Amf3Value::as_i64).unwrap_or(20) as usize;
-                let gender = req.args.get(1).and_then(Amf3Value::as_i64).unwrap_or(1);
+                let count = req.args.first().and_then(Value::as_i64).unwrap_or(20) as usize;
+                let gender = req.args.get(1).and_then(Value::as_i64).unwrap_or(1);
                 build_random_names_ret(count, gender)
             }
             net_const::CS_USER_CREATEUSER => {
-                if let Some(utid) = req.args.first().and_then(Amf3Value::as_i64) { self.profile.utid = utid; }
-                if let Some(uname) = req.args.get(1).and_then(Amf3Value::as_str) { self.profile.uname = uname.to_owned(); }
+                if let Some(utid) = req.args.first().and_then(Value::as_i64) {
+                    self.profile.utid = utid;
+                }
+                if let Some(uname) = req.args.get(1).and_then(Value::as_str) {
+                    self.profile.uname = uname.to_owned();
+                }
                 self.has_created_role = true;
-                Amf3Value::string("ok")
+                Value::String("ok".into())
             }
             net_const::CS_GET_USER => self.profile.to_get_user_amf3(),
-            net_const::CS_OPENSWITCH_GETSWITCH => Amf3Value::Array(self.open_switches.iter().copied().map(Amf3Value::Int).collect()),
+            net_const::CS_OPENSWITCH_GETSWITCH => Value::dense_array(
+                self.open_switches.iter().copied().map(Value::from).collect(),
+            ),
             net_const::CS_USER_GET_VA_CONFIG => self.va_config.to_amf3(),
-            net_const::CS_FORMATION_GET => FormationSquad::with_major_hero(self.profile.major_hid).to_amf3(),
-            net_const::CS_GET_BAG_DATA => self.bag.to_amf3(),
-            net_const::CS_FORMATION_GET_POSITION_INFO => {
-                HeroFormationSnapshot::with_protagonist(self.profile.major_hid, self.profile.utid, self.profile.level).to_amf3()
+            net_const::CS_FORMATION_GET => {
+                FormationSquad::with_major_hero(self.profile.major_hid).to_amf3()
             }
+            net_const::CS_GET_BAG_DATA => self.bag.to_amf3(),
+            net_const::CS_FORMATION_GET_POSITION_INFO => HeroFormationSnapshot::with_protagonist(
+                self.profile.major_hid,
+                self.profile.utid,
+                self.profile.level,
+            )
+            .to_amf3(),
             net_const::CS_COPY_LIST => self.copy_list.to_amf3(),
             net_const::CS_COPY_CHAPTERINFO => {
-                let chap = req.args.first().and_then(Amf3Value::as_i64).unwrap_or(1001);
+                let chap = req.args.first().and_then(Value::as_i64).unwrap_or(1001);
                 if chap == 1001 {
                     self.copy_chapter_1001.to_amf3()
                 } else {
-                    CopyChapterSnapshot { chapter_id: chap, first_stage_normal_star: 0, first_stage_pass: 0 }.to_amf3()
+                    CopyChapterSnapshot {
+                        chapter_id: chap,
+                        first_stage_normal_star: 0,
+                        first_stage_pass: 0,
+                    }
+                    .to_amf3()
                 }
             }
             net_const::CS_SMALLGAME_GETINFO => self.enter_view.to_amf3(),
@@ -541,25 +675,27 @@ impl BootstrapSession {
             | net_const::CS_CHAT_GUILD_CROSS_SERVER_GET
             | net_const::CS_CHAT_CHAT_CROSS_SERVER_GET
             | net_const::CS_CHAT_TIMEMACHINE_GET
-            | "barrage.getBarrageRecord" => Amf3Value::empty_array(),
-            net_const::CS_PLAYER_TITLE_GET_ALL => Amf3Value::map_from([
-                ("titleArr", Amf3Value::empty_map()),
-                ("equipTitle", Amf3Value::Int(0)),
-                ("equipAttrTitle", Amf3Value::Int(0)),
+            | "barrage.getBarrageRecord" => Value::empty_array(),
+            net_const::CS_PLAYER_TITLE_GET_ALL => Value::map([
+                ("titleArr", Value::empty_array()),
+                ("equipTitle", Value::Int(0)),
+                ("equipAttrTitle", Value::Int(0)),
             ]),
-            net_const::CS_HERO_TITLE_GET_ALL => Amf3Value::map_from([
-                ("equipTitle", Amf3Value::empty_map()),
-                ("equipAttrTitle", Amf3Value::empty_map()),
-                ("titleData", Amf3Value::empty_map()),
+            net_const::CS_HERO_TITLE_GET_ALL => Value::map([
+                ("equipTitle", Value::empty_array()),
+                ("equipAttrTitle", Value::empty_array()),
+                ("titleData", Value::empty_array()),
             ]),
-            net_const::CS_LEGION_MEMBERINFO => Amf3Value::string("not_In_Guild"),
+            net_const::CS_LEGION_MEMBERINFO => Value::String("not_In_Guild".into()),
             "barrage.get" => self.barrage_state.to_amf3(),
             "barrage.enterRoom" => {
                 self.main_town_ready_100_percent = true;
-                Amf3Value::Bool(true)
+                Value::Bool(true)
             }
-            _ => Amf3Value::empty_map(),
+            _ => Value::empty_array(),
         };
-        RpcResponseEnvelope::ok(req.callback_name.clone(), ret, self.server_time, self.session_token.clone())
+        S2cEnvelope::ok_response(req.callback_name.clone(), ret)
+            .with_time(self.server_time)
+            .with_token(self.session_token.clone())
     }
 }

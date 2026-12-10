@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, HashMap};
 use std::io::{Read, Write};
 use std::sync::OnceLock;
 
@@ -42,15 +42,19 @@ impl IntoMonsterHtid for i64 {
     fn into_monster_htid(self) -> u64 { self.max(0) as u64 }
 }
 
-pub fn encode_zlib_amf3(val: &DtoValue) -> Vec<u8> {
-    let raw = encode_amf3(val);
+fn compress_zlib_bytes(raw: &[u8]) -> Vec<u8> {
     let mut enc = ZlibEncoder::new(Vec::with_capacity(raw.len() + 32), Compression::default());
-    enc.write_all(&raw).expect("zlib compress");
+    enc.write_all(raw).expect("zlib compress");
     enc.finish().expect("zlib finish")
 }
 
+pub fn encode_zlib_amf3(val: &DtoValue) -> Vec<u8> {
+    let raw = encode_amf3(val);
+    compress_zlib_bytes(&raw)
+}
+
 pub fn decode_zlib_amf3(blob: &[u8]) -> Result<DtoValue, &'static str> {
-    let mut raw = Vec::new();
+    let mut raw = Vec::with_capacity(blob.len().saturating_mul(2));
     ZlibDecoder::new(blob).read_to_end(&mut raw).map_err(|_| "zlib_decompress_failed")?;
     decode_amf3(&raw).map_err(|_| "amf3_decode_failed")
 }
@@ -77,12 +81,14 @@ pub(super) fn stage_monsters_table() -> &'static HashMap<u32, Vec<(u64, u32)>> {
         for line in crate::decode_zlib_str(include_bytes!("../data/stage_monsters.tsv.zlib")).lines() {
             let Some((sid_str, units_str)) = line.split_once('\t') else { continue; };
             let Ok(sid) = sid_str.trim().parse::<u32>() else { continue; };
-            let units: Vec<(u64, u32)> = units_str
-                .split(',')
-                .filter_map(|p| p.split_once(':'))
-                .filter_map(|(h, p)| Some((h.parse::<u64>().ok()?, p.parse::<u32>().ok()?)))
-                .filter(|&(mid, _)| !is_dummy_monster_id(mid))
-                .collect();
+            let mut units = Vec::with_capacity(6);
+            for p in units_str.split(',') {
+                let Some((h, pos_s)) = p.split_once(':') else { continue; };
+                let (Ok(mid), Ok(pos)) = (h.parse::<u64>(), pos_s.parse::<u32>()) else { continue; };
+                if !is_dummy_monster_id(mid) {
+                    units.push((mid, pos));
+                }
+            }
             if !units.is_empty() {
                 map.insert(sid, units);
             }
@@ -93,15 +99,12 @@ pub(super) fn stage_monsters_table() -> &'static HashMap<u32, Vec<(u64, u32)>> {
 
 pub fn stage_monster_htids(copy_id: u32) -> (u32, u32) {
     if let Some(entries) = stage_monsters_table().get(&copy_id) {
-        let valid: Vec<u32> = entries
+        let mut valid_iter = entries
             .iter()
             .filter_map(|&(m, _)| u32::try_from(m).ok())
-            .filter(|&m| !is_dummy_monster_id(u64::from(m)))
-            .collect();
-        if valid.len() >= 2 {
-            return (valid[0], valid[1]);
-        } else if let Some(&first) = valid.first() {
-            return (first, first);
+            .filter(|&m| !is_dummy_monster_id(u64::from(m)));
+        if let Some(first) = valid_iter.next() {
+            return (first, valid_iter.next().unwrap_or(first));
         }
     }
     match copy_id {
@@ -123,25 +126,27 @@ pub fn build_stage_team2(copy_id: u32, hid_base: u64, monster_lv: u32) -> Vec<Co
 }
 
 pub fn build_stage_team2_ext(copy_id: u32, is_tm: bool, hid_base: u64, monster_lv: u32) -> Vec<CombatUnit> {
-    let db_monsters: Vec<(u64, u8)> = gserver_data::AuthenticGameDb::global()
-        .resolve_stage_monsters(copy_id, is_tm)
-        .into_iter()
-        .filter(|&(mid, _)| !is_dummy_monster_id(mid))
-        .collect();
-    if !db_monsters.is_empty() {
-        return db_monsters
-            .into_iter()
-            .enumerate()
-            .map(|(idx, (mid, pos))| CombatUnit::monster(hid_base + idx as u64, mid, u32::from(pos), monster_lv))
-            .collect();
+    let raw_db_monsters = gserver_data::AuthenticGameDb::global().resolve_stage_monsters(copy_id, is_tm);
+    if !raw_db_monsters.is_empty() {
+        let mut units = Vec::with_capacity(raw_db_monsters.len());
+        for (mid, pos) in raw_db_monsters {
+            if !is_dummy_monster_id(mid) {
+                let idx = units.len() as u64;
+                units.push(CombatUnit::monster(hid_base + idx, mid, u32::from(pos), monster_lv));
+            }
+        }
+        if !units.is_empty() {
+            return units;
+        }
     }
     if let Some(entries) = stage_monsters_table().get(&copy_id) {
-        let units: Vec<CombatUnit> = entries
-            .iter()
-            .filter(|&&(mid, _)| !is_dummy_monster_id(mid))
-            .enumerate()
-            .map(|(idx, &(htid, pos))| CombatUnit::monster(hid_base + idx as u64, htid, pos, monster_lv))
-            .collect();
+        let mut units = Vec::with_capacity(entries.len());
+        for &(htid, pos) in entries {
+            if !is_dummy_monster_id(htid) {
+                let idx = units.len() as u64;
+                units.push(CombatUnit::monster(hid_base + idx, htid, pos, monster_lv));
+            }
+        }
         if !units.is_empty() {
             return units;
         }
@@ -183,20 +188,21 @@ pub fn build_authentic_mode_team2(
     monster_lv: u32,
     fallback_htid: u32,
 ) -> Vec<CombatUnit> {
-    let filtered: Vec<(u64, u8)> = monsters
-        .iter()
-        .map(|&(mid, pos)| (u64::from(mid), pos))
-        .filter(|&(mid, _)| !is_dummy_monster_id(mid))
-        .collect();
-    if !filtered.is_empty() {
-        return filtered
-            .into_iter()
-            .enumerate()
-            .map(|(idx, (htid, pos))| CombatUnit::monster(hid_base + idx as u64, htid, u32::from(pos), monster_lv.max(1)))
-            .collect();
+    let eff_lv = monster_lv.max(1);
+    let mut units = Vec::with_capacity(monsters.len().max(1));
+    for &(mid, pos) in monsters {
+        let mid64 = u64::from(mid);
+        if !is_dummy_monster_id(mid64) {
+            let idx = units.len() as u64;
+            units.push(CombatUnit::monster(hid_base + idx, mid64, u32::from(pos), eff_lv));
+        }
+    }
+    if !units.is_empty() {
+        return units;
     }
     let fb = if is_dummy_monster_id(u64::from(fallback_htid)) { 1_010_111 } else { fallback_htid };
-    vec![CombatUnit::monster(hid_base, fb, 0, monster_lv.max(1))]
+    units.push(CombatUnit::monster(hid_base, fb, 0, eff_lv));
+    units
 }
 
 fn default_devil_soaring_scale(copy_id: u32) -> (Vec<(u16, i64)>, u32) {
@@ -229,15 +235,17 @@ pub fn build_devil_soaring_team2(
     let mode_key = if is_soaring { "soaring" } else { "devil" };
     let mode_monsters: Vec<(u64, u8)> = gserver_data::authentic_mode(mode_key, copy_id)
         .map(|r| {
-            r.monsters
-                .iter()
-                .map(|&(m, p)| (u64::from(m), p))
-                .filter(|&(m, _)| !is_dummy_monster_id(m))
-                .collect::<Vec<_>>()
+            let mut m_out = Vec::with_capacity(r.monsters.len());
+            for &(m, p) in &r.monsters {
+                let m64 = u64::from(m);
+                if !is_dummy_monster_id(m64) {
+                    m_out.push((m64, p));
+                }
+            }
+            m_out
         })
         .unwrap_or_default();
 
-    // Mirror stages (`Fighting_range` > 0): mirror `%` of player's combat squad!
     if fighting_range > 0 && !team1.is_empty() {
         let ratio_bp: i128 = if fighting_range <= 300 {
             i128::from(fighting_range) * 100
@@ -247,42 +255,40 @@ pub fn build_devil_soaring_team2(
         let scale_stat = |v: i64, floor: i64| -> i64 {
             (((i128::from(v) * ratio_bp) / 10_000) as i64).max(floor)
         };
-        return team1
-            .iter()
-            .enumerate()
-            .map(|(idx, src)| {
-                let mut mirrored = src.clone();
-                mirrored.hid = hid_base + idx as u64;
-                if let Some(&(m_htid, m_pos)) = mode_monsters.get(idx) {
-                    mirrored.htid = m_htid;
-                    mirrored.position = u32::from(m_pos).min(5);
-                }
-                mirrored.max_hp = scale_stat(src.max_hp, 100);
-                mirrored.cur_hp = mirrored.max_hp;
-                mirrored.melee_atk = scale_stat(src.melee_atk, 0);
-                mirrored.magic_atk = scale_stat(src.magic_atk, 0);
-                mirrored.gen_atk = scale_stat(src.gen_atk, 0);
-                mirrored.atk = scale_stat(src.atk, 10);
-                mirrored.pdef = scale_stat(src.pdef, 0);
-                mirrored.mdef = scale_stat(src.mdef, 0);
-                mirrored.lead = scale_stat(src.lead, 1);
-                mirrored.force = scale_stat(src.force, 1);
-                mirrored.intellect = scale_stat(src.intellect, 1);
-                mirrored.damage_dealt = 0;
-                mirrored.damage_taken = 0;
-                mirrored.cure_done = 0;
-                mirrored.kills = 0;
-                mirrored
-            })
-            .collect();
+        let mut mirrored_team = Vec::with_capacity(team1.len());
+        for (idx, src) in team1.iter().enumerate() {
+            let mut mirrored = src.clone();
+            mirrored.hid = hid_base + idx as u64;
+            if let Some(&(m_htid, m_pos)) = mode_monsters.get(idx) {
+                mirrored.htid = m_htid;
+                mirrored.position = u32::from(m_pos).min(5);
+            }
+            mirrored.max_hp = scale_stat(src.max_hp, 100);
+            mirrored.cur_hp = mirrored.max_hp;
+            mirrored.melee_atk = scale_stat(src.melee_atk, 0);
+            mirrored.magic_atk = scale_stat(src.magic_atk, 0);
+            mirrored.gen_atk = scale_stat(src.gen_atk, 0);
+            mirrored.atk = scale_stat(src.atk, 10);
+            mirrored.pdef = scale_stat(src.pdef, 0);
+            mirrored.mdef = scale_stat(src.mdef, 0);
+            mirrored.lead = scale_stat(src.lead, 1);
+            mirrored.force = scale_stat(src.force, 1);
+            mirrored.intellect = scale_stat(src.intellect, 1);
+            mirrored.damage_dealt = 0;
+            mirrored.damage_taken = 0;
+            mirrored.cure_done = 0;
+            mirrored.kills = 0;
+            mirrored_team.push(mirrored);
+        }
+        return mirrored_team;
     }
 
     let mut units: Vec<CombatUnit> = if !mode_monsters.is_empty() {
-        mode_monsters
-            .iter()
-            .enumerate()
-            .map(|(idx, &(mid, pos))| CombatUnit::monster(hid_base + idx as u64, mid, u32::from(pos), copy_id * 10))
-            .collect()
+        let mut out = Vec::with_capacity(mode_monsters.len());
+        for (idx, &(mid, pos)) in mode_monsters.iter().enumerate() {
+            out.push(CombatUnit::monster(hid_base + idx as u64, mid, u32::from(pos), copy_id * 10));
+        }
+        out
     } else {
         let default_dyn_id = if is_soaring {
             190_000_000 + u64::from(copy_id.min(7)) * 100 + 5
@@ -320,11 +326,11 @@ pub fn build_scaled_guard_team(
 ) -> Vec<CombatUnit> {
     let safe_htid = if is_valid_hero_template_id(lead_htid) { lead_htid } else { 310 };
     let mut unit = CombatUnit::monster(base_hid, safe_htid, 0, level.max(1));
-    let intrinsic_fc = gserver_data::AuthenticGameDb::global()
+    let db = gserver_data::AuthenticGameDb::global();
+    let intrinsic_fc = db
         .hero_row(safe_htid, false)
         .map(|_| {
-            gserver_data::AuthenticGameDb::global()
-                .compute_single_hero(&gserver_data::HeroCalcInput::basic(base_hid, safe_htid, level.max(1)), false)
+            db.compute_single_hero(&gserver_data::HeroCalcInput::basic(base_hid, safe_htid, level.max(1)), false)
                 .fight_force
         })
         .unwrap_or_else(|| {
@@ -354,7 +360,9 @@ pub fn build_authentic_stage_drops(copy_id: u32, is_tm: bool, player_level: u32,
     let lv = player_level.max(1);
     if let Some(st) = gserver_data::authentic_stage(copy_id, is_tm) {
         let copper = i64::from(st.copper_base).saturating_add(i64::from(st.copper_lv).saturating_mul(i64::from(lv))).max(1_500);
-        let mut drops = vec![RewardEntry::Copper(copper), RewardEntry::HeroSoul(50 + u64::from(stage_idx) * 10)];
+        let mut drops = Vec::with_capacity(6);
+        drops.push(RewardEntry::Copper(copper));
+        drops.push(RewardEntry::HeroSoul(50 + u64::from(stage_idx) * 10));
         let mut added_tid = None;
         if !st.drop_hero_equip.is_empty() {
             let tid = st.drop_hero_equip[(seed as usize) % st.drop_hero_equip.len()];
@@ -365,22 +373,40 @@ pub fn build_authentic_stage_drops(copy_id: u32, is_tm: bool, player_level: u32,
         if !st.show_loops.is_empty() {
             if is_tm {
                 let mut granted_chest = false;
+                let mut mat_count = 0usize;
                 for &tid in &st.show_loops {
                     if matches!(tid, 19_178..=19_181) {
                         drops.push(RewardEntry::Item { tid, qty: 1 });
                         granted_chest = true;
+                    } else if Some(tid) != added_tid {
+                        mat_count += 1;
                     }
                 }
-                let mat_pool: Vec<u32> = st.show_loops.iter().copied().filter(|&tid| !matches!(tid, 19_178..=19_181) && Some(tid) != added_tid).collect();
-                if !mat_pool.is_empty() {
-                    drops.push(RewardEntry::Item { tid: mat_pool[pick_idx % mat_pool.len()], qty: 1 });
+                if mat_count > 0 {
+                    let chosen = st
+                        .show_loops
+                        .iter()
+                        .copied()
+                        .filter(|&tid| !matches!(tid, 19_178..=19_181) && Some(tid) != added_tid)
+                        .nth(pick_idx % mat_count)
+                        .unwrap_or(st.show_loops[0]);
+                    drops.push(RewardEntry::Item { tid: chosen, qty: 1 });
                 } else if !granted_chest {
                     drops.push(RewardEntry::Item { tid: st.show_loops[pick_idx % st.show_loops.len()], qty: 1 });
                 }
             } else {
-                let candidates: Vec<u32> = st.show_loops.iter().copied().filter(|&tid| Some(tid) != added_tid).collect();
-                let pool = if candidates.is_empty() { &st.show_loops[..] } else { &candidates[..] };
-                drops.push(RewardEntry::Item { tid: pool[pick_idx % pool.len()], qty: 1 });
+                let cand_count = st.show_loops.iter().filter(|&&tid| Some(tid) != added_tid).count();
+                let tid = if cand_count == 0 {
+                    st.show_loops[pick_idx % st.show_loops.len()]
+                } else {
+                    st.show_loops
+                        .iter()
+                        .copied()
+                        .filter(|&t| Some(t) != added_tid)
+                        .nth(pick_idx % cand_count)
+                        .unwrap_or(st.show_loops[0])
+                };
+                drops.push(RewardEntry::Item { tid, qty: 1 });
             }
         } else if added_tid.is_none() {
             drops.push(RewardEntry::Item { tid: 17002, qty: 1 });
@@ -458,14 +484,30 @@ pub struct CombatUnit {
 
 impl CombatUnit {
     pub fn from_hero(hero: &HeroInstance, position: u32) -> Self {
-        let st = gserver_data::AuthenticGameDb::global()
-            .compute_single_hero(&hero.to_calc_input(), false);
-        Self::from_hero_with_stats(hero, &st, position)
+        Self::from_hero_with_level_override(hero, hero.level, position)
+    }
+
+    fn from_hero_with_level_override(hero: &HeroInstance, effective_level: u32, position: u32) -> Self {
+        let mut calc_in = hero.to_calc_input();
+        calc_in.level = effective_level.max(1);
+        let mut st = gserver_data::AuthenticGameDb::global().compute_single_hero(&calc_in, false);
+        let immune_ids = std::mem::take(&mut st.immune_ids);
+        Self::from_hero_parts(hero, effective_level, &st, immune_ids, position)
     }
 
     pub fn from_hero_with_stats(
         hero: &HeroInstance,
         st: &gserver_data::HeroCombatStats,
+        position: u32,
+    ) -> Self {
+        Self::from_hero_parts(hero, hero.level, st, st.immune_ids.clone(), position)
+    }
+
+    fn from_hero_parts(
+        hero: &HeroInstance,
+        effective_level: u32,
+        st: &gserver_data::HeroCombatStats,
+        immune_ids: Vec<u32>,
         position: u32,
     ) -> Self {
         let safe_htid = if is_valid_hero_template_id(hero.htid) || hero.htid > 20_000 { hero.htid } else { 1 };
@@ -492,7 +534,7 @@ impl CombatUnit {
             prototype_id: safe_htid,
             is_protagonist: gserver_data::is_protagonist_htid(safe_htid),
             position: position.min(5),
-            level: hero.level.max(1),
+            level: effective_level.max(1),
             country: hero.country.clamp(1, 4),
             dress_id: hero.dress_id,
             star_lv: u32::from(st.star_lv).max(hero.quality.max(1)),
@@ -535,7 +577,7 @@ impl CombatUnit {
             new_com_atk_dmg_add: st.new_com_atk_dmg_add,
             new_com_atk_undmg_add: st.new_com_atk_undmg_add,
             ignore_deduction_blood: st.ignore_deduction_blood,
-            immune_ids: st.immune_ids.clone(),
+            immune_ids,
             cur_rage: 50,
             max_rage: 100,
             rage_cost: 100,
@@ -636,7 +678,6 @@ impl CombatUnit {
             u64::from(VALID_MONSTER_HTIDS[(raw_htid as usize) % VALID_MONSTER_HTIDS.len()])
         };
 
-        // 1. Authentic `monster.db` + `monster_tmpl` record (only when `raw_htid` exists in `monster.db`)
         if let Some(rec) = direct_rec {
             let (fb_norm, fb_rage) = gserver_data::resolve_unit_or_monster_battle_skills_u64(safe_htid);
             let normal_skill_id = if rec.com_atk > 0 { rec.com_atk } else { fb_norm };
@@ -721,7 +762,6 @@ impl CombatUnit {
             return unit;
         }
 
-        // 2. Hero template used as NPC / ArenaGuard / Babel defender (`1..=20_000`)
         if let Ok(hero_htid) = u32::try_from(safe_htid) {
             if hero_htid <= 20_000 && db.hero_row(hero_htid, false).is_some() {
                 let tmpl = HeroInstance::from_template(hid, hero_htid, level.max(1));
@@ -729,7 +769,6 @@ impl CombatUnit {
             }
         }
 
-        // 3. Structured authentic fallback when `monster_record` is absent
         let lv = i64::from(level.max(1));
         let skill_lookup_id = u32::try_from(safe_htid).unwrap_or_else(|_| {
             VALID_MONSTER_HTIDS[(safe_htid as usize) % VALID_MONSTER_HTIDS.len()]
@@ -741,7 +780,6 @@ impl CombatUnit {
         let atk_type = db.hero_row(skill_lookup_id, false).map_or(1, |r| r.atk_type);
 
         let (max_hp, gen_atk, pdef, mdef) = if safe_htid == 500_101 {
-            // World Boss TG 1 (`monster.db` id 500101: HP 500,000, ATK 999,999)
             (500_000, 999_999, 1_200, 1_200)
         } else if (10_010_100..=10_010_199).contains(&safe_htid) {
             (100, 30, 5, 5)
@@ -831,7 +869,15 @@ impl CombatUnit {
     pub fn is_alive(&self) -> bool { self.cur_hp > 0 }
 
     pub fn to_unit_dto(&self) -> DtoValue {
-        let immune_dto: Vec<DtoValue> = self.immune_ids.iter().copied().map(DtoValue::from).collect();
+        let immune_dto = if self.immune_ids.is_empty() {
+            Vec::new()
+        } else {
+            let mut out = Vec::with_capacity(self.immune_ids.len());
+            for &id in &self.immune_ids {
+                out.push(DtoValue::from(id));
+            }
+            out
+        };
         DtoValue::map([
             ("hid", DtoValue::from(self.hid)),
             ("htid", DtoValue::from(self.htid as i64)),
@@ -933,8 +979,19 @@ pub struct SimulatedBattle {
 pub type BattleRecord = SimulatedBattle;
 
 impl SimulatedBattle {
-    pub fn to_amf3_report_bytes(&self) -> Vec<u8> { encode_amf3(&self.fight_report_dto) }
-    pub fn to_zlib_amf3_report_bytes(&self) -> Vec<u8> { encode_zlib_amf3(&self.fight_report_dto) }
+    pub fn to_amf3_report_bytes(&self) -> Vec<u8> {
+        encode_amf3(&self.fight_report_dto)
+    }
+
+    pub fn to_zlib_amf3_report_bytes(&self) -> Vec<u8> {
+        encode_zlib_amf3(&self.fight_report_dto)
+    }
+
+    pub fn to_both_report_bytes(&self) -> (Vec<u8>, Vec<u8>) {
+        let raw = encode_amf3(&self.fight_report_dto);
+        let zlib = compress_zlib_bytes(&raw);
+        (raw, zlib)
+    }
 }
 
 pub fn build_copy_drop_dto(drops: &[RewardEntry]) -> DtoValue {
@@ -954,9 +1011,33 @@ pub fn build_copy_drop_dto(drops: &[RewardEntry]) -> DtoValue {
     DtoValue::map([("copper", DtoValue::from(copper)), ("soul", DtoValue::from(soul)), ("item", DtoValue::Map(item_map))])
 }
 
+fn teams_have_disjoint_nonzero_hids(team1: &[CombatUnit], team2: &[CombatUnit]) -> bool {
+    for (idx, u2) in team2.iter().enumerate() {
+        if u2.hid == 0 {
+            return false;
+        }
+        if team1.iter().any(|u1| u1.hid == u2.hid) {
+            return false;
+        }
+        if team2[..idx].iter().any(|prev| prev.hid == u2.hid) {
+            return false;
+        }
+    }
+    true
+}
+
 pub(super) fn ensure_disjoint_team_hids(team1: &[CombatUnit], team2: &[CombatUnit]) -> Vec<CombatUnit> {
-    let mut seen: BTreeSet<u64> = team1.iter().map(|u| u.hid).collect();
-    let mut fixed = team2.to_vec();
+    let mut fixed = Vec::with_capacity(team2.len());
+    fixed.extend_from_slice(team2);
+    if teams_have_disjoint_nonzero_hids(team1, &fixed) {
+        return fixed;
+    }
+    let mut seen = Vec::with_capacity(team1.len() + fixed.len());
+    for u in team1 {
+        if !seen.contains(&u.hid) {
+            seen.push(u.hid);
+        }
+    }
     for (idx, u) in fixed.iter_mut().enumerate() {
         if u.hid == 0 || seen.contains(&u.hid) {
             let mut cand = 90_000_001u64 + idx as u64;
@@ -965,7 +1046,7 @@ pub(super) fn ensure_disjoint_team_hids(team1: &[CombatUnit], team2: &[CombatUni
             }
             u.hid = cand;
         }
-        seen.insert(u.hid);
+        seen.push(u.hid);
     }
     fixed
 }
@@ -1015,9 +1096,30 @@ pub fn build_attack_server_dto_with_extra(
     drops: &[RewardEntry],
     extra_monsters: BTreeMap<String, DtoValue>,
 ) -> DtoValue {
-    let safe_team2 = ensure_disjoint_team_hids(team1_units, team2_units);
+    if teams_have_disjoint_nonzero_hids(team1_units, team2_units) {
+        build_attack_server_dto_sanitized(brid, is_pvp, team1_units, team2_units, user1_dto, user2_dto, drops, extra_monsters)
+    } else {
+        let safe_team2 = ensure_disjoint_team_hids(team1_units, team2_units);
+        build_attack_server_dto_sanitized(brid, is_pvp, team1_units, &safe_team2, user1_dto, user2_dto, drops, extra_monsters)
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn build_attack_server_dto_sanitized(
+    brid: u64,
+    is_pvp: bool,
+    team1_units: &[CombatUnit],
+    safe_team2: &[CombatUnit],
+    user1_dto: DtoValue,
+    user2_dto: DtoValue,
+    drops: &[RewardEntry],
+    extra_monsters: BTreeMap<String, DtoValue>,
+) -> DtoValue {
     let build_team_dto = |units: &[CombatUnit]| {
-        let arr_hero: BTreeMap<String, DtoValue> = units.iter().enumerate().map(|(i, u)| ((i + 1).to_string(), u.to_unit_dto())).collect();
+        let mut arr_hero = BTreeMap::new();
+        for (i, u) in units.iter().enumerate() {
+            arr_hero.insert((i + 1).to_string(), u.to_unit_dto());
+        }
         let mut m = BTreeMap::new();
         for (k, v) in [("curRage", 0u32), ("rageMax", 100u32), ("morale", 0u32), ("purpleGold_morale", 0u32), ("jobLv", 0u32)] {
             m.insert(k.to_owned(), DtoValue::from(v));
@@ -1034,7 +1136,7 @@ pub fn build_attack_server_dto_with_extra(
         ("isPVP", DtoValue::from(u32::from(is_pvp))),
         ("replaceInfo", DtoValue::array([DtoValue::from(0u32)])),
         ("arrTeam1", DtoValue::array([build_team_dto(team1_units)])),
-        ("arrTeam2", DtoValue::array([build_team_dto(&safe_team2)])),
+        ("arrTeam2", DtoValue::array([build_team_dto(safe_team2)])),
         ("extraMonster", DtoValue::Map(extra_monsters)),
         ("skillRate", DtoValue::Map(BTreeMap::new())),
     ]);
@@ -1073,7 +1175,6 @@ fn resolve_effective_skill_channel(skill_id: u32, unit_atk_type: u8) -> u8 {
     if ch != 1 {
         return ch;
     }
-    // When `skill_channel` is still on the stub (Sima Yi's spell `10201` returns `1`), honor `unit_atk_type`.
     if db.skill_channel(10_201) == 1 && unit_atk_type >= 2 {
         return unit_atk_type.clamp(1, 5);
     }
@@ -1126,7 +1227,6 @@ fn execute_slot_strike(
 
     *attack_round_counter += 1;
 
-    // Channel 3: Heal lowest-HP% living ally (`UnitCalculator:_getActualCure`)
     if channel == 3 {
         let target_idx = attackers
             .iter()
@@ -1159,7 +1259,6 @@ fn execute_slot_strike(
         return;
     }
 
-    // Channel 4 | 5: Buff / Rage recovery for ally (`UnitCalculator:determineAttack`)
     if channel == 4 || channel == 5 {
         let target_idx = attackers
             .iter()
@@ -1190,7 +1289,6 @@ fn execute_slot_strike(
         return;
     }
 
-    // Channel 1 (Physical) or Channel 2 (Magical) matching `pack_battle.lua:3540-3602`
     let Some(d_idx) = defenders.iter().position(CombatUnit::is_alive) else { return; };
     let a = &mut attackers[a_idx];
     let d = &mut defenders[d_idx];
@@ -1218,7 +1316,6 @@ fn execute_slot_strike(
             (catk, d.pdef, sdiff)
         };
 
-        // `_getSkillValue`: q = skill_pct * (atk - def), shatter floor u = r * 5% * crit * parry
         let q: i128 = (i128::from(chan_atk - chan_def) * skill_pct_bp) / 10_000;
         let r: i128 = (i128::from(chan_atk.max(1)) * skill_pct_bp) / 10_000;
         let mut u_floor: i128 = (r * 500) / 10_000;
@@ -1230,10 +1327,8 @@ fn execute_slot_strike(
         }
         let shatter_floor = (u_floor as i64).max(1);
 
-        // `_getPhysicalDamage` / `_getSpellDamage`
         let l: i128 = (q * i128::from(10_000 + stat_diff_bp)) / 10_000;
 
-        // `_getfinalFactor` & `_getSkillFactor` (`98..101`, `51..52`, `138..141`)
         let mode_bp = if is_pvp {
             (a.pvp_dmg_bp - d.pvp_avoid_bp).clamp(-8_000, 8_000)
         } else {
@@ -1299,10 +1394,12 @@ pub fn simulate_battle_with_extra(
     drops: &[RewardEntry],
     extra_monsters: BTreeMap<String, DtoValue>,
 ) -> SimulatedBattle {
-    let safe_initial_t2 = ensure_disjoint_team_hids(initial_team1, initial_team2);
-    let server_attack_dto = build_attack_server_dto_with_extra(brid, is_pvp, initial_team1, &safe_initial_t2, user1_dto, user2_dto, drops, extra_monsters);
+    let mut t2 = ensure_disjoint_team_hids(initial_team1, initial_team2);
+    let server_attack_dto = build_attack_server_dto_sanitized(brid, is_pvp, initial_team1, &t2, user1_dto, user2_dto, drops, extra_monsters);
 
-    let (mut t1, mut t2, mut steps) = (initial_team1.to_vec(), safe_initial_t2, Vec::new());
+    let mut t1 = Vec::with_capacity(initial_team1.len());
+    t1.extend_from_slice(initial_team1);
+    let mut steps = Vec::with_capacity(((t1.len() + t2.len()) * 4).max(16));
     let (mut round, mut attack_round_counter) = (0u32, 0u32);
     let mut rng = BattleRng::new(brid);
 
@@ -1333,95 +1430,82 @@ pub fn simulate_battle_with_extra(
         ])])
     };
 
-    let arr_reaction_log = DtoValue::Array(
-        steps
-            .iter()
-            .map(|s| {
-                DtoValue::map([
-                    ("round", DtoValue::from(s.round)),
-                    ("attackRound", DtoValue::from(s.attack_round)),
-                    ("atk", DtoValue::from(s.attacker_hid)),
-                    ("skillIndex", DtoValue::from(s.skill_index)),
-                    ("skillId", DtoValue::from(s.skill_id)),
-                    ("arrReaction", reaction_arr(s)),
-                ])
-            })
-            .collect(),
-    );
-
-    let rage_queue = DtoValue::Array(
-        steps
-            .iter()
-            .filter(|s| s.is_rage_skill)
-            .map(|s| {
-                DtoValue::map([
-                    ("round", DtoValue::from(s.round)),
-                    ("attackRound", DtoValue::from(s.attack_round)),
-                    ("attackRoundNum", DtoValue::from(s.attack_round)),
-                    ("atk", DtoValue::from(s.attacker_hid)),
-                    ("hid", DtoValue::from(s.attacker_hid)),
-                    ("skillIndex", DtoValue::from(s.skill_index)),
-                    ("skillId", DtoValue::from(s.skill_id)),
-                    ("fireRageType", DtoValue::from(1u32)),
-                    ("isUserJump", DtoValue::from(false)),
-                    ("arrReaction", reaction_arr(s)),
-                ])
-            })
-            .collect(),
-    );
+    let rage_count = steps.iter().filter(|s| s.is_rage_skill).count();
+    let mut reaction_log_vec = Vec::with_capacity(steps.len());
+    let mut rage_queue_vec = Vec::with_capacity(rage_count);
+    for s in &steps {
+        if s.is_rage_skill {
+            rage_queue_vec.push(DtoValue::map([
+                ("round", DtoValue::from(s.round)),
+                ("attackRound", DtoValue::from(s.attack_round)),
+                ("attackRoundNum", DtoValue::from(s.attack_round)),
+                ("atk", DtoValue::from(s.attacker_hid)),
+                ("hid", DtoValue::from(s.attacker_hid)),
+                ("skillIndex", DtoValue::from(s.skill_index)),
+                ("skillId", DtoValue::from(s.skill_id)),
+                ("fireRageType", DtoValue::from(1u32)),
+                ("isUserJump", DtoValue::from(false)),
+                ("arrReaction", reaction_arr(s)),
+            ]));
+        }
+        reaction_log_vec.push(DtoValue::map([
+            ("round", DtoValue::from(s.round)),
+            ("attackRound", DtoValue::from(s.attack_round)),
+            ("atk", DtoValue::from(s.attacker_hid)),
+            ("skillIndex", DtoValue::from(s.skill_index)),
+            ("skillId", DtoValue::from(s.skill_id)),
+            ("arrReaction", reaction_arr(s)),
+        ]));
+    }
+    let arr_reaction_log = DtoValue::Array(reaction_log_vec);
+    let rage_queue = DtoValue::Array(rage_queue_vec);
 
     let team_res_dto = |units: &[CombatUnit]| {
-        DtoValue::Array(
-            units
-                .iter()
-                .map(|u| {
-                    DtoValue::map([
-                        ("hid", DtoValue::from(u.hid)),
-                        ("htid", DtoValue::from(u.htid as i64)),
-                        ("curHp", DtoValue::from(u.cur_hp)),
-                        ("maxHp", DtoValue::from(u.max_hp)),
-                        ("costHp", DtoValue::from((u.max_hp - u.cur_hp).max(0))),
-                        ("curRage", DtoValue::from(u.cur_rage)),
-                        ("curGildedEnergy", DtoValue::from(0u32)),
-                    ])
-                })
-                .collect(),
-        )
+        let mut out = Vec::with_capacity(units.len());
+        for u in units {
+            out.push(DtoValue::map([
+                ("hid", DtoValue::from(u.hid)),
+                ("htid", DtoValue::from(u.htid as i64)),
+                ("curHp", DtoValue::from(u.cur_hp)),
+                ("maxHp", DtoValue::from(u.max_hp)),
+                ("costHp", DtoValue::from((u.max_hp - u.cur_hp).max(0))),
+                ("curRage", DtoValue::from(u.cur_rage)),
+                ("curGildedEnergy", DtoValue::from(0u32)),
+            ]));
+        }
+        DtoValue::Array(out)
     };
 
-    let hero_percent_info = DtoValue::Array(
-        t1.iter()
-            .chain(t2.iter())
-            .map(|u| {
-                DtoValue::map([
-                    ("hid", DtoValue::from(u.hid)),
-                    ("hp_percent", DtoValue::from(((u.cur_hp.max(0) * 100) / u.max_hp.max(1)).clamp(0, 100))),
-                    ("rage_percent", DtoValue::from(((i64::from(u.cur_rage.max(0)) * 100) / i64::from(u.max_rage.max(1))).clamp(0, 100))),
-                ])
-            })
-            .collect(),
-    );
+    let mut hero_pct_vec = Vec::with_capacity(t1.len() + t2.len());
+    for u in t1.iter().chain(t2.iter()) {
+        hero_pct_vec.push(DtoValue::map([
+            ("hid", DtoValue::from(u.hid)),
+            ("hp_percent", DtoValue::from(((u.cur_hp.max(0) * 100) / u.max_hp.max(1)).clamp(0, 100))),
+            ("rage_percent", DtoValue::from(((i64::from(u.cur_rage.max(0)) * 100) / i64::from(u.max_rage.max(1))).clamp(0, 100))),
+        ]));
+    }
+    let hero_percent_info = DtoValue::Array(hero_pct_vec);
 
     let build_stat_team = |units: &[CombatUnit], is_enemy: bool| {
-        let all_damage: i64 = units.iter().map(|u| u.damage_dealt).sum();
-        let all_cure: i64 = units.iter().map(|u| u.cure_done).sum();
-        let info = units
-            .iter()
-            .map(|u| {
-                DtoValue::map([
-                    ("isEnemy", DtoValue::from(is_enemy)),
-                    ("hid", DtoValue::from(u.hid)),
-                    ("htid", DtoValue::from(u.htid as i64)),
-                    ("dress_id", DtoValue::from(u.dress_id)),
-                    ("awake_rank", DtoValue::from(u.awake_rank)),
-                    ("awake_level", DtoValue::from(u.awake_level)),
-                    ("numOfCure", DtoValue::from(u.cure_done)),
-                    ("numOfDamage", DtoValue::from(u.damage_dealt)),
-                    ("numOfBeDamage", DtoValue::from(u.damage_taken)),
-                    ("numOfKill", DtoValue::from(u.kills)),
-                ])
-            })
-            .collect();
+        let mut all_damage = 0i64;
+        let mut all_cure = 0i64;
+        let mut info = Vec::with_capacity(units.len());
+        for u in units {
+            all_damage += u.damage_dealt;
+            all_cure += u.cure_done;
+            info.push(DtoValue::map([
+                ("isEnemy", DtoValue::from(is_enemy)),
+                ("hid", DtoValue::from(u.hid)),
+                ("htid", DtoValue::from(u.htid as i64)),
+                ("dress_id", DtoValue::from(u.dress_id)),
+                ("awake_rank", DtoValue::from(u.awake_rank)),
+                ("awake_level", DtoValue::from(u.awake_level)),
+                ("numOfCure", DtoValue::from(u.cure_done)),
+                ("numOfDamage", DtoValue::from(u.damage_dealt)),
+                ("numOfBeDamage", DtoValue::from(u.damage_taken)),
+                ("numOfKill", DtoValue::from(u.kills)),
+            ]));
+        }
         DtoValue::map([
             ("allCure", DtoValue::from(all_cure)),
             ("allDamage", DtoValue::from(all_damage)),
@@ -1469,6 +1553,66 @@ pub fn simulate_battle_with_extra(
     }
 }
 
+fn extract_units_from_squad_and_lookup<'a, F>(
+    utid: u32,
+    player_level: u32,
+    formation: &[u64; 6],
+    mut squad_in: gserver_data::SquadCalcInput,
+    get_hero: F,
+) -> (Vec<CombatUnit>, u64)
+where
+    F: Fn(u64) -> Option<&'a HeroInstance>,
+{
+    let db = gserver_data::AuthenticGameDb::global();
+    let unbumped_fc = if squad_in.slots[0].as_ref().is_some_and(|s| s.level < player_level) {
+        let fc = db.compute_squad(&squad_in).total_fight_force;
+        if let Some(ref mut lead_slot) = squad_in.slots[0] {
+            lead_slot.level = player_level;
+        }
+        Some(fc)
+    } else {
+        None
+    };
+    let mut squad_out = db.compute_squad(&squad_in);
+    let total_fc = unbumped_fc.unwrap_or(squad_out.total_fight_force);
+
+    let mut units = Vec::with_capacity(6);
+    for (slot, &hid) in formation.iter().enumerate() {
+        if hid == 0 {
+            continue;
+        }
+        let Some(hero) = get_hero(hid) else {
+            continue;
+        };
+        let eff_level = if slot == 0 && hero.level < player_level { player_level } else { hero.level };
+        let unit = if let Some(mut st) = squad_out.slot_stats[slot].take() {
+            let immune_ids = std::mem::take(&mut st.immune_ids);
+            CombatUnit::from_hero_parts(hero, eff_level, &st, immune_ids, slot as u32)
+        } else {
+            CombatUnit::from_hero_with_level_override(hero, eff_level, slot as u32)
+        };
+        units.push(unit);
+    }
+    if units.is_empty() {
+        units.push(CombatUnit::from_hero(
+            &HeroInstance::from_template(10_000_001, utid.max(1), player_level.max(1)),
+            0,
+        ));
+    }
+    (units, total_fc)
+}
+
+pub(super) fn extract_player_combat_units_with_fc(player: &PlayerState) -> (Vec<CombatUnit>, u64) {
+    let squad_in = player.roster.build_squad_calc_input(player.uid, player.is_tm);
+    extract_units_from_squad_and_lookup(
+        player.utid,
+        player.level,
+        &player.roster.formation,
+        squad_in,
+        |hid| player.roster.heroes.get(&hid),
+    )
+}
+
 pub fn extract_player_combat_units(player: &PlayerState) -> Vec<CombatUnit> {
     let mut squad_in = player.roster.build_squad_calc_input(player.uid, player.is_tm);
     if let Some(ref mut lead_slot) = squad_in.slots[0] {
@@ -1476,30 +1620,24 @@ pub fn extract_player_combat_units(player: &PlayerState) -> Vec<CombatUnit> {
             lead_slot.level = player.level;
         }
     }
-    let squad_out = gserver_data::AuthenticGameDb::global().compute_squad(&squad_in);
-    let mut units: Vec<CombatUnit> = player
-        .roster
-        .formation
-        .iter()
-        .enumerate()
-        .filter(|&(_, &hid)| hid != 0)
-        .filter_map(|(slot, hid)| {
-            let hero = player.roster.heroes.get(hid)?;
-            let mut synced_hero;
-            let hero_ref = if slot == 0 && hero.level < player.level {
-                synced_hero = hero.clone();
-                synced_hero.level = player.level;
-                &synced_hero
-            } else {
-                hero
-            };
-            if let Some(ref st) = squad_out.slot_stats[slot] {
-                Some(CombatUnit::from_hero_with_stats(hero_ref, st, slot as u32))
-            } else {
-                Some(CombatUnit::from_hero(hero_ref, slot as u32))
-            }
-        })
-        .collect();
+    let mut squad_out = gserver_data::AuthenticGameDb::global().compute_squad(&squad_in);
+    let mut units = Vec::with_capacity(6);
+    for (slot, &hid) in player.roster.formation.iter().enumerate() {
+        if hid == 0 {
+            continue;
+        }
+        let Some(hero) = player.roster.heroes.get(&hid) else {
+            continue;
+        };
+        let eff_level = if slot == 0 && hero.level < player.level { player.level } else { hero.level };
+        let unit = if let Some(mut st) = squad_out.slot_stats[slot].take() {
+            let immune_ids = std::mem::take(&mut st.immune_ids);
+            CombatUnit::from_hero_parts(hero, eff_level, &st, immune_ids, slot as u32)
+        } else {
+            CombatUnit::from_hero_with_level_override(hero, eff_level, slot as u32)
+        };
+        units.push(unit);
+    }
     if units.is_empty() {
         units.push(CombatUnit::from_hero(
             &HeroInstance::from_template(10_000_001, player.utid.max(1), player.level.max(1)),
@@ -1507,6 +1645,156 @@ pub fn extract_player_combat_units(player: &PlayerState) -> Vec<CombatUnit> {
         ));
     }
     units
+}
+
+#[derive(Debug, Clone)]
+pub(super) struct CombatPlayerSnapshot {
+    pub(super) uid: u64,
+    pub(super) is_tm: bool,
+    pub(super) pid: String,
+    pub(super) uname: String,
+    pub(super) utid: u32,
+    pub(super) level: u32,
+    pub(super) vip: u32,
+    pub(super) dress_id: u32,
+    pub(super) formation: [u64; 6],
+    pub(super) formation_heroes: Vec<HeroInstance>,
+    pub(super) squad_base: Option<std::sync::Arc<gserver_data::SquadCalcInput>>,
+}
+
+impl CombatPlayerSnapshot {
+    pub(super) fn from_player(p: &PlayerState) -> Self {
+        let active_count = p.roster.formation.iter().filter(|&&hid| hid != 0).count();
+        let mut formation_heroes = Vec::with_capacity(active_count);
+        for &hid in &p.roster.formation {
+            if hid != 0 && !formation_heroes.iter().any(|h: &HeroInstance| h.hid == hid) {
+                if let Some(hero) = p.roster.heroes.get(&hid) {
+                    formation_heroes.push(hero.clone());
+                }
+            }
+        }
+        Self {
+            uid: p.uid,
+            is_tm: p.is_tm,
+            pid: p.pid.clone(),
+            uname: p.uname.clone(),
+            utid: p.utid,
+            level: p.level,
+            vip: p.vip,
+            dress_id: p.dress_id,
+            formation: p.roster.formation,
+            formation_heroes,
+            squad_base: p.roster.squad_base_arc(),
+        }
+    }
+
+    pub(super) fn update_from_player(&mut self, p: &PlayerState) {
+        self.uid = p.uid;
+        self.is_tm = p.is_tm;
+        if self.pid != p.pid {
+            self.pid.clone_from(&p.pid);
+        }
+        if self.uname != p.uname {
+            self.uname.clone_from(&p.uname);
+        }
+        self.utid = p.utid;
+        self.level = p.level;
+        self.vip = p.vip;
+        self.dress_id = p.dress_id;
+        self.squad_base = p.roster.squad_base_arc();
+        self.formation = p.roster.formation;
+        self.formation_heroes.clear();
+        for &hid in &p.roster.formation {
+            if hid != 0 && !self.formation_heroes.iter().any(|h| h.hid == hid) {
+                if let Some(hero) = p.roster.heroes.get(&hid) {
+                    self.formation_heroes.push(hero.clone());
+                }
+            }
+        }
+    }
+
+    pub(super) fn hero_by_hid(&self, hid: u64) -> Option<&HeroInstance> {
+        self.formation_heroes.iter().find(|h| h.hid == hid)
+    }
+
+    pub(super) fn lead_htid(&self) -> u32 {
+        self.formation
+            .iter()
+            .copied()
+            .find(|&hid| hid != 0)
+            .and_then(|hid| self.hero_by_hid(hid))
+            .map(|h| h.htid)
+            .filter(|&htid| htid > 0)
+            .unwrap_or_else(|| self.utid.max(1))
+    }
+
+    fn build_squad_calc_input(&self) -> gserver_data::SquadCalcInput {
+        let mut squad = self
+            .squad_base
+            .as_deref()
+            .cloned()
+            .or_else(|| gserver_data::AuthenticGameDb::global().cached_player_squad_input(self.uid, self.is_tm))
+            .unwrap_or_else(|| gserver_data::SquadCalcInput {
+                is_tm: self.is_tm,
+                ..gserver_data::SquadCalcInput::default()
+            });
+        squad.is_tm = self.is_tm;
+        for (idx, &hid) in self.formation.iter().enumerate() {
+            if hid == 0 {
+                squad.slots[idx] = None;
+                continue;
+            }
+            let Some(live_hero) = self.hero_by_hid(hid) else {
+                squad.slots[idx] = None;
+                continue;
+            };
+            let mut h_in = live_hero.to_calc_input();
+            if let Some(prev_slot) = squad.slots[idx].take() {
+                if h_in.arms.is_empty() {
+                    h_in.arms = prev_slot.arms;
+                }
+                if h_in.spirits.is_empty() {
+                    h_in.spirits = prev_slot.spirits;
+                }
+                if h_in.extra_equips.is_empty() {
+                    h_in.extra_equips = prev_slot.extra_equips;
+                }
+                if prev_slot.hid == hid {
+                    h_in.hero_star_level = h_in.hero_star_level.max(prev_slot.hero_star_level);
+                    h_in.hero_star_pos = h_in.hero_star_pos.max(prev_slot.hero_star_pos);
+                    h_in.gold_rank = prev_slot.gold_rank;
+                    h_in.gold_level = prev_slot.gold_level;
+                    h_in.dark_gold_rank = prev_slot.dark_gold_rank;
+                    h_in.purple_gold_rank = prev_slot.purple_gold_rank;
+                    h_in.color_gold_rank = prev_slot.color_gold_rank;
+                    h_in.nirvana_gold_rank = prev_slot.nirvana_gold_rank;
+                    h_in.gild_gold_rank = prev_slot.gild_gold_rank;
+                    h_in.iron_gold_rank = prev_slot.iron_gold_rank;
+                    if h_in.wash_attrs.is_empty() {
+                        h_in.wash_attrs = prev_slot.wash_attrs;
+                    }
+                }
+            }
+            squad.slots[idx] = Some(h_in);
+        }
+        squad
+    }
+
+    pub(super) fn fight_force(&self) -> u64 {
+        gserver_data::AuthenticGameDb::global()
+            .compute_squad(&self.build_squad_calc_input())
+            .total_fight_force
+    }
+
+    pub(super) fn extract_combat_units_with_fc(&self) -> (Vec<CombatUnit>, u64) {
+        extract_units_from_squad_and_lookup(
+            self.utid,
+            self.level,
+            &self.formation,
+            self.build_squad_calc_input(),
+            |hid| self.hero_by_hid(hid),
+        )
+    }
 }
 
 pub(super) fn normalize_protagonist_utid(utid: u32, uid: u64) -> u32 {

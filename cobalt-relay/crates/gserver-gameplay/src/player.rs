@@ -201,7 +201,7 @@ pub enum BagDelta {
     Remove { gid: u32 },
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BagState {
     pub slots: BTreeMap<u32, BagItem>,
     pub grid_max: BTreeMap<BagCategory, u32>,
@@ -230,7 +230,119 @@ impl BagState {
     }
 
     pub fn count_by_tid(&self, tid: u32) -> u32 {
-        self.slots.values().filter(|it| it.item_template_id == tid).map(|it| it.item_num).sum()
+        let (start, end) = BagCategory::from_template_id(tid).gid_range();
+        self.slots
+            .range(start..=end)
+            .filter(|(_, it)| it.item_template_id == tid)
+            .map(|(_, it)| it.item_num)
+            .fold(0u32, u32::saturating_add)
+    }
+
+    pub fn can_fit_item(&self, tid: u32, qty: u32) -> bool {
+        self.can_fit_items([(tid, qty)])
+    }
+
+    pub fn can_fit_items(&self, items: impl IntoIterator<Item = (u32, u32)>) -> bool {
+        self.can_fit_items_after_consuming(None, items)
+    }
+
+    pub fn can_fit_items_after_consuming(
+        &self,
+        consume_opt: Option<(u32, u32)>,
+        items: impl IntoIterator<Item = (u32, u32)>,
+    ) -> bool {
+        let mut consume_cat: Option<BagCategory> = None;
+        let mut freed_total = 0u32;
+        let mut freed_in_cap = 0u32;
+        let mut surviving_consumed_tid = false;
+        let mut consumed_tid_active: Option<u32> = None;
+
+        if let Some((c_tid, c_qty)) = consume_opt {
+            if c_qty > 0 {
+                consumed_tid_active = Some(c_tid);
+                let cat = BagCategory::from_template_id(c_tid);
+                consume_cat = Some(cat);
+                let (c_start, c_end) = cat.gid_range();
+                let c_max = self.max_grids(cat);
+                let c_cap_end = c_start.saturating_add(c_max.saturating_sub(1)).min(c_end);
+                let mut rem = c_qty;
+                for (&gid, slot) in self.slots.range(c_start..=c_end) {
+                    if slot.item_template_id == c_tid {
+                        if rem > 0 && slot.item_num <= rem {
+                            rem -= slot.item_num;
+                            freed_total += 1;
+                            if c_max > 0 && gid <= c_cap_end {
+                                freed_in_cap += 1;
+                            }
+                        } else {
+                            rem = 0;
+                            surviving_consumed_tid = true;
+                        }
+                    }
+                }
+            }
+        }
+
+        let mut needed_slots = [0u32; 42];
+        let mut any_needed = false;
+        let mut first_new_tid: Option<u32> = None;
+        let mut extra_new_tids: Vec<u32> = Vec::new();
+
+        for (tid, qty) in items {
+            if qty == 0 {
+                continue;
+            }
+            let cat = BagCategory::from_template_id(tid);
+            let idx = cat as usize;
+            if cat.is_stackable() {
+                let exists_in_bag = if consumed_tid_active == Some(tid) {
+                    surviving_consumed_tid
+                } else {
+                    let (start, end) = cat.gid_range();
+                    self.slots.range(start..=end).any(|(_, it)| it.item_template_id == tid)
+                };
+                if !exists_in_bag && first_new_tid != Some(tid) && !extra_new_tids.contains(&tid) {
+                    if first_new_tid.is_none() {
+                        first_new_tid = Some(tid);
+                    } else {
+                        extra_new_tids.push(tid);
+                    }
+                    needed_slots[idx] = needed_slots[idx].saturating_add(1);
+                    any_needed = true;
+                }
+            } else {
+                needed_slots[idx] = needed_slots[idx].saturating_add(qty);
+                any_needed = true;
+            }
+        }
+
+        if !any_needed {
+            return true;
+        }
+
+        for cat in BagCategory::ALL {
+            let needed = needed_slots[cat as usize];
+            if needed == 0 {
+                continue;
+            }
+            let max_g = self.max_grids(cat);
+            if max_g == 0 {
+                return false;
+            }
+            let (start, range_end) = cat.gid_range();
+            let cap_end = start.saturating_add(max_g.saturating_sub(1)).min(range_end);
+            let eff_cap = cap_end - start + 1;
+            let (f_tot, f_cap) = if Some(cat) == consume_cat { (freed_total, freed_in_cap) } else { (0, 0) };
+            let used_tot = self.used_grids(cat).saturating_sub(f_tot);
+            if used_tot.saturating_add(needed) > max_g {
+                return false;
+            }
+            let used_cap = (self.slots.range(start..=cap_end).count() as u32).saturating_sub(f_cap);
+            if used_cap.saturating_add(needed) > eff_cap {
+                return false;
+            }
+        }
+        true
     }
 
     pub fn used_grids(&self, cat: BagCategory) -> u32 {
@@ -284,12 +396,23 @@ impl BagState {
         if qty == 0 {
             return Ok(Vec::new());
         }
-        if self.count_by_tid(tid) < qty {
+        let (start, end) = BagCategory::from_template_id(tid).gid_range();
+        let mut total = 0u32;
+        let mut gids = Vec::new();
+        for (&g, it) in self.slots.range(start..=end) {
+            if it.item_template_id == tid {
+                total = total.saturating_add(it.item_num);
+                gids.push(g);
+                if total >= qty {
+                    break;
+                }
+            }
+        }
+        if total < qty {
             return Err("not_enough_items");
         }
         let mut remaining = qty;
-        let gids: Vec<u32> = self.slots.iter().filter(|(_, it)| it.item_template_id == tid).map(|(&g, _)| g).collect();
-        let mut deltas = Vec::new();
+        let mut deltas = Vec::with_capacity(gids.len());
         for gid in gids {
             if remaining == 0 {
                 break;
@@ -558,11 +681,29 @@ impl HeroInstance {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Clone, Default)]
+struct SquadBaseCache(Option<std::sync::Arc<gserver_data::SquadCalcInput>>);
+
+impl std::fmt::Debug for SquadBaseCache {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("SquadBaseCache(..)")
+    }
+}
+
+impl PartialEq for SquadBaseCache {
+    fn eq(&self, _other: &Self) -> bool {
+        true
+    }
+}
+
+impl Eq for SquadBaseCache {}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HeroRoster {
     pub heroes: BTreeMap<u64, HeroInstance>,
     pub formation: [u64; 6],
     next_hid: u64,
+    squad_base: SquadBaseCache,
 }
 
 impl HeroRoster {
@@ -576,7 +717,20 @@ impl HeroRoster {
         let main_hid = 10_000_001;
         let mut heroes = BTreeMap::new();
         heroes.insert(main_hid, HeroInstance::from_template(main_hid, protagonist_htid, level));
-        Self { heroes, formation: [main_hid, 0, 0, 0, 0, 0], next_hid: main_hid + 1 }
+        Self {
+            heroes,
+            formation: [main_hid, 0, 0, 0, 0, 0],
+            next_hid: main_hid + 1,
+            squad_base: SquadBaseCache::default(),
+        }
+    }
+
+    pub fn set_squad_base(&mut self, input: gserver_data::SquadCalcInput) {
+        self.squad_base.0 = Some(std::sync::Arc::new(input));
+    }
+
+    pub fn squad_base_arc(&self) -> Option<std::sync::Arc<gserver_data::SquadCalcInput>> {
+        self.squad_base.0.clone()
     }
 
     pub fn recruit_hero_to_bench(&mut self, htid: u32, level: u32, now_ts: u64) -> (HeroInstance, PushPacket) {
@@ -630,13 +784,17 @@ impl HeroRoster {
     }
 
     pub fn build_squad_calc_input(&self, uid: u64, is_tm: bool) -> gserver_data::SquadCalcInput {
-        let db = gserver_data::AuthenticGameDb::global();
-        let mut squad = db
-            .cached_player_squad_input(uid, is_tm)
+        let mut squad = self
+            .squad_base
+            .0
+            .as_deref()
+            .cloned()
+            .or_else(|| gserver_data::AuthenticGameDb::global().cached_player_squad_input(uid, is_tm))
             .unwrap_or_else(|| gserver_data::SquadCalcInput {
                 is_tm,
                 ..gserver_data::SquadCalcInput::default()
             });
+        squad.is_tm = is_tm;
         for (idx, &hid) in self.formation.iter().enumerate() {
             if hid == 0 {
                 squad.slots[idx] = None;
@@ -769,7 +927,52 @@ macro_rules! for_u64_currencies {
     };
 }
 
-#[derive(Debug, Clone)]
+fn squad_calc_inputs_eq(a: &gserver_data::SquadCalcInput, b: &gserver_data::SquadCalcInput) -> bool {
+    let gserver_data::SquadCalcInput {
+        is_tm,
+        slots,
+        partner_htids,
+        buddies,
+        god_animals,
+        top_animals,
+        fashions,
+        astrolabe_max_node,
+    } = a;
+    *is_tm == b.is_tm
+        && *astrolabe_max_node == b.astrolabe_max_node
+        && slots == &b.slots
+        && partner_htids == &b.partner_htids
+        && buddies == &b.buddies
+        && god_animals == &b.god_animals
+        && top_animals == &b.top_animals
+        && fashions == &b.fashions
+}
+
+#[derive(Default)]
+struct FightForceCache(std::sync::Mutex<Option<Box<(gserver_data::SquadCalcInput, u64)>>>);
+
+impl std::fmt::Debug for FightForceCache {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("FightForceCache(..)")
+    }
+}
+
+impl Clone for FightForceCache {
+    fn clone(&self) -> Self {
+        let cached = self.0.lock().ok().and_then(|g| g.clone());
+        Self(std::sync::Mutex::new(cached))
+    }
+}
+
+impl PartialEq for FightForceCache {
+    fn eq(&self, _other: &Self) -> bool {
+        true
+    }
+}
+
+impl Eq for FightForceCache {}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PlayerState {
     pub uid: u64,
     pub is_tm: bool,
@@ -851,6 +1054,7 @@ pub struct PlayerState {
     pub online_accum_secs: u64,
     pub bag: BagState,
     pub roster: HeroRoster,
+    fc_cache: FightForceCache,
 }
 
 fn tick_pool(val: &mut u32, ts: &mut u64, cap: u32, interval: u64, now_ts: u64) {
@@ -945,6 +1149,7 @@ impl PlayerState {
                     online_accum_secs: 1_800,
                     bag: BagState::new(),
                     roster: HeroRoster::new_with_protagonist(utid, 1),
+                    fc_cache: FightForceCache::default(),
                 }
             };
         }
@@ -978,11 +1183,32 @@ impl PlayerState {
     }
 
     pub fn recompute_fight_force(&self) -> u64 {
-        self.compute_squad_combat_output().total_fight_force
+        let input = self.roster.build_squad_calc_input(self.uid, self.is_tm);
+        let fc = gserver_data::AuthenticGameDb::global()
+            .compute_squad(&input)
+            .total_fight_force;
+        if let Ok(mut guard) = self.fc_cache.0.lock() {
+            *guard = Some(Box::new((input, fc)));
+        }
+        fc
     }
 
     pub fn fight_force(&self) -> u64 {
-        self.recompute_fight_force()
+        let input = self.roster.build_squad_calc_input(self.uid, self.is_tm);
+        if let Ok(guard) = self.fc_cache.0.lock() {
+            if let Some(ref cached) = *guard {
+                if squad_calc_inputs_eq(&cached.0, &input) {
+                    return cached.1;
+                }
+            }
+        }
+        let fc = gserver_data::AuthenticGameDb::global()
+            .compute_squad(&input)
+            .total_fight_force;
+        if let Ok(mut guard) = self.fc_cache.0.lock() {
+            *guard = Some(Box::new((input, fc)));
+        }
+        fc
     }
 
     pub fn currency_by_price_type(&self, price_type: u32) -> u64 {
@@ -1227,5 +1453,55 @@ mod tests {
         assert_eq!(user_dto.get("tower_coin").and_then(DtoValue::as_u64), Some(3_800));
         assert_eq!(user_dto.get("awakeArm_coin").and_then(DtoValue::as_u64), Some(2_000));
         assert_eq!(user_dto.get("godarm_coin").and_then(DtoValue::as_u64), Some(800));
+    }
+
+    #[test]
+    fn fight_force_cache_hits_invalidates_on_mutation_and_preserves_partial_eq() {
+        let mut p1 = PlayerState::new(5001, "CacheHero", 1);
+        let p2 = p1.clone();
+        assert_eq!(p1, p2);
+
+        let fc0 = p1.fight_force();
+        assert!(fc0 > 0);
+        // p1 now has populated fc_cache while p2 has empty fc_cache; PartialEq must remain true
+        assert_eq!(p1, p2);
+        assert_eq!(p1.fight_force(), fc0);
+
+        let main_hid = p1.protagonist_hid();
+        p1.roster.heroes.get_mut(&main_hid).unwrap().level = 50;
+        p1.roster.heroes.get_mut(&main_hid).unwrap().recalculate_stats();
+        let fc1 = p1.fight_force();
+        assert!(fc1 > fc0);
+        assert_eq!(p1.fight_force(), p1.recompute_fight_force());
+
+        let (_, _) = p1.roster.recruit_hero(201, 50, 1_700_000_000);
+        let fc2 = p1.fight_force();
+        assert!(fc2 > fc1);
+        assert_eq!(fc2, p1.recompute_fight_force());
+    }
+
+    #[test]
+    fn bag_can_fit_items_and_category_range_consume_cover_stackable_and_nonstackable() {
+        let mut bag = BagState::new();
+        bag.grid_max.insert(BagCategory::Item, 2);
+        bag.grid_max.insert(BagCategory::Arm, 2);
+
+        assert!(bag.can_fit_items([(16_011, 5), (16_011, 3), (16_012, 1)]));
+        assert!(!bag.can_fit_items([(16_011, 1), (16_012, 1), (16_013, 1)]));
+        assert!(bag.can_fit_items([(101_001, 2)]));
+        assert!(!bag.can_fit_items([(101_001, 3)]));
+
+        bag.add_item(16_011, 10, 1_700_000_000).unwrap();
+        bag.add_item(16_012, 5, 1_700_000_000).unwrap();
+        assert!(!bag.can_fit_item(16_013, 1));
+        assert!(bag.can_fit_items_after_consuming(Some((16_011, 10)), [(16_013, 1)]));
+        assert!(!bag.can_fit_items_after_consuming(Some((16_011, 9)), [(16_013, 1)]));
+
+        assert_eq!(bag.count_by_tid(16_011), 10);
+        bag.consume_item(16_011, 4).unwrap();
+        assert_eq!(bag.count_by_tid(16_011), 6);
+        bag.consume_item(16_011, 6).unwrap();
+        assert_eq!(bag.count_by_tid(16_011), 0);
+        assert!(bag.can_fit_item(16_013, 1));
     }
 }

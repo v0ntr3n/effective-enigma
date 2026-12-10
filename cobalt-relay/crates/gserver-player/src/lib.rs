@@ -22,8 +22,8 @@ pub use formation::{
 pub use json::{JsonObjReader, JsonValue};
 pub use models::{
     parse_server_id_from_group, to_vnsg2_other_position_info, vip_level_from_exp, Account,
-    CurrencyType, EquippedItem, Gender, HeroInstance, PlayerProfile, StarterHeroSeed,
-    StarterItemSeed, StarterPackConfig, MAX_LUA_SAFE_INT, VIP_RECHARGE_REQUIRE,
+    CurrencyType, CurrencyWallet, EquippedItem, Gender, HeroInstance, PlayerProfile,
+    StarterHeroSeed, StarterItemSeed, StarterPackConfig, MAX_LUA_SAFE_INT, VIP_RECHARGE_REQUIRE,
 };
 pub use mutations::{
     ArmReinforceOutcome, ArmReinforceStep, ArmUpgradeOutcome, AwakeUpgradeOutcome,
@@ -34,7 +34,7 @@ pub use mutations::{
     TreasureReinforceOutcome, TreasureUpgradeOutcome, UseBagItemOutcome, UseItemEffect,
     UseItemOutcome,
 };
-pub use store::{atomic_write_bytes, PlayerStore, RecoveryReport};
+pub use store::{atomic_write_bytes, PlayerStore, Realm, RecoveryReport};
 pub use treasure_exp::{
     treasure_exp_curve, treasure_level_for_total_exp, treasure_provide_exp_and_copper,
     treasure_total_exp_for_level,

@@ -7,6 +7,7 @@ use gserver_protocol::{RpcRequest, Value};
 use crate::bridge::{dto_to_amf3, player_json_to_amf3, u64_to_amf3};
 use super::ctx::*;
 use super::mine::*;
+use super::pvp_cross_modes::{PvpGuardFallback, build_pvp_combat_opponent};
 
 pub(super) fn try_handle_forge_mine_progression_rpc(
     ctx: &mut RpcCtx<'_>,
@@ -671,11 +672,11 @@ pub(super) fn try_handle_forge_mine_progression_rpc(
         
         "mine.getSelfInfo" | "worldMine.getMyInfo" => {
             let (state_key, is_cs) = mine_state_key(m);
-            let Some(caller_snapshot) = ctx.store.get_player(uid).cloned() else {
+            let Some(caller_snapshot) = ctx.store.get_player(uid) else {
                 return rpc_err("player_missing");
             };
             let shared_pits =
-                load_shared_mine_pits(ctx.store, is_cs, is_tm, now_ts, Some((&caller_snapshot, state_key)));
+                load_shared_mine_pits(ctx.store, is_cs, is_tm, now_ts, Some((caller_snapshot, state_key)));
             let self_arr: Vec<Value> = shared_pits
                 .values()
                 .filter(|pit| pit.get("occupant_uid").and_then(PlayerJson::as_u64) == Some(uid))
@@ -692,11 +693,11 @@ pub(super) fn try_handle_forge_mine_progression_rpc(
         "mine.getMyPageInfo" | "mine.getPageInfo" | "worldMine.getMyPageInfo" | "worldMine.getPageInfo" => {
             let (state_key, is_cs) = mine_state_key(m);
             let is_my = m.ends_with(".getMyPageInfo");
-            let Some(caller_snapshot) = ctx.store.get_player(uid).cloned() else {
+            let Some(caller_snapshot) = ctx.store.get_player(uid) else {
                 return rpc_err("player_missing");
             };
             let shared_pits =
-                load_shared_mine_pits(ctx.store, is_cs, is_tm, now_ts, Some((&caller_snapshot, state_key)));
+                load_shared_mine_pits(ctx.store, is_cs, is_tm, now_ts, Some((caller_snapshot, state_key)));
             let mut page_ids = Vec::new();
             if is_my {
                 let req_field = arg_i64(req, 0).unwrap_or(1);
@@ -787,11 +788,11 @@ pub(super) fn try_handle_forge_mine_progression_rpc(
         "mine.quickSearch" | "worldMine.quickSearch" => {
             let (state_key, is_cs) = mine_state_key(m);
             let page_id: i64 = if arg_i64(req, 0).unwrap_or(1) == 2 { 2001 } else { 1001 };
-            let Some(caller_snapshot) = ctx.store.get_player(uid).cloned() else {
+            let Some(caller_snapshot) = ctx.store.get_player(uid) else {
                 return rpc_err("player_missing");
             };
             let shared_pits =
-                load_shared_mine_pits(ctx.store, is_cs, is_tm, now_ts, Some((&caller_snapshot, state_key)));
+                load_shared_mine_pits(ctx.store, is_cs, is_tm, now_ts, Some((caller_snapshot, state_key)));
             let pos_dense: Vec<Value> = shared_pits
                 .values()
                 .filter(|pit| pit.get("page").and_then(PlayerJson::as_i64).unwrap_or(0) == page_id)
@@ -839,12 +840,48 @@ pub(super) fn try_handle_forge_mine_progression_rpc(
             let max_caps = if is_cs { 1usize } else { 2usize };
             let key = format!("{page}_{position}");
 
-            resync_gameplay_with_store(ctx.store, ctx.gameplay, ctx.data_store, uid);
-            let Some(caller_snapshot) = ctx.store.get_player(uid).cloned() else {
-                return rpc_err("player_missing");
+            let (mut shared_pits, attacker_name, attacker_pid, attacker_sid, attacker_lv, attacker_eff_fc, team1, u1) = {
+                let Some(caller_ref) = ctx.store.get_player(uid) else {
+                    return rpc_err("player_missing");
+                };
+                let pits = load_shared_mine_pits(ctx.store, is_cs, is_tm, now_ts, Some((caller_ref, state_key)));
+                let (team1, gp_lv, gp_fc) = if let Some(gp) = ctx
+                    .gameplay
+                    .players
+                    .get(&caller_ref.uid)
+                    .or_else(|| ctx.gameplay.players.get(&uid))
+                {
+                    (
+                        gserver_gameplay::battle_copy::extract_player_combat_units(gp),
+                        gp.level,
+                        gp.fight_force(),
+                    )
+                } else {
+                    let gp = crate::bridge::profile_to_gameplay_state_with_store(caller_ref, Some(ctx.data_store));
+                    let units = gserver_gameplay::battle_copy::extract_player_combat_units(&gp);
+                    (units, gp.level, gp.fight_force())
+                };
+                let eff_fc = caller_ref.fc.max(gp_fc);
+                let dto1 = gserver_gameplay::battle_copy::build_user_battle_dto_with_utid(
+                    uid,
+                    &caller_ref.uname,
+                    caller_ref.utid,
+                    caller_ref.level,
+                    caller_ref.vip,
+                    eff_fc,
+                    caller_ref.dress_id,
+                );
+                (
+                    pits,
+                    caller_ref.uname.clone(),
+                    caller_ref.pid.parse::<i64>().unwrap_or(uid as i64).max(0) as u64,
+                    caller_ref.server_id.max(1),
+                    gp_lv,
+                    eff_fc,
+                    team1,
+                    dto1,
+                )
             };
-            let mut shared_pits =
-                load_shared_mine_pits(ctx.store, is_cs, is_tm, now_ts, Some((&caller_snapshot, state_key)));
 
             let existing_pit = shared_pits.get(&key).cloned();
             let prev_owner_uid = existing_pit
@@ -870,80 +907,42 @@ pub(super) fn try_handle_forge_mine_progression_rpc(
                 return rpc_ok_ret("capture_limit");
             }
 
-            let gp_attacker = ctx.gameplay.players.get(&uid).cloned().unwrap_or_else(|| {
-                gserver_gameplay::player::PlayerState::new(uid, &caller_snapshot.uname, caller_snapshot.level)
-            });
-            let team1 = gserver_gameplay::battle_copy::extract_player_combat_units(&gp_attacker);
-            let u1 = gserver_gameplay::battle_copy::build_user_battle_dto_with_utid(
-                uid,
-                &caller_snapshot.uname,
-                caller_snapshot.utid,
-                caller_snapshot.level,
-                caller_snapshot.vip,
-                caller_snapshot.fc.max(gp_attacker.fight_force()),
-                caller_snapshot.dress_id,
-            );
-
-            
-            let (team2, u2, defender_fc) = if prev_owner_uid > 0 && ctx.store.get_player(prev_owner_uid).is_some() {
-                resync_gameplay_with_store(ctx.store, ctx.gameplay, ctx.data_store, prev_owner_uid);
-                let def_prof = ctx.store.get_player(prev_owner_uid).expect("checked");
-                let gp_def = ctx.gameplay.players.get(&prev_owner_uid).cloned().unwrap_or_else(|| {
-                    gserver_gameplay::player::PlayerState::new(prev_owner_uid, &def_prof.uname, def_prof.level)
-                });
-                let mut t2 = gserver_gameplay::battle_copy::extract_player_combat_units(&gp_def);
-                for (idx, u) in t2.iter_mut().enumerate() {
-                    u.hid = 8_500_000 + u64::from(position) * 10 + (idx as u64);
-                }
-                let dfc = def_prof.fc.max(gp_def.fight_force());
-                let dto2 = gserver_gameplay::battle_copy::build_user_battle_dto_with_utid(
-                    prev_owner_uid,
-                    &def_prof.uname,
-                    def_prof.utid,
-                    def_prof.level,
-                    def_prof.vip,
-                    dfc,
-                    def_prof.dress_id,
-                );
-                (t2, dto2, dfc)
-            } else if let Some(ref pit) = existing_pit.filter(|_| prev_owner_uid > 0) {
-                let def_lv = pit.get("level").and_then(PlayerJson::as_u64).unwrap_or(1) as u32;
+            let guard_spec = if let Some(pit) = existing_pit.as_ref().filter(|_| prev_owner_uid > 0) {
+                let def_lv = (pit.get("level").and_then(PlayerJson::as_u64).unwrap_or(1) as u32).max(1);
                 let dfc = pit.get("fight_force").and_then(PlayerJson::as_u64).unwrap_or(1_000);
                 let def_name = pit.get("uname").and_then(PlayerJson::as_str).unwrap_or("ChủMỏ");
                 let def_utid = pit.get("utid").and_then(PlayerJson::as_u64).unwrap_or(1) as u32;
-                let t2 = gserver_gameplay::battle_copy::build_stage_team2(
-                    100_101,
-                    8_600_000 + u64::from(position),
-                    def_lv.max(1),
-                );
-                let dto2 = gserver_gameplay::battle_copy::build_user_battle_dto_with_utid(
-                    prev_owner_uid,
-                    def_name,
-                    def_utid,
-                    def_lv.max(1),
-                    0,
-                    dfc,
-                    0,
-                );
-                (t2, dto2, dfc)
+                PvpGuardFallback {
+                    dto_uid: prev_owner_uid,
+                    stronghold_id: 100_101,
+                    hid_base: 8_600_000 + u64::from(position),
+                    uname: def_name,
+                    utid: Some(def_utid),
+                    level: def_lv,
+                    fight_force: dfc,
+                    dress_id: 0,
+                }
             } else {
-                let guard_lv = gp_attacker.level.saturating_sub(2).max(1);
-                let dfc = (caller_snapshot.fc.max(gp_attacker.fight_force()) / 2).max(500);
-                let t2 = gserver_gameplay::battle_copy::build_stage_team2(
-                    100_101,
-                    9_400_000 + u64::from(position),
-                    guard_lv,
-                );
-                let dto2 = gserver_gameplay::battle_copy::build_user_battle_dto(
-                    0,
-                    "Thủ Vệ Mỏ",
-                    guard_lv,
-                    0,
-                    dfc,
-                    0,
-                );
-                (t2, dto2, dfc)
+                let guard_lv = attacker_lv.saturating_sub(2).max(1);
+                let dfc = (attacker_eff_fc / 2).max(500);
+                PvpGuardFallback {
+                    dto_uid: 0,
+                    stronghold_id: 100_101,
+                    hid_base: 9_400_000 + u64::from(position),
+                    uname: "Thủ Vệ Mỏ",
+                    utid: None,
+                    level: guard_lv,
+                    fight_force: dfc,
+                    dress_id: 0,
+                }
             };
+            let opp = build_pvp_combat_opponent(
+                ctx,
+                prev_owner_uid,
+                8_500_000 + u64::from(position) * 10,
+                guard_spec,
+            );
+            let (team2, u2, defender_fc) = (opp.team, opp.user_dto, opp.fight_force);
 
             let brid = ctx.gameplay.copy.alloc_brid();
             let sim = gserver_gameplay::battle_copy::simulate_battle_with_extra(
@@ -987,9 +986,6 @@ pub(super) fn try_handle_forge_mine_progression_rpc(
             let extra = if sim.is_win {
                 
                 if prev_owner_uid > 0 && prev_owner_uid != uid && ctx.store.get_player(prev_owner_uid).is_some() {
-                    let attacker_name = caller_snapshot.uname.clone();
-                    let attacker_pid = caller_snapshot.pid.parse::<i64>().unwrap_or(uid as i64).max(0) as u64;
-                    let attacker_sid = caller_snapshot.server_id.max(1);
                     let _ = ctx.store.mutate_player(prev_owner_uid, now_ts, |prev_p| {
                         let mut pst = prev_p
                             .va_config
@@ -1010,42 +1006,46 @@ pub(super) fn try_handle_forge_mine_progression_rpc(
                             .get("enemies")
                             .and_then(PlayerJson::as_array).map(<[PlayerJson]>::to_vec)
                             .unwrap_or_default();
-                        enemies.push(PlayerJson::Object(BTreeMap::from([
-                            ("uid".into(), PlayerJson::from(uid)),
-                            ("pid".into(), PlayerJson::from(attacker_pid)),
-                            ("server_id".into(), PlayerJson::from(attacker_sid)),
-                            ("uname".into(), PlayerJson::from(attacker_name)),
-                            ("page".into(), PlayerJson::from(page)),
-                            ("position".into(), PlayerJson::from(position)),
-                            ("attack_num".into(), PlayerJson::from(1u32)),
-                            ("update_time".into(), PlayerJson::from(now_ts)),
-                        ])));
+                        push_capped_history(
+                            &mut enemies,
+                            PlayerJson::Object(BTreeMap::from([
+                                ("uid".into(), PlayerJson::from(uid)),
+                                ("pid".into(), PlayerJson::from(attacker_pid)),
+                                ("server_id".into(), PlayerJson::from(attacker_sid)),
+                                ("uname".into(), PlayerJson::from(attacker_name)),
+                                ("page".into(), PlayerJson::from(page)),
+                                ("position".into(), PlayerJson::from(position)),
+                                ("attack_num".into(), PlayerJson::from(1u32)),
+                                ("update_time".into(), PlayerJson::from(now_ts)),
+                            ])),
+                        );
                         pst.insert("enemies".into(), PlayerJson::Array(enemies));
                         prev_p.va_config.insert(state_key.into(), PlayerJson::Object(pst));
                         Ok(())
                     });
                 }
 
-                let updated = ctx.store.get_player(uid).expect("exists").clone();
-                let bonus = mine_tech_bonus(updated.va_config.get(state_key));
-                if let PlayerJson::Object(rec) =
-                    build_shared_pit_record(&updated, uid, page, position, now_ts, 0, 0, bonus)
-                {
-                    shared_pits.insert(key.clone(), rec);
-                }
+                let dto = {
+                    let updated = ctx.store.get_player(uid).expect("exists");
+                    let bonus = mine_tech_bonus(updated.va_config.get(state_key));
+                    if let PlayerJson::Object(rec) =
+                        build_shared_pit_record(updated, uid, page, position, now_ts, 0, 0, bonus)
+                    {
+                        shared_pits.insert(key.clone(), rec);
+                    }
+                    build_mine_capture_dto_ext(
+                        updated,
+                        uid,
+                        is_cs,
+                        bonus,
+                        page as i32,
+                        position as i32,
+                        now_ts,
+                        0,
+                        0,
+                    )
+                };
                 save_shared_mine_pits(ctx.store, is_cs, is_tm, &shared_pits, now_ts);
-
-                let dto = build_mine_capture_dto_ext(
-                    &updated,
-                    uid,
-                    is_cs,
-                    bonus,
-                    page as i32,
-                    position as i32,
-                    now_ts,
-                    0,
-                    0,
-                );
                 if prev_owner_uid > 0 && prev_owner_uid != uid {
                     peer_pushes.push((prev_owner_uid, mine_refresh_push(is_cs, is_tm, dto.clone(), now_i64)));
                 }
@@ -1054,8 +1054,7 @@ pub(super) fn try_handle_forge_mine_progression_rpc(
                 Vec::new()
             };
 
-            let battle_bytes = sim.to_zlib_amf3_report_bytes();
-            let fight_ret_bytes = sim.to_amf3_report_bytes();
+            let (fight_ret_bytes, battle_bytes) = sim.to_both_report_bytes();
             let is_win = sim.is_win;
             ctx.finish_sync(None, &[], true, extra, peer_pushes, false, |_| {
                 vmap!(
@@ -1076,11 +1075,12 @@ pub(super) fn try_handle_forge_mine_progression_rpc(
             let position = arg_i64(req, 1).unwrap_or(1).clamp(1, 9) as u32;
             let key = format!("{page}_{position}");
 
-            let Some(caller_snapshot) = ctx.store.get_player(uid).cloned() else {
-                return rpc_err("player_missing");
+            let mut shared_pits = {
+                let Some(caller_ref) = ctx.store.get_player(uid) else {
+                    return rpc_err("player_missing");
+                };
+                load_shared_mine_pits(ctx.store, is_cs, is_tm, now_ts, Some((caller_ref, state_key)))
             };
-            let mut shared_pits =
-                load_shared_mine_pits(ctx.store, is_cs, is_tm, now_ts, Some((&caller_snapshot, state_key)));
             let owned_pit = shared_pits
                 .get(&key)
                 .filter(|pit| pit.get("occupant_uid").and_then(PlayerJson::as_u64) == Some(uid))
@@ -1126,11 +1126,12 @@ pub(super) fn try_handle_forge_mine_progression_rpc(
             let position = arg_i64(req, 1).unwrap_or(1).clamp(1, 9) as u32;
             let key = format!("{page}_{position}");
 
-            let Some(caller_snapshot) = ctx.store.get_player(uid).cloned() else {
-                return rpc_err("player_missing");
+            let mut shared_pits = {
+                let Some(caller_ref) = ctx.store.get_player(uid) else {
+                    return rpc_err("player_missing");
+                };
+                load_shared_mine_pits(ctx.store, is_cs, is_tm, now_ts, Some((caller_ref, state_key)))
             };
-            let mut shared_pits =
-                load_shared_mine_pits(ctx.store, is_cs, is_tm, now_ts, Some((&caller_snapshot, state_key)));
             let Some(mut pit) = shared_pits
                 .get(&key)
                 .filter(|pit| pit.get("occupant_uid").and_then(PlayerJson::as_u64) == Some(uid))
@@ -1195,11 +1196,11 @@ pub(super) fn try_handle_forge_mine_progression_rpc(
         "mine.getGuildMine" | "worldMine.getGuildMine" => {
             let (state_key, is_cs) = mine_state_key(m);
             let req_field = arg_i64(req, 0).unwrap_or(1);
-            let Some(caller_snapshot) = ctx.store.get_player(uid).cloned() else {
+            let Some(caller_snapshot) = ctx.store.get_player(uid) else {
                 return rpc_err("player_missing");
             };
             let shared_pits =
-                load_shared_mine_pits(ctx.store, is_cs, is_tm, now_ts, Some((&caller_snapshot, state_key)));
+                load_shared_mine_pits(ctx.store, is_cs, is_tm, now_ts, Some((caller_snapshot, state_key)));
             let mut counts: BTreeMap<i64, i32> = BTreeMap::new();
             if caller_snapshot.guild_id > 0 {
                 for pit in shared_pits.values() {
@@ -1223,13 +1224,13 @@ pub(super) fn try_handle_forge_mine_progression_rpc(
             let target_id = arg_i64(req, usize::from(is_cs))
                 .filter(|&v| v > 0)
                 .map_or(uid, |v| v as u64);
-            let seed = ctx.store.get_player(target_id).or_else(|| ctx.store.get_player(uid)).cloned();
+            let seed = ctx.store.get_player(target_id).or_else(|| ctx.store.get_player(uid));
             let shared_pits = load_shared_mine_pits(
                 ctx.store,
                 is_cs,
                 is_tm,
                 now_ts,
-                seed.as_ref().map(|p| (p, state_key)),
+                seed.map(|p| (p, state_key)),
             );
             let mut arr = Vec::new();
             for pit in shared_pits.values() {
@@ -1253,7 +1254,7 @@ pub(super) fn try_handle_forge_mine_progression_rpc(
             let p = ctx
                 .store
                 .get_player(target_uid)
-                .or_else(|| ctx.store.all_players().find(|pl| pl.pid == target_uid.to_string()))
+                .or_else(|| ctx.store.find_uid_by_pid(&target_uid.to_string()).and_then(|u| ctx.store.get_player(u)))
                 .or_else(|| ctx.store.get_player(uid))
                 .expect("exists");
             rpc_ok(player_json_to_amf3(&p.to_vnsg2_other_position_info()))
@@ -1919,8 +1920,6 @@ pub(super) fn try_handle_forge_mine_progression_rpc(
             Value::Int(used)
         }),
 
-        _ => crate::event_pay_rpcs::try_handle_event_or_pay_rpc(
-            ctx.store, ctx.gameplay, ctx.data_store, uid, req, m, is_tm, now_ts,
-        ),
+        _ => None,
     }
 }

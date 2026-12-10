@@ -31,7 +31,10 @@ pub fn percent_decode_bytes(input: &str, plus_as_space: bool) -> Vec<u8> {
     let (mut out, mut i) = (Vec::with_capacity(bytes.len()), 0);
     while i < bytes.len() {
         match bytes[i] {
-            b'+' if plus_as_space => { out.push(b' '); i += 1; }
+            b'+' if plus_as_space => {
+                out.push(b' ');
+                i += 1;
+            }
             b'%' if i + 2 < bytes.len() => {
                 if let (Some(hi), Some(lo)) = (hex_val(bytes[i + 1]), hex_val(bytes[i + 2])) {
                     out.push((hi << 4) | lo);
@@ -41,23 +44,41 @@ pub fn percent_decode_bytes(input: &str, plus_as_space: bool) -> Vec<u8> {
                     i += 1;
                 }
             }
-            b => { out.push(b); i += 1; }
+            b => {
+                out.push(b);
+                i += 1;
+            }
         }
     }
     out
 }
 
+fn decode_to_string(input: &str, plus_as_space: bool) -> String {
+    if !input
+        .as_bytes()
+        .iter()
+        .any(|&b| b == b'%' || (plus_as_space && b == b'+'))
+    {
+        return input.to_owned();
+    }
+    String::from_utf8(percent_decode_bytes(input, plus_as_space))
+        .unwrap_or_else(|e| String::from_utf8_lossy(e.as_bytes()).into_owned())
+}
+
 pub fn percent_decode(input: &str) -> String {
-    String::from_utf8_lossy(&percent_decode_bytes(input, false)).into_owned()
+    decode_to_string(input, false)
 }
 
 pub fn form_decode(input: &str) -> String {
-    String::from_utf8_lossy(&percent_decode_bytes(input, true)).into_owned()
+    decode_to_string(input, true)
 }
 
 pub fn split_request_target(target: &str) -> (String, String) {
     let stripped: String;
-    let s = if let Some(rest) = target.strip_prefix("http://").or_else(|| target.strip_prefix("https://")) {
+    let s = if let Some(rest) = target
+        .strip_prefix("http://")
+        .or_else(|| target.strip_prefix("https://"))
+    {
         stripped = match (rest.find('/'), rest.find('?')) {
             (Some(sl), Some(q)) if sl < q => rest[sl..].to_string(),
             (_, Some(q)) => format!("/{}", &rest[q..]),
@@ -77,15 +98,20 @@ pub fn normalize_path(raw_path: &str) -> String {
     let decoded = percent_decode(raw_path);
     let mut out = String::from("/");
     for seg in decoded.split('/').filter(|s| !s.is_empty() && *s != ".") {
-        if out.len() > 1 { out.push('/'); }
+        if out.len() > 1 {
+            out.push('/');
+        }
         out.push_str(seg);
     }
     out
 }
 
 pub fn parse_query_params(raw_query: &str) -> BTreeMap<String, String> {
-    raw_query.strip_prefix('?').unwrap_or(raw_query)
-        .split('&')
+    let q = raw_query.strip_prefix('?').unwrap_or(raw_query);
+    if q.is_empty() {
+        return BTreeMap::new();
+    }
+    q.split('&')
         .filter(|p| !p.is_empty())
         .map(|part| match part.split_once('=') {
             Some((k, v)) => (form_decode(k), form_decode(v)),
@@ -95,7 +121,8 @@ pub fn parse_query_params(raw_query: &str) -> BTreeMap<String, String> {
 }
 
 pub fn parse_cookie_header(header_val: &str) -> BTreeMap<String, String> {
-    header_val.split(';')
+    header_val
+        .split(';')
         .filter_map(|pair| {
             let (name, mut val) = pair.trim().split_once('=')?;
             let name = name.trim();

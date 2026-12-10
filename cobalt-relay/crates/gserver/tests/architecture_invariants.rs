@@ -1,0 +1,482 @@
+//! Executable architecture and crate-boundary invariants for the `cobalt-relay` workspace.
+//!
+//! Enforces:
+//! 1. Directed acyclic crate boundaries via an explicit per-crate allowlist checked against
+//!    `cargo metadata --format-version 1 --no-deps --locked` across ALL dependency kinds
+//!    (`normal`, `dev`, `build`), optional dependencies, target-specific dependencies, and
+//!    renamed packages.
+//! 2. Workspace lint inheritance (`[lints] workspace = true`) and `unsafe_code = "forbid"`
+//!    across all workspace members.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use gserver_player::JsonValue;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct WorkspaceDepEdge {
+    from: String,
+    to: String,
+    kind: String,
+    optional: bool,
+    target: Option<String>,
+    rename: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct BoundaryViolation {
+    from: String,
+    to: String,
+    kind: String,
+    optional: bool,
+    target: Option<String>,
+    rename: Option<String>,
+    remediation: String,
+}
+
+impl BoundaryViolation {
+    fn format_diagnostic(&self) -> String {
+        let mut qualifiers = Vec::new();
+        if self.optional {
+            qualifiers.push("optional".to_string());
+        }
+        if let Some(ref tgt) = self.target {
+            qualifiers.push(format!("target={tgt}"));
+        }
+        if let Some(ref alias) = self.rename {
+            qualifiers.push(format!("alias={alias}"));
+        }
+        let qual_str = if qualifiers.is_empty() {
+            String::new()
+        } else {
+            format!(" [{}]", qualifiers.join(", "))
+        };
+        format!(
+            "forbidden crate dependency: {} -> {} (kind={}{qual_str}); remediation: {}",
+            self.from, self.to, self.kind, self.remediation
+        )
+    }
+}
+
+/// Explicit project-owned dependency allowlist for the `cobalt-relay` workspace.
+///
+/// Layering:
+/// - Tier 0 (Foundation, zero workspace deps): `gserver-protocol`, `gserver-data`, `gserver-http`
+/// - Tier 1 (Domain / Catalog / QA):
+///   - `gserver-player` -> `gserver-data`
+///   - `gserver-gameplay` -> `gserver-data`
+///   - `gserver-rpc-catalog` -> `gserver-protocol`
+///   - `gserver-qa-harness` -> `gserver-http`, `gserver-protocol`
+/// - Tier 2 (Composition Root):
+///   - `gserver` -> all runtime crates (never `gserver-qa-harness`)
+fn workspace_allowlist() -> BTreeMap<&'static str, &'static [&'static str]> {
+    BTreeMap::from([
+        ("gserver-protocol", &[][..]),
+        ("gserver-data", &[][..]),
+        ("gserver-http", &[][..]),
+        ("gserver-player", &["gserver-data"][..]),
+        ("gserver-gameplay", &["gserver-data"][..]),
+        ("gserver-rpc-catalog", &["gserver-protocol"][..]),
+        ("gserver-qa-harness", &["gserver-http", "gserver-protocol"][..]),
+        (
+            "gserver",
+            &[
+                "gserver-data",
+                "gserver-gameplay",
+                "gserver-http",
+                "gserver-player",
+                "gserver-protocol",
+                "gserver-rpc-catalog",
+            ][..],
+        ),
+    ])
+}
+
+fn check_boundary_policy(
+    workspace_crates: &BTreeSet<String>,
+    edges: &[WorkspaceDepEdge],
+    allowlist: &BTreeMap<&str, &[&str]>,
+) -> Result<(), Vec<BoundaryViolation>> {
+    let mut violations = Vec::new();
+
+    for crate_name in workspace_crates {
+        if !allowlist.contains_key(crate_name.as_str()) {
+            violations.push(BoundaryViolation {
+                from: crate_name.clone(),
+                to: "<unregistered-workspace-crate>".to_string(),
+                kind: "manifest".to_string(),
+                optional: false,
+                target: None,
+                rename: None,
+                remediation: format!(
+                    "add `{crate_name}` to `workspace_allowlist()` in architecture_invariants.rs with its approved layer dependencies"
+                ),
+            });
+        }
+    }
+
+    for edge in edges {
+        if !workspace_crates.contains(&edge.from) || !workspace_crates.contains(&edge.to) {
+            continue;
+        }
+        let allowed = allowlist.get(edge.from.as_str()).copied().unwrap_or(&[]);
+        if !allowed.contains(&edge.to.as_str()) {
+            let allowed_display = if allowed.is_empty() {
+                "none (foundation crate)".to_string()
+            } else {
+                allowed.join(", ")
+            };
+            violations.push(BoundaryViolation {
+                from: edge.from.clone(),
+                to: edge.to.clone(),
+                kind: edge.kind.clone(),
+                optional: edge.optional,
+                target: edge.target.clone(),
+                rename: edge.rename.clone(),
+                remediation: format!(
+                    "remove `{}` from `{}`'s {} dependencies (allowed workspace deps for `{}`: {}) or move shared types into a lower-tier foundation crate",
+                    edge.to, edge.from, edge.kind, edge.from, allowed_display
+                ),
+            });
+        }
+    }
+
+    if violations.is_empty() {
+        Ok(())
+    } else {
+        Err(violations)
+    }
+}
+
+fn workspace_root() -> PathBuf {
+    let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+    manifest_dir
+        .parent()
+        .and_then(Path::parent)
+        .expect("gserver crate must live at <workspace>/crates/gserver")
+        .to_path_buf()
+}
+
+fn load_workspace_edges_from_cargo_metadata(
+    ws_root: &Path,
+) -> (BTreeSet<String>, Vec<WorkspaceDepEdge>) {
+    let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".to_string());
+    let output = Command::new(cargo)
+        .current_dir(ws_root)
+        .args(["metadata", "--format-version", "1", "--no-deps", "--locked"])
+        .output()
+        .expect("failed to execute `cargo metadata --format-version 1 --no-deps --locked`");
+    assert!(
+        output.status.success(),
+        "cargo metadata failed (exit {:?}): {}",
+        output.status.code(),
+        String::from_utf8_lossy(&output.stderr)
+    );
+
+    let json_text =
+        String::from_utf8(output.stdout).expect("cargo metadata output must be valid UTF-8");
+    let root = JsonValue::parse(&json_text).expect("cargo metadata must emit valid JSON");
+
+    let ws_member_ids: BTreeSet<String> = root
+        .get("workspace_members")
+        .and_then(JsonValue::as_array)
+        .expect("metadata missing workspace_members")
+        .iter()
+        .filter_map(|v| v.as_str().map(ToOwned::to_owned))
+        .collect();
+
+    let packages = root
+        .get("packages")
+        .and_then(JsonValue::as_array)
+        .expect("metadata missing packages");
+
+    let mut ws_crates = BTreeSet::new();
+    let mut raw_edges = Vec::new();
+
+    for pkg in packages {
+        let Some(pkg_id) = pkg.get("id").and_then(JsonValue::as_str) else {
+            continue;
+        };
+        if !ws_member_ids.contains(pkg_id) {
+            continue;
+        }
+        let pkg_name = pkg
+            .get("name")
+            .and_then(JsonValue::as_str)
+            .expect("package missing name")
+            .to_string();
+        ws_crates.insert(pkg_name.clone());
+
+        if let Some(deps) = pkg.get("dependencies").and_then(JsonValue::as_array) {
+            for dep in deps {
+                let dep_name = dep
+                    .get("name")
+                    .and_then(JsonValue::as_str)
+                    .expect("dependency missing name")
+                    .to_string();
+                let kind = dep
+                    .get("kind")
+                    .and_then(JsonValue::as_str)
+                    .unwrap_or("normal")
+                    .to_string();
+                let optional = dep
+                    .get("optional")
+                    .and_then(JsonValue::as_bool)
+                    .unwrap_or(false);
+                let target = dep
+                    .get("target")
+                    .and_then(JsonValue::as_str)
+                    .map(ToOwned::to_owned);
+                let rename = dep
+                    .get("rename")
+                    .and_then(JsonValue::as_str)
+                    .map(ToOwned::to_owned);
+                raw_edges.push(WorkspaceDepEdge {
+                    from: pkg_name.clone(),
+                    to: dep_name,
+                    kind,
+                    optional,
+                    target,
+                    rename,
+                });
+            }
+        }
+    }
+
+    let ws_edges = raw_edges
+        .into_iter()
+        .filter(|e| ws_crates.contains(&e.to))
+        .collect();
+
+    (ws_crates, ws_edges)
+}
+
+#[test]
+fn workspace_crate_boundaries_hold() {
+    let ws_root = workspace_root();
+    let (ws_crates, ws_edges) = load_workspace_edges_from_cargo_metadata(&ws_root);
+    let allowlist = workspace_allowlist();
+
+    assert_eq!(
+        ws_crates.len(),
+        allowlist.len(),
+        "workspace crate set ({ws_crates:?}) drifted from boundary allowlist"
+    );
+
+    if let Err(violations) = check_boundary_policy(&ws_crates, &ws_edges, &allowlist) {
+        let report = violations
+            .iter()
+            .map(BoundaryViolation::format_diagnostic)
+            .collect::<Vec<_>>()
+            .join("\n");
+        panic!("Workspace crate boundary check failed:\n{report}");
+    }
+}
+
+#[test]
+fn workspace_lints_and_forbid_unsafe_enforced() {
+    let ws_root = workspace_root();
+    let root_toml =
+        fs::read_to_string(ws_root.join("Cargo.toml")).expect("failed to read root Cargo.toml");
+    assert!(
+        root_toml.contains("[workspace.lints.rust]")
+            && root_toml.contains("unsafe_code = \"forbid\""),
+        "root Cargo.toml must declare [workspace.lints.rust] unsafe_code = \"forbid\""
+    );
+
+    for crate_name in workspace_allowlist().keys() {
+        let manifest_path = ws_root.join("crates").join(crate_name).join("Cargo.toml");
+        let manifest = fs::read_to_string(&manifest_path)
+            .unwrap_or_else(|e| panic!("failed to read {}: {e}", manifest_path.display()));
+        let has_workspace_lints = manifest.lines().map(str::trim).any(|l| l == "[lints]")
+            && manifest
+                .lines()
+                .map(str::trim)
+                .any(|l| l == "workspace = true");
+        assert!(
+            has_workspace_lints,
+            "crate `{crate_name}` ({}) must inherit `[lints] workspace = true`",
+            manifest_path.display()
+        );
+    }
+}
+
+#[test]
+fn boundary_policy_accepts_valid_fixture() {
+    let allowlist = workspace_allowlist();
+    let ws_crates: BTreeSet<String> = allowlist.keys().map(|s| (*s).to_string()).collect();
+    let valid_edges = vec![
+        WorkspaceDepEdge {
+            from: "gserver-player".to_string(),
+            to: "gserver-data".to_string(),
+            kind: "normal".to_string(),
+            optional: false,
+            target: None,
+            rename: None,
+        },
+        WorkspaceDepEdge {
+            from: "gserver-gameplay".to_string(),
+            to: "gserver-data".to_string(),
+            kind: "normal".to_string(),
+            optional: false,
+            target: None,
+            rename: None,
+        },
+        WorkspaceDepEdge {
+            from: "gserver-rpc-catalog".to_string(),
+            to: "gserver-protocol".to_string(),
+            kind: "normal".to_string(),
+            optional: false,
+            target: None,
+            rename: None,
+        },
+        WorkspaceDepEdge {
+            from: "gserver-qa-harness".to_string(),
+            to: "gserver-http".to_string(),
+            kind: "normal".to_string(),
+            optional: false,
+            target: None,
+            rename: None,
+        },
+        WorkspaceDepEdge {
+            from: "gserver".to_string(),
+            to: "gserver-player".to_string(),
+            kind: "normal".to_string(),
+            optional: false,
+            target: None,
+            rename: None,
+        },
+    ];
+
+    assert!(
+        check_boundary_policy(&ws_crates, &valid_edges, &allowlist).is_ok(),
+        "valid fixture must satisfy crate boundary policy"
+    );
+}
+
+#[test]
+fn boundary_policy_rejects_forbidden_edges_with_diagnostics() {
+    let allowlist = workspace_allowlist();
+    let ws_crates: BTreeSet<String> = allowlist.keys().map(|s| (*s).to_string()).collect();
+    let forbidden_edges = vec![
+        WorkspaceDepEdge {
+            from: "gserver-player".to_string(),
+            to: "gserver-gameplay".to_string(),
+            kind: "dev".to_string(),
+            optional: false,
+            target: None,
+            rename: Some("gp_alias".to_string()),
+        },
+        WorkspaceDepEdge {
+            from: "gserver-protocol".to_string(),
+            to: "gserver-data".to_string(),
+            kind: "normal".to_string(),
+            optional: true,
+            target: Some("cfg(unix)".to_string()),
+            rename: None,
+        },
+        WorkspaceDepEdge {
+            from: "gserver".to_string(),
+            to: "gserver-qa-harness".to_string(),
+            kind: "build".to_string(),
+            optional: false,
+            target: None,
+            rename: None,
+        },
+    ];
+
+    let violations = check_boundary_policy(&ws_crates, &forbidden_edges, &allowlist)
+        .expect_err("forbidden fixture must fail crate boundary policy");
+    assert_eq!(violations.len(), 3);
+
+    let d0 = violations[0].format_diagnostic();
+    assert!(d0.contains("gserver-player -> gserver-gameplay"));
+    assert!(d0.contains("kind=dev"));
+    assert!(d0.contains("alias=gp_alias"));
+    assert!(d0.contains("remediation:"));
+
+    let d1 = violations[1].format_diagnostic();
+    assert!(d1.contains("gserver-protocol -> gserver-data"));
+    assert!(d1.contains("kind=normal"));
+    assert!(d1.contains("optional"));
+    assert!(d1.contains("target=cfg(unix)"));
+    assert!(d1.contains("remediation:"));
+
+    let d2 = violations[2].format_diagnostic();
+    assert!(d2.contains("gserver -> gserver-qa-harness"));
+    assert!(d2.contains("kind=build"));
+    assert!(d2.contains("remediation:"));
+}
+
+fn collect_rs_files(dir: &Path, out: &mut Vec<PathBuf>) {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let p = entry.path();
+        if p.is_dir() {
+            collect_rs_files(&p, out);
+        } else if p.extension().and_then(|e| e.to_str()) == Some("rs") {
+            out.push(p);
+        }
+    }
+}
+
+#[test]
+fn all_source_files_respect_modular_loc_ceiling_and_canonical_amf3() {
+    const MAX_SRC_FILE_LOC: usize = 2_200;
+
+    let ws_root = workspace_root();
+    let crates_dir = ws_root.join("crates");
+    let mut all_src_rs = Vec::new();
+    for entry in fs::read_dir(&crates_dir).expect("read crates/").flatten() {
+        let src_dir = entry.path().join("src");
+        if src_dir.is_dir() {
+            collect_rs_files(&src_dir, &mut all_src_rs);
+        }
+    }
+    all_src_rs.sort();
+    assert!(!all_src_rs.is_empty(), "expected Rust source files under crates/*/src");
+
+    let mut amf3_files = Vec::new();
+    let mut oversized = Vec::new();
+    let mut forbidden_allows = Vec::new();
+
+    for rs in &all_src_rs {
+        let rel = rs.strip_prefix(&ws_root).unwrap_or(rs);
+        let fname = rs.file_name().and_then(|n| n.to_str()).unwrap_or("");
+        if fname == "amf3.rs" || fname == "catalog_amf3.rs" {
+            amf3_files.push(rel.display().to_string());
+        }
+        let content = fs::read_to_string(rs).expect("read .rs source");
+        let loc = content.lines().count();
+        if loc > MAX_SRC_FILE_LOC && !fname.starts_with("generated_") {
+            oversized.push(format!("{} ({loc} LOC > {MAX_SRC_FILE_LOC})", rel.display()));
+        }
+        if content.contains("allow(dead_code)") || content.contains("allow(unused_imports)") {
+            forbidden_allows.push(rel.display().to_string());
+        }
+    }
+
+    assert_eq!(
+        amf3_files,
+        vec!["crates/gserver-protocol/src/amf3.rs".to_string()],
+        "expected exactly one canonical AMF3 codec across workspace"
+    );
+    assert!(
+        oversized.is_empty(),
+        "monolith threshold exceeded in workspace source files:\n  {}",
+        oversized.join("\n  ")
+    );
+    assert!(
+        forbidden_allows.is_empty(),
+        "prohibited dead_code/unused_imports suppression in:\n  {}",
+        forbidden_allows.join("\n  ")
+    );
+    assert!(
+        ws_root.join("crates/gserver/src/event_pay_rpcs.rs").is_file(),
+        "crates/gserver/src/event_pay_rpcs.rs thin entry file must exist for run_kestrel_wire_test.py"
+    );
+}

@@ -2,13 +2,13 @@
 //! `angry_atk` -> `rage_skill_id`), skill-set cross-validation, diagnostic fallback
 //! tracking, and programmatic validation reporting for GServer (`vnsg2`).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Mutex, OnceLock};
+use std::sync::{LazyLock, Mutex, OnceLock};
 
 use crate::generated_consts::{HEROES, PROTAGONISTS};
-use crate::generated_hero_skills::{HERO_SKILL_ENTRIES, VALIDATED_SKILL_IDS};
+use crate::generated_hero_skills::{hero_skill_entries_slice, validated_skill_ids_slice};
 
 /// Verified fallback normal attack skill ID (`type == 2`, `channel == 1`, "Cuồng Trảm" in `skill.db`),
 /// retained strictly for unknown custom test `htid`s or templates explicitly lacking `com_atk`.
@@ -112,7 +112,7 @@ impl fmt::Display for HeroSkillFallbackReason {
 /// Provenance of a resolved `(normal_skill_id, rage_skill_id)` pair.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HeroSkillResolutionSource {
-    /// Exact row in embedded `HERO_SKILL_ENTRIES` (`timeMachine_hero`).
+    /// Exact row in embedded `hero_skill_entries_slice()` (`timeMachine_hero`).
     DirectTemplate { htid: u32, awakened_override: bool },
     /// Promoted `tray_gold` (`6xxx`), `gild_gold` (`7xxx`), or `iron_gold` (`8xxx`) tier
     /// resolved from the highest-quality validated row of its `prototype_htid` family.
@@ -185,25 +185,25 @@ pub struct HeroSkillValidationReport {
 
 /// Returns the complete slice of 919 embedded `hero.db` + `timeMachine_hero.db` skill entries.
 pub fn all_hero_skill_entries() -> &'static [HeroSkillEntry] {
-    *HERO_SKILL_ENTRIES
+    hero_skill_entries_slice()
 }
 
 /// Returns the sorted slice of all validated skill IDs.
 pub fn all_validated_skill_ids() -> &'static [u32] {
-    *VALIDATED_SKILL_IDS
+    validated_skill_ids_slice()
 }
 
 /// Looks up an embedded `HeroSkillEntry` by `htid` in `O(log N)` time.
 pub fn hero_skill_entry_by_htid(htid: u32) -> Option<&'static HeroSkillEntry> {
-    HERO_SKILL_ENTRIES
+    hero_skill_entries_slice()
         .binary_search_by_key(&htid, |e| e.htid)
         .ok()
-        .map(|idx| &HERO_SKILL_ENTRIES[idx])
+        .map(|idx| &hero_skill_entries_slice()[idx])
 }
 
 /// Checks whether `skill_id` is non-zero and exists in the embedded validated skill set.
 pub fn is_validated_skill_id(skill_id: u32) -> bool {
-    skill_id > 0 && VALIDATED_SKILL_IDS.binary_search(&skill_id).is_ok()
+    skill_id > 0 && validated_skill_ids_slice().binary_search(&skill_id).is_ok()
 }
 
 /// Validates a raw optional signed skill reference against the embedded validated skill set.
@@ -268,47 +268,99 @@ pub(crate) fn record_hero_skill_fallback(
     }
 }
 
+const TIER_RANGE_START: u32 = 6101;
+const TIER_RANGE_END: u32 = 9000;
+const TIER_RANGE_LEN: usize = (TIER_RANGE_END - TIER_RANGE_START) as usize;
+
+struct InheritedTierSkillIndex {
+    tier_slots: Box<[Option<&'static HeroSkillEntry>; TIER_RANGE_LEN]>,
+    extra_fk: BTreeMap<u32, &'static HeroSkillEntry>,
+}
+
+static INHERITED_TIER_INDEX: LazyLock<InheritedTierSkillIndex> = LazyLock::new(|| {
+    let entries: &'static [HeroSkillEntry] = hero_skill_entries_slice();
+    let mut best_by_proto: BTreeMap<u32, &'static HeroSkillEntry> = BTreeMap::new();
+    let mut has_skills_base = [false; 1000];
+    let mut fk_to_proto: BTreeMap<u32, u32> = BTreeMap::new();
+
+    for entry in entries {
+        if entry.tray_gold_htid != 0 {
+            fk_to_proto
+                .entry(entry.tray_gold_htid)
+                .or_insert(entry.prototype_htid);
+        }
+        if entry.gild_gold_htid != 0 {
+            fk_to_proto
+                .entry(entry.gild_gold_htid)
+                .or_insert(entry.prototype_htid);
+        }
+        if entry.com_atk.is_some() && entry.angry_atk.is_some() {
+            if (101..=999).contains(&entry.prototype_htid) {
+                has_skills_base[entry.prototype_htid as usize] = true;
+            }
+            if (101..=999).contains(&entry.htid) {
+                has_skills_base[entry.htid as usize] = true;
+            }
+        }
+        if entry.com_atk.is_some_and(is_validated_skill_id)
+            && entry.angry_atk.is_some_and(is_validated_skill_id)
+        {
+            for key in [entry.prototype_htid, entry.htid] {
+                best_by_proto
+                    .entry(key)
+                    .and_modify(|prev| {
+                        if (entry.init_quality, entry.htid) >= (prev.init_quality, prev.htid) {
+                            *prev = entry;
+                        }
+                    })
+                    .or_insert(entry);
+            }
+        }
+    }
+
+    let mut tier_vec = vec![None; TIER_RANGE_LEN];
+    for htid in TIER_RANGE_START..TIER_RANGE_END {
+        let proto_opt = fk_to_proto.get(&htid).copied().or_else(|| {
+            let base_candidate = htid % 1000;
+            ((101..=999).contains(&base_candidate) && has_skills_base[base_candidate as usize])
+                .then_some(base_candidate)
+        });
+        if let Some(proto) = proto_opt {
+            tier_vec[(htid - TIER_RANGE_START) as usize] = best_by_proto.get(&proto).copied();
+        }
+    }
+
+    let mut extra_fk = BTreeMap::new();
+    for (fk_htid, proto) in fk_to_proto {
+        if !(TIER_RANGE_START..TIER_RANGE_END).contains(&fk_htid) {
+            if let Some(donor) = best_by_proto.get(&proto).copied() {
+                extra_fk.insert(fk_htid, donor);
+            }
+        }
+    }
+
+    let tier_slots: Box<[Option<&'static HeroSkillEntry>; TIER_RANGE_LEN]> = tier_vec
+        .into_boxed_slice()
+        .try_into()
+        .expect("exact TIER_RANGE_LEN slice");
+
+    InheritedTierSkillIndex {
+        tier_slots,
+        extra_fk,
+    }
+});
+
 /// Finds the highest-quality validated entry for promoted `tray_gold` (`6xxx`),
 /// `gild_gold` (`7xxx`), or `iron_gold` (`8xxx`) hero IDs that share a prototype family.
+#[inline]
 pub fn find_inherited_tier_skill_entry(htid: u32) -> Option<&'static HeroSkillEntry> {
     if htid == 0 {
         return None;
     }
-
-    // 1. Explicit `trayGold_id` or `gildGold_id` foreign key on any `timeMachine_hero` row
-    let mut proto_target: Option<u32> = None;
-    for entry in HERO_SKILL_ENTRIES.iter() {
-        if (entry.tray_gold_htid != 0 && entry.tray_gold_htid == htid)
-            || (entry.gild_gold_htid != 0 && entry.gild_gold_htid == htid)
-        {
-            proto_target = Some(entry.prototype_htid);
-            break;
-        }
+    if (TIER_RANGE_START..TIER_RANGE_END).contains(&htid) {
+        return INHERITED_TIER_INDEX.tier_slots[(htid - TIER_RANGE_START) as usize];
     }
-
-    // 2. Canonical `6xxx` (Nirvana/Tray Gold), `7xxx` (Gild Gold), `8xxx` (Iron Gold) tier offset
-    if proto_target.is_none() && (6101..9000).contains(&htid) {
-        let base_candidate = htid % 1000;
-        if (101..=999).contains(&base_candidate)
-            && HERO_SKILL_ENTRIES.iter().any(|e| {
-                (e.prototype_htid == base_candidate || e.htid == base_candidate)
-                    && e.com_atk.is_some()
-                    && e.angry_atk.is_some()
-            })
-        {
-            proto_target = Some(base_candidate);
-        }
-    }
-
-    let proto = proto_target?;
-    HERO_SKILL_ENTRIES
-        .iter()
-        .filter(|e| {
-            (e.prototype_htid == proto || e.htid == proto)
-                && e.com_atk.is_some_and(is_validated_skill_id)
-                && e.angry_atk.is_some_and(is_validated_skill_id)
-        })
-        .max_by_key(|e| (e.init_quality, e.htid))
+    INHERITED_TIER_INDEX.extra_fk.get(&htid).copied()
 }
 
 fn resolve_from_entry(
@@ -552,7 +604,7 @@ pub fn validate_embedded_hero_skill_mappings() -> HeroSkillValidationReport {
     let mut fallback_skill_slot_count = 0usize;
     let mut missing_or_invalid_details = Vec::new();
 
-    for entry in HERO_SKILL_ENTRIES.iter() {
+    for entry in hero_skill_entries_slice().iter() {
         let com_check = validate_raw_skill_id(entry.com_atk.map(i64::from));
         let angry_check = validate_raw_skill_id(entry.angry_atk.map(i64::from));
         let resolved = resolve_hero_battle_skills_internal(entry.htid, 0, false);
@@ -635,7 +687,7 @@ pub fn validate_embedded_hero_skill_mappings() -> HeroSkillValidationReport {
     }
 
     HeroSkillValidationReport {
-        total_templates_inspected: HERO_SKILL_ENTRIES.len(),
+        total_templates_inspected: hero_skill_entries_slice().len(),
         valid_normal_skill_count,
         valid_rage_skill_count,
         fully_valid_hero_count,
@@ -652,6 +704,6 @@ pub fn validate_embedded_hero_skill_mappings() -> HeroSkillValidationReport {
         curated_hero_tier_htids_inspected: seen_curated_tiers.len(),
         curated_hero_tier_valid_normal_count,
         curated_hero_tier_valid_rage_count,
-        validated_skill_set_size: VALIDATED_SKILL_IDS.len(),
+        validated_skill_set_size: validated_skill_ids_slice().len(),
     }
 }

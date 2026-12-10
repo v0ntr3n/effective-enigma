@@ -133,6 +133,25 @@ impl TursoDb {
         self.rt.block_on(exec_upsert_player(&self.conn, player, &payload, now_ts))
     }
 
+    pub fn upsert_players_batch<'a, I>(&self, players: I, now_ts: u64) -> Result<()>
+    where
+        I: IntoIterator<Item = &'a PlayerProfile>,
+    {
+        let player_rows: Vec<_> = players
+            .into_iter()
+            .map(|p| (p, p.to_storage_json().to_json_string()))
+            .collect();
+        if player_rows.is_empty() {
+            return Ok(());
+        }
+        self.rt.block_on(run_in_tx(&self.conn, "dirty players tx", async {
+            for (player, payload) in &player_rows {
+                exec_upsert_player(&self.conn, player, payload, now_ts).await?;
+            }
+            Ok(())
+        }))
+    }
+
     pub fn upsert_character_and_account(
         &self,
         player: &PlayerProfile,
@@ -268,6 +287,16 @@ impl TursoDb {
 }
 
 async fn init_schema(conn: &Connection) -> Result<()> {
+    for (pragma, val) in [
+        ("journal_mode", "WAL"),
+        ("synchronous", "NORMAL"),
+        ("temp_store", "MEMORY"),
+        ("busy_timeout", "5000"),
+    ] {
+        if let Err(err) = conn.pragma_update(pragma, val).await {
+            tracing::debug!(pragma, value = val, error = %err, "Turso pragma skipped");
+        }
+    }
     for sql in [
         "CREATE TABLE IF NOT EXISTS accounts (pid TEXT PRIMARY KEY NOT NULL, username TEXT NOT NULL, payload_json TEXT NOT NULL, updated_at INTEGER NOT NULL)",
         "CREATE INDEX IF NOT EXISTS idx_accounts_username ON accounts (username)",

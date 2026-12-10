@@ -748,6 +748,7 @@ name = "gserver-data"
 version = "0.1.0"
 dependencies = [
  "flate2",
+ "serde",
  "serde_json",
 ]
 
@@ -767,6 +768,7 @@ dependencies = [
  "axum",
  "hmac",
  "md-5",
+ "serde",
  "serde_json",
  "sha2",
  "tokio",
@@ -778,6 +780,7 @@ version = "0.1.0"
 dependencies = [
  "crc32fast",
  "gserver-data",
+ "serde",
  "serde_json",
  "tokio",
  "tracing",
@@ -796,6 +799,7 @@ dependencies = [
 name = "gserver-qa-harness"
 version = "0.1.0"
 dependencies = [
+ "gserver-http",
  "gserver-protocol",
 ]
 
@@ -803,7 +807,6 @@ dependencies = [
 name = "gserver-rpc-catalog"
 version = "0.1.0"
 dependencies = [
- "flate2",
  "gserver-protocol",
 ]
 

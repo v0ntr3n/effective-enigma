@@ -59,41 +59,95 @@ pub fn zlib_decompress_with_limit(input: &[u8], max_output_size: usize) -> Resul
         }
     }
 
+    let cap_limit = max_output_size.saturating_add(1);
+    let init_cap = input.len().saturating_mul(4).clamp(64, 65_536).min(cap_limit);
+    let mut output = Vec::with_capacity(init_cap);
+    let mut dec = Decompress::new(true);
+
+    loop {
+        let in_before = dec.total_in() as usize;
+        let out_before = output.len();
+        if in_before > input.len() {
+            return Err(ZlibError::UnexpectedEof);
+        }
+        let rem = &input[in_before..];
+        let status = match dec.decompress_vec(rem, &mut output, FlushDecompress::None) {
+            Ok(s) => s,
+            Err(_) => {
+                if output.len() > max_output_size {
+                    return Err(ZlibError::OutputLimitExceeded { max_output_size });
+                }
+                return Err(diagnose_zlib_stream_error(input, max_output_size));
+            }
+        };
+        if output.len() > max_output_size {
+            return Err(ZlibError::OutputLimitExceeded { max_output_size });
+        }
+        match status {
+            Status::StreamEnd => return Ok(output),
+            Status::Ok | Status::BufError => {
+                let consumed = (dec.total_in() as usize).saturating_sub(in_before);
+                let produced = output.len().saturating_sub(out_before);
+                if output.len() == output.capacity() {
+                    if output.len() >= cap_limit {
+                        return Err(ZlibError::OutputLimitExceeded { max_output_size });
+                    }
+                    let grow = output.len().max(1024).min(cap_limit - output.len());
+                    output.reserve_exact(grow);
+                } else if consumed == 0 && produced == 0 {
+                    return Err(if rem.is_empty() {
+                        ZlibError::UnexpectedEof
+                    } else {
+                        ZlibError::InvalidHuffmanCode
+                    });
+                }
+            }
+        }
+    }
+}
+
+#[cold]
+fn diagnose_zlib_stream_error(input: &[u8], max_output_size: usize) -> ZlibError {
     let deflate_input = &input[2..];
     let mut dec = Decompress::new(false);
     let mut output = Vec::new();
-    let mut scratch = [0u8; 16 * 1024];
+    let mut scratch = [0u8; 8 * 1024];
 
     loop {
         let (in_before, out_before) = (dec.total_in() as usize, dec.total_out() as usize);
         if in_before > deflate_input.len() {
-            return Err(ZlibError::UnexpectedEof);
+            return ZlibError::UnexpectedEof;
         }
         let rem = &deflate_input[in_before..];
-        let status = dec.decompress(rem, &mut scratch, FlushDecompress::None).map_err(|_| ZlibError::InvalidHuffmanCode)?;
+        let Ok(status) = dec.decompress(rem, &mut scratch, FlushDecompress::None) else {
+            return ZlibError::InvalidHuffmanCode;
+        };
         let produced = (dec.total_out() as usize).saturating_sub(out_before);
         if produced > 0 {
             if output.len().saturating_add(produced) > max_output_size {
-                return Err(ZlibError::OutputLimitExceeded { max_output_size });
+                return ZlibError::OutputLimitExceeded { max_output_size };
             }
             output.extend_from_slice(&scratch[..produced]);
         }
         match status {
             Status::StreamEnd => break,
-            Status::Ok if (dec.total_in() as usize) == in_before && produced == 0 => return Err(ZlibError::UnexpectedEof),
+            Status::Ok if (dec.total_in() as usize) == in_before && produced == 0 => return ZlibError::UnexpectedEof,
             Status::Ok => {}
-            Status::BufError => return Err(if rem.is_empty() { ZlibError::UnexpectedEof } else { ZlibError::InvalidHuffmanCode }),
+            Status::BufError => return if rem.is_empty() { ZlibError::UnexpectedEof } else { ZlibError::InvalidHuffmanCode },
         }
     }
 
     let pos = 2 + (dec.total_in() as usize);
-    let trailer: [u8; 4] = input.get(pos..pos + 4).ok_or(ZlibError::UnexpectedEof)?.try_into().unwrap();
-    let expected = u32::from_be_bytes(trailer);
+    let Some(trailer_slice) = input.get(pos..pos + 4) else {
+        return ZlibError::UnexpectedEof;
+    };
+    let expected = u32::from_be_bytes([trailer_slice[0], trailer_slice[1], trailer_slice[2], trailer_slice[3]]);
     let actual = adler32(&output);
     if expected != actual {
-        return Err(ZlibError::Adler32Mismatch { expected, actual });
+        ZlibError::Adler32Mismatch { expected, actual }
+    } else {
+        ZlibError::InvalidHuffmanCode
     }
-    Ok(output)
 }
 
 pub fn zlib_compress(input: &[u8]) -> Vec<u8> {

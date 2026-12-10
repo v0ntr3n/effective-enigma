@@ -9,6 +9,9 @@ pub const C2S_RAW_HEADER_SIZE: usize = 4;
 pub const S2C_HEADER_SIZE: usize = 8;
 pub const DEFAULT_MAX_FRAME_BODY_LEN: u32 = 16 * 1024 * 1024;
 
+const RX_BUF_SHRINK_THRESHOLD: usize = 262_144;
+const RX_BUF_SHRINK_TARGET: usize = 8_192;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum C2sFrameMode {
     #[default]
@@ -103,6 +106,9 @@ impl RxBuf {
         if self.off >= self.buf.len() {
             self.buf.clear();
             self.off = 0;
+            if self.buf.capacity() > RX_BUF_SHRINK_THRESHOLD {
+                self.buf.shrink_to(RX_BUF_SHRINK_TARGET);
+            }
         } else if self.off >= 4096 || self.off * 2 >= self.buf.len() {
             self.buf.drain(..self.off);
             self.off = 0;
@@ -206,14 +212,17 @@ impl ClientRxDecoder {
         };
 
         if resolved_lc {
+            if avail.len() >= C2S_LCPACKET_HEADER_SIZE {
+                let flags: [u8; 4] = avail[4..8].try_into().unwrap();
+                if flags[0] > 1 || flags[1..4] != [1, 1, 1] {
+                    return Err(FrameError::InvalidLcFlags(flags).into());
+                }
+            }
             let total = C2S_LCPACKET_HEADER_SIZE + n;
             if avail.len() < total {
                 return Ok(None);
             }
             let flags: [u8; 4] = avail[4..8].try_into().unwrap();
-            if flags[0] > 1 || flags[1..4] != [1, 1, 1] {
-                return Err(FrameError::InvalidLcFlags(flags).into());
-            }
             let expected_md5: [u8; 16] = avail[8..24].try_into().unwrap();
             let body = &avail[24..total];
             let actual_md5 = compute_babeltime_md5(body);
@@ -410,5 +419,22 @@ impl ServerRxDecoder {
             frames.push(f);
         }
         Ok(frames)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rx_buf_shrinks_oversized_capacity_when_drained() {
+        let mut rx = RxBuf::default();
+        let big = vec![0xABu8; 512 * 1024];
+        rx.feed(&big);
+        assert!(rx.buf.capacity() > RX_BUF_SHRINK_THRESHOLD);
+        rx.consume(big.len());
+        assert_eq!(rx.len(), 0);
+        assert!(rx.buf.capacity() <= RX_BUF_SHRINK_THRESHOLD);
+        assert!(rx.buf.capacity() >= RX_BUF_SHRINK_TARGET);
     }
 }

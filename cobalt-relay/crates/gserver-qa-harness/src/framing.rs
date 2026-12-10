@@ -3,14 +3,22 @@
 use std::collections::HashMap;
 use std::fmt;
 
-use crate::amf3::{Amf3Decoder, Amf3Encoder, Amf3Error, Amf3Value};
-use crate::crypto::compute_babeltime_md5;
-use crate::zlib::{zlib_compress, zlib_decompress_bounded, ZlibError};
+use gserver_protocol::error::{FrameError as ProtoFrameError, ProtocolError};
+use gserver_protocol::frame::{
+    encode_c2s_lcpacket, C2sFrameMode, C2sParserState, C2sWireKind, ClientRxDecoder, S2cFlags,
+    ServerRxDecoder, ServerTxEncoder, C2S_LCPACKET_HEADER_SIZE, DEFAULT_MAX_FRAME_BODY_LEN,
+    S2C_HEADER_SIZE,
+};
+use gserver_protocol::zlib::DEFAULT_MAX_DECOMPRESSED_SIZE;
 
-pub const CLIENT_LC_HEADER_LEN: usize = 24;
-pub const SERVER_RX_HEADER_LEN: usize = 8;
-pub const MAX_SERVER_FRAME_BODY_LEN: usize = 16 * 1024 * 1024;
-pub const CLIENT_MAX_FRAME_BODY_LEN: usize = 64 * 1024 * 1024;
+use crate::amf3::{map_proto_amf3_error, Amf3Decoder, Amf3Encoder, Amf3Error, Amf3Value};
+use crate::crypto::compute_babeltime_md5;
+use crate::zlib::{map_proto_zlib_error, ZlibError};
+
+pub const CLIENT_LC_HEADER_LEN: usize = C2S_LCPACKET_HEADER_SIZE;
+pub const SERVER_RX_HEADER_LEN: usize = S2C_HEADER_SIZE;
+pub const MAX_SERVER_FRAME_BODY_LEN: usize = DEFAULT_MAX_FRAME_BODY_LEN as usize;
+pub const CLIENT_MAX_FRAME_BODY_LEN: usize = DEFAULT_MAX_DECOMPRESSED_SIZE;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FrameError {
@@ -42,14 +50,33 @@ impl fmt::Display for FrameError {
 impl From<ZlibError> for FrameError { fn from(e: ZlibError) -> Self { Self::Zlib(e) } }
 impl From<Amf3Error> for FrameError { fn from(e: Amf3Error) -> Self { Self::Amf3(e) } }
 
+fn map_proto_frame_error(err: ProtocolError, max_body_len: usize) -> FrameError {
+    match err {
+        ProtocolError::Frame(ProtoFrameError::ZeroBodyLength) => FrameError::ZeroLengthBody,
+        ProtocolError::Frame(ProtoFrameError::BodyTooLarge { body_len, .. }) => {
+            FrameError::OversizedBody { declared: body_len, max: max_body_len }
+        }
+        ProtocolError::Frame(ProtoFrameError::PayloadOverflow { len }) => {
+            FrameError::OversizedBody { declared: u32::try_from(len).unwrap_or(u32::MAX), max: max_body_len }
+        }
+        ProtocolError::Frame(ProtoFrameError::InvalidLcFlags(fl)) => FrameError::InvalidClientFlags(fl),
+        ProtocolError::Frame(ProtoFrameError::Md5Mismatch { expected: wire_md5, actual: computed_md5 }) => {
+            FrameError::Md5Mismatch { expected: computed_md5, actual: wire_md5 }
+        }
+        ProtocolError::Zlib(ze) => FrameError::Zlib(map_proto_zlib_error(ze)),
+        ProtocolError::Amf3(ae) => FrameError::Amf3(map_proto_amf3_error(ae)),
+        _ => FrameError::InvalidClientFlags([0; 4]),
+    }
+}
+
 pub fn encode_client_lc_packet(raw_payload: &[u8], compress: bool) -> Vec<u8> {
-    let body = if compress { zlib_compress(raw_payload) } else { raw_payload.to_vec() };
-    let mut pkt = Vec::with_capacity(CLIENT_LC_HEADER_LEN + body.len());
-    pkt.extend_from_slice(&(body.len() as u32).to_be_bytes());
-    pkt.extend_from_slice(&[compress as u8, 1, 1, 1]);
-    pkt.extend_from_slice(&compute_babeltime_md5(&body));
-    pkt.extend_from_slice(&body);
-    pkt
+    encode_c2s_lcpacket(raw_payload, compress).unwrap_or_else(|_| {
+        let mut pkt = Vec::with_capacity(CLIENT_LC_HEADER_LEN);
+        pkt.extend_from_slice(&0u32.to_be_bytes());
+        pkt.extend_from_slice(&[u8::from(compress), 1, 1, 1]);
+        pkt.extend_from_slice(&compute_babeltime_md5(&[]));
+        pkt
+    })
 }
 
 pub fn is_framed_lc_packet(data: &[u8]) -> bool {
@@ -92,8 +119,7 @@ impl fmt::Display for DecoderParserState {
 }
 
 pub struct ServerRxStreamDecoder {
-    buf: Vec<u8>,
-    read_offset: usize,
+    inner: ClientRxDecoder,
     max_body_len: usize,
     max_decompressed_len: usize,
 }
@@ -104,94 +130,66 @@ impl Default for ServerRxStreamDecoder {
 
 impl ServerRxStreamDecoder {
     pub fn new(max_body_len: usize, max_decompressed_len: usize) -> Self {
-        Self { buf: Vec::new(), read_offset: 0, max_body_len, max_decompressed_len }
+        let max_u32 = u32::try_from(max_body_len).unwrap_or(u32::MAX);
+        Self {
+            inner: ClientRxDecoder::new(C2sFrameMode::LcPacket24).with_limits(max_u32, max_decompressed_len),
+            max_body_len,
+            max_decompressed_len,
+        }
     }
 
-    pub fn buffered_len(&self) -> usize { self.buf.len().saturating_sub(self.read_offset) }
+    pub fn buffered_len(&self) -> usize { self.inner.buffered_len() }
 
     pub fn parser_state(&self) -> DecoderParserState {
-        let avail = self.buffered_len();
-        if avail == 0 {
-            return DecoderParserState::Idle;
-        }
-        if avail < 4 {
-            return DecoderParserState::AwaitingLengthPrefix { buffered_bytes: avail };
-        }
-        let declared_body_len = u32::from_be_bytes(self.buf[self.read_offset..self.read_offset + 4].try_into().unwrap());
-        if avail < CLIENT_LC_HEADER_LEN {
-            DecoderParserState::AwaitingLcHeader { declared_body_len, buffered_bytes: avail }
-        } else {
-            DecoderParserState::AwaitingFrameBody { declared_body_len, buffered_body_bytes: avail - CLIENT_LC_HEADER_LEN }
+        match self.inner.parser_state() {
+            C2sParserState::Idle => DecoderParserState::Idle,
+            C2sParserState::AwaitingLengthPrefix { buffered_bytes } => {
+                DecoderParserState::AwaitingLengthPrefix { buffered_bytes }
+            }
+            C2sParserState::AwaitingHeader { declared_body_len, buffered_bytes } => {
+                DecoderParserState::AwaitingLcHeader { declared_body_len, buffered_bytes }
+            }
+            C2sParserState::AwaitingBody { declared_body_len, buffered_bytes } => {
+                DecoderParserState::AwaitingFrameBody {
+                    declared_body_len,
+                    buffered_body_bytes: buffered_bytes.saturating_sub(CLIENT_LC_HEADER_LEN),
+                }
+            }
         }
     }
 
     pub fn push_bytes(&mut self, chunk: &[u8]) -> Result<Vec<DecodedClientPacket>, FrameError> {
-        if !chunk.is_empty() {
-            self.buf.extend_from_slice(chunk);
-        }
+        self.inner.feed(chunk);
         let mut packets = Vec::new();
         loop {
-            let avail = self.buf.len() - self.read_offset;
-            if avail < 4 {
-                break;
-            }
-            let hdr = &self.buf[self.read_offset..];
-            let body_len = u32::from_be_bytes(hdr[0..4].try_into().unwrap());
-            if body_len == 0 {
-                self.clear();
-                return Err(FrameError::ZeroLengthBody);
-            }
-            if (body_len as usize) > self.max_body_len {
-                self.clear();
-                return Err(FrameError::OversizedBody { declared: body_len, max: self.max_body_len });
-            }
-            if avail < CLIENT_LC_HEADER_LEN {
-                break;
-            }
-            let flags: [u8; 4] = hdr[4..8].try_into().unwrap();
-            if flags[0] > 1 || flags[1..4] != [1, 1, 1] {
-                self.clear();
-                return Err(FrameError::InvalidClientFlags(flags));
-            }
-            let total = CLIENT_LC_HEADER_LEN + (body_len as usize);
-            if avail < total {
-                break;
-            }
-            let md5: [u8; 16] = hdr[8..24].try_into().unwrap();
-            let body = &hdr[CLIENT_LC_HEADER_LEN..total];
-            let expected = compute_babeltime_md5(body);
-            if md5 != expected {
-                self.clear();
-                return Err(FrameError::Md5Mismatch { expected, actual: md5 });
-            }
-            let raw_amf3 = if flags[0] != 0 {
-                zlib_decompress_bounded(body, self.max_decompressed_len).inspect_err(|_| self.clear())?
-            } else {
-                body.to_vec()
+            let frame = match self.inner.next_frame() {
+                Ok(Some(f)) => f,
+                Ok(None) => break,
+                Err(err) => {
+                    let mapped = map_proto_frame_error(err, self.max_body_len);
+                    self.clear();
+                    return Err(mapped);
+                }
             };
-            let value = Amf3Decoder::decode(&raw_amf3).inspect_err(|_| self.clear())?;
-            self.read_offset += total;
-            packets.push(DecodedClientPacket { body_len, flags, md5, raw_amf3, value });
+            let (compressed, md5) = match frame.kind {
+                C2sWireKind::LcPacket24 { compressed, md5 } => (compressed, md5),
+                C2sWireKind::Raw4Byte => (false, [0u8; 16]),
+            };
+            let value = Amf3Decoder::decode(&frame.amf3_payload).inspect_err(|_| self.clear())?;
+            packets.push(DecodedClientPacket {
+                body_len: frame.wire_body_len,
+                flags: [u8::from(compressed), 1, 1, 1],
+                md5,
+                raw_amf3: frame.amf3_payload,
+                value,
+            });
         }
-        compact_cursor(&mut self.buf, &mut self.read_offset);
         Ok(packets)
     }
 
     pub fn clear(&mut self) {
-        self.buf.clear();
-        self.read_offset = 0;
-    }
-}
-
-fn compact_cursor(buf: &mut Vec<u8>, off: &mut usize) {
-    if *off > 0 {
-        if *off >= buf.len() {
-            buf.clear();
-            *off = 0;
-        } else if *off >= 4096 || *off * 2 >= buf.len() {
-            buf.drain(..*off);
-            *off = 0;
-        }
+        let max_u32 = u32::try_from(self.max_body_len).unwrap_or(u32::MAX);
+        self.inner = ClientRxDecoder::new(C2sFrameMode::LcPacket24).with_limits(max_u32, self.max_decompressed_len);
     }
 }
 
@@ -208,7 +206,11 @@ pub fn encode_server_multi_frame(
 ) -> Result<Vec<u8>, FrameError> {
     let mut dense_items = Vec::with_capacity(rets.len());
     for item in rets {
-        dense_items.push(if encode_inner_as_bytes { Amf3Value::String(Amf3Encoder::encode(item)?) } else { item.clone() });
+        dense_items.push(if encode_inner_as_bytes {
+            Amf3Value::String(Amf3Encoder::encode(item)?)
+        } else {
+            item.clone()
+        });
     }
     let mut fields = vec![("ret", Amf3Value::dense_array(dense_items))];
     if let Some(tok) = token {
@@ -224,15 +226,9 @@ pub fn encode_server_raw_frame(raw_amf3: &[u8], compress: bool, multi: bool) -> 
     if raw_amf3.is_empty() {
         return Err(FrameError::ZeroLengthBody);
     }
-    let body = if compress { zlib_compress(raw_amf3) } else { raw_amf3.to_vec() };
-    if body.is_empty() {
-        return Err(FrameError::ZeroLengthBody);
-    }
-    let mut out = Vec::with_capacity(SERVER_RX_HEADER_LEN + body.len());
-    out.extend_from_slice(&(body.len() as u32).to_be_bytes());
-    out.extend_from_slice(&[0x00, compress as u8, multi as u8, 0x00]);
-    out.extend_from_slice(&body);
-    Ok(out)
+    ServerTxEncoder::new()
+        .encode_frame(raw_amf3, S2cFlags::new(compress, multi))
+        .map_err(|e| map_proto_frame_error(e, MAX_SERVER_FRAME_BODY_LEN))
 }
 
 pub fn build_rpc_response(err: &str, callback_name: &str, ret: Amf3Value, token: Option<&str>, server_time_sec: Option<i64>) -> Amf3Value {
@@ -275,10 +271,7 @@ pub struct Win32ClientSimulator {
     pub socket_closed: bool,
     pub close_reason: Option<&'static str>,
     pub message_boxes: Vec<String>,
-    recv_buf: Vec<u8>,
-    recv_cursor: usize,
-    expected_body_len: u32,
-    current_header: [u8; SERVER_RX_HEADER_LEN],
+    rx: ServerRxDecoder,
     contexts: HashMap<String, PendingRpcContext>,
 }
 
@@ -295,10 +288,7 @@ impl Win32ClientSimulator {
             socket_closed: false,
             close_reason: None,
             message_boxes: Vec::new(),
-            recv_buf: Vec::new(),
-            recv_cursor: 0,
-            expected_body_len: 0,
-            current_header: [0u8; SERVER_RX_HEADER_LEN],
+            rx: ServerRxDecoder::new().with_limits(CLIENT_MAX_FRAME_BODY_LEN as u32, CLIENT_MAX_FRAME_BODY_LEN),
             contexts: HashMap::new(),
         }
     }
@@ -354,49 +344,30 @@ impl Win32ClientSimulator {
         if self.socket_closed {
             return Err(FrameError::ClientSocketClosed(self.close_reason.unwrap_or("ALREADY_CLOSED")));
         }
-        if !chunk.is_empty() {
-            self.recv_buf.extend_from_slice(chunk);
-        }
+        self.rx.feed(chunk);
         let mut events = Vec::new();
         loop {
-            let avail = self.recv_buf.len() - self.recv_cursor;
-            if self.expected_body_len == 0 {
-                if avail < SERVER_RX_HEADER_LEN {
-                    break;
-                }
-                let hdr = &self.recv_buf[self.recv_cursor..self.recv_cursor + SERVER_RX_HEADER_LEN];
-                let body_len = u32::from_be_bytes(hdr[0..4].try_into().unwrap());
-                if body_len == 0 || (body_len as usize) > CLIENT_MAX_FRAME_BODY_LEN {
+            let frame = match self.rx.next_frame() {
+                Ok(Some(f)) => f,
+                Ok(None) => break,
+                Err(ProtocolError::Frame(ProtoFrameError::ZeroBodyLength | ProtoFrameError::BodyTooLarge { .. })) => {
                     self.socket_closed = true;
                     self.close_reason = Some("HEAD_SCRIPT_ERROR");
-                    self.recv_buf.clear();
-                    self.recv_cursor = 0;
+                    self.rx = ServerRxDecoder::new().with_limits(CLIENT_MAX_FRAME_BODY_LEN as u32, CLIENT_MAX_FRAME_BODY_LEN);
                     return Err(FrameError::ClientSocketClosed("HEAD_SCRIPT_ERROR"));
                 }
-                self.current_header.copy_from_slice(hdr);
-                self.recv_cursor += SERVER_RX_HEADER_LEN;
-                self.expected_body_len = body_len;
-            }
-            let needed = self.expected_body_len as usize;
-            if self.recv_buf.len() - self.recv_cursor < needed {
-                break;
-            }
-            let body = self.recv_buf[self.recv_cursor..self.recv_cursor + needed].to_vec();
-            let head = self.current_header;
-            self.recv_cursor += needed;
-            self.expected_body_len = 0;
-            self.on_body_data(&body, &head, client_now_sec, &mut events)?;
+                Err(err) => return Err(map_proto_frame_error(err, CLIENT_MAX_FRAME_BODY_LEN)),
+            };
+            self.on_body_data(&frame.payload, frame.flags.is_multi(), client_now_sec, &mut events)?;
         }
-        compact_cursor(&mut self.recv_buf, &mut self.recv_cursor);
         Ok(events)
     }
 
-    fn on_body_data(&mut self, body: &[u8], head: &[u8; SERVER_RX_HEADER_LEN], client_now_sec: i64, events: &mut Vec<DispatchedRpcEvent>) -> Result<(), FrameError> {
-        let raw_amf3 = if head[5] != 0 { zlib_decompress_bounded(body, CLIENT_MAX_FRAME_BODY_LEN)? } else { body.to_vec() };
-        let data = Amf3Decoder::decode(&raw_amf3)?;
+    fn on_body_data(&mut self, raw_amf3: &[u8], is_multi: bool, client_now_sec: i64, events: &mut Vec<DispatchedRpcEvent>) -> Result<(), FrameError> {
+        let data = Amf3Decoder::decode(raw_amf3)?;
         let mut rets = Vec::new();
 
-        if head[6] != 0 {
+        if is_multi {
             match data.get_field("ret").ok_or_else(|| FrameError::LuaRuntimeCrash("Network.lua:112: attempt to get length of field 'ret' (a nil value)".into()))? {
                 Amf3Value::Array { dense, .. } => {
                     for item in dense.iter().take(lua51_seq_len(dense)) {

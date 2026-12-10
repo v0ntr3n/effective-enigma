@@ -2,8 +2,9 @@
 //! Pure-Rust asset decryptor (`bt_decrypt`) and authentic game configuration template
 //! loader for **GServer (`vnsg2` / Babeltime Sanguo 2)**.
 
-use std::io::Read;
-use std::sync::LazyLock;
+use std::collections::HashMap;
+use std::io::{BufRead, BufReader, Read};
+use std::sync::{LazyLock, Mutex, Once};
 
 pub mod authentic_db;
 pub mod bt_decrypt;
@@ -18,32 +19,232 @@ pub mod json;
 pub mod loader;
 pub mod templates;
 
-static SNAPSHOT: LazyLock<String> = LazyLock::new(|| {
-    let mut out = String::new();
-    flate2::read::ZlibDecoder::new(&include_bytes!("data/gserver_tables.bin.z")[..])
-        .read_to_string(&mut out)
-        .expect("valid zlib snapshot gserver_tables.bin.z");
-    out
-});
+const SNAPSHOT_ZLIB: &[u8] = include_bytes!("data/gserver_tables.bin.z");
+const COMBAT_STATS_SECTION: &str = "authentic_combat_stats.tsv";
+const HERO_SKILLS_SECTION: &str = "hero_skills.tsv";
+const CURATED_TEMPLATES_SECTION: &str = "curated_templates.json";
 
-pub(crate) fn data_section(name: &str) -> &'static str {
-    let (toc, body) = SNAPSHOT
-        .as_str()
-        .split_once('\0')
-        .expect("valid snapshot TOC");
-    for line in toc.lines() {
+#[derive(Clone, Debug)]
+struct TocEntry {
+    name: String,
+    offset: usize,
+    len: usize,
+}
+
+static INTERNED_SECTIONS: LazyLock<Mutex<HashMap<String, &'static str>>> =
+    LazyLock::new(|| Mutex::new(HashMap::with_capacity(4)));
+
+static CORE_TABLES_ONCE: Once = Once::new();
+
+fn open_snapshot_body_reader() -> (
+    Vec<TocEntry>,
+    BufReader<flate2::read::ZlibDecoder<&'static [u8]>>,
+) {
+    let decoder = flate2::read::ZlibDecoder::new(SNAPSHOT_ZLIB);
+    let mut reader = BufReader::with_capacity(256 * 1024, decoder);
+    let mut toc_bytes = Vec::with_capacity(640);
+    let n = reader
+        .read_until(b'\0', &mut toc_bytes)
+        .expect("valid zlib snapshot gserver_tables.bin.z");
+    assert!(
+        n > 0 && toc_bytes.last() == Some(&b'\0'),
+        "valid snapshot TOC"
+    );
+    toc_bytes.pop();
+    let toc_str = std::str::from_utf8(&toc_bytes).expect("UTF-8 snapshot TOC");
+    let mut entries = Vec::with_capacity(16);
+    for line in toc_str.lines() {
         let mut it = line.split(' ');
         if let (Some(k), Some(off), Some(len)) = (
             it.next(),
             it.next().and_then(|s| s.parse::<usize>().ok()),
             it.next().and_then(|s| s.parse::<usize>().ok()),
         ) {
-            if k == name {
-                return &body[off..off + len];
-            }
+            entries.push(TocEntry {
+                name: k.to_owned(),
+                offset: off,
+                len,
+            });
         }
     }
-    panic!("missing snapshot section: {name}");
+    (entries, reader)
+}
+
+fn core_prefix_end(toc: &[TocEntry]) -> usize {
+    toc.iter()
+        .filter(|e| e.name != COMBAT_STATS_SECTION)
+        .map(|e| e.offset + e.len)
+        .max()
+        .unwrap_or(0)
+}
+
+fn skip_exact<R: Read>(reader: &mut R, mut remaining: usize) {
+    let mut scratch = [0u8; 32 * 1024];
+    while remaining > 0 {
+        let want = remaining.min(scratch.len());
+        let n = reader
+            .read(&mut scratch[..want])
+            .expect("valid zlib snapshot body skip");
+        assert!(n > 0, "unexpected EOF while skipping snapshot body");
+        remaining -= n;
+    }
+}
+
+fn intern_static_section(name: &str, content: &str) -> &'static str {
+    let mut guard = INTERNED_SECTIONS.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(&existing) = guard.get(name) {
+        return existing;
+    }
+    let leaked: &'static str = Box::leak(content.to_owned().into_boxed_str());
+    guard.insert(name.to_owned(), leaked);
+    leaked
+}
+
+fn section_from_buf<'a>(toc: &[TocEntry], buf: &'a str, name: &str) -> &'a str {
+    let entry = toc
+        .iter()
+        .find(|e| e.name == name)
+        .unwrap_or_else(|| panic!("missing snapshot section: {name}"));
+    &buf[entry.offset..entry.offset + entry.len]
+}
+
+fn hydrate_core_from_reader<R: Read>(toc: &[TocEntry], reader: &mut R, prefix_end: usize) {
+    let mut raw = vec![0u8; prefix_end];
+    reader
+        .read_exact(&mut raw)
+        .expect("valid zlib snapshot core prefix");
+    let prefix_body = String::from_utf8(raw).expect("UTF-8 snapshot core prefix");
+
+    let hero_skills_static = intern_static_section(
+        HERO_SKILLS_SECTION,
+        section_from_buf(toc, &prefix_body, HERO_SKILLS_SECTION),
+    );
+    let _ = intern_static_section(
+        CURATED_TEMPLATES_SECTION,
+        section_from_buf(toc, &prefix_body, CURATED_TEMPLATES_SECTION),
+    );
+
+    generated_hero_skills::hydrate_from_sections(
+        hero_skills_static,
+        section_from_buf(toc, &prefix_body, "validated_skill_ids.txt"),
+    );
+    generated_m3_tables::hydrate_from_section(section_from_buf(toc, &prefix_body, "m3_tables.tsv"));
+    item_direct::hydrate_from_section(section_from_buf(
+        toc,
+        &prefix_body,
+        "item_direct_rewards.tsv",
+    ));
+    authentic_db::hydrate_from_sections(&authentic_db::AuthenticDbSections {
+        heroes: section_from_buf(toc, &prefix_body, "authentic_heroes.tsv"),
+        items: section_from_buf(toc, &prefix_body, "authentic_items.tsv"),
+        exp_curves: section_from_buf(toc, &prefix_body, "authentic_exp_curves.tsv"),
+        vip: section_from_buf(toc, &prefix_body, "authentic_vip.tsv"),
+        stages: section_from_buf(toc, &prefix_body, "authentic_stages.tsv"),
+        chapters: section_from_buf(toc, &prefix_body, "authentic_chapters.tsv"),
+        discover: section_from_buf(toc, &prefix_body, "authentic_discover.tsv"),
+        modes: section_from_buf(toc, &prefix_body, "authentic_modes.tsv"),
+        raffle: section_from_buf(toc, &prefix_body, "authentic_raffle.tsv"),
+    });
+}
+
+pub(crate) fn ensure_core_tables_hydrated() {
+    CORE_TABLES_ONCE.call_once(|| {
+        let (toc, mut reader) = open_snapshot_body_reader();
+        let prefix_end = core_prefix_end(&toc);
+        hydrate_core_from_reader(&toc, &mut reader, prefix_end);
+    });
+}
+
+pub(crate) fn stream_combat_stats_lines<F: FnMut(&str)>(mut on_line: F) {
+    let (toc, mut reader) = open_snapshot_body_reader();
+    let combat_entry = toc
+        .iter()
+        .find(|e| e.name == COMBAT_STATS_SECTION)
+        .unwrap_or_else(|| panic!("missing snapshot section: {COMBAT_STATS_SECTION}"))
+        .clone();
+    if combat_entry.offset > 0 {
+        skip_exact(&mut reader, combat_entry.offset);
+    }
+    let mut section_reader = reader.take(combat_entry.len as u64);
+    let mut carry: Vec<u8> = Vec::with_capacity(512);
+    loop {
+        let buf = section_reader
+            .fill_buf()
+            .expect("valid zlib authentic_combat_stats.tsv chunk");
+        if buf.is_empty() {
+            if !carry.is_empty() {
+                let line = std::str::from_utf8(&carry).expect("UTF-8 combat_stats tail");
+                on_line(line.trim_end_matches('\r'));
+            }
+            break;
+        }
+        let buf_len = buf.len();
+        let mut start = 0usize;
+        if !carry.is_empty() {
+            if let Some(nl_rel) = buf.iter().position(|&b| b == b'\n') {
+                carry.extend_from_slice(&buf[..nl_rel]);
+                let line = std::str::from_utf8(&carry).expect("UTF-8 combat_stats boundary line");
+                on_line(line.trim_end_matches('\r'));
+                carry.clear();
+                start = nl_rel + 1;
+            } else {
+                carry.extend_from_slice(buf);
+                section_reader.consume(buf_len);
+                continue;
+            }
+        }
+        let rem = &buf[start..];
+        if let Some(last_nl_rel) = rem.iter().rposition(|&b| b == b'\n') {
+            let complete =
+                std::str::from_utf8(&rem[..last_nl_rel]).expect("UTF-8 combat_stats block");
+            for raw in complete.split('\n') {
+                on_line(raw.trim_end_matches('\r'));
+            }
+            let tail = &rem[last_nl_rel + 1..];
+            if !tail.is_empty() {
+                carry.extend_from_slice(tail);
+            }
+        } else if !rem.is_empty() {
+            carry.extend_from_slice(rem);
+        }
+        section_reader.consume(buf_len);
+    }
+}
+
+/// Returns an embedded section from `gserver_tables.bin.z` as `&'static str`, interning only
+/// sections explicitly requested rather than holding the full 10.41 MiB snapshot permanently.
+pub fn data_section(name: &str) -> &'static str {
+    if let Some(&cached) = INTERNED_SECTIONS
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get(name)
+    {
+        return cached;
+    }
+
+    if name == HERO_SKILLS_SECTION || name == CURATED_TEMPLATES_SECTION {
+        ensure_core_tables_hydrated();
+        if let Some(&cached) = INTERNED_SECTIONS
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(name)
+        {
+            return cached;
+        }
+    }
+
+    let (toc, mut reader) = open_snapshot_body_reader();
+    let entry = toc
+        .iter()
+        .find(|e| e.name == name)
+        .unwrap_or_else(|| panic!("missing snapshot section: {name}"));
+    skip_exact(&mut reader, entry.offset);
+    let mut raw = vec![0u8; entry.len];
+    reader
+        .read_exact(&mut raw)
+        .expect("valid zlib snapshot section payload");
+    let text = String::from_utf8(raw).expect("UTF-8 snapshot section payload");
+    intern_static_section(name, &text)
 }
 
 pub use authentic_db::{
@@ -51,9 +252,10 @@ pub use authentic_db::{
     authentic_discover_city, authentic_exp_curve, authentic_exp_curves, authentic_hero,
     authentic_heroes, authentic_item, authentic_items, authentic_mode, authentic_modes,
     authentic_raffle_pools, authentic_stage, authentic_stages, authentic_vip, authentic_vips,
-    parse_reward_triples, pick_authentic_raffle_hero, AuthenticChapterRow, AuthenticDiscoverCityRow,
-    AuthenticExpCurve, AuthenticHeroRow, AuthenticItemRow, AuthenticModeRow, AuthenticRaffleEntry,
-    AuthenticRewardTriple, AuthenticStageRow, AuthenticVipRow,
+    parse_reward_triples, pick_authentic_raffle_hero, AuthenticChapterRow,
+    AuthenticDiscoverCityRow, AuthenticExpCurve, AuthenticHeroRow, AuthenticItemRow,
+    AuthenticModeRow, AuthenticRaffleEntry, AuthenticRewardTriple, AuthenticStageRow,
+    AuthenticVipRow,
 };
 pub use bt_decrypt::{
     bt_decrypt, bt_decrypt_strict, bt_decrypt_vec, bt_encrypt_vec, clear_runtime_key_tables,
@@ -66,8 +268,9 @@ pub use bt_decrypt::{
 pub use combat_calc::{
     is_qa_test_hero_htid, per_add_affix, per_final_affix, percent_final_affix, AuthenticGameDb,
     BuddyStatRow, BuddyUpgradeRow, DressHeroStatRow, EquipStatRow, EquippedItemInput,
-    FashionStatRow, HeroCalcInput, HeroCombatStats, HeroDestinyNodeRow, MonsterCombatRecord, HeroGiftRow, HeroStatRow,
-    SquadCalcInput, SquadCalcOutput, SuitStatRow, UnionStatRow, COMBAT_KEY_LIST,
+    FashionStatRow, HeroCalcInput, HeroCombatStats, HeroDestinyNodeRow, HeroGiftRow, HeroStatRow,
+    MonsterCombatRecord, SquadCalcInput, SquadCalcOutput, SuitStatRow, UnionStatRow,
+    COMBAT_KEY_LIST,
 };
 pub use generated_consts::{
     BAG_LIMITS, CURRENT_VERSION_LEVEL_LIMIT, DEFAULT_STARTER_TOWN_ID, GEAR_SUITS,
@@ -85,9 +288,9 @@ pub use hero_skills::{
     is_validated_skill_id, monster_default_skill_unit_count, monster_skills_by_id,
     resolve_hero_battle_skills, resolve_hero_battle_skills_with_awake,
     resolve_unit_or_monster_battle_skills, resolve_unit_or_monster_battle_skills_u64,
-    stage_extra_monsters, strongh_daily_limit,
-    validate_embedded_hero_skill_mappings, validate_raw_skill_id, validate_raw_skill_id_with_extra,
-    HeroSkillEntry, HeroSkillFallbackReason, HeroSkillResolutionSource, HeroSkillValidationReport,
+    stage_extra_monsters, strongh_daily_limit, validate_embedded_hero_skill_mappings,
+    validate_raw_skill_id, validate_raw_skill_id_with_extra, HeroSkillEntry,
+    HeroSkillFallbackReason, HeroSkillResolutionSource, HeroSkillValidationReport,
     InvalidHeroSkillDetail, ResolvedHeroBattleSkills, SkillIdValidationError,
     AWAKE_SKILL_CHANGE_RANK, FALLBACK_NORMAL_SKILL_ID, FALLBACK_RAGE_SKILL_ID,
 };
@@ -96,7 +299,9 @@ pub use item_direct::{
     DirectItemRewardEntry,
 };
 pub use json::{parse_json, JsonError, JsonValue};
-pub use loader::{ExportedDatabaseDir, ExportedTable, GameDataStore, LoaderError, TableManifestEntry};
+pub use loader::{
+    ExportedDatabaseDir, ExportedTable, GameDataStore, LoaderError, TableManifestEntry,
+};
 pub use templates::{
     bag_by_id, embedded_curated_json, exp_curve_by_id, gear_suit_by_id, hero_by_htid,
     hero_by_name, is_protagonist_htid, is_valid_hero_htid, is_valid_item_tid, is_valid_town_id,
@@ -104,3 +309,35 @@ pub use templates::{
     GearSuitTemplate, HeroTemplate, ItemCategory, ItemTemplate, Kingdom, LevelExpCurveTemplate,
     ProtagonistTemplate, RewardCurrencyType, TownTemplate,
 };
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn permanent_interned_snapshot_stays_under_200kb_after_full_hydration() {
+        let _ = AuthenticGameDb::global();
+        let _ = authentic_heroes();
+        let _ = authentic_items();
+        let _ = authentic_stages();
+        let _ = authentic_modes();
+        let _ = authentic_raffle_pools();
+        let _ = direct_item_reward_count();
+        let _ = all_hero_skill_entries();
+        let _ = all_validated_skill_ids();
+        let _ = *MONSTER_SKILL_INDEX;
+        let _ = embedded_curated_json().expect("curated_templates.json");
+
+        let guard = INTERNED_SECTIONS.lock().unwrap_or_else(|e| e.into_inner());
+        let interned_bytes: usize = guard.values().map(|s| s.len()).sum();
+        assert_eq!(
+            guard.len(),
+            2,
+            "only hero_skills.tsv and curated_templates.json should stay interned"
+        );
+        assert!(
+            interned_bytes < 200 * 1024,
+            "permanent interned snapshot text must stay < 200 KiB, got {interned_bytes} B"
+        );
+    }
+}

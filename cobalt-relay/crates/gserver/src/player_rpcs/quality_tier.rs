@@ -350,7 +350,6 @@ fn promote_item_quality_tier_anywhere(
 }
 
 pub(super) fn handle_quality_promotion(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> RpcResult {
-    let _ = bump_item_va_u32_anywhere;
     let (spec, is_forge_to) = match_quality_tier(m)?;
     let target = arg_i64(req, 0).unwrap_or(0);
     if target <= 0 {

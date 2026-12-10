@@ -18,7 +18,6 @@ pub mod world;
 
 use std::net::SocketAddr;
 use std::sync::Arc;
-use parking_lot as _;
 
 use gserver_http::{
     spawn_http_server, GameServerEntry, HttpServerConfig, HttpServerHandle, MapiService,
@@ -95,6 +94,11 @@ impl RunningServer {
 
     pub fn tcp_telemetry(&self) -> &Arc<TcpServerTelemetry> {
         self.tcp_handle.telemetry()
+    }
+
+    /// Joins and drops finished TCP worker thread handles so long-running servers do not accumulate stale handles.
+    pub fn prune_finished_workers(&self) -> usize {
+        self.tcp_handle.prune_finished_workers()
     }
 
     pub fn shutdown(mut self) {

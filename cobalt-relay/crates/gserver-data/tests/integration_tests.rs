@@ -1093,3 +1093,221 @@ fn test_32_pillar_1_1_authentic_monster_and_tm_stage_resolution() {
     assert!(db.devil_soaring_scale(1, false).is_some());
     assert!(db.devil_soaring_scale(9, true).is_some());
 }
+
+#[test]
+fn test_33_wave1_optimizations_parity_and_edge_cases() {
+    use gserver_data::{
+        all_hero_skill_entries, authentic_arena_rank_reward, authentic_exp_curves, authentic_mode,
+        bt_decrypt_strict, bt_encrypt_vec, clear_runtime_key_tables, decrypt_babeltime_cell,
+        embedded_curated_json, find_inherited_tier_skill_entry, hero_by_name, is_validated_skill_id,
+        parse_json, register_key_table, JsonValue, LEVEL_EXP_CURVES,
+    };
+
+    // 1. Direct serde::Deserialize JsonValue edge cases: u64 > i64::MAX -> Float, BOM, nested maps
+    let bom_and_huge = "\u{FEFF}{\"small\":42,\"neg\":-99,\"huge_u64\":10000000000000000000,\"arr\":[null,true,false,\"ok\"]}";
+    let parsed = parse_json(bom_and_huge).expect("BOM + huge u64 JSON must parse");
+    assert_eq!(parsed.get("small"), Some(&JsonValue::Int(42)));
+    assert_eq!(parsed.get("neg"), Some(&JsonValue::Int(-99)));
+    assert!(matches!(parsed.get("huge_u64"), Some(JsonValue::Float(f)) if *f > 9.9e18));
+
+    // Cached embedded_curated_json returns identical structure across repeated calls
+    let c1 = embedded_curated_json().expect("first cached curated json");
+    let c2 = embedded_curated_json().expect("second cached curated json");
+    assert_eq!(c1, c2);
+
+    // 2. Zero-alloc case-insensitive hero_by_name across ASCII and Vietnamese diacritics
+    assert_eq!(hero_by_name("zhao yun").map(|h| h.htid), Some(201));
+    assert_eq!(hero_by_name("  ZHAO YUN  ").map(|h| h.htid), Some(201));
+    assert_eq!(hero_by_name("triệu vân").map(|h| h.htid), Some(201));
+    assert_eq!(hero_by_name("TRIỆU VÂN").map(|h| h.htid), Some(201));
+    assert_eq!(hero_by_name("điêu thuyền").map(|h| h.htid), Some(406));
+    assert_eq!(hero_by_name("ĐIÊU THUYỀN").map(|h| h.htid), Some(406));
+    assert!(hero_by_name("   ").is_none());
+
+    // 3. Exhaustive parity of precomputed O(1)/O(log L) XP curves vs reference fold/scan
+    for curve in LEVEL_EXP_CURVES {
+        let mut running = 0u64;
+        for lv in 1..=curve.max_level + 2 {
+            let expected_total = if lv <= 1 {
+                0
+            } else {
+                let end_idx = ((lv - 1) as usize).min(curve.exp_by_index.len() - 1);
+                curve.exp_by_index[..=end_idx]
+                    .iter()
+                    .fold(0u64, |acc, &v| acc.saturating_add(v))
+            };
+            assert_eq!(curve.total_exp_for_level(lv), expected_total);
+            if (lv as usize) < curve.exp_by_index.len() {
+                running = running.saturating_add(curve.exp_by_index[lv as usize]);
+                for probe in [expected_total.saturating_sub(1), expected_total, running] {
+                    let mut ref_lv = 1u32;
+                    while probe >= curve.total_exp_for_level(ref_lv + 1) && curve.can_level_up(ref_lv)
+                    {
+                        ref_lv += 1;
+                    }
+                    assert_eq!(curve.level_from_total_exp(probe, 1), ref_lv);
+                }
+            }
+        }
+    }
+
+    for curve in authentic_exp_curves().values().take(12) {
+        for lv in [1u32, 2, 10, 50, 100, curve.max_level(), curve.max_level() + 5] {
+            let expected_total = if lv <= 1 || curve.exp_by_level.is_empty() {
+                0
+            } else {
+                let end = (lv as usize - 1).min(curve.exp_by_level.len() - 1);
+                curve.exp_by_level[..=end]
+                    .iter()
+                    .fold(0u64, |acc, &v| acc.saturating_add(v))
+            };
+            assert_eq!(curve.total_exp_for_level(lv), expected_total);
+            let mut ref_lv = 1u32;
+            let max_lv = curve.max_level().max(1);
+            while ref_lv < max_lv
+                && curve.next_level_need_exp(ref_lv) > 0
+                && expected_total >= curve.total_exp_for_level(ref_lv + 1)
+            {
+                ref_lv += 1;
+            }
+            assert_eq!(curve.level_from_total_exp(expected_total, 1), ref_lv);
+        }
+    }
+
+    // 4. Exhaustive parity of LazyLock find_inherited_tier_skill_entry across 0..=9500
+    let entries = all_hero_skill_entries();
+    let ref_lookup = |htid: u32| -> Option<u32> {
+        if htid == 0 {
+            return None;
+        }
+        let mut proto_target: Option<u32> = None;
+        for entry in entries {
+            if (entry.tray_gold_htid != 0 && entry.tray_gold_htid == htid)
+                || (entry.gild_gold_htid != 0 && entry.gild_gold_htid == htid)
+            {
+                proto_target = Some(entry.prototype_htid);
+                break;
+            }
+        }
+        if proto_target.is_none() && (6101..9000).contains(&htid) {
+            let base_candidate = htid % 1000;
+            if (101..=999).contains(&base_candidate)
+                && entries.iter().any(|e| {
+                    (e.prototype_htid == base_candidate || e.htid == base_candidate)
+                        && e.com_atk.is_some()
+                        && e.angry_atk.is_some()
+                })
+            {
+                proto_target = Some(base_candidate);
+            }
+        }
+        let proto = proto_target?;
+        entries
+            .iter()
+            .filter(|e| {
+                (e.prototype_htid == proto || e.htid == proto)
+                    && e.com_atk.is_some_and(is_validated_skill_id)
+                    && e.angry_atk.is_some_and(is_validated_skill_id)
+            })
+            .max_by_key(|e| (e.init_quality, e.htid))
+            .map(|e| e.htid)
+    };
+    for htid in (0..=250).chain(6095..=9005) {
+        assert_eq!(
+            find_inherited_tier_skill_entry(htid).map(|e| e.htid),
+            ref_lookup(htid),
+            "inherited tier skill mismatch for htid={htid}"
+        );
+    }
+
+    // 5. Arena rank reward boundaries & zero-alloc authentic_mode
+    assert_eq!(authentic_arena_rank_reward(0).map(|r| r.id), Some(1));
+    assert_eq!(authentic_arena_rank_reward(1).map(|r| r.id), Some(1));
+    assert_eq!(authentic_arena_rank_reward(6).map(|r| r.id), Some(6));
+    assert_eq!(authentic_arena_rank_reward(10).map(|r| r.id), Some(6));
+    assert_eq!(authentic_arena_rank_reward(11).map(|r| r.id), Some(7));
+    assert_eq!(authentic_arena_rank_reward(100_000).map(|r| r.id), Some(20));
+    assert_eq!(authentic_arena_rank_reward(100_001).map(|r| r.id), Some(21));
+    assert_eq!(authentic_arena_rank_reward(5_000_000).map(|r| r.id), Some(21));
+    assert!(authentic_mode("nonexistent_mode", 1).is_none());
+
+    // 6. bt_decrypt 1-byte custom runtime key & lowercase/non-hex-tail decrypt_babeltime_cell
+    {
+        let _guard = RUNTIME_KEY_TEST_LOCK
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        let _cleanup = ClearRuntimeKeysGuard;
+        assert!(register_key_table(0, &[0x5A]));
+        let payload = b"1-byte key wrapping XOR regression check!";
+        let enc = bt_encrypt_vec(payload, 1, 0).expect("encrypt with 1-byte key");
+        let dec = bt_decrypt_strict(&enc).expect("decrypt with 1-byte key");
+        assert_eq!(dec.as_slice(), payload);
+        clear_runtime_key_tables();
+    }
+
+    let lowercase_online0 =
+        "fefefefe22000000010700000000000000000000000000000000000000000000d665212ca96eb0693c65a5736363256e0a732e727577e1726c5c0c2c3c610272d379";
+    assert_eq!(
+        decrypt_babeltime_cell(lowercase_online0).unwrap(),
+        "des,online_seconds,reward\\~,,array"
+    );
+    let non_hex_with_prefix =
+        "FEFEFEFE00000000010700000000000000000000000000000000000000000000ZZZZ";
+    assert_eq!(
+        decrypt_babeltime_cell(non_hex_with_prefix).unwrap(),
+        non_hex_with_prefix
+    );
+}
+
+#[test]
+fn test_34_wave2_snapshot_residency_and_reward_triple_conversions() {
+    use gserver_data::{data_section, parse_reward_triples, AuthenticRewardTriple};
+
+    // Bidirectional From / Into conversions between RewardTriple and AuthenticRewardTriple
+    let parsed_bt = RewardTriple::parse("4|22102|5").expect("valid bt_row RewardTriple");
+    let auth_from_val: AuthenticRewardTriple = parsed_bt.into();
+    let auth_from_ref = AuthenticRewardTriple::from(&parsed_bt);
+    assert_eq!(
+        auth_from_val,
+        AuthenticRewardTriple {
+            rtype: 4,
+            id: 22_102,
+            qty: 5,
+        }
+    );
+    assert_eq!(auth_from_ref, auth_from_val);
+
+    let roundtrip_val: RewardTriple = auth_from_val.into();
+    let roundtrip_ref = RewardTriple::from(&auth_from_val);
+    assert_eq!(roundtrip_val, parsed_bt);
+    assert_eq!(roundtrip_ref, parsed_bt);
+
+    let triples = parse_reward_triples(r"1|0|1000\~4|22102|3");
+    let mapped: Vec<RewardTriple> = triples.iter().map(RewardTriple::from).collect();
+    assert_eq!(
+        mapped,
+        vec![
+            RewardTriple {
+                reward_type: 1,
+                template_id: 0,
+                count: 1000,
+            },
+            RewardTriple {
+                reward_type: 4,
+                template_id: 22_102,
+                count: 3,
+            },
+        ]
+    );
+
+    // Direct data_section interner preserves stable &'static str pointer identity across calls
+    let s1 = data_section("hero_skills.tsv");
+    let s2 = data_section("hero_skills.tsv");
+    assert!(!s1.is_empty());
+    assert!(std::ptr::eq(s1, s2));
+
+    let v1 = data_section("authentic_vip.tsv");
+    let v2 = data_section("authentic_vip.tsv");
+    assert!(v1.lines().count() >= 17);
+    assert!(std::ptr::eq(v1, v2));
+}

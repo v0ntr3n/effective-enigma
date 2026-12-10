@@ -16,51 +16,64 @@ struct DirectRewardMaps {
     tm: HashMap<u32, DirectItemRewardEntry>,
 }
 
-fn direct_reward_maps() -> &'static DirectRewardMaps {
-    static CACHE: OnceLock<DirectRewardMaps> = OnceLock::new();
-    CACHE.get_or_init(|| {
-        let mut main = HashMap::with_capacity(7_000);
-        let mut tm = HashMap::with_capacity(512);
-        for line in crate::data_section("item_direct_rewards.tsv").lines() {
-            let mut cols = line.trim().splitn(3, '\t');
-            let (Some(tid_raw), Some(kind_s), Some(trips_s)) =
-                (cols.next(), cols.next(), cols.next())
-            else {
-                continue;
+static DIRECT_REWARD_CACHE: OnceLock<DirectRewardMaps> = OnceLock::new();
+
+fn parse_direct_reward_maps(raw_tsv: &str) -> DirectRewardMaps {
+    let mut main = HashMap::with_capacity(7_000);
+    let mut tm = HashMap::with_capacity(512);
+    for line in raw_tsv.lines() {
+        let mut cols = line.trim().splitn(3, '\t');
+        let (Some(tid_raw), Some(kind_s), Some(trips_s)) =
+            (cols.next(), cols.next(), cols.next())
+        else {
+            continue;
+        };
+        let (is_tm_row, tid_s) = match tid_raw.strip_prefix("TM:") {
+            Some(rest) => (true, rest),
+            None => (false, tid_raw),
+        };
+        let Ok(tid) = tid_s.parse::<u32>() else {
+            continue;
+        };
+        let triplets: Vec<(u32, u32, u64)> = trips_s
+            .split(',')
+            .filter_map(|part| {
+                let mut s = part.split('|');
+                let (pt, tpl, amt) = (
+                    s.next()?.parse::<u32>().ok()?,
+                    s.next()?.parse::<u32>().ok()?,
+                    s.next()?.parse::<u64>().ok()?,
+                );
+                (pt > 0 && amt > 0).then_some((pt, tpl, amt))
+            })
+            .collect();
+        if !triplets.is_empty() {
+            let entry = DirectItemRewardEntry {
+                is_choose: kind_s == "C",
+                triplets,
             };
-            let (is_tm_row, tid_s) = match tid_raw.strip_prefix("TM:") {
-                Some(rest) => (true, rest),
-                None => (false, tid_raw),
-            };
-            let Ok(tid) = tid_s.parse::<u32>() else {
-                continue;
-            };
-            let triplets: Vec<(u32, u32, u64)> = trips_s
-                .split(',')
-                .filter_map(|part| {
-                    let mut s = part.split('|');
-                    let (pt, tpl, amt) = (
-                        s.next()?.parse::<u32>().ok()?,
-                        s.next()?.parse::<u32>().ok()?,
-                        s.next()?.parse::<u64>().ok()?,
-                    );
-                    (pt > 0 && amt > 0).then_some((pt, tpl, amt))
-                })
-                .collect();
-            if !triplets.is_empty() {
-                let entry = DirectItemRewardEntry {
-                    is_choose: kind_s == "C",
-                    triplets,
-                };
-                if is_tm_row {
-                    tm.insert(tid, entry);
-                } else {
-                    main.insert(tid, entry);
-                }
+            if is_tm_row {
+                tm.insert(tid, entry);
+            } else {
+                main.insert(tid, entry);
             }
         }
-        DirectRewardMaps { main, tm }
-    })
+    }
+    DirectRewardMaps { main, tm }
+}
+
+pub(crate) fn hydrate_from_section(raw_tsv: &str) {
+    let _ = DIRECT_REWARD_CACHE.get_or_init(|| parse_direct_reward_maps(raw_tsv));
+}
+
+fn direct_reward_maps() -> &'static DirectRewardMaps {
+    if let Some(m) = DIRECT_REWARD_CACHE.get() {
+        return m;
+    }
+    crate::ensure_core_tables_hydrated();
+    DIRECT_REWARD_CACHE
+        .get()
+        .expect("DIRECT_REWARD_CACHE hydrated")
 }
 
 /// Look up an authentic Mainline `item_direct` (with fallback to `timeMachine_item_direct`) reward or choose-box entry.

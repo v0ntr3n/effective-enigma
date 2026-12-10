@@ -297,6 +297,15 @@ impl RpcResponse {
             ("token", DtoValue::from(self.token.as_str())),
         ])
     }
+    pub fn into_dto(self) -> DtoValue {
+        DtoValue::map([
+            ("err", DtoValue::Str(self.err)),
+            ("callback", DtoValue::map([("callbackName", DtoValue::Str(self.callback_name))])),
+            ("ret", self.ret),
+            ("time", DtoValue::from(self.time)),
+            ("token", DtoValue::Str(self.token)),
+        ])
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -315,6 +324,14 @@ impl PushPacket {
             ("err", DtoValue::from("ok")),
             ("callback", DtoValue::map([("callbackName", DtoValue::from(self.callback_name.as_str()))])),
             ("ret", self.ret.clone()),
+            ("time", DtoValue::from(self.time)),
+        ])
+    }
+    pub fn into_dto(self) -> DtoValue {
+        DtoValue::map([
+            ("err", DtoValue::from("ok")),
+            ("callback", DtoValue::map([("callbackName", DtoValue::Str(self.callback_name))])),
+            ("ret", self.ret),
             ("time", DtoValue::from(self.time)),
         ])
     }
@@ -416,7 +433,7 @@ fn read_amf3_str_raw(buf: &[u8], pos: &mut usize) -> Result<String, CodecError> 
 }
 
 pub fn encode_amf3(val: &DtoValue) -> Vec<u8> {
-    let mut out = Vec::new();
+    let mut out = Vec::with_capacity(64);
     encode_amf3_inner(val, &mut out);
     out
 }

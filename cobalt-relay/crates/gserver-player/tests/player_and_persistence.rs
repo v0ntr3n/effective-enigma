@@ -1667,3 +1667,626 @@ fn test_pillar_2_2_1_tm_scope_hard_isolation_no_mainline_fallback() {
     assert_eq!(tm_re.currency(CurrencyType::Copper), 50_000 + 777_000);
     assert!(reopened.get_player(p2.uid).is_none());
 }
+
+#[test]
+fn test_wave1_rune_upgrade_syncs_keys_and_increases_combat_stats_and_fc() {
+    let mut cfg = StarterPackConfig::default();
+    cfg.starter_items.clear();
+    cfg.companion_heroes.clear();
+    let mut p = PlayerProfile::new_character(
+        91_001,
+        "pid_w1_rune",
+        "2900161",
+        1,
+        "RuneWarrior",
+        1_700_000_000,
+        &cfg,
+    )
+    .unwrap();
+
+    let wep = p.add_item(112_001, 1, 1_700_000_001).unwrap()[0].clone();
+    assert_eq!(wep.va_item_text.get("rune_id").and_then(JsonValue::as_u64), Some(0));
+    assert_eq!(wep.va_item_text.get("runeId").and_then(JsonValue::as_u64), Some(0));
+    p.add_arming(1, EquipSlotType::Weapon, wep.item_id).unwrap();
+
+    let fc_base = p.fc;
+    let atk_base = p
+        .compute_single_hero_combat_stats(&p.heroes[&p.protagonist_hid])
+        .effective_atk;
+
+    let (r1, d1) = p.upgrade_rune_vnsg2(wep.item_id, 1_700_000_010).unwrap();
+    assert_eq!(r1, 1_000_101);
+    assert!(d1.is_empty(), "equipped item upgrade must not emit bag delta");
+    let eq1 = &p.formation.arming[&1][&(EquipSlotType::Weapon as u8)];
+    assert_eq!(eq1.va_item_text.get("rune_id").and_then(JsonValue::as_u64), Some(1_000_101));
+    assert_eq!(eq1.va_item_text.get("runeId").and_then(JsonValue::as_u64), Some(1_000_101));
+    let fc_r1 = p.fc;
+    let atk_r1 = p
+        .compute_single_hero_combat_stats(&p.heroes[&p.protagonist_hid])
+        .effective_atk;
+    assert!(fc_r1 > fc_base, "Lv.1 rune 1000101 must increase fight_force ({fc_base} -> {fc_r1})");
+    assert!(atk_r1 > atk_base, "Lv.1 rune 1000101 must increase effective_atk ({atk_base} -> {atk_r1})");
+
+    let (r2, _) = p.upgrade_rune_vnsg2(wep.item_id, 1_700_000_020).unwrap();
+    assert_eq!(r2, 1_000_102);
+    let eq2 = &p.formation.arming[&1][&(EquipSlotType::Weapon as u8)];
+    assert_eq!(eq2.va_item_text.get("rune_id").and_then(JsonValue::as_u64), Some(1_000_102));
+    assert_eq!(eq2.va_item_text.get("runeId").and_then(JsonValue::as_u64), Some(1_000_102));
+    assert!(p.fc > fc_r1, "Lv.2 rune 1000102 must further increase fight_force");
+
+    // Verify legacy asymmetric runeId-only state still contributes to combat stats
+    {
+        let eq_mut = p
+            .formation
+            .arming
+            .get_mut(&1)
+            .unwrap()
+            .get_mut(&(EquipSlotType::Weapon as u8))
+            .unwrap();
+        eq_mut.va_item_text.insert("rune_id".into(), JsonValue::from(0u32));
+        eq_mut.va_item_text.insert("runeId".into(), JsonValue::from(1_000_106u32));
+    }
+    p.recalculate_fight_force();
+    assert!(
+        p.fc > fc_r1,
+        "combat stat extraction must honor wire key runeId even when rune_id == 0"
+    );
+}
+
+#[test]
+fn test_wave1_pet_and_god_animal_exp_keys_stay_synchronized_across_persistence() {
+    let mut cfg = StarterPackConfig::default();
+    cfg.starter_items.clear();
+    let mut p = PlayerProfile::new_character(
+        91_002,
+        "pid_w1_exp",
+        "2900161",
+        1,
+        "BeastTamer",
+        1_700_000_000,
+        &cfg,
+    )
+    .unwrap();
+
+    let pet = p.add_item(430_001, 1, 100).unwrap()[0].clone();
+    let ga = p.add_item(601_001, 1, 100).unwrap()[0].clone();
+
+    let (pet_lv, pet_exp, _) = p.reinforce_pet_vnsg2(pet.item_id, 2, 110).unwrap();
+    assert_eq!((pet_lv, pet_exp), (3, 200));
+    let (pet_snap, _) = p.peek_item_anywhere(pet.item_id).unwrap();
+    assert_eq!(pet_snap.va_item_text.get("reinforce_exp").and_then(JsonValue::as_u64), Some(200));
+    assert_eq!(pet_snap.va_item_text.get("exp").and_then(JsonValue::as_u64), Some(200));
+
+    // Legacy item having only reinforce_exp (with exp missing or 0) must accumulate rather than reset
+    {
+        let (_, pet_mut) = p.inventory.get_mut_by_item_id(pet.item_id).unwrap();
+        pet_mut.va_item_text.insert("reinforce_exp".into(), JsonValue::from(500u64));
+        pet_mut.va_item_text.remove("exp");
+    }
+    let (pet_lv2, pet_exp2, _) = p.reinforce_pet_vnsg2(pet.item_id, 1, 115).unwrap();
+    assert_eq!((pet_lv2, pet_exp2), (7, 600));
+
+    let (ga_lv, ga_exp, _) = p.reinforce_god_animal_vnsg2(ga.item_id, 3, 120).unwrap();
+    assert_eq!((ga_lv, ga_exp), (4, 300));
+
+    let restored = PlayerProfile::from_storage_json(&p.to_storage_json()).unwrap();
+    let (restored_ga, _) = restored.peek_item_anywhere(ga.item_id).unwrap();
+    assert_eq!(restored_ga.va_item_text.get("reinforce_exp").and_then(JsonValue::as_u64), Some(300));
+    assert_eq!(restored_ga.va_item_text.get("exp").and_then(JsonValue::as_u64), Some(300));
+    let wire_va = restored_ga.to_wire_json();
+    assert_eq!(
+        wire_va.get("va_item_text").and_then(|v| v.get("reinforce_exp")).and_then(JsonValue::as_u64),
+        Some(300)
+    );
+    assert_eq!(
+        wire_va.get("va_item_text").and_then(|v| v.get("exp")).and_then(JsonValue::as_u64),
+        Some(300)
+    );
+}
+
+#[test]
+fn test_wave1_all_10_equipment_maps_traversed_and_projected_consistently() {
+    let mut cfg = StarterPackConfig::default();
+    cfg.starter_items.clear();
+    let mut p = PlayerProfile::new_character(
+        91_003,
+        "pid_w1_eq10",
+        "2900161",
+        1,
+        "FullLoadout",
+        1_700_000_000,
+        &cfg,
+    )
+    .unwrap();
+
+    // Populate a full 6-hero squad to exercise single-pass squad combat calculation in to_vnsg2_other_position_info
+    for (slot, htid) in [(3u8, 101u32), (4, 201), (5, 301), (6, 401)] {
+        let hid = p.summon_hero(htid, 30).unwrap();
+        p.set_squad_slot(slot, hid).unwrap();
+    }
+
+    let mk = |item_id: u64, tid: u32| gserver_player::BagItem::new(0, item_id, tid, 1, 100).unwrap();
+    let it_arm = mk(8_000_001, 112_001);
+    let it_spirit = mk(8_000_002, 200_101);
+    let it_yanwu = mk(8_000_003, 3_900_001);
+    let it_brochure = mk(8_000_004, 802_001);
+    let it_soul_skill = mk(8_000_005, 1_400_001);
+    let it_soul_stone = mk(8_000_006, 4_601_001);
+    let it_soul_jade = mk(8_000_007, 4_802_001);
+    let it_godanimal = mk(8_000_008, 601_001);
+    let it_topanimal = mk(8_000_009, 5_400_001);
+    let it_protection = mk(8_000_010, 604_001);
+
+    p.formation.arming.entry(1).or_default().insert(1, it_arm);
+    p.formation.spirit.entry(1).or_default().insert(1, it_spirit);
+    p.formation.yan_wu.entry(1).or_default().insert(1, it_yanwu);
+    p.formation.brochure.entry(1).or_default().insert(1, it_brochure);
+    p.formation.soul_skill.entry(1).or_default().insert(1, it_soul_skill);
+    p.formation.soul_stone.insert(1, it_soul_stone);
+    p.formation.soul_jade.insert(1, it_soul_jade);
+    p.formation.godanimal.insert(1, Some(it_godanimal));
+    p.formation.topanimal.insert(1, Some(it_topanimal));
+    p.formation.protection.insert(1, Some(it_protection));
+
+    for id in 8_000_001..=8_000_010 {
+        assert!(p.formation.is_item_equipped(id), "is_item_equipped missed item_id={id}");
+        let (peeked, in_bag) = p.peek_item_anywhere(id).expect("peek_item_anywhere must find all 10 maps");
+        assert_eq!(peeked.item_id, id);
+        assert!(!in_bag);
+    }
+
+    // Mutate item equipped in `protection` map via find_item_mut_anywhere
+    let (prot_lv, prot_exp, prot_delta) = p.reinforce_god_animal_vnsg2(8_000_010, 2, 110).unwrap();
+    assert_eq!((prot_lv, prot_exp), (3, 200));
+    assert!(prot_delta.is_empty());
+
+    let other = p.to_vnsg2_other_position_info();
+    let bag_info = other.get("bagInfo").and_then(JsonValue::as_object).unwrap();
+    for (sub_key, expected_count) in [
+        ("arm", 1usize),
+        ("spirit", 1),
+        ("yanwu", 1),
+        ("brochure", 1),
+        ("soul_skill", 1),
+        ("soul_stone", 1),
+        ("soul_jade", 1),
+        ("god_animal", 2), // godanimal + protection
+        ("top_animal", 1),
+    ] {
+        let sub = bag_info.get(sub_key).and_then(JsonValue::as_object).unwrap();
+        assert_eq!(sub.len(), expected_count, "bagInfo.{sub_key} expected {expected_count} item(s)");
+    }
+
+    let arr_hero = other.get("arrHero").and_then(JsonValue::as_object).unwrap();
+    assert_eq!(arr_hero.len(), 6);
+    for slot in 1..=6u8 {
+        let hid = p.formation.position[&slot];
+        let expected_st = p.compute_single_hero_combat_stats(&p.heroes[&hid]);
+        let wire_fc = arr_hero
+            .get(&slot.to_string())
+            .and_then(|h| h.get("hero_fight_force"))
+            .and_then(JsonValue::as_u64)
+            .unwrap();
+        assert_eq!(wire_fc, expected_st.fight_force);
+    }
+}
+
+#[test]
+fn test_wave1_inventory_o1_secondary_index_and_gid_cursor_consistency() {
+    let mut cfg = StarterPackConfig::default();
+    cfg.starter_items.clear();
+    let mut p = PlayerProfile::new_character(
+        91_004,
+        "pid_w1_inv",
+        "2900161",
+        1,
+        "BagIndexer",
+        1_700_000_000,
+        &cfg,
+    )
+    .unwrap();
+
+    let arms = p.add_item(112_001, 5, 100).unwrap();
+    for (i, arm) in arms.iter().enumerate() {
+        assert_eq!(arm.gid, 20_001 + i as u32);
+        assert_eq!(
+            p.inventory.get_by_item_id(arm.item_id).map(|(bt, it)| (bt, it.gid)),
+            Some((BagType::Arm, arm.gid))
+        );
+    }
+    assert_eq!(p.inventory.next_free_gid(BagType::Arm).unwrap(), 20_006);
+
+    // Punch holes at 20_002 and 20_004 and verify cursor reuses lowest free GIDs in O(1)
+    p.remove_item_by_gid(20_004, 1).unwrap();
+    assert!(p.inventory.get_by_item_id(arms[3].item_id).is_none());
+    assert_eq!(p.inventory.next_free_gid(BagType::Arm).unwrap(), 20_004);
+
+    p.remove_item_by_gid(20_002, 1).unwrap();
+    assert!(p.inventory.get_by_item_id(arms[1].item_id).is_none());
+    assert_eq!(p.inventory.next_free_gid(BagType::Arm).unwrap(), 20_002);
+
+    let refill_1 = p.add_item(122_001, 1, 105).unwrap()[0].clone();
+    assert_eq!(refill_1.gid, 20_002);
+    assert_eq!(p.inventory.next_free_gid(BagType::Arm).unwrap(), 20_004);
+
+    let refill_2 = p.add_item(122_001, 1, 106).unwrap()[0].clone();
+    assert_eq!(refill_2.gid, 20_004);
+    assert_eq!(p.inventory.next_free_gid(BagType::Arm).unwrap(), 20_006);
+
+    // Storage roundtrip must rebuild secondary index and free-GID cursors identically
+    let restored = PlayerProfile::from_storage_json(&p.to_storage_json()).unwrap();
+    assert_eq!(restored.inventory, p.inventory);
+    assert_eq!(
+        restored.inventory.get_by_item_id(refill_2.item_id).map(|(_, it)| it.gid),
+        Some(20_004)
+    );
+    assert_eq!(restored.inventory.next_free_gid(BagType::Arm).unwrap(), 20_006);
+}
+
+#[test]
+fn test_wave1_store_noop_mutate_skips_io_ci_username_index_and_dirty_only_startup_sync() {
+    let dir = TempTestDir::new("wave1_store_fastpaths");
+    let data_dir = dir.path.join("data");
+    let (uid_clean, uid_dirty) = {
+        let mut store = PlayerStore::open(&data_dir, StarterPackConfig::default()).unwrap();
+        store
+            .register_account("pid_ci_1", "qid_1", "CaoCao_VN", "tok1", 1_700_000_000)
+            .unwrap();
+        assert_eq!(
+            store.find_account_by_username_ci("caocao_vn").map(|a| a.pid.as_str()),
+            Some("pid_ci_1")
+        );
+        assert_eq!(
+            store.find_account_by_username_ci("CAOCAO_VN").map(|a| a.pid.as_str()),
+            Some("pid_ci_1")
+        );
+
+        // Guest account upgraded via MAPI rename must update username_ci_index cleanly
+        let guest = Account {
+            pid: "pid_guest_2".into(),
+            qid: "qid_2".into(),
+            username: "acct_guest_2".into(),
+            auth_token: "tok2".into(),
+            characters: BTreeMap::new(),
+            created_at: 1_700_000_001,
+            last_login_at: 1_700_000_001,
+            banned_until: 0,
+            ban_reason: None,
+            password_salt: None,
+            password_hash: None,
+            is_guest: None,
+            device_id: None,
+            reg_plosgn: None,
+            login_count: Some(1),
+        };
+        store.upsert_account_from_mapi(guest.clone(), 1_700_000_001).unwrap();
+        assert!(store.find_account_by_username_ci("ACCT_GUEST_2").is_some());
+
+        let mut bound = guest;
+        bound.username = "ZhaoYun_Pro".into();
+        bound.password_salt = Some("s1".into());
+        bound.password_hash = Some("h1".into());
+        bound.is_guest = Some(false);
+        store.upsert_account_from_mapi(bound, 1_700_000_002).unwrap();
+        assert!(store.find_account_by_username_ci("acct_guest_2").is_none());
+        assert_eq!(
+            store.find_account_by_username_ci("zhaoyun_pro").map(|a| a.pid.as_str()),
+            Some("pid_guest_2")
+        );
+
+        let p1 = store
+            .create_character("pid_ci_1", "2900161", 1, "CleanHero", 1_700_000_005)
+            .unwrap();
+        let p2 = store
+            .create_character("pid_guest_2", "2900161", 2, "DirtyHero", 1_700_000_006)
+            .unwrap();
+
+        // Real mutation bumps revision & appends WAL
+        store
+            .mutate_player(p1.uid, 1_700_000_010, |pl| {
+                pl.set_user_config("guide_id", JsonValue::from(10u32))
+            })
+            .unwrap();
+        let rev_before = store.get_player(p1.uid).unwrap().revision;
+        let wal_before = store.wal_size_bytes();
+
+        // No-op closures must skip bumping revision and skip WAL/snapshot writes!
+        let out = store.mutate_player(p1.uid, 1_700_000_020, |_| Ok(99u32)).unwrap();
+        assert_eq!(out, 99);
+        assert_eq!(store.get_player(p1.uid).unwrap().revision, rev_before);
+        assert_eq!(store.wal_size_bytes(), wal_before);
+
+        // Idempotent set_user_config with identical value must also skip writes!
+        store
+            .mutate_player(p1.uid, 1_700_000_021, |pl| {
+                pl.set_user_config("guide_id", JsonValue::from(10u32))
+            })
+            .unwrap();
+        assert_eq!(store.get_player(p1.uid).unwrap().revision, rev_before);
+        assert_eq!(store.wal_size_bytes(), wal_before);
+
+        // Inject an unnormalized treasure on p2 so next startup triggers dirty-only normalization
+        store
+            .mutate_player(p2.uid, 1_700_000_030, |pl| {
+                let tr = pl.add_item(185_002, 1, 1_700_000_030)?[0].clone();
+                let it = pl.inventory.get_mut_by_gid(tr.gid).unwrap();
+                it.va_item_text.insert("reinforce_level".into(), JsonValue::from(12u32));
+                it.va_item_text.insert("reinforce_exp".into(), JsonValue::from(0u32));
+                Ok(())
+            })
+            .unwrap();
+        store.checkpoint(1_700_000_040).unwrap();
+        (p1.uid, p2.uid)
+    };
+
+    // Reopen: Turso is non-empty and WAL has no new mutations, only p2 treasure normalization occurs
+    let reopened = PlayerStore::open(&data_dir, StarterPackConfig::default()).unwrap();
+    assert!(!reopened.last_recovery_report().migrated_to_turso);
+    assert_eq!(
+        reopened.find_account_by_username_ci("zhaoyun_pro").map(|a| a.pid.as_str()),
+        Some("pid_guest_2")
+    );
+    let p2_re = reopened.get_player(uid_dirty).unwrap();
+    let norm_tr = p2_re.inventory.find_first_by_template(185_002).unwrap();
+    assert!(
+        norm_tr.va_item_text.get("reinforce_exp").and_then(JsonValue::as_u64).unwrap_or(0) > 0,
+        "dirty player normalization must persist updated treasure reinforce_exp"
+    );
+    assert!(reopened.get_player(uid_clean).is_some());
+
+    // Remove JSON/WAL files and reopen from Turso alone to prove dirty-only Turso upsert persisted!
+    let _ = fs::remove_file(data_dir.join("accounts.json"));
+    let _ = fs::remove_dir_all(data_dir.join("players"));
+    let _ = fs::remove_dir_all(data_dir.join("wal"));
+    let from_turso = PlayerStore::open_turso_only(&data_dir, StarterPackConfig::default()).unwrap();
+    let p2_turso = from_turso.get_player(uid_dirty).unwrap();
+    let turso_tr = p2_turso.inventory.find_first_by_template(185_002).unwrap();
+    assert!(
+        turso_tr.va_item_text.get("reinforce_exp").and_then(JsonValue::as_u64).unwrap_or(0) > 0,
+        "Turso batch upsert must persist normalized player without bulk_migrate"
+    );
+}
+
+#[test]
+fn test_wave2_currency_wallet_zero_heap_api_and_storage_json_roundtrip() {
+    use gserver_player::CurrencyWallet;
+
+    assert_eq!(std::mem::size_of::<CurrencyWallet>(), 52 * std::mem::size_of::<u64>());
+    let mut wallet = CurrencyWallet::new();
+    assert_eq!(wallet.len(), 52);
+    assert!(!wallet.is_empty());
+
+    for (idx, ct) in CurrencyType::ALL.into_iter().enumerate() {
+        assert_eq!(ct.index(), idx);
+        assert_eq!(wallet.get(&ct), Some(&0));
+        let val = (idx as u64 + 1) * 1_000 + 7;
+        assert_eq!(wallet.insert(ct, val), Some(0));
+        assert_eq!(wallet.get(&ct), Some(&val));
+        assert_eq!(wallet[&ct], val);
+    }
+
+    // Copy semantics (stack-only bitwise copy, zero heap allocations)
+    let copied = wallet;
+    assert_eq!(copied, wallet);
+
+    if let Some(slot) = wallet.get_mut(&CurrencyType::Gold) {
+        *slot += 500;
+    }
+    *wallet.entry(CurrencyType::Copper) += 250;
+    assert_eq!(wallet.get(&CurrencyType::Gold), Some(&1_507));
+    assert_eq!(wallet.get(&CurrencyType::Copper), Some(&3_257));
+    assert_eq!(copied.get(&CurrencyType::Gold), Some(&1_007));
+
+    let iter_pairs: Vec<_> = wallet.iter().map(|(c, &v)| (c, v)).collect();
+    assert_eq!(iter_pairs.len(), 52);
+    assert_eq!(iter_pairs[0], (CurrencyType::Gold, 1_507));
+    assert_eq!(iter_pairs[2], (CurrencyType::Copper, 3_257));
+
+    // Full 52-currency JSON storage roundtrip
+    let mut profile = PlayerProfile::new_character(
+        88_001,
+        "pid_wallet_52",
+        "2900161",
+        1,
+        "Wallet52",
+        1_700_000_000,
+        &StarterPackConfig::default(),
+    )
+    .unwrap();
+    profile.currencies = wallet;
+    let json = profile.to_storage_json();
+    let restored = PlayerProfile::from_storage_json(&json).unwrap();
+    assert_eq!(restored.currencies, wallet);
+}
+
+#[test]
+fn test_wave2_kv_cache_write_through_and_pid_to_uid_index() {
+    use gserver_player::TursoDb;
+
+    let dir = TempTestDir::new("wave2_kv_cache_pid_idx");
+    let data_dir = dir.path.join("data");
+    let mut store = PlayerStore::open_turso_only(&data_dir, StarterPackConfig::default()).unwrap();
+
+    assert_eq!(store.find_uid_by_pid("pid_alpha"), None);
+    store
+        .register_account("pid_alpha", "qid_a", "alpha_user", "tok_a", 1_700_000_000)
+        .unwrap();
+    store
+        .register_account("pid_beta", "qid_b", "beta_user", "tok_b", 1_700_000_000)
+        .unwrap();
+    // Registered account with no character yet still returns None
+    assert_eq!(store.find_uid_by_pid("pid_alpha"), None);
+
+    let p_alpha = store
+        .create_character("pid_alpha", "2900161", 1, "AlphaHero", 1_700_000_001)
+        .unwrap();
+    let p_beta = store
+        .create_character("pid_beta", "2900161", 2, "BetaHero", 1_700_000_002)
+        .unwrap();
+    assert_eq!(store.find_uid_by_pid("pid_alpha"), Some(p_alpha.uid));
+    assert_eq!(store.find_uid_by_pid("pid_beta"), Some(p_beta.uid));
+
+    // 1. Cold miss is cached in memory
+    assert_eq!(store.get_kv_json("shared_mine_pits").unwrap(), None);
+    let out_of_band = TursoDb::open(store.turso_db_path()).unwrap();
+    out_of_band
+        .set_kv("shared_mine_pits", "{\"oob\":true}", 1_700_000_005)
+        .unwrap();
+    drop(out_of_band);
+    // Because "shared_mine_pits" miss was cached in kv_cache, get_kv_json serves from O(1) memory without hitting SQLite!
+    assert_eq!(store.get_kv_json("shared_mine_pits").unwrap(), None);
+
+    // 2. Write-through updates both kv_cache and durable Turso SQLite immediately
+    store
+        .set_kv_json("shared_mine_pits", "{\"pits\":[1,2,3]}", 1_700_000_010)
+        .unwrap();
+    assert_eq!(
+        store.get_kv_json("shared_mine_pits").unwrap().as_deref(),
+        Some("{\"pits\":[1,2,3]}")
+    );
+
+    drop(store);
+    let reopened = PlayerStore::open_turso_only(&data_dir, StarterPackConfig::default()).unwrap();
+    assert_eq!(reopened.find_uid_by_pid("pid_alpha"), Some(p_alpha.uid));
+    assert_eq!(reopened.find_uid_by_pid("pid_beta"), Some(p_beta.uid));
+    assert_eq!(
+        reopened.get_kv_json("shared_mine_pits").unwrap().as_deref(),
+        Some("{\"pits\":[1,2,3]}")
+    );
+}
+
+#[test]
+fn test_wave2_explicit_realm_api_and_transactional_two_player_mutations() {
+    use gserver_player::Realm;
+
+    assert_eq!(Realm::from_is_tm(false), Realm::Main);
+    assert_eq!(Realm::from_is_tm(true), Realm::TimeMachine);
+
+    let dir = TempTestDir::new("wave2_realm_and_batch");
+    let data_dir = dir.path.join("data");
+    let mut store = PlayerStore::open(&data_dir, StarterPackConfig::default()).unwrap();
+
+    store
+        .register_account("pid_r1", "qid_r1", "realm_u1", "tok1", 1_700_000_000)
+        .unwrap();
+    store
+        .register_account("pid_r2", "qid_r2", "realm_u2", "tok2", 1_700_000_000)
+        .unwrap();
+    let p1 = store
+        .create_character("pid_r1", "2900161", 1, "RealmOne", 1_700_000_001)
+        .unwrap();
+    let p2 = store
+        .create_character("pid_r2", "2900161", 2, "RealmTwo", 1_700_000_002)
+        .unwrap();
+
+    // Non-modal explicit Realm reads/mutations ignore modal tm_scope!
+    store.set_tm_scope(true);
+    assert_eq!(store.all_players_in_realm(Realm::Main).count(), 2);
+    assert_eq!(store.all_players_in_realm(Realm::TimeMachine).count(), 0);
+    assert!(store.get_player_in_realm(p1.uid, Realm::TimeMachine).is_none());
+
+    store
+        .mutate_player_in_realm(p1.uid, Realm::Main, 1_700_000_010, |mp| {
+            mp.level = 77;
+            Ok(())
+        })
+        .unwrap();
+    assert_eq!(store.get_player_in_realm(p1.uid, Realm::Main).unwrap().level, 77);
+
+    // Same-UID two-player mutation must fail with InvalidParameter
+    let dup_err = store
+        .mutate_two_players_in_realm(p1.uid, p1.uid, Realm::Main, 1_700_000_011, |_, _| Ok(()))
+        .unwrap_err();
+    assert!(matches!(dup_err, PlayerError::InvalidParameter(_)));
+
+    // Error rollback: mutate p1 first, then fail on p2 -> NEITHER p1 nor p2 changes!
+    let p1_gold_before = store
+        .get_player_in_realm(p1.uid, Realm::Main)
+        .unwrap()
+        .currency(CurrencyType::Gold);
+    let p2_gold_before = store
+        .get_player_in_realm(p2.uid, Realm::Main)
+        .unwrap()
+        .currency(CurrencyType::Gold);
+    let tx_err = store
+        .mutate_two_players_in_realm(p1.uid, p2.uid, Realm::Main, 1_700_000_012, |a, b| {
+            a.grant_currency(CurrencyType::Gold, 50_000, 1_700_000_012);
+            b.consume_currency(CurrencyType::Gold, u64::MAX / 2, 1_700_000_012)?;
+            Ok(())
+        })
+        .unwrap_err();
+    assert!(matches!(tx_err, PlayerError::InsufficientCurrency { .. }));
+    assert_eq!(
+        store.get_player_in_realm(p1.uid, Realm::Main).unwrap().currency(CurrencyType::Gold),
+        p1_gold_before
+    );
+    assert_eq!(
+        store.get_player_in_realm(p2.uid, Realm::Main).unwrap().currency(CurrencyType::Gold),
+        p2_gold_before
+    );
+
+    // Clean no-op two-player call must skip revision bump & WAL append
+    let rev1_before = store.get_player_in_realm(p1.uid, Realm::Main).unwrap().revision;
+    let rev2_before = store.get_player_in_realm(p2.uid, Realm::Main).unwrap().revision;
+    let wal_before = store.wal_size_bytes();
+    let noop_res = store
+        .mutate_two_players_in_realm(p1.uid, p2.uid, Realm::Main, 1_700_000_013, |a, b| {
+            Ok((a.uid, b.uid))
+        })
+        .unwrap();
+    assert_eq!(noop_res, (p1.uid, p2.uid));
+    assert_eq!(store.get_player_in_realm(p1.uid, Realm::Main).unwrap().revision, rev1_before);
+    assert_eq!(store.get_player_in_realm(p2.uid, Realm::Main).unwrap().revision, rev2_before);
+    assert_eq!(store.wal_size_bytes(), wal_before);
+
+    // Atomic two-player transfer on Mainline (while tm_scope is still true!)
+    store
+        .mutate_two_players_in_realm(p1.uid, p2.uid, Realm::Main, 1_700_000_020, |a, b| {
+            a.consume_currency(CurrencyType::Copper, 125_000, 1_700_000_020)?;
+            b.grant_currency(CurrencyType::Copper, 125_000, 1_700_000_020);
+            Ok(())
+        })
+        .unwrap();
+
+    // TimeMachine two-player mutation fails with TmUserNotCreated until BOTH have TM profiles
+    store.create_tm_character(p1.uid, 426, 1_700_000_025).unwrap();
+    let tm_missing_err = store
+        .mutate_two_players_in_realm(p1.uid, p2.uid, Realm::TimeMachine, 1_700_000_026, |a, b| {
+            a.level = 30;
+            b.level = 40;
+            Ok(())
+        })
+        .unwrap_err();
+    assert!(matches!(tm_missing_err, PlayerError::TmUserNotCreated(u) if u == p2.uid));
+    assert_eq!(store.get_player_in_realm(p1.uid, Realm::TimeMachine).unwrap().level, 1);
+
+    store.create_tm_character(p2.uid, 426, 1_700_000_027).unwrap();
+    store.set_tm_scope(false);
+    // Mutate both TM profiles explicitly while tm_scope == false!
+    store
+        .mutate_two_players_in_realm(p1.uid, p2.uid, Realm::TimeMachine, 1_700_000_030, |a, b| {
+            a.level = 33;
+            b.level = 44;
+            Ok(())
+        })
+        .unwrap();
+
+    // Verify Mainline levels untouched and TM levels persisted in Turso SQLite
+    assert_eq!(store.get_player_in_realm(p1.uid, Realm::Main).unwrap().level, 77);
+    assert_eq!(store.get_player_in_realm(p2.uid, Realm::Main).unwrap().level, 1);
+    assert_eq!(store.get_player_in_realm(p1.uid, Realm::TimeMachine).unwrap().level, 33);
+    assert_eq!(store.get_player_in_realm(p2.uid, Realm::TimeMachine).unwrap().level, 44);
+
+    drop(store);
+    let _ = fs::remove_file(data_dir.join("accounts.json"));
+    let _ = fs::remove_dir_all(data_dir.join("players"));
+    let _ = fs::remove_dir_all(data_dir.join("wal"));
+
+    let turso_reopened = PlayerStore::open_turso_only(&data_dir, StarterPackConfig::default()).unwrap();
+    let m1 = turso_reopened.get_player_in_realm(p1.uid, Realm::Main).unwrap();
+    let m2 = turso_reopened.get_player_in_realm(p2.uid, Realm::Main).unwrap();
+    assert_eq!(m1.currency(CurrencyType::Copper), 5_000_000 - 125_000);
+    assert_eq!(m2.currency(CurrencyType::Copper), 5_000_000 + 125_000);
+    assert_eq!(turso_reopened.get_player_in_realm(p1.uid, Realm::TimeMachine).unwrap().level, 33);
+    assert_eq!(turso_reopened.get_player_in_realm(p2.uid, Realm::TimeMachine).unwrap().level, 44);
+}

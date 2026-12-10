@@ -1,0 +1,970 @@
+use std::collections::BTreeMap;
+use gserver_player::{
+    BagType, CurrencyType, JsonValue as PlayerJson, PlayerError, PlayerProfile, RefineryOutcome,
+    RefinerySellKind,
+};
+use gserver_protocol::{RpcRequest, S2cEnvelope, Value};
+use crate::bridge::{player_json_to_amf3, u64_to_amf3};
+use super::ctx::*;
+use super::quality_tier::{decompose_kind_for_method, reborn_kind_for_method};
+
+fn has_composable_treasure_candidate(p: &PlayerProfile, cands: &[u32]) -> bool {
+    let used = p.inventory.bags.get(&BagType::Treasure).map_or(0, BTreeMap::len) as u32;
+    let max_grids = p
+        .inventory
+        .grid_max_num
+        .get(&BagType::Treasure)
+        .copied()
+        .unwrap_or_else(|| BagType::Treasure.default_max_grids());
+    if used >= max_grids {
+        return false;
+    }
+    cands.iter().any(|&treasure_tid| {
+        let offset = treasure_tid.saturating_sub(180_000);
+        if p.inventory.count_by_template(3_200_000 + offset) >= 20 {
+            return true;
+        }
+        [
+            400_000_000u32.saturating_add(offset.saturating_mul(10)),
+            3_200_000u32.saturating_add(offset.saturating_mul(10)),
+        ]
+        .into_iter()
+        .any(|base| {
+            (1..=6u32)
+                .filter(|&part| p.inventory.count_by_template(base.saturating_add(part)) > 0)
+                .count()
+                >= 3
+        })
+    })
+}
+
+fn build_costume_unlock_pushes(
+    profile: &PlayerProfile,
+    drop: &PlayerJson,
+    is_tm: bool,
+    now_i64: i64,
+) -> Vec<S2cEnvelope> {
+    let mut pushes = Vec::new();
+    if let Some(dress_obj) = drop.get("dress").and_then(PlayerJson::as_object) {
+        let cb = if is_tm { "re.tmDress.addDress" } else { "re.dress.addDress" };
+        for k in dress_obj.keys() {
+            if let Ok(fid) = k.parse::<i32>() {
+                pushes.push(
+                    S2cEnvelope::push(cb, Value::dense_array(vec![Value::Int(fid)])).with_time(now_i64),
+                );
+            }
+        }
+    }
+    if let Some(dh_obj) = drop.get("dress_hero").and_then(PlayerJson::as_object) {
+        let ids: Vec<Value> = dh_obj
+            .keys()
+            .filter_map(|k| k.parse::<i32>().ok().map(Value::Int))
+            .collect();
+        if !ids.is_empty() {
+            let cb = if is_tm { "re.tmDresshero.addDress" } else { "re.dresshero.addDress" };
+            pushes.push(S2cEnvelope::push(cb, Value::dense_array(ids)).with_time(now_i64));
+        }
+    }
+    if let Some(sk_obj) = drop.get("hero_skin").and_then(PlayerJson::as_object) {
+        let skins_cfg = profile.va_config.get("hero_skins").and_then(PlayerJson::as_object);
+        let mut entries = Vec::new();
+        for k in sk_obj.keys() {
+            if let Ok(sid) = k.parse::<i32>() {
+                let num = skins_cfg
+                    .and_then(|m| m.get(k))
+                    .and_then(|o| o.get("num"))
+                    .and_then(PlayerJson::as_i64)
+                    .unwrap_or(0) as i32;
+                entries.push((k.clone(), vmap!("skin_id" => sid, "num" => num)));
+            }
+        }
+        if !entries.is_empty() {
+            let cb = if is_tm { "re.tmHeroSkin.addSkin" } else { "re.heroSkin.addSkin" };
+            pushes.push(S2cEnvelope::push(cb, Value::map(entries)).with_time(now_i64));
+        }
+    }
+    if let Some(ht_obj) = drop.get("hero_title").and_then(PlayerJson::as_object) {
+        let titles_cfg = profile.va_config.get("hero_titles").and_then(PlayerJson::as_object);
+        let mut entries = Vec::new();
+        for k in ht_obj.keys() {
+            let dup_num = titles_cfg
+                .and_then(|m| m.get(k))
+                .and_then(|o| o.get("last_dup"))
+                .and_then(PlayerJson::as_i64)
+                .unwrap_or(0) as i32;
+            entries.push((k.clone(), vmap!("data" => 1, "num" => dup_num)));
+        }
+        if !entries.is_empty() {
+            let cb = if is_tm {
+                "re.tmHeroTitle.getNewHeroTitle"
+            } else {
+                "re.heroTitle.getNewHeroTitle"
+            };
+            pushes.push(S2cEnvelope::push(cb, Value::map(entries)).with_time(now_i64));
+        }
+    }
+    pushes
+}
+
+pub(super) fn handle_refinery_decompose_or_reborn(
+    ctx: &mut RpcCtx<'_>,
+    req: &RpcRequest,
+    m: &str,
+) -> RpcResult {
+    let uid = ctx.uid;
+    let now_ts = ctx.now_ts;
+    if let Some((decomp_kind, preview_only, ret_triplets)) = decompose_kind_for_method(m) {
+        let target_ids = parse_target_id_list(req);
+        if target_ids.is_empty() {
+            return rpc_err("empty_refinery_targets");
+        }
+        let make_ret = |o: &RefineryOutcome| {
+            player_json_to_amf3(if ret_triplets { &o.reward_triplets } else { &o.reward_dict })
+        };
+        if preview_only {
+            let Some(mut cloned) = ctx.store.get_player(uid).cloned() else {
+                return rpc_err("player_missing");
+            };
+            return match cloned.refinery_decompose(decomp_kind, &target_ids, true, now_ts) {
+                Ok(out) => rpc_ok(make_ret(&out)),
+                Err(e) => rpc_err(map_player_err(e)),
+            };
+        }
+        return ctx.mutate_sync(
+            |p| {
+                let out = p.refinery_decompose(decomp_kind, &target_ids, false, now_ts)?;
+                let ret = make_ret(&out);
+                Ok((out.bag_deltas, ret))
+            },
+            |_, ret| ret,
+        );
+    }
+
+    if let Some((reborn_kind, preview_only, ret_triplets)) = reborn_kind_for_method(m) {
+        let target_ids = parse_target_id_list(req);
+        let Some(&target_id) = target_ids.first() else {
+            return rpc_err("invalid_reborn_target");
+        };
+        let keep_destiny = req
+            .args
+            .get(1)
+            .and_then(|v| match v {
+                Value::Bool(b) => Some(*b),
+                _ => v.as_i64().map(|n| n != 0),
+            });
+        let make_ret = |o: &RefineryOutcome| {
+            player_json_to_amf3(if ret_triplets { &o.reward_triplets } else { &o.reward_dict })
+        };
+        if preview_only {
+            let Some(mut cloned) = ctx.store.get_player(uid).cloned() else {
+                return rpc_err("player_missing");
+            };
+            return match cloned.refinery_reborn(reborn_kind, target_id, keep_destiny, true, now_ts) {
+                Ok(out) => rpc_ok(make_ret(&out)),
+                Err(e) => rpc_err(map_player_err(e)),
+            };
+        }
+        return ctx.mutate_sync(
+            |p| {
+                let mut first_out =
+                    p.refinery_reborn(reborn_kind, target_id, keep_destiny, false, now_ts)?;
+                for &extra_id in target_ids.iter().skip(1) {
+                    let next = p.refinery_reborn(reborn_kind, extra_id, keep_destiny, false, now_ts)?;
+                    first_out.bag_deltas.merge(next.bag_deltas);
+                }
+                let ret = make_ret(&first_out);
+                Ok((first_out.bag_deltas, ret))
+            },
+            |_, ret| ret,
+        );
+    }
+
+    None
+}
+
+#[allow(clippy::too_many_lines, clippy::cognitive_complexity)]
+pub(super) fn try_handle_economy_bag_rpc(
+    ctx: &mut RpcCtx<'_>,
+    req: &RpcRequest,
+    m: &str,
+) -> RpcResult {
+    if let Some(res) = handle_refinery_decompose_or_reborn(ctx, req, m) {
+        return Some(res);
+    }
+
+    let uid = ctx.uid;
+    let is_tm = ctx.is_tm;
+    let now_ts = ctx.now_ts;
+    let now_i64 = ctx.now_i64;
+    match m {
+        "bag.takeTmpBag" | "mine.leaveMine" | "worldMine.leaveMine" => rpc_ok_str(),
+        "mine.sendResult" | "worldMine.sendResult" => rpc_ok_ret("ok"),
+        "arena.getTopReports" => rpc_ok(Value::empty_array()),
+
+        "user.changeUname" => {
+            let raw_name = req.args.first().and_then(Value::as_str).unwrap_or("").trim().to_string();
+            if raw_name.is_empty() || raw_name.chars().count() > 15 {
+                return rpc_err("invalid_uname");
+            }
+            let Some(cur_profile) = ctx.store.get_player(uid) else {
+                return rpc_err("player_missing");
+            };
+            if cur_profile.uname == raw_name {
+                return rpc_err("uname_unchanged");
+            }
+            if ctx.gameplay.players.values().any(|p| p.uid != uid && p.uname == raw_name) {
+                return rpc_err("uname_used");
+            }
+            if let Err(e) = ctx.store.mutate_player(uid, now_ts, |p| {
+                if p.uname_change_num > 0 {
+                    p.consume_currency(CurrencyType::Gold, 100, now_ts)?;
+                }
+                p.uname = raw_name;
+                p.uname_change_num = p.uname_change_num.saturating_add(1);
+                Ok(())
+            }) {
+                return rpc_err(map_player_err(e));
+            }
+            ctx.finish_sync_appearance(|_| Value::String("ok".into()))
+        }
+
+        "transferSex.getInfo" => ctx.read_profile(|p| {
+            vmap!("count" => p.transfer_sex_count as i32, "buy_time" => p.transfer_sex_buy_time)
+        }),
+
+        "transferSex.transSex" => {
+            let Some(cur) = ctx.store.get_player(uid) else { return rpc_err("player_missing") };
+            if cur.transfer_sex_count >= 2 {
+                return rpc_err("transfer_sex_limit_reached");
+            }
+            if let Err(e) = ctx.store.mutate_player(uid, now_ts, |p| {
+                if p.transfer_sex_count >= 2 {
+                    return Err(PlayerError::InvalidParameter("transfer_sex_limit_reached".into()));
+                }
+                if !is_tm {
+                    p.consume_currency(CurrencyType::Gold, 500, now_ts)?;
+                }
+                p.utid = if p.utid % 2 == 1 { p.utid + 1 } else { p.utid.saturating_sub(1).max(1) };
+                if let Some(hero) = p.heroes.get_mut(&p.protagonist_hid) {
+                    hero.htid = if (1..=36).contains(&hero.htid) {
+                        if hero.htid % 2 == 1 { hero.htid + 1 } else { hero.htid - 1 }
+                    } else {
+                        p.utid
+                    };
+                }
+                p.transfer_sex_count = p.transfer_sex_count.saturating_add(1);
+                p.transfer_sex_buy_time = now_ts;
+                Ok(())
+            }) {
+                let code = map_player_err(e);
+                return rpc_err(if code.contains("transfer_sex_limit_reached") {
+                    "transfer_sex_limit_reached".into()
+                } else {
+                    code
+                });
+            }
+            ctx.finish_sync_appearance(|_| Value::Bool(true))
+        }
+
+        "user.buyCopper" => {
+            let count = match parse_optional_positive_u32(arg_val(req, 0), "invalid_buy_count") {
+                Ok(Some(n)) => u64::from(n.min(50)),
+                Ok(None) => 1,
+                Err(code) => return rpc_err(code),
+            };
+            let unit_copper = 100_000u64;
+            ctx.mutate_sync_user(
+                |p| {
+                    p.consume_currency(CurrencyType::Gold, 20 * count, now_ts)?;
+                    p.grant_currency(CurrencyType::Copper, unit_copper * count, now_ts);
+                    p.buy_copper_accum = p.buy_copper_accum.saturating_add(count as u32);
+                    p.buy_copper_time = now_ts;
+                    Ok(())
+                },
+                |_, ()| {
+                    Value::dense_array(
+                        (0..count)
+                            .map(|_| Value::dense_array(vec![Value::Int(1), u64_to_amf3(unit_copper)]))
+                            .collect(),
+                    )
+                },
+            )
+        }
+
+        "user.buyExecution" | "user.addEnergy" | "user.buyStamina" => {
+            let is_exec = m == "user.buyExecution";
+            let count = match parse_optional_positive_u32(arg_val(req, 0), "invalid_buy_count") {
+                Ok(Some(n)) => u64::from(n.min(20)),
+                Ok(None) => 1,
+                Err(code) => return rpc_err(code),
+            };
+            ctx.mutate_sync_user(
+                |p| {
+                    p.consume_currency(CurrencyType::Gold, 20 * count, now_ts)?;
+                    if is_exec {
+                        p.grant_currency(CurrencyType::Execution, 25 * count, now_ts);
+                        p.buy_execution_accum = p.buy_execution_accum.saturating_add(count as u32);
+                        p.buy_execution_time = now_ts;
+                    } else {
+                        p.grant_currency(CurrencyType::Energy, 10 * count, now_ts);
+                    }
+                    Ok(())
+                },
+                |_, ()| Value::String("ok".into()),
+            )
+        }
+
+        "user.openHeroBag" | "user.openHeroGrid" => {
+            let times = match parse_optional_positive_u32(arg_val(req, 0), "invalid_expand_count") {
+                Ok(Some(n)) => n.min(10),
+                Ok(None) => 1,
+                Err(code) => return rpc_err(code),
+            };
+            ctx.mutate_sync_user(
+                |p| p.open_hero_bag_by_gold(times, now_ts).map(|_| ()),
+                |_, ()| Value::Bool(true),
+            )
+        }
+
+        "user.getVipGiftInfo" => ctx.read_profile(|p| {
+            let mut bought = read_u32_set_from_va(p, "vip_gift_bought");
+            bought.sort_unstable();
+            bought.dedup();
+            Value::dense_array(bought.into_iter().map(|v| Value::Int(v as i32)).collect())
+        }),
+
+        "user.buyVipGift" => {
+            let vip_lv = arg_i64(req, 0).unwrap_or(-1);
+            if !(0..=16).contains(&vip_lv) {
+                return rpc_err("invalid_vip_level");
+            }
+            let vip_u32 = vip_lv as u32;
+            let Some(cur) = ctx.store.get_player(uid) else { return rpc_err("player_missing") };
+            if cur.vip < vip_u32 {
+                return rpc_err("vip_too_low");
+            }
+            let mut bought = read_u32_set_from_va(cur, "vip_gift_bought");
+            if bought.contains(&vip_u32) {
+                return rpc_err("vip_gift_already_bought");
+            }
+            let cost_gold = vip_gift_gold_cost(vip_u32);
+            let gift_triplets = vip_gift_reward_triplets(vip_u32);
+            ctx.mutate_sync_ok(|p| {
+                p.consume_currency(CurrencyType::Gold, cost_gold, now_ts)?;
+                let (delta, _) = crate::event_pay_rpcs::grant_triplets(p, gift_triplets, now_ts)?;
+                bought.push(vip_u32);
+                bought.sort_unstable();
+                bought.dedup();
+                write_u32_set_to_va(p, "vip_gift_bought", &bought);
+                Ok(delta)
+            })
+        }
+
+        "avatar.setAvatar" | "user.headFrameChange" => {
+            let frame_id = match parse_optional_nonneg_u32(arg_val(req, 0), "invalid_avatar_id") {
+                Ok(opt) => opt.unwrap_or(0),
+                Err(code) => return rpc_err(code),
+            };
+            ctx.mutate_sync_user(
+                |p| {
+                    p.avatar_id = frame_id;
+                    if frame_id > 0 && !p.va_avatar.contains(&frame_id) {
+                        p.va_avatar.push(frame_id);
+                    }
+                    Ok(())
+                },
+                |_, ()| Value::String("ok".into()),
+            )
+        }
+
+        "bag.openGridByGold" => {
+            let (bag_type, steps, _) = match parse_bag_expand_args(req, false) {
+                Ok(parsed) => parsed,
+                Err(code) => return rpc_err(code),
+            };
+            ctx.mutate_sync_user(
+                |p| p.open_bag_grid_by_gold(bag_type, steps, now_ts).map(|_| ()),
+                |_, ()| Value::String("ok".into()),
+            )
+        }
+
+        "bag.openGridByItem" => {
+            let (bag_type, steps, item_tid) = match parse_bag_expand_args(req, true) {
+                Ok(parsed) => parsed,
+                Err(code) => return rpc_err(code),
+            };
+            ctx.mutate_sync_ok(|p| Ok(p.open_bag_grid_by_item(bag_type, item_tid, steps, now_ts)?.bag_deltas))
+        }
+
+        "bag.sellItems" | "bag.sellItem" => {
+            let entries = match parse_sell_bag_entries(req) {
+                Ok(list) => list,
+                Err(code) => return rpc_err(code),
+            };
+            let ds = ctx.data_store;
+            ctx.mutate_sync_ok(|p| Ok(p.sell_bag_items(&entries, Some(ds), now_ts)?.bag_deltas))
+        }
+
+        "refinery.refineryFragment" | "refinery.refinerySoul" | "refinery.refineryHeroLegend" => {
+            let sell_kind = match m {
+                "refinery.refinerySoul" => RefinerySellKind::Soul,
+                "refinery.refineryHeroLegend" => RefinerySellKind::HeroLegend,
+                _ => RefinerySellKind::Fragment,
+            };
+            let ids = parse_target_id_list(req);
+            if ids.is_empty() {
+                return rpc_err("empty_sell_list");
+            }
+            let ds = ctx.data_store;
+            ctx.mutate_sync_ok(|p| {
+                Ok(p.refinery_sell_fragments_or_props(sell_kind, &ids, Some(ds), now_ts)?.bag_deltas)
+            })
+        }
+
+        "bag.useItem" | "exchange.useItemInBag" | "shop.use" => {
+            let target_raw = arg_i64(req, 0).unwrap_or(0);
+            if target_raw <= 0 {
+                return rpc_err("invalid_gid");
+            }
+            let target_id = target_raw as u64;
+            let Some(cur_prof) = ctx.store.get_player(uid) else { return rpc_err("player_missing") };
+            let Some(existing) = u32::try_from(target_id)
+                .ok()
+                .and_then(|g| cur_prof.inventory.get_by_gid(g))
+                .or_else(|| cur_prof.inventory.get_by_item_id(target_id).map(|(_, it)| it))
+                .cloned()
+            else {
+                return rpc_err("item_not_found");
+            };
+            let (a1_val, a2_val, a3_val) = (arg_val(req, 1), arg_val(req, 2), arg_val(req, 3));
+            let (count, option_idx) = if let Some(a1_num) = a1_val.and_then(val_as_i64_loose) {
+                if (a1_num >= 0 && a1_num as u64 == existing.item_id)
+                    || (a1_num >= 1_000_000 && a2_val.is_some())
+                {
+                    if a1_num < 0 || a1_num as u64 != existing.item_id {
+                        return rpc_err("item_id_mismatch");
+                    }
+                    let c = match parse_optional_positive_u32(a2_val, "invalid_item_count") {
+                        Ok(Some(n)) => n,
+                        Ok(None) => 1,
+                        Err(code) => return rpc_err(code),
+                    };
+                    (c, extract_option_idx(a3_val))
+                } else {
+                    let c = match parse_optional_positive_u32(a1_val, "invalid_item_count") {
+                        Ok(Some(n)) => n,
+                        Ok(None) => 1,
+                        Err(code) => return rpc_err(code),
+                    };
+                    (c, extract_option_idx(a2_val))
+                }
+            } else {
+                let c = match parse_optional_positive_u32(a1_val, "invalid_item_count") {
+                    Ok(Some(n)) => n,
+                    Ok(None) => 1,
+                    Err(code) => return rpc_err(code),
+                };
+                (c, extract_option_idx(a2_val))
+            };
+            let ds = ctx.data_store;
+            let out = match ctx.store.mutate_player(uid, now_ts, |p| {
+                p.use_item_in_bag(u64::from(existing.gid), count, option_idx, Some(ds), now_ts)
+            }) {
+                Ok(o) => o,
+                Err(e) => return rpc_err(map_player_err(e)),
+            };
+            let extra_pushes = ctx
+                .store
+                .get_player(uid)
+                .map_or_else(Vec::new, |p| build_costume_unlock_pushes(p, &out.drop, is_tm, now_i64));
+            ctx.finish_sync(
+                Some(&out.bag_deltas),
+                &out.summoned_hids,
+                true,
+                extra_pushes,
+                Vec::new(),
+                true,
+                |_| player_json_to_amf3(&out.drop),
+            )
+        }
+
+        "exchange.useItemInBagByTpl" => {
+            let Ok(Some(tid)) = parse_optional_positive_u32(arg_val(req, 0), "invalid_item_args") else {
+                return rpc_err("invalid_item_args");
+            };
+            let count = match parse_optional_positive_u32(arg_val(req, 1), "invalid_item_count") {
+                Ok(Some(n)) => n,
+                Ok(None) => 1,
+                Err(code) => return rpc_err(code),
+            };
+            let option_idx = extract_option_idx(arg_val(req, 2));
+            let ds = ctx.data_store;
+            let out = match ctx.store.mutate_player(uid, now_ts, |p| {
+                p.use_item_by_tpl(tid, count, option_idx, Some(ds), now_ts)
+            }) {
+                Ok(o) => o,
+                Err(e) => return rpc_err(map_player_err(e)),
+            };
+            let extra_pushes = ctx
+                .store
+                .get_player(uid)
+                .map_or_else(Vec::new, |p| build_costume_unlock_pushes(p, &out.drop, is_tm, now_i64));
+            ctx.finish_sync(
+                Some(&out.bag_deltas),
+                &out.summoned_hids,
+                true,
+                extra_pushes,
+                Vec::new(),
+                false,
+                |_| player_json_to_amf3(&out.drop),
+            )
+        }
+
+        "exchange.getOpenBoxInfo" => ctx.read_profile(|p| player_json_to_amf3(&p.get_open_box_info())),
+
+        "exchange.openRandgiftBoxByKey" | "exchange.openRandgiftBoxByGold" => {
+            let chest_tid = match parse_optional_positive_u32(arg_val(req, 0), "invalid_box_id") {
+                Ok(Some(t)) => t,
+                Ok(None) => 33_001,
+                Err(code) => return rpc_err(code),
+            };
+            let num = match parse_optional_positive_u32(arg_val(req, 1), "invalid_open_count") {
+                Ok(Some(n)) => n.min(50),
+                Ok(None) => 1,
+                Err(code) => return rpc_err(code),
+            };
+            let by_gold = m == "exchange.openRandgiftBoxByGold";
+            ctx.mutate_sync(
+                |p| {
+                    let out = if by_gold {
+                        p.open_randgift_box_by_gold(chest_tid, num, now_ts)?
+                    } else {
+                        p.open_randgift_box_by_key(chest_tid, num, now_ts)?
+                    };
+                    let drops: Vec<Value> = out.drops.iter().map(player_json_to_amf3).collect();
+                    Ok((out.bag_deltas, drops))
+                },
+                |_, drops| Value::dense_array(drops),
+            )
+        }
+
+        "exchange.composeHero" => {
+            let raw_id = arg_i64(req, 0).unwrap_or(0);
+            if raw_id <= 0 {
+                return rpc_err("invalid_fragment_id");
+            }
+            let count = match parse_optional_positive_u32(arg_val(req, 1), "invalid_compose_count") {
+                Ok(Some(n)) => n.min(20),
+                Ok(None) => 1,
+                Err(code) => return rpc_err(code),
+            };
+            let Some(cur) = ctx.store.get_player(uid) else { return rpc_err("player_missing") };
+            let Some(frag_tid) = u32::try_from(raw_id)
+                .ok()
+                .filter(|&tid| (50_001..=60_000).contains(&tid) && cur.inventory.count_by_template(tid) > 0)
+                .or_else(|| {
+                    u32::try_from(raw_id)
+                        .ok()
+                        .and_then(|g| cur.inventory.get_by_gid(g).map(|it| it.item_template_id).filter(|&tid| (50_001..=60_000).contains(&tid)))
+                        .or_else(|| cur.inventory.get_by_item_id(raw_id as u64).map(|(_, it)| it.item_template_id))
+                        .or_else(|| u32::try_from(raw_id).ok())
+                })
+            else {
+                return rpc_err("invalid_fragment_id");
+            };
+            if !(50_001..=60_000).contains(&frag_tid) {
+                return rpc_err("not_hero_fragment");
+            }
+            let ds = ctx.data_store;
+            let out = match ctx.store.mutate_player(uid, now_ts, |p| {
+                p.compose_hero_from_frag(frag_tid, count, Some(ds), now_ts)
+            }) {
+                Ok(o) => o,
+                Err(e) => return rpc_err(map_player_err(e)),
+            };
+            let first_hid = out.summoned_hids.first().copied().unwrap_or(0);
+            let first_htid = out.heroes.first().map_or(0, |h| h.htid);
+            let heroes_map: Vec<(String, Value)> = out
+                .heroes
+                .iter()
+                .map(|h| (h.hid.to_string(), player_json_to_amf3(&h.to_vnsg2_hero_info())))
+                .collect();
+            let hids_arr: Vec<Value> = out.summoned_hids.iter().copied().map(u64_to_amf3).collect();
+            ctx.finish_sync(
+                Some(&out.bag_deltas),
+                &out.summoned_hids,
+                false,
+                Vec::new(),
+                Vec::new(),
+                false,
+                |_| {
+                    vmap!(
+                        "ret" => "ok",
+                        "hid" => first_hid,
+                        "htid" => first_htid as i32,
+                        "hids" => Value::dense_array(hids_arr),
+                        "heroes" => Value::map(heroes_map),
+                    )
+                },
+            )
+        }
+
+        "exchange.composeArm"
+        | "exchange.composeTreasureByFragment"
+        | "exchange.composeAwake"
+        | "exchange.composeGodArm"
+        | "exchange.composePet"
+        | "exchange.composeNormal"
+        | "exchange.composeGem"
+        | "exchange.composeGodAnimal"
+        | "exchange.composeTopAnimal"
+        | "exchange.composeBrochure"
+        | "exchange.composeYanWu"
+        | "exchange.composeCounsellor"
+        | "exchange.composeCounsellorEquip"
+        | "exchange.composeSoulStone"
+        | "exchange.composeSoulJade"
+        | "exchange.composeHeroLegend"
+        | "forge.composeSoulSkill" => {
+            let raw_id = arg_i64(req, 0).unwrap_or(0);
+            if raw_id <= 0 {
+                return rpc_err("invalid_fragment_id");
+            }
+            let count = match arg_val(req, 1) {
+                Some(Value::Array { .. } | Value::Object(_)) => 1,
+                other => match parse_optional_positive_u32(other, "invalid_compose_count") {
+                    Ok(Some(n)) => n.min(50),
+                    Ok(None) => 1,
+                    Err(code) => return rpc_err(code),
+                },
+            };
+            let Some(cur) = ctx.store.get_player(uid) else { return rpc_err("player_missing") };
+            let ds = ctx.data_store;
+            let Some(frag_tid) = u32::try_from(raw_id)
+                .ok()
+                .filter(|&tid| PlayerProfile::resolve_item_frag_recipe(tid, Some(ds)).is_ok() && cur.inventory.count_by_template(tid) > 0)
+                .or_else(|| {
+                    u32::try_from(raw_id)
+                        .ok()
+                        .and_then(|g| cur.inventory.get_by_gid(g).map(|it| it.item_template_id).filter(|&tid| PlayerProfile::resolve_item_frag_recipe(tid, Some(ds)).is_ok()))
+                        .or_else(|| cur.inventory.get_by_item_id(raw_id as u64).map(|(_, it)| it.item_template_id))
+                        .or_else(|| u32::try_from(raw_id).ok())
+                })
+            else {
+                return rpc_err("invalid_fragment_id");
+            };
+            ctx.mutate_sync_bag_only(
+                |p| Ok((p.compose_item_from_frag(frag_tid, count, Some(ds), now_ts)?.bag_deltas, ())),
+                |_, ()| Value::String("ok".into()),
+            )
+        }
+
+        "exchange.composeTreasure" => {
+            let tid = match arg_val(req, 0) {
+                Some(v @ (Value::Array { .. } | Value::Object(_))) => {
+                    let mut ids = Vec::new();
+                    collect_u64_ids_from_value(v, &mut ids);
+                    if let Some(first_u32) = ids.into_iter().find_map(|id| u32::try_from(id).ok()) {
+                        first_u32
+                    } else if !value_as_list(v).is_empty() {
+                        1
+                    } else {
+                        return rpc_err("invalid_treasure_id");
+                    }
+                }
+                other => match parse_optional_positive_u32(other, "invalid_treasure_id") {
+                    Ok(Some(t)) => t,
+                    _ => return rpc_err("invalid_treasure_id"),
+                },
+            };
+            let count = match arg_val(req, 1) {
+                Some(Value::Array { .. } | Value::Object(_)) => 1,
+                other => match parse_optional_positive_u32(other, "invalid_compose_count") {
+                    Ok(Some(n)) => n.min(50),
+                    Ok(None) => 1,
+                    Err(code) => return rpc_err(code),
+                },
+            };
+            let ds = ctx.data_store;
+            ctx.mutate_sync_bag_only(
+                |p| {
+                    let out = if (400_000_001..=500_000_000).contains(&tid) {
+                        p.compose_item_from_frag(tid, count, Some(ds), now_ts)?
+                    } else {
+                        p.compose_treasure(tid, count, Some(ds), now_ts)?
+                    };
+                    let first = out.created_items.first().map_or((0, 0, 0), |i| (i.item_template_id, i.gid, i.item_id));
+                    Ok((out.bag_deltas, first))
+                },
+                |_, (ftid, fgid, fid)| {
+                    vmap!("ret" => "ok", "item_template_id" => ftid as i32, "gid" => fgid as i32, "item_id" => fid)
+                },
+            )
+        }
+
+        "exchange.oneKeycomposeTreasure" | "exchange.oneKeyComposeTreasure" => {
+            let ds = ctx.data_store;
+            if arg_val(req, 0).is_none() {
+                const CANDS: [u32; 6] = [182_001, 182_002, 182_003, 181_001, 181_002, 181_003];
+                let Some(cur) = ctx.store.get_player(uid) else {
+                    return rpc_err("player_missing");
+                };
+                if !has_composable_treasure_candidate(cur, &CANDS) {
+                    return rpc_ok(vmap!("ret" => "ok", "num" => 0, "gid" => 0));
+                }
+                return match ctx.store.mutate_player(uid, now_ts, |p| {
+                    for cand in CANDS {
+                        if let Ok(out) = p.one_key_compose_treasure(cand, Some(ds), now_ts) {
+                            return Ok(out);
+                        }
+                    }
+                    Err(PlayerError::InvalidParameter("no_composable_treasure".into()))
+                }) {
+                    Ok(out) => {
+                        let count = out.created_items.len() as i32;
+                        let fgid = out.created_items.first().map_or(0, |i| i.gid as i32);
+                        ctx.finish_sync_bag_only(&out.bag_deltas, |_| {
+                            vmap!("ret" => "ok", "num" => count, "gid" => fgid)
+                        })
+                    }
+                    Err(PlayerError::InvalidParameter(ref msg)) if msg == "no_composable_treasure" => {
+                        rpc_ok(vmap!("ret" => "ok", "num" => 0, "gid" => 0))
+                    }
+                    Err(e) => rpc_err(map_player_err(e)),
+                };
+            }
+            let Ok(Some(tid)) = parse_optional_positive_u32(arg_val(req, 0), "invalid_treasure_id") else {
+                return rpc_err("invalid_treasure_id");
+            };
+            ctx.mutate_sync_bag_only(
+                |p| {
+                    let out = p.one_key_compose_treasure(tid, Some(ds), now_ts)?;
+                    let info = (out.created_items.len() as i32, out.created_items.first().map_or(0, |i| i.gid as i32));
+                    Ok((out.bag_deltas, info))
+                },
+                |_, (num, gid)| vmap!("ret" => "ok", "num" => num, "gid" => gid),
+            )
+        }
+
+        "exchange.quickComposeArm"
+        | "exchange.quickComposeTreasure"
+        | "exchange.quickComposeAwake"
+        | "exchange.quickComposeGodArm"
+        | "exchange.quickComposeGem"
+        | "exchange.quickCompose"
+        | "exchange.quickComposeYanWuSoul" => {
+            let is_yanwu = m == "exchange.quickComposeYanWuSoul";
+            let filter = match m {
+                "exchange.quickComposeArm" => Some(BagType::Fragment),
+                "exchange.quickComposeTreasure" => Some(BagType::TreasureFragment),
+                "exchange.quickComposeAwake" => Some(BagType::AwakeFragment),
+                "exchange.quickComposeGodArm" => Some(BagType::GodArmFragment),
+                "exchange.quickComposeGem" => Some(BagType::Gem),
+                "exchange.quickComposeYanWuSoul" => Some(BagType::YanWuSoul),
+                _ => None,
+            };
+            let ds = ctx.data_store;
+            ctx.mutate_sync_bag_only(
+                |p| {
+                    let out = p.quick_compose_from_frag(filter, Some(ds), now_ts)?;
+                    let mut counts: BTreeMap<u32, i32> = BTreeMap::new();
+                    for it in &out.created_items {
+                        *counts.entry(it.item_template_id).or_insert(0) += it.item_num.max(1) as i32;
+                    }
+                    Ok((out.bag_deltas, counts))
+                },
+                |_, counts| {
+                    if is_yanwu && counts.is_empty() {
+                        Value::empty_array()
+                    } else {
+                        Value::map(counts.into_iter().map(|(tid, cnt)| (tid.to_string(), Value::Int(cnt))))
+                    }
+                },
+            )
+        }
+
+        "exchange.exchangeAwake" => {
+            let Ok(Some(target_tid)) = parse_optional_positive_u32(arg_val(req, 0), "invalid_awake_id") else {
+                return rpc_err("invalid_awake_id");
+            };
+            let universal_tid = match parse_optional_nonneg_u32(arg_val(req, 1), "invalid_universal_id") {
+                Ok(opt) => opt.unwrap_or(0),
+                Err(code) => return rpc_err(code),
+            };
+            ctx.mutate_sync_ok(|p| p.exchange_awake_vnsg2(target_tid, universal_tid, now_ts))
+        }
+
+        "forge.oneKeyUpgradeStar"
+        | "exchange.quickComposeItemNormal"
+        | "bag.recvWareHouse"
+        | "collection.unlock"
+        | "collection.getScoreReward"
+        | "collection.getLikeReward"
+        | "collection.like" => rpc_ok(Value::String("ok".into())),
+
+        "forge.armEvolve"
+        | "forge.upgradeStar"
+        | "forge.upgradeStarAwake"
+        | "forge.upgradeStarTreasure" => {
+            let target = arg_i64(req, 0).unwrap_or(0);
+            if target <= 0 {
+                return rpc_err("invalid_item_id");
+            }
+            let field_key = if m == "forge.armEvolve" { "evolve_level" } else { "star_level" };
+            ctx.mutate_sync_ok(|p| {
+                Ok(bag_delta_from_upserted(bump_item_va_u32_anywhere(p, target as u64, field_key)?))
+            })
+        }
+
+        "ploy.getInfo" => ctx.read_profile(|p| {
+            let state = p.va_config.get("tm_ploy").and_then(PlayerJson::as_object);
+            let ploys = state
+                .and_then(|s| s.get("ploys"))
+                .map(player_json_to_amf3)
+                .unwrap_or_else(Value::empty_array);
+            let raw_slot = state.and_then(|s| s.get("slot")).and_then(PlayerJson::as_object);
+            let slot_entries: Vec<(String, Value)> = (1..=5u32)
+                .map(|idx| {
+                    let k = idx.to_string();
+                    let pid = raw_slot
+                        .and_then(|m| m.get(&k))
+                        .and_then(PlayerJson::as_i64)
+                        .unwrap_or(0)
+                        .max(0) as i32;
+                    (k, Value::Int(pid))
+                })
+                .collect();
+            let slot_val = Value::map(slot_entries);
+            vmap!("ploys" => ploys, "slot" => slot_val.clone(), "slots" => slot_val)
+        }),
+
+        "ploy.getPloy" | "ploy.upgradePloy" | "ploy.equipPloy" | "ploy.removePloy" | "ploy.transPloy" => {
+            let a0 = arg_i64(req, 0).unwrap_or(1).max(1) as u32;
+            let a1 = arg_i64(req, 1).unwrap_or(1).max(1) as u32;
+            ctx.mutate_sync_user(
+                |p| {
+                    let mut root = p.va_config.get("tm_ploy").and_then(PlayerJson::as_object).cloned().unwrap_or_default();
+                    let mut ploys = root.get("ploys").and_then(PlayerJson::as_object).cloned().unwrap_or_default();
+                    let mut slot = root.get("slot").and_then(PlayerJson::as_object).cloned().unwrap_or_default();
+                    match m {
+                        "ploy.getPloy" => {
+                            ploys.entry(a0.to_string()).or_insert_with(|| PlayerJson::from(1u32));
+                        }
+                        "ploy.upgradePloy" => {
+                            let cur = ploys.get(&a0.to_string()).and_then(PlayerJson::as_i64).unwrap_or(0) as u32;
+                            ploys.insert(a0.to_string(), PlayerJson::from(cur.saturating_add(1)));
+                        }
+                        "ploy.equipPloy" => {
+                            slot.insert(a0.to_string(), PlayerJson::from(a1));
+                        }
+                        "ploy.removePloy" => {
+                            slot.remove(&a0.to_string());
+                        }
+                        _ => {
+                            if let Some(val) = slot.remove(&a0.to_string()) {
+                                slot.insert(a1.to_string(), val);
+                            }
+                        }
+                    }
+                    root.insert("ploys".into(), PlayerJson::Object(ploys));
+                    root.insert("slot".into(), PlayerJson::Object(slot));
+                    p.va_config.insert("tm_ploy".into(), PlayerJson::Object(root));
+                    p.recalculate_fight_force();
+                    Ok(())
+                },
+                |_, ()| Value::String("ok".into()),
+            )
+        }
+
+        "greatSeal.getInfo" => ctx.read_profile(|p| {
+            p.va_config.get("great_seal").map(player_json_to_amf3).unwrap_or_else(Value::empty_array)
+        }),
+
+        "greatSeal.compose"
+        | "greatSeal.levelUp"
+        | "greatSeal.addStar"
+        | "greatSeal.equip"
+        | "greatSeal.unload"
+        | "greatSeal.transfer"
+        | "greatSeal.reborn" => {
+            let seal_id = arg_i64(req, 0).unwrap_or(1).max(1) as u32;
+            let pos = arg_i64(req, 1).unwrap_or(1).max(1) as u32;
+            ctx.mutate_sync_user(
+                |p| {
+                    let mut seals = p.va_config.get("great_seal").and_then(PlayerJson::as_object).cloned().unwrap_or_default();
+                    let key = seal_id.to_string();
+                    let mut entry = seals.get(&key).and_then(PlayerJson::as_object).cloned().unwrap_or_else(|| {
+                        BTreeMap::from([
+                            ("id".into(), PlayerJson::from(seal_id)),
+                            ("level".into(), PlayerJson::from(1u32)),
+                            ("star".into(), PlayerJson::from(0u32)),
+                            ("pos".into(), PlayerJson::from(0u32)),
+                        ])
+                    });
+                    match m {
+                        "greatSeal.compose" => {}
+                        "greatSeal.levelUp" => {
+                            let lv = entry.get("level").and_then(PlayerJson::as_i64).unwrap_or(1) as u32;
+                            entry.insert("level".into(), PlayerJson::from(lv.saturating_add(1)));
+                        }
+                        "greatSeal.addStar" => {
+                            let st = entry.get("star").and_then(PlayerJson::as_i64).unwrap_or(0) as u32;
+                            entry.insert("star".into(), PlayerJson::from(st.saturating_add(1)));
+                        }
+                        "greatSeal.equip" => {
+                            entry.insert("pos".into(), PlayerJson::from(pos));
+                        }
+                        "greatSeal.transfer" => {
+                            let mut moved = false;
+                            for v in seals.values_mut() {
+                                if let Some(obj) = v.as_object_mut() {
+                                    let cur_p = obj.get("pos").and_then(PlayerJson::as_i64).unwrap_or(0) as u32;
+                                    if cur_p == seal_id {
+                                        obj.insert("pos".into(), PlayerJson::from(pos));
+                                        moved = true;
+                                    } else if cur_p == pos {
+                                        obj.insert("pos".into(), PlayerJson::from(seal_id));
+                                    }
+                                }
+                            }
+                            if moved {
+                                p.va_config.insert("great_seal".into(), PlayerJson::Object(seals));
+                                p.recalculate_fight_force();
+                                return Ok(());
+                            }
+                            entry.insert("pos".into(), PlayerJson::from(pos));
+                        }
+                        "greatSeal.unload" => {
+                            let mut unloaded = false;
+                            for v in seals.values_mut() {
+                                if let Some(obj) = v.as_object_mut() {
+                                    if obj.get("pos").and_then(PlayerJson::as_i64).unwrap_or(0) as u32 == seal_id {
+                                        obj.insert("pos".into(), PlayerJson::from(0u32));
+                                        unloaded = true;
+                                    }
+                                }
+                            }
+                            if unloaded {
+                                p.va_config.insert("great_seal".into(), PlayerJson::Object(seals));
+                                p.recalculate_fight_force();
+                                return Ok(());
+                            }
+                            entry.insert("pos".into(), PlayerJson::from(0u32));
+                        }
+                        _ => {
+                            entry.insert("level".into(), PlayerJson::from(1u32));
+                            entry.insert("star".into(), PlayerJson::from(0u32));
+                        }
+                    }
+                    seals.insert(key, PlayerJson::Object(entry));
+                    p.va_config.insert("great_seal".into(), PlayerJson::Object(seals));
+                    p.recalculate_fight_force();
+                    Ok(())
+                },
+                |_, ()| Value::String("ok".into()),
+            )
+        }
+
+        _ => None,
+    }
+}

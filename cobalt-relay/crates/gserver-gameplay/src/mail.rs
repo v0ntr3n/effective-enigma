@@ -1,6 +1,6 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
-use crate::player::{BagCategory, BagState, PlayerState};
+use crate::player::{BagState, PlayerState};
 use crate::protocol::{push, DtoValue, PushPacket};
 
 pub const PUSH_TM_MAIL_NEW: &str = "tmRe.mail.newMail";
@@ -56,15 +56,13 @@ impl RewardEntry {
 }
 
 pub fn grant_rewards_to_player(player: &mut PlayerState, rewards: &[RewardEntry], now_ts: u64) -> Result<Vec<PushPacket>, &'static str> {
-    for &entry in rewards {
-        if let RewardEntry::Item { tid, qty } = entry {
-            if qty > 0 && player.bag.count_by_tid(tid) == 0 && player.bag.is_category_full(BagCategory::from_template_id(tid)) {
-                return Err("bag_full");
-            }
-        }
+    if !player.bag.can_fit_items(rewards.iter().filter_map(|e| match *e {
+        RewardEntry::Item { tid, qty } if qty > 0 => Some((tid, qty)),
+        _ => None,
+    })) {
+        return Err("bag_full");
     }
 
-    let mut staged = player.clone();
     let (mut gold_ch, mut copper_ch, mut copper_over, mut soul_ch, mut arena_ch, mut tower_ch, mut tm_ch) =
         (false, false, false, false, false, false, false);
     let (mut bag_deltas, mut pushes) = (Vec::new(), Vec::new());
@@ -72,20 +70,20 @@ pub fn grant_rewards_to_player(player: &mut PlayerState, rewards: &[RewardEntry]
     for &entry in rewards {
         match entry {
             RewardEntry::Copper(amt) => {
-                let next = staged.copper.saturating_add(amt);
-                staged.copper = next.min(PlayerState::COPPER_CAP);
+                let next = player.copper.saturating_add(amt);
+                player.copper = next.min(PlayerState::COPPER_CAP);
                 copper_over |= next > PlayerState::COPPER_CAP;
                 copper_ch = true;
             }
-            RewardEntry::Gold(amt) => { staged.gold = staged.gold.saturating_add(amt); gold_ch = true; }
-            RewardEntry::HeroSoul(amt) => { staged.hero_soul = staged.hero_soul.saturating_add(amt); soul_ch = true; }
-            RewardEntry::ArenaCoin(amt) => { staged.arena_coin = staged.arena_coin.saturating_add(amt); arena_ch = true; }
-            RewardEntry::TowerCoin(amt) => { staged.tower_num = staged.tower_num.saturating_add(amt); tower_ch = true; }
-            RewardEntry::TmTreasureCoin(amt) => { staged.tm_treasure_shop_coin = staged.tm_treasure_shop_coin.saturating_add(amt); tm_ch = true; }
-            RewardEntry::Item { tid, qty } => bag_deltas.extend(staged.bag.add_item(tid, qty, now_ts)?),
+            RewardEntry::Gold(amt) => { player.gold = player.gold.saturating_add(amt); gold_ch = true; }
+            RewardEntry::HeroSoul(amt) => { player.hero_soul = player.hero_soul.saturating_add(amt); soul_ch = true; }
+            RewardEntry::ArenaCoin(amt) => { player.arena_coin = player.arena_coin.saturating_add(amt); arena_ch = true; }
+            RewardEntry::TowerCoin(amt) => { player.tower_num = player.tower_num.saturating_add(amt); tower_ch = true; }
+            RewardEntry::TmTreasureCoin(amt) => { player.tm_treasure_shop_coin = player.tm_treasure_shop_coin.saturating_add(amt); tm_ch = true; }
+            RewardEntry::Item { tid, qty } => bag_deltas.extend(player.bag.add_item(tid, qty, now_ts)?),
             RewardEntry::Hero { htid, count } => {
                 for _ in 0..count {
-                    pushes.push(staged.roster.recruit_hero(htid, 1, now_ts).1);
+                    pushes.push(player.roster.recruit_hero(htid, 1, now_ts).1);
                 }
             }
         }
@@ -93,12 +91,12 @@ pub fn grant_rewards_to_player(player: &mut PlayerState, rewards: &[RewardEntry]
 
     let mut user_fields = Vec::new();
     for (flag, k, v) in [
-        (gold_ch, "gold", DtoValue::from(staged.gold)),
-        (copper_ch, "copper", DtoValue::from(staged.copper)),
-        (soul_ch, "hero_soul", DtoValue::from(staged.hero_soul)),
-        (arena_ch, "arena_coin", DtoValue::from(staged.arena_coin)),
-        (tower_ch, "tower_coin", DtoValue::from(staged.tower_num)),
-        (tm_ch, "tm_treasure_shop_coin", DtoValue::from(staged.tm_treasure_shop_coin)),
+        (gold_ch, "gold", DtoValue::from(player.gold)),
+        (copper_ch, "copper", DtoValue::from(player.copper)),
+        (soul_ch, "hero_soul", DtoValue::from(player.hero_soul)),
+        (arena_ch, "arena_coin", DtoValue::from(player.arena_coin)),
+        (tower_ch, "tower_coin", DtoValue::from(player.tower_num)),
+        (tm_ch, "tm_treasure_shop_coin", DtoValue::from(player.tm_treasure_shop_coin)),
     ] {
         if flag {
             user_fields.push((k, v));
@@ -113,7 +111,6 @@ pub fn grant_rewards_to_player(player: &mut PlayerState, rewards: &[RewardEntry]
     if let Some(bag_push) = BagState::build_update_push(&bag_deltas, now_ts) {
         pushes.push(bag_push);
     }
-    *player = staged;
     Ok(pushes)
 }
 
@@ -208,10 +205,10 @@ impl RewardBundle {
 
 #[derive(Debug, Clone, Default)]
 struct RealmMailbox {
-    mails: BTreeMap<u64, Vec<MailMessage>>,
+    mails: BTreeMap<u64, VecDeque<MailMessage>>,
     attachments: BTreeMap<(u64, u64), Vec<RewardEntry>>,
     drawn_mids: BTreeMap<u64, BTreeSet<u64>>,
-    rewards: BTreeMap<u64, Vec<RewardBundle>>,
+    rewards: BTreeMap<u64, VecDeque<RewardBundle>>,
     claimed_rids: BTreeMap<u64, BTreeSet<u64>>,
     linked_rid_by_mid: BTreeMap<(u64, u64), u64>,
     linked_mid_by_rid: BTreeMap<(u64, u64), u64>,
@@ -223,7 +220,7 @@ impl RealmMailbox {
             || self.rewards.contains_key(&uid)
             || self.drawn_mids.get(&uid).is_some_and(|s| !s.is_empty())
             || self.claimed_rids.get(&uid).is_some_and(|s| !s.is_empty())
-            || self.attachments.keys().any(|&(u, _)| u == uid)
+            || self.attachments.range((uid, 0)..=(uid, u64::MAX)).next().is_some()
     }
 
     fn send_system(
@@ -253,14 +250,14 @@ impl RealmMailbox {
             is_read: false,
             va_extra: BTreeMap::new(),
         };
-        self.mails.entry(target_uid).or_default().insert(0, mail.clone());
+        self.mails.entry(target_uid).or_default().push_front(mail.clone());
         let mut pushes = vec![PushPacket::new(mail_topic, mail.to_dto(), now_ts)];
         let bundle = if !attachments.is_empty() {
             self.attachments.insert((target_uid, mid), attachments.clone());
             let rid = *next_rid;
             *next_rid += 1;
             let rb = RewardBundle { rid, source: 2, title: subject, send_time: now_ts, expire_time: now_ts + MailAndRewardCenter::DEFAULT_TTL_SECS, items: attachments };
-            self.rewards.entry(target_uid).or_default().insert(0, rb.clone());
+            self.rewards.entry(target_uid).or_default().push_front(rb.clone());
             self.linked_rid_by_mid.insert((target_uid, mid), rid);
             self.linked_mid_by_rid.insert((target_uid, rid), mid);
             pushes.push(PushPacket::new(reward_topic, DtoValue::array([rb.to_dto()]), now_ts));
@@ -286,7 +283,7 @@ impl RealmMailbox {
             is_read: false,
             va_extra: BTreeMap::new(),
         };
-        self.mails.entry(target_uid).or_default().insert(0, mail.clone());
+        self.mails.entry(target_uid).or_default().push_front(mail.clone());
         (DtoValue::map([("ret", DtoValue::from("ok")), ("mid", DtoValue::from(mid))]), PushPacket::new(mail_topic, mail.to_dto(), now_ts))
     }
 
@@ -307,7 +304,7 @@ impl RealmMailbox {
 
     fn draw_one(&mut self, player: &mut PlayerState, mid: u64, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
         let uid = player.uid;
-        if self.drawn_mids.entry(uid).or_default().contains(&mid) {
+        if self.drawn_mids.get(&uid).is_some_and(|s| s.contains(&mid)) {
             return Err("mail_items_already_drawn");
         }
         let items = self.attachments.get(&(uid, mid)).cloned().ok_or("mail_items_not_found")?;
@@ -328,28 +325,24 @@ impl RealmMailbox {
 
     fn draw_all(&mut self, player: &mut PlayerState, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
         let uid = player.uid;
-        let drawn = self.drawn_mids.entry(uid).or_default().clone();
-        let pending: Vec<(u64, Vec<RewardEntry>)> = self
-            .attachments
-            .iter()
-            .filter(|&(&(u, mid), _)| u == uid && !drawn.contains(&mid))
-            .map(|(&(_, mid), items)| (mid, items.clone()))
-            .collect();
-        if pending.is_empty() {
-            return Ok((DtoValue::map([("ret", DtoValue::from("ok")), ("drawn_mids", DtoValue::Array(Vec::new())), ("reward", DtoValue::Array(Vec::new()))]), Vec::new()));
-        }
+        let drawn = self.drawn_mids.get(&uid);
         let (mut mids, mut all_items) = (Vec::new(), Vec::new());
-        for (mid, items) in pending {
-            mids.push(mid);
-            all_items.extend(items);
+        for (&(_, mid), items) in self.attachments.range((uid, 0)..=(uid, u64::MAX)) {
+            if !drawn.is_some_and(|d| d.contains(&mid)) {
+                mids.push(mid);
+                all_items.extend_from_slice(items);
+            }
+        }
+        if mids.is_empty() {
+            return Ok((DtoValue::map([("ret", DtoValue::from("ok")), ("drawn_mids", DtoValue::Array(Vec::new())), ("reward", DtoValue::Array(Vec::new()))]), Vec::new()));
         }
         let pushes = grant_rewards_to_player(player, &all_items, now_ts)?;
         self.drawn_mids.entry(uid).or_default().extend(mids.iter().copied());
-        let mut newly_claimed = Vec::new();
+        let mut newly_claimed = BTreeSet::new();
         for &mid in &mids {
             if let Some(&rid) = self.linked_rid_by_mid.get(&(uid, mid)) {
                 self.claimed_rids.entry(uid).or_default().insert(rid);
-                newly_claimed.push(rid);
+                newly_claimed.insert(rid);
             }
         }
         if !newly_claimed.is_empty() {
@@ -357,8 +350,9 @@ impl RealmMailbox {
                 rlist.retain(|b| !newly_claimed.contains(&b.rid));
             }
         }
+        let mid_set: BTreeSet<u64> = mids.iter().copied().collect();
         if let Some(list) = self.mails.get_mut(&uid) {
-            for m in list.iter_mut().filter(|m| mids.contains(&m.mid)) {
+            for m in list.iter_mut().filter(|m| mid_set.contains(&m.mid)) {
                 m.is_read = true;
             }
         }
@@ -397,8 +391,9 @@ impl RealmMailbox {
             return Err("reward_not_found_or_claimed");
         }
         let pushes = grant_rewards_to_player(player, &to_grant, now_ts)?;
-        claimed_set.extend(matched_rids.iter().copied());
-        list.retain(|r| !matched_rids.contains(&r.rid));
+        let matched_set: BTreeSet<u64> = matched_rids.iter().copied().collect();
+        claimed_set.extend(matched_set.iter().copied());
+        list.retain(|r| !matched_set.contains(&r.rid));
         for &rid in &matched_rids {
             if let Some(&mid) = self.linked_mid_by_rid.get(&(uid, rid)) {
                 self.drawn_mids.entry(uid).or_default().insert(mid);
@@ -412,8 +407,7 @@ impl RealmMailbox {
         let hk = |name: &str| if prefix.is_empty() { format!("has_{name}") } else { format!("has_{prefix}_{name}") };
         let att_map: BTreeMap<String, DtoValue> = self
             .attachments
-            .iter()
-            .filter(|&(&(u, _), _)| u == uid)
+            .range((uid, 0)..=(uid, u64::MAX))
             .map(|(&(_, mid), entries)| (mid.to_string(), DtoValue::Array(entries.iter().copied().map(RewardEntry::to_triplet_dto).collect())))
             .collect();
         out.insert(hk("mails"), DtoValue::Bool(self.mails.contains_key(&uid)));
@@ -427,8 +421,7 @@ impl RealmMailbox {
             k("linked_mid_rid"),
             DtoValue::Array(
                 self.linked_rid_by_mid
-                    .iter()
-                    .filter(|&(&(u, _), _)| u == uid)
+                    .range((uid, 0)..=(uid, u64::MAX))
                     .map(|(&(_, mid), &rid)| DtoValue::array([DtoValue::from(mid), DtoValue::from(rid)]))
                     .collect(),
             ),
@@ -440,7 +433,7 @@ impl RealmMailbox {
         let hk = |name: &str| if prefix.is_empty() { format!("has_{name}") } else { format!("has_{prefix}_{name}") };
 
         if m.get(&hk("mails")).and_then(DtoValue::as_bool) == Some(true) {
-            let list: Vec<MailMessage> = m.get(&k("mails")).and_then(DtoValue::as_array).map(|a| a.iter().filter_map(mail_from_persist_dto).collect()).unwrap_or_default();
+            let list: VecDeque<MailMessage> = m.get(&k("mails")).and_then(DtoValue::as_array).map(|a| a.iter().filter_map(mail_from_persist_dto).collect()).unwrap_or_default();
             for mail in &list {
                 *next_mid = (*next_mid).max(mail.mid + 1);
             }
@@ -464,7 +457,7 @@ impl RealmMailbox {
             }
         }
         if m.get(&hk("rewards")).and_then(DtoValue::as_bool) == Some(true) {
-            let list: Vec<RewardBundle> = m.get(&k("rewards")).and_then(DtoValue::as_array).map(|a| a.iter().filter_map(bundle_from_persist_dto).collect()).unwrap_or_default();
+            let list: VecDeque<RewardBundle> = m.get(&k("rewards")).and_then(DtoValue::as_array).map(|a| a.iter().filter_map(bundle_from_persist_dto).collect()).unwrap_or_default();
             for b in &list {
                 *next_rid = (*next_rid).max(b.rid + 1);
             }
@@ -500,7 +493,7 @@ impl RealmMailbox {
             }
         }
 
-        let sync_rids: Vec<u64> = self
+        let sync_rids: BTreeSet<u64> = self
             .drawn_mids
             .get(&uid)
             .map(|d| d.iter().filter_map(|&mid| self.linked_rid_by_mid.get(&(uid, mid)).copied()).collect())
@@ -701,6 +694,7 @@ impl MailAndRewardCenter {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::player::BagCategory;
 
     #[test]
     fn mail_list_is_top_level_array_and_new_mail_push_is_map() {
@@ -812,5 +806,38 @@ mod tests {
         assert!(center.get_tm_reward_list(3001, 0, 50, 1_700_003_031).as_array().unwrap().is_empty());
         assert_eq!(center.receive_tm_by_rid_arr(&mut p, &[tm_rid, tm_rid], 1_700_003_032).unwrap_err(), "reward_not_found_or_claimed");
         assert_eq!(center.draw_tm_mail_items(&mut p, tm_m.mid, 1_700_003_033).unwrap_err(), "mail_items_already_drawn");
+    }
+
+    #[test]
+    fn grant_rewards_atomic_in_place_on_multi_item_bag_full_and_range_isolation() {
+        let mut p = PlayerState::new(4001, "AtomicBag", 1);
+        p.bag.grid_max.insert(BagCategory::Item, 1);
+        let snap = p.clone();
+        assert_eq!(
+            grant_rewards_to_player(
+                &mut p,
+                &[
+                    RewardEntry::Gold(999),
+                    RewardEntry::Item { tid: 16011, qty: 1 },
+                    RewardEntry::Item { tid: 16012, qty: 1 },
+                ],
+                1_700_004_000,
+            )
+            .unwrap_err(),
+            "bag_full"
+        );
+        assert_eq!(p, snap, "multi-item bag_full must leave PlayerState untouched without cloning");
+
+        assert!(grant_rewards_to_player(
+            &mut p,
+            &[
+                RewardEntry::Gold(100),
+                RewardEntry::Item { tid: 16011, qty: 2 },
+                RewardEntry::Item { tid: 16011, qty: 3 },
+            ],
+            1_700_004_001,
+        )
+        .is_ok());
+        assert_eq!(p.bag.count_by_tid(16011), 5);
     }
 }

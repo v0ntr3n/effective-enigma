@@ -1,5 +1,5 @@
-use crate::amf3::{self, Amf3Object, Value};
-use crate::error::{EnvelopeError, ProtocolError};
+use crate::amf3::{self, Amf3Encoder, Amf3Object, Value};
+use crate::error::{Amf3Error, EnvelopeError, ProtocolError};
 use crate::frame::{encode_c2s_lcpacket, split_length_prefixed_subpackets, S2cFrame, ServerTxEncoder};
 
 const MAX_RECONSTRUCTED_SPARSE_INDEX: usize = 1024;
@@ -124,7 +124,28 @@ impl RpcRequest {
     }
 
     pub fn to_amf3_bytes(&self) -> Result<Vec<u8>, ProtocolError> {
-        Ok(amf3::encode(&self.to_amf3_value())?)
+        let mut enc = Amf3Encoder::new();
+        enc.begin_anonymous_dynamic_object();
+        enc.write_dynamic_str_field("method", &self.method)?;
+        if let Some(raw) = &self.raw_args {
+            enc.write_dynamic_value_field("args", raw, 1)?;
+        } else if self.arg_zero.is_none() && self.named_args.is_empty() {
+            enc.write_dynamic_key("args")?;
+            enc.begin_dense_array(self.args.len(), 1)?;
+            for item in &self.args {
+                enc.encode_value_at_depth(item, 2)?;
+            }
+        } else {
+            let args_val = self.to_amf3_value();
+            return Ok(amf3::encode(&args_val)?);
+        }
+        enc.write_dynamic_str_field("token", &self.token)?;
+        enc.write_dynamic_key("callback")?;
+        enc.begin_anonymous_dynamic_object();
+        enc.write_dynamic_str_field("callbackName", &self.callback_name)?;
+        enc.end_dynamic_object();
+        enc.end_dynamic_object();
+        Ok(enc.into_bytes())
     }
 
     pub fn to_lcpacket_frame(&self, compress: bool) -> Result<Vec<u8>, ProtocolError> {
@@ -211,9 +232,9 @@ impl RpcRequest {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum MultiItemEncoding {
-    #[default]
     NestedAmf3ByteString,
     NestedAmf3ByteArray,
+    #[default]
     InlineObject,
 }
 
@@ -264,8 +285,34 @@ impl S2cEnvelope {
         Value::Object(obj)
     }
 
+    pub(crate) fn encode_into(&self, enc: &mut Amf3Encoder, depth: usize) -> Result<(), Amf3Error> {
+        enc.check_depth(depth)?;
+        enc.begin_anonymous_dynamic_object();
+        enc.write_dynamic_str_field("err", &self.err)?;
+        if let Some(cb) = &self.callback_name {
+            enc.write_dynamic_key("callback")?;
+            enc.check_depth(depth + 1)?;
+            enc.begin_anonymous_dynamic_object();
+            enc.write_dynamic_str_field("callbackName", cb)?;
+            enc.end_dynamic_object();
+        }
+        if !(matches!(self.ret, Value::Undefined) || self.is_ping() && matches!(self.ret, Value::Null)) {
+            enc.write_dynamic_value_field("ret", &self.ret, depth + 1)?;
+        }
+        if let Some(tok) = &self.token {
+            enc.write_dynamic_str_field("token", tok)?;
+        }
+        if let Some(ts) = self.time {
+            enc.write_dynamic_value_field("time", &Value::from(ts), depth + 1)?;
+        }
+        enc.end_dynamic_object();
+        Ok(())
+    }
+
     pub fn to_amf3_bytes(&self) -> Result<Vec<u8>, ProtocolError> {
-        Ok(amf3::encode(&self.to_amf3_value())?)
+        let mut enc = Amf3Encoder::new();
+        self.encode_into(&mut enc, 0)?;
+        Ok(enc.into_bytes())
     }
 
     pub fn from_amf3_value(val: &Value) -> Result<Self, ProtocolError> {
@@ -306,24 +353,26 @@ pub fn encode_s2c_multi_batch_amf3(
     if items.is_empty() {
         return Err(EnvelopeError::EmptyMultiBatch.into());
     }
-    let mut dense = Vec::with_capacity(items.len());
+    let mut enc = Amf3Encoder::new();
+    enc.begin_anonymous_dynamic_object();
+    enc.write_dynamic_str_field("err", "ok")?;
+    enc.write_dynamic_key("ret")?;
+    enc.begin_dense_array(items.len(), 1)?;
     for item in items {
-        dense.push(match encoding {
-            MultiItemEncoding::NestedAmf3ByteString => Value::ByteString(item.to_amf3_bytes()?),
-            MultiItemEncoding::NestedAmf3ByteArray => Value::ByteArray(item.to_amf3_bytes()?),
-            MultiItemEncoding::InlineObject => item.to_amf3_value(),
-        });
+        match encoding {
+            MultiItemEncoding::NestedAmf3ByteString => enc.write_byte_string_value(&item.to_amf3_bytes()?)?,
+            MultiItemEncoding::NestedAmf3ByteArray => enc.write_byte_array_value(&item.to_amf3_bytes()?)?,
+            MultiItemEncoding::InlineObject => item.encode_into(&mut enc, 2)?,
+        }
     }
-    let mut outer = Amf3Object::anonymous_dynamic();
-    outer.insert("err", Value::String("ok".into()));
-    outer.insert("ret", Value::dense_array(dense));
     if let Some(tok) = token {
-        outer.insert("token", Value::String(tok.to_owned()));
+        enc.write_dynamic_str_field("token", tok)?;
     }
     if let Some(ts) = time {
-        outer.insert("time", Value::from(ts));
+        enc.write_dynamic_value_field("time", &Value::from(ts), 1)?;
     }
-    Ok(amf3::encode(&Value::Object(outer))?)
+    enc.end_dynamic_object();
+    Ok(enc.into_bytes())
 }
 
 pub fn encode_s2c_multi_frame(

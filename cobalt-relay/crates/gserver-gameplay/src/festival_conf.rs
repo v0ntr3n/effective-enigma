@@ -1,9 +1,9 @@
 //! Active official festival event schedule (`[tm]activity.getActivityConf` & `FestivalManager.lua`)
 //! strictly obeying `BaseCsvReader.lua` and `ActRedPointManager.lua` safety invariants.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
+use std::sync::{Arc, LazyLock, Mutex, OnceLock};
 
 use serde_json::{json, Value as Json};
 
@@ -79,35 +79,47 @@ pub struct DiscountOffer {
     pub buy_limit: u32,
 }
 
-pub fn lookup_discount_offer(target_id: u32) -> Option<DiscountOffer> {
+fn parse_discount_offer_row(cells: &[String]) -> Option<DiscountOffer> {
+    if cells.len() < 7 {
+        return None;
+    }
+    let id = cells[0].trim().parse::<u32>().ok()?;
+    let mut rw = cells[3].trim().split('|');
+    let (reward_type, reward_tid, reward_qty) = (
+        rw.next()?.parse().ok()?,
+        rw.next()?.parse().ok()?,
+        rw.next()?.parse().ok()?,
+    );
+    let mut pr = cells[4].trim().split('|');
+    let (_, unit_gold) = (pr.next()?, pr.next()?.parse().ok()?);
+    let buy_limit = cells[6].trim().parse().ok()?;
+    Some(DiscountOffer {
+        id,
+        unit_gold,
+        reward_type,
+        reward_tid,
+        reward_qty,
+        buy_limit,
+    })
+}
+
+static DISCOUNT_OFFERS_MAP: LazyLock<HashMap<u32, DiscountOffer>> = LazyLock::new(|| {
+    let mut map = HashMap::new();
     for line in csv_discount().lines().skip(3) {
         let trimmed = line.trim();
         if trimmed.is_empty() {
             continue;
         }
         let Ok(cells) = split_csv_line(trimmed) else { continue };
-        if cells.len() < 7 || cells[0].trim().parse::<u32>().ok() != Some(target_id) {
-            continue;
+        if let Some(offer) = parse_discount_offer_row(&cells) {
+            map.entry(offer.id).or_insert(offer);
         }
-        let mut rw = cells[3].trim().split('|');
-        let (reward_type, reward_tid, reward_qty) = (
-            rw.next()?.parse().ok()?,
-            rw.next()?.parse().ok()?,
-            rw.next()?.parse().ok()?,
-        );
-        let mut pr = cells[4].trim().split('|');
-        let (_, unit_gold) = (pr.next()?, pr.next()?.parse().ok()?);
-        let buy_limit = cells[6].trim().parse().ok()?;
-        return Some(DiscountOffer {
-            id: target_id,
-            unit_gold,
-            reward_type,
-            reward_tid,
-            reward_qty,
-            buy_limit,
-        });
     }
-    None
+    map
+});
+
+pub fn lookup_discount_offer(target_id: u32) -> Option<DiscountOffer> {
+    DISCOUNT_OFFERS_MAP.get(&target_id).copied()
 }
 
 pub fn build_activity_conf_dto(now_ts: u64) -> DtoValue {
@@ -253,6 +265,9 @@ fn parse_official_events_tsv(tsv: &str) -> BTreeMap<String, OfficialEventRecord>
     map
 }
 
+static BASE_OFFICIAL_EVENTS_CATALOG: LazyLock<Arc<BTreeMap<String, OfficialEventRecord>>> =
+    LazyLock::new(|| Arc::new(parse_official_events_tsv(official_events_tsv())));
+
 fn splitmix64(mut x: u64) -> u64 {
     x = x.wrapping_add(0x9E37_79B9_7F4A_7C15);
     x = (x ^ (x >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
@@ -260,16 +275,45 @@ fn splitmix64(mut x: u64) -> u64 {
     x ^ (x >> 31)
 }
 
+#[derive(Clone)]
+struct ActivityConfCacheEntry {
+    day_bucket: i64,
+    conf_version: u32,
+    rotation_seed: u64,
+    day_offset: i64,
+    auto_rotate: bool,
+    pinned_open: BTreeSet<String>,
+    pinned_closed: BTreeSet<String>,
+    dto: DtoValue,
+}
+
+#[derive(Default)]
+struct ActivityConfCache(Mutex<Option<ActivityConfCacheEntry>>);
+
+impl std::fmt::Debug for ActivityConfCache {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("ActivityConfCache(..)")
+    }
+}
+
+impl Clone for ActivityConfCache {
+    fn clone(&self) -> Self {
+        let cached = self.0.lock().ok().and_then(|g| g.clone());
+        Self(Mutex::new(cached))
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct EventScheduleDb {
     db_path: Option<PathBuf>,
-    catalog: BTreeMap<String, OfficialEventRecord>,
+    catalog: Arc<BTreeMap<String, OfficialEventRecord>>,
     pub rotation_seed: u64,
     pub day_offset: i64,
     pub auto_rotate: bool,
     pub conf_version: u32,
     pub pinned_open: BTreeSet<String>,
     pub pinned_closed: BTreeSet<String>,
+    conf_cache: ActivityConfCache,
 }
 
 impl Default for EventScheduleDb {
@@ -285,14 +329,27 @@ impl EventScheduleDb {
     pub fn new() -> Self {
         Self {
             db_path: None,
-            catalog: parse_official_events_tsv(official_events_tsv()),
+            catalog: Arc::clone(&BASE_OFFICIAL_EVENTS_CATALOG),
             rotation_seed: Self::DEFAULT_SEED,
             day_offset: 0,
             auto_rotate: true,
             conf_version: 1,
             pinned_open: BTreeSet::new(),
             pinned_closed: BTreeSet::new(),
+            conf_cache: ActivityConfCache::default(),
         }
+    }
+
+    fn invalidate_conf_cache(&self) {
+        if let Ok(mut guard) = self.conf_cache.0.lock() {
+            *guard = None;
+        }
+    }
+
+    fn vn_day_bucket(now_ts: u64) -> i64 {
+        (now_ts as i64)
+            .saturating_add(Self::VN_TZ_OFFSET_SECS)
+            .div_euclid(86_400)
     }
 
     pub fn catalog(&self) -> &BTreeMap<String, OfficialEventRecord> {
@@ -310,8 +367,9 @@ impl EventScheduleDb {
             .map(|r| (r.key.clone(), r))
             .collect();
         if !next.is_empty() {
-            self.catalog = next;
+            self.catalog = Arc::new(next);
             self.conf_version = self.conf_version.saturating_add(1);
+            self.invalidate_conf_cache();
         }
         self.catalog.len()
     }
@@ -319,11 +377,15 @@ impl EventScheduleDb {
     pub fn load_or_init(&mut self, json_path: &Path, now_ts: u64) {
         self.db_path = Some(json_path.to_path_buf());
         if let Ok(tsv_txt) = std::fs::read_to_string(json_path.with_extension("tsv")) {
-            self.catalog.extend(parse_official_events_tsv(&tsv_txt));
+            let parsed = parse_official_events_tsv(&tsv_txt);
+            if !parsed.is_empty() {
+                Arc::make_mut(&mut self.catalog).extend(parsed);
+            }
         }
         if let Ok(txt) = std::fs::read_to_string(json_path) {
             self.apply_persisted_json(&txt);
         }
+        self.invalidate_conf_cache();
         let _ = self.save(now_ts);
     }
 
@@ -356,6 +418,7 @@ impl EventScheduleDb {
         if let Some(closed) = to_set("pinned_closed") {
             self.pinned_closed = closed;
         }
+        self.invalidate_conf_cache();
     }
 
     pub fn to_persisted_json(&self, now_ts: u64) -> String {
@@ -423,10 +486,7 @@ impl EventScheduleDb {
         if !self.auto_rotate {
             return Vec::new();
         }
-        let eff_day = (now_ts as i64)
-            .saturating_add(Self::VN_TZ_OFFSET_SECS)
-            .div_euclid(86_400)
-            .saturating_add(self.day_offset);
+        let eff_day = Self::vn_day_bucket(now_ts).saturating_add(self.day_offset);
         let specs: &[(&str, i64, usize, u64)] = &[
             ("rot_major", 7, 1, 0x1111_2222_3333_4444),
             ("rot_mini", 3, 1, 0x5555_6666_7777_8888),
@@ -476,6 +536,23 @@ impl EventScheduleDb {
     }
 
     pub fn build_activity_conf_dto(&self, now_ts: u64) -> DtoValue {
+        let day_bucket = Self::vn_day_bucket(now_ts);
+        let eff_version = self.conf_version.max(1);
+        if let Ok(guard) = self.conf_cache.0.lock() {
+            if let Some(ref entry) = *guard {
+                if entry.day_bucket == day_bucket
+                    && entry.conf_version == eff_version
+                    && entry.rotation_seed == self.rotation_seed
+                    && entry.day_offset == self.day_offset
+                    && entry.auto_rotate == self.auto_rotate
+                    && entry.pinned_open == self.pinned_open
+                    && entry.pinned_closed == self.pinned_closed
+                {
+                    return entry.dto.clone();
+                }
+            }
+        }
+
         let (core_start, core_end) = (
             now_ts.saturating_sub(2 * 86_400),
             now_ts.saturating_add(90 * 86_400),
@@ -505,10 +582,23 @@ impl EventScheduleDb {
                 }
             }
         }
-        DtoValue::map([
-            ("version", DtoValue::from(self.conf_version.max(1))),
+        let dto = DtoValue::map([
+            ("version", DtoValue::from(eff_version)),
             ("arrData", DtoValue::Map(arr_data)),
-        ])
+        ]);
+        if let Ok(mut guard) = self.conf_cache.0.lock() {
+            *guard = Some(ActivityConfCacheEntry {
+                day_bucket,
+                conf_version: eff_version,
+                rotation_seed: self.rotation_seed,
+                day_offset: self.day_offset,
+                auto_rotate: self.auto_rotate,
+                pinned_open: self.pinned_open.clone(),
+                pinned_closed: self.pinned_closed.clone(),
+                dto: dto.clone(),
+            });
+        }
+        dto
     }
 
     pub fn handle_gm_command(&mut self, args_raw: &str, now_ts: u64) -> String {
@@ -581,6 +671,7 @@ impl EventScheduleDb {
 
     fn bump_and_save(&mut self, now_ts: u64) {
         self.conf_version = self.conf_version.saturating_add(1);
+        self.invalidate_conf_cache();
         let _ = self.save(now_ts);
     }
 
@@ -664,5 +755,35 @@ mod tests {
         assert_eq!(reloaded.rotation_seed, db.rotation_seed);
         assert!(reloaded.pinned_open.contains("activity_bingo"));
         let _ = std::fs::remove_dir_all(&tmp_dir);
+    }
+
+    #[test]
+    fn discount_lookup_catalog_sharing_and_activity_conf_cache_invalidation_work() {
+        assert!(!DISCOUNT_OFFERS_MAP.is_empty());
+        let (&sample_id, &sample_offer) = DISCOUNT_OFFERS_MAP.iter().next().unwrap();
+        assert_eq!(lookup_discount_offer(sample_id), Some(sample_offer));
+        assert_eq!(lookup_discount_offer(u32::MAX), None);
+
+        let db1 = EventScheduleDb::new();
+        let db2 = EventScheduleDb::new();
+        assert!(Arc::ptr_eq(&db1.catalog, &db2.catalog));
+
+        let mut db = EventScheduleDb::new();
+        let base_ts = 1_796_256_000u64;
+        let dto_first = db.build_activity_conf_dto(base_ts);
+        let dto_same_day = db.build_activity_conf_dto(base_ts + 60);
+        assert_eq!(dto_first, dto_same_day);
+
+        let _ = db.handle_gm_command("open activity_bingo", base_ts + 60);
+        let dto_after_open = db.build_activity_conf_dto(base_ts + 60);
+        assert_ne!(dto_first.get("version"), dto_after_open.get("version"));
+        assert!(dto_after_open
+            .get("arrData")
+            .and_then(DtoValue::as_map)
+            .unwrap()
+            .contains_key("activity_bingo"));
+
+        let dto_next_cycle = db.build_activity_conf_dto(base_ts + 3 * 86_400);
+        assert_ne!(dto_after_open, dto_next_cycle);
     }
 }

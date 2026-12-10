@@ -7,16 +7,13 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
-use gserver::bridge::protocol_to_catalog_amf3;
 use gserver::{DaemonConfig, RunningServer};
 use gserver_http::{
     compute_account_auth_sig, compute_guest_auth_sig, md5_hex, parse_json, sign_mapi_url,
     JsonValue, DEFAULT_AUTH_SECRET, DEFAULT_GTSDK_GAME_ID, VNSG2_MAPI_APP_KEY,
 };
 use gserver_protocol::{decode_s2c_frame_batch, RpcRequest, S2cEnvelope, ServerRxDecoder, Value};
-use gserver_rpc_catalog::{
-    validate_response_for_method, Amf3Value as CatalogAmf3, RpcResponseEnvelope, BOOTSTRAP_SEQUENCE,
-};
+use gserver_rpc_catalog::{validate_response_for_method, BOOTSTRAP_SEQUENCE};
 
 static TEMP_SEQ: AtomicU64 = AtomicU64::new(1);
 
@@ -500,15 +497,15 @@ pub fn strict_login_or_create_on_server(
 }
 
 pub fn assert_catalog_valid(method: &str, args: &[Value], env: &S2cEnvelope) {
-    let cat_args: Vec<CatalogAmf3> = args.iter().map(protocol_to_catalog_amf3).collect();
-    let cat_resp = RpcResponseEnvelope {
-        err: env.err.clone(),
-        callback_name: env.callback_name.clone().unwrap_or_default(),
-        ret: protocol_to_catalog_amf3(&env.ret),
-        time: env.time.unwrap_or(1_795_501_000),
-        token: env.token.clone().unwrap_or_default(),
+    let mut normalized_env;
+    let target = if env.time.is_some() {
+        env
+    } else {
+        normalized_env = env.clone();
+        normalized_env.time = Some(1_795_501_000);
+        &normalized_env
     };
-    if let Err(violations) = validate_response_for_method(method, &cat_args, &cat_resp, true) {
+    if let Err(violations) = validate_response_for_method(method, args, target, true) {
         panic!("Lua schema violation(s) on {method}: {violations:#?}");
     }
 }

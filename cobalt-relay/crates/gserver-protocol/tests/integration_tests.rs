@@ -667,3 +667,54 @@ fn test_38_rpc_request_object_map_zero_only_named_and_sparse_nil_hole() {
     assert_eq!((p_012.arg_zero(), p_012.arg_at_lua0(0), p_012.arg_at_lua0(1), p_012.arg_at_lua0(2)), (Some(&Value::Int(30_005)), Some(&Value::Int(30_005)), Some(&Value::Int(90_000_099)), Some(&Value::Int(3))));
     assert_eq!(p_012.args, vec![Value::Int(90_000_099), Value::Int(3)]);
 }
+
+#[test]
+fn test_39_wave1_multi_item_default_direct_envelope_and_mixed_traits() {
+    assert_eq!(MultiItemEncoding::default(), MultiItemEncoding::InlineObject);
+
+    let complex_ret = Value::map([
+        ("heroes", Value::dense_array(vec![
+            Value::Object(Amf3Object {
+                class_name: "vo.HeroVO".into(),
+                dynamic: false,
+                sealed_members: vec![("hid".into(), Value::Int(1001)), ("name".into(), Value::from("Quan Vũ"))],
+                dynamic_members: Vec::new(),
+                externalized: None,
+            }),
+            Value::Object(Amf3Object {
+                class_name: "vo.HeroVO".into(),
+                dynamic: false,
+                sealed_members: vec![("hid".into(), Value::Int(1002)), ("name".into(), Value::from("Trương Phi"))],
+                dynamic_members: Vec::new(),
+                externalized: None,
+            }),
+        ])),
+        ("silver", Value::from(2_500_000_000i64)),
+    ]);
+
+    for env in [
+        S2cEnvelope::ok_response("hero.getAll_9", complex_ret).with_token("tok_direct").with_time(1_795_500_999),
+        S2cEnvelope::error_response("hero.getAll_9", "err_busy"),
+        S2cEnvelope::ping().with_time(1_795_500_999),
+        S2cEnvelope::ok_response("noop_1", Value::Undefined),
+    ] {
+        let direct = env.to_amf3_bytes().unwrap();
+        let via_val = amf3::encode(&env.to_amf3_value()).unwrap();
+        assert_eq!(direct, via_val);
+        assert_eq!(S2cEnvelope::from_amf3_bytes(&direct).unwrap(), if matches!(env.ret, Value::Undefined) {
+            S2cEnvelope { ret: Value::Null, ..env }
+        } else {
+            env
+        });
+    }
+
+    let payload = b"exact_boundary_zlib_payload_1234567890";
+    let z = zlib_compress(payload);
+    assert_eq!(zlib_decompress_with_limit(&z, payload.len()).unwrap(), payload);
+    assert_eq!(
+        zlib_decompress_with_limit(&z, payload.len() - 1),
+        Err(ZlibError::OutputLimitExceeded { max_output_size: payload.len() - 1 })
+    );
+    assert_eq!(zlib_decompress_with_limit(&zlib_compress(b""), 0).unwrap(), b"");
+    assert_eq!(zlib_decompress_with_limit(&z[..z.len() - 2], 1024), Err(ZlibError::UnexpectedEof));
+}

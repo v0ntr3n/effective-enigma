@@ -1251,4 +1251,77 @@ mod unit_tests {
         let (sr_win1, _) = soaring.quick_attack(&mut strong, 1, TS).unwrap();
         assert_eq!(sr_win1.get("battle_result").and_then(DtoValue::as_u32), Some(1));
     }
+
+    #[test]
+    fn wave1_to_both_report_bytes_and_composite_range_isolation() {
+        let mut p1 = make_geared_lv_player(41_001, "RangeUser1", 1, 80);
+        let mut p2 = make_geared_lv_player(41_002, "RangeUser2", 2, 85);
+        p1.pid = "custom_pid_41001".to_owned();
+        p2.pid = "custom_pid_41002".to_owned();
+        p1.execution = 500;
+        p2.execution = 500;
+        p1.energy = 100;
+        p2.energy = 100;
+
+        let t1 = extract_player_combat_units(&p1);
+        let t2 = build_stage_team2(100_101, 90_000_001, 10);
+        let sim = simulate_battle(
+            777_888,
+            false,
+            &t1,
+            &t2,
+            build_user_battle_dto_with_utid(p1.uid, &p1.uname, p1.utid, p1.level, p1.vip, p1.fight_force(), p1.dress_id),
+            build_user_battle_dto(0, "Wave1Boss", 10, 0, 15_000, 0),
+            &[RewardEntry::Copper(2_000)],
+        );
+        let (raw_both, zlib_both) = sim.to_both_report_bytes();
+        assert_eq!(raw_both, sim.to_amf3_report_bytes());
+        assert_eq!(zlib_both, sim.to_zlib_amf3_report_bytes());
+        assert_eq!(decode_zlib_amf3(&zlib_both).unwrap().get("brid").and_then(DtoValue::as_u64), Some(777_888));
+
+        // Verify pending stage battle report blob lookup before & after pass, plus multi-uid range export isolation
+        let mut copy = CopyCampaignEngine::new();
+        let atk_dto = copy.attack_stage(&p1, 1001, 100_101, false).unwrap();
+        let pend_brid = atk_dto.get("brid").and_then(DtoValue::as_u64).unwrap();
+        let blob_while_pending = copy.get_record_blob(pend_brid).expect("record blob available while pending");
+        copy.pass_stage(&mut p1, 1001, 100_101, TS).unwrap();
+        assert_eq!(copy.get_record_blob(pend_brid).as_deref(), Some(blob_while_pending.as_slice()));
+        copy.pass_tm_stage(&mut p2, 1001, 100_101, TS).unwrap();
+
+        let exp_p1 = copy.export_player_progress(p1.uid);
+        let exp_p2 = copy.export_player_progress(p2.uid);
+        assert!(exp_p1.get("1").is_some() && exp_p1.get("tm").is_none());
+        assert!(exp_p2.get("1").is_none() && exp_p2.get("tm").is_some());
+
+        // DailyCopy, Discover, EatChicken composite range isolation across adjacent uids
+        let mut daily = DailyCopyEngine::default();
+        daily.attack(&p1, 1, 1001, &mut copy).unwrap();
+        daily.pass(&mut p1, 1, 1001, TS).unwrap();
+        daily.attack(&p2, 2, 2001, &mut copy).unwrap();
+        daily.pass(&mut p2, 2, 2001, TS).unwrap();
+        let d_exp1 = daily.export_player_state(p1.uid).unwrap();
+        assert!(d_exp1.get("1").is_some() && d_exp1.get("2").is_none());
+
+        let mut disc = DiscoverEngine::default();
+        disc.attack_mob(&mut p1, 1, TS).unwrap();
+        disc.patrol(p1.uid, 1, TS).unwrap();
+        disc.attack_mob(&mut p2, 1, TS).unwrap();
+        let disc_exp2 = disc.export_player_state(p2.uid).unwrap();
+        assert!(disc_exp2.get("patrolling_cities").and_then(DtoValue::as_map).unwrap().is_empty());
+
+        let mut chicken = EatChickenService::default();
+        chicken.eat_chicken(&mut p1, TS).unwrap();
+        chicken.eat_chicken(&mut p2, TS).unwrap();
+        chicken.clear_player_state(p1.uid);
+        assert!(chicken.export_player_state(p1.uid).is_none());
+        assert_eq!(chicken.export_player_state(p2.uid).unwrap().as_array().unwrap().len(), 1);
+
+        // Arena custom PID O(1) lookup & formation DTO
+        let mut arena = ArenaEngine::new();
+        arena.enter_arena(&p1);
+        arena.enter_arena(&p2);
+        let all_players = BTreeMap::from([(p1.uid, p1.clone()), (p2.uid, p2.clone())]);
+        let f_dto = arena.build_other_formation_for_target("custom_pid_41002", &p1, &all_players, false);
+        assert_eq!(f_dto.get("uid").and_then(DtoValue::as_u64), Some(p2.uid));
+    }
 }

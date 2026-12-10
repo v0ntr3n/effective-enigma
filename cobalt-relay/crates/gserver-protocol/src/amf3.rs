@@ -1,4 +1,6 @@
+use std::collections::hash_map::DefaultHasher;
 use std::collections::HashMap;
+use std::hash::Hasher;
 
 use crate::error::Amf3Error;
 
@@ -214,9 +216,24 @@ pub fn decode_from(bytes: &[u8], offset: usize, config: DecodeConfig) -> Result<
     Ok((val, decoder.position()))
 }
 
+#[inline]
+fn hash_bytes(bytes: &[u8]) -> u64 {
+    let mut hasher = DefaultHasher::new();
+    hasher.write(bytes);
+    hasher.finish()
+}
+
+#[derive(Clone, Copy)]
+struct StringRefSpan {
+    hash: u64,
+    offset: u32,
+    len: u32,
+}
+
 pub struct Amf3Encoder {
     out: Vec<u8>,
-    string_refs: HashMap<Vec<u8>, u32>,
+    string_spans: Vec<StringRefSpan>,
+    string_buckets: Vec<u32>,
     trait_refs: HashMap<TraitInfo, u32>,
     next_trait_idx: u32,
     max_depth: usize,
@@ -228,7 +245,14 @@ impl Default for Amf3Encoder {
 
 impl Amf3Encoder {
     pub fn new() -> Self {
-        Self { out: Vec::with_capacity(128), string_refs: HashMap::new(), trait_refs: HashMap::new(), next_trait_idx: 0, max_depth: DEFAULT_MAX_DEPTH }
+        Self {
+            out: Vec::with_capacity(128),
+            string_spans: Vec::new(),
+            string_buckets: Vec::new(),
+            trait_refs: HashMap::new(),
+            next_trait_idx: 0,
+            max_depth: DEFAULT_MAX_DEPTH,
+        }
     }
     pub fn with_max_depth(mut self, max_depth: usize) -> Self { self.max_depth = max_depth; self }
     pub fn into_bytes(self) -> Vec<u8> { self.out }
@@ -253,27 +277,137 @@ impl Amf3Encoder {
         }
     }
 
+    #[inline]
+    pub(crate) fn check_depth(&self, depth: usize) -> Result<(), Amf3Error> {
+        if depth > self.max_depth {
+            Err(Amf3Error::RecursionLimitExceeded { max_depth: self.max_depth, offset: self.out.len() })
+        } else {
+            Ok(())
+        }
+    }
+
+    #[inline]
+    pub(crate) fn begin_anonymous_dynamic_object(&mut self) {
+        self.out.extend_from_slice(&[MARKER_OBJECT, 0x0B, 0x01]);
+        if (self.next_trait_idx as usize) <= (AMF3_MAX_INLINE_LEN >> 1) {
+            self.next_trait_idx = self.next_trait_idx.saturating_add(1);
+        }
+    }
+
+    #[inline]
+    pub(crate) fn end_dynamic_object(&mut self) {
+        self.out.push(0x01);
+    }
+
+    #[inline]
+    pub(crate) fn write_dynamic_key(&mut self, key: &str) -> Result<(), Amf3Error> {
+        debug_assert!(!key.is_empty());
+        self.write_utf8_vr(key.as_bytes())
+    }
+
+    #[inline]
+    pub(crate) fn write_dynamic_str_field(&mut self, key: &str, val: &str) -> Result<(), Amf3Error> {
+        self.write_dynamic_key(key)?;
+        self.out.push(MARKER_STRING);
+        self.write_utf8_vr(val.as_bytes())
+    }
+
+    #[inline]
+    pub(crate) fn write_dynamic_value_field(&mut self, key: &str, val: &Value, field_depth: usize) -> Result<(), Amf3Error> {
+        self.write_dynamic_key(key)?;
+        self.encode_value_at_depth(val, field_depth)
+    }
+
+    #[inline]
+    pub(crate) fn begin_dense_array(&mut self, len: usize, depth: usize) -> Result<(), Amf3Error> {
+        self.check_depth(depth)?;
+        if len > AMF3_MAX_INLINE_LEN {
+            return Err(Amf3Error::LengthOverflow { kind: "Array", len });
+        }
+        self.out.push(MARKER_ARRAY);
+        self.write_u29(((len as u32) << 1) | 1);
+        self.out.push(0x01);
+        Ok(())
+    }
+
+    #[inline]
+    pub(crate) fn write_byte_string_value(&mut self, bytes: &[u8]) -> Result<(), Amf3Error> {
+        self.out.push(MARKER_STRING);
+        self.write_utf8_vr(bytes)
+    }
+
+    #[inline]
+    pub(crate) fn write_byte_array_value(&mut self, bytes: &[u8]) -> Result<(), Amf3Error> {
+        self.encode_bytes_with_marker(MARKER_BYTE_ARRAY, bytes, "ByteArray")
+    }
+
     fn write_double_be(&mut self, d: f64) { self.out.extend_from_slice(&d.to_bits().to_be_bytes()); }
+
+    fn insert_string_bucket(&mut self, hash: u64, idx: u32) {
+        if self.string_spans.len() * 2 > self.string_buckets.len() {
+            let new_cap = (self.string_buckets.len() * 2).max(16);
+            self.string_buckets.clear();
+            self.string_buckets.resize(new_cap, u32::MAX);
+            let mask = new_cap - 1;
+            for (i, span) in self.string_spans.iter().enumerate() {
+                let mut slot = (span.hash as usize) & mask;
+                while self.string_buckets[slot] != u32::MAX {
+                    slot = (slot + 1) & mask;
+                }
+                self.string_buckets[slot] = i as u32;
+            }
+        } else {
+            let mask = self.string_buckets.len() - 1;
+            let mut slot = (hash as usize) & mask;
+            while self.string_buckets[slot] != u32::MAX {
+                slot = (slot + 1) & mask;
+            }
+            self.string_buckets[slot] = idx;
+        }
+    }
 
     fn write_utf8_vr(&mut self, bytes: &[u8]) -> Result<(), Amf3Error> {
         if bytes.is_empty() {
             self.out.push(0x01);
             return Ok(());
         }
-        if let Some(&idx) = self.string_refs.get(bytes) {
-            self.write_u29(idx << 1);
-            return Ok(());
+        let hash = hash_bytes(bytes);
+        if !self.string_buckets.is_empty() {
+            let mask = self.string_buckets.len() - 1;
+            let mut slot = (hash as usize) & mask;
+            loop {
+                let entry_idx = self.string_buckets[slot];
+                if entry_idx == u32::MAX {
+                    break;
+                }
+                let span = self.string_spans[entry_idx as usize];
+                if span.hash == hash {
+                    let start = span.offset as usize;
+                    let end = start + (span.len as usize);
+                    if &self.out[start..end] == bytes {
+                        self.write_u29(entry_idx << 1);
+                        return Ok(());
+                    }
+                }
+                slot = (slot + 1) & mask;
+            }
         }
         if bytes.len() > AMF3_MAX_INLINE_LEN {
             return Err(Amf3Error::LengthOverflow { kind: "string", len: bytes.len() });
         }
-        if let Ok(next_idx) = u32::try_from(self.string_refs.len()) {
+        self.write_u29(((bytes.len() as u32) << 1) | 1);
+        let start_pos = self.out.len();
+        self.out.extend_from_slice(bytes);
+        if let (Ok(next_idx), Ok(offset_u32), Ok(len_u32)) = (
+            u32::try_from(self.string_spans.len()),
+            u32::try_from(start_pos),
+            u32::try_from(bytes.len()),
+        ) {
             if (next_idx as usize) <= AMF3_MAX_INLINE_LEN {
-                self.string_refs.insert(bytes.to_vec(), next_idx);
+                self.string_spans.push(StringRefSpan { hash, offset: offset_u32, len: len_u32 });
+                self.insert_string_bucket(hash, next_idx);
             }
         }
-        self.write_u29(((bytes.len() as u32) << 1) | 1);
-        self.out.extend_from_slice(bytes);
         Ok(())
     }
 
@@ -287,7 +421,7 @@ impl Amf3Encoder {
         Ok(())
     }
 
-    fn encode_value_at_depth(&mut self, value: &Value, depth: usize) -> Result<(), Amf3Error> {
+    pub(crate) fn encode_value_at_depth(&mut self, value: &Value, depth: usize) -> Result<(), Amf3Error> {
         match value {
             Value::Undefined => { self.out.push(MARKER_UNDEFINED); Ok(()) }
             Value::Null => { self.out.push(MARKER_NULL); Ok(()) }
@@ -315,9 +449,7 @@ impl Amf3Encoder {
                 Ok(())
             }
             Value::Array { dense, assoc } => {
-                if depth > self.max_depth {
-                    return Err(Amf3Error::RecursionLimitExceeded { max_depth: self.max_depth, offset: self.out.len() });
-                }
+                self.check_depth(depth)?;
                 if dense.len() > AMF3_MAX_INLINE_LEN {
                     return Err(Amf3Error::LengthOverflow { kind: "Array", len: dense.len() });
                 }
@@ -336,22 +468,24 @@ impl Amf3Encoder {
                 Ok(())
             }
             Value::Object(obj) => {
-                if depth > self.max_depth {
-                    return Err(Amf3Error::RecursionLimitExceeded { max_depth: self.max_depth, offset: self.out.len() });
-                }
+                self.check_depth(depth)?;
                 if obj.sealed_members.len() > 0x01FF_FFFF {
                     return Err(Amf3Error::LengthOverflow { kind: "Object sealed members", len: obj.sealed_members.len() });
                 }
+                if obj.class_name.is_empty() && obj.dynamic && obj.externalized.is_none() && obj.sealed_members.is_empty() {
+                    self.begin_anonymous_dynamic_object();
+                    for (k, val) in &obj.dynamic_members {
+                        if !k.is_empty() {
+                            self.write_utf8_vr(k.as_bytes())?;
+                            self.encode_value_at_depth(val, depth + 1)?;
+                        }
+                    }
+                    self.out.push(0x01);
+                    return Ok(());
+                }
                 self.out.push(MARKER_OBJECT);
                 let traits = obj.trait_info();
-                if traits.class_name.is_empty() && traits.dynamic && !traits.externalizable && traits.sealed_members.is_empty() {
-                    self.write_u29(0x0B);
-                    self.out.push(0x01);
-                    if (self.next_trait_idx as usize) <= (AMF3_MAX_INLINE_LEN >> 1) {
-                        self.trait_refs.entry(traits).or_insert(self.next_trait_idx);
-                        self.next_trait_idx = self.next_trait_idx.saturating_add(1);
-                    }
-                } else if let Some(&trait_idx) = self.trait_refs.get(&traits) {
+                if let Some(&trait_idx) = self.trait_refs.get(&traits) {
                     self.write_u29((trait_idx << 2) | 0x01);
                 } else {
                     let header = 0x03u32
@@ -389,12 +523,27 @@ impl Amf3Encoder {
     }
 }
 
+#[derive(Clone, Copy)]
+struct ObjectSpan {
+    start_pos: usize,
+    str_len: usize,
+    obj_len: usize,
+    trait_len: usize,
+}
+
+#[derive(Clone)]
+enum ObjectSlot {
+    InProgress,
+    Span(ObjectSpan),
+    Materialized(Value),
+}
+
 pub struct Amf3Decoder<'a> {
     data: &'a [u8],
     pos: usize,
     config: DecodeConfig,
-    string_refs: Vec<Vec<u8>>,
-    object_refs: Vec<Option<Value>>,
+    string_refs: Vec<&'a [u8]>,
+    object_refs: Vec<ObjectSlot>,
     trait_refs: Vec<TraitInfo>,
 }
 
@@ -442,60 +591,86 @@ impl<'a> Amf3Decoder<'a> {
         Ok(f64::from_bits(u64::from_be_bytes(bytes)))
     }
 
-    fn read_utf8_vr_bytes(&mut self) -> Result<Vec<u8>, Amf3Error> {
+    fn read_utf8_vr_slice(&mut self) -> Result<&'a [u8], Amf3Error> {
         let offset = self.pos;
         let header = self.read_u29()?;
         if (header & 1) == 0 {
             let index = (header >> 1) as usize;
-            return self.string_refs.get(index).cloned().ok_or(Amf3Error::InvalidStringRef { index, table_len: self.string_refs.len(), offset });
+            return self.string_refs.get(index).copied().ok_or(Amf3Error::InvalidStringRef { index, table_len: self.string_refs.len(), offset });
         }
         let len = (header >> 1) as usize;
         if len == 0 {
-            return Ok(Vec::new());
+            return Ok(&[]);
         }
         if len > self.config.max_bytes_len {
             return Err(Amf3Error::AllocationLimitExceeded { kind: "String", requested: len, limit: self.config.max_bytes_len, offset });
         }
         self.ensure_available(len)?;
-        let bytes = self.data[self.pos..self.pos + len].to_vec();
+        let slice = &self.data[self.pos..self.pos + len];
         self.pos += len;
-        self.string_refs.push(bytes.clone());
-        Ok(bytes)
+        self.string_refs.push(slice);
+        Ok(slice)
     }
 
     fn read_key_string(&mut self) -> Result<String, Amf3Error> {
         let offset = self.pos;
-        match String::from_utf8(self.read_utf8_vr_bytes()?) {
-            Ok(s) => Ok(s),
+        let slice = self.read_utf8_vr_slice()?;
+        match std::str::from_utf8(slice) {
+            Ok(s) => Ok(s.to_owned()),
             Err(_) if self.config.strict_utf8 => Err(Amf3Error::InvalidUtf8 { offset }),
-            Err(e) => Ok(String::from_utf8_lossy(e.as_bytes()).into_owned()),
+            Err(_) => Ok(String::from_utf8_lossy(slice).into_owned()),
         }
     }
 
-    fn resolve_object_ref(&self, index: usize, offset: usize) -> Result<Value, Amf3Error> {
-        match self.object_refs.get(index) {
-            None => Err(Amf3Error::InvalidObjectRef { index, table_len: self.object_refs.len(), offset }),
-            Some(None) => Err(Amf3Error::CyclicObjectRef { index, offset }),
-            Some(Some(val)) => Ok(val.clone()),
+    #[inline]
+    fn capture_span(&self, start_pos: usize) -> ObjectSpan {
+        ObjectSpan {
+            start_pos,
+            str_len: self.string_refs.len(),
+            obj_len: self.object_refs.len(),
+            trait_len: self.trait_refs.len(),
         }
     }
 
+    fn resolve_object_ref(&mut self, index: usize, offset: usize, depth: usize) -> Result<Value, Amf3Error> {
+        let span = match self.object_refs.get(index) {
+            None => return Err(Amf3Error::InvalidObjectRef { index, table_len: self.object_refs.len(), offset }),
+            Some(ObjectSlot::InProgress) => return Err(Amf3Error::CyclicObjectRef { index, offset }),
+            Some(ObjectSlot::Materialized(val)) => return Ok(val.clone()),
+            Some(&ObjectSlot::Span(span)) => span,
+        };
+        let mut sub = Amf3Decoder {
+            data: self.data,
+            pos: span.start_pos,
+            config: self.config,
+            string_refs: self.string_refs[..span.str_len].to_vec(),
+            object_refs: self.object_refs[..span.obj_len].to_vec(),
+            trait_refs: self.trait_refs[..span.trait_len].to_vec(),
+        };
+        let val = sub.decode_at_depth(depth)?;
+        self.object_refs[index] = ObjectSlot::Materialized(val.clone());
+        Ok(val)
+    }
+
+    #[inline]
     fn reserve_object_slot(&mut self) -> usize {
         let slot = self.object_refs.len();
-        self.object_refs.push(None);
+        self.object_refs.push(ObjectSlot::InProgress);
         slot
     }
 
-    fn finish_object_slot(&mut self, slot: usize, val: Value) -> Value {
-        self.object_refs[slot] = Some(val.clone());
+    #[inline]
+    fn finish_object_slot(&mut self, slot: usize, span: ObjectSpan, val: Value) -> Value {
+        self.object_refs[slot] = ObjectSlot::Span(span);
         val
     }
 
-    fn decode_bytes_container(&mut self, kind: &'static str, wrap: fn(Vec<u8>) -> Value) -> Result<Value, Amf3Error> {
+    fn decode_bytes_container(&mut self, kind: &'static str, wrap: fn(Vec<u8>) -> Value, marker_pos: usize, depth: usize) -> Result<Value, Amf3Error> {
+        let span = self.capture_span(marker_pos);
         let offset = self.pos;
         let header = self.read_u29()?;
         if (header & 1) == 0 {
-            return self.resolve_object_ref((header >> 1) as usize, offset);
+            return self.resolve_object_ref((header >> 1) as usize, offset, depth);
         }
         let len = (header >> 1) as usize;
         if len > self.config.max_bytes_len {
@@ -505,18 +680,19 @@ impl<'a> Amf3Decoder<'a> {
         let slot = self.reserve_object_slot();
         let bytes = self.data[self.pos..self.pos + len].to_vec();
         self.pos += len;
-        Ok(self.finish_object_slot(slot, wrap(bytes)))
+        Ok(self.finish_object_slot(slot, span, wrap(bytes)))
     }
 
-    fn decode_date(&mut self) -> Result<Value, Amf3Error> {
+    fn decode_date(&mut self, depth: usize) -> Result<Value, Amf3Error> {
         let offset = self.pos;
         let header = self.read_u29()?;
         if (header & 1) == 0 {
-            return self.resolve_object_ref((header >> 1) as usize, offset);
+            return self.resolve_object_ref((header >> 1) as usize, offset, depth);
         }
         let slot = self.reserve_object_slot();
         let ms = self.read_double_be()?;
-        Ok(self.finish_object_slot(slot, Value::Date(ms)))
+        self.object_refs[slot] = ObjectSlot::Materialized(Value::Date(ms));
+        Ok(Value::Date(ms))
     }
 
     fn read_kv_until_empty(&mut self, depth: usize, kind: &'static str) -> Result<Vec<(String, Value)>, Amf3Error> {
@@ -533,11 +709,12 @@ impl<'a> Amf3Decoder<'a> {
         }
     }
 
-    fn decode_array(&mut self, depth: usize) -> Result<Value, Amf3Error> {
+    fn decode_array(&mut self, depth: usize, marker_pos: usize) -> Result<Value, Amf3Error> {
+        let span = self.capture_span(marker_pos);
         let offset = self.pos;
         let header = self.read_u29()?;
         if (header & 1) == 0 {
-            return self.resolve_object_ref((header >> 1) as usize, offset);
+            return self.resolve_object_ref((header >> 1) as usize, offset, depth);
         }
         let dense_count = (header >> 1) as usize;
         if dense_count > self.config.max_collection_len {
@@ -549,14 +726,15 @@ impl<'a> Amf3Decoder<'a> {
         for _ in 0..dense_count {
             dense.push(self.decode_at_depth(depth + 1)?);
         }
-        Ok(self.finish_object_slot(slot, Value::Array { dense, assoc }))
+        Ok(self.finish_object_slot(slot, span, Value::Array { dense, assoc }))
     }
 
-    fn decode_object(&mut self, depth: usize) -> Result<Value, Amf3Error> {
+    fn decode_object(&mut self, depth: usize, marker_pos: usize) -> Result<Value, Amf3Error> {
+        let span = self.capture_span(marker_pos);
         let offset = self.pos;
         let header = self.read_u29()?;
         if (header & 1) == 0 {
-            return self.resolve_object_ref((header >> 1) as usize, offset);
+            return self.resolve_object_ref((header >> 1) as usize, offset, depth);
         }
         let traits = if (header & 0x02) == 0 {
             let index = (header >> 2) as usize;
@@ -581,6 +759,7 @@ impl<'a> Amf3Decoder<'a> {
             let ext_val = self.decode_at_depth(depth + 1)?;
             return Ok(self.finish_object_slot(
                 slot,
+                span,
                 Value::Object(Amf3Object {
                     class_name: traits.class_name,
                     dynamic: traits.dynamic,
@@ -602,6 +781,7 @@ impl<'a> Amf3Decoder<'a> {
         };
         Ok(self.finish_object_slot(
             slot,
+            span,
             Value::Object(Amf3Object { class_name: traits.class_name, dynamic: traits.dynamic, sealed_members, dynamic_members, externalized: None }),
         ))
     }
@@ -621,17 +801,20 @@ impl<'a> Amf3Decoder<'a> {
                 Ok(Value::Int(if (raw & 0x1000_0000) != 0 { (raw | 0xE000_0000) as i32 } else { raw as i32 }))
             }
             MARKER_DOUBLE => Ok(Value::Double(self.read_double_be()?)),
-            MARKER_STRING => match String::from_utf8(self.read_utf8_vr_bytes()?) {
-                Ok(s) => Ok(Value::String(s)),
-                Err(_) if self.config.strict_utf8 => Err(Amf3Error::InvalidUtf8 { offset }),
-                Err(e) => Ok(Value::ByteString(e.into_bytes())),
-            },
-            MARKER_XML_DOC => self.decode_bytes_container("XmlDoc", Value::XmlDoc),
-            MARKER_DATE => self.decode_date(),
-            MARKER_ARRAY => self.decode_array(depth),
-            MARKER_OBJECT => self.decode_object(depth),
-            MARKER_XML => self.decode_bytes_container("Xml", Value::Xml),
-            MARKER_BYTE_ARRAY => self.decode_bytes_container("ByteArray", Value::ByteArray),
+            MARKER_STRING => {
+                let slice = self.read_utf8_vr_slice()?;
+                match std::str::from_utf8(slice) {
+                    Ok(s) => Ok(Value::String(s.to_owned())),
+                    Err(_) if self.config.strict_utf8 => Err(Amf3Error::InvalidUtf8 { offset }),
+                    Err(_) => Ok(Value::ByteString(slice.to_vec())),
+                }
+            }
+            MARKER_XML_DOC => self.decode_bytes_container("XmlDoc", Value::XmlDoc, offset, depth),
+            MARKER_DATE => self.decode_date(depth),
+            MARKER_ARRAY => self.decode_array(depth, offset),
+            MARKER_OBJECT => self.decode_object(depth, offset),
+            MARKER_XML => self.decode_bytes_container("Xml", Value::Xml, offset, depth),
+            MARKER_BYTE_ARRAY => self.decode_bytes_container("ByteArray", Value::ByteArray, offset, depth),
             marker => Err(Amf3Error::InvalidMarker { marker, offset }),
         }
     }

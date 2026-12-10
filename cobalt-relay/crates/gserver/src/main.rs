@@ -100,5 +100,6 @@ fn main() {
 
     loop {
         thread::sleep(Duration::from_secs(60));
+        let _ = server.prune_finished_workers();
     }
 }

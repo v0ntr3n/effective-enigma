@@ -565,8 +565,8 @@ impl CrossGuildEngine {
         self.player_guild.insert(player.uid, gid);
         set_player_guild_fields(player, &guild);
 
-        let single_player = BTreeMap::from([(player.uid, player.clone())]);
-        let info_dto = Self::build_member_info_dto(&guild, &member, 0, &single_player, now_ts);
+        let empty_players = BTreeMap::new();
+        let info_dto = Self::build_member_info_dto(&guild, &member, 0, &empty_players, now_ts);
         self.guilds.insert(gid, guild);
         let pushes = vec![PlayerState::build_user_update_push(
             [
@@ -740,10 +740,9 @@ impl CrossGuildEngine {
         }
 
         let rewards: Vec<RewardEntry> = Self::SIGN_REWARD.iter().map(|&(tid, qty)| RewardEntry::Item { tid, qty }).collect();
-        let mut staged_player = player.clone();
-        let mut pushes = grant_rewards_to_player(&mut staged_player, &rewards, now_ts)?;
+        let mut pushes = grant_rewards_to_player(player, &rewards, now_ts)?;
 
-        let member = guild.members.get_mut(&staged_player.uid).expect("checked");
+        let member = guild.members.get_mut(&player.uid).expect("checked");
         member.last_sign_day = day;
         member.sign_num += 1;
         guild.curr_exp = guild.curr_exp.saturating_add(Self::SIGN_EXP);
@@ -756,10 +755,9 @@ impl CrossGuildEngine {
             guild.guild_level += 1;
         }
         let new_lv = guild.guild_level;
-        staged_player.cross_guild_level = new_lv;
-        guild.dynamics.push(CrossGuildDynamicEntry { time: now_ts, trend_type: 3, uname: staged_player.uname.clone(), new_member_type: None });
+        player.cross_guild_level = new_lv;
+        guild.dynamics.push(CrossGuildDynamicEntry { time: now_ts, trend_type: 3, uname: player.uname.clone(), new_member_type: None });
         guild.state_seq = guild.state_seq.saturating_add(1);
-        *player = staged_player;
         pushes.push(PushPacket::new("re.crossGuild.sign", DtoValue::map([("newLv", DtoValue::from(new_lv))]), now_ts));
         Ok((DtoValue::from("ok"), pushes))
     }
@@ -839,20 +837,27 @@ impl CrossGuildEngine {
         all_players: &mut BTreeMap<u64, PlayerState>,
         now_ts: u64,
     ) -> (DtoValue, Vec<(u64, PushPacket)>) {
-        let joined_uids: BTreeSet<u64> = self.player_guild.keys().copied().collect();
-        let (gid, _, guild) = match self.guild_mut_checked(caller_uid, true) {
-            Ok(v) => v,
+        let caller_gid = match self.guild_mut_checked(caller_uid, true) {
+            Ok((gid, _, guild)) => {
+                if guild.members.len() >= Self::MEMBER_LIMIT as usize {
+                    return (DtoValue::from("exceed"), Vec::new());
+                }
+                gid
+            }
             Err(code) => return (DtoValue::from(code), Vec::new()),
         };
-        if guild.members.len() >= Self::MEMBER_LIMIT as usize {
-            return (DtoValue::from("exceed"), Vec::new());
-        }
-        let Some(entry) = guild.applies.remove(&qid) else {
+        let Some(entry) = self
+            .guilds
+            .get_mut(&caller_gid)
+            .and_then(|g| g.applies.remove(&qid))
+        else {
             return (DtoValue::from("try again"), Vec::new());
         };
-        if joined_uids.contains(&entry.uid) {
+        if self.player_guild.contains_key(&entry.uid) {
             return (DtoValue::from("userHaveJoined"), Vec::new());
         }
+        let gid = caller_gid;
+        let guild = self.guilds.get_mut(&gid).expect("checked guild exists");
         let member = CrossGuildMemberRecord {
             uid: entry.uid,
             pid: entry.pid,

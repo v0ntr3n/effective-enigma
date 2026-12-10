@@ -9,4 +9,5 @@ license = "MIT"
 workspace = true
 
 [dependencies]
+gserver-http = { path = "../gserver-http" }
 gserver-protocol = { path = "../gserver-protocol" }

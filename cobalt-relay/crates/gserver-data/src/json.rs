@@ -1,6 +1,9 @@
 //! Thin `serde_json`-backed RFC 8259 JSON value wrapper for `gserver-data`.
 
 use std::collections::BTreeMap;
+use std::fmt;
+
+use serde::de::{Deserialize, Deserializer, MapAccess, SeqAccess, Visitor};
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum JsonValue {
@@ -75,57 +78,150 @@ impl JsonValue {
     }
 }
 
+impl<'de> Deserialize<'de> for JsonValue {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        struct JsonValueVisitor;
+
+        impl<'de> Visitor<'de> for JsonValueVisitor {
+            type Value = JsonValue;
+
+            fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+                formatter.write_str("any valid RFC 8259 JSON value")
+            }
+
+            #[inline]
+            fn visit_bool<E>(self, v: bool) -> Result<Self::Value, E> {
+                Ok(JsonValue::Bool(v))
+            }
+
+            #[inline]
+            fn visit_i64<E>(self, v: i64) -> Result<Self::Value, E> {
+                Ok(JsonValue::Int(v))
+            }
+
+            #[inline]
+            fn visit_i128<E>(self, v: i128) -> Result<Self::Value, E> {
+                match i64::try_from(v) {
+                    Ok(i) => Ok(JsonValue::Int(i)),
+                    Err(_) => Ok(JsonValue::Float(v as f64)),
+                }
+            }
+
+            #[inline]
+            fn visit_u64<E>(self, v: u64) -> Result<Self::Value, E> {
+                match i64::try_from(v) {
+                    Ok(i) => Ok(JsonValue::Int(i)),
+                    Err(_) => Ok(JsonValue::Float(v as f64)),
+                }
+            }
+
+            #[inline]
+            fn visit_u128<E>(self, v: u128) -> Result<Self::Value, E> {
+                match i64::try_from(v) {
+                    Ok(i) => Ok(JsonValue::Int(i)),
+                    Err(_) => Ok(JsonValue::Float(v as f64)),
+                }
+            }
+
+            #[inline]
+            fn visit_f64<E>(self, v: f64) -> Result<Self::Value, E> {
+                Ok(JsonValue::Float(v))
+            }
+
+            #[inline]
+            fn visit_str<E>(self, v: &str) -> Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                Ok(JsonValue::Str(v.to_owned()))
+            }
+
+            #[inline]
+            fn visit_string<E>(self, v: String) -> Result<Self::Value, E> {
+                Ok(JsonValue::Str(v))
+            }
+
+            #[inline]
+            fn visit_none<E>(self) -> Result<Self::Value, E> {
+                Ok(JsonValue::Null)
+            }
+
+            #[inline]
+            fn visit_some<D>(self, deserializer: D) -> Result<Self::Value, D::Error>
+            where
+                D: Deserializer<'de>,
+            {
+                Deserialize::deserialize(deserializer)
+            }
+
+            #[inline]
+            fn visit_unit<E>(self) -> Result<Self::Value, E> {
+                Ok(JsonValue::Null)
+            }
+
+            fn visit_seq<A>(self, mut seq: A) -> Result<Self::Value, A::Error>
+            where
+                A: SeqAccess<'de>,
+            {
+                let mut vec = Vec::with_capacity(seq.size_hint().unwrap_or(0));
+                while let Some(elem) = seq.next_element()? {
+                    vec.push(elem);
+                }
+                Ok(JsonValue::Array(vec))
+            }
+
+            fn visit_map<M>(self, mut map: M) -> Result<Self::Value, M::Error>
+            where
+                M: MapAccess<'de>,
+            {
+                let mut obj = BTreeMap::new();
+                while let Some((k, v)) = map.next_entry()? {
+                    obj.insert(k, v);
+                }
+                Ok(JsonValue::Object(obj))
+            }
+        }
+
+        deserializer.deserialize_any(JsonValueVisitor)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct JsonError {
     pub offset: usize,
     pub message: String,
 }
 
-impl std::fmt::Display for JsonError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl fmt::Display for JsonError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "JSON parse error at byte {}: {}", self.offset, self.message)
     }
 }
 
 impl std::error::Error for JsonError {}
 
-fn from_serde(v: serde_json::Value) -> JsonValue {
-    match v {
-        serde_json::Value::Null => JsonValue::Null,
-        serde_json::Value::Bool(b) => JsonValue::Bool(b),
-        serde_json::Value::Number(n) => match n.as_i64() {
-            Some(i) => JsonValue::Int(i),
-            None => JsonValue::Float(n.as_f64().unwrap_or(0.0)),
-        },
-        serde_json::Value::String(s) => JsonValue::Str(s),
-        serde_json::Value::Array(a) => JsonValue::Array(a.into_iter().map(from_serde).collect()),
-        serde_json::Value::Object(m) => {
-            JsonValue::Object(m.into_iter().map(|(k, v)| (k, from_serde(v))).collect())
-        }
-    }
-}
-
-/// Parses a UTF-8 JSON document into a [`JsonValue`].
+/// Parses a UTF-8 JSON document directly into a [`JsonValue`] without an intermediate `serde_json::Value`.
 pub fn parse_json(input: &str) -> Result<JsonValue, JsonError> {
     let trimmed = input.strip_prefix('\u{FEFF}').unwrap_or(input);
-    serde_json::from_str::<serde_json::Value>(trimmed)
-        .map(from_serde)
-        .map_err(|e| {
-            let (target_line, col) = (e.line(), e.column());
-            let mut cur_line = 1usize;
-            let mut start = 0usize;
-            for (idx, b) in trimmed.bytes().enumerate() {
-                if cur_line == target_line {
-                    break;
-                }
-                if b == b'\n' {
-                    cur_line += 1;
-                    start = idx + 1;
-                }
+    serde_json::from_str::<JsonValue>(trimmed).map_err(|e| {
+        let (target_line, col) = (e.line(), e.column());
+        let mut cur_line = 1usize;
+        let mut start = 0usize;
+        for (idx, b) in trimmed.bytes().enumerate() {
+            if cur_line == target_line {
+                break;
             }
-            JsonError {
-                offset: (start + col.saturating_sub(1)).min(trimmed.len()),
-                message: e.to_string(),
+            if b == b'\n' {
+                cur_line += 1;
+                start = idx + 1;
             }
-        })
+        }
+        JsonError {
+            offset: (start + col.saturating_sub(1)).min(trimmed.len()),
+            message: e.to_string(),
+        }
+    })
 }

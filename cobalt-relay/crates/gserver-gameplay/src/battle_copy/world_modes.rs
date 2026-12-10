@@ -127,21 +127,29 @@ impl WorldBossAndRebelEngine {
         }
     }
 
-    fn normalize_rebel_recovery(st: &mut RebelPlayerState, player_level: u32, now_ts: u64) {
+    fn compute_recovered_rebel_tokens(cur_atk: u32, last_rec: u64, player_level: u32, now_ts: u64) -> (u32, u64) {
         let max_atk = rebel_attack_limit_for_level(player_level);
-        if st.last_recovery_time == 0 || st.last_recovery_time > now_ts || st.atk_count >= max_atk {
-            st.last_recovery_time = now_ts;
-            return;
+        if last_rec == 0 || last_rec > now_ts || cur_atk >= max_atk {
+            return (cur_atk, now_ts);
         }
-        let ticks = (now_ts.saturating_sub(st.last_recovery_time) / REBEL_RECOVER_SECS) as u32;
+        let ticks = (now_ts.saturating_sub(last_rec) / REBEL_RECOVER_SECS) as u32;
         if ticks > 0 {
-            st.atk_count = st.atk_count.saturating_add(ticks).min(max_atk);
-            st.last_recovery_time = if st.atk_count >= max_atk {
+            let next_atk = cur_atk.saturating_add(ticks).min(max_atk);
+            let next_ts = if next_atk >= max_atk {
                 now_ts
             } else {
-                st.last_recovery_time.saturating_add(u64::from(ticks) * REBEL_RECOVER_SECS)
+                last_rec.saturating_add(u64::from(ticks) * REBEL_RECOVER_SECS)
             };
+            (next_atk, next_ts)
+        } else {
+            (cur_atk, last_rec)
         }
+    }
+
+    fn normalize_rebel_recovery(st: &mut RebelPlayerState, player_level: u32, now_ts: u64) {
+        let (atk, ts) = Self::compute_recovered_rebel_tokens(st.atk_count, st.last_recovery_time, player_level, now_ts);
+        st.atk_count = atk;
+        st.last_recovery_time = ts;
     }
 
     fn build_rebel_squad_for_tid(tid: u32, rebel_lv: u32) -> Vec<CombatUnit> {
@@ -171,6 +179,7 @@ impl WorldBossAndRebelEngine {
         let list = self.active_rebels.entry(player.uid).or_default();
         if list.is_empty() || list.iter().all(|r| r.hp <= 0) {
             list.clear();
+            list.reserve(3);
             for slot_idx in 0..3u32 {
                 let tid = slot_idx + 1;
                 let squad = Self::build_rebel_squad_for_tid(tid, rebel_lv);
@@ -250,11 +259,11 @@ impl WorldBossAndRebelEngine {
     }
 
     pub fn enter_rebel(&mut self, player: &PlayerState) -> DtoValue {
-        let rebel_dtos: Vec<DtoValue> = self
-            .ensure_player_rebels(player, 0)
-            .iter()
-            .map(RebelInstance::to_dto)
-            .collect();
+        let rebels = self.ensure_player_rebels(player, 0);
+        let mut rebel_dtos = Vec::with_capacity(rebels.len());
+        for r in rebels.iter() {
+            rebel_dtos.push(r.to_dto());
+        }
         let extend_info = BTreeMap::from([(
             player.uid.to_string(),
             DtoValue::map([
@@ -283,13 +292,15 @@ impl WorldBossAndRebelEngine {
         now_ts: u64,
     ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
         let cost_count = if attack_mode == 2 { 2u32 } else { 1 };
-        let mut st = self.rebel_players.get(&player.uid).cloned().unwrap_or_default();
-        Self::normalize_rebel_recovery(&mut st, player.level, now_ts);
-        if st.atk_count < cost_count {
+        let (cur_atk, last_rec) = self
+            .rebel_players
+            .get(&player.uid)
+            .map_or((10, 0), |s| (s.atk_count, s.last_recovery_time));
+        let (recovered_atk, _) = Self::compute_recovered_rebel_tokens(cur_atk, last_rec, player.level, now_ts);
+        if recovered_atk < cost_count {
             return Err("not_enough_rebel_atk");
         }
-        st.atk_count -= cost_count;
-        st.last_recovery_time = now_ts;
+        let next_atk_count = recovered_atk - cost_count;
 
         let rebel_lv = player.level.max(30);
         let _ = self.ensure_player_rebels(player, now_ts);
@@ -300,9 +311,8 @@ impl WorldBossAndRebelEngine {
             .map_or_else(|| ((rebel_id as u32).saturating_sub(1) % 48) + 1, |r| r.tid);
 
         let brid = copy_engine.alloc_brid();
-        let mut t1 = extract_player_combat_units(player);
+        let (mut t1, my_fc) = extract_player_combat_units_with_fc(player);
         if attack_mode == 2 {
-            // Authentic "Toàn Lực Tấn Công" (`2.5x` ATK boost for 2 rebel tokens)
             for u in &mut t1 {
                 u.melee_atk = (u.melee_atk * 5) / 2;
                 u.magic_atk = (u.magic_atk * 5) / 2;
@@ -311,13 +321,12 @@ impl WorldBossAndRebelEngine {
             }
         }
         let t2 = Self::build_rebel_squad_for_tid(rebel_tid, rebel_lv);
-        let u1 = build_user_battle_dto_with_utid(player.uid, &player.uname, player.utid, player.level, player.vip, player.fight_force(), player.dress_id);
+        let u1 = build_user_battle_dto_with_utid(player.uid, &player.uname, player.utid, player.level, player.vip, my_fc, player.dress_id);
         let sim = simulate_battle(brid, false, &t1, &t2, u1, build_user_battle_dto(0, "Quân Phản Loạn", rebel_lv, 0, u64::from(rebel_lv) * 600, 0), &[]);
-        let t1_hids: BTreeSet<u64> = t1.iter().map(|u| u.hid).collect();
         let dmg = sim
             .steps
             .iter()
-            .filter(|s| t1_hids.contains(&s.attacker_hid))
+            .filter(|s| t1.iter().any(|u| u.hid == s.attacker_hid))
             .map(|s| s.damage.max(0) as u64)
             .sum::<u64>()
             .max(1);
@@ -325,9 +334,11 @@ impl WorldBossAndRebelEngine {
 
         let pushes = grant_rewards_to_player(player, &[RewardEntry::Copper(15_000)], now_ts)?;
         copy_engine.record_battle(sim);
+        let st = self.rebel_players.entry(player.uid).or_default();
+        st.atk_count = next_atk_count;
+        st.last_recovery_time = now_ts;
         st.damage = st.damage.saturating_add(dmg);
         st.max_damage = st.max_damage.max(dmg);
-        self.rebel_players.insert(player.uid, st);
 
         let mut target_dto = DtoValue::map([
             ("id", DtoValue::from(rebel_id.max(1))),
@@ -372,7 +383,7 @@ impl WorldBossAndRebelEngine {
         let cur = self.rebel_players.get(&player.uid);
         let new_atk = cur.map_or(10, |s| s.atk_count).checked_add(count).ok_or("buy_limit_reached")?;
         let new_use = cur.map_or(0, |s| s.use_count).checked_add(count).ok_or("buy_limit_reached")?;
-        let mut pushes = Vec::new();
+        let mut pushes = Vec::with_capacity(1);
         if player.bag.count_by_tid(15007) >= count {
             let deltas = player.bag.consume_item(15007, count)?;
             if let Some(bp) = BagState::build_update_push(&deltas, now_ts) {
@@ -428,20 +439,18 @@ impl WorldBossAndRebelEngine {
             self.boss_cur_hp = self.boss_max_hp;
         }
         let brid = copy_engine.alloc_brid();
-        let t1 = extract_player_combat_units(player);
-        // Authentic World Boss from `monster.db` (`id = 500101`, "Boss TG 1")
+        let (t1, my_fc) = extract_player_combat_units_with_fc(player);
         let mut boss_unit = CombatUnit::monster(95_100_001, 500_101u64, 1, 50);
         boss_unit.max_hp = self.boss_max_hp.max(boss_unit.max_hp);
         boss_unit.cur_hp = self.boss_cur_hp.max(1);
-        let t2 = vec![boss_unit];
+        let t2 = [boss_unit];
 
-        let u1 = build_user_battle_dto_with_utid(player.uid, &player.uname, player.utid, player.level, player.vip, player.fight_force(), player.dress_id);
+        let u1 = build_user_battle_dto_with_utid(player.uid, &player.uname, player.utid, player.level, player.vip, my_fc, player.dress_id);
         let sim = simulate_battle(brid, false, &t1, &t2, u1, build_user_battle_dto(0, "Trương Giác Ma Hóa", 50, 0, 500_000, 0), &[]);
-        let t1_hids: BTreeSet<u64> = t1.iter().map(|u| u.hid).collect();
         let dmg = sim
             .steps
             .iter()
-            .filter(|s| t1_hids.contains(&s.attacker_hid))
+            .filter(|s| t1.iter().any(|u| u.hid == s.attacker_hid))
             .map(|s| s.damage.max(0) as u64)
             .sum::<u64>()
             .max(1);
@@ -597,7 +606,7 @@ impl WorldBossAndRebelEngine {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Copy)]
 pub(super) struct DiscoverCityState {
     pub(super) monster_id: u32,
     pub(super) cur_hp: i64,
@@ -650,12 +659,20 @@ impl DiscoverEngine {
         let claimed = self.claimed_first_rewards.get(&uid);
         let pass_city: Vec<DtoValue> = passed.map(|s| s.iter().copied().map(DtoValue::from).collect()).unwrap_or_default();
         let reward: Vec<DtoValue> = passed
-            .map(|s| s.iter().copied().filter(|cid| !claimed.is_some_and(|c| c.contains(cid))).map(DtoValue::from).collect())
+            .map(|s| {
+                let mut out = Vec::with_capacity(s.len());
+                for &cid in s {
+                    if !claimed.is_some_and(|c| c.contains(&cid)) {
+                        out.push(DtoValue::from(cid));
+                    }
+                }
+                out
+            })
             .unwrap_or_default();
         let kill_num: Vec<DtoValue> = self
             .city_states
-            .iter()
-            .filter(|&(&(u, _), st)| u == uid && st.kill_num > 0)
+            .range((uid, 0)..=(uid, u32::MAX))
+            .filter(|(_, st)| st.kill_num > 0)
             .map(|(&(_, cid), st)| DtoValue::map([("city", DtoValue::from(cid)), ("kill_num", DtoValue::from(st.kill_num))]))
             .collect();
         let elite_max = self.elite_max_layer.get(&uid).copied().unwrap_or(0);
@@ -673,7 +690,7 @@ impl DiscoverEngine {
     pub fn get_discover(&self, uid: u64, city_id: u32) -> DtoValue {
         let is_pass = self.passed_cities.get(&uid).is_some_and(|s| s.contains(&city_id));
         let claimed = self.claimed_first_rewards.get(&uid).is_some_and(|s| s.contains(&city_id));
-        let st = self.city_states.get(&(uid, city_id)).cloned().unwrap_or_else(|| Self::default_city_state(city_id));
+        let st = self.city_states.get(&(uid, city_id)).copied().unwrap_or_else(|| Self::default_city_state(city_id));
         DtoValue::map([
             ("city_id", DtoValue::from(city_id)),
             ("cur_hp", DtoValue::from(st.cur_hp)),
@@ -695,7 +712,7 @@ impl DiscoverEngine {
     ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
         self.ensure_city_unlocked(player.uid, city_id)?;
         let (first_mob, mob_count, boss_id) = Self::city_mob_spec(city_id);
-        let cur_st = self.city_states.get(&(player.uid, city_id)).cloned().unwrap_or_else(|| Self::default_city_state(city_id));
+        let cur_st = self.city_states.get(&(player.uid, city_id)).copied().unwrap_or_else(|| Self::default_city_state(city_id));
         if cur_st.monster_id == boss_id {
             self.city_states.entry((player.uid, city_id)).or_insert(cur_st);
             return Ok((
@@ -718,7 +735,8 @@ impl DiscoverEngine {
         st.cur_hp = st.cur_hp.saturating_sub(dmg);
         st.attack_times = st.attack_times.saturating_add(taps);
 
-        let mut rewards = vec![RewardEntry::Copper((95 + i64::from(player.level.max(1)) * 15) * i64::from(taps))];
+        let mut rewards = Vec::with_capacity(3);
+        rewards.push(RewardEntry::Copper((95 + i64::from(player.level.max(1)) * 15) * i64::from(taps)));
         let mut resp_map = BTreeMap::from([("damage".to_owned(), DtoValue::from(dmg)), ("sub_energy".to_owned(), DtoValue::from(taps))]);
 
         if st.cur_hp <= 0 {
@@ -733,12 +751,11 @@ impl DiscoverEngine {
             st.cur_hp = next_hp;
             st.max_hp = next_hp;
 
-            let mut kill_rewards = vec![RewardEntry::Copper(1_500 + i64::from(city_id) * 200)];
             let scan_item = gserver_data::authentic_discover_city(city_id)
                 .map(|c| authentic_triples_to_rewards(&c.reward_scan))
                 .filter(|r| !r.is_empty())
                 .map_or(RewardEntry::Item { tid: 181_001, qty: 1 }, |r| r[(st.kill_num as usize) % r.len()]);
-            kill_rewards.push(scan_item);
+            let kill_rewards = [RewardEntry::Copper(1_500 + i64::from(city_id) * 200), scan_item];
             rewards.extend_from_slice(&kill_rewards);
             resp_map.insert("new".to_owned(), DtoValue::map([("monster_id", DtoValue::from(next_id)), ("cur_hp", DtoValue::from(next_hp))]));
             resp_map.insert("kill_reward".to_owned(), build_copy_drop_dto(&kill_rewards));
@@ -766,26 +783,30 @@ impl DiscoverEngine {
     pub fn attack(&mut self, player: &PlayerState, city_id: u32, copy_engine: &mut CopyCampaignEngine) -> Result<DtoValue, &'static str> {
         self.ensure_city_unlocked(player.uid, city_id)?;
         let brid = copy_engine.alloc_brid();
-        let t1 = extract_player_combat_units(player);
+        let (t1, my_fc) = extract_player_combat_units_with_fc(player);
         let city = gserver_data::authentic_discover_city(city_id);
         let boss_lv = (city_id * 3).max(1);
         let t2 = match city {
             Some(c) if !c.boss_monsters.is_empty() => build_authentic_mode_team2(&c.boss_monsters, 96_000_001, boss_lv, 1_010_111),
             _ => vec![CombatUnit::monster(96_000_001, 1_010_111, 0, boss_lv)],
         };
-        let u1 = build_user_battle_dto_with_utid(player.uid, &player.uname, player.utid, player.level, player.vip, player.fight_force(), player.dress_id);
-        let fallback_name = format!("Thủ Lĩnh_{city_id}");
-        let boss_name = city.map(|c| c.boss_name.as_str()).filter(|s| !s.is_empty()).unwrap_or(&fallback_name);
-        let sim = simulate_battle(brid, false, &t1, &t2, u1, build_user_battle_dto(0, boss_name, boss_lv, 0, 5_000 * u64::from(city_id), 0), &[]);
-        let t1_hids: BTreeSet<u64> = t1.iter().map(|u| u.hid).collect();
+        let u1 = build_user_battle_dto_with_utid(player.uid, &player.uname, player.utid, player.level, player.vip, my_fc, player.dress_id);
+        let fallback_name;
+        let boss_name = if let Some(s) = city.map(|c| c.boss_name.as_str()).filter(|s| !s.is_empty()) {
+            s
+        } else {
+            fallback_name = format!("Thủ Lĩnh_{city_id}");
+            &fallback_name
+        };
+        let mut sim = simulate_battle(brid, false, &t1, &t2, u1, build_user_battle_dto(0, boss_name, boss_lv, 0, 5_000 * u64::from(city_id), 0), &[]);
         let sim_dmg: u64 = sim
             .steps
             .iter()
-            .filter(|s| t1_hids.contains(&s.attacker_hid))
+            .filter(|s| t1.iter().any(|u| u.hid == s.attacker_hid))
             .map(|s| s.damage.max(0) as u64)
             .sum::<u64>()
             .max(1);
-        let mut dto = sim.server_attack_dto.clone();
+        let mut dto = std::mem::replace(&mut sim.server_attack_dto, DtoValue::Null);
         if let DtoValue::Map(ref mut m) = dto {
             m.insert("damage".to_owned(), DtoValue::from(sim_dmg));
         }
@@ -807,8 +828,9 @@ impl DiscoverEngine {
             return Err("battle_lost");
         }
 
-        let mut boss_rewards = vec![RewardEntry::Copper(20_000 + i64::from(city_id) * 2_000)];
         let db_rewards = gserver_data::authentic_discover_city(city_id).map(|c| authentic_triples_to_rewards(&c.pass_reward)).unwrap_or_default();
+        let mut boss_rewards = Vec::with_capacity(1 + db_rewards.len().max(1));
+        boss_rewards.push(RewardEntry::Copper(20_000 + i64::from(city_id) * 2_000));
         if db_rewards.is_empty() {
             boss_rewards.push(RewardEntry::Item { tid: 181_002, qty: 1 });
         } else {
@@ -818,13 +840,12 @@ impl DiscoverEngine {
         self.pending_boss.remove(&player.uid);
         self.passed_cities.entry(player.uid).or_default().insert(city_id);
         let fresh = Self::default_city_state(city_id);
-        let (monster_id, cur_hp) = (fresh.monster_id, fresh.cur_hp);
         self.city_states.insert((player.uid, city_id), fresh);
         Ok((
             DtoValue::map([
                 ("ret", DtoValue::from("ok")),
                 ("kill_reward", build_copy_drop_dto(&boss_rewards)),
-                ("new", DtoValue::map([("cur_hp", DtoValue::from(cur_hp)), ("monster_id", DtoValue::from(monster_id))])),
+                ("new", DtoValue::map([("cur_hp", DtoValue::from(fresh.cur_hp)), ("monster_id", DtoValue::from(fresh.monster_id))])),
             ]),
             pushes,
         ))
@@ -870,8 +891,7 @@ impl DiscoverEngine {
         let claimed: Vec<DtoValue> = self.claimed_first_rewards.get(&uid).map(|s| s.iter().copied().map(DtoValue::from).collect()).unwrap_or_default();
         let cities: BTreeMap<String, DtoValue> = self
             .city_states
-            .iter()
-            .filter(|&(&(u, _), _)| u == uid)
+            .range((uid, 0)..=(uid, u32::MAX))
             .map(|(&(_, cid), st)| {
                 (
                     cid.to_string(),
@@ -887,8 +907,7 @@ impl DiscoverEngine {
             .collect();
         let patrols: BTreeMap<String, DtoValue> = self
             .patrolling_cities
-            .iter()
-            .filter(|&(&(u, _), _)| u == uid)
+            .range((uid, 0)..=(uid, u32::MAX))
             .map(|(&(_, cid), &ts)| (cid.to_string(), DtoValue::from(ts)))
             .collect();
         let elite_max = self.elite_max_layer.get(&uid).copied().unwrap_or(0);
@@ -954,34 +973,34 @@ pub(super) struct BossRushState {
     pub(super) defeat_num: u32,
     pub(super) buy_num: u32,
     pub(super) cleared_ids: BTreeSet<u32>,
-    pub(super) pending: Option<(u32, SimulatedBattle)>,
+    pub(super) pending: Option<(u32, u64, bool)>,
 }
 
 pub(super) fn build_boss_rush_va_copy(cleared: &BTreeSet<u32>, label: &str) -> DtoValue {
-    let va_copy: BTreeMap<String, DtoValue> = (1..=10u32)
-        .map(|id| {
-            let max_hp = i64::from(id) * 50_000;
-            let cur_hp = if cleared.contains(&id) { 0 } else { max_hp };
-            (
-                id.to_string(),
-                DtoValue::map([
-                    ("va_curhp", DtoValue::map([("1", DtoValue::from(cur_hp))])),
-                    ("va_maxhp", DtoValue::map([("1", DtoValue::from(max_hp))])),
-                    (
-                        "va_player_extra",
-                        DtoValue::map([
-                            ("name", DtoValue::from(format!("{label}_{id}"))),
-                            ("uname", DtoValue::from(format!("{label}_{id}"))),
-                            ("utid", DtoValue::from(1u32)),
-                            ("server_id", DtoValue::from(10_001u32)),
-                            ("quality", DtoValue::from(6u32)),
-                            ("fight_force", DtoValue::from(u64::from(id) * 50_000)),
-                        ]),
-                    ),
-                ]),
-            )
-        })
-        .collect();
+    let mut va_copy = BTreeMap::new();
+    for id in 1..=10u32 {
+        let max_hp = i64::from(id) * 50_000;
+        let cur_hp = if cleared.contains(&id) { 0 } else { max_hp };
+        let boss_label = format!("{label}_{id}");
+        va_copy.insert(
+            id.to_string(),
+            DtoValue::map([
+                ("va_curhp", DtoValue::map([("1", DtoValue::from(cur_hp))])),
+                ("va_maxhp", DtoValue::map([("1", DtoValue::from(max_hp))])),
+                (
+                    "va_player_extra",
+                    DtoValue::map([
+                        ("name", DtoValue::from(boss_label.as_str())),
+                        ("uname", DtoValue::from(boss_label)),
+                        ("utid", DtoValue::from(1u32)),
+                        ("server_id", DtoValue::from(10_001u32)),
+                        ("quality", DtoValue::from(6u32)),
+                        ("fight_force", DtoValue::from(u64::from(id) * 50_000)),
+                    ]),
+                ),
+            ]),
+        );
+    }
     DtoValue::Map(va_copy)
 }
 
@@ -1021,22 +1040,26 @@ const SOARING_SPEC: BossRushSpec = BossRushSpec {
     is_soaring: true,
 };
 
-fn validate_boss_rush_stage(
-    st: &BossRushState,
+fn validate_boss_rush_stage_opt(
+    st: Option<&BossRushState>,
     stage_id: u32,
     spec: &BossRushSpec,
 ) -> Result<(), &'static str> {
     if !(1..=10).contains(&stage_id) {
         return Err(spec.invalid_err);
     }
-    if st.cleared_ids.contains(&stage_id) {
-        return Err("stage_already_cleared");
-    }
-    if stage_id > 1 && !st.cleared_ids.contains(&(stage_id - 1)) {
+    if let Some(st) = st {
+        if st.cleared_ids.contains(&stage_id) {
+            return Err("stage_already_cleared");
+        }
+        if stage_id > 1 && !st.cleared_ids.contains(&(stage_id - 1)) {
+            return Err("stage_locked");
+        }
+        if st.defeat_num >= 3u32.saturating_add(st.buy_num) {
+            return Err("attack_limit_reached");
+        }
+    } else if stage_id > 1 {
         return Err("stage_locked");
-    }
-    if st.defeat_num >= 3u32.saturating_add(st.buy_num) {
-        return Err("attack_limit_reached");
     }
     Ok(())
 }
@@ -1047,7 +1070,7 @@ fn simulate_boss_rush_stage(
     stage_id: u32,
     spec: &BossRushSpec,
 ) -> SimulatedBattle {
-    let t1 = extract_player_combat_units(player);
+    let (t1, my_fc) = extract_player_combat_units_with_fc(player);
     let t2 = build_devil_soaring_team2(stage_id, spec.is_soaring, &t1, spec.base_hid, spec.fallback_htid);
     let u1 = build_user_battle_dto_with_utid(
         player.uid,
@@ -1055,7 +1078,7 @@ fn simulate_boss_rush_stage(
         player.utid,
         player.level,
         player.vip,
-        player.fight_force(),
+        my_fc,
         player.dress_id,
     );
     let row = gserver_data::authentic_mode(spec.mode_key, stage_id);
@@ -1075,12 +1098,12 @@ fn settle_boss_rush_outcome(
     states: &mut BTreeMap<u64, BossRushState>,
     player: &mut PlayerState,
     stage_id: u32,
-    sim: &SimulatedBattle,
+    is_win: bool,
+    report_blob: Vec<u8>,
     now_ts: u64,
     spec: &BossRushSpec,
 ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-    let report_blob = sim.to_amf3_report_bytes();
-    if !sim.is_win {
+    if !is_win {
         let st = states.entry(player.uid).or_default();
         st.pending = None;
         st.defeat_num += 1;
@@ -1169,13 +1192,13 @@ fn boss_rush_attack(
     copy_engine: &mut CopyCampaignEngine,
     spec: &BossRushSpec,
 ) -> Result<DtoValue, &'static str> {
-    let cur_st = states.get(&player.uid).cloned().unwrap_or_default();
-    validate_boss_rush_stage(&cur_st, stage_id, spec)?;
+    validate_boss_rush_stage_opt(states.get(&player.uid), stage_id, spec)?;
     let brid = copy_engine.alloc_brid();
-    let sim = simulate_boss_rush_stage(brid, player, stage_id, spec);
-    let dto = sim.server_attack_dto.clone();
-    copy_engine.record_battle(sim.clone());
-    states.entry(player.uid).or_default().pending = Some((stage_id, sim));
+    let mut sim = simulate_boss_rush_stage(brid, player, stage_id, spec);
+    let dto = std::mem::replace(&mut sim.server_attack_dto, DtoValue::Null);
+    let is_win = sim.is_win;
+    copy_engine.record_battle(sim);
+    states.entry(player.uid).or_default().pending = Some((stage_id, brid, is_win));
     Ok(dto)
 }
 
@@ -1187,16 +1210,19 @@ fn boss_rush_pass(
     now_ts: u64,
     spec: &BossRushSpec,
 ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-    let cur_st = states.get(&player.uid).cloned().unwrap_or_default();
-    validate_boss_rush_stage(&cur_st, stage_id, spec)?;
-    let Some((pend_stage, sim)) = cur_st.pending else {
+    let pend = {
+        let cur_st = states.get(&player.uid);
+        validate_boss_rush_stage_opt(cur_st, stage_id, spec)?;
+        cur_st.and_then(|s| s.pending)
+    };
+    let Some((pend_stage, brid, is_win)) = pend else {
         return Err("no_pending_battle");
     };
     if pend_stage != stage_id {
         return Err("no_pending_battle");
     }
-    copy_engine.record_battle(sim.clone());
-    settle_boss_rush_outcome(states, player, stage_id, &sim, now_ts, spec)
+    let report_blob = copy_engine.get_record_blob(brid).unwrap_or_default();
+    settle_boss_rush_outcome(states, player, stage_id, is_win, report_blob, now_ts, spec)
 }
 
 fn boss_rush_quick_attack(
@@ -1207,15 +1233,15 @@ fn boss_rush_quick_attack(
     now_ts: u64,
     spec: &BossRushSpec,
 ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-    let cur_st = states.get(&player.uid).cloned().unwrap_or_default();
-    validate_boss_rush_stage(&cur_st, copy_id, spec)?;
+    validate_boss_rush_stage_opt(states.get(&player.uid), copy_id, spec)?;
     if *next_quick_brid < 790_001 {
         *next_quick_brid = 790_001;
     }
     let brid = *next_quick_brid;
     *next_quick_brid += 1;
     let sim = simulate_boss_rush_stage(brid, player, copy_id, spec);
-    settle_boss_rush_outcome(states, player, copy_id, &sim, now_ts, spec)
+    let report_blob = sim.to_amf3_report_bytes();
+    settle_boss_rush_outcome(states, player, copy_id, sim.is_win, report_blob, now_ts, spec)
 }
 
 fn boss_rush_buy_times(

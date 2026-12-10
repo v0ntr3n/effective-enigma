@@ -28,9 +28,9 @@ pub use md5::{
     DEFAULT_AUTH_SECRET, DEFAULT_FALLBACK_SIGN_KEY, DEFAULT_GTSDK_GAME_ID, VNSG2_MAPI_APP_KEY,
 };
 pub use protocol::{
-    AccountPersistence, AccountRecord, GameServerEntry, HttpCookieSession, IssuedGameHash,
-    PersistedAccount, RoleSummary, ScriptPatchEntry, ServerConfig, ServerStatus, VersionPolicy,
-    COOKIE_GAME_SESSION, COOKIE_PHPSESSID,
+    AccountPersistence, AccountRecord, AuthSessionEntry, GameServerEntry, HttpCookieSession,
+    IssuedGameHash, PersistedAccount, RoleSummary, ScriptPatchEntry, ServerConfig, ServerStatus,
+    VersionPolicy, COOKIE_GAME_SESSION, COOKIE_PHPSESSID,
 };
 pub use router::MapiService;
 
