@@ -9,12 +9,12 @@ use crate::player::{BagDelta, BagState, PlayerState};
 use crate::protocol::{DtoValue, PushPacket};
 
 use super::{
-    config_for_shop_type, dto_u32_set, offer_from_static_row, parse_u32_set, PlayerShopSheet,
-    Rng64, ShopCurrency, ShopNeedItem, ShopOffer, ShopTypeConfig, StaticWareRow, INC_COMPASS,
-    INC_EXP_BOOK, INC_PET_BOX, INC_REBEL_TOKEN, INC_REVIVE, INC_STAMINA_PILL,
-    SHOP_REFRESH_TOKEN_TID, SHOP_REFRESH_TYPE_ADD_FREE, SHOP_REFRESH_TYPE_ITEM,
-    SHOP_REFRESH_TYPE_MONEY, VIP_BUY_BLUE_TREAS, VIP_BUY_EXP_BOOK, VIP_BUY_GOLD_BOX, VIP_BUY_PILL,
-    VIP_BUY_REBEL,
+    config_for_shop_type, dto_u32_set, encode_refresh_cost_type_map, offer_from_static_row,
+    parse_u32_set, shop_refresh_type_wire_key, PlayerShopSheet, Rng64, ShopCurrency, ShopNeedItem,
+    ShopOffer, ShopTypeConfig, StaticWareRow, INC_COMPASS, INC_EXP_BOOK, INC_PET_BOX,
+    INC_REBEL_TOKEN, INC_REVIVE, INC_STAMINA_PILL, SHOP_REFRESH_TOKEN_TID,
+    SHOP_REFRESH_TYPE_ADD_FREE, SHOP_REFRESH_TYPE_ITEM, SHOP_REFRESH_TYPE_MONEY,
+    VIP_BUY_BLUE_TREAS, VIP_BUY_EXP_BOOK, VIP_BUY_GOLD_BOX, VIP_BUY_PILL, VIP_BUY_REBEL,
 };
 
 struct ShopStaticData {
@@ -703,7 +703,10 @@ impl ShopEngine {
         Ok((
             DtoValue::map([
                 ("ret", DtoValue::from("ok")),
-                ("cos_type", DtoValue::from(cos_type)),
+                (
+                    "cos_type",
+                    DtoValue::from(shop_refresh_type_wire_key(cos_type)),
+                ),
                 ("goods_key", DtoValue::from(1u32)),
                 ("va_shop", va_shop),
                 ("goods_list", goods_list),
@@ -815,10 +818,7 @@ impl ShopEngine {
         Ok((
             DtoValue::map([
                 ("ret", DtoValue::from("ok")),
-                (
-                    "cos_type",
-                    DtoValue::array(counts.into_iter().map(DtoValue::from)),
-                ),
+                ("cos_type", encode_refresh_cost_type_map(counts)),
                 ("goods_key", DtoValue::from(1u32)),
                 ("va_shop", va_shop),
                 ("goods_list", goods_list),

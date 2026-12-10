@@ -320,6 +320,11 @@ int hookDisableOutline(lua_State* L) {
     return 0;
 }
 
+template int hookEnableOutline<ax::Label>(lua_State* L);
+template int hookDisableOutline<ax::Label>(lua_State* L);
+template int hookEnableOutline<ax::ui::Text>(lua_State* L);
+template int hookDisableOutline<ax::ui::Text>(lua_State* L);
+
 int hook_Button_enableTitleStroke(lua_State* L) {
     if (auto* self = lb::getAxObject<ax::ui::Button>(L, 1)) {
         if (auto* tr = self->getTitleRenderer()) {

@@ -6,10 +6,78 @@
 use std::collections::BTreeMap;
 
 use crate::player::{BagState, PlayerState};
-use crate::protocol::{DtoValue, PushPacket};
+use crate::protocol::{push, DtoValue, PushPacket};
 
 use super::shops::ShopEngine;
-use super::SHOP_REFRESH_TOKEN_TID;
+use super::{encode_refresh_cost_type_map, SHOP_REFRESH_TOKEN_TID};
+
+/// Coalesces repeated `bag.update`, `re.hero.new`, and `user.updateUser` pushes across a
+/// high-count quick-buy refresh loop into compact authoritative snapshots so 500 refreshes
+/// emit at most 3 push packets instead of flooding `PeerTx`.
+fn coalesce_quick_buy_pushes(pushes: Vec<PushPacket>) -> Vec<PushPacket> {
+    let mut bag_merged: BTreeMap<String, DtoValue> = BTreeMap::new();
+    let mut bag_cb: Option<(String, u64)> = None;
+    let mut hero_merged: BTreeMap<String, DtoValue> = BTreeMap::new();
+    let mut hero_cb: Option<(String, u64)> = None;
+    let mut user_merged: BTreeMap<String, DtoValue> = BTreeMap::new();
+    let mut user_cb: Option<(String, u64)> = None;
+    let mut others = Vec::new();
+
+    for pkt in pushes {
+        let cb = pkt.callback_name.as_str();
+        if cb == push::BAG_UPDATE || cb == push::TM_BAG_UPDATE {
+            if let Some(arr) = pkt.ret.as_array() {
+                if let Some(grid_map) = arr.first().and_then(DtoValue::as_map) {
+                    bag_cb = Some((pkt.callback_name.clone(), pkt.time));
+                    for (gid, item_val) in grid_map {
+                        bag_merged.insert(gid.clone(), item_val.clone());
+                    }
+                    continue;
+                }
+            }
+        } else if cb == push::HERO_NEW || cb == push::TM_HERO_NEW {
+            if let Some(m) = pkt.ret.as_map() {
+                hero_cb = Some((pkt.callback_name.clone(), pkt.time));
+                for (hid, hero_val) in m {
+                    hero_merged.insert(hid.clone(), hero_val.clone());
+                }
+                continue;
+            }
+        } else if cb == push::USER_UPDATE || cb == push::TM_USER_UPDATE {
+            if let Some(m) = pkt.ret.as_map() {
+                user_cb = Some((pkt.callback_name.clone(), pkt.time));
+                for (k, v) in m {
+                    user_merged.insert(k.clone(), v.clone());
+                }
+                continue;
+            }
+        }
+        others.push(pkt);
+    }
+
+    let mut out = Vec::with_capacity(others.len() + 3);
+    if let Some((cb, ts)) = bag_cb {
+        if !bag_merged.is_empty() {
+            out.push(PushPacket::new(
+                cb,
+                DtoValue::array([DtoValue::Map(bag_merged)]),
+                ts,
+            ));
+        }
+    }
+    if let Some((cb, ts)) = hero_cb {
+        if !hero_merged.is_empty() {
+            out.push(PushPacket::new(cb, DtoValue::Map(hero_merged), ts));
+        }
+    }
+    out.extend(others);
+    if let Some((cb, ts)) = user_cb {
+        if !user_merged.is_empty() {
+            out.push(PushPacket::new(cb, DtoValue::Map(user_merged), ts));
+        }
+    }
+    out
+}
 
 impl ShopEngine {
     pub fn quick_buy(
@@ -90,7 +158,7 @@ impl ShopEngine {
             BTreeMap::<u32, u32>::new(),
             Vec::new(),
         );
-        let cap = max_refresh.min(20);
+        let cap = max_refresh.min(500);
 
         loop {
             let candidates: Vec<_> = {
@@ -208,10 +276,7 @@ impl ShopEngine {
         }
         Ok((
             DtoValue::map([
-                (
-                    "costType",
-                    DtoValue::array(cost_type_counts.into_iter().map(DtoValue::from)),
-                ),
+                ("costType", encode_refresh_cost_type_map(cost_type_counts)),
                 ("refreshNum", DtoValue::from(refresh_done)),
                 ("goods_key", DtoValue::from(1u32)),
                 ("va_shop", va_shop),
@@ -232,7 +297,7 @@ impl ShopEngine {
                 ),
                 ("reward", DtoValue::Map(reward_map)),
             ]),
-            all_pushes,
+            coalesce_quick_buy_pushes(all_pushes),
         ))
     }
 }

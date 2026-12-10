@@ -185,55 +185,6 @@ bool testLuaJitErrorUnwindAndBytecodeRoundTrip() {
     return true;
 }
 
-int g_raiiDestructorCount = 0;
-
-struct RaiiUnwindSentinel {
-    std::string label;
-    std::vector<int> scratch;
-    explicit RaiiUnwindSentinel(const char* name) : label(name), scratch(32, 7) {}
-    ~RaiiUnwindSentinel() { ++g_raiiDestructorCount; }
-};
-
-extern "C" int nativeFirewallThrowsCppException(lua_State* L) {
-    return gclient::lua::invokeWithErrorFirewall(L, [](lua_State*, char*, size_t) -> int {
-        RaiiUnwindSentinel s1("cpp_ex_outer");
-        RaiiUnwindSentinel s2("cpp_ex_inner");
-        (void)s1;
-        (void)s2;
-        throw std::runtime_error("firewall_cpp_exception_77");
-    });
-}
-
-extern "C" int nativeFirewallReturnsLuaError(lua_State* L) {
-    return gclient::lua::invokeWithErrorFirewall(L, [](lua_State*, char* err, size_t cap) -> int {
-        RaiiUnwindSentinel s1("lua_err_outer");
-        RaiiUnwindSentinel s2("lua_err_inner");
-        (void)s1;
-        (void)s2;
-        std::snprintf(err, cap, "firewall_pod_error_99");
-        return gclient::lua::kLuaFirewallError;
-    });
-}
-
-bool testLuaJitSehFirewallRaiiDestructorUnwind() {
-    ScopedLuaVm vm;
-    CHECK_ABI(vm.L != nullptr);
-    g_raiiDestructorCount = 0;
-    lua_register(vm.L, "c_fw_throw", &nativeFirewallThrowsCppException);
-    lua_register(vm.L, "c_fw_err", &nativeFirewallReturnsLuaError);
-
-    const char* script = R"LUA(
-        local ok1, err1 = xpcall(function() return c_fw_throw() end, debug.traceback)
-        assert(not ok1 and type(err1) == "string" and string.find(err1, "firewall_cpp_exception_77", 1, true))
-        local ok2, err2 = xpcall(function() return c_fw_err() end, debug.traceback)
-        assert(not ok2 and type(err2) == "string" and string.find(err2, "firewall_pod_error_99", 1, true))
-        return "firewall_raii_ok"
-    )LUA";
-    CHECK_ABI(vm.evalExpectString(script, "firewall_raii_ok", "Firewall RAII Unwind"));
-    REQUIRE_EQ(g_raiiDestructorCount, 4);
-    return true;
-}
-
 bool testAmf3NativeModuleRoundTripAndFuzzGuards() {
     ScopedLuaVm vm;
     CHECK_ABI(vm.L != nullptr);

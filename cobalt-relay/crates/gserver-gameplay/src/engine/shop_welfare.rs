@@ -235,7 +235,7 @@ impl GameplayEngine {
                     let gl = req_nonneg_u64(req, 4, 500, "invalid_gold_limit")?;
                     let (mr, consume) = match req.args.get(5) {
                         Some(DtoValue::Array(_) | DtoValue::Map(_)) => {
-                            (20, dto_to_u32_vec(req.args.get(5)))
+                            (500, dto_to_u32_vec(req.args.get(5)))
                         }
                         _ => (
                             req_nonneg_u32(req, 5, 5, "invalid_max_refresh")?,

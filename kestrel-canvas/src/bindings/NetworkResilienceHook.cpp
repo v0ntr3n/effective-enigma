@@ -683,7 +683,6 @@ do
     for (size_t i = 0; i < extraCount; ++i) {
         if (extraChunks[i] != nullptr) fullScript.append(extraChunks[i]);
     }
-    }
 
     const int savedTop = lua_gettop(L);
     if (luaL_loadbuffer(L, fullScript.data(), fullScript.size(), "@gclient_network_resilience") == 0 &&

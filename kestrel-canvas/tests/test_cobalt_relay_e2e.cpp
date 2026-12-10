@@ -1587,6 +1587,7 @@ int main(int argc, char** argv) {
                         ployGiftReader = simpleRowReader,
                         timeMachinePloyGiftRechargeReader = simpleRowReader,
                     },
+)LUA") + std::string(R"LUA(
                     netConst = {
                         SC_ACTIVITY_TOP_ANIMAL_RECHARGE_UPDATE = "activityTopAnimalRecharge.update",
                         CS_ACTIVITY_TOP_ANIMAL_RECHARGE_GETINFO = "activityTopAnimalRecharge.getInfo",
@@ -2082,7 +2083,7 @@ int main(int argc, char** argv) {
                     local parent = require(parentName)
                     return function(m) parent:extend_table(m._NAME, m) end
                 end
-
+)LUA") + std::string(R"LUA(
                 local function makeNet(isTm)
                     local net = { mContext = pushHandlers }
                     function net:ins() return self end
@@ -2257,7 +2258,7 @@ int main(int argc, char** argv) {
                         spendGoldPanel = "tm_spendGoldPanel",
                     },
                 }
-
+)LUA") + std::string(R"LUA(
                 _G.g.databaseManager = {
                     fashionReader = makeReader(mainFashions),
                     heroDressReader = makeReader(mainHeroDresses),
@@ -2351,8 +2352,7 @@ int main(int argc, char** argv) {
                 _G.g.mainData_TM.heroDressData = require("game.game_TM.gamedata_TM.HeroDressData"):new()
                 _G.g.mainData_TM.heroSkinData = require("game.game_TM.gamedata_TM.HeroSkinData"):new()
                 _G.g.mainData_TM.heroTitleData = require("game.game_TM.gamedata_TM.HeroTitleData"):new()
-
-
+)LUA") + std::string(R"LUA(
                 local HeadFrameNode = require("game.modules.headFrame.item.HeadFrameNode")
                 local hfn = HeadFrameNode:new()
                 hfn:setData(1, priceTypeConst.TYPE_5, true)

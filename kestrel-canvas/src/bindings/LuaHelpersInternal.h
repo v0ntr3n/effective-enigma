@@ -82,7 +82,9 @@ int hook_Button_loadTextureNormal(lua_State* L);
 int hook_Button_loadTexturePressed(lua_State* L);
 int hook_Button_loadTextureDisabled(lua_State* L);
 int hook_Button_loadTextures(lua_State* L);
+template <typename NodeT>
 int hookEnableOutline(lua_State* L);
+template <typename NodeT>
 int hookDisableOutline(lua_State* L);
 int hook_Button_enableTitleStroke(lua_State* L);
 int hook_Button_disableTitleStroke(lua_State* L);

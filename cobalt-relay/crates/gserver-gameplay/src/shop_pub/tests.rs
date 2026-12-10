@@ -249,10 +249,7 @@ fn shop_engine_all_types_awake_365_gold_stepped_exchange_hero_and_refresh_key_1(
     }
     let (ref1, _) = shop.refresh(&mut p, 10, NOW).unwrap();
     assert_eq!(ref1.get("goods_key"), Some(&DtoValue::from(1u32)));
-    assert_eq!(
-        ref1.get("cos_type"),
-        Some(&DtoValue::from(SHOP_REFRESH_TYPE_ADD_FREE))
-    );
+    assert_eq!(ref1.get("cos_type"), Some(&DtoValue::from("add_free")));
     let va_ref = ref1.get("va_shop").unwrap().as_array().unwrap();
     assert_eq!(va_ref.len(), 2);
     assert!(va_ref[0].as_array().unwrap().is_empty());
@@ -325,7 +322,33 @@ fn shop_engine_all_types_awake_365_gold_stepped_exchange_hero_and_refresh_key_1(
     );
     let qb_out = eng.dispatch(10, &qb_req, NOW);
     assert_eq!(qb_out.response.err, "ok");
-    assert!(qb_out.response.ret.get("costType").is_some());
+    let cost_type_map = qb_out
+        .response
+        .ret
+        .get("costType")
+        .and_then(DtoValue::as_map)
+        .expect("costType must be string-keyed map matching Lua g.shopConst.SHOP_REFRESH_TYPE_*");
+    assert!(
+        cost_type_map
+            .keys()
+            .all(|k| matches!(k.as_str(), "free" | "item" | "money" | "add_free")),
+        "unexpected costType keys: {:?}",
+        cost_type_map
+    );
+    assert!(
+        qb_out
+            .response
+            .ret
+            .get("refreshNum")
+            .and_then(DtoValue::as_u32)
+            .unwrap_or(0)
+            > 20,
+        "quickBuy should auto-refresh beyond old artificial 20-refresh cap"
+    );
+    assert!(
+        qb_out.client_pushes.len() <= 16,
+        "quickBuy pushes must be coalesced"
+    );
     assert!(qb_out.response.ret.get("va_shop").is_some());
     assert_eq!(
         shop.normal_shop_auto_buy(&mut p, 8, &[(2, 2, 2)], 200, NOW)

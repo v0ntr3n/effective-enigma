@@ -36,6 +36,30 @@ pub const SHOP_REFRESH_TYPE_ITEM: u32 = 2;
 pub const SHOP_REFRESH_TYPE_MONEY: u32 = 3;
 pub const SHOP_REFRESH_TYPE_ADD_FREE: u32 = 4;
 
+/// Maps internal refresh-cost type codes to the exact Lua `g.shopConst.SHOP_REFRESH_TYPE_*` keys.
+pub fn shop_refresh_type_wire_key(code: u32) -> &'static str {
+    match code {
+        SHOP_REFRESH_TYPE_FREE => "free",
+        SHOP_REFRESH_TYPE_ITEM => "item",
+        SHOP_REFRESH_TYPE_MONEY => "money",
+        SHOP_REFRESH_TYPE_ADD_FREE => "add_free",
+        _ => "money",
+    }
+}
+
+pub(super) fn encode_refresh_cost_type_map(counts: [u32; 4]) -> DtoValue {
+    let mut map = BTreeMap::new();
+    for (idx, count) in counts.into_iter().enumerate() {
+        if count > 0 {
+            map.insert(
+                shop_refresh_type_wire_key((idx + 1) as u32).to_string(),
+                DtoValue::from(count),
+            );
+        }
+    }
+    DtoValue::Map(map)
+}
+
 pub fn partition_pushes_around_response(
     pushes: Vec<PushPacket>,
 ) -> (Vec<PushPacket>, Vec<PushPacket>) {
