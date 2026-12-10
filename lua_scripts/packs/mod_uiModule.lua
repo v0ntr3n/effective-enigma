@@ -291,27 +291,26 @@ end g.util:performWithDelay(a,function()a:playNameEffect()end,0.2)end function p
 a._id)a:initHeroArmature()local c=b.init_quality if c>=g.itemQualityConst.ITEN_QUALITY_ORANGE then local d=function()g.util:performWithDelay(
 a,function()a:playNameEffect()end,0.2)end local e=b["zhanshi_lihui"]local f=g.panelNameConst.raffleHighHeroPanel if e
 then f=g.panelNameConst.raffleHighHeroPanelRaffle end g.moduleManager.open(f,{a._id,nil,d,mul=true,black_bg=false,audio=
-false})else a:playHeroShadowEffect()end end function playHeroShadowEffect(a)local b=ccp(568,300)a._hero_armature:setVisible(
+false})else a:playHeroShadowEffect()end end function playHeroShadowEffect(a)local b=ccp(568,300)local c0=g.databaseManager.heroReader:getInfoById(a._id)if not a._hero_armature or not c0 or not c0.all_pic or c0.all_pic==""then if a._hero_armature then a._hero_armature:setVisible(true)end g.util:performWithDelay(a,function()a:playNameEffect()end,0.2)return end a._hero_armature:setVisible(
 false)local c=function()local c=g.databaseManager.heroReader:getInfoById(a._id)local d=CCSprite:create(string.format(
 "%s%s.png",g.resPathConst.GameImage,c.all_pic))a._panel:addNode(d)d:setAnchorPoint(ccp(0.5,0.5))d:setPosition(b)d:setScale(
 0.7)d:setZOrder(3)local e=CCSprite:create(string.format("%s%s.png",g.resPathConst.GameImage,c.all_pic))e:setAnchorPoint(
 ccp(0.5,0.5))e:setPosition(b)e:setScale(0.7*2.75)e:setOpacity(0.3*255)e:setZOrder(4)a._panel:addNode(e)local f=CCArray:create()
 f:addObject(CCScaleTo:create(4/60,4*0.5))f:addObject(CCScaleTo:create(32/60,4.2*0.5))f:addObject(CCEaseBounceOut:create(
 CCScaleTo:create(4/60,1.2)))local h=function()d:removeFromParentAndCleanup(true)a._effectSoundId=AudioEngine.playEffectByID(
-g.soundConst.SOUND_TX_GET_HERO)local c=a:createArmature("baowuhuodeTX_down",a._panel,b,4)a._hero_armature:setVisible(
-true)g.motionManager:shakeScreen(a._panel,2,3,nil,nil,function()g.util:performWithDelay(a,function()a:playNameEffect()
+g.soundConst.SOUND_TX_GET_HERO)local c=a:createArmature("baowuhuodeTX_down",a._panel,b,4)if a._hero_armature then a._hero_armature:setVisible(
+true)end g.motionManager:shakeScreen(a._panel,2,3,nil,nil,function()g.util:performWithDelay(a,function()a:playNameEffect()
 end,0.5)end)end f:addObject(CCCallFunc:create(h))d:runAction(CCSequence:create(f))local i=CCArray:create()i:addObject(
 CCScaleTo:create(8/60,4.64*0.7))i:addObject(CCScaleTo:create(26/60,5.15*0.7))local j=function()e:runAction(CCSpawn:createWithTwoActions(
 CCFadeTo:create(8/60,1),CCScaleTo:create(8/60,7.1)))end i:addObject(CCCallFunc:create(j))local k=function()e:removeFromParentAndCleanup(
 true)end i:addObject(CCCallFunc:create(k))e:runAction(CCSequence:create(i))end local d=CCArray:create()d:addObject(
 CCDelayTime:create(3/60))d:addObject(CCCallFunc:create(c))a:runAction(CCSequence:create(d))a:createArmature(
 "baowuhuodeTX_up",a._panel,b,5)a._hechengSoundId=AudioEngine.playEffectByID(g.soundConst.SOUND_ITEM_HECHENG)end function
-initHeroArmature(a)a:removeHeroArmature()local b=g.databaseManager.heroReader:getInfoById(a._id)a._hero_motion_id=b[
-"motion_id"]if a._hero_motion_id then local c={type=g.modelConst.MT_NPC,motion_id=a._hero_motion_id,npcData={},is_scale=
-b["is_scale"]}a._hero_armature=g.actionDisplayManager:getActionSprite(c)a._hero_armature:setScale(1.8)a._panel_hero_icon:addNode(
-a._hero_armature)local d=b.init_quality local e=ccc3(g.qualityColourConst.getColourByQualityId(d))a._quality=d a._lb_name:setColor(
-e)local f=b["name"]if a._number and a._number>1 then f=string.format("%sx%s",f,a._number)end a._lb_name:setText(f)local
-h=nil local i=b["draw_sound"]if i then a._drawSoundId=AudioEngine.playEffectByID(i)end end end function
+initHeroArmature(a)a:removeHeroArmature()local b=g.databaseManager.heroReader:getInfoById(a._id)if not b then return end local d=b.init_quality or 4 local e=ccc3(g.qualityColourConst.getColourByQualityId(d))a._quality=d a._lb_name:setColor(
+e)local f=b["name"]or""if a._number and a._number>1 then f=string.format("%sx%s",f,a._number)end a._lb_name:setText(f)a._hero_motion_id=b[
+"motion_id"]if a._hero_motion_id and a._hero_motion_id~=""then local c={type=g.modelConst.MT_NPC,motion_id=a._hero_motion_id,npcData={},is_scale=
+b["is_scale"]}a._hero_armature=g.actionDisplayManager:getActionSprite(c)if a._hero_armature then a._hero_armature:setScale(1.8)a._panel_hero_icon:addNode(
+a._hero_armature)end local i=b["draw_sound"]if i then a._drawSoundId=AudioEngine.playEffectByID(i)end end end function
 playArmFloatEffect(a)a._arm_big_icon:setPosition(ccp(0,0))a._arm_big_icon:stopAllActions()local b=1 local c=10 local d=
 CCMoveBy:create(b,ccp(0,c))local e=CCMoveBy:create(b,ccp(0,-c))local f=CCArray:create()f:addObject(d)f:addObject(e)a._arm_big_icon:runAction(
 CCRepeatForever:create(CCSequence:create(f)))end function playNameEffect(a)a._img_arm_name:setVisible(true)a._img_arm_name:setScale(
