@@ -2,6 +2,7 @@
 name = "gserver"
 version = "0.1.0"
 edition = "2021"
+publish = false
 description = "Unified dual-protocol (HTTP MAPI + TCP AMF3/LCPacket) private server daemon for GServer (vnsg2)"
 license = "MIT OR Apache-2.0"
 

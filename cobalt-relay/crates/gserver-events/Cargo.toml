@@ -2,6 +2,7 @@
 name = "gserver-events"
 version = "0.1.0"
 edition = "2021"
+publish = false
 description = "Domain RPC handlers for Hoạt động, Welfare, Payment, Player Progression & Combat Modes (extracted from gserver per #12)"
 license = "MIT OR Apache-2.0"
 

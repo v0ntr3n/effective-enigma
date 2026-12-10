@@ -2,6 +2,7 @@
 name = "gserver-data"
 version = "0.1.0"
 edition = "2021"
+publish = false
 description = "Pure-Rust GServer (vnsg2) 0xFEFEFEFE asset/DB decryptor (bt_decrypt) and authentic game template database loader."
 license = "MIT OR Apache-2.0"
 
