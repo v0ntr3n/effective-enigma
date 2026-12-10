@@ -27,6 +27,7 @@ pub(crate) use ctx::{
 pub use ctx::{
     normalize_player_method, vip_gift_gold_cost, vip_gift_reward_triplets, PlayerRpcSuccess,
 };
+pub(crate) use economy_bag::load_praise_counts;
 use economy_bag::{handle_refinery_decompose_or_reborn, try_handle_economy_bag_rpc};
 use forge_mine_progression::try_handle_forge_mine_progression_rpc;
 use hero_formation::try_handle_hero_formation_rpc;
@@ -77,6 +78,8 @@ pub fn try_handle_player_rpc(
             | "shop"
             | "exchange"
             | "collection"
+            | "praise"
+            | "worldChampion"
             | "ploy"
             | "greatSeal"
             | "arena"

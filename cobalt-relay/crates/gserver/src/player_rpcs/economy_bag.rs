@@ -997,8 +997,19 @@ pub(super) fn try_handle_economy_bag_rpc(
 
         "bag.recvWareHouse" => rpc_ok(Value::String("ok".into())),
 
-        "collection.getInfo" | "collection.getOtherInfo" => {
+        "collection.getInfo" => {
             let today = (now_ts + 7 * 3600) / 86_400;
+            ctx.read_profile(|p| build_collection_info_amf3(p, today))
+        }
+
+        "collection.getOtherInfo" => {
+            let today = (now_ts + 7 * 3600) / 86_400;
+            let target_uid = arg_i64(req, 0).filter(|&v| v > 0).map(|v| v as u64);
+            if let Some(tuid) = target_uid {
+                if let Some(tp) = ctx.store.get_player(tuid) {
+                    return rpc_ok(build_collection_info_amf3(tp, today));
+                }
+            }
             ctx.read_profile(|p| build_collection_info_amf3(p, today))
         }
 
@@ -1138,7 +1149,8 @@ pub(super) fn try_handle_economy_bag_rpc(
 
         "collection.like" => {
             let today = (now_ts + 7 * 3600) / 86_400;
-            ctx.mutate_sync(
+            let target_uid = arg_i64(req, 0).filter(|&v| v > 0).map(|v| v as u64);
+            let res = ctx.mutate_sync(
                 |p| {
                     let root = ensure_collection_state_obj(p);
                     let last_day = root
@@ -1163,11 +1175,245 @@ pub(super) fn try_handle_economy_bag_rpc(
                         .saturating_add(1);
                     root.insert("likeDay".into(), PlayerJson::from(today));
                     root.insert("todayLikeNum".into(), PlayerJson::from(today_num));
-                    root.insert("likedNum".into(), PlayerJson::from(liked_num));
+                    if target_uid.is_none() || target_uid == Some(uid) {
+                        root.insert("likedNum".into(), PlayerJson::from(liked_num));
+                    }
                     Ok((gserver_player::BagDelta::default(), "ok"))
                 },
                 |_, status| Value::String(status.into()),
-            )
+            );
+            if let (Some(Ok(ref ok)), Some(tuid)) = (&res, target_uid) {
+                if ok.ret.as_str() == Some("ok") && tuid != uid {
+                    let _ = ctx.store.mutate_player(tuid, now_ts, |tp| {
+                        let root = ensure_collection_state_obj(tp);
+                        let liked_num = root
+                            .get("likedNum")
+                            .and_then(PlayerJson::as_u64)
+                            .unwrap_or(0)
+                            .saturating_add(1);
+                        root.insert("likedNum".into(), PlayerJson::from(liked_num));
+                        Ok(())
+                    });
+                }
+            }
+            res
+        }
+
+        "praise.getPraiseInfo" => {
+            let today = (now_ts + 7 * 3600) / 86_400;
+            ctx.read_profile(|p| build_praise_info_amf3(p, today))
+        }
+
+        "praise.doPraise" | "praise.doPraiseFPFF" | "praise.doPraiseWFF" => {
+            let today = (now_ts + 7 * 3600) / 86_400;
+            let is_cross = m != "praise.doPraise";
+            let para_type = if is_cross {
+                "all_platform".to_owned()
+            } else {
+                req.args
+                    .first()
+                    .and_then(Value::as_str)
+                    .unwrap_or("fight_force")
+                    .to_owned()
+            };
+            let target_uid = if is_cross {
+                0u64
+            } else {
+                arg_i64(req, 1).filter(|&v| v > 0).unwrap_or(0) as u64
+            };
+            let target_sid = if is_cross {
+                arg_i64(req, 0).unwrap_or(0).max(0) as u32
+            } else {
+                0u32
+            };
+            let target_pid = if is_cross {
+                req.args
+                    .get(1)
+                    .map(|v| match v {
+                        Value::String(s) => s.clone(),
+                        Value::Int(i) => i.to_string(),
+                        Value::Double(d) => (*d as i64).to_string(),
+                        _ => String::new(),
+                    })
+                    .unwrap_or_default()
+            } else {
+                String::new()
+            };
+            let res = ctx.mutate_sync(
+                |p| {
+                    let root = ensure_praise_state_obj(p, today);
+                    let cur_num = root
+                        .get("praise_num")
+                        .and_then(PlayerJson::as_u64)
+                        .unwrap_or(0);
+                    if cur_num >= 5 {
+                        return Ok((gserver_player::BagDelta::default(), "times limit"));
+                    }
+                    if is_cross {
+                        let wff = root
+                            .entry("va_wff_praise".to_owned())
+                            .or_insert_with(|| PlayerJson::Array(Vec::new()));
+                        if !matches!(wff, PlayerJson::Array(_)) {
+                            *wff = PlayerJson::Array(Vec::new());
+                        }
+                        if let PlayerJson::Array(arr) = wff {
+                            let dup = arr.iter().any(|row| {
+                                row.as_array().is_some_and(|pair| {
+                                    pair.first().and_then(PlayerJson::as_u64)
+                                        == Some(u64::from(target_sid))
+                                        && pair.get(1).and_then(PlayerJson::as_str)
+                                            == Some(target_pid.as_str())
+                                })
+                            });
+                            if dup {
+                                return Ok((
+                                    gserver_player::BagDelta::default(),
+                                    "already praised",
+                                ));
+                            }
+                            arr.push(PlayerJson::Array(vec![
+                                PlayerJson::from(target_sid),
+                                PlayerJson::from(target_pid.clone()),
+                            ]));
+                        }
+                    } else {
+                        let vp = root
+                            .entry("va_praise".to_owned())
+                            .or_insert_with(|| PlayerJson::Object(BTreeMap::new()));
+                        if !matches!(vp, PlayerJson::Object(_)) {
+                            *vp = PlayerJson::Object(BTreeMap::new());
+                        }
+                        if let PlayerJson::Object(vp_map) = vp {
+                            let list = vp_map
+                                .entry(para_type.clone())
+                                .or_insert_with(|| PlayerJson::Array(Vec::new()));
+                            if !matches!(list, PlayerJson::Array(_)) {
+                                *list = PlayerJson::Array(Vec::new());
+                            }
+                            if let PlayerJson::Array(arr) = list {
+                                if arr
+                                    .iter()
+                                    .any(|v| v.as_u64() == Some(target_uid))
+                                {
+                                    return Ok((
+                                        gserver_player::BagDelta::default(),
+                                        "already praised",
+                                    ));
+                                }
+                                arr.push(PlayerJson::from(target_uid));
+                            }
+                        }
+                    }
+                    root.insert("praise_num".into(), PlayerJson::from(cur_num + 1));
+                    let reward_copper = u64::from(p.level.max(1)).saturating_mul(2_000);
+                    let _ = p.grant_currency(CurrencyType::Copper, reward_copper, now_ts);
+                    Ok((gserver_player::BagDelta::default(), "ok"))
+                },
+                |_, status| Value::String(status.into()),
+            );
+            if let Some(Ok(ref ok)) = res {
+                if ok.ret.as_str() == Some("ok") {
+                    if is_cross {
+                        let matching_uid = ctx
+                            .store
+                            .all_players()
+                            .find(|p| p.pid == target_pid && (target_sid == 0 || p.server_id == target_sid))
+                            .map(|p| p.uid);
+                        if let Some(tuid) = matching_uid {
+                            bump_player_praised_num(ctx.store, tuid, now_ts);
+                        } else {
+                            let kv_key = format!("sp:{target_sid}:{target_pid}");
+                            increment_praise_count_kv(ctx.store, &kv_key, now_ts);
+                        }
+                    } else if target_uid > 0 {
+                        if ctx.store.get_player(target_uid).is_some() {
+                            bump_player_praised_num(ctx.store, target_uid, now_ts);
+                        } else {
+                            let kv_key = format!("uid:{target_uid}");
+                            increment_praise_count_kv(ctx.store, &kv_key, now_ts);
+                        }
+                    }
+                }
+            }
+            res
+        }
+
+        "worldChampion.getInfo" | "worldChampion.getPageInfo" => {
+            let today = (now_ts + 7 * 3600) / 86_400;
+            ctx.read_profile(|p| {
+                let (praise_num, va_praise) = read_world_champion_praise_amf3(p, today);
+                Value::map([
+                    ("ret", Value::String("ok".into())),
+                    ("stage", Value::Int(1)),
+                    ("round", Value::Int(1)),
+                    ("rank", Value::Int(1)),
+                    ("score", Value::Int(1000)),
+                    ("win_num", Value::Int(0)),
+                    ("atk_num", Value::Int(5)),
+                    ("buy_num", Value::Int(0)),
+                    ("end_time", Value::Int(now_ts.saturating_add(7 * 86_400) as i32)),
+                    ("begin_time", Value::Int(0)),
+                    ("grade", Value::Int(1)),
+                    ("pos", Value::Int(1)),
+                    ("status", Value::Int(1)),
+                    ("support_pos", Value::Int(0)),
+                    ("can_challenge", Value::Int(1)),
+                    ("praise_use_num", Value::Int(praise_num)),
+                    ("va_praise", va_praise),
+                    ("va_info", Value::empty_array()),
+                    ("list", Value::empty_array()),
+                ])
+            })
+        }
+
+        "worldChampion.doPraise" => {
+            let today = (now_ts + 7 * 3600) / 86_400;
+            let target_sid = arg_i64(req, 0).unwrap_or(0).max(0) as u32;
+            let target_pid = req
+                .args
+                .get(1)
+                .map(|v| match v {
+                    Value::String(s) => s.clone(),
+                    Value::Int(i) => i.to_string(),
+                    Value::Double(d) => (*d as i64).to_string(),
+                    _ => String::new(),
+                })
+                .unwrap_or_default();
+            let res = ctx.mutate_sync(
+                |p| {
+                    let root = ensure_wc_praise_obj(p, today);
+                    let cur_num = root
+                        .get("praise_use_num")
+                        .and_then(PlayerJson::as_u64)
+                        .unwrap_or(0);
+                    if cur_num >= 5 {
+                        return Ok((gserver_player::BagDelta::default(), "times limit"));
+                    }
+                    let arr_val = root
+                        .entry("va_praise".to_owned())
+                        .or_insert_with(|| PlayerJson::Array(Vec::new()));
+                    if !matches!(arr_val, PlayerJson::Array(_)) {
+                        *arr_val = PlayerJson::Array(Vec::new());
+                    }
+                    if let PlayerJson::Array(arr) = arr_val {
+                        arr.push(PlayerJson::Array(vec![
+                            PlayerJson::from(target_sid),
+                            PlayerJson::from(target_pid.clone()),
+                        ]));
+                    }
+                    root.insert("praise_use_num".into(), PlayerJson::from(cur_num + 1));
+                    let _ = p.grant_currency(CurrencyType::Copper, 50_000, now_ts);
+                    Ok((gserver_player::BagDelta::default(), "ok"))
+                },
+                |_, status| Value::String(status.into()),
+            );
+            if let Some(Ok(ref ok)) = res {
+                if ok.ret.as_str() == Some("ok") && !target_pid.is_empty() {
+                    let kv_key = format!("sp:{target_sid}:{target_pid}");
+                    increment_praise_count_kv(ctx.store, &kv_key, now_ts);
+                }
+            }
+            res
         }
 
         "forge.armEvolve"
@@ -1411,4 +1657,156 @@ fn build_collection_info_amf3(p: &gserver_player::PlayerProfile, today: u64) -> 
         ("todayLikeNum".into(), Value::Int(today_like)),
     ]);
     Value::map(entries)
+}
+
+const PRAISE_COUNTS_KV_KEY: &str = "praise_counts_v1";
+
+pub(crate) fn load_praise_counts(store: &gserver_player::PlayerStore) -> BTreeMap<String, u64> {
+    let Ok(Some(raw)) = store.get_kv_json(PRAISE_COUNTS_KV_KEY) else {
+        return BTreeMap::new();
+    };
+    let Ok(PlayerJson::Object(map)) = gserver_player::JsonValue::parse(&raw) else {
+        return BTreeMap::new();
+    };
+    map.into_iter()
+        .filter_map(|(k, v)| v.as_u64().map(|n| (k, n)))
+        .collect()
+}
+
+fn increment_praise_count_kv(store: &mut gserver_player::PlayerStore, key: &str, now_ts: u64) {
+    let mut counts = load_praise_counts(store);
+    let next = counts.get(key).copied().unwrap_or(0).saturating_add(1);
+    counts.insert(key.to_owned(), next);
+    let obj: BTreeMap<String, PlayerJson> = counts
+        .into_iter()
+        .map(|(k, v)| (k, PlayerJson::from(v)))
+        .collect();
+    let payload = PlayerJson::Object(obj).to_json_string();
+    let _ = store.set_kv_json(PRAISE_COUNTS_KV_KEY, &payload, now_ts);
+}
+
+fn bump_player_praised_num(store: &mut gserver_player::PlayerStore, target_uid: u64, now_ts: u64) {
+    if store.get_player(target_uid).is_none() {
+        return;
+    }
+    let _ = store.mutate_player(target_uid, now_ts, |tp| {
+        let cur = tp
+            .va_config
+            .get("praised_num")
+            .and_then(PlayerJson::as_u64)
+            .unwrap_or(0);
+        tp.va_config.insert(
+            "praised_num".into(),
+            PlayerJson::from(cur.saturating_add(1)),
+        );
+        Ok(())
+    });
+}
+
+fn ensure_praise_state_obj(
+    p: &mut gserver_player::PlayerProfile,
+    today: u64,
+) -> &mut BTreeMap<String, PlayerJson> {
+    let entry = p
+        .va_config
+        .entry("praise_state".to_owned())
+        .or_insert_with(|| PlayerJson::Object(BTreeMap::new()));
+    let needs_reset = entry
+        .as_object()
+        .and_then(|m| m.get("day"))
+        .and_then(PlayerJson::as_u64)
+        != Some(today);
+    if needs_reset {
+        *entry = PlayerJson::Object(BTreeMap::from([
+            ("day".into(), PlayerJson::from(today)),
+            ("praise_num".into(), PlayerJson::from(0u32)),
+            ("va_praise".into(), PlayerJson::Object(BTreeMap::new())),
+            ("va_wff_praise".into(), PlayerJson::Array(Vec::new())),
+        ]));
+    }
+    match entry {
+        PlayerJson::Object(m) => m,
+        _ => unreachable!(),
+    }
+}
+
+fn build_praise_info_amf3(p: &gserver_player::PlayerProfile, today: u64) -> Value {
+    let root = p
+        .va_config
+        .get("praise_state")
+        .and_then(PlayerJson::as_object);
+    let same_day = root.and_then(|m| m.get("day")).and_then(PlayerJson::as_u64) == Some(today);
+    if !same_day {
+        return Value::map([
+            ("praise_num", Value::Int(0)),
+            ("va_praise", Value::empty_array()),
+            ("va_wff_praise", Value::empty_array()),
+        ]);
+    }
+    let m = root.expect("verified");
+    let praise_num = m
+        .get("praise_num")
+        .and_then(PlayerJson::as_i64)
+        .unwrap_or(0) as i32;
+    let va_praise = m
+        .get("va_praise")
+        .map(player_json_to_amf3)
+        .unwrap_or_else(Value::empty_array);
+    let va_wff = m
+        .get("va_wff_praise")
+        .map(player_json_to_amf3)
+        .unwrap_or_else(Value::empty_array);
+    Value::map([
+        ("praise_num", Value::Int(praise_num)),
+        ("va_praise", va_praise),
+        ("va_wff_praise", va_wff),
+    ])
+}
+
+fn ensure_wc_praise_obj(
+    p: &mut gserver_player::PlayerProfile,
+    today: u64,
+) -> &mut BTreeMap<String, PlayerJson> {
+    let entry = p
+        .va_config
+        .entry("world_champion_praise".to_owned())
+        .or_insert_with(|| PlayerJson::Object(BTreeMap::new()));
+    let needs_reset = entry
+        .as_object()
+        .and_then(|m| m.get("day"))
+        .and_then(PlayerJson::as_u64)
+        != Some(today);
+    if needs_reset {
+        *entry = PlayerJson::Object(BTreeMap::from([
+            ("day".into(), PlayerJson::from(today)),
+            ("praise_use_num".into(), PlayerJson::from(0u32)),
+            ("va_praise".into(), PlayerJson::Array(Vec::new())),
+        ]));
+    }
+    match entry {
+        PlayerJson::Object(m) => m,
+        _ => unreachable!(),
+    }
+}
+
+fn read_world_champion_praise_amf3(p: &gserver_player::PlayerProfile, today: u64) -> (i32, Value) {
+    let Some(m) = p
+        .va_config
+        .get("world_champion_praise")
+        .and_then(PlayerJson::as_object)
+    else {
+        return (0, Value::empty_array());
+    };
+    if m.get("day").and_then(PlayerJson::as_u64) != Some(today) {
+        return (0, Value::empty_array());
+    }
+    let num = m
+        .get("praise_use_num")
+        .and_then(PlayerJson::as_i64)
+        .unwrap_or(0) as i32;
+    let arr = m
+        .get("va_praise")
+        .map(player_json_to_amf3)
+        .unwrap_or_else(Value::empty_array);
+    (num, arr)
 }

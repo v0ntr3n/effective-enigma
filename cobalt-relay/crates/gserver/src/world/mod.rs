@@ -726,6 +726,7 @@ impl ServerWorld {
             || norm_world_method.starts_with("guild.")
             || norm_world_method.starts_with("guildTech.")
             || norm_world_method.starts_with("top.")
+            || norm_world_method.starts_with("praise.")
             || norm_world_method.starts_with("heroLegend.")
             || norm_world_method.starts_with("heroLegendCopy.")
             || (!req_is_tm

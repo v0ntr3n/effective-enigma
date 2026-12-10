@@ -1043,3 +1043,114 @@ fn activity8years_one_key_edict_persists_all_unlocked_tiers_up_to_score() {
 
     let _ = std::fs::remove_dir_all(&tmp_dir);
 }
+
+#[test]
+fn ranklist_praise_and_world_champion_praise_persist_across_reloads() {
+    let now_ts = 1_770_000_000u64;
+    let (tmp_dir, mut store, mut gameplay, data_store, uid) =
+        boot_player_env("praise_persist", "pid_pr", "PraiseTester", now_ts);
+
+    // 1. Like self on fight_force ranklist and a cross-server bot via doPraiseFPFF
+    let r1 = call(
+        &mut store,
+        &mut gameplay,
+        &data_store,
+        uid,
+        now_ts + 1,
+        1,
+        "praise.doPraise",
+        vec![Value::String("fight_force".into()), Value::Int(uid as i32)],
+    )
+    .expect("praise.doPraise");
+    assert_eq!(r1.ret.as_str(), Some("ok"));
+
+    // Duplicate like on same tab/target must not double-count
+    let dup = call(
+        &mut store,
+        &mut gameplay,
+        &data_store,
+        uid,
+        now_ts + 2,
+        2,
+        "praise.doPraise",
+        vec![Value::String("fight_force".into()), Value::Int(uid as i32)],
+    )
+    .expect("praise.doPraise dup");
+    assert_eq!(dup.ret.as_str(), Some("already praised"));
+
+    let r2 = call(
+        &mut store,
+        &mut gameplay,
+        &data_store,
+        uid,
+        now_ts + 3,
+        3,
+        "praise.doPraiseFPFF",
+        vec![Value::Int(2900162), Value::String("bot_pid_99".into())],
+    )
+    .expect("praise.doPraiseFPFF");
+    assert_eq!(r2.ret.as_str(), Some("ok"));
+
+    // 2. getPraiseInfo must return persisted praise_num = 2, va_praise, va_wff_praise
+    let info = call(
+        &mut store,
+        &mut gameplay,
+        &data_store,
+        uid,
+        now_ts + 4,
+        4,
+        "praise.getPraiseInfo",
+        vec![],
+    )
+    .expect("praise.getPraiseInfo");
+    assert_eq!(info.ret.get_field("praise_num"), Some(&Value::Int(2)));
+    assert!(info
+        .ret
+        .get_field("va_praise")
+        .and_then(|v| v.get_field("fight_force"))
+        .is_some());
+    assert!(info.ret.get_field("va_wff_praise").is_some());
+
+    // 3. Target real player's persisted praised_num == 1 and bot's kv praise_counts == 1
+    let p_after = store.get_player(uid).unwrap();
+    assert_eq!(
+        p_after
+            .va_config
+            .get("praised_num")
+            .and_then(gserver_player::JsonValue::as_u64),
+        Some(1)
+    );
+    let counts = crate::player_rpcs::load_praise_counts(&store);
+    assert_eq!(counts.get("sp:2900162:bot_pid_99"), Some(&1));
+
+    // 4. WorldChampion doPraise persists in worldChampion.getInfo
+    let wc1 = call(
+        &mut store,
+        &mut gameplay,
+        &data_store,
+        uid,
+        now_ts + 5,
+        5,
+        "worldChampion.doPraise",
+        vec![Value::Int(2900162), Value::String("wc_pid_1".into())],
+    )
+    .expect("worldChampion.doPraise");
+    assert_eq!(wc1.ret.as_str(), Some("ok"));
+    let wc_info = call(
+        &mut store,
+        &mut gameplay,
+        &data_store,
+        uid,
+        now_ts + 6,
+        6,
+        "worldChampion.getInfo",
+        vec![],
+    )
+    .expect("worldChampion.getInfo");
+    assert_eq!(
+        wc_info.ret.get_field("praise_use_num"),
+        Some(&Value::Int(1))
+    );
+
+    let _ = std::fs::remove_dir_all(&tmp_dir);
+}

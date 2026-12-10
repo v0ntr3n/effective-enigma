@@ -248,7 +248,6 @@ pub(super) fn stage_b_static_reply(method: &str, now_ts: u64, now_i64: i64) -> O
             "score" => 0, "num" => 0, "position" => 0, "total_num" => 0, "va_reward" => ea(), "va_server_reward" => ea()
         },
         "activityBinding.getInfo" => vmap! { "isOpen" => false, "isBind" => 1, "isReceive" => 1 },
-        "praise.getPraiseInfo" => vmap! { "praise_num" => 0, "va_praise" => ea() },
         "lordwar.getPromotionInfo" => vmap! {
             "round" => 0, "winSubround" => 0, "loseSubround" => 0, "status" => 0, "loseLord" => ea(), "winLord" => ea()
         },

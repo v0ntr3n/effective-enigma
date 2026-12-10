@@ -398,17 +398,21 @@ impl ServerWorld {
                     .and_then(Value::as_str)
                     .unwrap_or("fight_force_max");
                 let self_profile = guard.store.get_player(uid);
-                let ret_val = self
-                    .bxh_snapshot
-                    .build_top_get_reply_with(tab, self_profile, || guard.store.all_players());
+                let mut ret_val =
+                    self.bxh_snapshot
+                        .build_top_get_reply_with(tab, self_profile, || guard.store.all_players());
+                let praise_counts = crate::player_rpcs::load_praise_counts(&guard.store);
+                apply_praise_counts_to_rank_amf3(&mut ret_val, &praise_counts);
                 Self::ok_reply(req, session, ret_val, now_i64)
             }
 
             "top.getWorldFightForceRank" => {
                 let self_profile = guard.store.get_player(uid);
-                let ret_val = self
+                let mut ret_val = self
                     .bxh_snapshot
                     .build_world_fight_force_reply_with(self_profile, || guard.store.all_players());
+                let praise_counts = crate::player_rpcs::load_praise_counts(&guard.store);
+                apply_praise_counts_to_rank_amf3(&mut ret_val, &praise_counts);
                 Self::ok_reply(req, session, ret_val, now_i64)
             }
 
@@ -1785,4 +1789,56 @@ fn save_hero_legend_copy_state(
     profile
         .raffle_state
         .insert("hero_legend_copy".to_owned(), PlayerJson::Object(root));
+}
+
+fn apply_praise_counts_to_rank_amf3(val: &mut Value, counts: &BTreeMap<String, u64>) {
+    if counts.is_empty() {
+        return;
+    }
+    if let Value::Array { dense, assoc } = val {
+        // Check if this map itself is a player rank row (has `uid` or `pid`)
+        let row_uid = assoc
+            .iter()
+            .find(|(k, _)| k == "uid")
+            .and_then(|(_, v)| v.as_i64())
+            .filter(|&n| n > 0)
+            .map(|n| n as u64);
+        let row_sid = assoc
+            .iter()
+            .find(|(k, _)| k == "server_id")
+            .and_then(|(_, v)| v.as_i64())
+            .unwrap_or(0)
+            .max(0) as u32;
+        let row_pid = assoc
+            .iter()
+            .find(|(k, _)| k == "pid")
+            .and_then(|(_, v)| v.as_str())
+            .map(ToOwned::to_owned);
+        let mut delta = 0u64;
+        if let Some(u) = row_uid {
+            delta = delta.saturating_add(counts.get(&format!("uid:{u}")).copied().unwrap_or(0));
+        }
+        if let Some(ref pid) = row_pid {
+            delta = delta.saturating_add(
+                counts
+                    .get(&format!("sp:{row_sid}:{pid}"))
+                    .copied()
+                    .unwrap_or(0),
+            );
+        }
+        if delta > 0 {
+            if let Some((_, pval)) = assoc.iter_mut().find(|(k, _)| k == "praised_num") {
+                let base = pval.as_i64().unwrap_or(0).max(0) as u64;
+                *pval = Value::Int(base.saturating_add(delta) as i32);
+            } else {
+                assoc.push(("praised_num".to_owned(), Value::Int(delta as i32)));
+            }
+        }
+        for item in dense.iter_mut() {
+            apply_praise_counts_to_rank_amf3(item, counts);
+        }
+        for (_, v) in assoc.iter_mut() {
+            apply_praise_counts_to_rank_amf3(v, counts);
+        }
+    }
 }

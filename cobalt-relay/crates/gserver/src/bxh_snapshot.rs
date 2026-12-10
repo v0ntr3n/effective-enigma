@@ -525,7 +525,12 @@ pub fn build_self_rank_entry(p: &PlayerProfile, rank: Option<u32>) -> PlayerJson
     m.insert("dress_id".to_string(), PlayerJson::from(p.dress_id.max(1)));
     m.insert("avatar_id".to_string(), PlayerJson::from(p.avatar_id));
     m.insert("title_id".to_string(), PlayerJson::from(0u32));
-    m.insert("praised_num".to_string(), PlayerJson::from(0u32));
+    let praised_num = p
+        .va_config
+        .get("praised_num")
+        .and_then(PlayerJson::as_u64)
+        .unwrap_or(0) as u32;
+    m.insert("praised_num".to_string(), PlayerJson::from(praised_num));
     m.insert(
         "guild_id".to_string(),
         PlayerJson::from(if p.guild_id > 0 {
