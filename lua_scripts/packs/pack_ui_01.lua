@@ -689,12 +689,12 @@ e)end function unabledTouchMoved(a)if a._listView==nil then Logger.showFatal("æš
 b)end function getCellByIndex(a,b)return a:_findCellByIndex(b)end function getShowAllCell(a)local b,c=a:_getCurShowIndex()
 local d={}for e=b,c do table.insert(d,a:getCellByIndex(e))end return d end function _getCurShowIndex(a)if a._cells==nil
 or#a._cells==0 then return 0,0 end return a._indexTb[a._cells[1]],a._indexTb[a._cells[#a._cells]]end function
-_initListView(a)local function b(b,c)a:_refreshCells()a._isScrolling=(c==SCROLLVIEW_EVENT_SCROLLING)if a._scorllViewEventCb
+_initListView(a)local function b(b,c)if a._stopRefreshCell==true or not a._listView or(tolua and tolua.isnull and tolua.isnull(a._listView))then return end a:_refreshCells()a._isScrolling=(c==SCROLLVIEW_EVENT_SCROLLING)if a._scorllViewEventCb
 then if a._scorllViewEventInstance then a._scorllViewEventCb(a._scorllViewEventInstance,b,c)else a._scorllViewEventCb(b,
 c)end end end a._listView:addEventListenerScrollView(b)end function _mountVisibleCell(a,b,c)local d=a:_createCell(b)if d:getParent()
 ==nil then a._cellContainer:addChild(d)end a:_setCellIndexAndData(d,b,true)if c then table.insert(a._cells,c,d)else
 table.insert(a._cells,d)end end function _refreshCells(a)if a._stopRefreshCell==true then return end if a._datas==nil or
-#a._datas==0 then return end local b,c=a:_caleCanShowIndex()if b==0 then return end local d,e=a:_getCurShowIndex()if d==
+#a._datas==0 or a._cells==nil or a._listView==nil or a._cellContainer==nil or(tolua and tolua.isnull and(tolua.isnull(a._listView)or tolua.isnull(a._cellContainer)))then return end local b,c=a:_caleCanShowIndex()if b==0 then return end local d,e=a:_getCurShowIndex()if d==
 b and e==c then return end local f=#a._cells if f>0 then d=a._indexTb[a._cells[1]]local g=b while g>d do local h=a._cells[
 g-d]a:_pushCell2Pool(h)table.remove(a._cells,g-d)g=g-1 end f=#a._cells if f>0 then e=a._indexTb[a._cells[#a._cells]]g=e
 local i=0 while g>c and f-i>0 do local j=a._cells[f-i]a:_pushCell2Pool(j)table.remove(a._cells,f-i)i=i+1 g=g-1 end end
@@ -716,16 +716,16 @@ b:dispose()if b:getParent()then b:removeFromParentAndCleanup(true)end end end fu
 return end if b.IsListViewTitleCell then a:_clearTitleCell(b)return end table.insert(a._cellPool,b)if a._indexTb[b]==a._curSelectCellIndex
 then b:cancelSelected()end b:clearData()a._indexTb[b]=nil b:setVisible(false)b:setPosition(ccp(-2000,-2000))end function
 _caleCells(a,b)if b==nil then b=true end for c=#a._cells,1,-1 do a:_pushCell2Pool(a._cells[c])table.remove(a._cells,c)
-end if b then a:_refreshCells()end end function _getVisibleRangeBounds(a,b)local c=a._listView:getInnerContainer()if a._scorllDir
+end if b then a:_refreshCells()end end function _getVisibleRangeBounds(a,b)if not a._listView or not a._cellContainer or(tolua and tolua.isnull and(tolua.isnull(a._listView)or tolua.isnull(a._cellContainer)))then return nil,nil end local okIc,c=pcall(a._listView.getInnerContainer,a._listView)if not okIc or not c or(tolua and tolua.isnull and tolua.isnull(c))then return nil,nil end if a._scorllDir
 ==SCROLL_DIR_HORIZONTAL then local d=b and math.ceil(-c:getPositionX())or(-c:getPositionX())local e=d+a._listView:getSize().width
 +(b and(a._cellExtraLeft or 0)or 0)if b then d=d-(a._cellExtraRight or 0)end return d,e end local f=a._cellContainer:getSize().height
 +c:getPositionY()local g=f-a._listView:getSize().height-(b and(a._cellExtraDown or 0)or 0)if b then f=f+(a._cellExtraUp
 or 0)end return g,f end function _clampVisibleIndices(a,b,c)local d=#a._datas if b<1 then b=1 end if b>d then b=d end if
 c<1 then c=1 end if c>d then c=d end return b,c end function _scanUnfixedVisibleIndices(a,b)local c,d=a:_getVisibleRangeBounds(
-false)local e=0 local f=#a._datas local g=0 local h=0 for i,j in ipairs(a._datas)do if g==0 then h=h+b(j)+a._gap end g=g
+false)if c==nil or d==nil then return 0,0 end local e=0 local f=#a._datas local g=0 local h=0 for i,j in ipairs(a._datas)do if g==0 then h=h+b(j)+a._gap end g=g
 +1 if g==a._fixNum then g=0 end if h>=c and e==0 then e=i end if h>=d then f=i break end end return a:_clampVisibleIndices(
-e,f)end function _caleCanShowIndex(a)local b,c=a:_getVisibleRangeBounds(true)local d=a._cellWorH+a._gap b=math.floor(b/d)
-*a._fixNum+1 c=math.ceil(c/d)*a._fixNum return a:_clampVisibleIndices(b,c)end function _createPosByIndex(a,b)local c,d=0,
+e,f)end function _caleCanShowIndex(a)local b,c=a:_getVisibleRangeBounds(true)if b==nil or c==nil then return 0,0 end local d=(a._cellWorH or 1)+(a._gap or 0)if d<=0 then return 0,0 end b=math.floor(b/d)
+*(a._fixNum or 1)+1 c=math.ceil(c/d)*(a._fixNum or 1)return a:_clampVisibleIndices(b,c)end function _createPosByIndex(a,b)local c,d=0,
 0 local e=a._cellContainer:getSize()if a._scorllDir==SCROLL_DIR_HORIZONTAL then c=(math.ceil(b/a._fixNum)-1)*(a._cellWorH
 +a._gap)if a._fixNum~=1 then local f=(b-1)%a._fixNum d=e.height-f*(a._fixWorH+a._fixGap)-a._fixWorH end else d=e.height-
 math.ceil(b/a._fixNum)*(a._cellWorH+a._gap)+a._gap local g=(b-1)%a._fixNum c=g*(a._fixWorH+a._fixGap)end return ccp(c,d)
@@ -733,13 +733,13 @@ end function _applyContainerSize(a,b)a._cellContainer:setSize(b)if tolua.type(a.
 else a._listView:setInnerContainerSize(b)end end function _updateContainerSize(a)if a._datas then local b=math.ceil(#a._datas
 /a._fixNum)local c=a._listView:getSize()local d=b*a._cellWorH+(b-1)*a._gap if a._scorllDir==SCROLL_DIR_HORIZONTAL then a._realContainerSizeW
 =d c=CCSize(math.max(d,c.width),c.height)else a._realContainerSizeH=d c=CCSize(c.width,math.max(d,c.height))end a:_applyContainerSize(
-c)elseif a._listView.refreshView then a._listView:refreshView()end end function _clearAll(a)a._scorllDir=nil if a._cells
+c)elseif a._listView.refreshView then a._listView:refreshView()end end function _clearAll(a)a._stopRefreshCell=true a._datas=nil a._scorllDir=nil if a._cells
 then for b=1,#a._cells do a._cells[b]:dispose()end end a._cells=nil if a._cellPool then for c=1,#a._cellPool do a._cellPool[
-c]:dispose()end end a._cellPool=nil if a._cellContainer then a._cellContainer:removeAllChildren()if a._cellContainer:getParent()
-then a._cellContainer:removeFromParentAndCleanup(true)end end if a._listView then if tolua.type(a._listView)=="ListView"
-then a._listView:removeAllItems()else a._listView:removeAllNodes()end end a._listView=nil a._gap=nil a._cellWorH=nil a._cellFile
-=nil a._cellContainer=nil a._datas=nil a._indexTb=nil a._fixNum=nil a._fixWorH=nil a._fixGap=nil a._curSelectCellIndex=
-nil end function _selectedCb(a,b)if a._cellSelectedCb then if a._cellSelectedCbInstance then a._cellSelectedCb(a._cellSelectedCbInstance,
+c]:dispose()end end a._cellPool=nil if a._cellContainer and not(tolua and tolua.isnull and tolua.isnull(a._cellContainer))then a._cellContainer:removeAllChildren()if a._cellContainer:getParent()
+then a._cellContainer:removeFromParentAndCleanup(true)end end local lv=a._listView a._listView=nil a._cellContainer=nil if lv and not(tolua and tolua.isnull and tolua.isnull(lv))then if tolua.type(lv)=="ListView"
+then lv:removeAllItems()else lv:removeAllNodes()end end a._gap=nil a._cellWorH=nil a._cellFile
+=nil a._indexTb=nil a._fixNum=nil a._fixWorH=nil a._fixGap=nil a._curSelectCellIndex=
+nil a._stopRefreshCell=false end function _selectedCb(a,b)if a._cellSelectedCb then if a._cellSelectedCbInstance then a._cellSelectedCb(a._cellSelectedCbInstance,
 b)else a._cellSelectedCb(b)end end end function dispose(a)if a._hasBoundaries then a:clearBoundaries()end a:_clearAll()a._cellTouchCb
 =nil a._cellTouchCbInstance=nil a._cellSelectedCb=nil a._cellSelectedCbInstance=nil a._createrFunc=nil a._createrInstance
 =nil a._scorllViewEventCb=nil a._scorllViewEventInstance=nil super.dispose(a)end function picker(a,b)a._delta=a._delta

@@ -278,7 +278,7 @@ end,getScrollViewTouchStartPos=function(self)return self:getTouchBeganPosition()
 getScrollViewTouchMovePos=function(self)return self:getTouchMovePosition()end,getScrollViewTouchEndPos=function(self)return self:getTouchEndPosition()end,
 addTouchEventListenerScrollView=function(self,target,selector)if self.addTouchEventListener then return self:addTouchEventListener(target,selector)end
 end,addEventListenerScrollView=function(self,target,selector)local reg=self.addScrollViewEventListener or self.addEventListener
-if reg then return reg(self,function(sender,ev)_invokeLegacyWidgetCb(target,selector,sender,_mapAxmolScrollEvent(ev))
+if reg then return reg(self,function(sender,ev)if not sender or(tolua and tolua.isnull and tolua.isnull(sender))then return end _invokeLegacyWidgetCb(target,selector,sender,_mapAxmolScrollEvent(ev))
 end)end end,})end if axui.ListView then
 for _,mName in ipairs({"forceDoLayout","doLayout","pushBackCustomItem","insertCustomItem","removeItem","removeAllItems","jumpToItem"})do
 local origM=axui.ListView[mName]if origM then _setClsMethod(axui.ListView,mName,function(self,...)return _withSavedScrollDir(self,origM,...)
@@ -300,7 +300,7 @@ addEventListenerListView=function(self,target,selector)if self.addEventListener 
 _invokeLegacyWidgetCb(target,selector,sender,tonumber(ev)or 0)end)end end,})
 _setClsMethod(axui.ListView,"addEventListenerScrollView",function(self,target,selector)
 local reg=self.addScrollViewEventListener or(axui.ScrollView and axui.ScrollView.addEventListener)if reg then
-return reg(self,function(sender,ev)_invokeLegacyWidgetCb(target,selector,sender,_mapAxmolScrollEvent(ev))
+return reg(self,function(sender,ev)if not sender or(tolua and tolua.isnull and tolua.isnull(sender))then return end _invokeLegacyWidgetCb(target,selector,sender,_mapAxmolScrollEvent(ev))
 end)end end)
 if axui.ScrollView and axui.ScrollView.setDirection then _setClsMethod(axui.ListView,"setDirection",axui.ScrollView.setDirection)end end if axui.PageView then _installDefaults(axui.PageView,{addEventListenerPageView=function(self,target,selector)
 if self.addEventListener then return self:addEventListener(function(sender,ev)_invokeLegacyWidgetCb(target,selector,sender,tonumber(ev)or 0)

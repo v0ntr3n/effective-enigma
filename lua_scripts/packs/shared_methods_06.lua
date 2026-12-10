@@ -304,7 +304,7 @@ function(a)a._type=nil if a._list_adapter then a._list_adapter:dispose()end a._l
 a)end S[4040]=function(a)a._user_data=nil if a._list_adapter then a._list_adapter:dispose()end a._list_adapter=nil a._proxy
 =nil super.dispose(a)end S[4041]=function(a)a.index=1 a.proxy=FormationProxy:ins()a:regNote()a:loadEffect()a:initLayout()
 a:update()end S[4042]=function(a)a.panel=g.baseJsonUI:new"UI_clanContend_win_tishi"a:addChild(a.panel)a:initWidgetVariables(
-a.panel)a.Image_bg:setVisible(false)end S[4043]=function(a)a.panel=nil if a._timeLblAdapter then a._timeLblAdapter:dispose()
+a.panel)a.Image_bg:setVisible(false)end S[4043]=function(a)if a._listViewAdapter then a._listViewAdapter:dispose()a._listViewAdapter=nil end a.panel=nil if a._timeLblAdapter then a._timeLblAdapter:dispose()
 a._timeLblAdapter=nil end a:removeBindable()super.dispose(a)end S[4044]=function(a)a.panel_grow:setVisible(false)a:clearHeroStatusBar()
 a.panel_attr:setVisible(true)a.selected=false a.img_arrow:setRotation(0)end S[4045]=function(a)a.proxy=nil a:closeItems()
 if a._listViewAdapter then a._listViewAdapter:dispose()a._listViewAdapter=nil end super.dispose(a)end S[4046]=function(a)
