@@ -8,7 +8,7 @@ use std::sync::Mutex;
 use crate::error::{PlayerError, Result};
 use crate::json::{jobj, JsonObjReader, JsonValue};
 use crate::models::{Account, PlayerProfile, StarterPackConfig};
-use crate::turso_db::{EventCatalogRow, PlayerRankRow, TursoDb};
+use crate::sqlite_db::{EventCatalogRow, GroupCommitStats, PlayerRankRow, SqliteDb};
 use crate::wal::{WalOp, WriteAheadLog};
 
 static TMP_FILE_SEQ: AtomicU64 = AtomicU64::new(1);
@@ -88,7 +88,7 @@ pub struct PlayerStore {
     accounts_path: PathBuf,
     cross_guild_path: PathBuf,
     starter_config: StarterPackConfig,
-    turso: TursoDb,
+    turso: SqliteDb,
     accounts: BTreeMap<String, Account>,
     username_ci_index: HashMap<String, String>,
     players: BTreeMap<u64, PlayerProfile>,
@@ -169,7 +169,7 @@ impl PlayerStore {
             report.cleaned_orphan_tmp_files += sweep_orphan_tmp_files(dir)?;
         }
 
-        let turso = TursoDb::open(data_dir.join("gserver.db"))?;
+        let turso = SqliteDb::open(data_dir.join("gserver.db"))?;
         let mut accounts = turso.load_all_accounts()?;
         let mut players = turso.load_all_players()?;
         let mut cross_guild_state = turso
@@ -1197,7 +1197,7 @@ impl PlayerStore {
         self.turso.wal_file_size_bytes()
     }
 
-    pub fn db_group_commit_stats(&self) -> crate::turso_db::GroupCommitStats {
+    pub fn db_group_commit_stats(&self) -> GroupCommitStats {
         self.turso.group_commit_stats()
     }
 

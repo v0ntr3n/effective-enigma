@@ -8,9 +8,10 @@ pub mod formation;
 pub mod json;
 pub mod models;
 pub mod mutations;
+pub mod sqlite_db;
+pub use sqlite_db as turso_db;
 pub mod store;
 pub mod treasure_exp;
-pub mod turso_db;
 pub mod wal;
 
 pub use bag::{
@@ -37,10 +38,10 @@ pub use mutations::{
     TreasureReinforceOutcome, TreasureUpgradeOutcome, UseBagItemOutcome, UseItemEffect,
     UseItemOutcome,
 };
+pub use sqlite_db::{EventCatalogRow, GroupCommitStats, PlayerRankRow, SqliteDb, TursoDb};
 pub use store::{atomic_write_bytes, PlayerStore, Realm, RecoveryReport};
 pub use treasure_exp::{
     treasure_exp_curve, treasure_level_for_total_exp, treasure_provide_exp_and_copper,
     treasure_total_exp_for_level,
 };
-pub use turso_db::{EventCatalogRow, GroupCommitStats, PlayerRankRow, TursoDb};
 pub use wal::{crc32_ieee, WalOp, WalRecord, WalScanOutcome, WriteAheadLog};

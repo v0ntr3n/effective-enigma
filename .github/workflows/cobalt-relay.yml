@@ -58,12 +58,16 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y luajit
       - name: Run cross-layer static architecture & Lua/PAK gate
         working-directory: .
-        run: python3 tools/static_verify.py --repo-root .
+        run: |
+          python3 tools/static_verify.py --repo-root .
+          python3 tools/verify_jit_gate5.py
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
-      - name: Install cargo-nextest
-        uses: taiki-e/install-action@nextest
+      - name: Install cargo-nextest & cargo-deny
+        uses: taiki-e/install-action@v2
+        with:
+          tool: nextest,cargo-deny
       - name: Restore Rust dependency and workspace cache
         uses: Swatinem/rust-cache@v2
         with:
@@ -72,9 +76,10 @@ jobs:
           cache-on-failure: 'true'
           save-if: ${{ github.ref == 'refs/heads/main' }}
           key: cobalt-ci-v1
-      - name: Format check & Clippy (all targets)
+      - name: Format check, Cargo Deny & Clippy (all targets)
         run: |
           cargo fmt --all -- --check
+          cargo deny check advisories bans licenses sources
           cargo clippy --locked --workspace --all-targets -- -D warnings
       - name: Install matching Windows C++ wire-test toolchain
         if: runner.os == 'Windows'

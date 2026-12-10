@@ -11,6 +11,13 @@
 #include <string_view>
 #include <vector>
 
+#if defined(GCLIENT_USE_SIMDJSON) && !defined(GCLIENT_STANDALONE_BUILD) && defined(__has_include)
+#if __has_include(<simdjson.h>)
+#include <simdjson.h>
+#define KESTREL_JSON_SIMDJSON_ACTIVE 1
+#endif
+#endif
+
 namespace gclient::json {
 
 inline void appendEscapedStringContent(std::string_view s, std::string& out) {
@@ -329,10 +336,93 @@ private:
     }
 };
 
+#if defined(KESTREL_JSON_SIMDJSON_ACTIVE)
+inline bool convertSimdjsonElement(const simdjson::dom::element& elem, JsonValue& out, int depth) {
+    if (depth > 64) return false;
+    switch (elem.type()) {
+        case simdjson::dom::element_type::NULL_VALUE:
+            out = JsonValue{};
+            return true;
+        case simdjson::dom::element_type::BOOL: {
+            bool b = false;
+            if (elem.get(b) != simdjson::SUCCESS) return false;
+            out = JsonValue{}; out.type = JsonValue::Type::Bool; out.boolVal = b;
+            return true;
+        }
+        case simdjson::dom::element_type::INT64: {
+            int64_t iv = 0;
+            if (elem.get(iv) != simdjson::SUCCESS) return false;
+            out = JsonValue{}; out.type = JsonValue::Type::Int; out.intVal = iv;
+            return true;
+        }
+        case simdjson::dom::element_type::UINT64: {
+            uint64_t uv = 0;
+            if (elem.get(uv) != simdjson::SUCCESS) return false;
+            out = JsonValue{};
+            if (uv <= static_cast<uint64_t>(INT64_MAX)) {
+                out.type = JsonValue::Type::Int; out.intVal = static_cast<int64_t>(uv);
+            } else {
+                out.type = JsonValue::Type::Double; out.doubleVal = static_cast<double>(uv);
+            }
+            return true;
+        }
+        case simdjson::dom::element_type::DOUBLE: {
+            double dv = 0.0;
+            if (elem.get(dv) != simdjson::SUCCESS || !std::isfinite(dv)) return false;
+            out = JsonValue{}; out.type = JsonValue::Type::Double; out.doubleVal = dv;
+            return true;
+        }
+        case simdjson::dom::element_type::STRING: {
+            std::string_view sv;
+            if (elem.get(sv) != simdjson::SUCCESS) return false;
+            out = JsonValue{}; out.type = JsonValue::Type::String; out.strVal.assign(sv.data(), sv.size());
+            return true;
+        }
+        case simdjson::dom::element_type::ARRAY: {
+            simdjson::dom::array arr;
+            if (elem.get(arr) != simdjson::SUCCESS) return false;
+            out = JsonValue{}; out.type = JsonValue::Type::Array;
+            for (auto child : arr) {
+                JsonValue v;
+                if (!convertSimdjsonElement(child, v, depth + 1)) return false;
+                out.arrVal.push_back(std::move(v));
+            }
+            return true;
+        }
+        case simdjson::dom::element_type::OBJECT: {
+            simdjson::dom::object obj;
+            if (elem.get(obj) != simdjson::SUCCESS) return false;
+            out = JsonValue{}; out.type = JsonValue::Type::Object;
+            for (auto field : obj) {
+                JsonValue v;
+                if (!convertSimdjsonElement(field.value, v, depth + 1)) return false;
+                out.objVal[std::string(field.key)] = std::move(v);
+            }
+            return true;
+        }
+    }
+    return false;
+}
+#endif
+
 } // namespace detail
 
 inline bool parse(std::string_view jsonText, JsonValue& out, std::string* err = nullptr) {
+#if defined(KESTREL_JSON_SIMDJSON_ACTIVE)
+    thread_local simdjson::dom::parser s_parser;
+    simdjson::padded_string padded(jsonText.data(), jsonText.size());
+    simdjson::dom::element root;
+    const auto ec = s_parser.parse(padded).get(root);
+    if (ec == simdjson::SUCCESS) {
+        if (detail::convertSimdjsonElement(root, out, 0)) return true;
+        if (err) *err = "JSON max depth or value conversion error";
+        return false;
+    }
+    if (err) *err = simdjson::error_message(ec);
+    return false;
+#else
     return detail::Parser(jsonText).parseRoot(out, err);
+#endif
 }
 
 inline bool extractString(std::string_view jsonText, std::string_view key, std::string& out) {

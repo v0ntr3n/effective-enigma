@@ -560,7 +560,6 @@ fn gate1_module_size_ratchet_no_new_duplicate_utilities_and_gserver_budget() {
         ),
         ("crates/gserver-player/src/mutations/refinery.rs", 32_500),
         ("crates/gserver-player/src/store.rs", 49_200),
-        ("crates/gserver-player/src/turso_db.rs", 37_600),
         ("crates/gserver-protocol/src/amf3.rs", 38_000),
         ("crates/gserver-rpc-catalog/src/bootstrap.rs", 32_200),
         ("crates/gserver-rpc-catalog/src/validator.rs", 28_900),
