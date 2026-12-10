@@ -759,6 +759,30 @@ impl ServerWorld {
                 let Some(profile) = guard.store.get_player(uid) else {
                     return Some(Self::err_reply(req, missing_player_err, now_i64));
                 };
+                let cur_day = gserver_gameplay::battle_copy::utc7_day_index(now_ts);
+                let stale_copper = profile.buy_copper_accum > 0
+                    && (profile.buy_copper_time == 0
+                        || gserver_gameplay::battle_copy::utc7_day_index(profile.buy_copper_time)
+                            != cur_day);
+                let stale_exec = profile.buy_execution_accum > 0
+                    && (profile.buy_execution_time == 0
+                        || gserver_gameplay::battle_copy::utc7_day_index(
+                            profile.buy_execution_time,
+                        ) != cur_day);
+                if stale_copper || stale_exec {
+                    let _ = guard.store.mutate_player(uid, now_ts, |p| {
+                        if stale_copper {
+                            p.buy_copper_accum = 0;
+                        }
+                        if stale_exec {
+                            p.buy_execution_accum = 0;
+                        }
+                        Ok(())
+                    });
+                }
+                let Some(profile) = guard.store.get_player(uid) else {
+                    return Some(Self::err_reply(req, missing_player_err, now_i64));
+                };
                 let live_cg_id = guard
                     .gameplay
                     .cross_guild

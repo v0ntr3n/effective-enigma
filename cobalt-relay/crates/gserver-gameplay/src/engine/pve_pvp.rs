@@ -773,6 +773,11 @@ impl GameplayEngine {
                         if let Some(tp) = active_daily_task.record_progress_push(uid, 15, 1) {
                             client_pushes.push(tp);
                         }
+                        if mode == 2 && is_win {
+                            if let Some(tp) = active_daily_task.record_progress_push(uid, 44, 1) {
+                                client_pushes.push(tp);
+                            }
+                        }
                     }
                     push_res(out, client_pushes)
                 }
@@ -801,6 +806,11 @@ impl GameplayEngine {
                     if out.is_ok() {
                         if let Some(tp) = active_daily_task.record_progress_push(uid, 15, 1) {
                             client_pushes.push(tp);
+                        }
+                        if mode == 2 {
+                            if let Some(tp) = active_daily_task.record_progress_push(uid, 44, 1) {
+                                client_pushes.push(tp);
+                            }
                         }
                     }
                     push_res(out, client_pushes)
@@ -983,16 +993,21 @@ impl GameplayEngine {
                         req_pos_u64(req, 0, 1, "invalid_rebel_id")?,
                         req_pos_u32(req, 1, 1, "invalid_attack_mode")?,
                     );
-                    push_res(
-                        world_boss_rebel.attack_rebel(
-                            active_players.get_mut(&uid).unwrap(),
-                            rid,
-                            mode,
-                            copy,
-                            now_ts,
-                        ),
-                        client_pushes,
-                    )
+                    let out = world_boss_rebel.attack_rebel(
+                        active_players.get_mut(&uid).unwrap(),
+                        rid,
+                        mode,
+                        copy,
+                        now_ts,
+                    );
+                    if out.is_ok() {
+                        for tid in [3u32, 31] {
+                            if let Some(tp) = active_daily_task.record_progress_push(uid, tid, 1) {
+                                client_pushes.push(tp);
+                            }
+                        }
+                    }
+                    push_res(out, client_pushes)
                 }
                 "rebel.buyRebelAtkNum" | "rebel.buyAtkNum" => {
                     let cnt = req_pos_u32(req, 0, 1, "invalid_buy_num")?;
@@ -1062,8 +1077,10 @@ impl GameplayEngine {
                     let out =
                         discover.attack_mob(active_players.get_mut(&uid).unwrap(), cid, now_ts);
                     if out.is_ok() {
-                        if let Some(tp) = active_daily_task.record_progress_push(uid, 3, 1) {
-                            client_pushes.push(tp);
+                        for tid in [3u32, 14, 19, 31] {
+                            if let Some(tp) = active_daily_task.record_progress_push(uid, tid, 1) {
+                                client_pushes.push(tp);
+                            }
                         }
                     }
                     push_res(out, client_pushes)
@@ -1073,8 +1090,10 @@ impl GameplayEngine {
                     let out =
                         discover.quick_attack(active_players.get_mut(&uid).unwrap(), cid, now_ts);
                     if out.is_ok() {
-                        if let Some(tp) = active_daily_task.record_progress_push(uid, 3, 1) {
-                            client_pushes.push(tp);
+                        for tid in [3u32, 14, 19, 31] {
+                            if let Some(tp) = active_daily_task.record_progress_push(uid, tid, 1) {
+                                client_pushes.push(tp);
+                            }
                         }
                     }
                     push_res(out, client_pushes)
@@ -1088,8 +1107,10 @@ impl GameplayEngine {
                     let cid = req_pos_u32(req, 0, 1, "invalid_city_id")?;
                     let out = discover.pass(active_players.get_mut(&uid).unwrap(), cid, now_ts);
                     if out.is_ok() {
-                        if let Some(tp) = active_daily_task.record_progress_push(uid, 3, 1) {
-                            client_pushes.push(tp);
+                        for tid in [3u32, 14, 19, 31] {
+                            if let Some(tp) = active_daily_task.record_progress_push(uid, tid, 1) {
+                                client_pushes.push(tp);
+                            }
                         }
                     }
                     push_res(out, client_pushes)
@@ -1133,17 +1154,25 @@ impl GameplayEngine {
                 ),
                 "devilCopy.pass" => {
                     let sid = req_pos_u32(req, 0, 1, "invalid_copy_stage")?;
-                    push_res(
-                        devil_copy.pass(active_players.get_mut(&uid).unwrap(), sid, copy, now_ts),
-                        client_pushes,
-                    )
+                    let out =
+                        devil_copy.pass(active_players.get_mut(&uid).unwrap(), sid, copy, now_ts);
+                    if out.is_ok() {
+                        if let Some(tp) = active_daily_task.record_progress_push(uid, 41, 1) {
+                            client_pushes.push(tp);
+                        }
+                    }
+                    push_res(out, client_pushes)
                 }
                 "devilCopy.quickAttack" => {
                     let sid = req_pos_u32(req, 0, 1, "invalid_copy_stage")?;
-                    push_res(
-                        devil_copy.quick_attack(active_players.get_mut(&uid).unwrap(), sid, now_ts),
-                        client_pushes,
-                    )
+                    let out =
+                        devil_copy.quick_attack(active_players.get_mut(&uid).unwrap(), sid, now_ts);
+                    if out.is_ok() {
+                        if let Some(tp) = active_daily_task.record_progress_push(uid, 41, 1) {
+                            client_pushes.push(tp);
+                        }
+                    }
+                    push_res(out, client_pushes)
                 }
                 "devilCopy.buyAttackTimes" | "devilCopy.buyAtkNum" => {
                     let cnt = req_pos_u32(req, 0, 1, "invalid_buy_num")?;

@@ -375,3 +375,95 @@ fn batch_copy_reset_atk_rolls_back_without_cloning_whole_copy_engine() {
     assert_eq!(out_ok.response.err, "ok");
     assert_eq!(engine.players[&40_001].gold, 60);
 }
+
+#[test]
+fn daily_tasks_credit_auto_raffle_shop_pills_discover_and_godarm() {
+    let mut engine = GameplayEngine::new(2026);
+    let uid = 50_001u64;
+    let now_ts = 1_780_000_200u64;
+    let mut p = PlayerState::new(uid, "DailyTester", 1);
+    p.level = 80;
+    p.vip = 16;
+    p.gold = 100_000;
+    p.copper = 1_000_000;
+    engine.register_player(p);
+
+    // 1. `raffle.autoRaffle` pulls all 5 daily free warrior draws -> Task 8 gets +5 (completes target 3)
+    let auto_r = engine.dispatch(uid, &mk_req(rpc::RAFFLE_AUTO, vec![]), now_ts);
+    assert_eq!(auto_r.response.err, "ok");
+
+    // 2. Shop type 8 offer id=1 (22102 Thể Lực Đơn) & id=2 (22202 Hoạt Lực Đơn) -> Tasks 10 & 11
+    let buy_stam = engine.dispatch(
+        uid,
+        &mk_req(
+            rpc::SHOP_BUY,
+            vec![
+                DtoValue::from(8u32),
+                DtoValue::from(""),
+                DtoValue::from(1u32),
+                DtoValue::from(1u32),
+                DtoValue::from(5u32),
+            ],
+        ),
+        now_ts,
+    );
+    assert_eq!(buy_stam.response.err, "ok");
+    let buy_ener = engine.dispatch(
+        uid,
+        &mk_req(
+            rpc::SHOP_BUY,
+            vec![
+                DtoValue::from(8u32),
+                DtoValue::from(""),
+                DtoValue::from(2u32),
+                DtoValue::from(2u32),
+                DtoValue::from(5u32),
+            ],
+        ),
+        now_ts,
+    );
+    assert_eq!(buy_ener.response.err, "ok");
+
+    // 3. `discover.attack` credits Tasks 3, 14, 19, 31
+    let disc = engine.dispatch(
+        uid,
+        &mk_req("discover.attack", vec![DtoValue::from(1u32)]),
+        now_ts,
+    );
+    assert_eq!(disc.response.err, "ok");
+
+    // 4. `godarmRaffle.singleRaffle` credits Task 33
+    let gar = engine.dispatch(uid, &mk_req("godarmRaffle.singleRaffle", vec![]), now_ts);
+    assert_eq!(gar.response.err, "ok");
+
+    let info = engine
+        .dispatch(uid, &mk_req("dailytask.getInfo", vec![]), now_ts)
+        .response
+        .ret;
+    let dt_map = info.get("dailytask").and_then(DtoValue::as_map).unwrap();
+    let num_of = |tid: &str| {
+        dt_map
+            .get(tid)
+            .and_then(|v| v.get("num"))
+            .and_then(DtoValue::as_u32)
+    };
+    let status_of = |tid: &str| {
+        dt_map
+            .get(tid)
+            .and_then(|v| v.get("task_status"))
+            .and_then(DtoValue::as_u32)
+    };
+    assert_eq!(num_of("8"), Some(5));
+    assert_eq!(status_of("8"), Some(3)); // STATUS_CAN_SUBMIT
+    assert_eq!(num_of("10"), Some(5));
+    assert_eq!(status_of("10"), Some(3));
+    assert_eq!(num_of("11"), Some(5));
+    assert_eq!(status_of("11"), Some(3));
+    assert_eq!(num_of("14"), Some(1));
+    assert_eq!(num_of("19"), Some(1));
+    assert_eq!(num_of("31"), Some(1));
+    assert_eq!(num_of("33"), Some(1));
+    assert_eq!(status_of("33"), Some(3));
+    assert!(dt_map.contains_key("42"));
+    assert!(dt_map.contains_key("46"));
+}

@@ -356,10 +356,17 @@ pub(super) fn try_handle_economy_bag_rpc(
                 Err(code) => return rpc_err(code),
             };
             let unit_copper = 100_000u64;
+            let cur_day = gserver_gameplay::battle_copy::utc7_day_index(now_ts);
             ctx.mutate_sync_user(
                 |p| {
                     p.consume_currency(CurrencyType::Gold, 20 * count, now_ts)?;
                     p.grant_currency(CurrencyType::Copper, unit_copper * count, now_ts);
+                    if p.buy_copper_time == 0
+                        || gserver_gameplay::battle_copy::utc7_day_index(p.buy_copper_time)
+                            != cur_day
+                    {
+                        p.buy_copper_accum = 0;
+                    }
                     p.buy_copper_accum = p.buy_copper_accum.saturating_add(count as u32);
                     p.buy_copper_time = now_ts;
                     Ok(())
@@ -381,11 +388,18 @@ pub(super) fn try_handle_economy_bag_rpc(
                 Ok(None) => 1,
                 Err(code) => return rpc_err(code),
             };
+            let cur_day = gserver_gameplay::battle_copy::utc7_day_index(now_ts);
             ctx.mutate_sync_user(
                 |p| {
                     p.consume_currency(CurrencyType::Gold, 20 * count, now_ts)?;
                     if is_exec {
                         p.grant_currency(CurrencyType::Execution, 25 * count, now_ts);
+                        if p.buy_execution_time == 0
+                            || gserver_gameplay::battle_copy::utc7_day_index(p.buy_execution_time)
+                                != cur_day
+                        {
+                            p.buy_execution_accum = 0;
+                        }
                         p.buy_execution_accum = p.buy_execution_accum.saturating_add(count as u32);
                         p.buy_execution_time = now_ts;
                     } else {

@@ -161,6 +161,18 @@ impl ServerWorld {
                     gameplay.register_player(gp_p);
                     hydrated_revisions.insert((uid, is_tm_realm), cur_sig);
                 }
+                if !is_tm_realm
+                    && matches!(
+                        norm_world_method,
+                        "dailytask.getInfo" | "dailytask.getDailyTaskInfo"
+                    )
+                    && active_prof.buy_copper_accum > 0
+                    && active_prof.buy_copper_time > 0
+                    && gserver_gameplay::battle_copy::utc7_day_index(active_prof.buy_copper_time)
+                        == gserver_gameplay::battle_copy::utc7_day_index(now_ts)
+                {
+                    gameplay.daily_task.ensure_min_progress(uid, 12, 1, now_ts);
+                }
             }
         }
         // Regular Lv30 `guild.createGuild` costs 500 Gold (arg1==1) or 500,000 Copper (arg1==0),

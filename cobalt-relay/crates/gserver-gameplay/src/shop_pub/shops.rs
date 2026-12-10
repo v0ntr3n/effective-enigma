@@ -370,6 +370,42 @@ impl ShopEngine {
         )
     }
 
+    pub fn offer_item_tid(
+        &self,
+        uid: u64,
+        shop_type: u32,
+        is_time_machine: bool,
+        idx: u32,
+        offer_id: u32,
+    ) -> Option<u32> {
+        let sheet_key = if is_time_machine {
+            shop_type.saturating_add(10_000)
+        } else {
+            shop_type
+        };
+        if let Some(sheet) = self.sheets.get(&(uid, sheet_key)) {
+            if let Some(o) = sheet.offers.iter().find(|o| {
+                if offer_id == 0 {
+                    o.idx == idx
+                } else {
+                    o.id == offer_id
+                }
+            }) {
+                return Some(o.item_tid);
+            }
+        }
+        let lookup_id = if offer_id != 0 { offer_id } else { idx };
+        let table = &shop_static_data().wares;
+        table
+            .get(&(shop_type, is_time_machine, lookup_id))
+            .or_else(|| {
+                is_time_machine
+                    .then(|| table.get(&(shop_type, false, lookup_id)))
+                    .flatten()
+            })
+            .map(|row| row.2)
+    }
+
     pub fn buy_ext(
         &mut self,
         player: &mut PlayerState,

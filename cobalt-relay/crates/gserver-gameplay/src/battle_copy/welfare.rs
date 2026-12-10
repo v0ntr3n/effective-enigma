@@ -613,14 +613,14 @@ fn daily_task_spec(task_id: u32) -> (u32, u32) {
         24 => (1, 10), // Tổ đội Quần Anh Tranh Bá 1 lần
         25 => (1, 5),  // Tỷ võ liên server 1 lần
         26 => (1, 5),  // Chiến Thần Binh Chủng 1 lần
-        27 => (1, 5),  // Tạo mới Thần Thú Động 1 lần
+        27 => (1, 10), // Tạo mới Thần Thú Động 1 lần
         28 => (10, 5), // Tặng hoạt lực 10 hảo hữu
         29 => (2, 5),  // Chiến Phó Bản Bang 2 lần
         30 => (1, 5),  // Chiến Thí Luyện Bang 1 lần
         31 => (5, 10), // Tiêu diệt Địch Thế Giới 5 lần
         32 => (1, 5),  // Nuôi Pet 1 lần
         33 => (1, 10), // Chiêu mộ Thần Binh Đài 1 lần
-        34..=39 => (1, 5),
+        34..=46 => (1, 5),
         _ => (1, 10),
     }
 }
@@ -648,7 +648,7 @@ impl DailyTaskEngine {
     fn ensure_seeded(&mut self, uid: u64) {
         let map = self.tasks.entry(uid).or_default();
         if map.is_empty() {
-            for tid in 1..=39u32 {
+            for tid in 1..=46u32 {
                 let (target, score) = daily_task_spec(tid);
                 map.insert(
                     tid,
@@ -687,6 +687,22 @@ impl DailyTaskEngine {
 
     pub fn record_progress(&mut self, uid: u64, task_id: u32, add_num: u32, _target: u32) {
         let _ = self.record_progress_push(uid, task_id, add_num);
+    }
+
+    pub fn ensure_min_progress(&mut self, uid: u64, task_id: u32, min_num: u32, now_ts: u64) {
+        if task_id == 0 || min_num == 0 {
+            return;
+        }
+        self.ensure_day(uid, now_ts);
+        self.ensure_seeded(uid);
+        let cur = self
+            .tasks
+            .get(&uid)
+            .and_then(|m| m.get(&task_id))
+            .map_or(0, |p| p.num);
+        if cur < min_num {
+            let _ = self.record_progress_push(uid, task_id, min_num - cur);
+        }
     }
 
     pub fn record_progress_push(

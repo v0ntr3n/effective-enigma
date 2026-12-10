@@ -1474,6 +1474,23 @@ impl ServerWorld {
                                 .caller_envelopes
                                 .push(crate::player_rpcs::build_user_update_env(p, false, now_i64));
                         }
+                        if let Some(tp) = guard.gameplay.daily_task.record_progress_push(uid, 42, 1)
+                        {
+                            reply.caller_envelopes.push(
+                                S2cEnvelope::push(
+                                    "dailytask.updateTask",
+                                    dto_to_amf3(&tp.ret, true),
+                                )
+                                .with_time(now_i64),
+                            );
+                            if let Some(exp) = guard.gameplay.daily_task.export_player_state(uid) {
+                                let exp_json = crate::bridge::dto_to_player_json(&exp);
+                                let _ = guard.store.mutate_player(uid, now_ts, |p| {
+                                    p.raffle_state.insert("gp_daily_task".to_owned(), exp_json);
+                                    Ok(())
+                                });
+                            }
+                        }
                         reply
                     }
                     Err(e) => Self::err_reply(req, &e.to_string(), now_i64),
@@ -1542,6 +1559,26 @@ impl ServerWorld {
                             reply
                                 .caller_envelopes
                                 .push(crate::player_rpcs::build_user_update_env(p, false, now_i64));
+                        }
+                        if let Some(tp) = guard
+                            .gameplay
+                            .daily_task
+                            .record_progress_push(uid, 42, times)
+                        {
+                            reply.caller_envelopes.push(
+                                S2cEnvelope::push(
+                                    "dailytask.updateTask",
+                                    dto_to_amf3(&tp.ret, true),
+                                )
+                                .with_time(now_i64),
+                            );
+                            if let Some(exp) = guard.gameplay.daily_task.export_player_state(uid) {
+                                let exp_json = crate::bridge::dto_to_player_json(&exp);
+                                let _ = guard.store.mutate_player(uid, now_ts, |p| {
+                                    p.raffle_state.insert("gp_daily_task".to_owned(), exp_json);
+                                    Ok(())
+                                });
+                            }
                         }
                         reply
                     }

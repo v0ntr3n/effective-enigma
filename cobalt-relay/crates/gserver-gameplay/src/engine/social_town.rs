@@ -121,11 +121,18 @@ impl GameplayEngine {
             super_map_tasks,
             super_map,
             cross_guild,
+            daily_task,
+            tm_daily_task,
             events_db,
             ..
         } = self;
         let active_players = if use_tm_realm { tm_players } else { players };
         let active_raffle = if use_tm_realm { tm_raffle } else { raffle };
+        let active_daily_task = if use_tm_realm {
+            tm_daily_task
+        } else {
+            daily_task
+        };
 
         let out: Result<Option<DtoValue>, &'static str> = (|| {
             let ret: Result<DtoValue, &'static str> = match m {
@@ -842,10 +849,14 @@ impl GameplayEngine {
                 }
                 "crossGuild.contribute" => {
                     let bt = req_pos_u32(req, 0, 1, "invalid_build_type")?;
-                    push_res(
-                        cross_guild.contribute(active_players.get_mut(&uid).unwrap(), bt, now_ts),
-                        client_pushes,
-                    )
+                    let out =
+                        cross_guild.contribute(active_players.get_mut(&uid).unwrap(), bt, now_ts);
+                    if out.is_ok() {
+                        if let Some(tp) = active_daily_task.record_progress_push(uid, 16, 1) {
+                            client_pushes.push(tp);
+                        }
+                    }
+                    push_res(out, client_pushes)
                 }
                 "crossGuild.getReward" => {
                     let bt = req_pos_u32(req, 0, 1, "invalid_box_id")?;

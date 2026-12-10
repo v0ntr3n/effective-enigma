@@ -794,6 +794,19 @@ impl ServerWorld {
         guard.store.set_tm_scope(is_tm_realm);
 
         // Keep realm-specific gameplay combat snapshot hydrated before player_rpcs combat helpers run.
+        if !guard.gameplay.players_map(is_tm_realm).contains_key(&uid) {
+            let WorldInner {
+                ref store,
+                ref mut gameplay,
+                ..
+            } = *guard;
+            gameplay_dispatch::ensure_player_loaded_in_gameplay(
+                store,
+                gameplay,
+                &self.data_store,
+                uid,
+            );
+        }
         if let Some(cur_prof) = guard.store.get_player(uid).cloned() {
             let cur_sig: HydratedProfileSig = (
                 cur_prof.revision,
@@ -862,9 +875,21 @@ impl ServerWorld {
                         "forge.upgradeArm" | "forge.upgradeArmUpLevel" | "forge.upgrade" => {
                             Some((5, 1))
                         }
-                        "forge.reinforceTreasure" => Some((6, 1)),
+                        "forge.reinforceTreasure"
+                        | "forge.upgradeTreasure"
+                        | "forge.evolveTreasure" => Some((6, 1)),
+                        "forge.oneKeyUpgradeTreasure" => Some((6, 3)),
                         "hero.heroLevelUp" | "hero.levelUp" | "hero.addExp" => Some((7, 1)),
-                        "user.buyCopper" | "alchemy.alchemy" | "alchemy.buy" => Some((12, 1)),
+                        "user.buyCopper" => {
+                            let cnt = req
+                                .args
+                                .first()
+                                .and_then(Value::as_i64)
+                                .unwrap_or(1)
+                                .clamp(1, 50) as u32;
+                            Some((12, cnt))
+                        }
+                        "alchemy.alchemy" | "alchemy.buy" => Some((12, 1)),
                         "forge.exploreSoul"
                         | "exploreSoul.explore"
                         | "exploreSoul.quickExplore" => {
@@ -885,10 +910,34 @@ impl ServerWorld {
                         "passcity.pass" | "passcity.sweep" | "passcity.sweepByAssistant" => {
                             Some((23, 1))
                         }
-                        "friendEnergy.presentEnergy"
-                        | "friendEnergy.presentEnergyForList"
-                        | "friendEnergy.oneKeyReceiveAndPresent" => Some((28, 1)),
+                        "animalCopy.attack" | "animalCopy.pass" | "animalCopy.sweep" => {
+                            Some((27, 1))
+                        }
+                        "friendEnergy.presentEnergy" => Some((28, 1)),
+                        "friendEnergy.presentEnergyForList" => {
+                            let n = req
+                                .args
+                                .first()
+                                .and_then(|v| match v {
+                                    Value::Array { dense, assoc } => {
+                                        Some((dense.len() + assoc.len()).clamp(1, 50) as u32)
+                                    }
+                                    Value::Object(m) => Some(
+                                        (m.dynamic_members.len() + m.sealed_members.len())
+                                            .clamp(1, 50)
+                                            as u32,
+                                    ),
+                                    _ => None,
+                                })
+                                .unwrap_or(1);
+                            Some((28, n))
+                        }
+                        "friendEnergy.oneKeyReceiveAndPresent" => Some((28, 10)),
                         "forge.reinforcePet" | "pet.feed" | "pet.feedOneKey" => Some((32, 1)),
+                        "soulGeneral.attack" => Some((35, 1)),
+                        "pillCopy.pass" | "pillCopy.sweep" | "statueCopy.pass"
+                        | "statueCopy.sweep" => Some((38, 1)),
+                        "darkGoldCopy.pass" | "darkGoldCopy.sweep" => Some((40, 1)),
                         _ => None,
                     } {
                         let dt = if is_tm_realm {

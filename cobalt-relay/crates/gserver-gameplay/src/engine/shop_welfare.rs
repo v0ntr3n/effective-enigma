@@ -133,6 +133,11 @@ impl GameplayEngine {
                 })
         };
         if let Some(sr) = sec_res {
+            if sr.is_ok() && matches!(m, "godarmRaffle.singleRaffle" | "godarmRaffle.multiRaffle") {
+                if let Some(tp) = active_daily_task.record_progress_push(uid, 33, 1) {
+                    client_pushes.push(tp);
+                }
+            }
             return Some(push_res(sr, client_pushes));
         }
 
@@ -183,9 +188,12 @@ impl GameplayEngine {
                         now_ts,
                     );
                     if out.is_ok() {
-                        let task_id = match id {
-                            101 | 22_102 => Some(10u32),
-                            102 | 22_202 => Some(11u32),
+                        let resolved_tid = shop
+                            .offer_item_tid(uid, shop_type, is_tm, idx, id)
+                            .unwrap_or(id);
+                        let task_id = match (id, resolved_tid) {
+                            (101 | 22_102, _) | (_, 22_102) => Some(10u32),
+                            (102 | 22_202, _) | (_, 22_202) => Some(11u32),
                             _ => None,
                         };
                         if let Some(tid) = task_id {
@@ -492,8 +500,12 @@ impl GameplayEngine {
                 rpc::RAFFLE_AUTO => {
                     let out = active_raffle
                         .draw_auto_warrior(active_players.get_mut(&uid).unwrap(), now_ts);
-                    if out.is_ok() {
-                        if let Some(tp) = active_daily_task.record_progress_push(uid, 8, 1) {
+                    if let Ok((ref dto, _)) = out {
+                        let drawn = dto
+                            .get("reward")
+                            .and_then(DtoValue::as_array)
+                            .map_or(1, |a| a.len().max(1) as u32);
+                        if let Some(tp) = active_daily_task.record_progress_push(uid, 8, drawn) {
                             client_pushes.push(tp);
                         }
                     }
