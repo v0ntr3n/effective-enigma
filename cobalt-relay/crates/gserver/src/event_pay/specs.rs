@@ -242,7 +242,6 @@ enum FieldSpec {
     RechargeAll,
     RechargeDiv10,
     CurMonthDay,
-    NowOffset(i64),
     SubMap(&'static [(&'static str, FieldSpec)]),
 }
 
@@ -322,7 +321,6 @@ impl FieldSpec {
             Self::RechargeAll => u64_to_amf3(profile.gold_recharge_accum_all),
             Self::RechargeDiv10 => u64_to_amf3(profile.gold_recharge_accum_all / 10),
             Self::CurMonthDay => Value::Int((((now_ts / 86_400) % 30) + 1) as i32),
-            Self::NowOffset(off) => u64_to_amf3((now_ts as i64 + off).max(0) as u64),
             Self::SubMap(fields) => eval_field_map(profile, st, now_ts, fields),
         }
     }
@@ -661,18 +659,6 @@ pub(super) static EVENT_INFO_SPECS: &[EventInfoSpec] = &[
             ),
             ("gift_recv_reward", FieldSpec::Nested("gift_recv_reward")),
             ("gift_buy_count", FieldSpec::Int("gift_buy_count", 0, 0)),
-        ],
-    },
-    EventInfoSpec {
-        methods: &["activityFestivalFireworks.getInfo"],
-        state_key: "act_festival_fireworks",
-        fields: &[
-            ("va_firework_exchange", FieldSpec::Nested("exchange")),
-            ("va_unrecv", FieldSpec::Nested("unrecv")),
-            ("va_firework_set", FieldSpec::Nested("set_log")),
-            ("recv_times", FieldSpec::Int("recv_times", 0, 0)),
-            ("start_time", FieldSpec::NowOffset(-86_400)),
-            ("end_time", FieldSpec::NowOffset(7 * 86_400)),
         ],
     },
     EventInfoSpec {
@@ -1032,29 +1018,52 @@ pub(super) fn try_handle_declarative_info(ctx: &mut RpcCtx<'_>, m: &str) -> RpcR
                 "voucher" => nested_amf_ref(st, "voucher"),
             )
         }),
-        "activityTimeLimitGift.getInfo" => ctx.read_profile(|p| {
-            let st = sub_obj_ref(p, "act_time_limit_gift");
-            let slots_saved = nested_ref(st, "slots");
-            let open_ts = now_ts.saturating_sub(3_600);
-            let over_ts = now_ts.saturating_add(7 * 86_400);
-            let mut items = Vec::with_capacity(6);
-            for cfg_idx in 1..=2u32 {
-                for rech_idx in 1..=3u32 {
-                    let sk = format!("{cfg_idx}_{rech_idx}");
-                    let slot = nested_ref(slots_saved, &sk);
-                    items.push(vmap!(
-                        "cfg_index" => cfg_idx as i32,
-                        "recharge_index" => rech_idx as i32,
-                        "open_time" => u64_to_amf3(obj_u64(slot, "open_time", open_ts)),
-                        "over_time" => u64_to_amf3(obj_u64(slot, "over_time", over_ts)),
-                        "recharge_time" => u64_to_amf3(obj_u64(slot, "recharge_time", 0)),
-                        "recv_time" => u64_to_amf3(obj_u64(slot, "recv_time", 0)),
-                        "recv_over_time" => u64_to_amf3(obj_u64(slot, "recv_over_time", 0)),
-                    ));
+        "activityTimeLimitGift.getInfo" => {
+            let (open_ts, over_ts) = ctx
+                .gameplay
+                .events_db
+                .event_window("activity_time_limit_recharge", now_ts)
+                .unwrap_or((now_ts.saturating_sub(3_600), now_ts.saturating_add(3 * 86_400)));
+            ctx.read_profile(|p| {
+                let st = sub_obj_ref(p, "act_time_limit_gift");
+                let slots_saved = nested_ref(st, "slots");
+                let mut items = Vec::with_capacity(6);
+                for cfg_idx in 1..=2u32 {
+                    for rech_idx in 1..=3u32 {
+                        let sk = format!("{cfg_idx}_{rech_idx}");
+                        let slot = nested_ref(slots_saved, &sk);
+                        items.push(vmap!(
+                            "cfg_index" => cfg_idx as i32,
+                            "recharge_index" => rech_idx as i32,
+                            "open_time" => u64_to_amf3(obj_u64(slot, "open_time", open_ts)),
+                            "over_time" => u64_to_amf3(obj_u64(slot, "over_time", over_ts)),
+                            "recharge_time" => u64_to_amf3(obj_u64(slot, "recharge_time", 0)),
+                            "recv_time" => u64_to_amf3(obj_u64(slot, "recv_time", 0)),
+                            "recv_over_time" => u64_to_amf3(obj_u64(slot, "recv_over_time", 0)),
+                        ));
+                    }
                 }
-            }
-            Value::dense_array(items)
-        }),
+                Value::dense_array(items)
+            })
+        }
+        "activityFestivalFireworks.getInfo" => {
+            let (st_ts, et_ts) = ctx
+                .gameplay
+                .events_db
+                .event_window("activity_festival_fireworks", now_ts)
+                .unwrap_or((now_ts.saturating_sub(86_400), now_ts.saturating_add(5 * 86_400)));
+            ctx.read_profile(|p| {
+                let st = sub_obj_ref(p, "act_festival_fireworks");
+                vmap!(
+                    "va_firework_exchange" => nested_amf_ref(st, "exchange"),
+                    "va_unrecv" => nested_amf_ref(st, "unrecv"),
+                    "va_firework_set" => nested_amf_ref(st, "set_log"),
+                    "recv_times" => obj_u64(st, "recv_times", 0) as i32,
+                    "start_time" => u64_to_amf3(st_ts),
+                    "end_time" => u64_to_amf3(et_ts),
+                )
+            })
+        }
         "activityAllServerGift.getInfo" => ctx.read_profile(|p| {
             let st = sub_obj_ref(p, "act_all_server_gift");
             let saved_buy = nested_ref(st, "buy");

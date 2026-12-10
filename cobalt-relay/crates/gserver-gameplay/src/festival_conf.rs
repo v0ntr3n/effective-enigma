@@ -125,13 +125,21 @@ pub fn lookup_discount_offer(target_id: u32) -> Option<DiscountOffer> {
 }
 
 pub fn build_activity_conf_dto(now_ts: u64) -> DtoValue {
-    let (start_time, end_time) = (
-        now_ts.saturating_sub(2 * 86_400),
-        now_ts.saturating_add(90 * 86_400),
-    );
+    let eff_day = EventScheduleDb::vn_day_bucket(now_ts);
+    let catalog = &*BASE_OFFICIAL_EVENTS_CATALOG;
     let arr_data: BTreeMap<String, DtoValue> = core_festival_specs()
         .into_iter()
-        .map(|(fid, csv)| {
+        .map(|(fid, fallback_csv)| {
+            let dur = catalog.get(fid).map_or(7, |r| r.duration_days);
+            let (start_time, end_time) = EventScheduleDb::recurring_window(eff_day, 0, dur);
+            let csv = if fid == "activity_time_machine" {
+                CSV_ACTIVITY_TIME_MACHINE
+            } else {
+                catalog
+                    .get(fid)
+                    .map(|r| r.csv_data.as_str())
+                    .unwrap_or(fallback_csv)
+            };
             (
                 fid.to_owned(),
                 build_festival_entry(csv, start_time, end_time),
@@ -377,6 +385,57 @@ impl EventScheduleDb {
             .div_euclid(86_400)
     }
 
+    fn vn_day_start_ts(vn_day: i64) -> u64 {
+        vn_day
+            .saturating_mul(86_400)
+            .saturating_sub(Self::VN_TZ_OFFSET_SECS)
+            .max(1) as u64
+    }
+
+    /// Computes a VN-midnight-aligned (`00:00:00 UTC+7`) recurring `[start_time, end_time)` window
+    /// matching the event's exact official `duration_days`.
+    pub(crate) fn recurring_window(
+        eff_day: i64,
+        day_offset: i64,
+        duration_days: u32,
+    ) -> (u64, u64) {
+        let dur = i64::from(duration_days.max(1));
+        let cycle = eff_day.div_euclid(dur);
+        let start_day = cycle.saturating_mul(dur).saturating_sub(day_offset);
+        let start_time = Self::vn_day_start_ts(start_day);
+        let end_time = start_time.saturating_add((dur as u64).saturating_mul(86_400));
+        (start_time, end_time)
+    }
+
+    /// Deterministic Fisher-Yates permutation of `0..len` for a given `(seed, salt, cycle)`,
+    /// avoiding a back-to-back repeat of `avoid_first` when `len > 1`.
+    fn permute_indices(
+        seed: u64,
+        salt: u64,
+        cycle: i64,
+        len: usize,
+        avoid_first: Option<usize>,
+    ) -> Vec<usize> {
+        let mut order: Vec<usize> = (0..len).collect();
+        if len <= 1 {
+            return order;
+        }
+        let mut state =
+            splitmix64(seed ^ salt ^ (cycle as u64).wrapping_mul(0x517C_C1B7_2722_0A95));
+        for i in (1..len).rev() {
+            state = splitmix64(state ^ (i as u64));
+            let j = (state as usize) % (i + 1);
+            order.swap(i, j);
+        }
+        if let Some(prev_last) = avoid_first {
+            if order[0] == prev_last {
+                let swap_with = 1 + ((splitmix64(state) as usize) % (len - 1));
+                order.swap(0, swap_with);
+            }
+        }
+        order
+    }
+
     pub fn catalog(&self) -> &BTreeMap<String, OfficialEventRecord> {
         &self.catalog
     }
@@ -502,23 +561,93 @@ impl EventScheduleDb {
         Ok(())
     }
 
-    fn pick_index_no_repeat(
+    fn resolve_single_track_slot(
+        pool: &[&OfficialEventRecord],
+        eff_day: i64,
+        day_offset: i64,
         seed: u64,
         salt: u64,
-        cycle: i64,
-        len: usize,
-        avoid: Option<usize>,
-    ) -> usize {
-        if len <= 1 {
-            return 0;
+        bucket: &str,
+    ) -> Option<ActiveRotatingSlot> {
+        if pool.is_empty() {
+            return None;
         }
-        let h = splitmix64(seed ^ salt ^ (cycle as u64).wrapping_mul(0x517C_C1B7_2722_0A95));
-        let idx = (h as usize) % len;
-        if Some(idx) == avoid {
-            (idx + 1 + ((h >> 16) as usize % (len - 1))) % len
-        } else {
-            idx
+        let total_days: i64 = pool
+            .iter()
+            .map(|r| i64::from(r.duration_days.max(1)))
+            .sum::<i64>()
+            .max(1);
+        let cycle = eff_day.div_euclid(total_days);
+        let day_in_cycle = eff_day.rem_euclid(total_days);
+        let prev_last = (pool.len() > 1).then(|| {
+            let prev = Self::permute_indices(seed, salt, cycle - 1, pool.len(), None);
+            *prev.last().unwrap_or(&0)
+        });
+        let order = Self::permute_indices(seed, salt, cycle, pool.len(), prev_last);
+        let mut cursor = 0i64;
+        for &idx in &order {
+            let rec = pool[idx];
+            let dur = i64::from(rec.duration_days.max(1));
+            if day_in_cycle < cursor + dur {
+                let start_day = cycle
+                    .saturating_mul(total_days)
+                    .saturating_add(cursor)
+                    .saturating_sub(day_offset);
+                let start_time = Self::vn_day_start_ts(start_day);
+                let end_time = start_time.saturating_add((dur as u64).saturating_mul(86_400));
+                return Some(ActiveRotatingSlot {
+                    key: rec.key.clone(),
+                    bucket: bucket.to_owned(),
+                    start_time,
+                    end_time,
+                    duration_days: rec.duration_days.max(1),
+                });
+            }
+            cursor += dur;
         }
+        None
+    }
+
+    fn resolve_paired_track_slots(
+        pool: &[&OfficialEventRecord],
+        eff_day: i64,
+        day_offset: i64,
+        seed: u64,
+        salt: u64,
+        bucket: &str,
+        count: usize,
+    ) -> Vec<ActiveRotatingSlot> {
+        if pool.is_empty() || count == 0 {
+            return Vec::new();
+        }
+        let pair_dur = pool
+            .first()
+            .map_or(3, |r| i64::from(r.duration_days.max(1)));
+        let slots_per_round = pool.len().div_ceil(count).max(1) as i64;
+        let round_days = slots_per_round.saturating_mul(pair_dur);
+        let round = eff_day.div_euclid(round_days);
+        let slot_in_round = (eff_day.rem_euclid(round_days) / pair_dur) as usize;
+        let order = Self::permute_indices(seed, salt, round, pool.len(), None);
+        let start_day = round
+            .saturating_mul(round_days)
+            .saturating_add((slot_in_round as i64).saturating_mul(pair_dur))
+            .saturating_sub(day_offset);
+        let start_time = Self::vn_day_start_ts(start_day);
+        let mut out = Vec::new();
+        for offset in 0..count.min(pool.len()) {
+            let idx = order[(slot_in_round * count + offset) % pool.len()];
+            let rec = pool[idx];
+            let dur = rec.duration_days.max(1);
+            let end_time = start_time.saturating_add(u64::from(dur).saturating_mul(86_400));
+            out.push(ActiveRotatingSlot {
+                key: rec.key.clone(),
+                bucket: bucket.to_owned(),
+                start_time,
+                end_time,
+                duration_days: dur,
+            });
+        }
+        out
     }
 
     pub fn resolve_active_rotating(&self, now_ts: u64) -> Vec<ActiveRotatingSlot> {
@@ -526,14 +655,14 @@ impl EventScheduleDb {
             return Vec::new();
         }
         let eff_day = Self::vn_day_bucket(now_ts).saturating_add(self.day_offset);
-        let specs: &[(&str, i64, usize, u64)] = &[
-            ("rot_major", 7, 1, 0x1111_2222_3333_4444),
-            ("rot_mini", 3, 1, 0x5555_6666_7777_8888),
-            ("rot_gift", 4, 1, 0x9999_AAAA_BBBB_CCCC),
-            ("rot_task", 3, 2, 0xDDDD_EEEE_FFFF_1234),
+        let specs: &[(&str, usize, u64)] = &[
+            ("rot_major", 1, 0x1111_2222_3333_4444),
+            ("rot_mini", 1, 0x5555_6666_7777_8888),
+            ("rot_gift", 1, 0x9999_AAAA_BBBB_CCCC),
+            ("rot_task", 2, 0xDDDD_EEEE_FFFF_1234),
         ];
         let (mut out, mut chosen) = (Vec::new(), BTreeSet::new());
-        for &(bucket, cycle_days, count, salt) in specs {
+        for &(bucket, count, salt) in specs {
             let pool: Vec<&OfficialEventRecord> = self
                 .catalog
                 .values()
@@ -542,36 +671,64 @@ impl EventScheduleDb {
             if pool.is_empty() {
                 continue;
             }
-            let cycle = eff_day.div_euclid(cycle_days);
-            let start_time = (cycle * cycle_days - self.day_offset)
-                .saturating_mul(86_400)
-                .saturating_sub(Self::VN_TZ_OFFSET_SECS)
-                .max(1) as u64;
-            let end_time = start_time.saturating_add((cycle_days as u64) * 86_400);
-            let mut avoid = (pool.len() > 1).then(|| {
-                Self::pick_index_no_repeat(self.rotation_seed, salt, cycle - 1, pool.len(), None)
-            });
-            for pick_i in 0..count.min(pool.len()) {
-                let idx = Self::pick_index_no_repeat(
+            if count == 1 {
+                if let Some(slot) = Self::resolve_single_track_slot(
+                    &pool,
+                    eff_day,
+                    self.day_offset,
                     self.rotation_seed,
-                    salt ^ ((pick_i as u64).wrapping_mul(0x9E37_79B9)),
-                    cycle,
-                    pool.len(),
-                    avoid,
-                );
-                avoid = Some(idx);
-                if chosen.insert(pool[idx].key.clone()) {
-                    out.push(ActiveRotatingSlot {
-                        key: pool[idx].key.clone(),
-                        bucket: bucket.to_owned(),
-                        start_time,
-                        end_time,
-                        duration_days: cycle_days as u32,
-                    });
+                    salt,
+                    bucket,
+                ) {
+                    if chosen.insert(slot.key.clone()) {
+                        out.push(slot);
+                    }
+                }
+            } else {
+                for slot in Self::resolve_paired_track_slots(
+                    &pool,
+                    eff_day,
+                    self.day_offset,
+                    self.rotation_seed,
+                    salt,
+                    bucket,
+                    count,
+                ) {
+                    if chosen.insert(slot.key.clone()) {
+                        out.push(slot);
+                    }
                 }
             }
         }
         out
+    }
+
+    /// Resolves the active `(start_time, end_time)` window for any scheduled event key
+    /// (core recurring, rotating track, or GM `pinned_open`).
+    pub fn event_window(&self, key: &str, now_ts: u64) -> Option<(u64, u64)> {
+        if self.pinned_closed.contains(key) || key == "activity_recharge_double" {
+            return None;
+        }
+        let eff_day = Self::vn_day_bucket(now_ts).saturating_add(self.day_offset);
+        if let Some(slot) = self
+            .resolve_active_rotating(now_ts)
+            .into_iter()
+            .find(|s| s.key == key)
+        {
+            return Some((slot.start_time, slot.end_time));
+        }
+        if ACTIVE_FESTIVAL_KEYS.contains(&key) {
+            let dur = self.catalog.get(key).map_or(7, |r| r.duration_days);
+            return Some(Self::recurring_window(eff_day, self.day_offset, dur));
+        }
+        if self.pinned_open.contains(key) {
+            if let Some(rec) = self.catalog.get(key) {
+                let start = Self::vn_day_start_ts(Self::vn_day_bucket(now_ts));
+                let end = start.saturating_add(u64::from(rec.duration_days.max(1)) * 86_400);
+                return Some((start, end));
+            }
+        }
+        None
     }
 
     pub fn build_activity_conf_dto(&self, now_ts: u64) -> DtoValue {
@@ -592,23 +749,23 @@ impl EventScheduleDb {
             }
         }
 
-        let (core_start, core_end) = (
-            now_ts.saturating_sub(2 * 86_400),
-            now_ts.saturating_add(90 * 86_400),
-        );
+        let eff_day = day_bucket.saturating_add(self.day_offset);
         let mut arr_data = BTreeMap::new();
         for (fid, fallback_csv) in core_festival_specs() {
             if self.pinned_closed.contains(fid) {
                 continue;
             }
-            let csv = if fid == "activity_time_machine" {
-                CSV_ACTIVITY_TIME_MACHINE
+            let (csv, dur) = if fid == "activity_time_machine" {
+                (
+                    CSV_ACTIVITY_TIME_MACHINE,
+                    self.catalog.get(fid).map_or(21, |r| r.duration_days),
+                )
+            } else if let Some(rec) = self.catalog.get(fid) {
+                (rec.csv_data.as_str(), rec.duration_days)
             } else {
-                self.catalog
-                    .get(fid)
-                    .map(|r| r.csv_data.as_str())
-                    .unwrap_or(fallback_csv)
+                (fallback_csv, 7)
             };
+            let (core_start, core_end) = Self::recurring_window(eff_day, self.day_offset, dur);
             arr_data.insert(
                 fid.to_owned(),
                 build_festival_entry(csv, core_start, core_end),
@@ -622,13 +779,15 @@ impl EventScheduleDb {
                 );
             }
         }
+        let today_start = Self::vn_day_start_ts(day_bucket);
         for key in &self.pinned_open {
             if key != "activity_recharge_double" && !self.pinned_closed.contains(key) {
                 if let Some(rec) = self.catalog.get(key) {
-                    let end = now_ts.saturating_add(u64::from(rec.duration_days.max(1)) * 86_400);
+                    let end =
+                        today_start.saturating_add(u64::from(rec.duration_days.max(1)) * 86_400);
                     arr_data.insert(
                         key.clone(),
-                        build_festival_entry(&rec.csv_data, core_start, end),
+                        build_festival_entry(&rec.csv_data, today_start, end),
                     );
                 }
             }
@@ -716,7 +875,24 @@ impl EventScheduleDb {
                 self.bump_and_save(now_ts);
                 self.format_active_summary(now_ts, "[Event DB] Da reset lich xoay vong SK mac dinh:")
             }
-            _ => "[Event DB] Lenh: /event list | reroll | day +3 | open <key> | close <key> | catalog | reload | reset".into(),
+            "next" | "schedule" => {
+                let mut lines = Vec::new();
+                for slot in self.resolve_active_rotating(now_ts) {
+                    let next_slots = self.resolve_active_rotating(slot.end_time + 60);
+                    let next_name = next_slots
+                        .iter()
+                        .find(|n| n.bucket == slot.bucket && n.key != slot.key)
+                        .map(|n| format!("{}({}d)", n.key, n.duration_days))
+                        .unwrap_or_else(|| "auto".into());
+                    let rem_h = slot.end_time.saturating_sub(now_ts) / 3600;
+                    lines.push(format!(
+                        "{}: {} (con {}h/{}d) -> ke tiep {}",
+                        slot.bucket, slot.key, rem_h, slot.duration_days, next_name
+                    ));
+                }
+                format!("[Event DB] Lich luan phien official: {}", lines.join(" | "))
+            }
+            _ => "[Event DB] Lenh: /event list | schedule | reroll | day +3 | open <key> | close <key> | catalog | reload | reset".into(),
         }
     }
 
@@ -755,13 +931,26 @@ mod tests {
         assert_eq!(arr.len(), ACTIVE_FESTIVAL_KEYS.len());
         for &fid in ACTIVE_FESTIVAL_KEYS {
             let entry = &arr[fid];
-            assert_eq!(
-                entry.get("start_time").and_then(DtoValue::as_u64),
-                Some(now - 2 * 86_400)
+            let st = entry.get("start_time").and_then(DtoValue::as_u64).unwrap();
+            let et = entry.get("end_time").and_then(DtoValue::as_u64).unwrap();
+            let expected_dur = u64::from(
+                BASE_OFFICIAL_EVENTS_CATALOG
+                    .get(fid)
+                    .map_or(7, |r| r.duration_days),
+            ) * 86_400;
+            assert!(
+                st <= now && now < et,
+                "{fid} must cover now_ts ({st} <= {now} < {et})"
             );
             assert_eq!(
-                entry.get("end_time").and_then(DtoValue::as_u64),
-                Some(now + 90 * 86_400)
+                et - st,
+                expected_dur,
+                "{fid} must match official VNG duration_days"
+            );
+            assert_eq!(
+                (st as i64 + EventScheduleDb::VN_TZ_OFFSET_SECS).rem_euclid(86_400),
+                0,
+                "{fid} start_time must align to 00:00:00 UTC+7"
             );
             assert_eq!(
                 entry.get("need_open_time").and_then(DtoValue::as_u64),
@@ -786,11 +975,28 @@ mod tests {
         let keys = |d: u64| -> Vec<String> {
             let r = db.resolve_active_rotating(day0_ts + d * 86_400);
             assert_eq!(r.len(), 5);
+            for slot in &r {
+                let rec = db.catalog().get(&slot.key).unwrap();
+                assert_eq!(
+                    slot.duration_days, rec.duration_days,
+                    "{} must keep exact official duration_days",
+                    slot.key
+                );
+                assert_eq!(
+                    slot.end_time - slot.start_time,
+                    u64::from(rec.duration_days) * 86_400
+                );
+                assert_eq!(
+                    (slot.start_time as i64 + EventScheduleDb::VN_TZ_OFFSET_SECS)
+                        .rem_euclid(86_400),
+                    0
+                );
+            }
             r.into_iter().map(|s| s.key).collect()
         };
-        let (k0, k3, k7) = (keys(0), keys(3), keys(7));
+        let (k0, k3, k10) = (keys(0), keys(3), keys(10));
         assert_ne!(k0, k3);
-        assert_ne!(k0, k7);
+        assert_ne!(k0, k10);
 
         let dto = db.build_activity_conf_dto(day0_ts);
         let arr = dto.get("arrData").and_then(DtoValue::as_map).unwrap();
@@ -851,5 +1057,71 @@ mod tests {
 
         let dto_next_cycle = db.build_activity_conf_dto(base_ts + 3 * 86_400);
         assert_ne!(dto_after_open, dto_next_cycle);
+    }
+
+    #[test]
+    fn sequential_official_rotation_covers_every_bucket_with_exact_durations_and_zero_gaps() {
+        let mut db = EventScheduleDb::new();
+        let base_ts = 1_796_256_000u64; // 00:00 UTC
+        let mut seen_major = BTreeSet::new();
+        let mut seen_mini = BTreeSet::new();
+        let mut seen_gift = BTreeSet::new();
+        let mut seen_task = BTreeSet::new();
+        for day in 0..90u64 {
+            let ts = base_ts + day * 86_400;
+            let slots = db.resolve_active_rotating(ts);
+            assert_eq!(
+                slots.len(),
+                5,
+                "day {day} must always have 5 rotating slots"
+            );
+            for s in slots {
+                assert!(s.start_time <= ts && ts < s.end_time);
+                let rec = db.catalog().get(&s.key).unwrap();
+                assert_eq!(s.duration_days, rec.duration_days);
+                assert_eq!(
+                    s.end_time - s.start_time,
+                    u64::from(rec.duration_days) * 86_400
+                );
+                match s.bucket.as_str() {
+                    "rot_major" => {
+                        seen_major.insert(s.key);
+                    }
+                    "rot_mini" => {
+                        seen_mini.insert(s.key);
+                    }
+                    "rot_gift" => {
+                        seen_gift.insert(s.key);
+                    }
+                    "rot_task" => {
+                        seen_task.insert(s.key);
+                    }
+                    _ => {}
+                }
+            }
+        }
+        assert_eq!(
+            seen_major.len(),
+            10,
+            "all 10 rot_major events must rotate within 90 days"
+        );
+        assert_eq!(
+            seen_mini.len(),
+            11,
+            "all 11 rot_mini events must rotate within 90 days"
+        );
+        assert_eq!(
+            seen_gift.len(),
+            5,
+            "all 5 rot_gift events must rotate within 90 days"
+        );
+        assert_eq!(
+            seen_task.len(),
+            4,
+            "all 4 rot_task events must rotate within 90 days"
+        );
+        let sched = db.handle_gm_command("schedule", base_ts);
+        assert!(sched.contains("Lich luan phien official"));
+        assert!(db.event_window("discount", base_ts).is_some());
     }
 }
