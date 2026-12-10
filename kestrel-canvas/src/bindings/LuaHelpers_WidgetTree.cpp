@@ -225,7 +225,7 @@ inline ax::Node* unwrapLogicalParent(ax::Node* node) noexcept {
 }
 
 template <bool IsY>
-inline bool getImageViewFlipState(ax::ui::ImageView* iv) {
+bool getImageViewFlipState(ax::ui::ImageView* iv) {
     if (!iv) return false;
     if (auto* vr = iv->getVirtualRenderer()) {
         if ((IsY ? vr->getScaleY() : vr->getScaleX()) < 0.0f) return true;
@@ -235,7 +235,7 @@ inline bool getImageViewFlipState(ax::ui::ImageView* iv) {
 }
 
 template <bool IsY>
-inline void applyImageViewFlipState(ax::ui::ImageView* iv, bool flip) {
+void applyImageViewFlipState(ax::ui::ImageView* iv, bool flip) {
     if (!iv) return;
     if (auto* vr = iv->getVirtualRenderer()) {
         if (auto* sp = dynamic_cast<ax::Sprite*>(vr)) {
@@ -249,7 +249,12 @@ inline void applyImageViewFlipState(ax::ui::ImageView* iv, bool flip) {
     }
 }
 
-inline void initScale9WithTransparent2x2(ax::ui::Scale9Sprite* s9) {
+template bool getImageViewFlipState<false>(ax::ui::ImageView* iv);
+template bool getImageViewFlipState<true>(ax::ui::ImageView* iv);
+template void applyImageViewFlipState<false>(ax::ui::ImageView* iv, bool flip);
+template void applyImageViewFlipState<true>(ax::ui::ImageView* iv, bool flip);
+
+void initScale9WithTransparent2x2(ax::ui::Scale9Sprite* s9) {
     if (!s9) return;
     auto* dir = ax::Director::getInstance();
     if (!dir || !dir->getRenderer()) return;
@@ -270,7 +275,7 @@ inline void initScale9WithTransparent2x2(ax::ui::Scale9Sprite* s9) {
     }
 }
 
-inline void ensureWordWrapOnText(ax::ui::Text* txt) {
+void ensureWordWrapOnText(ax::ui::Text* txt) {
     if (!txt) return;
     if (auto* ttf = dynamic_cast<ax::Label*>(txt->getVirtualRenderer())) {
         ttf->setLineBreakWithoutSpace(false);
@@ -711,7 +716,7 @@ void attachChildPreservingIdentity(
     }
 }
 
-inline void clampAddedWidgetHeaders(ax::Node* child, bool clampSmallToo) {
+void clampAddedWidgetHeaders(ax::Node* child, bool clampSmallToo) {
     if (auto* wChild = dynamic_cast<ax::ui::Widget*>(child)) {
         const ax::Vec2 csz = wChild->getContentSize();
         if (csz.x >= 960.0f && csz.y >= 560.0f) {
@@ -1055,7 +1060,7 @@ int hook_Helper_seekWidgetByTag(lua_State* L) {
     return 1;
 }
 
-inline bool isResolvedWidgetTexValid(const std::string& path, ax::ui::Widget::TextureResType rt) {
+bool isResolvedWidgetTexValid(const std::string& path, ax::ui::Widget::TextureResType rt) {
     if (path.empty()) return false;
     if (rt == ax::ui::Widget::TextureResType::PLIST) {
         auto* sfc = ax::SpriteFrameCache::getInstance();
@@ -1065,7 +1070,7 @@ inline bool isResolvedWidgetTexValid(const std::string& path, ax::ui::Widget::Te
     return fu && fu->isFileExist(path);
 }
 
-inline void preparePlaceholderIgnoreSizeForTexLoad(ax::ui::Widget* w) {
+void preparePlaceholderIgnoreSizeForTexLoad(ax::ui::Widget* w) {
     if (!w || w->getCallbackType() != "pb_placeholder_ignore_size") return;
     w->setCallbackType("");
     bool isScale9 = false;
@@ -1074,7 +1079,7 @@ inline void preparePlaceholderIgnoreSizeForTexLoad(ax::ui::Widget* w) {
     if (!isScale9) w->ignoreContentAdaptWithSize(true);
 }
 
-inline void reanchorNonLayoutPbChildrenAfterResize(ax::ui::Widget* w,
+void reanchorNonLayoutPbChildrenAfterResize(ax::ui::Widget* w,
                                                    bool isNonLayout,
                                                    const ax::Vec2& oldAnchorPts) {
     if (!w || !isNonLayout) return;

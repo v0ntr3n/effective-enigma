@@ -8,7 +8,6 @@ extern "C" {
 #include <string>
 
 namespace gclient::bindings {
-namespace gclient::bindings {
 
 const char* const* GetNetworkResilienceExtraChunks(size_t& outCount) noexcept;
 

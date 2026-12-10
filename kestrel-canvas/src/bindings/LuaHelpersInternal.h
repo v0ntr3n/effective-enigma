@@ -1,6 +1,8 @@
 #pragma once
 // Internal cross-TU hook declarations for split LuaHelpers translation units (#13).
 
+#include <string>
+
 #include "compat/Axmol226Compat.h"
 #include "common/LuaBindTemplates.h"
 
@@ -29,7 +31,19 @@ bool readLuaVec2(lua_State* L, int idx, ax::Vec2& out);
 bool readLuaRect(lua_State* L, int idx, ax::Rect& out, bool allowEmptyTable = false);
 int callOriginalMethod(lua_State* L);
 
-// Widget tree hooks (LuaHelpers_WidgetTree.cpp)
+// Widget tree hooks & shared widget helpers (LuaHelpers_WidgetTree.cpp)
+template <bool IsY>
+bool getImageViewFlipState(ax::ui::ImageView* iv);
+template <bool IsY>
+void applyImageViewFlipState(ax::ui::ImageView* iv, bool flip);
+void initScale9WithTransparent2x2(ax::ui::Scale9Sprite* s9);
+void ensureWordWrapOnText(ax::ui::Text* txt);
+void clampAddedWidgetHeaders(ax::Node* child, bool clampSmallToo);
+bool isResolvedWidgetTexValid(const std::string& path, ax::ui::Widget::TextureResType rt);
+void preparePlaceholderIgnoreSizeForTexLoad(ax::ui::Widget* w);
+void reanchorNonLayoutPbChildrenAfterResize(ax::ui::Widget* w,
+                                            bool isNonLayout,
+                                            const ax::Vec2& oldAnchorPts);
 void attachChildPreservingIdentity(
     ax::Node* targetParent,
     ax::Node* child,
@@ -70,7 +84,9 @@ int hook_Button_create(lua_State* L);
 int hook_ListView_syncLayoutAndForward(lua_State* L);
 int hook_ListView_refreshView(lua_State* L);
 int hook_ImageView_loadTexture(lua_State* L);
+template <bool IsY>
 int hook_ImageView_setFlip(lua_State* L);
+template <bool IsY>
 int hook_ImageView_isFlip(lua_State* L);
 int hook_ImageView_setTextureRect(lua_State* L);
 int hook_CreatePlainBatchNode(lua_State* L);

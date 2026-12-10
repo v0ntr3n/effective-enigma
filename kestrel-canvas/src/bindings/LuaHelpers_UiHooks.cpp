@@ -182,6 +182,11 @@ int hook_ImageView_isFlip(lua_State* L) {
     return 1;
 }
 
+template int hook_ImageView_setFlip<false>(lua_State* L);
+template int hook_ImageView_setFlip<true>(lua_State* L);
+template int hook_ImageView_isFlip<false>(lua_State* L);
+template int hook_ImageView_isFlip<true>(lua_State* L);
+
 int hook_ImageView_setTextureRect(lua_State* L) {
     auto* self = lb::getAxObject<ax::ui::ImageView>(L, 1);
     ax::Rect rect;
