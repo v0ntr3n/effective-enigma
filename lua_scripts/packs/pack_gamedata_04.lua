@@ -666,8 +666,8 @@ hid==b then return d end end return nil end function _parseHeroInfo(a,b)if not b
 e,c)local g=a:getHeroSortList()Logger.showInfo("sort_temp--%s",g)for h,i in pairs(g)do if f.hid==i then f.index_pos=h
 end end a._passCityHeroDtos[d]=f end end function sortHeroDto(a)table.sort(a._passCityHeroDtos,a.sortHeroInfo)end
 function sortHeroInfo(a,b)local c=a.is_dead local d=b.is_dead if c==false and d==true then return true elseif c==true
-and d==false then return false else local e=a.hero_fight_force local f=b.hero_fight_force if e~=f then return e>f else
-return a.index_pos<b.index_pos end end end function setHeroHpAndRage(a,b)Logger.showInfo("setHeroHpAndRage--")for c,d in
+and d==false then return false else local e=tonumber(a.hero_fight_force)or 0 local f=tonumber(b.hero_fight_force)or 0 if e~=f then return e>f else
+return(tonumber(a.index_pos)or 0)<(tonumber(b.index_pos)or 0)end end end function setHeroHpAndRage(a,b)Logger.showInfo("setHeroHpAndRage--")for c,d in
 pairs(a._passCityHeroDtos)do for e,f in pairs(b)do if tonumber(d.hid)==tonumber(e)then d.curHp=f.curHp d.curRage=f.
 curRage if tonumber(f.curHp)==0 then d.is_dead=true d.is_choosed=false end end end end a:sortHeroDto()end function
 getTeamInfo(a)return a._passCityHeroDtos end function getChoosedNum(a)local b=0 for c,d in pairs(a._passCityHeroDtos)do

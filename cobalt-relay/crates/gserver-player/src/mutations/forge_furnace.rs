@@ -752,7 +752,7 @@ impl PlayerProfile {
         if mat_map.is_empty() {
             return Err(PlayerError::InvalidParameter("upgrade_arm_vnsg2 mat_map cannot be empty".into()));
         }
-        self.require_item_class(item_id, ItemClass::Arm, "upgrade_arm_vnsg2")?;
+        let snap = self.require_item_class(item_id, ItemClass::Arm, "upgrade_arm_vnsg2")?;
         for (&tid, &cnt) in mat_map {
             if cnt == 0 { return Err(PlayerError::InvalidParameter("material count must be > 0".into())); }
             let avail = self.inventory.count_by_template(tid);
@@ -760,21 +760,128 @@ impl PlayerProfile {
                 return Err(PlayerError::InsufficientItemCount { template_id: tid, available: avail, required: u64::from(cnt) });
             }
         }
+        let authentic_stones = mat_map.keys().all(|tid| (10_201..=10_204).contains(tid));
+        let quality = gserver_data::AuthenticGameDb::global()
+            .equips
+            .get(&snap.item_template_id)
+            .map_or(5, |e| e.quality);
         let (mut bag_deltas, mut added_exp) = (BagDelta::new(), 0u32);
         for (&tid, &cnt) in mat_map {
             bag_deltas.merge(self.remove_item_by_template_with_delta(tid, cnt)?.1);
-            let stone_exp = match tid { 10_014 => 500, 10_013 => 250, _ => 100 };
+            let stone_exp = match tid {
+                10_201 => 5,
+                10_202 => 10,
+                10_203 => 25,
+                10_204 => 50,
+                10_014 => 500,
+                10_013 => 250,
+                _ => 100,
+            };
             added_exp = added_exp.saturating_add(cnt.saturating_mul(stone_exp));
         }
         let (level, exp) = self.mutate_item_and_finish(item_id, &mut bag_deltas, |it| {
             let mut lv = va_u32(it, "progress_level", 0);
             let mut exp = va_u32(it, "progress_exp", 0).saturating_add(added_exp);
-            while exp >= 500 && lv < 100 { exp -= 500; lv += 1; }
+            while lv < 100 {
+                let need = if authentic_stones { arm_refine_need_exp(quality, lv) } else { 500 };
+                if exp < need { break; }
+                exp -= need;
+                lv += 1;
+            }
             it.va_item_text.insert("progress_level".into(), JsonValue::from(lv));
             it.va_item_text.insert("progress_exp".into(), JsonValue::from(exp));
             (lv, exp)
         })?;
         Ok(ArmUpgradeOutcome { item_id, level, exp, bag_deltas })
+    }
+
+    pub fn upgrade_arm_levels_vnsg2(
+        &mut self,
+        item_id: u64,
+        levels: u32,
+        _now_ts: u64,
+    ) -> Result<(ArmUpgradeOutcome, BTreeMap<u32, u32>)> {
+        const ARM_STONES_DESC: [(u32, u32); 4] = [(10_204, 50), (10_203, 25), (10_202, 10), (10_201, 5)];
+        let snap = self.require_item_class(item_id, ItemClass::Arm, "upgrade_arm_levels_vnsg2")?;
+        let quality = gserver_data::AuthenticGameDb::global()
+            .equips
+            .get(&snap.item_template_id)
+            .map_or(5, |e| e.quality);
+        let cur_lv = va_u32(&snap, "progress_level", 0);
+        let cur_exp = va_u32(&snap, "progress_exp", 0);
+        let target_lv = cur_lv.saturating_add(levels.max(1)).min(100);
+        if cur_lv >= target_lv {
+            return Ok((ArmUpgradeOutcome { item_id, level: cur_lv, exp: cur_exp, bag_deltas: BagDelta::new() }, BTreeMap::new()));
+        }
+        let mut need_exp = 0u32;
+        for lv in cur_lv..target_lv {
+            need_exp = need_exp.saturating_add(arm_refine_need_exp(quality, lv));
+        }
+        need_exp = need_exp.saturating_sub(cur_exp);
+
+        let mut avail = [(0u32, 0u32, 0u32); 4];
+        let mut total_avail_exp = 0u32;
+        for (i, &(tid, exp_each)) in ARM_STONES_DESC.iter().enumerate() {
+            let cnt = self.inventory.count_by_template(tid).min(u64::from(u32::MAX)) as u32;
+            avail[i] = (tid, exp_each, cnt);
+            total_avail_exp = total_avail_exp.saturating_add(cnt.saturating_mul(exp_each));
+        }
+        if total_avail_exp == 0 {
+            return Err(PlayerError::InsufficientItemCount { template_id: 10_201, available: 0, required: 1 });
+        }
+
+        let mut consume = BTreeMap::new();
+        let mut added_exp = 0u32;
+        if total_avail_exp <= need_exp {
+            for (tid, exp_each, cnt) in avail {
+                if cnt > 0 {
+                    consume.insert(tid, cnt);
+                    added_exp = added_exp.saturating_add(cnt.saturating_mul(exp_each));
+                }
+            }
+        } else {
+            let mut rem = need_exp;
+            for (tid, exp_each, cnt) in &mut avail {
+                if *cnt == 0 || rem == 0 { continue; }
+                let take = (rem / *exp_each).min(*cnt);
+                if take > 0 {
+                    *consume.entry(*tid).or_insert(0) += take;
+                    *cnt -= take;
+                    let gain = take.saturating_mul(*exp_each);
+                    added_exp = added_exp.saturating_add(gain);
+                    rem = rem.saturating_sub(gain);
+                }
+            }
+            if rem > 0 {
+                for (tid, exp_each, cnt) in avail.iter_mut().rev() {
+                    if *cnt > 0 {
+                        *consume.entry(*tid).or_insert(0) += 1;
+                        *cnt -= 1;
+                        added_exp = added_exp.saturating_add(*exp_each);
+                        break;
+                    }
+                }
+            }
+        }
+
+        let mut bag_deltas = BagDelta::new();
+        for (&tid, &cnt) in &consume {
+            bag_deltas.merge(self.remove_item_by_template_with_delta(tid, cnt)?.1);
+        }
+        let (level, exp) = self.mutate_item_and_finish(item_id, &mut bag_deltas, |it| {
+            let mut lv = va_u32(it, "progress_level", 0);
+            let mut exp = va_u32(it, "progress_exp", 0).saturating_add(added_exp);
+            while lv < 100 {
+                let need = arm_refine_need_exp(quality, lv);
+                if exp < need { break; }
+                exp -= need;
+                lv += 1;
+            }
+            it.va_item_text.insert("progress_level".into(), JsonValue::from(lv));
+            it.va_item_text.insert("progress_exp".into(), JsonValue::from(exp));
+            (lv, exp)
+        })?;
+        Ok((ArmUpgradeOutcome { item_id, level, exp, bag_deltas }, consume))
     }
 
     pub fn arm_wash(&mut self, item_id: u64, apply_replace: bool, lock_mask: u32, use_gold: bool, now_ts: u64) -> Result<(JsonValue, BagDelta)> {
@@ -1082,45 +1189,205 @@ impl PlayerProfile {
     }
 
     pub fn godarm_wash_upgrade(&mut self, item_id: u64, action: GodArmAction, is_ten: bool, now_ts: u64) -> Result<(JsonValue, BagDelta)> {
-        self.require_item_class(item_id, ItemClass::GodArm, "godarm_wash_upgrade")?;
+        let snap = self.require_item_class(item_id, ItemClass::GodArm, "godarm_wash_upgrade")?;
+        let cur_up = va_u32(&snap, "upgrade_level", 0);
         let steps = if is_ten { 10u32 } else { 1 };
+        let mut bag_deltas = BagDelta::new();
+        let mut spent_19007 = 0u32;
         match action {
             GodArmAction::Upgrade => {
-                self.consume_currency(CurrencyType::GodarmCoin, u64::from(steps) * 50, now_ts)?;
+                let need_19008 = (cur_up + 1).saturating_mul(360);
+                if !is_ten && self.inventory.count_by_template(19_008) >= u64::from(need_19008) {
+                    bag_deltas.merge(self.remove_item_by_template_with_delta(19_008, need_19008)?.1);
+                } else {
+                    self.consume_currency(CurrencyType::GodarmCoin, u64::from(steps) * 50, now_ts)?;
+                }
                 self.consume_currency(CurrencyType::Copper, u64::from(steps) * 5_000, now_ts)?;
             }
             GodArmAction::Evolve => {
                 self.consume_currency(CurrencyType::GodarmCoin, 200, now_ts)?;
                 self.consume_currency(CurrencyType::Copper, 25_000, now_ts)?;
             }
-            GodArmAction::Wash => { self.consume_currency(CurrencyType::GodarmCoin, u64::from(steps) * 20, now_ts)?; }
+            GodArmAction::Wash => {
+                let need_19007 = godarm_wash_stone_cost(cur_up).saturating_mul(steps);
+                if self.inventory.count_by_template(19_007) >= u64::from(need_19007) {
+                    bag_deltas.merge(self.remove_item_by_template_with_delta(19_007, need_19007)?.1);
+                    spent_19007 = need_19007;
+                } else {
+                    self.consume_currency(CurrencyType::GodarmCoin, u64::from(steps) * 20, now_ts)?;
+                }
+            }
             GodArmAction::ReplaceWash => {}
         }
 
-        let mut bag_deltas = BagDelta::new();
         let va_json = self.mutate_item_and_finish(item_id, &mut bag_deltas, |it| {
+            let up = va_u32(it, "upgrade_level", 0);
+            let max_v = godarm_wash_max(up);
             match action {
                 GodArmAction::Upgrade => {
-                    let next = va_u32(it, "upgrade_level", 0).saturating_add(steps).min(10);
+                    let next = up.saturating_add(steps).min(10);
                     it.va_item_text.insert("upgrade_level".into(), JsonValue::from(next));
+                    it.va_item_text.insert("godArm_wash".into(), godarm_triple_json([0, 0, 0]));
+                    it.va_item_text.insert("godArm_last_wash".into(), godarm_triple_json([0, 0, 0]));
                 }
                 GodArmAction::Evolve => {
                     let next = va_u32(it, "progress_level", 0) + 1;
                     it.va_item_text.insert("progress_level".into(), JsonValue::from(next));
                 }
                 GodArmAction::Wash => {
-                    it.va_item_text.insert("godArm_last_wash".into(), jobj! { "1" => u64::from(steps) * 120, "9" => u64::from(steps) * 30 });
+                    let cur_v = read_godarm_triple(&it.va_item_text, "godArm_wash");
+                    let step_v = [(max_v[0] / 10).max(120), (max_v[1] / 10).max(12), (max_v[2] / 10).max(12)];
+                    let delta = [
+                        step_v[0].saturating_mul(steps).min(max_v[0].saturating_sub(cur_v[0])),
+                        step_v[1].saturating_mul(steps).min(max_v[1].saturating_sub(cur_v[1])),
+                        step_v[2].saturating_mul(steps).min(max_v[2].saturating_sub(cur_v[2])),
+                    ];
+                    it.va_item_text.insert("godArm_last_wash".into(), godarm_triple_json(delta));
+                    if spent_19007 > 0 {
+                        record_godarm_wash_cost(&mut it.va_item_text, spent_19007);
+                    }
                 }
                 GodArmAction::ReplaceWash => {
-                    if let Some(last) = it.va_item_text.get("godArm_last_wash").cloned() {
-                        it.va_item_text.insert("godArm_wash".into(), last);
-                        it.va_item_text.insert("godArm_last_wash".into(), JsonValue::empty_object());
-                    }
+                    let cur_v = read_godarm_triple(&it.va_item_text, "godArm_wash");
+                    let last_v = read_godarm_triple(&it.va_item_text, "godArm_last_wash");
+                    let merged = [
+                        cur_v[0].saturating_add(last_v[0]).min(max_v[0]),
+                        cur_v[1].saturating_add(last_v[1]).min(max_v[1]),
+                        cur_v[2].saturating_add(last_v[2]).min(max_v[2]),
+                    ];
+                    it.va_item_text.insert("godArm_wash".into(), godarm_triple_json(merged));
+                    it.va_item_text.insert("godArm_last_wash".into(), godarm_triple_json([0, 0, 0]));
                 }
             }
             JsonValue::Object(it.va_item_text.clone())
         })?;
         Ok((va_json, bag_deltas))
+    }
+
+    pub fn godarm_one_key_wash(&mut self, item_id: u64, now_ts: u64) -> Result<([u32; 3], u32, BagDelta)> {
+        let snap = self.require_item_class(item_id, ItemClass::GodArm, "godarm_one_key_wash")?;
+        let cur_up = va_u32(&snap, "upgrade_level", 0);
+        let max_v = godarm_wash_max(cur_up);
+        let cur_v = read_godarm_triple(&snap.va_item_text, "godArm_wash");
+        let step_v = [(max_v[0] / 10).max(120), (max_v[1] / 10).max(12), (max_v[2] / 10).max(12)];
+        let need_steps = (0..3)
+            .map(|i| max_v[i].saturating_sub(cur_v[i]).div_ceil(step_v[i]))
+            .max()
+            .unwrap_or(0);
+        if need_steps == 0 {
+            return Ok((cur_v, 0, BagDelta::new()));
+        }
+
+        let per_step = godarm_wash_stone_cost(cur_up);
+        let avail_19007 = self.inventory.count_by_template(19_007).min(u64::from(u32::MAX)) as u32;
+        let mut bag_deltas = BagDelta::new();
+        let (do_steps, spent_19007) = if avail_19007 >= per_step {
+            let ds = need_steps.min(avail_19007 / per_step).max(1);
+            let spent = ds.saturating_mul(per_step);
+            bag_deltas.merge(self.remove_item_by_template_with_delta(19_007, spent)?.1);
+            (ds, spent)
+        } else {
+            let avail_coin_steps = (self.currency(CurrencyType::GodarmCoin) / 20).min(u64::from(u32::MAX)) as u32;
+            if avail_coin_steps == 0 {
+                return Err(PlayerError::InsufficientItemCount {
+                    template_id: 19_007,
+                    available: u64::from(avail_19007),
+                    required: u64::from(per_step),
+                });
+            }
+            let ds = need_steps.min(avail_coin_steps).max(1);
+            self.consume_currency(CurrencyType::GodarmCoin, u64::from(ds) * 20, now_ts)?;
+            (ds, 0)
+        };
+
+        let next_v = self.mutate_item_and_finish(item_id, &mut bag_deltas, |it| {
+            let merged = [
+                cur_v[0].saturating_add(step_v[0].saturating_mul(do_steps)).min(max_v[0]),
+                cur_v[1].saturating_add(step_v[1].saturating_mul(do_steps)).min(max_v[1]),
+                cur_v[2].saturating_add(step_v[2].saturating_mul(do_steps)).min(max_v[2]),
+            ];
+            it.va_item_text.insert("godArm_wash".into(), godarm_triple_json(merged));
+            it.va_item_text.insert("godArm_last_wash".into(), godarm_triple_json([0, 0, 0]));
+            if spent_19007 > 0 {
+                record_godarm_wash_cost(&mut it.va_item_text, spent_19007);
+            }
+            merged
+        })?;
+        Ok((next_v, spent_19007, bag_deltas))
+    }
+
+    pub fn godarm_cancel_wash(&mut self, item_id: u64) -> Result<BagDelta> {
+        self.require_item_class(item_id, ItemClass::GodArm, "godarm_cancel_wash")?;
+        let mut bag_deltas = BagDelta::new();
+        self.mutate_item_and_finish(item_id, &mut bag_deltas, |it| {
+            it.va_item_text.insert("godArm_last_wash".into(), godarm_triple_json([0, 0, 0]));
+        })?;
+        Ok(bag_deltas)
+    }
+
+    pub fn godarm_set_lock(&mut self, item_id: u64, locked: bool) -> Result<BagDelta> {
+        self.require_item_class(item_id, ItemClass::GodArm, "godarm_set_lock")?;
+        let mut bag_deltas = BagDelta::new();
+        self.mutate_item_and_finish(item_id, &mut bag_deltas, |it| {
+            it.va_item_text.insert("godArm_lock".into(), JsonValue::from(u32::from(locked)));
+        })?;
+        Ok(bag_deltas)
+    }
+
+    pub fn godarm_real_wash(&mut self, item_id: u64, slot_idx: usize, now_ts: u64) -> Result<(u32, BagDelta)> {
+        self.require_item_class(item_id, ItemClass::GodArm, "godarm_real_wash")?;
+        let idx = slot_idx.min(3);
+        let mut bag_deltas = BagDelta::new();
+        if self.inventory.count_by_template(19_011) >= 1 {
+            bag_deltas.merge(self.remove_item_by_template_with_delta(19_011, 1)?.1);
+        } else {
+            self.consume_currency(CurrencyType::Gold, 20, now_ts)?;
+        }
+        let wash_id = 101 + ((now_ts.wrapping_add(self.revision).wrapping_add(idx as u64 * 7)) % 19) as u32;
+        self.mutate_item_and_finish(item_id, &mut bag_deltas, |it| {
+            let mut last = read_godarm_quad(&it.va_item_text, "godArm_real_wash_last_info");
+            last[idx] = wash_id;
+            it.va_item_text.insert("godArm_real_wash_last_info".into(), godarm_quad_json(last));
+            let mut cnt = read_godarm_quad(&it.va_item_text, "godArm_real_wash_count");
+            cnt[idx] = cnt[idx].saturating_add(1);
+            it.va_item_text.insert("godArm_real_wash_count".into(), godarm_quad_json(cnt));
+        })?;
+        Ok((wash_id, bag_deltas))
+    }
+
+    pub fn godarm_real_wash_commit(&mut self, item_id: u64, slot_idx: usize, save: bool) -> Result<BagDelta> {
+        self.require_item_class(item_id, ItemClass::GodArm, "godarm_real_wash_commit")?;
+        let idx = slot_idx.min(3);
+        let mut bag_deltas = BagDelta::new();
+        self.mutate_item_and_finish(item_id, &mut bag_deltas, |it| {
+            let mut last = read_godarm_quad(&it.va_item_text, "godArm_real_wash_last_info");
+            if save && last[idx] > 0 {
+                let mut cur = read_godarm_quad(&it.va_item_text, "godArm_real_wash");
+                cur[idx] = last[idx];
+                it.va_item_text.insert("godArm_real_wash".into(), godarm_quad_json(cur));
+            }
+            last[idx] = 0;
+            it.va_item_text.insert("godArm_real_wash_last_info".into(), godarm_quad_json(last));
+        })?;
+        Ok(bag_deltas)
+    }
+
+    pub fn godarm_real_wash_swap(&mut self, src_id: u64, dst_id: u64) -> Result<BagDelta> {
+        if src_id == dst_id {
+            return Err(PlayerError::InvalidParameter("godarm_real_wash_swap requires two distinct GodArm items".into()));
+        }
+        let src_snap = self.require_item_class(src_id, ItemClass::GodArm, "godarm_real_wash_swap")?;
+        let dst_snap = self.require_item_class(dst_id, ItemClass::GodArm, "godarm_real_wash_swap")?;
+        let src_rw = read_godarm_quad(&src_snap.va_item_text, "godArm_real_wash");
+        let dst_rw = read_godarm_quad(&dst_snap.va_item_text, "godArm_real_wash");
+        let mut bag_deltas = BagDelta::new();
+        self.mutate_item_and_finish(src_id, &mut bag_deltas, |it| {
+            it.va_item_text.insert("godArm_real_wash".into(), godarm_quad_json(dst_rw));
+        })?;
+        self.mutate_item_and_finish(dst_id, &mut bag_deltas, |it| {
+            it.va_item_text.insert("godArm_real_wash".into(), godarm_quad_json(src_rw));
+        })?;
+        Ok(bag_deltas)
     }
 
     pub fn explore_soul(&mut self, times: u32, quick: bool, use_gold: bool, now_ts: u64) -> Result<ExploreSoulOutcome> {
@@ -1162,4 +1429,65 @@ impl PlayerProfile {
         self.bump_revision();
         Ok(ExploreSoulOutcome { created_spirits, spirit_coin_gained, copper_spent, gold_spent, npc_stage, bag_deltas })
     }
+}
+
+fn arm_refine_need_exp(quality: u8, lv: u32) -> u32 {
+    const TABLE_ORANGE: [u32; 10] = [70, 110, 180, 220, 280, 340, 380, 450, 480, 530];
+    const TABLE_PURPLE: [u32; 10] = [40, 80, 120, 180, 240, 300, 340, 380, 400, 440];
+    const TABLE_BLUE: [u32; 10] = [30, 60, 90, 150, 180, 220, 240, 270, 300, 330];
+    let (table, step) = if quality >= 5 {
+        (&TABLE_ORANGE, 50u32)
+    } else if quality == 4 {
+        (&TABLE_PURPLE, 40u32)
+    } else {
+        (&TABLE_BLUE, 30u32)
+    };
+    table.get(lv as usize).copied().unwrap_or_else(|| table[9].saturating_add(lv.saturating_sub(9).saturating_mul(step)))
+}
+
+fn godarm_wash_max(cur_up: u32) -> [u32; 3] {
+    [
+        2400u32.saturating_add(cur_up.saturating_mul(800)),
+        240u32.saturating_add(cur_up.saturating_mul(80)),
+        240u32.saturating_add(cur_up.saturating_mul(80)),
+    ]
+}
+
+fn godarm_wash_stone_cost(cur_up: u32) -> u32 {
+    match cur_up { 0..=1 => 1, 2..=4 => 2, 5..=7 => 3, _ => 4 }
+}
+
+fn read_godarm_triple(va: &BTreeMap<String, JsonValue>, key: &str) -> [u32; 3] {
+    let mut out = [0u32; 3];
+    if let Some(arr) = va.get(key).and_then(JsonValue::as_array) {
+        for (i, slot) in out.iter_mut().enumerate() {
+            *slot = arr.get(i).and_then(JsonValue::as_u64).unwrap_or(0) as u32;
+        }
+    }
+    out
+}
+
+fn godarm_triple_json(v: [u32; 3]) -> JsonValue {
+    JsonValue::Array(vec![JsonValue::from(v[0]), JsonValue::from(v[1]), JsonValue::from(v[2])])
+}
+
+fn read_godarm_quad(va: &BTreeMap<String, JsonValue>, key: &str) -> [u32; 4] {
+    let mut out = [0u32; 4];
+    if let Some(arr) = va.get(key).and_then(JsonValue::as_array) {
+        for (i, slot) in out.iter_mut().enumerate() {
+            *slot = arr.get(i).and_then(JsonValue::as_u64).unwrap_or(0) as u32;
+        }
+    }
+    out
+}
+
+fn godarm_quad_json(v: [u32; 4]) -> JsonValue {
+    JsonValue::Array(vec![JsonValue::from(v[0]), JsonValue::from(v[1]), JsonValue::from(v[2]), JsonValue::from(v[3])])
+}
+
+fn record_godarm_wash_cost(va: &mut BTreeMap<String, JsonValue>, spent_19007: u32) {
+    let mut cost_obj = va.get("godArm_wash_cost").and_then(JsonValue::as_object).cloned().unwrap_or_default();
+    let prev = cost_obj.get("19007").and_then(JsonValue::as_u64).unwrap_or(0);
+    cost_obj.insert("19007".into(), JsonValue::from(prev.saturating_add(u64::from(spent_19007))));
+    va.insert("godArm_wash_cost".into(), JsonValue::Object(cost_obj));
 }

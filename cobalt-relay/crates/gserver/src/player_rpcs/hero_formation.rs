@@ -441,7 +441,7 @@ pub(super) fn try_handle_hero_formation_rpc(
                             p.consume_currency(CurrencyType::Copper, cost, now_ts)?;
                             let lv = p.dress_info.entry(dress_id).or_insert(0);
                             *lv = (*lv).saturating_add(step);
-                            out = (*lv, cost);
+                            out = (step, cost);
                         }
                         "dress.set" => {
                             p.dress_id = dress_id;
@@ -1013,7 +1013,7 @@ pub(super) fn try_handle_hero_formation_rpc(
             if !(1..=8).contains(&slot) {
                 return rpc_err("invalid_formation_slot");
             }
-            ctx.mutate_sync_user(|p| p.buddy_lv_up(slot as u8, 10_000, now_ts), |_, lv| vmap!("ret" => "ok", "level" => lv as i32))
+            ctx.mutate_sync_user(|p| p.buddy_lv_up(slot as u8, 10_000, now_ts), |_, _lv| Value::String("ok".into()))
         }
 
         "formation.rebornBuddy" => {
@@ -1021,7 +1021,7 @@ pub(super) fn try_handle_hero_formation_rpc(
             if !(1..=8).contains(&slot) {
                 return rpc_err("invalid_formation_slot");
             }
-            ctx.mutate_sync_user(|p| Ok(p.reborn_buddy(slot as u8, 20, now_ts)?.1), |_, refund| vmap!("ret" => "ok", "copper" => refund))
+            ctx.mutate_sync_user(|p| Ok(p.reborn_buddy(slot as u8, 20, now_ts)?.1), |_, _refund| Value::String("ok".into()))
         }
 
         "formation.activateMorePower" | "formation.morePowerAutoLvUp" => ctx.mutate_sync_user(
@@ -1031,7 +1031,7 @@ pub(super) fn try_handle_hero_formation_rpc(
                 p.recalculate_fight_force();
                 Ok(p.formation.more_power_open_count)
             },
-            |_, lv| vmap!("ret" => "ok", "morePowerOpenCount" => lv as i32),
+            |_, lv| vmap!("ret" => "ok", "morePowerOpenCount" => lv as i32, "partner" => Value::empty_array()),
         ),
 
         "formation.addArming" | "hero.addArming" => {

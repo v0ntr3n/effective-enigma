@@ -450,7 +450,7 @@ setVisible(false)a._image_tips:setVisible(false)local b=g.mainData.heroFormation
 _nextGiftData.hunli_num>b then g.alertSuspend:showAlert(string.format(lang"translate_3884",a._nextGiftData.hunli_num))return
 end if not a:checkIsEnough()then g.alertSuspend:showAlert(lang"translate_855")return end a._proxy:soulPowUp(a._item,a.
 _nextGiftData.id)end function _tipsHandler(a)a._panel_tipsTou:setVisible(true)a._image_tips:setVisible(true)a._image_tips:
-setAnchorPoint(ccp(.5,1))a._listViewDes:removeAllChildrenWithCleanup(true)local b={}local c=70 local d=g.mainData.
+setAnchorPoint(ccp(.5,1))a._listViewDes:removeAllItems()local b={}local c=70 local d=g.mainData.
 heroFormationData:getAllSoulStone()for e,f in pairs(d)do if f then local h=SoulStoneSoulPowTipsCell1:new()h:_initGift(f)a.
 _listViewDes:pushBackCustomItem(h)end c=c+50 end local i=SoulStoneSoulPowTipsCell2:new()a._listViewDes:pushBackCustomItem(i)a
 ._image_tips:setPositionY(a._starImagePosY+120)a._image_tips:setSize(CCSize(454,c))a._listViewDes:setPositionY(a.

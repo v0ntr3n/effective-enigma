@@ -194,7 +194,7 @@ callback=function()g.moduleManager.open(g.panelNameConst_TM.dotaSweepPanel)end l
 quick_sweep then g.moduleManager.open(g.panelNameConst_TM.dotaQuickSweepPanel)else g.moduleManager.open(g.panelNameConst_TM.
 dotaSweepPanel)end end local text=string.format(lang("dota_sweep_tip"),normal_dota_max)g.alertManager:showRichTextAlert(text,
 confirmCbFun)end end end function backScene(self)self:_setLives()self:update_coin()super.backScene(self)end function dispose(
-self)self:_clearScheduler()sendNotification(g.menuConst_TM.NOTE_CAMPAIGN_CLEAR_STATE,{key=g.menuConst.CAMPAIGN_TOWER})super.
+self)self:_clearScheduler()sendNotification(g.menuConst_TM.NOTE_CAMPAIGN_CLEAR_STATE,{key=g.menuConst_TM.CAMPAIGN_TOWER})super.
 dispose(self)end function _clearScheduler(self)if self._schedulerId and self._schedulerId~=-1 then g.timerManager:
 removeTimer(self._schedulerId)end self._schedulerId=nil end function setStarItems(self,items)self:_clearScheduler()self.
 _schedulerId=g.timerManager:addTimer(1,function(...)self:updateTimeNum()end)end function updateChangeTime(self,note)self:

@@ -650,8 +650,8 @@ mod tests {
         let rounds_len = sweep_out.response.ret.get("rounds").and_then(DtoValue::as_array).map_or(0, |a| a.len());
         assert_eq!(rounds_len, 5);
         let dt_info = eng.dispatch(2001, &RpcRequest::new("dailytask.getInfo", vec![], 3), NOW).response.ret;
-        let dt3_num = dt_info.get("dailytask").and_then(|d| d.get("3")).and_then(|t| t.get("num")).and_then(DtoValue::as_u32);
-        assert_eq!(dt3_num, Some(5));
+        let dt2_num = dt_info.get("dailytask").and_then(|d| d.get("2")).and_then(|t| t.get("num")).and_then(DtoValue::as_u32);
+        assert_eq!(dt2_num, Some(5));
         if let Some(p) = eng.players.get_mut(&2001) {
             p.gold = 1_000;
         }
@@ -666,7 +666,7 @@ mod tests {
         assert!(actual_copy_rounds < 200);
         let dt_info2 = eng.dispatch(2001, &RpcRequest::new("dailytask.getInfo", vec![], 6), NOW).response.ret;
         let dt1_num = dt_info2.get("dailytask").and_then(|d| d.get("1")).and_then(|t| t.get("num")).and_then(DtoValue::as_u32);
-        assert_eq!(dt1_num, Some(1 + 1 + actual_copy_rounds));
+        assert_eq!(dt1_num, Some(1 + actual_copy_rounds));
     }
     #[test]
     fn new3_tm_and_elite_copy_reject_overflow_and_negative_ids() {

@@ -13,6 +13,8 @@ fn parse_server_id_num(server_id: &str) -> u32 {
 }
 
 fn clear_player_guild_fields(p: &mut PlayerState) {
+    p.guild_id = 0;
+    p.guild_name.clear();
     p.cross_guild_id = 0;
     p.cross_guild_name.clear();
     p.cross_guild_level = 1;
@@ -20,6 +22,8 @@ fn clear_player_guild_fields(p: &mut PlayerState) {
 }
 
 fn set_player_guild_fields(p: &mut PlayerState, guild: &CrossGuildRecord) {
+    p.guild_id = guild.guild_id;
+    p.guild_name = guild.guild_name.clone();
     p.cross_guild_id = guild.guild_id;
     p.cross_guild_name = guild.guild_name.clone();
     p.cross_guild_level = guild.guild_level;

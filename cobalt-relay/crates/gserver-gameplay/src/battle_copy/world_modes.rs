@@ -462,14 +462,16 @@ impl WorldBossAndRebelEngine {
         *self.boss_damage.entry(player.uid).or_insert(0) += dmg;
         *self.boss_attack_num.entry(player.uid).or_insert(0) += 1;
         self.boss_last_attack_time.insert(player.uid, now_ts);
+        let is_kill = self.boss_cur_hp == 0;
         Ok((
             DtoValue::map([
-                ("ret", DtoValue::from(1u32)),
+                ("ret", DtoValue::from(if is_kill { 2u32 } else { 1u32 })),
                 ("brid", DtoValue::from(brid)),
                 ("atk_hp", DtoValue::from(dmg)),
                 ("attack_time", DtoValue::from(now_ts)),
                 ("damage", DtoValue::from(dmg)),
                 ("boss_hp", DtoValue::from(self.boss_cur_hp)),
+                ("rank", DtoValue::from(1u32)),
                 ("br", DtoValue::Bytes(report_blob.clone())),
                 ("fightRet", DtoValue::Bytes(report_blob)),
             ]),
@@ -502,6 +504,9 @@ impl WorldBossAndRebelEngine {
                     ("va_open_envelope", DtoValue::Array(Vec::new())),
                     ("is_out_line", DtoValue::from(0u32)),
                     ("atk_hp", DtoValue::from(atk_hp)),
+                    ("total_atk_hp", DtoValue::from(atk_hp)),
+                    ("cd_num", DtoValue::from(0u32)),
+                    ("open_box_num", DtoValue::from(0u32)),
                     ("attack_time", DtoValue::from(self.boss_last_attack_time.get(&player.uid).copied().unwrap_or(0))),
                     ("attack_num", DtoValue::from(self.boss_attack_num.get(&player.uid).copied().unwrap_or(0))),
                     ("buy_num", DtoValue::from(0u32)),

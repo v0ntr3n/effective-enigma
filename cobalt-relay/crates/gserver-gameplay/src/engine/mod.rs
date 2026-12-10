@@ -112,6 +112,11 @@ pub fn rewrite_push_for_tm(pkt: &mut PushPacket) {
         }
         "re.crossGuild.boxProgress" => Some("tmRe.crossGuild.boxProgress"),
         "re.crossGuild.CGWScoreEnough" => Some("tmRe.crossGuild.CGWScoreEnough"),
+        "sc.switch.newSwitch" => Some("sc.tmSwitch.newSwitch"),
+        "re.user.copperOverMax" => Some("tmRe.user.copperOverMax"),
+        "town.addPlayer" => Some("tmTown.addPlayer"),
+        "town.delPlayer" => Some("tmTown.delPlayer"),
+        "town.move" => Some("tmTown.move"),
         _ => None,
     };
     if let Some(target) = mapped {

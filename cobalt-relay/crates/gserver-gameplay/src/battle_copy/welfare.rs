@@ -318,12 +318,69 @@ pub struct DailyTaskEngine {
     pub(super) completed_main_tasks: BTreeMap<u64, BTreeSet<u32>>,
 }
 
+fn daily_task_spec(task_id: u32) -> (u32, u32) {
+    match task_id {
+        1 => (10, 15),  // Phó Bản Thường 10 lần
+        2 => (5, 10),   // Chiến Luận Võ 5 lần
+        3 => (3, 10),   // Tiêu diệt 3 Quân Phỉ
+        4 => (5, 5),    // Cường hóa trang bị 5 lần
+        5 => (3, 5),    // Luyện trang bị 3 lần
+        6 => (3, 10),   // Cường hóa trang sức 3 lần
+        7 => (1, 5),    // Tăng cấp Võ Tướng 1 lần
+        8 => (3, 10),   // Chiêu mộ Tướng 3 lần
+        9 => (1, 10),   // Dùng NB chiêu mộ Tướng 1 lần
+        10 => (5, 10),  // Mua 5 Thể Lực Đơn
+        11 => (5, 10),  // Mua 5 Hoạt Lực Đơn
+        12 => (1, 5),   // Dùng Điểm Kim 1 lần
+        13 => (3, 10),  // Khiêu chiến Boss TG 3 lần
+        14 => (3, 10),  // Khiêu chiến địch 3 lần
+        15 => (3, 10),  // Khiêu chiến Tháp Ma Hồn 3 lần
+        16 => (1, 5),   // Cống hiến bang 1 lần
+        17 => (5, 10),  // Tấn công Phó Bản Tinh Anh 5 lần
+        18 => (1, 10),  // Phó Bản Ngày 1 lần
+        19 => (3, 10),  // Diệt Cường Địch 3 lần
+        20 => (1, 5),   // Mua thẻ 2 tháng
+        21 => (10, 5),  // Liệp Hồn 10 lần
+        22 => (1, 5),   // Chiếm khoáng 1 lần
+        23 => (1, 10),  // Vượt Ải Trảm Tướng 1 lần
+        24 => (1, 10),  // Tổ đội Quần Anh Tranh Bá 1 lần
+        25 => (1, 5),   // Tỷ võ liên server 1 lần
+        26 => (1, 5),   // Chiến Thần Binh Chủng 1 lần
+        27 => (1, 5),   // Tạo mới Thần Thú Động 1 lần
+        28 => (10, 5),  // Tặng hoạt lực 10 hảo hữu
+        29 => (2, 5),   // Chiến Phó Bản Bang 2 lần
+        30 => (1, 5),   // Chiến Thí Luyện Bang 1 lần
+        31 => (5, 10),  // Tiêu diệt Địch Thế Giới 5 lần
+        32 => (1, 5),   // Nuôi Pet 1 lần
+        33 => (1, 10),  // Chiêu mộ Thần Binh Đài 1 lần
+        34..=39 => (1, 5),
+        _ => (1, 10),
+    }
+}
+
+fn lua_daily_task_status(internal_status: u32) -> u32 {
+    match internal_status {
+        0 => 2, // TaskConsts.STATUS_ACCEPT
+        1 => 3, // TaskConsts.STATUS_CAN_SUBMIT
+        _ => 4, // TaskConsts.STATUS_COMPLETE
+    }
+}
+
+fn daily_task_entry_dto(prog: &DailyTaskProgress) -> DtoValue {
+    DtoValue::map([
+        ("task_status", DtoValue::from(lua_daily_task_status(prog.status))),
+        ("status", DtoValue::from(prog.status)),
+        ("num", DtoValue::from(prog.num)),
+    ])
+}
+
 impl DailyTaskEngine {
     fn ensure_seeded(&mut self, uid: u64) {
         let map = self.tasks.entry(uid).or_default();
         if map.is_empty() {
-            for (tid, st, num) in [(1, 1, 1), (2, 1, 1), (3, 0, 0)] {
-                map.insert(tid, DailyTaskProgress { status: st, num, target: 1, score: 20 });
+            for tid in 1..=39u32 {
+                let (target, score) = daily_task_spec(tid);
+                map.insert(tid, DailyTaskProgress { status: 0, num: 0, target, score });
             }
         }
     }
@@ -335,20 +392,33 @@ impl DailyTaskEngine {
         self.completed_main_tasks.remove(&uid);
     }
 
-    pub fn record_progress(&mut self, uid: u64, task_id: u32, add_num: u32, target: u32) {
+    pub fn record_progress(&mut self, uid: u64, task_id: u32, add_num: u32, _target: u32) {
+        let _ = self.record_progress_push(uid, task_id, add_num);
+    }
+
+    pub fn record_progress_push(&mut self, uid: u64, task_id: u32, add_num: u32) -> Option<PushPacket> {
+        if task_id == 0 || add_num == 0 {
+            return None;
+        }
         self.ensure_seeded(uid);
+        let (target, score) = daily_task_spec(task_id);
         let entry = self
             .tasks
             .entry(uid)
             .or_default()
             .entry(task_id)
-            .or_insert(DailyTaskProgress { status: 0, num: 0, target: target.max(1), score: 20 });
+            .or_insert(DailyTaskProgress { status: 0, num: 0, target, score });
         if entry.status < 2 {
+            entry.target = target;
+            entry.score = score;
             entry.num = entry.num.saturating_add(add_num);
             if entry.num >= entry.target.max(1) {
                 entry.status = 1;
             }
+            let payload = DtoValue::map([(task_id.to_string(), daily_task_entry_dto(entry))]);
+            return Some(PushPacket { callback_name: "dailytask.updateTask".to_owned(), ret: payload, time: 0 });
         }
+        None
     }
 
     pub fn get_info(&mut self, player: &PlayerState) -> DtoValue {
@@ -358,7 +428,7 @@ impl DailyTaskEngine {
         let mut va_active_task = BTreeMap::new();
         for (&tid, prog) in &self.tasks[&player.uid] {
             let key = tid.to_string();
-            dailytask_map.insert(key.clone(), DtoValue::map([("status", DtoValue::from(prog.status)), ("num", DtoValue::from(prog.num))]));
+            dailytask_map.insert(key.clone(), daily_task_entry_dto(prog));
             va_active_task.insert(key, DtoValue::from(prog.num));
         }
         let mut va_receive_point = BTreeMap::new();
@@ -393,7 +463,7 @@ impl DailyTaskEngine {
             if prog.num < prog.target {
                 return Err("task_not_finished");
             }
-            prog.score.max(20)
+            prog.score.max(5)
         };
         let mut task_rewards = gserver_data::authentic_mode("daily_task", task_id)
             .map(|r| authentic_triples_to_rewards(&r.rewards))
@@ -401,9 +471,14 @@ impl DailyTaskEngine {
         if task_rewards.is_empty() {
             task_rewards = vec![RewardEntry::Gold(20), RewardEntry::Copper(20_000)];
         }
-        let pushes = grant_rewards_to_player(player, &task_rewards, now_ts)?;
+        let mut pushes = grant_rewards_to_player(player, &task_rewards, now_ts)?;
         if let Some(prog) = self.tasks.get_mut(&player.uid).and_then(|m| m.get_mut(&task_id)) {
             prog.status = 2;
+            pushes.push(PushPacket {
+                callback_name: "dailytask.updateTask".to_owned(),
+                ret: DtoValue::map([(task_id.to_string(), daily_task_entry_dto(prog))]),
+                time: now_ts,
+            });
         }
         let p = self.active_points.entry(player.uid).or_insert(0);
         *p += gained_score;
@@ -423,38 +498,44 @@ impl DailyTaskEngine {
     }
 
     pub fn receive_all_task(&mut self, player: &mut PlayerState, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+        const ACTIVE_BOX_SCORES: [u32; 5] = [30, 60, 90, 120, 185];
         self.ensure_seeded(player.uid);
         let (mut claimed_tasks, mut added_score) = (0u32, 0u32);
         if let Some(task_map) = self.tasks.get(&player.uid) {
             for prog in task_map.values() {
                 if prog.status < 2 && prog.num >= prog.target {
                     claimed_tasks += 1;
-                    added_score += prog.score.max(20);
+                    added_score += prog.score.max(5);
                 }
             }
         }
         let total_pts = self.active_points.get(&player.uid).copied().unwrap_or(0) + added_score;
         let existing_boxes = self.claimed_score_boxes.get(&player.uid);
-        let claimed_boxes = [20u32, 40, 60, 80, 100, 120]
+        let claimed_boxes = ACTIVE_BOX_SCORES
             .into_iter()
             .filter(|&s| total_pts >= s && !existing_boxes.is_some_and(|b| b.contains(&s)))
             .count() as u32;
         let total_gold = i64::from(claimed_tasks * 20 + claimed_boxes * 50);
-        let pushes = if total_gold > 0 {
+        let mut pushes = if total_gold > 0 {
             grant_rewards_to_player(player, &[RewardEntry::Gold(total_gold), RewardEntry::Copper(i64::from(claimed_tasks) * 20_000)], now_ts)?
         } else {
             Vec::new()
         };
+        let mut updated_map = BTreeMap::new();
         if let Some(task_map) = self.tasks.get_mut(&player.uid) {
-            for prog in task_map.values_mut() {
+            for (&tid, prog) in task_map.iter_mut() {
                 if prog.status < 2 && prog.num >= prog.target {
                     prog.status = 2;
+                    updated_map.insert(tid.to_string(), daily_task_entry_dto(prog));
                 }
             }
         }
+        if !updated_map.is_empty() {
+            pushes.push(PushPacket { callback_name: "dailytask.updateTask".to_owned(), ret: DtoValue::Map(updated_map), time: now_ts });
+        }
         self.active_points.insert(player.uid, total_pts);
         let boxes_mut = self.claimed_score_boxes.entry(player.uid).or_default();
-        for s in [20u32, 40, 60, 80, 100, 120] {
+        for s in ACTIVE_BOX_SCORES {
             if total_pts >= s {
                 boxes_mut.insert(s);
             }
@@ -484,6 +565,7 @@ impl DailyTaskEngine {
             .get(&uid)
             .map(|m| {
                 m.iter()
+                    .filter(|(_, p)| p.status > 0 || p.num > 0)
                     .map(|(&tid, p)| {
                         (tid.to_string(), DtoValue::array([DtoValue::from(p.status), DtoValue::from(p.num), DtoValue::from(p.target), DtoValue::from(p.score)]))
                     })
@@ -506,24 +588,17 @@ impl DailyTaskEngine {
 
     pub fn import_player_state(&mut self, uid: u64, data: &DtoValue) {
         let Some(m) = data.as_map() else { return };
+        self.ensure_seeded(uid);
         if let Some(tm) = m.get("tasks").and_then(DtoValue::as_map) {
-            let map: BTreeMap<u32, DailyTaskProgress> = tm
-                .iter()
-                .filter_map(|(k, v)| {
-                    let arr = v.as_array().filter(|a| a.len() >= 4)?;
-                    Some((
-                        k.parse().ok()?,
-                        DailyTaskProgress {
-                            status: arr[0].as_u32().unwrap_or(0),
-                            num: arr[1].as_u32().unwrap_or(0),
-                            target: arr[2].as_u32().unwrap_or(1),
-                            score: arr[3].as_u32().unwrap_or(0),
-                        },
-                    ))
-                })
-                .collect();
-            if !map.is_empty() {
-                self.tasks.insert(uid, map);
+            let map = self.tasks.entry(uid).or_default();
+            for (k, v) in tm {
+                let Ok(tid) = k.parse::<u32>() else { continue };
+                let Some(arr) = v.as_array().filter(|a| a.len() >= 4) else { continue };
+                let (target, score) = daily_task_spec(tid);
+                let num = arr[1].as_u32().unwrap_or(0);
+                let saved_status = arr[0].as_u32().unwrap_or(0);
+                let status = if saved_status >= 2 { 2 } else if num >= target { 1 } else { 0 };
+                map.insert(tid, DailyTaskProgress { status, num, target, score });
             }
         }
         if let Some(v) = m.get("active_points").and_then(DtoValue::as_u32).filter(|&v| v > 0) {

@@ -2424,7 +2424,7 @@ Logger.showFatal(string.format("找不到对应武将列传id，请策划查询�
 local d=a.bookData[b].cData.item_ids local e=true local f=g.mainData.bagData for h,i in ipairs(d)do if f:getNumByTempId(
 i)==0 then e=false break end end if e then g.loadingManager:showDataLoading("heroLegendOpen")g.network:sendMsg(g.
 netConst.CS_HEROLEGEND_OPEN,function(d,e)a:onOpenBook(d,b,c)end,{b})else g.alertSuspend:showAlert(lang("translate_1301")
-)end end function onOpenBook(a,b,c,d)a.bookData[c].isHave=true local e=g.databaseManager.heroLegendBookReader:
+)end end function onOpenBook(a,b,c,d)if g and g.loadingManager then pcall(g.loadingManager.hideDataLoading,g.loadingManager,"heroLegendOpen")end a.bookData[c].isHave=true local e=g.databaseManager.heroLegendBookReader:
 getRowById(c)g.attrUtil:addAttrs(a.attrMap,e.activate_attribute_base)g.attrUtil:addAttrs(a.bonusAttrMap,e.
 activate_attribute_pencent)a.chapterTable[e.chapter].haveNum=a.chapterTable[e.chapter].haveNum+1 a.allOpenNum=a.
 allOpenNum+1 local f=g.databaseManager.heroLegendMasterReader:getRowById(1)if a.allOpenNum==f.open_lv[a.masterLv+1]then

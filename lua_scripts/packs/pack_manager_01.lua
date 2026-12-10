@@ -3042,7 +3042,7 @@ _nextSceneName=nil if not ok and g and g.loadingManager and g.loadingManager.hid
 g.loadingManager)end sendNotification(g.noteConst.SCENE_CHANGE_NOTE)end function backScene()moduleManagerController:backScene()
 sendNotification(g.noteConst.SCENE_CHANGE_NOTE)end function openPanel(a,b)moduleManagerController:openPanel(a,b)end
 function popupPanel(a,b)moduleManagerController:popupPanel(a,b)end function initData()if moduleMap~=nil then return true
-end moduleMap=moduleMap or{}moduleMap[g.sceneNameConst.mainScene]={openMode=openScene,isNotShowSwitchLoading=true}
+end moduleMap=setmetatable(moduleMap or{},{__newindex=function(t,k,v)if k~=nil then rawset(t,k,v)end end})moduleMap[g.sceneNameConst.mainScene]={openMode=openScene,isNotShowSwitchLoading=true}
 moduleMap[g.sceneNameConst.mainTestScene]={openMode=openScene,isNotShowSwitchLoading=true}moduleMap[g.sceneNameConst.createUserScene]
 ={openMode=openScene,isNotShowSwitchLoading=true}moduleMap[g.sceneNameConst.normalFightScene]={openMode=openScene,
 isNotShowSwitchLoading=true,notLeaveBarrage=true}moduleMap[g.sceneNameConst.testFightScene]={openMode=openScene}
@@ -4763,7 +4763,7 @@ b]=nil end end function _callFrameFunc(a)if a._killed or not a.frameHandlerMap t
 pairs(a.frameHandlerMap)do b[#b+1]=c end for e=1,#b do if a._killed or not a.frameHandlerMap then return end local f=a.frameHandlerMap[
 b[e]]if f then f()end end end function addTimer(a,b,c,d,e,f,g,h)if a._killed then return-1 end h=h or 0 e=e or 0 if e==0
 and(b==0 or b==nil)then Logger.showFatal("计时器添加的interval是nil或0")return-1 end if e<0 then Logger.showFatal(
-"我依然不想说话，repeatNum是负的。。。")return-1 end b=b or 1/60 if b<0 then Logger.showFatal("我不想说话，倒计时是负的。。。")return-1 end if b==1
+"我依然不想说话，repeatNum是负的。。。")return-1 end b=b or 1/60 if b<0 then b=1/60 end if b==1
 and c==nil and e>1 then Logger.showTrace("interval是1，onTimer是nil，repeatNum大于1，我需要了解一下需求")end local i=a:createNewId()
 local j=a:currentTime()+b+h local k=creatTimer(i,b,c,d,e,f,g,h)a:insertTime(j,k)a.idArr[i]=k return i end function
 enterFrameHandler(a)if a._killed or a.pause then return end a:_callFrameFunc()if a._killed or not a.timeMark or#a.timeMark

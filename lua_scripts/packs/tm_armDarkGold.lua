@@ -146,7 +146,7 @@ o=d.darkGold_level_attr_index+1 d:darkGoldLevelUpQuick(b.treasure_dark_gold_rank
 darkGold_level_attr_index local q=0 for r=o,p do q=q+g.databaseManager_TM.treasureDarkGoldUpReader:getRowById(r).coin end g.
 mainData_TM.userdata:delCopper(q)elseif(ArmConst.isPet(d.type))then local s=d.darkGold_level_attr_index d:
 darkGoldLevelUpQuick(b.pet_dark_gold_rank,b.pet_dark_gold_level)local t=d["dbItem"]["darkGold_cost_coin"]local u=
-new_darkGold_level_attr_index-s g.mainData_TM.userdata:delCopper(t*u)end if(d:isDarkGoldMax())then if d.formationPos then
+d.darkGold_level_attr_index-s g.mainData_TM.userdata:delCopper(t*u)end if(d:isDarkGoldMax())then if d.formationPos then
 local v=g.mainData_TM.heroFormationData:updateArmUnionState(d.formationPos)g.tipsManager:showAttributeChangeTips({["union"]=v
 ,["gap"]=-50})end sendNotification(g.noteConst_TM.ARM_TO_GOLD_OK,d)d:initSuit()end if(e)then e()end end end end)_R(
 "game/game_TM/modules_TM/armDarkGold/ArmDarkGoldUtil",function(...)module(...,_SM"armDarkGold.ArmDarkGoldUtil",_PS)super=

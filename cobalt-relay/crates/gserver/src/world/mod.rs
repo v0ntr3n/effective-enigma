@@ -768,6 +768,42 @@ impl ServerWorld {
             }
             return match player_res {
                 Ok(mut ok) => {
+                    if let Some((task_id, add_num)) = match norm_world_method.as_str() {
+                        "forge.reinforceArm" | "forge.reinforce" => Some((4u32, 1u32)),
+                        "forge.autoReinforceArm" => Some((4, 5)),
+                        "forge.upgradeArm" | "forge.upgradeArmUpLevel" | "forge.upgrade" => Some((5, 1)),
+                        "forge.reinforceTreasure" => Some((6, 1)),
+                        "hero.heroLevelUp" | "hero.levelUp" | "hero.addExp" => Some((7, 1)),
+                        "user.buyCopper" | "alchemy.alchemy" | "alchemy.buy" => Some((12, 1)),
+                        "forge.exploreSoul" | "exploreSoul.explore" | "exploreSoul.quickExplore" => {
+                            let n = if norm_world_method == "exploreSoul.quickExplore" {
+                                5
+                            } else {
+                                req.args.first().and_then(Value::as_i64).unwrap_or(1).clamp(1, 50) as u32
+                            };
+                            Some((21, n))
+                        }
+                        "mine.attack" | "worldMine.attack" | "mine.capture" | "mine.occupy" => Some((22, 1)),
+                        "passcity.pass" | "passcity.sweep" | "passcity.sweepByAssistant" => Some((23, 1)),
+                        "friendEnergy.presentEnergy" | "friendEnergy.presentEnergyForList" | "friendEnergy.oneKeyReceiveAndPresent" => Some((28, 1)),
+                        "forge.reinforcePet" | "pet.feed" | "pet.feedOneKey" => Some((32, 1)),
+                        _ => None,
+                    } {
+                        let dt = if is_tm_realm { &mut gameplay.tm_daily_task } else { &mut gameplay.daily_task };
+                        if let Some(tp) = dt.record_progress_push(uid, task_id, add_num) {
+                            let cb = if is_tm_realm { "tmDailytask.updateTask" } else { "dailytask.updateTask" };
+                            ok.caller_pushes.push(
+                                S2cEnvelope::push(cb, dto_to_amf3(&tp.ret, true)).with_time(now_i64),
+                            );
+                            if let Some(exp) = dt.export_player_state(uid) {
+                                let exp_json = crate::bridge::dto_to_player_json(&exp);
+                                let _ = store.mutate_player(uid, now_ts, |p| {
+                                    p.raffle_state.insert("gp_daily_task".to_owned(), exp_json);
+                                    Ok(())
+                                });
+                            }
+                        }
+                    }
                     if is_tm_realm {
                         for env in &mut ok.caller_pushes {
                             if let Some(ref mut cb) = env.callback_name {

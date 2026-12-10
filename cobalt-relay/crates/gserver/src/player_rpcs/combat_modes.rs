@@ -172,6 +172,7 @@ fn build_passcity_info_value(p: &PlayerProfile, state_key: &str) -> Value {
         .unwrap_or_default();
 
     let mut arr_hero_entries = Vec::new();
+    let mut arr_hero_hids = Vec::new();
     for (&slot, &hid) in &p.formation.position {
         if hid == 0 { continue; }
         let Some(h) = p.heroes.get(&hid) else { continue };
@@ -187,20 +188,25 @@ fn build_passcity_info_value(p: &PlayerProfile, state_key: &str) -> Value {
             .and_then(PlayerJson::as_i64)
             .unwrap_or(50)
             .clamp(0, 100) as i32;
-        arr_hero_entries.push((
-            slot.to_string(),
+        let hp_pct = ((cur_hp.saturating_mul(100)) / max_hp).clamp(0, 100) as i32;
+        let hero_fc = (stats.max_hp / 5 + stats.effective_atk * 4 + stats.pdef * 2 + stats.mdef * 2).max(1) as u64;
+        arr_hero_hids.push(u64_to_amf3(hid));
+        arr_hero_entries.push(
             vmap!(
                 "hid" => hid,
                 "htid" => h.htid as i32,
                 "level" => h.level as i32,
                 "evolve_level" => h.evolve_level as i32,
+                "hero_fight_force" => hero_fc,
+                "hpPercent" => hp_pct,
                 "curHp" => cur_hp as u64,
                 "currHp" => cur_hp as u64,
                 "maxHp" => max_hp as u64,
                 "curRage" => cur_rage,
+                "maxRage" => 100i32,
                 "position" => (slot.saturating_sub(1)) as i32,
             ),
-        ));
+        );
     }
     let va_box_arr: Vec<Value> = st
         .get("opened_boxes")
@@ -227,13 +233,13 @@ fn build_passcity_info_value(p: &PlayerProfile, state_key: &str) -> Value {
         "elite_buy_attack_num" => get_i32("elite_buy_attack_num", 0),
         "elite_max_layer" => get_i32("elite_max_layer", (max_layer / 6).clamp(1, 20)),
         "elite_cur_layer" => get_i32("elite_cur_layer", 0),
-        "end_layer" => max_layer,
-        "va_list" => Value::empty_array(),
+        "end_layer" => get_i32("end_layer", 0),
+        "va_list" => Value::dense_array(arr_hero_hids),
         "va_position" => st
             .get("va_position")
             .map(player_json_to_amf3)
             .unwrap_or_else(Value::empty_array),
-        "va_team" => vmap!("arrHero" => Value::map(arr_hero_entries)),
+        "va_team" => vmap!("arrHero" => Value::dense_array(arr_hero_entries)),
         "va_box" => Value::dense_array(va_box_arr),
     )
 }
@@ -255,8 +261,11 @@ pub(super) fn try_handle_pve_combat_modes_rpc(
             "gotoBattle" => ctx.mutate_quiet(|p| {
                 let mut st = p13_load_state(p, state_key);
                 let begin = st.get("begin_layer").and_then(PlayerJson::as_u64).unwrap_or(0);
-                st.insert("stage".into(), PlayerJson::from(2u32));
+                let atk_num = st.get("attack_num").and_then(PlayerJson::as_u64).unwrap_or(0).saturating_add(1);
+                st.insert("stage".into(), PlayerJson::from(1u32));
+                st.insert("attack_num".into(), PlayerJson::from(atk_num));
                 st.insert("now_layer".into(), PlayerJson::from(begin));
+                st.insert("end_layer".into(), PlayerJson::from(0u32));
                 st.remove("hero_hp");
                 st.remove("hero_rage");
                 st.remove("last_sim_layer");
@@ -652,7 +661,11 @@ pub(super) fn try_handle_pve_combat_modes_rpc(
             }
             "endBattle" => ctx.mutate_quiet(|p| {
                 let mut st = p13_load_state(p, state_key);
-                st.insert("stage".into(), PlayerJson::from(1u32));
+                st.insert("stage".into(), PlayerJson::from(2u32));
+                st.insert("now_layer".into(), PlayerJson::from(0u32));
+                st.insert("end_layer".into(), PlayerJson::from(0u32));
+                st.remove("hero_hp");
+                st.remove("hero_rage");
                 p.va_config.insert(state_key.into(), PlayerJson::Object(st));
                 Ok(vmap!(
                     "end_reward" => Value::empty_array(),
@@ -706,7 +719,7 @@ pub(super) fn try_handle_pve_combat_modes_rpc(
             }
             "sweepEliteNPC" | "sweepEliteNpcByAssistant" => {
                 let is_assist = sub == "sweepEliteNpcByAssistant";
-                let cnt = arg_i64(req, 0).unwrap_or(1).clamp(1, 10) as u32;
+                let cnt = arg_i64(req, 1).or_else(|| arg_i64(req, 0)).unwrap_or(1).clamp(1, 10) as u32;
                 let elite_cur = {
                     let Some(snap) = ctx.store.get_player(uid) else {
                         return rpc_err("player_missing");

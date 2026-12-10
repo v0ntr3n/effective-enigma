@@ -988,7 +988,7 @@ local c=a:getRechargeLessTime()if a._rechargeId>0 and a:getRechargeLessTime()>0 
 c,nil,a._rechargeTimeEnd,1,nil,a)end end function _rechargeTimeEnd(a)a._fullScoreTime=0 a._rechargeId=0 a._score=0 end
 function receiveAllBenefit(a,b)a._allBenefitInfo[b]=true a:resetRpState()end function fixedTimeRefreshData(a)a:
 reloadData()end function regRefreshDataCb(a,b)a._refreshDataCb=b end function _reload(a)local b=function(b)a:parseData(b
-)if a._lock then g.timerManager:addTimer(5,nil,a._reload,1)return end g.loadingManager:hideDataLoading()a:resetRpState()
+)if a._lock then g.timerManager:addTimer(5,nil,a._reload,1,nil,a)return end g.loadingManager:hideDataLoading()a:resetRpState()
 if a._refreshDataCb then a._refreshDataCb()end end g.network:sendMsg(a:methodName(),b)end function reloadData(a)g.
 loadingManager:showDataLoading()a:_reload()end function checkHasRedPoint(a)if a._lock then a:reloadData()return false
 end if not a._isInitedFirst then a._isInitedFirst=true return true end return a:checkHasRechargeRp()or a:
@@ -1004,8 +1004,8 @@ return a._allPeopleNum end function isRecharge(a)return a._isRecharge end functi
 end function getRechargeNum(a)return a._clientRechargeNum end function getPosByDiscountId(a,b)return a._discountInfo[b]
 end function getDiscountSelfBuyNumById(a,b)return a._discountBuyNumInfo[b]or 0 end function getDiscountBuyNumById(a,b)
 return a._discountBuyInfo[b]or 0 end function isReceiveBenifitById(a,b)return a._allBenefitInfo[b]end function
-getFullScoreTime(a)return a._fullScoreTime or 0 end function getRechargeLessTime(a)local b=g.festivalManager:getDb(g.
-festivalConst.ACTIVITY_BUSINESSMAN):getRowById(1)local c=a:getFullScoreTime()+b.dis_time*3600 return c-g.timeManager:
+getFullScoreTime(a)return a._fullScoreTime or 0 end function getRechargeLessTime(a)local db=g.festivalManager:getDb(g.
+festivalConst.ACTIVITY_BUSINESSMAN)local b=db and db:getRowById(1)if not b or not b.dis_time then return 0 end local c=a:getFullScoreTime()+b.dis_time*3600 return c-g.timeManager:
 getServerTime()end function getRewardConfigtList(a)local b={}local c=g.festivalManager:getDb(g.festivalConst.
 ACTIVITY_BUSINESSMAN):getRowById(1)local d=1 while(true)do local e=c["number"..d]if e then b[d]={id=d,count=e,rewards=c[
 "all_reward"..d],}else break end d=d+1 end return b end end)_R("game/gamedata/ActivityCakeData",function(...)module(...,

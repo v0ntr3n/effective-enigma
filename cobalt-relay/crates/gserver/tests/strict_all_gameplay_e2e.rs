@@ -1628,8 +1628,11 @@ fn wave2_all_playable_modes_pipelined_resilience_and_b08_b19_restart_e2e() {
         ("achievements.getShowAchievementsPointReward", vargs![]),
         ("online.getOnlineInfo", vargs![]),
         ("online.recv", vargs![1]),
+        ("copy.sweep", vargs![1001, 100101, 10]),
+        ("arena.sweep", vargs![1, 5]),
         ("dailytask.getInfo", vargs![]),
         ("dailytask.receiveTask", vargs![1]),
+        ("dailytask.receiveTask", vargs![2]),
         ("dailytask.receiveActivePoint", vargs![20]),
         ("dailytask.receiveAllTask", vargs![]),
         ("achievements.getShowAchievements", vargs![]),
@@ -2480,7 +2483,15 @@ fn m3_core_gameplay_hardening_all_rpcs_dual_socket_and_wal_restart_e2e() {
     let sh_gk = sh_info.ret.i64("goods_key").unwrap_or(0).to_string();
     client.ok("shop.buy", vargs![1, sh_gk, 1, 101, 1]);
     let _ = client.call_rpc("chat.sendWorld", vargs![1, "/copper 100000"], false);
-    client.ok("dailytask.receiveTask", vargs![1]);
+    client.ok_all(&[
+        ("copy.attack", vargs![1001, 100101]),
+        ("copy.pass", vargs![1001, 100101]),
+        ("copy.sweep", vargs![1001, 100101, 9]),
+        ("dailytask.receiveTask", vargs![1]),
+        ("heroLegend.open", vargs![1001]),
+        ("heroLegendCopy.attack", vargs![7001, 700101]),
+        ("heroLegendCopy.pass", vargs![7001, 700101, 7]),
+    ]);
 
     // Task 8: TimeMachine + Evaluate + Forge + Exchange + Arena extra + Activities + OnlineFestival
     let tm_ent_first = client.ok("tmUser.enter", vargs![]);
@@ -2584,6 +2595,25 @@ fn m3_core_gameplay_hardening_all_rpcs_dual_socket_and_wal_restart_e2e() {
         ("dailytask.receiveTask", vargs![1], "task_already_claimed"),
         ("onlineFestival.receive", vargs![1], "invalid_parameter:already_claimed"),
     ]);
+    let post_dt = client2.ok("dailytask.getInfo", vargs![]);
+    assert_eq!(
+        post_dt.get_field("dailytask").and_then(|d| d.get_field("1")).and_then(|t| t.get_field("task_status")).and_then(Value::as_i64),
+        Some(4),
+        "claimed dailytask must retain task_status=4 after cold restart"
+    );
+    let post_hl = client2.ok("heroLegend.getInfo", vargs![]);
+    let hl_books: Vec<i64> = match post_hl {
+        Value::Array { dense, .. } => dense.iter().filter_map(Value::as_i64).collect(),
+        _ => Vec::new(),
+    };
+    assert!(hl_books.contains(&1001), "heroLegend.open(1001) must survive cold restart, got {hl_books:?}");
+    let post_hlc = client2.ok("heroLegendCopy.getList", vargs![]);
+    assert_eq!(post_hlc.i64("attack_num"), Some(1), "heroLegendCopy attack_num must survive cold restart");
+    assert_eq!(
+        post_hlc.get_field("copyData").and_then(|d| d.get_field("7001")).and_then(|c| c.get_field("star")).and_then(Value::as_i64),
+        Some(3),
+        "heroLegendCopy chapter 7001 stars must survive cold restart"
+    );
 
     drop(client2);
     server2.shutdown();
@@ -4425,7 +4455,7 @@ fn m4_t5_tier5_adversarial_hardening_regression_strict_all() {
         .call_rpc("dailytask.getInfo", vec![], false)
         .ret
         .get_field("dailytask")
-        .and_then(|d| d.get_field("3"))
+        .and_then(|d| d.get_field("2"))
         .and_then(|t| t.get_field("num"))
         .and_then(Value::as_i64)
         .unwrap_or(0);
@@ -4435,11 +4465,11 @@ fn m4_t5_tier5_adversarial_hardening_regression_strict_all() {
         .call_rpc("dailytask.getInfo", vec![], false)
         .ret
         .get_field("dailytask")
-        .and_then(|d| d.get_field("3"))
+        .and_then(|d| d.get_field("2"))
         .and_then(|t| t.get_field("num"))
         .and_then(Value::as_i64)
         .unwrap_or(0);
-    assert_eq!(dt_after - dt_before, 5, "NEW-2 arena.sweep([target, 100]) must advance dailytask['3']['num'] by 5, not 100");
+    assert_eq!(dt_after - dt_before, 5, "NEW-2 arena.sweep([target, 100]) must advance dailytask['2']['num'] by 5, not 100");
 
     // NEW-3: timeMachineCopy / ecopy / copy.sweep reject >= 2^32 and negative IDs cleanly
     let ov_1001 = Value::Double(((1u64 << 32) + 1001) as f64);

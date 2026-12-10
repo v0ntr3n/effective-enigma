@@ -273,8 +273,8 @@ NOTE_FIREWORK_DISPLAY_CHICK)end end end function checkModulesData(self)self.enSh
 enShopProxy:checkRedPoint()end)g.actRedPointManager:getState()g.actMergeRedPointManager:getState()g.mainData.mapManData:
 checkRedPoint()g.mainData.bagData:checkRedPoint()g.mainData.babelTowerData:checkRedPoint()g.mainData.brochureUpgradeData:
 checkRedPoint()g.mainData.halidomData:checkRedPoint()g.mainData.bingFuData:checkRedPoint()g.mainData.jointSkillData:
-checkRedPoint()g.actStarRedPointManager:getState()self.enCampaignProxy:checkDataAvialable(function()self.enCampaignProxy:
-getState()end)if self.proxy:checkQiRiButttonShow()then self.actSevenDayProxy=ActSevenDayProxy:ins()self.actSevenDayProxy:
+checkRedPoint()g.actStarRedPointManager:getState()if self.enCampaignProxy then self.enCampaignProxy:checkDataAvialable(function()if self.enCampaignProxy then self.enCampaignProxy:
+getState()end end)end if self.proxy:checkQiRiButttonShow()then self.actSevenDayProxy=ActSevenDayProxy:ins()self.actSevenDayProxy:
 checkDataAvialable(function(...)if self.actSevenDayProxy then self.actSevenDayProxy:getState()end end)end if self.proxy:
 checkQiRiButttonShow2()then self.actSevenDayProxy2=ActSevenDayProxy2:ins()self.actSevenDayProxy2:checkDataAvialable(function(
 ...)if self.actSevenDayProxy2 then self.actSevenDayProxy2:getState()end end)end if self.proxy:checkQiRiButttonShow3()then

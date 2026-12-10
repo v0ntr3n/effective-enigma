@@ -1227,12 +1227,12 @@ true)a["img_arrow"..d]:setVisible(true)if c[d].last_attr>0 then a["tfd_wash"..d]
 ]:loadTexture(string.format("%s%s.png",g.resPathConst.PublicSourceIcon,"public_icon_pointUp2"))a["tfd_wash"..d]:setColor(
 ccc3(0x2f,0xf1,0x35))else a["tfd_wash"..d]:setText(c[d].last_attr)a["img_arrow"..d]:loadTexture(string.format("%s%s.png",g.
 resPathConst.PublicSourceIcon,"public_icon_pointDown"))a["tfd_wash"..d]:setColor(ccc3(0xff,0x1e,0x1e))end else a["tfd_wash"..
-d]:setVisible(false)a["img_arrow"..d]:setVisible(false)end end end function updateCost(a)a.max_lv,a.is_max_lv=a.item:
-getMaxUpgradeLv()if a.is_max_lv==true then a.img_cost:setVisible(false)a.tfd_cost:setVisible(false)return end a.img_cost:
-setVisible(true)a.tfd_cost:setVisible(true)a.img_cost:removeAllChildren()local b=TemplateItem:new(a.item:getWashCostItem()[1]
+d]:setVisible(false)a["img_arrow"..d]:setVisible(false)end end end function updateCost(a)if not a.panel or(tolua and tolua.isnull and tolua.isnull(a.panel))or not a.item then return end if not a.img_cost or(tolua and tolua.isnull and tolua.isnull(a.img_cost))then return end local has_tfd=a.tfd_cost and not(tolua and tolua.isnull and tolua.isnull(a.tfd_cost))a.max_lv,a.is_max_lv=a.item:
+getMaxUpgradeLv()if a.is_max_lv==true then a.img_cost:setVisible(false)if has_tfd then a.tfd_cost:setVisible(false)end return end a.img_cost:
+setVisible(true)if has_tfd then a.tfd_cost:setVisible(true)end if a._costIcon and not(tolua and tolua.isnull and tolua.isnull(a._costIcon))then a._costIcon:removeFromParentAndCleanup(true)end a._costIcon=nil local b=TemplateItem:new(a.item:getWashCostItem()[1]
 )local c=b:getDBTable()local d=g.priceIconFactory:createIconById(g.priceTypeConst.ITEM,b.dbItem.id,0,g.priceTypeConst.TYPE_6)
-d:setBgVisible(false)d:setAnchorPoint(ccp(.5,.5))d:setPosition(ccp(20,35))a.img_cost:addChild(d)a.tfd_cost:setText(a.item:
-getWashCostItem()[2])end function _addArmBg(a)a.lb_name:setColor(ccc3(g.qualityColourConst.getColourByQualityId(a.item.dbItem
+d:setBgVisible(false)d:setAnchorPoint(ccp(.5,.5))d:setPosition(ccp(20,35))a.img_cost:addChild(d)a._costIcon=d if has_tfd then a.tfd_cost:setText(a.item:
+getWashCostItem()[2])end end function _addArmBg(a)a.lb_name:setColor(ccc3(g.qualityColourConst.getColourByQualityId(a.item.dbItem
 .quality)))a.lb_name:setText(string.format("%s",a.item.dbItem.name))if a.armBg==nil then a.armBg=BaseItemBigIcon:new()a.armBg
 :setPosition(ccp(100,100))a.armBg:setItemInfo(a.item)a.armBg:playFloat()a.panel_bigIcon:addChild(a.armBg)else a.panel_bigIcon
 :removeChild(a.armBg)a.armBg=nil a:_addArmBg()end if a.red_gold_effect_bg then a.red_gold_effect_bg:
@@ -1246,7 +1246,7 @@ lang"friend_19")a.btn_mid:setTitleText(lang"ui_1762")a.btn_right:setTitleText(la
 btn_onekey:setTouchEnabled(false)elseif b==a.STATE_WASHING_TEN then a.btn_left:setTitleText(lang"friend_19")a.btn_mid:
 setTitleText(lang"ui_1801")a.btn_right:setTitleText(lang"ui_1478")a.btn_left:setTouchEnabled(true)a.btn_mid:setTouchEnabled(
 true)a.btn_right:setVisible(true)a.btn_right:setTouchEnabled(true)a.btn_onekey:setVisible(false)a.btn_onekey:setTouchEnabled(
-false)end end function dispose(a)if a.red_gold_effect_bg then a.red_gold_effect_bg:removeFromParentAndCleanup(true)a.
+false)end end function dispose(a)if a._costIcon and not(tolua and tolua.isnull and tolua.isnull(a._costIcon))then a._costIcon:removeFromParentAndCleanup(true)end a._costIcon=nil if a.red_gold_effect_bg then a.red_gold_effect_bg:removeFromParentAndCleanup(true)a.
 red_gold_effect_bg=nil end if a._effect_util then a._effect_util:dispose()end a:removeNote()a:removeRes()a.panel:
 removeFromParentAndCleanup(true)a.proxy=nil super.dispose(a)end end)_R(
 "game/modules/godArm/component/attr/GodArmBookInfoItemAttr",function(...)module(...,_SU"BaseUI",_PS)GodArmBookData=g.mainData

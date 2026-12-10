@@ -358,8 +358,7 @@ getRefreshMaxNum(a)local b=a.shopConfig.refresh_time_limit or 0 local c=0 if a.s
 shopConfig.vip_refresh_increase>0 then c=a:getCurrentRefreshNum(a.shopConfig.vip_refresh_increase,a:_mainData().userdata
 .vip)end return b+c end _B(_M,"getCurrentRefreshNum",3642)function setShopBind(a)a:_mainData().userdata:bindSetter(
 "level",a.shopRed,a)a:_mainData().userdata:bindSetter("vip",a.shopRed,a)end function shopRed(a)a:checkRedPoint()end
-function addFreeTimer(a)if a.open then a:_removeAutoFreeCdTimer()a._auto_free_cd_timer=g.timerManager:addTimer(a:
-getAutoFreeLessTime(),nil,function()a:_autoFreeCdTimeFinished()end,1,nil,nil,0)end end function _autoFreeCdTimeFinished(
+function addFreeTimer(a)if a.open then a:_removeAutoFreeCdTimer()local lt=tonumber(a:getAutoFreeLessTime())or 0 if lt<=0 then return end a._auto_free_cd_timer=g.timerManager:addTimer(lt,nil,function()a:_autoFreeCdTimeFinished()end,1,nil,nil,0)end end function _autoFreeCdTimeFinished(
 a)a.free_num=a.free_num+1 a:checkRedPoint()if a.free_num<a.shopConfig.freeNum_upper_limit then a.last_free_num_time=g.
 timeManager:getServerTime()a:addFreeTimer()end sendNotification(g.shopConst.NOTE_SHOP_FREE_SHOW,{type=a:getShopType()})
 end function _removeAutoFreeCdTimer(a)if a._auto_free_cd_timer then g.timerManager:removeTimer(a._auto_free_cd_timer)a.

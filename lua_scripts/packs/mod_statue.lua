@@ -77,7 +77,7 @@ labelLevel:setText(lang("ui_181")..a.item.level)end function updateItem(a)local 
 imageIconAll:setVisible(false)a.labelBtn3:setText(lang("translate_2654"))return else a.labelBtn3:setText(lang("ui_1763"))a.
 imageIconAll:setVisible(true)end local d=g.mainData.bagData:getNumByTempId(b)a.icon:setTemplateId(b,g.itemIconSizeTypeConst.
 ITEM_ICON_TYPE_80)local e=g.itemFactory:getItemTypeByTid(b)==g.itemConsts.ITEM_TYPE_STATUE_FRAGMENT a.icon.fragmentIcon:
-setVisible(e)if d<=0 then g.util:shader(a.icon1,1,true)else g.util:shader(a.icon1,0,true)end a.labelNum:setText(d.."/"..c)if
+setVisible(e)if d<=0 then g.util:shader(a.icon,1,true)else g.util:shader(a.icon,0,true)end a.labelNum:setText(d.."/"..c)if
 d<c then a.labelNum:setColor(ccc3(0xdc,0x37,0x37))else a.labelNum:setColor(ccc3(0xce,0xba,0xad))end end function setItem(a,b)
 a.item=b a.item:clearWashHistoryRecord()a:updateAttrs()a:updateItem()end function dispose(a)for b,c in pairs(g.mainData.
 statueData.statueMap)do c:clearWashHistoryRecord()end for d,e in pairs(a.attrItems)do e:dispose()end a:unregNoter()super.
@@ -121,19 +121,19 @@ panel:getUIByName("Panel_statue")a.imageStatue=a.panel:getUIByName("Image_statue
 "Image_level_red")a.red2=a.panel:getUIByName("Image_star_red")a.listViewAdapter=ListViewWithBaseCellAdapter:new()a.
 listViewAdapter:regUI(a.listView,StatueHeadCell,95,5,1,95,5)a.listViewAdapter:regCellSelectedCallBack(a.onCellSelected,a)a.
 spriteClasses={[TAB_INFO]=StatueInfoItem,[TAB_LEVEL]=StatueLevelItem,[TAB_STAR]=StatueStarItem}a.spriteMap={}end function
-updateRed(a)local b=g.mainData.statueData:getReds()for c,d in pairs(b)do a.listViewAdapter:getCellByIndex(c):setRed(d)end
-local e=b[a.chosenId]a.red1:setVisible(e%2==1)a.red2:setVisible(e>=2)end function onCellSelected(a,b)if not b.mute then
+updateRed(a)local b=g.mainData.statueData:getReds()for c,d in pairs(b)do local cell=a.listViewAdapter:getCellByIndex(c)if cell then cell:setRed(d)end end
+local e=b[a.chosenId]or 0 a.red1:setVisible(e%2==1)a.red2:setVisible(e>=2)end function onCellSelected(a,b)if not b or not b.dbItem then return end if not b.mute then
 AudioEngine.playEffectByID(58)end if a.chosenId then if a.listViewAdapter:getCellByIndex(a.chosenId)then a.listViewAdapter:
-getCellByIndex(a.chosenId):setChosen(false)end end a.chosenId=b.dbItem.id a.listViewAdapter:getCellByIndex(a.chosenId):
-setChosen(true)a:setIndex(a.chosenId)a:updateRed()end function updateItem(a)a:setIndex(a.chosenId)end function setIndex(a,b)
-local c=g.mainData.statueData:getStatueById(b)a:showBigIcon(c)for d,e in pairs(a.spriteMap)do e:setItem(c)end end function
+getCellByIndex(a.chosenId):setChosen(false)end end a.chosenId=b.dbItem.id local curCell=a.listViewAdapter:getCellByIndex(a.chosenId)if curCell then curCell:
+setChosen(true)end a:setIndex(a.chosenId)a:updateRed()end function updateItem(a)a:setIndex(a.chosenId)end function setIndex(a,b)
+local c=g.mainData.statueData:getStatueById(b)if not c then return end a:showBigIcon(c)for d,e in pairs(a.spriteMap)do e:setItem(c)end end function
 showBigIcon(a,b)local c=b.dbItem.big_pic local d for e,f in ipairs(c)do if f[1]==b.level+1 then d=f[2]end end a.imageStatue:
 loadTexture(string.format("%sstatue/%s.png",g.resPathConst.GameImage,d))end function _initButtons(a)a.tabButtons=
 TabButtonList:new()a.tabButtons:setButtonTitleColorAndStroke(ccc3(0xbf,0xa2,0x75),ccc3(0x26,0x17,0x17),ccc3(0xff,0xff,0xff),
 ccc3(0x5c,0x33,0x20))local b={[a.btnInfo]=5,[a.btnLevel]=5,[a.btnStar]=5}a.tabButtons:setTouchBeginSoundMap(b)local c={}c[a.
 btnInfo]=function()a:onTab(TAB_INFO)end c[a.btnLevel]=function()a:onTab(TAB_LEVEL)end c[a.btnStar]=function()a:onTab(TAB_STAR
-)end a.tabButtons:setButtons(c)a.tabButtons:setDefaultSelect(a.btnInfo)end function _initPanel(a)a.listViewAdapter:resetData(
-g.mainData.statueData:getStatues())a:onCellSelected({dbItem={id=1},mute=true})a:updateRed()a:onTab(TAB_INFO)end function
+)end a.tabButtons:setButtons(c)a.tabButtons:setDefaultSelect(a.btnInfo)end function _initPanel(a)local st=g.mainData.statueData:getStatues()if not st or next(st)==nil then g.mainData.statueData:_initArtifactItems()g.mainData.statueData:calculateUnionMap()st=g.mainData.statueData:getStatues()end a.listViewAdapter:resetData(
+st)a:onCellSelected({dbItem={id=1},mute=true})a:updateRed()a:onTab(TAB_INFO)end function
 onTab(a,b,c)if a.current and a.current==b then return end a.current=b for d,e in pairs(a.spriteMap)do if d~=b then e:
 setVisible(false)end end if not a.spriteMap[b]then local f=g.mainData.statueData:getStatueById(a.chosenId)local h=a.
 spriteClasses[b]:new(f)a.spriteMap[b]=h a.panelBase:addChild(h)end a.spriteMap[b]:setVisible(true)end function _creatEventTb(
@@ -171,7 +171,7 @@ if d then local h=g.databaseManager.herogiftReader:getRowById(d)a.labelDes:setTe
 labelDes:setText("")a.labelGift:setText("")end end function updateItem(a)local b=a.item.dbItem.fragment if a.item.star>=a.
 item:getMaxStar()then a.imageIconAll:setVisible(false)return else a.imageIconAll:setVisible(true)end local c=a.item.dbItem.
 star_cost[a.item.star+1]local d=g.mainData.bagData:getNumByTempId(b)a.icon:setTemplateId(b,g.itemIconSizeTypeConst.
-ITEM_ICON_TYPE_80)if d<=0 then g.util:shader(a.icon1,1,true)else g.util:shader(a.icon1,0,true)end a.labelNum:setText(d.."/"..
+ITEM_ICON_TYPE_80)if d<=0 then g.util:shader(a.icon,1,true)else g.util:shader(a.icon,0,true)end a.labelNum:setText(d.."/"..
 c)if d<c then a.labelNum:setColor(ccc3(0xdc,0x37,0x37))else a.labelNum:setColor(ccc3(0xce,0xba,0xad))end end function
 setItem(a,b)a.item=b a:updateAttrs()a:updateItem()end function dispose(a)a:unregNoter()super.dispose(a)end _B(_M,
 "createInstance",239,"regNoter",1434,"unregNoter",841)function _creatEventTb(a)local b={}b["Button_star"]=function()local b=
@@ -262,7 +262,7 @@ imageHead=a.panel:getUIByName("Image_1")end function setData(a,b,c)a.index=c a.d
 create()a.imageHead:addChild(a.icon)end a.icon:loadTexture(string.format("res/%s%s.png",g.resPathConst.Icon,b.small_pic))a.
 icon:setScale(2/3)end _B(_M,"dispose",224)end)_R("game/modules/statue/component/StatueUnionInfoCell",function(...)module(...,
 _SU"BaseUI",_PS)_B(_M,"ctor",152)function initLayout(a)a.panel=g.baseJsonUI:new("UI_statue_info_union")a:addChild(a.panel)a.
-imgTitle=a.panel:getUIByName("Image_2_0_2")a._container=a.panel:getUIByName("Panel_union")end function setData(a,b)local c=0
+imgTitle=a.panel:getUIByName("Image_2_0_2")a._container=a.panel:getUIByName("Panel_union")end function setData(a,b)b=b or{}local c=0
 local d=150 local e=nil local f=nil for h=#b,1,-1 do local i=b[h]if i.flag then e=ccc3(g.colorConst.getRGB(g.colorConst.
 color_42cd46))f="42cd46"else e=ccc3(g.colorConst.getRGB(g.colorConst.color_bebebe))f="bebebe"end local j=i.reader local k=a:
 _creatLabelName(e,j["name"])a._container:addChild(k)local l=j.des l=string.gsub(l,"%[name%]",j.des_name)local m=l local n n=

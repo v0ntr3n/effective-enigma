@@ -545,7 +545,9 @@ impl PlayerProfile {
     pub fn awake_hero(&mut self, hid: u64, now_ts: u64) -> Result<(u32, u32, BagDelta)> {
         if !self.heroes.contains_key(&hid) { return Err(PlayerError::HeroNotFound(hid)); }
         let mut delta = BagDelta::new();
-        if self.inventory.count_by_template(10_015) >= 5 {
+        if self.inventory.count_by_template(10_031) >= 5 {
+            delta.merge(self.remove_item_by_template_with_delta(10_031, 5)?.1);
+        } else if self.inventory.count_by_template(10_015) >= 5 {
             delta.merge(self.remove_item_by_template_with_delta(10_015, 5)?.1);
         } else {
             self.consume_currency(CurrencyType::AwakeArmCoin, 100, now_ts)?;

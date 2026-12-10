@@ -425,6 +425,8 @@ pub(super) fn handle_quality_promotion(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m
                     | "trayGold.oneKeyPromote"
             ) {
                 let h = updated.heroes.get(&tid_u64);
+                let cgr = h.map_or(1, |x| x.color_gold_rank as i32);
+                let cgl = h.map_or(0, |x| x.color_gold_level as i32);
                 vmap!(
                     "ret" => "ok",
                     "hero_gold_rank" => h.map_or(1, |x| x.gold_rank as i32),
@@ -433,8 +435,43 @@ pub(super) fn handle_quality_promotion(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m
                     "hero_dark_gold_level" => h.map_or(0, |x| x.dark_gold_level as i32),
                     "hero_purple_gold_rank" => h.map_or(1, |x| x.purple_gold_rank as i32),
                     "hero_purple_gold_level" => h.map_or(0, |x| x.purple_gold_level as i32),
-                    "hero_color_gold_rank" => h.map_or(1, |x| x.color_gold_rank as i32),
-                    "hero_color_gold_level" => h.map_or(0, |x| x.color_gold_level as i32),
+                    "hero_color_gold_rank" => cgr,
+                    "hero_color_gold_level" => cgl,
+                    "color_gold_rank" => cgr,
+                    "color_gold_level" => cgl,
+                )
+            } else if m.starts_with("forge.oneKeyTo") {
+                let it = updated.peek_item_anywhere(tid_u64).ok();
+                let va_i = |k: &str, d: i32| {
+                    it.as_ref().and_then(|x| x.0.va_item_text.get(k))
+                        .and_then(PlayerJson::as_u64)
+                        .map_or(d, |v| v as i32)
+                };
+                let gr = va_i("gold_rank", 0);
+                let gl = va_i("gold_level", 0);
+                let dgr = va_i("dark_gold_rank", 0);
+                let dgl = va_i("dark_gold_level", 0);
+                let pgr = va_i("purple_gold_rank", 0);
+                let pgl = va_i("purple_gold_level", 0);
+                let cgr = va_i("color_gold_rank", 0);
+                let cgl = va_i("color_gold_level", 0);
+                vmap!(
+                    "ret" => "ok",
+                    "arm_gold_rank" => gr, "arm_gold_level" => gl,
+                    "treasure_gold_rank" => gr, "treasure_gold_level" => gl,
+                    "pet_gold_rank" => gr, "pet_gold_level" => gl,
+                    "awake_gold_rank" => gr, "awake_gold_level" => gl,
+                    "arm_dark_gold_rank" => dgr, "arm_dark_gold_level" => dgl,
+                    "treasure_dark_gold_rank" => dgr, "treasure_dark_gold_level" => dgl,
+                    "pet_dark_gold_rank" => dgr, "pet_dark_gold_level" => dgl,
+                    "awake_dark_gold_rank" => dgr, "awake_dark_gold_level" => dgl,
+                    "god_arm_dark_gold_rank" => dgr, "god_arm_dark_gold_level" => dgl,
+                    "arm_purple_gold_rank" => pgr, "arm_purple_gold_level" => pgl,
+                    "treasure_purple_gold_rank" => pgr, "treasure_purple_gold_level" => pgl,
+                    "pet_purple_gold_rank" => pgr, "pet_purple_gold_level" => pgl,
+                    "awake_purple_gold_rank" => pgr, "awake_purple_gold_level" => pgl,
+                    "god_arm_purple_gold_rank" => pgr, "god_arm_purple_gold_level" => pgl,
+                    "color_gold_rank" => cgr, "color_gold_level" => cgl,
                 )
             } else {
                 Value::String("ok".into())

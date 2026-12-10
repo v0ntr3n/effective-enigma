@@ -495,9 +495,23 @@ pub fn sync_gameplay_back_to_profile(
         gp.arena_coin.max(gp.prestige)
     };
 
+    let prev_gold = profile.currency(CurrencyType::Gold);
+    let new_gold = gp.gold.max(0) as u64;
+    if prev_gold > new_gold {
+        let spent = prev_gold - new_gold;
+        let cur_consume = profile
+            .event_state
+            .get("consume_gold_total")
+            .and_then(PlayerJson::as_u64)
+            .unwrap_or(0);
+        profile.event_state.insert(
+            "consume_gold_total".to_owned(),
+            PlayerJson::from(cur_consume.saturating_add(spent)),
+        );
+    }
     profile
         .currencies
-        .insert(CurrencyType::Gold, gp.gold.max(0) as u64);
+        .insert(CurrencyType::Gold, new_gold);
     profile
         .currencies
         .insert(CurrencyType::GoldBind, gp.gold_bind.max(0) as u64);
@@ -1026,7 +1040,7 @@ pub fn export_gameplay_engines_to_profile(
     profile: &mut PlayerProfile,
 ) {
     if profile.is_tm_profile() {
-        let tm_entries: [(&str, Option<DtoValue>); 12] = [
+        let tm_entries: [(&str, Option<DtoValue>); 13] = [
             ("gp_shop", gameplay.shop.export_player_state_for_realm(uid, true)),
             ("gp_trader_shop", gameplay.trader_shop.export_player_state(uid)),
             ("gp_secondary_raffle", gameplay.tm_secondary_raffle.export_player_state(uid)),
@@ -1039,6 +1053,7 @@ pub fn export_gameplay_engines_to_profile(
             ("gp_tm_dota", gameplay.tm_dota_tower.export_player_state(uid)),
             ("gp_tm_progress", gameplay.tm_progress.export_player_state(uid)),
             ("gp_tm_treasure_box", gameplay.tm_treasure_box.export_player_state(uid)),
+            ("gp_hero_book", gameplay.hero_book.export_player_state(uid)),
         ];
         for (key, val_opt) in tm_entries {
             if let Some(val) = val_opt {
@@ -1187,6 +1202,11 @@ pub fn import_gameplay_engines_from_profile_with_options(
         if let Some(v) = profile.raffle_state.get("gp_tm_treasure_box") {
             gameplay
                 .tm_treasure_box
+                .import_player_state(uid, &player_json_to_dto(v));
+        }
+        if let Some(v) = profile.raffle_state.get("gp_hero_book") {
+            gameplay
+                .hero_book
                 .import_player_state(uid, &player_json_to_dto(v));
         }
         return;

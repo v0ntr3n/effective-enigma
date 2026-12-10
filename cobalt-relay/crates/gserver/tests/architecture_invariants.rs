@@ -448,7 +448,7 @@ fn all_source_files_respect_modular_loc_ceiling_and_canonical_amf3() {
         let rel = rs.strip_prefix(&ws_root).unwrap_or(rs);
         let fname = rs.file_name().and_then(|n| n.to_str()).unwrap_or("");
         if fname == "amf3.rs" || fname == "catalog_amf3.rs" {
-            amf3_files.push(rel.display().to_string());
+            amf3_files.push(rel.display().to_string().replace('\\', "/"));
         }
         let content = fs::read_to_string(rs).expect("read .rs source");
         let loc = content.lines().count();

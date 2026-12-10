@@ -152,7 +152,7 @@ _RM"beautyToken.BeautyTokenProxy"BaseAttrItem=_RM"beautyToken.component.BaseAttr
 "beautyToken.component.StarAttrItem"QualityAttrItem=_RM"beautyToken.component.QualityAttrItem"SuitAttrItem=_RM
 "beautyToken.component.SuitAttrItem"QualitySuitAttrItem=_RM"beautyToken.component.QualitySuitAttrItem"DetailItem=_RM
 "beautyToken.component.DetailItem"_B(_M,"ctor",1395,"initLayout",2904)function setData(a)a.item_list={}a:updateListView()end
-function removeNode(a)if a.listView then a.listView:removeAllChildren()end end function updateListView(a)local b=BaseAttrItem
+function removeNode(a)if a.listView and not tolua.isnull(a.listView)then a.listView:removeAllItems()end end function updateListView(a)local b=BaseAttrItem
 :new()local c=a._proxy:getAllTokenAllAttr()b:setData(c)a:pushBackItem(b)local d=a._proxy:getAllStarAttrData()if next(d)then
 local e=StarAttrItem:new()e:setData(d)a:pushBackItem(e)end local f=a._proxy:getAllQualityAttrData()if next(f)then local g=
 QualityAttrItem:new()g:setData(f)a:pushBackItem(g)end local h=SuitAttrItem:new()h:setData(a._proxy:getAllSuitAttrData())a:

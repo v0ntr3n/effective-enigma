@@ -611,10 +611,10 @@ pub(super) fn try_handle_declarative_info(ctx: &mut RpcCtx<'_>, m: &str) -> RpcR
         )),
         "newYearGift.enter" | "newYearGift.leave" => Some(Value::Bool(true)),
         "festivalYuanXiao.getMsg" | "activityRareTreasure.getRecord" => Some(Value::empty_array()),
+        "activityHeroGift.enter" => Some(vmap!("receiveList" => Value::empty_array())),
         "crossGuildWar.tryBuyGuildGift"
         | "activityPowerWheel.enterRoom"
         | "activityPowerWheel.leaveRoom"
-        | "activityHeroGift.enter"
         | "activityHeroGift.leave"
         | "task.accept"
         | "task.npcVisit" => Some(Value::String("ok".into())),
@@ -961,6 +961,12 @@ pub(super) fn try_handle_declarative_info(ctx: &mut RpcCtx<'_>, m: &str) -> RpcR
                 "activity_consume" => build_consume_info_value(p),
                 "activity_month_fund" => eval_field_map(p, sub_obj_ref(p, "month_fund"), now_ts, MONTH_FUND_FIELDS),
                 "activity_week_fund" => eval_field_map(p, sub_obj_ref(p, "week_fund"), now_ts, WEEK_FUND_FIELDS),
+                "raffle_arm" => vmap!(
+                    "point" => 0,
+                    "free_num" => 1,
+                    "lucky_num" => 0,
+                    "va_reward" => Value::empty_array(),
+                ),
             )
         }),
         "timeLimitRecharge.getInfo" => ctx.read_profile(|p| {
@@ -1006,10 +1012,29 @@ pub(super) fn try_handle_declarative_info(ctx: &mut RpcCtx<'_>, m: &str) -> RpcR
                 "recAllBuyReward" => obj_bool(st, "recAllBuyReward", false),
             )
         }),
+        "activityFestivalReturn.getInfo" => ctx.read_profile(|p| {
+            let claimed = nested_amf_ref(sub_obj_ref(p, "rotating_event_state"), "activityFestivalReturn");
+            vmap!("ret" => "ok", "va_receive" => claimed.clone(), "claimed" => claimed)
+        }),
+        "activitySevenStar.getInfo" => ctx.read_profile(|p| {
+            let claimed = nested_amf_ref(sub_obj_ref(p, "rotating_event_state"), "activitySevenStar");
+            vmap!(
+                "ret" => "ok",
+                "claimed" => claimed,
+                "crossInfo" => vmap!("arrRewardId" => Value::empty_array()),
+            )
+        }),
+        "activitySignInJoy.getInfo" => ctx.read_profile(|p| {
+            let rot = nested_ref(sub_obj_ref(p, "rotating_event_state"), "activitySignInJoy");
+            let sign_cnt = rot.len() as i32;
+            vmap!(
+                "ret" => "ok",
+                "level" => p.level as i32,
+                "add_up_sign_num" => sign_cnt,
+                "va_sign_info" => nested_amf_ref(sub_obj_ref(p, "rotating_event_state"), "activitySignInJoy"),
+            )
+        }),
         "activitytask.getInfo"
-        | "activitySignInJoy.getInfo"
-        | "activityFestivalReturn.getInfo"
-        | "activitySevenStar.getInfo"
         | "activityAnniversary6SignIn.getInfo" => {
             let prefix = m.split('.').next().unwrap_or(m);
             ctx.read_profile(|p| {
@@ -1036,11 +1061,6 @@ pub(super) struct BucketClaimSpec {
 }
 
 pub(super) static BUCKET_CLAIM_SPECS: &[BucketClaimSpec] = &[
-    BucketClaimSpec {
-        methods: &["superSign.receiveAccReward", "superCheckin.fetchReward"],
-        state_key: "super_sign", bucket: "acc_claimed", store_bool: true, ret_map: false, id_offset: 0, allow_str_key: false,
-        reward: &[(2, 0, 200), (4, 16_012, 2)],
-    },
     BucketClaimSpec {
         methods: &["activityLimit.getReward"],
         state_key: "act_limit", bucket: "received", store_bool: false, ret_map: false, id_offset: 0, allow_str_key: false,

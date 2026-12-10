@@ -93,7 +93,16 @@ impl GameplayEngine {
                     let (idx, id, buy_num) = (req_nonneg_u32(req, 2, 1, "invalid_offer_idx")?, req_nonneg_u32(req, 3, 0, "invalid_offer_id")?, req_pos_u32(req, 4, 1, "invalid_buy_num")?);
                     let out = shop.buy_ext(active_players.get_mut(&uid).unwrap(), shop_type, is_tm, &goods_key, idx, id, buy_num, now_ts);
                     if out.is_ok() {
-                        active_daily_task.record_progress(uid, 4, 1, 1);
+                        let task_id = match id {
+                            101 | 22_102 => Some(10u32),
+                            102 | 22_202 => Some(11u32),
+                            _ => None,
+                        };
+                        if let Some(tid) = task_id {
+                            if let Some(tp) = active_daily_task.record_progress_push(uid, tid, buy_num) {
+                                client_pushes.push(tp);
+                            }
+                        }
                     }
                     push_res(out, client_pushes)
                 }
@@ -221,14 +230,23 @@ impl GameplayEngine {
                     let count = if is_multi { 10 } else { 1 };
                     let out = active_raffle.draw_standard(active_players.get_mut(&uid).unwrap(), pool, count, !is_multi, now_ts);
                     if out.is_ok() {
-                        active_daily_task.record_progress(uid, 2, count, 1);
+                        if let Some(tp) = active_daily_task.record_progress_push(uid, 8, count) {
+                            client_pushes.push(tp);
+                        }
+                        if matches!(pool, RafflePool::Divine) {
+                            if let Some(tp) = active_daily_task.record_progress_push(uid, 9, count) {
+                                client_pushes.push(tp);
+                            }
+                        }
                     }
                     push_res(out, client_pushes)
                 }
                 rpc::RAFFLE_AUTO => {
                     let out = active_raffle.draw_auto_warrior(active_players.get_mut(&uid).unwrap(), now_ts);
                     if out.is_ok() {
-                        active_daily_task.record_progress(uid, 2, 1, 1);
+                        if let Some(tp) = active_daily_task.record_progress_push(uid, 8, 1) {
+                            client_pushes.push(tp);
+                        }
                     }
                     push_res(out, client_pushes)
                 }
@@ -239,7 +257,17 @@ impl GameplayEngine {
                         _ => (RafflePool::HotLimit, 1, false),
                     };
                     let (pos, cnt) = parse_pos_and_count(req, def_cnt)?;
-                    push_res(active_raffle.draw_hot_or_red(active_players.get_mut(&uid).unwrap(), pool, pos, if force_10 { 10 } else { cnt }, now_ts), client_pushes)
+                    let real_cnt = if force_10 { 10 } else { cnt };
+                    let out = active_raffle.draw_hot_or_red(active_players.get_mut(&uid).unwrap(), pool, pos, real_cnt, now_ts);
+                    if out.is_ok() {
+                        if let Some(tp) = active_daily_task.record_progress_push(uid, 8, real_cnt) {
+                            client_pushes.push(tp);
+                        }
+                        if let Some(tp) = active_daily_task.record_progress_push(uid, 9, real_cnt) {
+                            client_pushes.push(tp);
+                        }
+                    }
+                    push_res(out, client_pushes)
                 }
                 rpc::RAFFLE_BUY_TOKEN | "raffle.buyRaffleToken" => {
                     let a0 = req_pos_u32(req, 0, 1, "invalid_buy_num")?;

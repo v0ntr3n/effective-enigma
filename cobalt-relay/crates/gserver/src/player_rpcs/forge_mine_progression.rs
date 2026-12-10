@@ -69,7 +69,36 @@ pub(super) fn try_handle_forge_mine_progression_rpc(
             )
         }
 
-        "forge.upgradeArm" | "forge.upgradeArmUpLevel" | "forge.upgrade" => {
+        "forge.upgradeArmUpLevel" => {
+            let item_id = match resolve_req_item_id(ctx.store, uid, req, "invalid_forge_target") {
+                Ok(id) => id,
+                Err(code) => return rpc_err(code),
+            };
+            let levels = match parse_optional_positive_u32(arg_val(req, 1), "invalid_upgrade_levels") {
+                Ok(Some(n)) => n.min(20),
+                Ok(None) => 1,
+                Err(code) => return rpc_err(code),
+            };
+            ctx.mutate_sync(
+                |p| {
+                    let (out, consumed) = p.upgrade_arm_levels_vnsg2(item_id, levels, now_ts)?;
+                    let d = out.bag_deltas.clone();
+                    Ok((d, (out, consumed)))
+                },
+                |updated, (out, consumed)| {
+                    let consume = Value::map(consumed.into_iter().map(|(t, c)| (t.to_string(), Value::Int(c as i32))));
+                    vmap!(
+                        "ret" => "ok",
+                        "level" => out.level as i32,
+                        "exp" => out.exp as i32,
+                        "consume" => consume,
+                        "fight_force" => updated.fc,
+                    )
+                },
+            )
+        }
+
+        "forge.upgradeArm" | "forge.upgrade" => {
             let item_id = match resolve_req_item_id(ctx.store, uid, req, "invalid_forge_target") {
                 Ok(id) => id,
                 Err(code) => return rpc_err(code),
@@ -263,8 +292,8 @@ pub(super) fn try_handle_forge_mine_progression_rpc(
                 Ok(id) => id,
                 Err(code) => return rpc_err(code),
             };
-            let num = match parse_optional_positive_u32(arg_val(req, 1), "invalid_reinforce_count") {
-                Ok(Some(n)) => n.min(50),
+            let num = match parse_optional_nonneg_u32(arg_val(req, 1), "invalid_reinforce_count") {
+                Ok(Some(n)) => n.clamp(1, 50),
                 Ok(None) => 1,
                 Err(code) => return rpc_err(code),
             };
@@ -278,7 +307,7 @@ pub(super) fn try_handle_forge_mine_progression_rpc(
                     };
                     Ok((d, (lv, exp)))
                 },
-                |_, (lv, exp)| vmap!("newlv" => lv as i32, "exp" => exp),
+                |_, (lv, exp)| vmap!("newlv" => lv as i32, "exp" => exp, "itemCost" => Value::empty_array()),
             )
         }
 
@@ -416,26 +445,107 @@ pub(super) fn try_handle_forge_mine_progression_rpc(
                         Ok((out.bag_deltas, (out.reinforce_level, out.progress_level)))
                     },
                     |updated, (rlv, plv)| {
-                        vmap!("ret" => "ok", "reinforce_level" => rlv as i32, "progress_level" => plv as i32, "fight_force" => updated.fc)
+                        vmap!("ret" => "ok", "level" => plv as i32, "reinforce_level" => rlv as i32, "progress_level" => plv as i32, "fight_force" => updated.fc)
                     },
                 )
             }
         }
 
+        "forge.godArmOneKeyWash" => {
+            let item_id = match resolve_req_item_id(ctx.store, uid, req, "item_not_found") {
+                Ok(id) => id,
+                Err(code) => return rpc_err(code),
+            };
+            ctx.mutate_sync(
+                |p| {
+                    let (wash, spent, d) = p.godarm_one_key_wash(item_id, now_ts)?;
+                    Ok((d, (wash, spent)))
+                },
+                |_, (wash, spent)| {
+                    let cost = if spent > 0 {
+                        vmap!("19007" => spent as i32)
+                    } else {
+                        Value::map(Vec::<(&str, Value)>::new())
+                    };
+                    vmap!(
+                        "cost" => cost,
+                        "washInfo" => Value::dense_array(wash.into_iter().map(|v| Value::Int(v as i32)).collect()),
+                    )
+                },
+            )
+        }
+
+        "forge.godArmCancelWash" => {
+            let item_id = match resolve_req_item_id(ctx.store, uid, req, "item_not_found") {
+                Ok(id) => id,
+                Err(code) => return rpc_err(code),
+            };
+            ctx.mutate_sync(|p| Ok((p.godarm_cancel_wash(item_id)?, ())), |_, ()| Value::String("ok".into()))
+        }
+
+        "forge.godArmLock" | "forge.godArmUnLock" => {
+            let item_id = match resolve_req_item_id(ctx.store, uid, req, "item_not_found") {
+                Ok(id) => id,
+                Err(code) => return rpc_err(code),
+            };
+            let locked = m == "forge.godArmLock";
+            ctx.mutate_sync(|p| Ok((p.godarm_set_lock(item_id, locked)?, ())), |_, ()| Value::String("ok".into()))
+        }
+
+        "forge.godArmRealWash" | "forge.godArmOneKeyRealWash" => {
+            let item_id = match resolve_req_item_id(ctx.store, uid, req, "item_not_found") {
+                Ok(id) => id,
+                Err(code) => return rpc_err(code),
+            };
+            let slot_idx = arg_val(req, 1).and_then(Value::as_i64).unwrap_or(0).max(0) as usize;
+            let one_key = m == "forge.godArmOneKeyRealWash";
+            ctx.mutate_sync(
+                |p| {
+                    let (wid, d) = p.godarm_real_wash(item_id, slot_idx, now_ts)?;
+                    Ok((d, wid))
+                },
+                |_, wid| {
+                    if one_key {
+                        vmap!(
+                            "washId" => wid as i32,
+                            "cost" => Value::dense_array(vec![Value::Int(4), Value::Int(19_011), Value::Int(1)]),
+                        )
+                    } else {
+                        Value::Int(wid as i32)
+                    }
+                },
+            )
+        }
+
+        "forge.godArmRealWashSave" | "forge.godArmRealWashCancel" => {
+            let item_id = match resolve_req_item_id(ctx.store, uid, req, "item_not_found") {
+                Ok(id) => id,
+                Err(code) => return rpc_err(code),
+            };
+            let slot_idx = arg_val(req, 1).and_then(Value::as_i64).unwrap_or(0).max(0) as usize;
+            let save = m == "forge.godArmRealWashSave";
+            ctx.mutate_sync(
+                |p| Ok((p.godarm_real_wash_commit(item_id, slot_idx, save)?, ())),
+                |_, ()| Value::String("ok".into()),
+            )
+        }
+
+        "forge.godArmRealWashSwap" => {
+            let src_id = match resolve_req_item_id(ctx.store, uid, req, "item_not_found") {
+                Ok(id) => id,
+                Err(code) => return rpc_err(code),
+            };
+            let Some(dst_id) = arg_val(req, 1).and_then(Value::as_i64).filter(|&id| id > 0).map(|id| id as u64) else {
+                return rpc_err("item_not_found");
+            };
+            ctx.mutate_sync(|p| Ok((p.godarm_real_wash_swap(src_id, dst_id)?, ())), |_, ()| Value::String("ok".into()))
+        }
+
         "forge.godArmUpgrade"
         | "forge.godArmEvolve"
         | "forge.godArmWash"
-        | "forge.godArmOneKeyWash"
         | "forge.godArmReplaceWash"
         | "forge.godArmSaveWash"
-        | "forge.godArmCancelWash"
-        | "forge.godArmRealWash"
-        | "forge.godArmOneKeyRealWash"
-        | "forge.godArmRealWashSave"
-        | "forge.godArmRealWashCancel"
-        | "forge.godArmRealWashSwap"
-        | "forge.godArmLock"
-        | "forge.godArmUnLock"
         | "forge.attachGemToGodArm"
         | "godarm.upgrade"
         | "godarm.evolve"
@@ -447,29 +557,34 @@ pub(super) fn try_handle_forge_mine_progression_rpc(
             };
             let action = match m {
                 "forge.godArmEvolve" | "godarm.evolve" => GodArmAction::Evolve,
-                "forge.godArmWash" | "forge.godArmOneKeyWash" | "godarm.wash" => GodArmAction::Wash,
+                "forge.godArmWash" | "godarm.wash" => GodArmAction::Wash,
                 "forge.godArmReplaceWash" | "forge.godArmSaveWash" | "godarm.replaceWash" => GodArmAction::ReplaceWash,
-                "forge.godArmCancelWash" => return rpc_ok_str(),
                 _ => GodArmAction::Upgrade,
             };
-            let is_ten = if m == "forge.godArmOneKeyWash" {
-                true
-            } else {
-                match arg_val(req, 1) {
-                    Some(Value::Bool(b)) => *b,
-                    other => match parse_optional_positive_u32(other, "invalid_wash_count") {
-                        Ok(Some(n)) => n >= 10,
-                        Ok(None) => false,
-                        Err(code) => return rpc_err(code),
-                    },
-                }
+            let is_ten = match arg_val(req, 1) {
+                Some(Value::Bool(b)) => *b,
+                other => match parse_optional_positive_u32(other, "invalid_wash_count") {
+                    Ok(Some(n)) => n >= 10,
+                    Ok(None) => false,
+                    Err(code) => return rpc_err(code),
+                },
             };
             ctx.mutate_sync(
                 |p| {
                     let (j, d) = p.godarm_wash_upgrade(item_id, action, is_ten, now_ts)?;
                     Ok((d, j))
                 },
-                |_, j| player_json_to_amf3(&j),
+                |_, j| match action {
+                    GodArmAction::Wash => j
+                        .get("godArm_last_wash")
+                        .map(player_json_to_amf3)
+                        .unwrap_or_else(|| player_json_to_amf3(&j)),
+                    GodArmAction::ReplaceWash => j
+                        .get("godArm_wash")
+                        .map(player_json_to_amf3)
+                        .unwrap_or_else(|| player_json_to_amf3(&j)),
+                    _ => player_json_to_amf3(&j),
+                },
             )
         }
 
@@ -657,7 +772,11 @@ pub(super) fn try_handle_forge_mine_progression_rpc(
                         "ret" => "ok",
                         "nextTid" => out.npc_stage as i32,
                         "useFreeCount" => use_free as i32,
-                        "drop" => drop_dto,
+                        "drop" => drop_dto.clone(),
+                        "dropRet" => drop_dto,
+                        "cost" => Value::empty_array(),
+                        "explore" => Value::empty_array(),
+                        "quailtyNum" => Value::empty_array(),
                         "npc" => out.npc_stage as i32,
                         "spirit_coin" => out.spirit_coin_gained,
                         "items" => Value::dense_array(items_arr),

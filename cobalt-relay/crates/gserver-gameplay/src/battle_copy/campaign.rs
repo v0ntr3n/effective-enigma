@@ -50,7 +50,11 @@ const fn is_stage_in_chapter_for_mode(chapter_id: u32, copy_id: u32, is_tm: bool
             return false;
         }
         let idx = copy_id % 100;
-        idx >= 1 && idx <= 10
+        if chapter_id == 1111 {
+            (idx >= 21 && idx <= 30) || (idx >= 1 && idx <= 10)
+        } else {
+            idx >= 1 && idx <= 10
+        }
     } else {
         is_stage_in_main_chapter(chapter_id, copy_id)
     }
@@ -66,7 +70,7 @@ const fn chapter_has_stages(chapter_id: u32, is_tm: bool) -> bool {
 
 const fn last_stage_for_chapter(chapter_id: u32, is_tm: bool) -> Option<u32> {
     if is_tm && chapter_id >= 1001 && chapter_id <= 1150 {
-        return Some(chapter_id * 100 + 10);
+        return Some(if chapter_id == 1111 { 111_130 } else { chapter_id * 100 + 10 });
     }
     match chapter_id {
         1000 => Some(100_001),
@@ -84,6 +88,9 @@ const fn last_stage_for_chapter(chapter_id: u32, is_tm: bool) -> Option<u32> {
 const fn prev_stage_in_chapter(chapter_id: u32, copy_id: u32, is_tm: bool) -> Option<u32> {
     let idx = copy_id % 100;
     if is_tm && chapter_id >= 1001 && chapter_id <= 1150 {
+        if chapter_id == 1111 {
+            return if idx > 21 { Some(copy_id - 1) } else if idx > 1 && idx <= 10 { Some(copy_id - 1) } else { None };
+        }
         return if idx > 1 { Some(copy_id - 1) } else { None };
     }
     if chapter_id == 1001 {
@@ -104,6 +111,13 @@ pub fn next_open_chapter_id(chapter_id: u32) -> Option<u32> {
         1000..=1203 | 2001..=2169 => Some(chapter_id + 1),
         _ => None,
     }
+}
+
+pub fn chapter_star_thresholds_for_mode(chapter_id: u32, is_tm: bool) -> &'static [u32] {
+    if is_tm && (1001..=1150).contains(&chapter_id) {
+        return &[10, 20, 30];
+    }
+    chapter_star_thresholds(chapter_id)
 }
 
 pub fn chapter_star_thresholds(chapter_id: u32) -> &'static [u32] {
@@ -404,6 +418,26 @@ impl CopyCampaignEngine {
         self.attack_stage_ext(player, chapter_id, copy_id, false, true)
     }
 
+    pub fn attack_custom_stage(&mut self, player: &PlayerState, copy_id: u32, monster_lv: u32) -> DtoValue {
+        let brid = self.alloc_brid();
+        let mlv = monster_lv.max(1);
+        let (team1, my_fc) = extract_player_combat_units_with_fc(player);
+        let team2 = build_stage_team2_ext(copy_id, false, 95_000_001, mlv);
+        let drops = build_authentic_stage_drops(copy_id, false, player.level, brid);
+        let u1 = build_user_battle_dto_with_utid(player.uid, &player.uname, player.utid, player.level, player.vip, my_fc, player.dress_id);
+        let u2 = build_user_battle_dto(0, &format!("LegendBoss_{copy_id}"), mlv, 0, u64::from(mlv) * 1_500, 0);
+        let mut sim = simulate_battle_with_extra(brid, false, &team1, &team2, u1, u2, &drops, build_stage_extra_monsters(copy_id, &team1, mlv));
+        let report_bytes = sim.to_amf3_report_bytes();
+        let mut attack_dto = std::mem::replace(&mut sim.server_attack_dto, DtoValue::Null);
+        if let DtoValue::Map(ref mut m) = attack_dto {
+            m.insert("ret".to_owned(), DtoValue::from("ok"));
+            m.insert("appraisal".to_owned(), DtoValue::from(sim.appraisal));
+            m.insert("fightRet".to_owned(), DtoValue::Bytes(report_bytes));
+        }
+        self.battle_records.insert(brid, sim);
+        attack_dto
+    }
+
     fn attack_stage_ext(&mut self, player: &PlayerState, chapter_id: u32, copy_id: u32, is_tutorial: bool, is_tm: bool) -> Result<DtoValue, &'static str> {
         self.validate_stage_unlocked(player.uid, chapter_id, copy_id, is_tutorial, is_tm)?;
         if !is_tutorial {
@@ -695,7 +729,7 @@ impl CopyCampaignEngine {
         if !chapter_has_stages(chapter_id, is_tm) {
             return Err("invalid_copy_stage");
         }
-        let &req_stars = chapter_star_thresholds(chapter_id).get(box_idx as usize).ok_or("invalid_box_idx")?;
+        let &req_stars = chapter_star_thresholds_for_mode(chapter_id, is_tm).get(box_idx as usize).ok_or("invalid_box_idx")?;
         let bit = 1u32 << box_idx;
         let copy_type = Self::copy_type_for_chapter(chapter_id);
         let cur_stars = {
@@ -855,7 +889,8 @@ impl CopyCampaignEngine {
             let next_stage = {
                 let chaps = self.progress.get(&(player.uid, true, 1));
                 let chap_opt = chaps.and_then(|m| m.get(&cur_chap));
-                (1..=10u32)
+                let stage_range = if cur_chap == 1111 { 21..=30u32 } else { 1..=10u32 };
+                stage_range
                     .map(|i| cur_chap * 100 + i)
                     .find(|sid| {
                         let already_swept_now = committed_steps.iter().any(|&(c, s, _, _)| c == cur_chap && s == *sid);
@@ -877,7 +912,7 @@ impl CopyCampaignEngine {
                 break;
             }
 
-            let is_final = stage_id == cur_chap * 100 + 10;
+            let is_final = stage_id == last_stage_for_chapter(cur_chap, true).unwrap_or(cur_chap * 100 + 10);
             committed_steps.push((cur_chap, stage_id, true, is_final));
             swept_count += 1;
             player.execution = player.execution.saturating_sub(exec_cost);

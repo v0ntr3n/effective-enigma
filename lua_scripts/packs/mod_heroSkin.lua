@@ -199,7 +199,7 @@ g.netConst.CS_HEROSKIN_UPGRADE,function(d,e)b:setReinforceLevel(d.lv,d.cur_exp)a
 c)end,{b.dbItem.id,d})end if e>b:calMaxExpLimit()then g.alertManager:showAlert(lang("translate_4265"),function(...)fun()
 end,lang("friend_18"),nil,lang("ui_2568"),lang("friend_20"),true)else fun()end end function sendRebornSkinPreview(a,b,c)
 if not g.mainData.heroSkinData:isOpen()then return end local d=g.databaseManager.heroSkinConfigReader:getRowById(1).reborn_cost
-if(g.spendManager:checkIsEnoughByInfo(d[1][1],d[1][2],true)==false)then return end g.network:sendMsg(g.netConst.CS_HEROSKIN_REBORN_SHOW,
+if(g.spendManager:checkIsEnoughByInfo(d[1][1],d[1][3],true)==false)then return end g.network:sendMsg(g.netConst.CS_HEROSKIN_REBORN_SHOW,
 function(a,b)if c then c(a)end end,{b})end function sendRebornSkin(a,b,c)if not g.mainData.heroSkinData:isOpen()then
 return end local d=g.databaseManager.heroSkinConfigReader:getRowById(1).reborn_cost if(g.spendManager:checkIsEnoughByInfo(
 d[1][1],d[1][3],true)==false)then return end if g.util:checkBagsFullByRewards(c)then return end g.network:sendMsg(g.netConst.CS_HEROSKIN_REBORN,
@@ -207,7 +207,7 @@ function(a,e)g.spendManager:spendByInfo(d[1][1],d[1][3])g.rewardManager:addRewar
 b)f:reborn()FormationTipUtil:showFcTip()g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,c)sendNotification(g.noteConst.NOTE_HEROSKIN_REBORN_SECCESS,
 add_level)g.mainData.heroSkinData:checkRedPoint()end,{b})end function sortHeroSkin(a,b)local c=a["item"]["dbItem"][
 "quality"]local d=b["item"]["dbItem"]["quality"]if c==d then local e=a["exp"]local f=b["exp"]if e==f then local g=a[
-"item"]["id"]local h=b["item"]["id"]if g~=h then return g<h end else return exp_a<exp_b end else return c<d end end
+"item"]["id"]local h=b["item"]["id"]if g~=h then return g<h end else return e<f end else return c<d end end
 function sendSkinStarRequest(a,b,c)if not g.mainData.heroSkinData:isOpen()then return end g.network:sendMsg(g.netConst.CS_HEROSKIN_UPSTAR,
 function(a,d)local e,f=b:getStarLevelAndNext()local h=b.dbItem.star_expend[f]b:setStarLevel(a.star_lv)b:setStarNum(a.num)
 sendNotification(g.noteConst.NOTE_HEROSKIN_STAR_UP_SECCESS,c)end,{b.dbItem.id})end end)_R(

@@ -12,7 +12,7 @@ const STAGE_B_EMPTY_ARRAY_METHODS: &[&str] = &[
     "returnServerSign.getInfo", "activityLoginGiveGold.getInfo", "activityPower.getInfo", "joss.getJossInfo",
     "huntDeer.getInfo", "activityTKCeremony.getBaseInfo",
     "activityFestivalLanternriddle.getInfo", "activityTimeLimitGift.getInfo", "activityPhoto.getInfo",
-    "activityForwardPurchase.getInfo", "barrage.getBarrageRecord", "heroLegend.getInfo",
+    "activityForwardPurchase.getInfo", "barrage.getBarrageRecord",
     "survival.getInfo", "happyLottery.getInfo", "furnacesTreasures.getInfo",
     // Special Copy / World / PvP / Cross-Server empty-table & list routes
     "kingRoad.getStronghInfo", "kingRoad.getRank",
@@ -28,12 +28,12 @@ const STAGE_B_EMPTY_ARRAY_METHODS: &[&str] = &[
     "worldteam.getRankList", "worldteam.getGuildMember",
     "unify.getWorldLastMsgs", "unify.getTopInfo", "unify.getRank", "unify.getSoloInfo",
     "unify.getSoloApplyList", "unify.getUserRecord", "unify.getCountryRecord",
-    "unify.getBuffRecord", "unify.getCountryHomeUser",
+    "unify.getCountryHomeUser",
     "countryWar.getTaskInfo", "countryWar.getWorldLastMsgs", "countryWar.getDamageRank",
     "countryWar.getKillRank", "countryWar.getDefendRank", "countryWar.getWorldLog",
     "countryWar.getPersonalLog", "countryWar.getCountryInfo",
     "huntDeer.getTop", "huntDeer.getUserRankList", "huntDeer.getGuildRankList", "huntDeer.getSelfBr",
-    "heroGoldTask.getRankList", "heroGoldTask.getTop3",
+    "heroGoldTask.getRankList",
     "firstRide.getTaskInfo", "firstRide.getRoomList", "firstRide.getInviteList",
     "firstRide.getWorshipInfo", "firstRide.getMyEncourage", "firstRide.getEncourageCountry",
     "firstRide.getEncouragePerson",
@@ -88,8 +88,6 @@ pub(super) fn stage_b_static_reply(method: &str, now_ts: u64, now_i64: i64) -> O
         | "jointSkillCopy.fetchBoxReward"
         | "statueCopy.buyAttackTimes"
         | "statueCopy.fetchPrize"
-        | "heroLegendCopy.fetchPrize"
-        | "heroLegendCopy.fetchBoxReward"
         | "kingRoad.getReward"
         | "activityRechargeGiftOpen.receiveRechargeGiftOpen"
         | "smallgame.smallGameEvent"
@@ -288,7 +286,6 @@ pub(super) fn stage_b_static_reply(method: &str, now_ts: u64, now_i64: i64) -> O
             "end_layer" => 0, "va_list" => ea(), "va_position" => ea(),
             "va_team" => vmap! { "arrHero" => ea() }, "va_box" => ea(),
         },
-        "heroLegendCopy.getList" => vmap! { "buy_num" => 0, "left_num" => 3, "attack_num" => 0, "copyData" => ea() },
         "worldTrinity.getNoticeInfo" => vmap! { "haveTeam" => false },
         "worldRank.getInfo" => vmap! {
             "ret" => "no", "score" => 0, "max_score" => 0, "reward_time" => 0,
@@ -352,8 +349,7 @@ pub(super) fn stage_b_static_reply(method: &str, now_ts: u64, now_i64: i64) -> O
         "pillCopy.getCopy"
         | "darkGoldCopy.getCopy"
         | "jointSkillCopy.getCopy"
-        | "statueCopy.getCopy"
-        | "heroLegendCopy.getCopy" => vmap! { "va_copy" => ea() },
+        | "statueCopy.getCopy" => vmap! { "va_copy" => ea() },
         "clanRobGrain.getMapData" => vmap! { "guild_grain" => 0, "cars" => ea() },
         "messageBoard.getMessageRecord" => vmap! { "count" => 0, "message" => ea() },
         "huntDeer.enterHall" => vmap! {
@@ -365,6 +361,8 @@ pub(super) fn stage_b_static_reply(method: &str, now_ts: u64, now_i64: i64) -> O
             "arr_city" => ea(),
             "va_enemy" => ea(),
         },
+        "heroGoldTask.getTop3" => vmap! { "rankList" => ea() },
+        "unify.getBuffRecord" => vmap! { "va_buff_attack" => ea(), "va_buff_attack_user" => ea() },
         "heroGoldTask.getInfo" => vmap! {
             "err_code" => "ok",
             "completeNum" => 0,

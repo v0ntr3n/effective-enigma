@@ -382,11 +382,13 @@ impl BabelTowerEngine {
                     list
                 }
                 2 => {
-                    let steps = st.score / 100;
-                    let mut list = Vec::with_capacity(steps as usize);
-                    for step in 1..=steps {
-                        let sc = step * 100;
-                        if !st.claimed_score_rewards.contains(&sc) {
+                    const SCORE_MILESTONES: [u32; 20] = [
+                        5, 10, 15, 20, 25, 30, 35, 40, 45, 50,
+                        55, 60, 65, 70, 75, 80, 85, 90, 95, 100,
+                    ];
+                    let mut list = Vec::new();
+                    for sc in SCORE_MILESTONES {
+                        if st.score >= sc && !st.claimed_score_rewards.contains(&sc) {
                             list.push(sc);
                         }
                     }

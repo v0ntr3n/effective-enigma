@@ -241,8 +241,8 @@ function ctor(a)super.ctor(a)a.panel=g.baseJsonUI:new("UI_beauty_cell")a.imgBeau
 labelName=a.panel:getUIByName("Label_namein")g.util.addLabelStroke(a.labelName,ccc3(0x9e,0x29,0x1b))a:addChild(a.panel)a.
 panel:addEvent(a:createTabEvent())a.panel:addTouchBeginSoundMap(a:createTabSound())end function createTabEvent(a)local b={}b[
 "Panel_intro"]=function()a:onSelected()end return b end function createTabSound(a)local b={}b["Panel_intro"]=g.soundConst.
-SOUND_CHAT_SEND_BTN return b end function setData(a,b,c)super.setData(a,b,c)a.id=g.mainData.beautyData.beautyReelMap[b]and b
-or 1 a.item=g.mainData.beautyData.beautyReelMap[a.id]a.level=a.item.reinforce_level a:setStatus()end function setStatus(a)
+SOUND_CHAT_SEND_BTN return b end function setData(a,b,c)super.setData(a,b,c)local bd=g.mainData.beautyData if bd and(not bd.beautyReelMap or next(bd.beautyReelMap)==nil)then bd:initReel(bd.reels or{})end a.id=bd and bd.beautyReelMap[b]and b
+or 1 a.item=bd and bd.beautyReelMap[a.id]or nil if not a.item then return end a.level=a.item.reinforce_level a:setStatus()end function setStatus(a)
 local b=a.item.dbItem.name local c=a.item.dbItem.intro a.labelName:setText(b)local d=string.format("%sbeauty/%s.png",g.
 resPathConst.Icon,c)a.imgBeauty:loadTexture(d)if a.level<=0 then g.util:shader(a.imgBeauty,1,false)else g.util:shader(a.
 imgBeauty,0,false)end end function onSelected(a)g.moduleManager.open(g.panelNameConst.beautyPanel,a.id)end _B(_M,"dispose",
@@ -266,7 +266,7 @@ skill)end return b end function createTabSound(a)local b={}b["Button_level_0"]=g
 setData(a,b,c)super.setData(a,b,c)a.skill=b a:update()end function levelUp(a,b)a.proxy:skillLevelUp(a.skill,function(
 )sendNotification(g.noteConst.NOTE_BEAUTY_SKILL_UP)if b then g.alertSuspend:showAlert(lang("translate_3009"))else g.
 alertSuspend:showAlert(lang("translate_1445"))end AudioEngine.playEffectByID(428)end)end _B(_M,"dispose",954)function update(
-a)local b=g.mainData.beautyData.skills[a.skill]local c=b<=0 and 1 or b local d=g.databaseManager.beautySkillReader:
+a)local b=(g.mainData.beautyData and g.mainData.beautyData.skills and g.mainData.beautyData.skills[a.skill])or 0 local c=b<=0 and 1 or b local d=g.databaseManager.beautySkillReader:
 getSkillRecord(a.skill,c)local e if d.quality==6 then e=g.databaseManager.skillReader:getRowById(d.skill[1])elseif d.quality
 ==7 then e=g.databaseManager.skillReader:getRowById(d.skill[3])elseif d.quality==8 then e=g.databaseManager.skillReader:
 getRowById(d.skill[9])elseif d.quality==9 then e=g.databaseManager.skillReader:getRowById(d.skill[13])elseif d.quality==10

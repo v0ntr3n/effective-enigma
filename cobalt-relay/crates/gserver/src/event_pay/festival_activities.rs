@@ -382,7 +382,7 @@ pub(super) fn try_handle_festival_activities_rpc(
                 let (d, _) = grant_triplets(p, &[(2, 0, 100), (4, 22_102, 1)], now_ts)?;
                 Ok((d, day_num))
             },
-            |_, day_num| vmap!("ret" => "ok", "sign_num" => day_num),
+            |_, day_num| vmap!("ret" => "ok", "sign_num" => day_num, "vip_multi" => false),
         ),
 
         "sign.gainVipSignReward" => {
@@ -494,15 +494,38 @@ pub(super) fn try_handle_festival_activities_rpc(
                 let mut ss = get_sub_obj(p, "super_sign");
                 let mut signed = obj_nested(&ss, "signed");
                 let k = day.to_string();
-                if obj_bool(&signed, &k, false) {
+                if obj_u64(&signed, &k, 0) > 0 || obj_bool(&signed, &k, false) {
                     return Err(PlayerError::InvalidParameter("already_signed".into()));
                 }
-                signed.insert(k, PlayerJson::Bool(true));
+                let flag = if day < default_day { 2u32 } else { 1u32 };
+                signed.insert(k, PlayerJson::from(flag));
                 let cnt = signed.len() as u64;
                 ss.insert("signed".into(), PlayerJson::Object(signed));
                 ss.insert("sign_count".into(), PlayerJson::from(cnt));
                 set_sub_obj(p, "super_sign", ss);
                 Ok(grant_triplets(p, &[(2, 0, 100), (4, 22_102, 1)], now_ts)?.0)
+            })
+        }
+
+        "superSign.receiveAccReward" | "superCheckin.fetchReward" => {
+            let explicit_id = req.args.first().and_then(Value::as_i64).filter(|&v| v > 0).map(|v| v as u32);
+            ctx.mutate_sync_ok(|p| {
+                let mut ss = get_sub_obj(p, "super_sign");
+                let mut acc = obj_nested(&ss, "acc_claimed");
+                let box_id = match explicit_id {
+                    Some(id) => id,
+                    None => (1..=10u32)
+                        .find(|id| !obj_bool(&acc, &id.to_string(), false) && obj_u64(&acc, &id.to_string(), 0) == 0)
+                        .ok_or_else(|| PlayerError::InvalidParameter("already_claimed".into()))?,
+                };
+                let k = box_id.to_string();
+                if obj_bool(&acc, &k, false) || obj_u64(&acc, &k, 0) > 0 {
+                    return Err(PlayerError::InvalidParameter("already_claimed".into()));
+                }
+                acc.insert(k, PlayerJson::Bool(true));
+                ss.insert("acc_claimed".into(), PlayerJson::Object(acc));
+                set_sub_obj(p, "super_sign", ss);
+                Ok(grant_triplets(p, &[(2, 0, 200), (4, 16_012, 2)], now_ts)?.0)
             })
         }
 
@@ -1060,7 +1083,7 @@ pub(super) fn try_handle_festival_activities_rpc(
             ctx.mutate_sync_ok(|p| {
                 let mut st = get_sub_obj(p, "act_secret_edict");
                 let mut sub = obj_nested(&st, bucket);
-                let k = format!("{m}_{rid}");
+                let k = rid.to_string();
                 if sub.contains_key(&k) {
                     return Err(PlayerError::InvalidParameter("already_claimed".into()));
                 }

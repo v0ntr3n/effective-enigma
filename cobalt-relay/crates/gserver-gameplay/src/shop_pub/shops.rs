@@ -975,7 +975,14 @@ impl BabelTowerShopEngine {
 
     pub fn get_shop_info(&mut self, uid: u64) -> DtoValue {
         let ub = self.bought.entry(uid).or_default();
-        DtoValue::Map([1001u32, 1002, 2001, 2017, 3001, 3041, 3042].into_iter().map(|id| (id.to_string(), DtoValue::from(ub.get(&id).copied().unwrap_or(0)))).collect())
+        let mut out: BTreeMap<String, DtoValue> = [1001u32, 1002, 2001, 2017, 3001, 3041, 3042]
+            .into_iter()
+            .map(|id| (id.to_string(), DtoValue::from(ub.get(&id).copied().unwrap_or(0))))
+            .collect();
+        for (&id, &cnt) in ub.iter() {
+            out.insert(id.to_string(), DtoValue::from(cnt));
+        }
+        DtoValue::Map(out)
     }
 
     pub fn buy_floor_item(&mut self, player: &mut PlayerState, goods_id: u32, num: u32, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
@@ -986,6 +993,7 @@ impl BabelTowerShopEngine {
         if buy_tb.is_empty() { return Err("empty_buy_table"); }
         let (mut total_gold, mut total_score, mut staged_bought) = (0u64, 0u64, BTreeMap::new());
         let existing = self.bought.get(&player.uid);
+        let mut grants: Vec<(u32, u32)> = Vec::with_capacity(buy_tb.len());
         for &(gid, qty) in buy_tb {
             if qty == 0 { return Err("invalid_buy_num"); }
             let (ug, us) = Self::item_price_and_score(gid);
@@ -993,14 +1001,27 @@ impl BabelTowerShopEngine {
             total_score = total_score.checked_add(us.checked_mul(u64::from(qty)).ok_or("price_overflow")?).ok_or("price_overflow")?;
             let cur = staged_bought.get(&gid).copied().unwrap_or_else(|| existing.and_then(|m| m.get(&gid)).copied().unwrap_or(0));
             staged_bought.insert(gid, cur.checked_add(qty).ok_or("buy_limit_reached")?);
+            let grant_tid = match gid {
+                2001..=2024 => 16_012,
+                3001..=3042 => 10_014,
+                _ => 17_002,
+            };
+            grants.push((grant_tid, qty));
         }
         let cost = i64::try_from(total_gold).map_err(|_| "price_overflow")?;
         let new_score = self.scores.get(&player.uid).copied().unwrap_or(0).checked_add(total_score).ok_or("price_overflow")?;
         if player.gold < cost { return Err("not_enough_gold"); }
+        if !player.bag.can_fit_items_after_consuming(None, grants.iter().copied()) { return Err("bag_full"); }
+        let mut bag_deltas = Vec::new();
+        for (tid, qty) in grants {
+            bag_deltas.extend(player.bag.add_item(tid, qty, now_ts)?);
+        }
         player.gold -= cost;
         self.bought.entry(player.uid).or_default().extend(staged_bought);
         self.scores.insert(player.uid, new_score);
-        Ok((DtoValue::from("ok"), vec![PlayerState::build_user_update_push([("gold", DtoValue::from(player.gold))], now_ts)]))
+        let mut pushes = vec![PlayerState::build_user_update_push([("gold", DtoValue::from(player.gold))], now_ts)];
+        if let Some(bp) = BagState::build_update_push(&bag_deltas, now_ts) { pushes.push(bp); }
+        Ok((DtoValue::from("ok"), pushes))
     }
 
     pub fn export_player_state(&self, uid: u64) -> Option<DtoValue> {

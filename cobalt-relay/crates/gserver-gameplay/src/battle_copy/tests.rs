@@ -139,7 +139,8 @@ mod unit_tests {
         let boss_fiend = boss_rebel.get_boss_fiend_info(&p, TS);
         assert!(boss_fiend.get("boss").and_then(|b| b.get("va_kill_uid")).is_some() && boss_fiend.get("atker").and_then(|a| a.get("va_open_envelope")).is_some());
         let (boss_atk, _) = boss_rebel.attack_boss(&mut p, &mut copy_eng, TS).unwrap();
-        assert_eq!(boss_atk.get("ret").and_then(DtoValue::as_u32), Some(1));
+        let expected_ret = if boss_atk.get("boss_hp").and_then(DtoValue::as_i64) == Some(0) { Some(2) } else { Some(1) };
+        assert_eq!(boss_atk.get("ret").and_then(DtoValue::as_u32), expected_ret);
         assert!(boss_atk.get("atk_hp").and_then(DtoValue::as_u64).unwrap_or(0) > 0 && boss_atk.get("br").is_some());
         let fiend_info = boss_rebel.get_fiend_info(TS);
         assert!(fiend_info.get("fiend").and_then(|f| f.get("max_hp")).is_some() && fiend_info.get("atker").and_then(|a| a.get("total_atk_hp")).is_some());
@@ -210,7 +211,14 @@ mod unit_tests {
 
         let mut dt = DailyTaskEngine::default();
         assert!(dt.get_info(&p).get("dailytask").is_some());
+        assert!(dt.record_progress_push(1001, 1, 10).is_some());
+        assert!(dt.record_progress_push(1001, 2, 5).is_some());
+        let info_pre = dt.get_info(&p);
+        assert_eq!(info_pre.get("dailytask").and_then(|d| d.get("1")).and_then(|t| t.get("task_status")).and_then(DtoValue::as_u32), Some(3));
         dt.receive_task(&mut p, 1, TS).unwrap();
+        dt.receive_task(&mut p, 2, TS).unwrap();
+        let info_post = dt.get_info(&p);
+        assert_eq!(info_post.get("dailytask").and_then(|d| d.get("1")).and_then(|t| t.get("task_status")).and_then(DtoValue::as_u32), Some(4));
         dt.receive_active_point(&mut p, 20, TS).unwrap();
 
         let mut ach = AchievementEngine::default();
@@ -246,10 +254,12 @@ mod unit_tests {
         assert_eq!(sign2.get_online_info(&p).get("va_fetched").and_then(DtoValue::as_array).map(<[_]>::len), Some(1));
 
         let mut dt = DailyTaskEngine::default();
+        assert!(dt.record_progress_push(1001, 1, 10).is_some());
         dt.receive_task(&mut p, 1, TS).unwrap();
         let mut dt2 = DailyTaskEngine::default();
         dt2.import_player_state(1001, &dt.export_player_state(1001).unwrap());
         assert_eq!(dt2.receive_task(&mut p, 1, TS), Err("task_already_claimed"));
+        assert_eq!(dt2.get_info(&p).get("dailytask").and_then(|d| d.get("1")).and_then(|t| t.get("task_status")).and_then(DtoValue::as_u32), Some(4));
 
         let mut ach = AchievementEngine::default();
         ach.receive_achievement_prize(&mut p, 1, TS).unwrap();

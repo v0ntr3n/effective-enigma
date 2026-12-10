@@ -103,7 +103,7 @@ i)then if g.mainData_TM.copyData:getCopyCanDefeatNum(i)==0 then local j=g.databa
 i)local k=g.mainData_TM.copyData:getCopyInfoDto(i)local l=g.databaseManager_TM.copyChapterReader:getCopyChapterInfoById(
 j.chapterId)local m=g.mainData_TM.copyData:getCopyMaxNum(i)if k.resetNum<f then local n=g.databaseManager_TM.copyChapterReader:getCopyChapterInfoById(
 j.chapterId)e=e+a:getResetAtkNumPrice(n.copyType,k.resetNum+1)table.insert(d,{j.chapterId,i})end end end end if#d==0
-then g.alertSuspend:showAlert(lang("translate_1184"))else local function o()g.network:sendMsg(g.netConst.CS_COPY_ONE_KEY_RESET_ATK,
+then g.alertSuspend:showAlert(lang("translate_1184"))else local function o()g.network:sendMsg(g.netConst_TM.CS_COPY_ONE_KEY_RESET_ATK,
 function(b)a:onResetCopyListAtkNum(b,d,e,c)end,{d})end local p={sureCb=o,tip1=string.format(lang("shen_82"),e),spendNum=
 e}g.moduleManager.open(g.panelNameConst.spendGoldPanel,p)end end function fightById(a,b,c,d,e)local f=a._lastAttackTime
 or 0 if a:getCopyStarNum(b)==0 and a._lastAttackId~=b then local h=g.databaseManager_TM.currentConfigReader:getCopyFightCd()
@@ -131,7 +131,7 @@ simZip,isWin=adh.simulateBattleInPlace(fightProxy,d,r,h)g.moduleManager.close(g.
 "copyProxyFightById")end g.loadingManager:hideSwitchLoading()if simOk and simRep and simZip then if isWin then a._inAutoTmCopySkip
 =true a:fightEnd(simZip,function(starNum,expGain,starBits,passRet)a._inAutoTmCopySkip=false a._isFightSuccess=true a._isCopyFirstFight
 =false a._isCopyEndDialog=false local rawDrops=copyFightProxy:getAttackDrops()local dropItems=rawDrops and a:groupDrops(
-rawDrops)or{}if dropItems and#dropItems>0 and g.rewardListInfoManager then pcall(function()g.rewardListInfoManager:showInfo(
+rawDrops)or{}if dropItems and#dropItems>0 and g.rewardListInfoManager_TM then pcall(function()g.rewardListInfoManager_TM:showInfo(
 dropItems)end)end sendNotification("AUTO_TM_COPY_SKIP_DONE",{success=true,chapterId=a.curCopyChapterId,copyId=a.curCopyId})
 end,true,false)return else a._isFightSuccess=false a:_fightFailedToServer()sendNotification("AUTO_TM_COPY_SKIP_DONE",{
 success=false,chapterId=a.curCopyChapterId,copyId=a.curCopyId})return end end end g.battleManager_TM:creatFight(g.fightConst.COPY_NORMAL,{
@@ -793,7 +793,7 @@ a)if not g._autoTmCopyEnabled or a._autoCopyInFlight or not a._copyChapterDto th
 local copys=copyProxy:getCopyIDs(chapterId)if a:_autoClaimTmChapterBoxes(chapterId,copys)then return end local targetId=
 nil if copys then for _,cid in ipairs(copys)do if g.mainData_TM.copyData:checkCopyHasOpen(cid)and(not g.mainData_TM.copyData:checkCopyIsFighted(
 cid))then targetId=cid break end end end if not targetId then local probeDto=a._copyChapterDto local guard=0 local
-blockedLv=nil while probeDto and probeDto.nextChapterId and guard<60 do guard=guard+1 local nxt=probeDto.nextChapterId
+blockedLv=nil while probeDto and probeDto.nextChapterId and guard<160 do guard=guard+1 local nxt=probeDto.nextChapterId
 if g.mainData_TM.copyData:checkCopyChapterHasOpen(nxt)then local nxtDto=g.databaseManager_TM.copyChapterReader:getCopyChapterInfoById(
 nxt)if a:_tmChapterHasPendingWork(nxt)or not(nxtDto and nxtDto.nextChapterId and g.mainData_TM.copyData:checkCopyChapterHasOpen(
 nxtDto.nextChapterId))then a:_switchAutoTmChapter(nxt)return end probeDto=nxtDto else local nxtDto=g.databaseManager_TM.copyChapterReader:getCopyChapterInfoById(

@@ -142,18 +142,28 @@ end self:_refreshOldestSendTimestamp()if type(gTbl)=="table"and gTbl.isDebug the
 end end if type(callback)=="function"then xpcall(function()callback(ret.ret,args)end,_safeTraceback)end
 self:_safeHideDataLoading(callbackName)elseif ret.err=="ok"and(callbackName=="user.stat"or callbackName=="user.guideEvent")then
 else print(string.format("callbackName:%s, err:%s",tostring(callbackName),tostring(ret.err)))if ret.err~="ok"then
-if type(gTbl)=="table"and gTbl.loadingManager and type(gTbl.loadingManager.hideSwitchLoading)=="function"then pcall(gTbl.loadingManager.hideSwitchLoading,gTbl.loadingManager)end if callbackName~=nil then self:_safeHideDataLoading(callbackName)if context and context[3]==nil then self.mContext[callbackName]=nil
+if type(gTbl)=="table"and gTbl.loadingManager then
+if type(gTbl.loadingManager.hideSwitchLoading)=="function"then pcall(gTbl.loadingManager.hideSwitchLoading,gTbl.loadingManager)end
+if type(gTbl.loadingManager.hideDataLoading)=="function"then
+for _,lk in ipairs({"heroLegendOpen","copyProxyFightById","fetchFresherReward","heroGoldTaskContribute","leaveAndEnterTeam","showLoginProtect"})do
+pcall(gTbl.loadingManager.hideDataLoading,gTbl.loadingManager,lk)
+end
+end
+end
+if callbackName~=nil then self:_safeHideDataLoading(callbackName)if context and context[3]==nil then self.mContext[callbackName]=nil
 if type(self._timestamp_map)=="table"then self._timestamp_map[callbackName]=nil end end end self:_refreshOldestSendTimestamp()
 local errStr=tostring(ret.err)local cbStr=tostring(callbackName):gsub("_%d+$","")
 local isMainCopyRpc=(cbStr=="copy.attack"or cbStr=="copy.pass"or cbStr=="copy.sweep"or cbStr=="ecopy.attack"or cbStr=="ecopy.pass"or cbStr=="ecopy.sweep")
-local isTmCopyRpc=(cbStr=="timeMachineCopy.attack"or cbStr=="timeMachineCopy.pass"or cbStr=="timeMachineCopy.sweep"or cbStr=="tmCopy.attack"or cbStr=="tmCopy.pass"or cbStr=="tmCopy.sweep")
+local isTmCopyRpc=(cbStr=="timeMachineCopy.attack"or cbStr=="timeMachineCopy.pass"or cbStr=="timeMachineCopy.sweep"or cbStr=="timeMachineCopy.fetchPrize"or cbStr=="timeMachineCopy.fetchBoxReward"or cbStr=="tmCopy.attack"or cbStr=="tmCopy.pass"or cbStr=="tmCopy.sweep")
+local isDotaRpc=(string.find(cbStr,"^dota%.")~=nil or string.find(cbStr,"^tmDota%.")~=nil)
+if isDotaRpc and type(gTbl)=="table"then gTbl._autoDotaEnabled=false;gTbl._autoDotaInFlight=false;gTbl._autoTmDotaEnabled=false;gTbl._autoTmDotaInFlight=false end
 local isPillRpc=string.find(cbStr,"^pillCopy%.")~=nil
 local isDgRpc=string.find(cbStr,"^darkGoldCopy%.")~=nil
 local isStatueRpc=string.find(cbStr,"^statueCopy%.")~=nil
 local autoNote=nil
 local autoKey=nil
 if isMainCopyRpc and((type(gTbl)=="table"and gTbl._autoCopyEnabled)or errStr=="not_enough_execution")then autoKey="_autoCopyEnabled";autoNote="AUTO_COPY_SKIP_DONE"
-elseif isTmCopyRpc and(type(gTbl)=="table"and gTbl._autoTmCopyEnabled)then autoKey="_autoTmCopyEnabled";autoNote="AUTO_TM_COPY_SKIP_DONE"
+elseif isTmCopyRpc and(type(gTbl)=="table"and gTbl._autoTmCopyEnabled)then autoKey="_autoTmCopyEnabled";autoNote="AUTO_TM_COPY_SKIP_DONE";gTbl._autoCopyInFlight=false
 elseif isPillRpc and(type(gTbl)=="table"and gTbl._autoPillCopyEnabled)then autoKey="_autoPillCopyEnabled";autoNote="AUTO_PILLCOPY_SKIP_DONE"
 elseif isDgRpc and(type(gTbl)=="table"and gTbl._autoDarkGoldCopyEnabled)then autoKey="_autoDarkGoldCopyEnabled";autoNote="AUTO_DARKGOLDCOPY_SKIP_DONE"
 elseif isStatueRpc and(type(gTbl)=="table"and gTbl._autoStatueCopyEnabled)then autoKey="_autoStatueCopyEnabled";autoNote="AUTO_STATUECOPY_SKIP_DONE"

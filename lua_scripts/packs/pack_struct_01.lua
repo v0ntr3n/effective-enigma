@@ -136,11 +136,11 @@ a:_calculateTrayGoldGiftAttr()end end end,true)_R("game/game_TM/struct_TM/item/T
 _TmArmItem=require("game.game_TM.struct_TM.item.ArmItem")for _k,_v in pairs(_TmArmItem)do if _k~="_M"and _k~="_NAME"and
 _k~="_PACKAGE"and _k~="super"and rawget(_M,_k)==rawget(_BaseArmItem,_k)then rawset(_M,_k,_v)end end function
 goldLevelUpQuick(a,b,c)a:setGoldRankAndLevel(b,c)if a.is_goldMax then a.to_gold_tid=a.dbItem["id"]if(a.formationPos==nil)
-then g.mainData.bagData:rebornTempNumChange(a.dbItem["id"],a.dbItem["gold_id"],a)end a:resetDataByTid(a.dbItem["gold_id"])
+then g.mainData_TM.bagData:rebornTempNumChange(a.dbItem["id"],a.dbItem["gold_id"],a)end a:resetDataByTid(a.dbItem["gold_id"])
 a:_init()end a:_calculateAttr()a:_setCalculateFlag()end function darkGoldLevelUpQuick(a,b,c)a:setDarkGoldRankAndLevel(b,
-c)if a.is_darkGoldMax then a.to_darkGold_tid=a.dbItem["id"]if(a.formationPos==nil)then g.mainData.bagData:rebornTempNumChange(
+c)if a.is_darkGoldMax then a.to_darkGold_tid=a.dbItem["id"]if(a.formationPos==nil)then g.mainData_TM.bagData:rebornTempNumChange(
 a.dbItem["id"],a.dbItem["darkGold_id"],a)end a:resetDataByTid(a.dbItem["darkGold_id"])a:_init()end a:_calculateAttr()a:_setCalculateFlag()
-if(a.formationPos)then g.mainData.heroFormationData:getMoraleCalculateData():setDirty()g.mainData.heroFormationData:getMoraleCalculateData():setRedDirty()
+if(a.formationPos)then g.mainData_TM.heroFormationData:getMoraleCalculateData():setDirty()g.mainData_TM.heroFormationData:getMoraleCalculateData():setRedDirty()
 end end function _calculateAttr(a)a:_clearAttrMap(a.attrMap)a:_clearAttrMap(a.progress_attrMap)for b,c in ipairs(a.dbItem[
 "base_ids"])do local d=c[1]local e={d,a:_calculateAttrBase(d,a.reinforce_level),a:_calculateAttrBase(d,a.reinforce_level
 +1)}table.insert(a.attrMap,e)end for f,g in ipairs(a.dbItem["progress_add"])do local h=g[1]local i=g[2]local j={h,i*a.progress_level,

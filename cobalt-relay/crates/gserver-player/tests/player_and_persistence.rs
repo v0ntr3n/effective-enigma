@@ -1216,7 +1216,33 @@ fn test_48_forge_reinforce_arm_auto_reinforce_slots_1_to_4_only_upgrade_wash_tre
     let (ga_va, _) = p.godarm_wash_upgrade(godarm.item_id, GodArmAction::ReplaceWash, false, 133).unwrap();
     assert_eq!(ga_va.get("upgrade_level").and_then(|v| v.as_u64()), Some(10));
     assert_eq!(ga_va.get("progress_level").and_then(|v| v.as_u64()), Some(1));
-    assert!(!ga_va.get("godArm_wash").unwrap().as_object().unwrap().is_empty());
+    let wash_arr = ga_va.get("godArm_wash").unwrap().as_array().unwrap();
+    assert_eq!(wash_arr.len(), 3);
+    assert!(wash_arr[0].as_u64().unwrap() > 0);
+
+    // Regression: GodArm one-key wash supports partial stone consumption (<10 stones) and full wash
+    let ga2 = p.add_item(500_001, 1, 134).unwrap()[0].clone();
+    p.add_item(19_007, 3, 134).unwrap();
+    let (partial_wash, spent, _) = p.godarm_one_key_wash(ga2.item_id, 135).unwrap();
+    assert_eq!(spent, 3);
+    assert_eq!(partial_wash, [720, 72, 72]);
+    p.add_item(19_007, 20, 136).unwrap();
+    let (full_wash, spent2, _) = p.godarm_one_key_wash(ga2.item_id, 137).unwrap();
+    assert_eq!(spent2, 7);
+    assert_eq!(full_wash, [2400, 240, 240]);
+
+    // Regression: Arm refine levels consumes partial EXP when stones < 1 full level instead of erroring
+    let arm2 = p.add_item(104_101, 1, 138).unwrap()[0].clone();
+    p.add_item(10_201, 2, 138).unwrap(); // 10 EXP < 70 needed for level 1
+    let (partial_arm, cons1) = p.upgrade_arm_levels_vnsg2(arm2.item_id, 1, 139).unwrap();
+    assert_eq!(partial_arm.level, 0);
+    assert_eq!(partial_arm.exp, 10);
+    assert_eq!(cons1.get(&10_201), Some(&2));
+    p.add_item(10_204, 2, 140).unwrap(); // +100 EXP -> reaches lv 1 with 40 EXP leftover
+    let (full_arm, cons2) = p.upgrade_arm_levels_vnsg2(arm2.item_id, 1, 141).unwrap();
+    assert_eq!(full_arm.level, 1);
+    assert_eq!(full_arm.exp, 40);
+    assert_eq!(cons2.get(&10_204), Some(&2));
     let exp_out = p.explore_soul(3, false, false, 140).unwrap();
     assert_eq!(exp_out.created_spirits.len(), 3);
     let main_sp = exp_out.created_spirits[0].item_id;

@@ -903,13 +903,23 @@ pub(super) fn try_handle_recruit_exchange_rpc(
 
         "friendEnergy.presentEnergy" | "friendEnergy.presentEnergyForList" => rpc_ok_str(),
 
-        "friendEnergy.receiveEnergy" | "friendEnergy.oneKeyReceiveAndPresent" => {
+        "friendEnergy.receiveEnergy" => {
             ctx.mutate_sync_user(
                 |p| {
                     p.grant_currency(CurrencyType::Energy, 10, now_ts);
                     Ok(())
                 },
                 |_, ()| Value::String("ok".into()),
+            )
+        }
+
+        "friendEnergy.oneKeyReceiveAndPresent" => {
+            ctx.mutate_sync_user(
+                |p| {
+                    p.grant_currency(CurrencyType::Energy, 10, now_ts);
+                    Ok(())
+                },
+                |_, ()| Value::empty_array(),
             )
         }
 
@@ -1179,6 +1189,36 @@ pub(super) fn try_handle_recruit_exchange_rpc(
             })
         }
 
+        "activityBusinessman.buyDiscount" => {
+            let item_idx = req.args.first().and_then(Value::as_i64).unwrap_or(1).clamp(1, 12) as u32;
+            let num = req.args.get(1).and_then(Value::as_i64).unwrap_or(1).clamp(1, 99) as u32;
+            ctx.mutate_sync(
+                |p| {
+                    let mut bm = get_sub_obj(p, "act_businessman");
+                    let next_all = obj_u64(&bm, "all_num", 0).saturating_add(u64::from(num));
+                    bm.insert("all_num".into(), PlayerJson::from(next_all));
+                    let dk = format!("discount_num_{item_idx}");
+                    let next_d = obj_u64(&bm, &dk, 0).saturating_add(u64::from(num));
+                    bm.insert(dk, PlayerJson::from(next_d));
+                    set_sub_obj(p, "act_businessman", bm);
+                    let (d, _) = grant_triplets(p, &[(4, 16_012, u64::from(num))], now_ts)?;
+                    Ok((d, (next_all, next_d)))
+                },
+                |_, (next_all, next_d)| {
+                    let mut m_entries = vec![
+                        ("all_num".to_string(), Value::Int(next_all as i32)),
+                        ("recharge_id".to_string(), Value::Int(0)),
+                        ("schedule_full_time".to_string(), Value::Int(0)),
+                    ];
+                    for i in 1..=12u32 {
+                        let v = if i == item_idx { next_d as i32 } else { 0 };
+                        m_entries.push((format!("discount_num_{i}"), Value::Int(v)));
+                    }
+                    Value::map(m_entries)
+                },
+            )
+        }
+
         "activitytask.recieveReward"
         | "activitySignInJoy.sign"
         | "activitySignInJoy.addUpSign"
@@ -1187,7 +1227,6 @@ pub(super) fn try_handle_recruit_exchange_rpc(
         | "activitySaveGoldExchange.getReward"
         | "activitySaveGoldExchange.getTaskReward"
         | "activitySevenStar.recReward"
-        | "activityBusinessman.buyDiscount"
         | "activityBusinessman.receiveAllBenefit"
         | "activityBusinessman.receiveRechargeGold"
         | "activity4YearBonFire.random"
@@ -1215,15 +1254,18 @@ pub(super) fn try_handle_recruit_exchange_rpc(
         | "activityActiveCelebration.useVoucher"
         | "activityTopAnimalRecharge.useVoucher" => {
             let arg_id = req.args.first().and_then(Value::as_i64).unwrap_or(1).max(1) as u32;
+            let arg2_id = req.args.get(1).and_then(Value::as_i64).filter(|&v| v > 0).map(|v| v as u32);
             let prefix = m.split('.').next().unwrap_or(m);
-            let is_rep = matches!(
-                m,
-                "activity4YearBonFire.random" | "activityBusinessman.buyDiscount"
-            );
+            let is_rep = m == "activity4YearBonFire.random";
             ctx.mutate_sync_ok(|p| {
                 let mut all_rot = get_sub_obj(p, "rotating_event_state");
                 let mut ev = obj_nested(&all_rot, prefix);
-                let ckey = format!("{m}_{arg_id}");
+                let ckey = match arg2_id {
+                    Some(a2) if matches!(m, "festivalActivity.receiveReward" | "activityActiveCelebration.recReward") => {
+                        format!("{m}_{arg_id}_{a2}")
+                    }
+                    _ => format!("{m}_{arg_id}"),
+                };
                 if !is_rep && ev.contains_key(&ckey) {
                     return Err(PlayerError::InvalidParameter("already_claimed".into()));
                 }
@@ -1235,6 +1277,24 @@ pub(super) fn try_handle_recruit_exchange_rpc(
                     let mut dr = get_sub_obj(p, "act_dream");
                     dr.insert("curReward".into(), PlayerJson::from(obj_u64(&dr, "curReward", 1).max(1) + 1));
                     set_sub_obj(p, "act_dream", dr);
+                } else if let Some((state_key, sub_bucket)) = match m {
+                    "festivalActivity.receiveReward" => Some(("act_festival_activity", "va_login")),
+                    "activityHunShiXiLianAct.recvScoreBox" => Some(("act_hunshi_xilian", "score_box_list")),
+                    "activityHunShiXiLianAct.recvTaskReward" => Some(("act_hunshi_xilian", "task_list")),
+                    "activityCounsellorXiLian.recvScoreBox" => Some(("act_counsellor_xilian", "score_box_list")),
+                    "activityCounsellorXiLian.recvTaskReward" => Some(("act_counsellor_xilian", "task_list")),
+                    "activityRechargeGiftDraw.receiveDailyBox" => Some(("act_recharge_gift_draw", "daily_box")),
+                    "activityRechargeGiftDraw.receiveGiftReward" | "activityRechargeGiftDraw.receiveFinalReward" => Some(("act_recharge_gift_draw", "reward_status")),
+                    "activityActiveCelebration.recReward" | "activityActiveCelebration.recAllReward" => Some(("act_active_celebration", "reward_status")),
+                    "activityTopAnimalRecharge.useVoucher" => Some(("act_top_animal_recharge", "rechargeReward")),
+                    _ => None,
+                } {
+                    let mut st = get_sub_obj(p, state_key);
+                    let mut sub = obj_nested(&st, sub_bucket);
+                    let sk = arg2_id.unwrap_or(arg_id).to_string();
+                    sub.insert(sk, PlayerJson::from(1u32));
+                    st.insert(sub_bucket.into(), PlayerJson::Object(sub));
+                    set_sub_obj(p, state_key, st);
                 }
                 let mut claims = get_sub_obj(p, "rotating_event_claims");
                 claims.insert(ckey, PlayerJson::from(next));

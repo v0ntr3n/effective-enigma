@@ -436,7 +436,8 @@ pub(crate) fn resync_gameplay_with_store_opts(
     if let Some(profile) = store.get_player(uid) {
         let mut gp = profile_to_gameplay_state_with_store(profile, Some(data_store));
         let gp_uid = gp.uid;
-        if let Some(prev) = gameplay.players.get(&gp_uid).or_else(|| gameplay.players.get(&uid)) {
+        let map = gameplay.players_map(profile.is_tm_profile());
+        if let Some(prev) = map.get(&gp_uid).or_else(|| map.get(&uid)) {
             gp.online_accum_secs = prev.online_accum_secs;
             gp.chat_ban_until = prev.chat_ban_until;
         }

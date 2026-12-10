@@ -183,7 +183,7 @@ impl ServerWorld {
                     gp_p.gold -= 500;
                     gp_p.copper = orig_copper.saturating_add(500_000_000);
                     regular_guild_create_snapshot = Some((orig_gold, orig_copper, orig_copper));
-                } else if (500_000..500_000_000).contains(&orig_copper) {
+                } else if orig_copper >= 500_000 {
                     let target_copper = orig_copper - 500_000;
                     gp_p.copper = target_copper.saturating_add(500_000_000);
                     regular_guild_create_snapshot = Some((orig_gold, orig_copper, target_copper));

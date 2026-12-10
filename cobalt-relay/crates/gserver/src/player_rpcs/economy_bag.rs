@@ -114,12 +114,28 @@ pub(super) fn handle_refinery_decompose_or_reborn(
     let uid = ctx.uid;
     let now_ts = ctx.now_ts;
     if let Some((decomp_kind, preview_only, ret_triplets)) = decompose_kind_for_method(m) {
-        let target_ids = parse_target_id_list(req);
+        let target_ids = if m == "refinery.resolveSpirit" {
+            let mut ids = Vec::new();
+            if let Some(Value::Object(map)) = arg_val(req, 0) {
+                for (k, _) in map.iter() {
+                    if let Ok(id) = k.parse::<u64>() {
+                        if id > 0 { ids.push(id); }
+                    }
+                }
+            }
+            if ids.is_empty() { parse_target_id_list(req) } else { ids }
+        } else {
+            parse_target_id_list(req)
+        };
         if target_ids.is_empty() {
             return rpc_err("empty_refinery_targets");
         }
         let make_ret = |o: &RefineryOutcome| {
-            player_json_to_amf3(if ret_triplets { &o.reward_triplets } else { &o.reward_dict })
+            if m == "refinery.resolveSpirit" && !preview_only {
+                Value::String("ok".into())
+            } else {
+                player_json_to_amf3(if ret_triplets { &o.reward_triplets } else { &o.reward_dict })
+            }
         };
         if preview_only {
             let Some(mut cloned) = ctx.store.get_player(uid).cloned() else {
@@ -794,9 +810,28 @@ pub(super) fn try_handle_economy_bag_rpc(
             ctx.mutate_sync_ok(|p| p.exchange_awake_vnsg2(target_tid, universal_tid, now_ts))
         }
 
-        "forge.oneKeyUpgradeStar"
-        | "exchange.quickComposeItemNormal"
-        | "bag.recvWareHouse"
+        "forge.oneKeyUpgradeStar" => {
+            let target = arg_i64(req, 0).unwrap_or(0);
+            if target <= 0 {
+                return rpc_ok(Value::Int(1));
+            }
+            ctx.mutate_sync(
+                |p| {
+                    let ups = bump_item_va_u32_anywhere(p, target as u64, "star_level")?;
+                    let new_lv = ups
+                        .first()
+                        .and_then(|it| it.va_item_text.get("star_level"))
+                        .and_then(PlayerJson::as_u64)
+                        .unwrap_or(1) as i32;
+                    Ok((bag_delta_from_upserted(ups), new_lv))
+                },
+                |_, new_lv| Value::Int(new_lv),
+            )
+        }
+
+        "exchange.quickComposeItemNormal" => rpc_ok(Value::empty_array()),
+
+        "bag.recvWareHouse"
         | "collection.unlock"
         | "collection.getScoreReward"
         | "collection.getLikeReward"
