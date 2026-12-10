@@ -880,8 +880,8 @@ end return true end function updataHealthPercent(self,isEnemy,num)local index=is
 =self.heroHealthPercentInfo[index]info[2]=info[2]+num return info[2]/info[1]*100,{info[1],info[2]}end function
 setTimeScale(self,scale,force)self.timeScale=scale or self.timeScale if not IS_SERVER then local max=g.databaseManager.
 currentConfigReader:getQuickenMultipleMax()local diff=(max-1)/g.databaseManager.currentConfigReader:getQuickenGearNum()
-local speedNum=g.localDataManager:getNumber(g.pid..g.noteConst.NOTE_TIME_SCALE)or 0 speedNum=speedNum<=0 and(1+diff)or
-speedNum local speed_open=CCUserDefault:sharedUserDefault():getBoolForKey(g.pid..g.noteConst.NOTE_QUICK_OPEN)if not
+local speedNum=g.localDataManager:getNumber(tostring(g.pid)..((g.noteConst and g.noteConst.NOTE_TIME_SCALE)or"note_time_scale"))or 0 speedNum=speedNum<=0 and(1+diff)or
+speedNum local speed_open=CCUserDefault:sharedUserDefault():getBoolForKey(tostring(g.pid)..((g.noteConst and g.noteConst.NOTE_QUICK_OPEN)or"note_quick_open"))if not
 speed_open then speedNum=0 end if(force==2)then self.timeScaleForce=false end if(self.timeScaleForce)then return end if(
 force==1)then self.timeScaleForce=true CCDirector:sharedDirector():getScheduler():setTimeScale(speedNum+1)return end
 CCDirector:sharedDirector():getScheduler():setTimeScale(speedNum+self.timeScale)end end function regBattleGuide(self,
@@ -1463,9 +1463,7 @@ a)if(a.isClearFightSceneData)then return end if a.fightlogic then a.fightlogic:s
 stopFightDelay()a.globalEffect={}FightTeamAttrManager:clearAllEffect()a.menulayer:removeFromParentAndCleanup(true);a.
 fm_backlayer:retain()a.mainlayer:removeAllChildrenWithCleanup(true);a.mainlayer:addChild(a.fm_backlayer)a.fm_backlayer:
 release()_G._FIGHTLOGIC=nil local b=g.databaseManager.currentConfigReader:getQuickenMultipleMax()local c=(b-1)/g.
-databaseManager.currentConfigReader:getQuickenGearNum()local d=g.localDataManager:getNumber(g.pid..g.noteConst.
-NOTE_TIME_SCALE)or 0 d=d<=0 and(1+c)or d local e=CCUserDefault:sharedUserDefault():getBoolForKey(g.pid..g.noteConst.
-NOTE_QUICK_OPEN)if e then CCDirector:sharedDirector():getScheduler():setTimeScale(d)else CCDirector:sharedDirector():
+databaseManager.currentConfigReader:getQuickenGearNum()local d=g.localDataManager:getNumber(tostring(g.pid)..((g.noteConst and g.noteConst.NOTE_TIME_SCALE)or"note_time_scale"))or 0 d=d<=0 and(1+c)or d local e=CCUserDefault:sharedUserDefault():getBoolForKey(tostring(g.pid)..((g.noteConst and g.noteConst.NOTE_QUICK_OPEN)or"note_quick_open"))if e then CCDirector:sharedDirector():getScheduler():setTimeScale(d)else CCDirector:sharedDirector():
 getScheduler():setTimeScale(1)end CCTextureCache:sharedTextureCache():removeUnusedTextures()if(g.isDebug)then
 CCTextureCache:sharedTextureCache():dumpCachedTextureInfo()end end _B(_M,"createLayer",237)function showFightBeginIcon(a
 ,b)sendNotification(g.fightNote.FN_FIGHTBEGIN,b)end function whiteBlink(a,b)local c=(b.data or{}).delayTime or 0 local d
@@ -1940,9 +1938,8 @@ loadTextureNormal("gameImage/fightImage/speed".. 1 ..".png")return end if(not b)
 alertSuspend:showAlert(j)elseif i==3 then local e=string.format(lang("translate_2362"),config["rate_"..i+1 .."_level"],6
 )if a.view.isTimeMachineAtt then e=string.format(lang("translate_4280"),config["rate_"..i+1 .."_level"],6)end g.
 alertSuspend:showAlert(e)end end end local h=c[f]local k=g.databaseManager.currentConfigReader:getQuickenMultipleMax()
-local l=(k-1)/g.databaseManager.currentConfigReader:getQuickenGearNum()local m=g.localDataManager:getNumber(g.pid..g.
-noteConst.NOTE_TIME_SCALE)or 0 m=m<=0 and(1+l)or m _FIGHTLOGIC.speed=h local n=CCUserDefault:sharedUserDefault():
-getBoolForKey(g.pid..g.noteConst.NOTE_QUICK_OPEN)_FIGHTLOGIC:setTimeScale(h)CCUserDefault:sharedUserDefault():
+local l=(k-1)/g.databaseManager.currentConfigReader:getQuickenGearNum()local m=g.localDataManager:getNumber(tostring(g.pid)..((g.noteConst and g.noteConst.NOTE_TIME_SCALE)or"note_time_scale"))or 0 m=m<=0 and(1+l)or m _FIGHTLOGIC.speed=h local n=CCUserDefault:sharedUserDefault():
+getBoolForKey(tostring(g.pid)..((g.noteConst and g.noteConst.NOTE_QUICK_OPEN)or"note_quick_open"))_FIGHTLOGIC:setTimeScale(h)CCUserDefault:sharedUserDefault():
 setIntegerForKey(d,f)CCUserDefault:sharedUserDefault():flush()a.view.speedUpBtn:loadTextureNormal(
 "gameImage/fightImage/speed"..f..".png")end a:registerTouchEvent(a.view.speedUpBtn,k)k(true)a:registerTouchEvent(a.view.
 gotoEndBtn,function()if(a.jumpConditionStr)then if not a.isJumpRound then g.alertSuspend:showAlert(a.jumpConditionStr)

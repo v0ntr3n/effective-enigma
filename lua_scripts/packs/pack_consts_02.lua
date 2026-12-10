@@ -1109,7 +1109,7 @@ deleted={"GameAssistantFiltrateEmPanel","GameAssistantFiltrateJfPanel","GameAssi
 "petPurpleGoldChangeRoutePanel","petPurpleGoldGiftDesPanel","petPurpleGoldPanel","petPurpleGoldRoutePanel",
 "petTrayGoldGiftDetailPanel","petTrayGoldGiftPanel","petTrayGoldPanel","petTrayGoldRoutePanel","pillCopyPassRewardPanel",
 "pillCopyStarRewardPanel","pillCopyStronghAttackPanel","pillCopyStronghBoxPanel","pillCopyStronghBoxRewardPanel",
-"pillCopySweepPanel","pointVoucherPanel","quickenPanel","raffleGongShiPanel","royalCityBattlePanel","royalCityChatPanel",
+"pillCopySweepPanel","pointVoucherPanel","raffleGongShiPanel","royalCityBattlePanel","royalCityChatPanel",
 "royalCityFilterPanel","royalCityPlayerInfoPanel","royalCitySearchPanel","royalCitySelectAndServerPanel",
 "royalCitySelectServerPanel","safetyRadarPanel","safetyRaderSecondPanel","soaringCopyBuyNumPanel",
 "soaringCopyChallageBOSS","soaringCopyChallagePVE","soaringCopyChallagePVP","soaringCopyShopBuyPanel",

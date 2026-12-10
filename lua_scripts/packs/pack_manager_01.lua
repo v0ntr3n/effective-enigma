@@ -520,7 +520,7 @@ self._conflicMap={}self:_initTMConfig()end function _initTMConfig(self)local mod
 ={openMode=self.moduleManager.openScene,isNotShowSwitchLoading=true}moduleMap[g.sceneNameConst_TM.formationScene]={
 openMode=self.moduleManager.openScene,isNotShowSwitchLoading=true}moduleMap[g.sceneNameConst_TM.formationSceneOther]={
 openMode=self.moduleManager.openScene,isNotShowSwitchLoading=true}moduleMap[g.panelNameConst_TM.userInfoPanel]={openMode
-=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.userChangeNamePanel]={openMode=self.moduleManager.openPanel}
+=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.quickenPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.userChangeNamePanel]={openMode=self.moduleManager.openPanel}
 moduleMap[g.panelNameConst_TM.selectHeroPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.traderShopPanel]
 ={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.traderShopBuyTipsPanel]={openMode=self.moduleManager.openPanel}
 moduleMap[g.panelNameConst_TM.treasureBoxPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.campaignPanel]

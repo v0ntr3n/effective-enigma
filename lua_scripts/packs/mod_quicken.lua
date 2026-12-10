@@ -1,11 +1,23 @@
 local _P=require("packs.init")local _R=_P.r local _B=_P.b local _PS=package.seeall local _SU=_P.su
+local _CANON_NOTE_KEYS={NOTE_TIME_SCALE="note_time_scale",NOTE_TIME_SCALE_QUICK="note_time_scale_quick",NOTE_QUICK_OPEN="note_quick_open",NOTE_GAME_SPEED_CHANGE="note_game_speed_change"}
+local function _getMainNoteConst()
+local ok,tmc=pcall(require,"core.TMContext")
+local nc=(ok and type(tmc)=="table"and type(tmc.getMain)=="function"and tmc.getMain("noteConst"))or(type(g)=="table"and g.noteConst)or nil
+return nc
+end
 local function _getPidNoteKey(noteKey)
 if type(g)~="table"or g.pid==nil or tostring(g.pid)==""then return nil end
-local nc=(_G.TMContext and _G.TMContext.getMain and _G.TMContext.getMain("noteConst"))or g.noteConst
-if type(nc)~="table"then return nil end
-local suffix=nc[noteKey]
+local nc=_getMainNoteConst()
+local suffix=(type(nc)=="table"and nc[noteKey])or _CANON_NOTE_KEYS[noteKey]
 if suffix==nil then return nil end
 return tostring(g.pid)..tostring(suffix)
+end
+local function _isInTimeMachine()
+local ok,tmc=pcall(require,"core.TMContext")
+return ok and type(tmc)=="table"and((type(tmc.isInTM)=="function"and tmc.isInTM())or(type(tmc.isActive)=="function"and tmc.isActive()))or false
+end
+local function _getQuickenPanelName()
+return(type(g)=="table"and type(g.panelNameConst)=="table"and g.panelNameConst.quickenPanel)or"game.modules.quicken.QuickenPanel"
 end
 local function _getValidQuickenNode(field)
 if type(g)~="table"or type(g.layerManager)~="table"or not g.layerManager.touchEffectLayer then return nil end
@@ -51,8 +63,8 @@ x,y))self.new_more_icon.move=true self.new_more_icon:setOpacity(255)end elseif e
 move then if self.timeId and self.timeId~=-1 and g and g.timerManager then self.timeId=g.timerManager:removeTimer(self.timeId)self.timeId=-1 end local onTime=function
 ()if not self.new_more_icon or(tolua and tolua.isnull and tolua.isnull(self.new_more_icon))then return end local array=CCArray:create()array:addObject(CCMoveTo:create(0.1,self._dockPos or ccp(542,608)))array:addObject(CCCallFunc:
 create(function()if self.new_more_icon and not(tolua and tolua.isnull and tolua.isnull(self.new_more_icon))then self.new_more_icon:setOpacity(255*0.8)end end))self.new_more_icon:runAction(CCSequence:create(array))end
-if g and g.timerManager then self.timeId=g.timerManager:addTimer(3,onTime,nil,1)end else if self.new_more_icon.isContainsPoint and g and g.moduleManager and(not g.moduleManager:
-checkHasOpenPanel(g.panelNameConst.quickenPanel))then g.moduleManager.open(g.panelNameConst.quickenPanel)end end self.
+if g and g.timerManager then self.timeId=g.timerManager:addTimer(3,onTime,nil,1)end else local qp=_getQuickenPanelName()if self.new_more_icon.isContainsPoint and g and g.moduleManager and(not g.moduleManager:
+checkHasOpenPanel(qp))then g.moduleManager.open(qp)end end self.
 new_more_icon.isContainsPoint=false self.new_more_icon.move=false end end self._rootLayout:registerScriptTouchHandler(
 onTouchTest,false,priority_layout,true)self._rootLayout:setTouchMode(kCCTouchesOneByOne)self._rootLayout:setTouchPriority(
 priority_layout)layer:addChild(self._rootLayout)end function getDistance(self,point1,point2)local point={x=point1._x-point2.
@@ -64,7 +76,8 @@ and n:isVisible()then if not n.getChildrenCount or n:getChildrenCount()>0 then r
 hasVisibleChild(lm.panelLayer)then return true end local curScene=g.moduleManager and g.moduleManager.getCurrentSceneName and
 g.moduleManager.getCurrentSceneName()if curScene and curScene~="game.modules.main.MainScene"and curScene~=
 "game.modules.fight.FightScene"and curScene~="game.game_TM.modules_TM.main.MainScene"and curScene~=
-"game.game_TM.modules_TM.fight.FightScene"then return true end return false end)return ok and blocked or false end function isShow(self)
+"game.game_TM.modules_TM.fight.FightScene"and curScene~="game.game_TM.modules_TM.dota.DotaScene"and curScene~=
+"game.modules.dota.DotaScene"and not string.find(curScene,"Fight")and not string.find(curScene,"fight")then return true end return false end)return ok and blocked or false end function isShow(self)
 if type(g)~="table"or g.pid==nil or tostring(g.pid)==""then return false end
 local qoKey=_getPidNoteKey("NOTE_QUICK_OPEN")
 local tsqKey=_getPidNoteKey("NOTE_TIME_SCALE_QUICK")
@@ -76,14 +89,14 @@ if not ud then return false end
 local mainLv=tonumber(g.mainData and g.mainData.userdata and g.mainData.userdata.level)or 0
 local tmLv=tonumber(g.mainData_TM and g.mainData_TM.userdata and g.mainData_TM.userdata.level)or 0
 local level_limit=math.max(mainLv,tmLv)>=(tonumber(cfgReader:getQuickenLevelLimit())or 0)
-local speed_open=ud:getBoolForKey(qoKey)
 local setting_visble=not ud:getBoolForKey(tsqKey)
-return level_limit and speed_open and setting_visble and(not self:_hasOverlayBlockingGear())end
-function show(self)local qNode=_getValidQuickenNode("quicken")if qNode then qNode:setVisible(self:isShow())end
+return level_limit and setting_visble and(not self:_hasOverlayBlockingGear())end
+function _syncDockPos(self)local q=_getValidQuickenNode("quicken")if not q or q.move then return end local targetX=_isInTimeMachine()and 408 or 542 local targetY=math.min(WINSIZE.height-26,608)if not self._dockPos or self._dockPos.x~=targetX or self._dockPos.y~=targetY then self._dockPos=ccp(targetX,targetY)q:setPosition(self._dockPos)end end
+function show(self)local qNode=_getValidQuickenNode("quicken")if qNode then self:_syncDockPos()qNode:setVisible(self:isShow())end
 if not self._visGuardScheduled and CCDirector and CCDirector:
 sharedDirector()then self._visGuardScheduled=true CCDirector:sharedDirector():getScheduler():scheduleScriptFunc(function()
 local q=_getValidQuickenNode("quicken")
-if q then local want=self:isShow()if q:isVisible()~=want then q:setVisible(want)end end end,0.12,
+if q then self:_syncDockPos()local want=self:isShow()if q:isVisible()~=want then q:setVisible(want)end end end,0.12,
 false)end end function addBindable(self)if g and g.mainData and g.mainData.userdata then g.mainData.userdata:bindSetter("level",self.show,self)end end function dispose(self)super
 .dispose(self)end end end,true)_R("game/modules/quicken/QuickenPanel",function(...)module(...,_SU"BasePanel",_PS)function
 ctor(a,b,c)super.ctor(a)a.data=c a:initData()a:setBlackBg(true)a:setOutSideClose(true)a:initLayout()end function initData(a)a
@@ -103,8 +116,7 @@ a.diff a.lb_num=g.baseNumberImage:new(g.numberImageConst.QUICKEN_NUM,0)a.lb_num:
 )a.panel_num:addChild(a.lb_num)end function initBtn(a)
 local qoKey=_getPidNoteKey("NOTE_QUICK_OPEN")
 local b=(qoKey~=nil)and CCUserDefault:sharedUserDefault():getBoolForKey(qoKey)or false
-a.btn_start:setVisible(not b)a.btn_stop:setVisible(b)end function getName(a)return g.panelNameConst
-.quickenPanel end function jiaSuBtnHandler(a)a.speedNum=a.speedNum+a.diff local b=g.databaseManager.currentConfigReader:
+a.btn_start:setVisible(not b)a.btn_stop:setVisible(b)end function getName(a)return _getQuickenPanelName()end function jiaSuBtnHandler(a)a.speedNum=a.speedNum+a.diff local b=g.databaseManager.currentConfigReader:
 getQuickenMultipleMax()if a.speedNum>=b then a.speedNum=b end a:setTimeScale()end function jianSuBtnHandler(a)a.speedNum=a.
 speedNum-a.diff if a.speedNum<=(1+a.diff)then a.speedNum=(1+a.diff)end a:setTimeScale()end function jiaSuToMax(a)a.speedNum=a
 .max a:setTimeScale()end function jianSuToMin(a)a.speedNum=1+a.diff a:setTimeScale()end function setTimeScale(a)local b=(a.
@@ -117,7 +129,7 @@ if c then if _FIGHTLOGIC and(not _FIGHTLOGIC.allfight_over)and _FIGHTLOGIC.
 speed then CCDirector:sharedDirector():getScheduler():setTimeScale(a.speedNum+_FIGHTLOGIC.speed)else CCDirector:
 sharedDirector():getScheduler():setTimeScale(a.speedNum)end else if _FIGHTLOGIC and(not _FIGHTLOGIC.allfight_over)and
 _FIGHTLOGIC.speed then CCDirector:sharedDirector():getScheduler():setTimeScale(_FIGHTLOGIC.speed)else CCDirector:
-sharedDirector():getScheduler():setTimeScale(1)end end if g and g.noteConst then sendNotification(g.noteConst.NOTE_GAME_SPEED_CHANGE)end end function
+sharedDirector():getScheduler():setTimeScale(1)end end local nc=_getMainNoteConst()if nc and nc.NOTE_GAME_SPEED_CHANGE then sendNotification(nc.NOTE_GAME_SPEED_CHANGE)end end function
 createTabSound(a)local b={}b["Button_add"]=g.soundConst.SOUND_UI_NORMAL_CLICK b["Button_add_max"]=g.soundConst.
 SOUND_UI_NORMAL_CLICK b["Button_reduce"]=g.soundConst.SOUND_UI_NORMAL_CLICK b["Button_reduce_min"]=g.soundConst.
 SOUND_UI_NORMAL_CLICK b["Button_start"]=g.soundConst.SOUND_UI_NORMAL_CLICK b["Button_stop"]=g.soundConst.
@@ -131,7 +143,7 @@ then CCDirector:sharedDirector():getScheduler():setTimeScale(a.speedNum+_FIGHTLO
 getScheduler():setTimeScale(a.speedNum)end
 local qi=_getValidQuickenNode("quicken_inner")if qi then qi:setVisible(false)end
 if a.quicken_lb_num and not(tolua and tolua.isnull and tolua.isnull(a.quicken_lb_num))then a.quicken_lb_num:setVisible(true)end
-if g and g.noteConst then sendNotification(g.noteConst.NOTE_GAME_SPEED_CHANGE)end end b["Button_stop"]=function()
+local nc=_getMainNoteConst()if nc and nc.NOTE_GAME_SPEED_CHANGE then sendNotification(nc.NOTE_GAME_SPEED_CHANGE)end end b["Button_stop"]=function()
 local qoKey=_getPidNoteKey("NOTE_QUICK_OPEN")
 if qoKey then CCUserDefault:sharedUserDefault():setBoolForKey(qoKey,false)CCUserDefault:sharedUserDefault():flush()end
 a.btn_start:setVisible(true)a.btn_stop:setVisible(false)if _FIGHTLOGIC and(not _FIGHTLOGIC.allfight_over)and _FIGHTLOGIC.speed
@@ -139,7 +151,7 @@ then CCDirector:sharedDirector():getScheduler():setTimeScale(_FIGHTLOGIC.speed)e
 ):setTimeScale(1)end
 local qi=_getValidQuickenNode("quicken_inner")if qi then qi:setVisible(true)end
 if a.quicken_lb_num and not(tolua and tolua.isnull and tolua.isnull(a.quicken_lb_num))then a.quicken_lb_num:setVisible(false)end
-if g and g.noteConst then sendNotification(g.noteConst.NOTE_GAME_SPEED_CHANGE)end end b["Image_choose"]=function()a:checkQuick()end return b end function
+local nc=_getMainNoteConst()if nc and nc.NOTE_GAME_SPEED_CHANGE then sendNotification(nc.NOTE_GAME_SPEED_CHANGE)end end b["Image_choose"]=function()a:checkQuick()end return b end function
 checkQuick(a)local tsqKey=_getPidNoteKey("NOTE_TIME_SCALE_QUICK")if not tsqKey then return end
 local b=CCUserDefault:sharedUserDefault():getBoolForKey(tsqKey)a.gou:
 setVisible(not b)CCUserDefault:sharedUserDefault():setBoolForKey(tsqKey,not b)CCUserDefault
