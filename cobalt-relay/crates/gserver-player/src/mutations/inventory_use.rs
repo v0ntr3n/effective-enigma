@@ -1863,7 +1863,7 @@ impl PlayerProfile {
         let (mut created_items, mut consumed_fragments, mut bag_deltas) =
             (Vec::new(), BTreeMap::new(), BagDelta::new());
         for (_q, ids) in by_quality {
-            for chunk in ids.chunks_exact(5) {
+            for chunk in ids.as_chunks::<5>().0 {
                 let out = self.merge_five_treasures(chunk, now_ts)?;
                 created_items.extend(out.created_items);
                 for (k, v) in out.consumed_fragments {
