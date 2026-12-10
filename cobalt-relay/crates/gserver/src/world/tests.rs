@@ -1,4 +1,13 @@
+use std::net::TcpStream;
+use std::sync::Mutex;
+
 use super::*;
+
+macro_rules! vmap {
+    ($($k:expr => $v:expr),* $(,)?) => {
+        gserver_protocol::Value::map([$(($k, gserver_protocol::Value::from($v))),*])
+    };
+}
 use gserver_http::ServerConfig as HttpMapiConfig;
 
 fn boot_test_world(

@@ -90,8 +90,10 @@ fn workspace_allowlist() -> BTreeMap<&'static str, &'static [&'static str]> {
             &[
                 "gserver-data",
                 "gserver-gameplay",
+                "gserver-http",
                 "gserver-player",
                 "gserver-protocol",
+                "gserver-rpc-catalog",
             ][..],
         ),
         ("gserver-rpc-catalog", &["gserver-protocol"][..]),
@@ -519,7 +521,7 @@ fn lf_normalized_byte_len(content: &str) -> usize {
 #[test]
 fn gate1_module_size_ratchet_no_new_duplicate_utilities_and_gserver_budget() {
     const NEW_PROD_FILE_MAX_BYTES: usize = 25 * 1024;
-    const GSERVER_PROD_BYTE_BUDGET: usize = 320_000;
+    const GSERVER_PROD_BYTE_BUDGET: usize = 150 * 1024;
 
     // Ratchet allowlist for pre-existing >25 KiB production `.rs` files (reduced across #12).
     // Any NEW production file >25 KiB or growth beyond a legacy file's ratchet fails CI immediately.
@@ -578,10 +580,6 @@ fn gate1_module_size_ratchet_no_new_duplicate_utilities_and_gserver_budget() {
         ("crates/gserver-protocol/src/amf3.rs", 38_000),
         ("crates/gserver-rpc-catalog/src/bootstrap.rs", 32_200),
         ("crates/gserver-rpc-catalog/src/validator.rs", 28_900),
-        ("crates/gserver/src/world/auth_bootstrap.rs", 45_100),
-        ("crates/gserver/src/world/gameplay_dispatch.rs", 29_800),
-        ("crates/gserver/src/world/mod.rs", 51_000),
-        ("crates/gserver/src/world/world_rpcs.rs", 87_600),
     ]);
 
     // Canonical utility owners (zero duplicate bt_decrypt.rs permitted).

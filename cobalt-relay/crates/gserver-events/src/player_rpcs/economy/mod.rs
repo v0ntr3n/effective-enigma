@@ -23,6 +23,9 @@ pub(super) fn try_handle_economy_bag_rpc(
     req: &RpcRequest,
     m: &str,
 ) -> RpcResult {
+    if let Some(res) = handle_refinery_decompose_or_reborn(ctx, req, m) {
+        return Some(res);
+    }
     part_1::try_handle(ctx, req, m)
         .or_else(|| part_2::try_handle(ctx, req, m))
         .or_else(|| part_3::try_handle(ctx, req, m))

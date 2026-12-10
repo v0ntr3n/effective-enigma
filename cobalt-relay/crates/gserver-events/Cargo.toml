@@ -9,7 +9,10 @@ license = "MIT OR Apache-2.0"
 workspace = true
 
 [dependencies]
+arc-swap = { workspace = true }
 gserver-protocol = { path = "../gserver-protocol" }
+gserver-http = { path = "../gserver-http" }
+gserver-rpc-catalog = { path = "../gserver-rpc-catalog" }
 gserver-data = { path = "../gserver-data" }
 gserver-player = { path = "../gserver-player" }
 gserver-gameplay = { path = "../gserver-gameplay" }

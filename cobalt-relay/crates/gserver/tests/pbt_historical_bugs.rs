@@ -254,6 +254,7 @@ fn pbt_i3_i7_i16_i17_cross_system_invariants() {
         group_id: "2900161".into(),
         logged_in_uid: None,
         session_token: "0".into(),
+        session_epoch: 0,
         is_tm: false,
         is_royal_city: false,
         is_secondary_channel: false,

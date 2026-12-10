@@ -8,7 +8,7 @@
 //! - **Crash-Safe CRC32 WAL + Atomic JSON Account & Character Persistence** (`gserver-player`)
 //! - **Multiplayer Town, Chat + GM Commands, Tavern Gacha, Shop, Mail & Battle** (`gserver-gameplay`)
 
-pub mod bxh_snapshot;
+pub use gserver_events::bxh_snapshot;
 pub mod config;
 pub mod event_pay_rpcs;
 pub mod peer_tx;

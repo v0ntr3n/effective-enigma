@@ -1,8 +1,37 @@
-//! Declarative Stage B static & time-anchored `*.getInfo` stub dispatcher.
-//!
-//! Static empty-array routes and time-independent reply tables are pre-indexed into a lock-free
-//! [`ArcSwap`] snapshot (`STAGE_B_STATIC_SNAPSHOT`) so concurrent RPC threads serve Stage B
-//! queries via O(1) atomic pointer load + hash lookup without linear scans or repeated map rebuilds.
+//! Declarative Stage B static & time-anchored dispatcher backed by lock-free ArcSwap.
+
+macro_rules! vmap {
+    ($($k:expr => $v:expr),* $(,)?) => {
+        gserver_protocol::Value::map([$(($k, crate::static_stage_b::StageBVal::into_val($v))),*])
+    };
+}
+
+pub(crate) trait StageBVal {
+    fn into_val(self) -> Value;
+}
+impl StageBVal for Value {
+    fn into_val(self) -> Value {
+        self
+    }
+}
+impl StageBVal for i32 {
+    fn into_val(self) -> Value {
+        Value::Int(self)
+    }
+}
+impl StageBVal for bool {
+    fn into_val(self) -> Value {
+        Value::Bool(self)
+    }
+}
+impl StageBVal for &str {
+    fn into_val(self) -> Value {
+        Value::String(self.to_string())
+    }
+}
+
+mod tables;
+use tables::STAGE_B_EMPTY_ARRAY_METHODS;
 
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, LazyLock};
@@ -136,101 +165,7 @@ pub fn refresh_stage_b_static_snapshot() {
     STAGE_B_STATIC_SNAPSHOT.store(Arc::new(StageBStaticSnapshot::build_default()));
 }
 
-const STAGE_B_EMPTY_ARRAY_METHODS: &[&str] = &[
-    "friendEnergy.getReceiveEnergyList",
-    "friend.getRequestFriendList",
-    "friend.getRecommendFriendList",
-    "friend.getBlackList",
-    "friend.findFriend",
-    "lordwar.getTempleInfo",
-    "crossClanBattle.getTempleInfo",
-    "activityAnswer.getInfo",
-    "bingfu.getInfo",
-    "bingshu.getInfo",
-    "activityRechargeGiftOpen.getInfo",
-    "share.getSharedInfo",
-    "returnServerSign.getInfo",
-    "activityLoginGiveGold.getInfo",
-    "activityPower.getInfo",
-    "joss.getJossInfo",
-    "huntDeer.getInfo",
-    "activityTKCeremony.getBaseInfo",
-    "activityFestivalLanternriddle.getInfo",
-    "activityTimeLimitGift.getInfo",
-    "activityPhoto.getInfo",
-    "activityForwardPurchase.getInfo",
-    "barrage.getBarrageRecord",
-    "survival.getInfo",
-    "happyLottery.getInfo",
-    "furnacesTreasures.getInfo",
-    // Special Copy / World / PvP / Cross-Server empty-table & list routes
-    "kingRoad.getStronghInfo",
-    "kingRoad.getRank",
-    "activityMonsterNian.getStronghInfo",
-    "team.enter",
-    "guildWar.getCityList",
-    "guildWar.getAllSignupNum",
-    "guildWar.getGuildSignUpList",
-    "guildWar.getSignUpList",
-    "guildWar.getWarInfo",
-    "guildWar.getLastWarInfo",
-    "clanRobGrain.refreshMap",
-    "clanRobGrain.getInviteList",
-    "clanRobGrain.getRankListInfo",
-    "clanRobGrain.getCanOfferListInfo",
-    "clanRobGrain.getOfferList",
-    "boss.getTotalTop",
-    "boss.getMaxTop",
-    "lordwar.getMyteamInfo",
-    "lordwar.getMySupport",
-    "lordwar.getMyRecord",
-    "lordwar.getSupportSucTop",
-    "lordwar.serverReward",
-    "lordwar.recordAdInfo",
-    "worldteam.getRankList",
-    "worldteam.getGuildMember",
-    "unify.getWorldLastMsgs",
-    "unify.getTopInfo",
-    "unify.getRank",
-    "unify.getSoloInfo",
-    "unify.getSoloApplyList",
-    "unify.getUserRecord",
-    "unify.getCountryRecord",
-    "unify.getCountryHomeUser",
-    "countryWar.getTaskInfo",
-    "countryWar.getWorldLastMsgs",
-    "countryWar.getDamageRank",
-    "countryWar.getKillRank",
-    "countryWar.getDefendRank",
-    "countryWar.getWorldLog",
-    "countryWar.getPersonalLog",
-    "countryWar.getCountryInfo",
-    "huntDeer.getTop",
-    "huntDeer.getUserRankList",
-    "huntDeer.getGuildRankList",
-    "huntDeer.getSelfBr",
-    "heroGoldTask.getRankList",
-    "firstRide.getTaskInfo",
-    "firstRide.getRoomList",
-    "firstRide.getInviteList",
-    "firstRide.getWorshipInfo",
-    "firstRide.getMyEncourage",
-    "firstRide.getEncourageCountry",
-    "firstRide.getEncouragePerson",
-    "crossGuildCopy.getTaskInfo",
-    "crossGuildCopy.getGuildRankList",
-    "crossGuildCopy.getJointMemberList",
-    "fodderBattle.getSchedule",
-    "fodderBattle.getBattleMember",
-    "fodderBattle.getTaskInfo",
-    "fodderBattle.getJointMemberList",
-    "fodderBattle.getBattleLogListMain",
-    "crossGuildWarDev.getJointMemberList",
-    "crossCrazyWar.getJointMemberList",
-];
-
-/// Declarative Stage B static & time-anchored `*.getInfo` stub dispatcher.
-pub(super) fn stage_b_static_reply(method: &str, now_ts: u64, now_i64: i64) -> Option<Value> {
+pub fn stage_b_static_reply(method: &str, now_ts: u64, now_i64: i64) -> Option<Value> {
     let snap = STAGE_B_STATIC_SNAPSHOT.load();
     if snap.empty_array_methods.contains(method) {
         return Some(Value::empty_array());

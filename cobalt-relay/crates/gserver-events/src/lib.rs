@@ -1,9 +1,13 @@
 #![forbid(unsafe_code)]
-//! Extracted domain RPC handlers for events, welfare, instant-buy, and player progression (#12).
+//! Extracted domain RPC handlers, BXH snapshots, Stage B tables & Gameplay dispatch (#12).
 
+pub mod bxh_snapshot;
 pub mod event_pay;
+pub mod gameplay_dispatch;
 pub mod player_rpcs;
 pub mod rpc_ctx;
+pub mod static_stage_b;
+pub mod world_rpcs;
 
 pub use event_pay::{grant_triplets, try_handle_event_or_pay_rpc};
 pub use player_rpcs::{

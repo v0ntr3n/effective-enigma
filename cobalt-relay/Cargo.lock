@@ -252,6 +252,7 @@ dependencies = [
  "mimalloc",
  "parking_lot",
  "serde",
+ "tokio",
  "toml",
  "tracing",
  "tracing-subscriber",
@@ -271,10 +272,13 @@ dependencies = [
 name = "gserver-events"
 version = "0.1.0"
 dependencies = [
+ "arc-swap",
  "gserver-data",
  "gserver-gameplay",
+ "gserver-http",
  "gserver-player",
  "gserver-protocol",
+ "gserver-rpc-catalog",
 ]
 
 [[package]]
