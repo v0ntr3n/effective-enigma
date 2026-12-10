@@ -556,3 +556,84 @@ fn w3_8_prefix_router_fast_exits_unknowns_and_pvp_helper_resolves_pid_and_guard(
 
     let _ = std::fs::remove_dir_all(&tmp_dir);
 }
+
+#[test]
+fn treasure_five_for_one_compose_and_quick_compose_return_lua_shapes() {
+    let now_ts = 1_706_000_000u64;
+    let (tmp_dir, mut store, mut gameplay, data_store, uid) =
+        boot_player_env("treasure_5to1", "pid_t5", "Treasure5To1", now_ts);
+
+    let five_q2_ids: Vec<u64> = store
+        .mutate_player(uid, now_ts, |p| {
+            let mut ids = Vec::new();
+            for tid in [182_001u32, 182_002, 192_001, 192_002, 182_001] {
+                let (added, _) = p.add_item_with_delta(tid, 1, now_ts)?;
+                ids.push(added[0].item_id);
+            }
+            Ok(ids)
+        })
+        .expect("seed 5 q2 treasures");
+
+    let manual = call(
+        &mut store,
+        &mut gameplay,
+        &data_store,
+        uid,
+        now_ts + 1,
+        1,
+        "exchange.composeTreasure",
+        vec![Value::dense_array(
+            five_q2_ids.iter().copied().map(u64_to_amf3).collect(),
+        )],
+    )
+    .expect("manual 5-for-1 composeTreasure");
+    let created_tid = manual.ret.as_i64().expect("scalar created tid") as u32;
+    assert!(
+        [183_001, 183_002, 193_001, 193_002].contains(&created_tid),
+        "expected quality-3 treasure tid, got {created_tid}"
+    );
+    assert!(!manual.caller_pushes.is_empty());
+
+    store
+        .mutate_player(uid, now_ts + 2, |p| {
+            for tid in [182_001u32, 182_002, 192_001, 192_002, 182_002] {
+                let _ = p.add_item_with_delta(tid, 1, now_ts + 2)?;
+            }
+            for tid in [183_001u32, 183_002, 193_001, 193_002] {
+                let _ = p.add_item_with_delta(tid, 1, now_ts + 2)?;
+            }
+            Ok(())
+        })
+        .expect("seed 5 q2 + 4 more q3 treasures (5 q3 total)");
+
+    let quick = call(
+        &mut store,
+        &mut gameplay,
+        &data_store,
+        uid,
+        now_ts + 3,
+        2,
+        "exchange.oneKeycomposeTreasure",
+        vec![],
+    )
+    .expect("quick 5-for-1 oneKeycomposeTreasure");
+    match quick.ret {
+        Value::Array { dense, .. } => {
+            assert_eq!(
+                dense.len(),
+                2,
+                "expected 1 q3 + 1 q4 created, got {dense:?}"
+            );
+            let t0 = dense[0].as_i64().unwrap() as u32;
+            let t1 = dense[1].as_i64().unwrap() as u32;
+            assert!([183_001, 183_002, 193_001, 193_002].contains(&t0));
+            assert!(
+                [184_001, 184_002, 184_003, 184_004, 194_001, 194_002, 194_003, 194_004]
+                    .contains(&t1)
+            );
+        }
+        other => panic!("expected dense array of created tids, got {other:?}"),
+    }
+
+    let _ = std::fs::remove_dir_all(&tmp_dir);
+}

@@ -250,10 +250,10 @@ ipairs(b)do if d.isOpen and d.att_quality then if d.att_quality>=MAX_QUALITY and
 true end if d.attr_lock then a.lockNum=a.lockNum+1 end end d.item=a._item end a:setSuccinctAtt(b)a:setCost(type(maxLv)==
 "string",a.lockNum)a:setSuperAttr()a._label_color:setText(SoulStoneConst.COLOR_STRING[a:getMaxQualityColor()])a._label_color:setColor(
 ccc3(g.qualityColourConst.getColourByQualityId(a:getMaxQualityColor())))end S[7566]=function(a,b)a._is_send=false local
-c=b.data if not(c.type==DecomposeConst.BUTTON_COMPOSE_TREASURE)then return end local d=c.tid local e={}if type(d)==
-"table"then for f,h in ipairs(d)do table.insert(e,{g.priceTypeConst.ITEM,h,1})end g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,
-e)else a:composeEffect(function()table.insert(e,{g.priceTypeConst.ITEM,d,1})g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,
-e)end)end a.proxy:clearMap()a:setComposeBtStatus()end S[7567]=function(a,b)a.isBtnAvailable=true local c=b.level-a.v1
+c=b and b.data if not c or not(c.type==DecomposeConst.BUTTON_COMPOSE_TREASURE)then return end local d=c.tid if c.err or d==nil or d=="err"or d=="fail"or d==false then return end local e={}if type(d)==
+"table"then for f,h in ipairs(d)do if tonumber(h)then table.insert(e,{g.priceTypeConst.ITEM,tonumber(h),1})end end if#e>0 then g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,
+e)end elseif tonumber(d)then local i=tonumber(d)a:composeEffect(function()table.insert(e,{g.priceTypeConst.ITEM,i,1})g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,
+e)end)else return end a.proxy:clearMap()a:setComposeBtStatus()end S[7567]=function(a,b)a.isBtnAvailable=true local c=b.level-a.v1
 local d=b.item local e={}local f=a.item:getReinforceExp()local g=a.item:getReinforceAdd(f)local h=a.item:getReinforceAdd(
 f-c)for i,j in ipairs(a.item.dbItem.base_ids)do g[i][2]=g[i][2]-h[i][2]table.insert(e,g[i])end local k=function()a.greatSealPanel:onLevelUp(
 c,e)end a:playEffect(k,d)a:updateValue(true)end S[7568]=function(a,b,c)if b then if a._rootLayout then Logger.showTrace(

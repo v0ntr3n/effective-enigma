@@ -743,6 +743,23 @@ pub(super) fn try_handle_economy_bag_rpc(
         }
 
         "exchange.composeTreasure" => {
+            if let Some(v @ (Value::Array { .. } | Value::Object(_))) = arg_val(req, 0) {
+                let mut ids = Vec::new();
+                collect_u64_ids_from_value(v, &mut ids);
+                if ids.len() == 5 {
+                    return ctx.mutate_sync_bag_only(
+                        |p| {
+                            let out = p.merge_five_treasures(&ids, now_ts)?;
+                            let ftid = out
+                                .created_items
+                                .first()
+                                .map_or(0, |i| i.item_template_id);
+                            Ok((out.bag_deltas, ftid))
+                        },
+                        |_, ftid| Value::Int(ftid as i32),
+                    );
+                }
+            }
             let tid = match arg_val(req, 0) {
                 Some(v @ (Value::Array { .. } | Value::Object(_))) => {
                     let mut ids = Vec::new();
@@ -776,12 +793,13 @@ pub(super) fn try_handle_economy_bag_rpc(
                     } else {
                         p.compose_treasure(tid, count, Some(ds), now_ts)?
                     };
-                    let first = out.created_items.first().map_or((0, 0, 0), |i| (i.item_template_id, i.gid, i.item_id));
-                    Ok((out.bag_deltas, first))
+                    let ftid = out
+                        .created_items
+                        .first()
+                        .map_or(0, |i| i.item_template_id);
+                    Ok((out.bag_deltas, ftid))
                 },
-                |_, (ftid, fgid, fid)| {
-                    vmap!("ret" => "ok", "item_template_id" => ftid as i32, "gid" => fgid as i32, "item_id" => fid)
-                },
+                |_, ftid| Value::Int(ftid as i32),
             )
         }
 
@@ -792,8 +810,22 @@ pub(super) fn try_handle_economy_bag_rpc(
                 let Some(cur) = ctx.store.get_player(uid) else {
                     return rpc_err("player_missing");
                 };
+                if cur.has_quick_mergeable_treasures() {
+                    return ctx.mutate_sync_bag_only(
+                        |p| {
+                            let out = p.quick_merge_five_treasures(now_ts)?;
+                            let tids: Vec<Value> = out
+                                .created_items
+                                .iter()
+                                .map(|i| Value::Int(i.item_template_id as i32))
+                                .collect();
+                            Ok((out.bag_deltas, tids))
+                        },
+                        |_, tids| Value::dense_array(tids),
+                    );
+                }
                 if !has_composable_treasure_candidate(cur, &CANDS) {
-                    return rpc_ok(vmap!("ret" => "ok", "num" => 0, "gid" => 0));
+                    return rpc_ok(Value::empty_array());
                 }
                 return match ctx.store.mutate_player(uid, now_ts, |p| {
                     for cand in CANDS {
@@ -804,14 +836,15 @@ pub(super) fn try_handle_economy_bag_rpc(
                     Err(PlayerError::InvalidParameter("no_composable_treasure".into()))
                 }) {
                     Ok(out) => {
-                        let count = out.created_items.len() as i32;
-                        let fgid = out.created_items.first().map_or(0, |i| i.gid as i32);
-                        ctx.finish_sync_bag_only(&out.bag_deltas, |_| {
-                            vmap!("ret" => "ok", "num" => count, "gid" => fgid)
-                        })
+                        let tids: Vec<Value> = out
+                            .created_items
+                            .iter()
+                            .map(|i| Value::Int(i.item_template_id as i32))
+                            .collect();
+                        ctx.finish_sync_bag_only(&out.bag_deltas, |_| Value::dense_array(tids))
                     }
                     Err(PlayerError::InvalidParameter(ref msg)) if msg == "no_composable_treasure" => {
-                        rpc_ok(vmap!("ret" => "ok", "num" => 0, "gid" => 0))
+                        rpc_ok(Value::empty_array())
                     }
                     Err(e) => rpc_err(map_player_err(e)),
                 };
@@ -822,10 +855,14 @@ pub(super) fn try_handle_economy_bag_rpc(
             ctx.mutate_sync_bag_only(
                 |p| {
                     let out = p.one_key_compose_treasure(tid, Some(ds), now_ts)?;
-                    let info = (out.created_items.len() as i32, out.created_items.first().map_or(0, |i| i.gid as i32));
-                    Ok((out.bag_deltas, info))
+                    let tids: Vec<Value> = out
+                        .created_items
+                        .iter()
+                        .map(|i| Value::Int(i.item_template_id as i32))
+                        .collect();
+                    Ok((out.bag_deltas, tids))
                 },
-                |_, (num, gid)| vmap!("ret" => "ok", "num" => num, "gid" => gid),
+                |_, tids| Value::dense_array(tids),
             )
         }
 

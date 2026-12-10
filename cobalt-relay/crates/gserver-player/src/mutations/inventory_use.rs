@@ -1757,4 +1757,155 @@ impl PlayerProfile {
         }
         self.compose_treasure(treasure_tid, max_count, data_store, now_ts)
     }
+
+    pub fn has_quick_mergeable_treasures(&self) -> bool {
+        let Some(sub) = self.inventory.bags.get(&BagType::Treasure) else {
+            return false;
+        };
+        let mut counts = [0u32; 5];
+        for it in sub.values() {
+            if let Some(q) = is_treasure_item_composable(it) {
+                let idx = usize::from(q);
+                if idx < counts.len() {
+                    counts[idx] = counts[idx].saturating_add(1);
+                    if counts[idx] >= 5 {
+                        return true;
+                    }
+                }
+            }
+        }
+        false
+    }
+
+    pub fn merge_five_treasures(
+        &mut self,
+        item_ids: &[u64],
+        now_ts: u64,
+    ) -> Result<ComposeItemOutcome> {
+        if item_ids.len() != 5 {
+            return Err(PlayerError::InvalidParameter(format!(
+                "merge_five_treasures requires 5 treasure items, got {}",
+                item_ids.len()
+            )));
+        }
+        let mut gids = Vec::with_capacity(5);
+        let mut seen = BTreeSet::new();
+        let mut quality: Option<u8> = None;
+        let mut id_mix = 0u64;
+        for &raw_id in item_ids {
+            let gid = self.resolve_bag_gid_by_id_or_gid(raw_id)?;
+            if !seen.insert(gid) {
+                return Err(PlayerError::InvalidParameter(format!(
+                    "duplicate treasure gid={gid} in merge_five_treasures"
+                )));
+            }
+            let it = self.inventory.get_by_gid(gid).expect("resolved");
+            let q = is_treasure_item_composable(it).ok_or_else(|| {
+                PlayerError::InvalidParameter(format!(
+                    "treasure tid={} gid={gid} cannot be composed",
+                    it.item_template_id
+                ))
+            })?;
+            match quality {
+                Some(prev) if prev != q => {
+                    return Err(PlayerError::InvalidParameter(format!(
+                        "treasure quality mismatch: expected {prev}, got {q}"
+                    )));
+                }
+                None => quality = Some(q),
+                _ => {}
+            }
+            id_mix = id_mix.wrapping_add(it.item_id.wrapping_mul(2_654_435_761));
+            gids.push(gid);
+        }
+        let q = quality.expect("5 items validated");
+        let pool = next_quality_treasure_pool(q).ok_or_else(|| {
+            PlayerError::InvalidParameter(format!("treasure quality {q} cannot be promoted"))
+        })?;
+        let seed = (self.uid ^ self.revision ^ now_ts ^ id_mix) as usize;
+        let out_tid = pool[seed % pool.len()];
+
+        let (mut bag_deltas, mut consumed_fragments) = (BagDelta::new(), BTreeMap::new());
+        for gid in gids {
+            let (removed, delta) = self.remove_item_by_gid_with_delta(gid, 1)?;
+            bag_deltas.merge(delta);
+            *consumed_fragments
+                .entry(removed.item_template_id)
+                .or_insert(0) += 1;
+        }
+        let (created_items, add_d) = self.add_item_with_delta(out_tid, 1, now_ts)?;
+        bag_deltas.merge(add_d);
+        Ok(ComposeItemOutcome {
+            created_items,
+            consumed_fragments,
+            bag_deltas,
+        })
+    }
+
+    pub fn quick_merge_five_treasures(&mut self, now_ts: u64) -> Result<ComposeItemOutcome> {
+        let mut by_quality: BTreeMap<u8, Vec<u64>> = BTreeMap::new();
+        if let Some(sub) = self.inventory.bags.get(&BagType::Treasure) {
+            for it in sub.values() {
+                if let Some(q) = is_treasure_item_composable(it) {
+                    by_quality.entry(q).or_default().push(it.item_id);
+                }
+            }
+        }
+        let (mut created_items, mut consumed_fragments, mut bag_deltas) =
+            (Vec::new(), BTreeMap::new(), BagDelta::new());
+        for (_q, ids) in by_quality {
+            for chunk in ids.chunks_exact(5) {
+                let out = self.merge_five_treasures(chunk, now_ts)?;
+                created_items.extend(out.created_items);
+                for (k, v) in out.consumed_fragments {
+                    *consumed_fragments.entry(k).or_insert(0) += v;
+                }
+                bag_deltas.merge(out.bag_deltas);
+            }
+        }
+        Ok(ComposeItemOutcome {
+            created_items,
+            consumed_fragments,
+            bag_deltas,
+        })
+    }
+}
+
+fn treasure_compose_quality(tid: u32) -> Option<u8> {
+    if (181_000..182_000).contains(&tid) {
+        return None;
+    }
+    match tid {
+        182_001 | 182_002 | 192_001 | 192_002 => Some(2),
+        183_001 | 183_002 | 193_001 | 193_002 => Some(3),
+        184_001..=184_004 | 194_001..=194_004 => Some(4),
+        _ => None,
+    }
+}
+
+fn next_quality_treasure_pool(quality: u8) -> Option<&'static [u32]> {
+    match quality {
+        2 => Some(&[183_001, 183_002, 193_001, 193_002]),
+        3 => Some(&[
+            184_001, 184_002, 184_003, 184_004, 194_001, 194_002, 194_003, 194_004,
+        ]),
+        4 => Some(&[
+            185_001, 185_002, 185_003, 185_004, 195_001, 195_002, 195_003, 195_004,
+        ]),
+        _ => None,
+    }
+}
+
+fn is_treasure_item_composable(it: &BagItem) -> Option<u8> {
+    if it.is_locked() {
+        return None;
+    }
+    let q = treasure_compose_quality(it.item_template_id)?;
+    let rlv = va_u64(it, "treasureLevel", 0).max(va_u64(it, "reinforce_level", 0));
+    let rexp = va_u64(it, "treasureExp", 0).max(va_u64(it, "reinforce_exp", 0));
+    let plv = va_u64(it, "treasureEvolve", 0).max(va_u64(it, "progress_level", 0));
+    if rlv > 1 || rexp > 0 || plv > 0 {
+        return None;
+    }
+    Some(q)
 }
