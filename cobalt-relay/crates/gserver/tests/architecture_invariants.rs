@@ -63,21 +63,37 @@ impl BoundaryViolation {
 /// Explicit project-owned dependency allowlist for the `cobalt-relay` workspace.
 ///
 /// Layering:
-/// - Tier 0 (Foundation, zero workspace deps): `gserver-protocol`, `gserver-data`, `gserver-http`
-/// - Tier 1 (Domain / Catalog / QA):
+/// - Tier 0 (Foundation, zero workspace deps): `gserver-protocol`, `gserver-http`
+/// - Tier 1 (Data): `gserver-data` -> `gserver-protocol`
+/// - Tier 2 (Player / Catalog / QA):
 ///   - `gserver-player` -> `gserver-data`
-///   - `gserver-gameplay` -> `gserver-data`
 ///   - `gserver-rpc-catalog` -> `gserver-protocol`
 ///   - `gserver-qa-harness` -> `gserver-http`, `gserver-protocol`
-/// - Tier 2 (Composition Root):
+/// - Tier 3 (Gameplay + Unified State Sync):
+///   - `gserver-gameplay` -> `gserver-data`, `gserver-player`, `gserver-protocol`
+/// - Tier 4 (Domain Events & Player RPC Handlers):
+///   - `gserver-events` -> `gserver-data`, `gserver-gameplay`, `gserver-player`, `gserver-protocol`
+/// - Tier 5 (Thin Composition Root & Transport):
 ///   - `gserver` -> all runtime crates (never `gserver-qa-harness`)
 fn workspace_allowlist() -> BTreeMap<&'static str, &'static [&'static str]> {
     BTreeMap::from([
         ("gserver-protocol", &[][..]),
-        ("gserver-data", &[][..]),
         ("gserver-http", &[][..]),
+        ("gserver-data", &["gserver-protocol"][..]),
         ("gserver-player", &["gserver-data"][..]),
-        ("gserver-gameplay", &["gserver-data"][..]),
+        (
+            "gserver-gameplay",
+            &["gserver-data", "gserver-player", "gserver-protocol"][..],
+        ),
+        (
+            "gserver-events",
+            &[
+                "gserver-data",
+                "gserver-gameplay",
+                "gserver-player",
+                "gserver-protocol",
+            ][..],
+        ),
         ("gserver-rpc-catalog", &["gserver-protocol"][..]),
         (
             "gserver-qa-harness",
@@ -87,6 +103,7 @@ fn workspace_allowlist() -> BTreeMap<&'static str, &'static [&'static str]> {
             "gserver",
             &[
                 "gserver-data",
+                "gserver-events",
                 "gserver-gameplay",
                 "gserver-http",
                 "gserver-player",
@@ -502,13 +519,12 @@ fn lf_normalized_byte_len(content: &str) -> usize {
 #[test]
 fn gate1_module_size_ratchet_no_new_duplicate_utilities_and_gserver_budget() {
     const NEW_PROD_FILE_MAX_BYTES: usize = 25 * 1024;
-    const GSERVER_PROD_BYTE_BUDGET: usize = 1_290_000;
+    const GSERVER_PROD_BYTE_BUDGET: usize = 320_000;
 
-    // Ratchet allowlist for pre-existing >25 KiB production `.rs` files (to be reduced across #12).
+    // Ratchet allowlist for pre-existing >25 KiB production `.rs` files (reduced across #12).
     // Any NEW production file >25 KiB or growth beyond a legacy file's ratchet fails CI immediately.
     let legacy_over_25k_ratchet: BTreeMap<&str, usize> = BTreeMap::from([
         ("crates/gserver-data/src/authentic_db.rs", 27_200),
-        ("crates/gserver-data/src/bt_decrypt.rs", 27_500),
         ("crates/gserver-data/src/combat_calc/calculator.rs", 36_200),
         ("crates/gserver-data/src/drop_tables.rs", 55_500),
         ("crates/gserver-data/src/hero_skills.rs", 27_700),
@@ -535,7 +551,6 @@ fn gate1_module_size_ratchet_no_new_duplicate_utilities_and_gserver_budget() {
         ("crates/gserver-gameplay/src/engine/shop_welfare.rs", 39_000),
         ("crates/gserver-gameplay/src/engine/social_town.rs", 43_000),
         ("crates/gserver-gameplay/src/festival_conf.rs", 47_400),
-        ("crates/gserver-gameplay/src/lib.rs", 63_600),
         ("crates/gserver-gameplay/src/mail.rs", 54_100),
         ("crates/gserver-gameplay/src/player.rs", 63_200),
         ("crates/gserver-gameplay/src/protocol.rs", 30_800),
@@ -563,34 +578,14 @@ fn gate1_module_size_ratchet_no_new_duplicate_utilities_and_gserver_budget() {
         ("crates/gserver-protocol/src/amf3.rs", 38_000),
         ("crates/gserver-rpc-catalog/src/bootstrap.rs", 32_200),
         ("crates/gserver-rpc-catalog/src/validator.rs", 28_900),
-        ("crates/gserver/src/bridge.rs", 58_300),
-        (
-            "crates/gserver/src/event_pay/festival_activities.rs",
-            87_800,
-        ),
-        ("crates/gserver/src/event_pay/helpers.rs", 68_300),
-        ("crates/gserver/src/event_pay/instant_buy.rs", 70_700),
-        ("crates/gserver/src/event_pay/recruit_exchange.rs", 85_600),
-        ("crates/gserver/src/event_pay/specs.rs", 67_900),
-        ("crates/gserver/src/player_rpcs/combat_modes.rs", 76_600),
-        ("crates/gserver/src/player_rpcs/ctx.rs", 39_500),
-        ("crates/gserver/src/player_rpcs/economy_bag.rs", 87_700),
-        (
-            "crates/gserver/src/player_rpcs/forge_mine_progression.rs",
-            102_000,
-        ),
-        ("crates/gserver/src/player_rpcs/gear_subsystems.rs", 60_100),
-        ("crates/gserver/src/player_rpcs/hero_formation.rs", 59_300),
-        ("crates/gserver/src/player_rpcs/pvp_cross_modes.rs", 66_900),
         ("crates/gserver/src/world/auth_bootstrap.rs", 45_100),
         ("crates/gserver/src/world/gameplay_dispatch.rs", 29_800),
         ("crates/gserver/src/world/mod.rs", 51_000),
         ("crates/gserver/src/world/world_rpcs.rs", 87_600),
     ]);
 
-    // Canonical utility owners + legacy duplicates slated for Wave 3/4 removal (zero new copies permitted).
+    // Canonical utility owners (zero duplicate bt_decrypt.rs permitted).
     let allowed_utility_paths: BTreeSet<&str> = BTreeSet::from([
-        "crates/gserver-data/src/bt_decrypt.rs",
         "crates/gserver-data/src/json.rs",
         "crates/gserver-http/src/json.rs",
         "crates/gserver-http/src/md5.rs",

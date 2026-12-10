@@ -13,7 +13,7 @@ use gserver_http::RoleSummary;
 use gserver_player::{JsonValue as PlayerJson, PlayerProfile, PlayerStore};
 use gserver_protocol::{S2cEnvelope, Value};
 
-use crate::bridge::{
+use gserver_gameplay::state_sync::{
     dto_to_amf3, dto_to_player_json, export_gameplay_engines_to_profile,
     export_raffle_state_to_profile, import_gameplay_engines_from_profile_with_options,
     import_raffle_state_from_profile, player_json_to_amf3, player_json_to_dto,

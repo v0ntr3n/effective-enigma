@@ -11,7 +11,7 @@ use arc_swap::ArcSwap;
 use gserver_protocol::Value;
 use gserver_rpc_catalog::bootstrap::{BarrageState, EnterViewSnapshot};
 
-use crate::bridge::u64_to_amf3;
+use gserver_gameplay::state_sync::u64_to_amf3;
 
 struct StageBStaticSnapshot {
     empty_array_methods: HashSet<&'static str>,

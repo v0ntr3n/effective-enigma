@@ -8,10 +8,10 @@ use gserver_gameplay::town::TownRoomManager;
 use gserver_player::{CurrencyType, JsonValue as PlayerJson};
 use gserver_protocol::{S2cEnvelope, Value};
 
-use crate::bridge::{
+use crate::bxh_snapshot::build_self_rank_entry;
+use gserver_gameplay::state_sync::{
     dto_to_amf3, player_json_to_amf3, profile_to_gameplay_state_with_store, u64_to_amf3,
 };
-use crate::bxh_snapshot::build_self_rank_entry;
 
 use super::{ConnectionSession, HandledRpc, LoggedInRpcCtx, ServerWorld, WorldInner};
 
@@ -58,7 +58,7 @@ impl ServerWorld {
                 let copy_is_tm = ctx.is_tm_wire_or_realm
                     || req.method.starts_with("timeMachineCopy.")
                     || norm_world_method.starts_with("timeMachineCopy.");
-                let chap_id = match crate::player_rpcs::parse_optional_positive_u32(
+                let chap_id = match gserver_events::parse_optional_positive_u32(
                     req.args.first(),
                     "invalid_copy_stage",
                 ) {
@@ -177,7 +177,7 @@ impl ServerWorld {
             }
 
             "evaluate.getHeroEvaluate" => {
-                let htid = match crate::player_rpcs::parse_optional_nonneg_u32(
+                let htid = match gserver_events::parse_optional_nonneg_u32(
                     req.args.first(),
                     "invalid_htid",
                 ) {
@@ -224,7 +224,7 @@ impl ServerWorld {
                 let Some(profile) = guard.store.get_player(uid).cloned() else {
                     return Some(Self::err_reply(req, "player_missing", now_i64));
                 };
-                let htid = match crate::player_rpcs::parse_optional_nonneg_u32(
+                let htid = match gserver_events::parse_optional_nonneg_u32(
                     req.args.first(),
                     "invalid_htid",
                 ) {
@@ -257,7 +257,7 @@ impl ServerWorld {
             }
 
             "evaluate.praise" | "evaluate.negative" => {
-                let Ok(Some(eid)) = crate::player_rpcs::parse_optional_positive_u32(
+                let Ok(Some(eid)) = gserver_events::parse_optional_positive_u32(
                     req.args.first(),
                     "invalid_eval_id",
                 ) else {
@@ -402,7 +402,7 @@ impl ServerWorld {
                     self.bxh_snapshot
                         .load()
                         .build_top_get_reply_with(tab, self_profile, || guard.store.all_players());
-                let praise_counts = crate::player_rpcs::load_praise_counts(&guard.store);
+                let praise_counts = gserver_events::load_praise_counts(&guard.store);
                 apply_praise_counts_to_rank_amf3(&mut ret_val, &praise_counts);
                 Self::ok_reply(req, session, ret_val, now_i64)
             }
@@ -413,7 +413,7 @@ impl ServerWorld {
                     .bxh_snapshot
                     .load()
                     .build_world_fight_force_reply_with(self_profile, || guard.store.all_players());
-                let praise_counts = crate::player_rpcs::load_praise_counts(&guard.store);
+                let praise_counts = gserver_events::load_praise_counts(&guard.store);
                 apply_praise_counts_to_rank_amf3(&mut ret_val, &praise_counts);
                 Self::ok_reply(req, session, ret_val, now_i64)
             }
@@ -1476,7 +1476,7 @@ impl ServerWorld {
                         if let Some(p) = guard.store.get_player(uid) {
                             reply
                                 .caller_envelopes
-                                .push(crate::player_rpcs::build_user_update_env(p, false, now_i64));
+                                .push(gserver_events::build_user_update_env(p, false, now_i64));
                         }
                         if let Some(tp) = guard.gameplay.daily_task.record_progress_push(uid, 42, 1)
                         {
@@ -1488,7 +1488,8 @@ impl ServerWorld {
                                 .with_time(now_i64),
                             );
                             if let Some(exp) = guard.gameplay.daily_task.export_player_state(uid) {
-                                let exp_json = crate::bridge::dto_to_player_json(&exp);
+                                let exp_json =
+                                    gserver_gameplay::state_sync::dto_to_player_json(&exp);
                                 let _ = guard.store.mutate_player(uid, now_ts, |p| {
                                     p.raffle_state.insert("gp_daily_task".to_owned(), exp_json);
                                     Ok(())
@@ -1562,7 +1563,7 @@ impl ServerWorld {
                         if let Some(p) = guard.store.get_player(uid) {
                             reply
                                 .caller_envelopes
-                                .push(crate::player_rpcs::build_user_update_env(p, false, now_i64));
+                                .push(gserver_events::build_user_update_env(p, false, now_i64));
                         }
                         if let Some(tp) = guard
                             .gameplay
@@ -1577,7 +1578,8 @@ impl ServerWorld {
                                 .with_time(now_i64),
                             );
                             if let Some(exp) = guard.gameplay.daily_task.export_player_state(uid) {
-                                let exp_json = crate::bridge::dto_to_player_json(&exp);
+                                let exp_json =
+                                    gserver_gameplay::state_sync::dto_to_player_json(&exp);
                                 let _ = guard.store.mutate_player(uid, now_ts, |p| {
                                     p.raffle_state.insert("gp_daily_task".to_owned(), exp_json);
                                     Ok(())
@@ -1632,7 +1634,7 @@ impl ServerWorld {
                         if let Some(p) = guard.store.get_player(uid) {
                             reply
                                 .caller_envelopes
-                                .push(crate::player_rpcs::build_user_update_env(p, false, now_i64));
+                                .push(gserver_events::build_user_update_env(p, false, now_i64));
                         }
                         reply
                     }
@@ -1677,7 +1679,7 @@ impl ServerWorld {
                         if let Some(p) = guard.store.get_player(uid) {
                             reply
                                 .caller_envelopes
-                                .push(crate::player_rpcs::build_user_update_env(p, false, now_i64));
+                                .push(gserver_events::build_user_update_env(p, false, now_i64));
                         }
                         reply
                     }

@@ -1,0 +1,454 @@
+use super::*;
+
+pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> RpcResult {
+    let uid = ctx.uid;
+    let is_tm = ctx.is_tm;
+    let now_ts = ctx.now_ts;
+    let now_i64 = ctx.now_i64;
+    let _ = (uid, is_tm, now_ts, now_i64);
+    match m {
+        "mine.extend" | "worldMine.extend" => {
+            let (state_key, is_cs) = mine_state_key(m);
+            let page = arg_i64(req, 0).unwrap_or(1001).max(1) as u32;
+            let position = arg_i64(req, 1).unwrap_or(1).clamp(1, 9) as u32;
+            let key = format!("{page}_{position}");
+
+            let mut shared_pits = {
+                let Some(caller_ref) = ctx.store.get_player(uid) else {
+                    return rpc_err("player_missing");
+                };
+                load_shared_mine_pits(ctx.store, is_cs, is_tm, now_ts, Some((caller_ref, state_key)))
+            };
+            let Some(mut pit) = shared_pits
+                .get(&key)
+                .filter(|pit| pit.get("occupant_uid").and_then(PlayerJson::as_u64) == Some(uid))
+                .cloned()
+            else {
+                return rpc_ok_ret("not_owner");
+            };
+            let cur_ext = pit.get("extend_num").and_then(PlayerJson::as_u64).unwrap_or(0) as u32;
+            if cur_ext >= 3 {
+                return rpc_ok_ret("extend_limit");
+            }
+            let bt_out = pit.get("begin_time").and_then(PlayerJson::as_u64).unwrap_or(now_ts);
+            let next_ext = cur_ext + 1;
+
+            if let Err(e) = ctx.store.mutate_player(uid, now_ts, |p| {
+                p.consume_currency(CurrencyType::Gold, 20, now_ts)?;
+                let mut st = p.va_config.get(state_key).and_then(PlayerJson::as_object).cloned().unwrap_or_default();
+                let caps = st
+                    .entry("captures".into())
+                    .or_insert_with(PlayerJson::empty_object)
+                    .as_object_mut()
+                    .expect("object");
+                let entry = caps
+                    .entry(key.clone())
+                    .or_insert_with(|| {
+                        PlayerJson::Object(BTreeMap::from([
+                            ("page".into(), PlayerJson::from(page)),
+                            ("position".into(), PlayerJson::from(position)),
+                            ("begin_time".into(), PlayerJson::from(bt_out)),
+                        ]))
+                    })
+                    .as_object_mut()
+                    .expect("object");
+                entry.insert("extend_num".into(), PlayerJson::from(next_ext));
+                p.va_config.insert(state_key.into(), PlayerJson::Object(st));
+                Ok(())
+            }) {
+                return rpc_err(map_player_err(e));
+            }
+
+            pit.insert("extend_num".into(), PlayerJson::from(next_ext));
+            shared_pits.insert(key, pit);
+            save_shared_mine_pits(ctx.store, is_cs, is_tm, &shared_pits, now_ts);
+
+            let updated = ctx.store.get_player(uid).expect("exists");
+            let bonus = mine_tech_bonus(updated.va_config.get(state_key));
+            let dto = build_mine_capture_dto_ext(
+                updated,
+                uid,
+                is_cs,
+                bonus,
+                page as i32,
+                position as i32,
+                bt_out,
+                0,
+                next_ext as i32,
+            );
+            let extra = vec![mine_refresh_push(is_cs, is_tm, dto, now_i64)];
+            ctx.finish_sync(None, &[], true, extra, Vec::new(), false, |_| vmap!("ret" => "ok"))
+        }
+
+        "mine.getGuildMine" | "worldMine.getGuildMine" => {
+            let (state_key, is_cs) = mine_state_key(m);
+            let req_field = arg_i64(req, 0).unwrap_or(1);
+            let Some(caller_snapshot) = ctx.store.get_player(uid) else {
+                return rpc_err("player_missing");
+            };
+            let shared_pits =
+                load_shared_mine_pits(ctx.store, is_cs, is_tm, now_ts, Some((caller_snapshot, state_key)));
+            let mut counts: BTreeMap<i64, i32> = BTreeMap::new();
+            if caller_snapshot.guild_id > 0 {
+                for pit in shared_pits.values() {
+                    if pit.get("guild_id").and_then(PlayerJson::as_u64) == Some(caller_snapshot.guild_id) {
+                        if let Some(page) = pit.get("page").and_then(PlayerJson::as_i64) {
+                            if (req_field == 2 && page >= 2000) || (req_field != 2 && page < 2000) {
+                                *counts.entry(page).or_insert(0) += 1;
+                            }
+                        }
+                    }
+                }
+            }
+            rpc_ok(Value::Array {
+                dense: Vec::new(),
+                assoc: counts.into_iter().map(|(page, cnt)| (page.to_string(), Value::Int(cnt))).collect(),
+            })
+        }
+
+        "mine.getMineByUid" | "worldMine.getMineByServerIdAndPid" => {
+            let (state_key, is_cs) = mine_state_key(m);
+            let target_id = arg_i64(req, usize::from(is_cs))
+                .filter(|&v| v > 0)
+                .map_or(uid, |v| v as u64);
+            let seed = ctx.store.get_player(target_id).or_else(|| ctx.store.get_player(uid));
+            let shared_pits = load_shared_mine_pits(
+                ctx.store,
+                is_cs,
+                is_tm,
+                now_ts,
+                seed.map(|p| (p, state_key)),
+            );
+            let mut arr = Vec::new();
+            for pit in shared_pits.values() {
+                let occ_uid = pit.get("occupant_uid").and_then(PlayerJson::as_u64).unwrap_or(0);
+                let occ_pid = pit.get("pid").and_then(PlayerJson::as_u64).unwrap_or(0);
+                if occ_uid == target_id || (is_cs && occ_pid == target_id) {
+                    arr.push(vmap!(
+                        "page" => pit.get("page").and_then(PlayerJson::as_i64).unwrap_or(1001) as i32,
+                        "position" => pit.get("position").and_then(PlayerJson::as_i64).unwrap_or(1) as i32,
+                    ));
+                }
+            }
+            rpc_ok(Value::dense_array(arr))
+        }
+
+        "worldMine.getFormationData" => {
+            let target_uid = arg_i64(req, 2)
+                .or_else(|| arg_i64(req, 1))
+                .filter(|&v| v > 0)
+                .map_or(uid, |v| v as u64);
+            let p = ctx
+                .store
+                .get_player(target_uid)
+                .or_else(|| ctx.store.find_uid_by_pid(&target_uid.to_string()).and_then(|u| ctx.store.get_player(u)))
+                .or_else(|| ctx.store.get_player(uid))
+                .expect("exists");
+            rpc_ok(player_json_to_amf3(&p.to_vnsg2_other_position_info()))
+        }
+
+        "castle.levelUp" => ctx.mutate_sync_user(
+            |p| {
+                p.consume_currency(CurrencyType::Copper, 5_000, now_ts)?;
+                let next_lv = (p.va_config.get("castle_level").and_then(PlayerJson::as_u64).unwrap_or(1) as u32).saturating_add(1);
+                p.set_user_config("castle_level", PlayerJson::from(next_lv))?;
+                Ok(next_lv)
+            },
+            |_, lv| vmap!("ret" => "ok", "level" => lv as i32),
+        ),
+
+        "copy.fetchFresherReward" => {
+            let Some(cur) = ctx.store.get_player(uid) else { return rpc_err("player_missing") };
+            let already_done = cur.va_config.get("fresher_reward_claimed").and_then(PlayerJson::as_bool) == Some(true)
+                || cur.va_config.get("fresher_reward_index").and_then(PlayerJson::as_u64).unwrap_or(0) >= 2;
+            if already_done {
+                ctx.gameplay.copy.set_fresher_reward_index(uid, 2);
+                return rpc_err("already_claimed");
+            }
+            ctx.mutate_sync(
+                |p| {
+                    p.grant_currency(CurrencyType::Gold, 500, now_ts);
+                    p.grant_currency(CurrencyType::Copper, 50_000, now_ts);
+                    let (_, delta) = p.add_item_with_delta(33_014, 1, now_ts)?;
+                    p.set_user_config("fresher_reward_index", PlayerJson::from(2u32))?;
+                    p.set_user_config("fresher_reward_claimed", PlayerJson::Bool(true))?;
+                    Ok((delta, ()))
+                },
+                |_, ()| vmap!("ret" => "ok", "fresherRewardIndex" => 2, "gold" => 500, "copper" => 50_000),
+            )
+        }
+
+        "activityStarPlayOpen.getInfo" => ctx.read_profile(|p| {
+            if p.act_star_claimed.is_empty() {
+                Value::empty_array()
+            } else {
+                Value::map(p.act_star_claimed.iter().map(|&id| (id.to_string(), Value::Bool(true))))
+            }
+        }),
+
+        "activityStarPlayOpen.receiveGift" => {
+            let Some(gift_id) = parse_positive_u32_arg(req.args.first()) else { return rpc_err("invalid_gift_id") };
+            let Some(tier) = ACT_STAR_GIFT_TIERS.iter().find(|t| t.id == gift_id) else { return rpc_err("invalid_gift_id") };
+            let Some(cur) = ctx.store.get_player(uid) else { return rpc_err("player_missing") };
+            if cur.act_star_claimed.contains(&gift_id) { return rpc_err("already_claimed"); }
+            if cur.level < tier.req_level { return rpc_err("level_not_enough"); }
+
+            ctx.mutate_sync(
+                |p| {
+                    if p.act_star_claimed.contains(&gift_id) {
+                        return Err(PlayerError::InvalidParameter("already_claimed".into()));
+                    }
+                    if p.level < tier.req_level {
+                        return Err(PlayerError::InvalidParameter("level_not_enough".into()));
+                    }
+                    if tier.gold > 0 { p.grant_currency(CurrencyType::Gold, tier.gold, now_ts); }
+                    if tier.copper > 0 { p.grant_currency(CurrencyType::Copper, tier.copper, now_ts); }
+                    let mut delta = BagDelta::new();
+                    for &(tid, count) in tier.items {
+                        delta.merge(p.add_item_with_delta(tid, count, now_ts)?.1);
+                    }
+                    p.act_star_claimed.push(gift_id);
+                    p.act_star_claimed.sort_unstable();
+                    p.act_star_claimed.dedup();
+                    Ok((delta, ()))
+                },
+                |_, ()| {
+                    let mut reward_triplets = Vec::new();
+                    if tier.gold > 0 {
+                        reward_triplets.push(Value::dense_array(vec![Value::Int(2), Value::Int(0), u64_to_amf3(tier.gold)]));
+                    }
+                    if tier.copper > 0 {
+                        reward_triplets.push(Value::dense_array(vec![Value::Int(1), Value::Int(0), u64_to_amf3(tier.copper)]));
+                    }
+                    let mut item_drop_entries = Vec::new();
+                    for &(tid, count) in tier.items {
+                        reward_triplets.push(Value::dense_array(vec![Value::Int(4), Value::Int(tid as i32), Value::Int(count as i32)]));
+                        item_drop_entries.push((tid.to_string(), Value::Int(count as i32)));
+                    }
+                    vmap!(
+                        "ret" => "ok",
+                        "id" => gift_id as i32,
+                        "reward" => Value::dense_array(reward_triplets),
+                        "drop" => vmap!("gold" => tier.gold, "copper" => tier.copper, "item" => Value::map(item_drop_entries)),
+                    )
+                },
+            )
+        }
+
+        "activityStarPlaySignOpen.getInfo" => ctx.read_profile(|p| {
+            let maked = if p.act_star_sign_claimed.is_empty() {
+                Value::empty_array()
+            } else {
+                Value::map(p.act_star_sign_claimed.iter().map(|&lv| (lv.to_string(), Value::Bool(true))))
+            };
+            vmap!("maked" => maked)
+        }),
+
+        "activityStarPlaySignOpen.receiveReward" => {
+            let Some(req_lv) = parse_positive_u32_arg(req.args.first()).filter(|lv| ACT_STAR_SIGN_LEVELS.contains(lv)) else {
+                return rpc_err("invalid_level_tier");
+            };
+            let Some(cur) = ctx.store.get_player(uid) else { return rpc_err("player_missing") };
+            if cur.act_star_sign_claimed.contains(&req_lv) { return rpc_err("already_claimed"); }
+            if cur.level < req_lv { return rpc_err("level_not_enough"); }
+
+            ctx.mutate_sync(
+                |p| {
+                    p.grant_currency(CurrencyType::Gold, 100, now_ts);
+                    let (_, delta) = p.add_item_with_delta(17_002, 5, now_ts)?;
+                    p.act_star_sign_claimed.push(req_lv);
+                    p.act_star_sign_claimed.sort_unstable();
+                    p.act_star_sign_claimed.dedup();
+                    Ok((delta, ()))
+                },
+                |_, ()| {
+                    vmap!(
+                        "ret" => "ok",
+                        "lv" => req_lv as i32,
+                        "reward" => Value::dense_array(vec![
+                            Value::dense_array(vec![Value::Int(2), Value::Int(0), Value::Int(100)]),
+                            Value::dense_array(vec![Value::Int(4), Value::Int(17_002), Value::Int(5)]),
+                        ]),
+                    )
+                },
+            )
+        }
+
+        "soulGeneral.getInfo" => ctx.read_profile(|p| {
+            let st = p.va_config.get("soul_general").and_then(PlayerJson::as_object);
+            let get_i32 = |k: &str, def: i64| {
+                st.and_then(|m| m.get(k)).and_then(PlayerJson::as_i64).unwrap_or(def) as i32
+            };
+
+            let cur_id = get_i32("current_id", 1).clamp(1, 5);
+            vmap!(
+                "current_id" => cur_id,
+                "free_refresh_num" => get_i32("free_refresh_num", 0).max(0),
+                "buy_refresh_num" => get_i32("buy_refresh_num", 0).max(0),
+                "attack_num" => get_i32("attack_num", 0).max(0),
+                "buy_attack_num" => get_i32("buy_attack_num", 0).max(0),
+                "skip" => get_i32("skip", 0).clamp(0, 1),
+            )
+        }),
+
+        "soulGeneral.refresh" => ctx.mutate_sync_user(
+            |p| {
+                let mut st = p
+                    .va_config
+                    .get("soul_general")
+                    .and_then(PlayerJson::as_object)
+                    .cloned()
+                    .unwrap_or_default();
+                let cur = st
+                    .get("current_id")
+                    .and_then(PlayerJson::as_i64)
+                    .unwrap_or(1)
+                    .clamp(1, 5) as u32;
+                let next_id = (cur % 5) + 1;
+                let free_used = st
+                    .get("free_refresh_num")
+                    .and_then(PlayerJson::as_i64)
+                    .unwrap_or(0)
+                    .max(0) as u32;
+                if free_used < 5 {
+                    st.insert("free_refresh_num".into(), PlayerJson::from(free_used + 1));
+                } else {
+                    let buy_used = st
+                        .get("buy_refresh_num")
+                        .and_then(PlayerJson::as_i64)
+                        .unwrap_or(0)
+                        .max(0) as u32;
+                    st.insert("buy_refresh_num".into(), PlayerJson::from(buy_used + 1));
+                }
+                st.insert("current_id".into(), PlayerJson::from(next_id));
+                p.va_config.insert("soul_general".into(), PlayerJson::Object(st));
+                Ok(next_id)
+            },
+            |_, next_id| vmap!("ret" => "ok", "newId" => next_id as i32, "current_id" => next_id as i32),
+        ),
+
+        "soulGeneral.buyAttackNum" => {
+            let add_n = arg_i64(req, 0).unwrap_or(1).clamp(1, 50) as u32;
+            ctx.mutate_sync_user(
+                |p| {
+                    let mut st = p
+                        .va_config
+                        .get("soul_general")
+                        .and_then(PlayerJson::as_object)
+                        .cloned()
+                        .unwrap_or_default();
+                    let prev = st
+                        .get("buy_attack_num")
+                        .and_then(PlayerJson::as_i64)
+                        .unwrap_or(0)
+                        .max(0) as u32;
+                    st.insert("buy_attack_num".into(), PlayerJson::from(prev.saturating_add(add_n)));
+                    p.va_config.insert("soul_general".into(), PlayerJson::Object(st));
+                    Ok(())
+                },
+                |_, ()| Value::String("ok".into()),
+            )
+        }
+
+        "soulGeneral.setIsSkip" => {
+            let skip = arg_i64(req, 0).unwrap_or(0).clamp(0, 1) as u32;
+            ctx.mutate_quiet(|p| {
+                let mut st = p
+                    .va_config
+                    .get("soul_general")
+                    .and_then(PlayerJson::as_object)
+                    .cloned()
+                    .unwrap_or_default();
+                st.insert("skip".into(), PlayerJson::from(skip));
+                p.va_config.insert("soul_general".into(), PlayerJson::Object(st));
+                Ok(Value::String("ok".into()))
+            })
+        }
+
+        "soulGeneral.attack" => {
+            let gp = ctx.gameplay.players_map(ctx.is_tm).get(&uid).cloned().unwrap_or_else(|| {
+                let p = ctx.store.get_player(uid).expect("exists");
+                gserver_gameplay::state_sync::profile_to_gameplay_state_with_store(p, Some(ctx.data_store))
+            });
+            let team1 = gserver_gameplay::battle_copy::extract_player_combat_units(&gp);
+            let team2 = gserver_gameplay::battle_copy::build_stage_team2(300_000, 9_300_000, gp.level);
+            let u1 = gserver_gameplay::battle_copy::build_user_battle_dto(
+                uid, &gp.uname, gp.level, gp.vip, gp.fight_force(), gp.utid,
+            );
+            let u2 = gserver_gameplay::battle_copy::build_user_battle_dto(
+                0, "SoulGeneral", gp.level, 0, 100_000, 109,
+            );
+            let battle_dto = gserver_gameplay::battle_copy::build_attack_server_dto(
+                300_000, true, &team1, &team2, u1, u2, &[],
+            );
+            let record_val = dto_to_amf3(&battle_dto, false)
+                .get_field("fightStr")
+                .cloned()
+                .unwrap_or_else(|| Value::String(String::new()));
+            ctx.mutate_sync(
+                |p| {
+                    let mut st = p
+                        .va_config
+                        .get("soul_general")
+                        .and_then(PlayerJson::as_object)
+                        .cloned()
+                        .unwrap_or_default();
+                    let cur = st
+                        .get("current_id")
+                        .and_then(PlayerJson::as_i64)
+                        .unwrap_or(1)
+                        .clamp(1, 5) as u32;
+                    let next_id = (cur % 5) + 1;
+                    let atk = st
+                        .get("attack_num")
+                        .and_then(PlayerJson::as_i64)
+                        .unwrap_or(0)
+                        .max(0) as u32;
+                    st.insert("attack_num".into(), PlayerJson::from(atk + 1));
+                    st.insert("current_id".into(), PlayerJson::from(next_id));
+                    p.va_config.insert("soul_general".into(), PlayerJson::Object(st));
+                    p.grant_currency(CurrencyType::Copper, 10_000, now_ts);
+                    Ok((BagDelta::new(), next_id))
+                },
+                |_, next_id| {
+                    vmap!(
+                        "ret" => "ok",
+                        "state" => 1,
+                        "curId" => next_id as i32,
+                        "record" => record_val,
+                        "drop" => vmap!("copper" => 10_000i32, "item" => Value::empty_array()),
+                    )
+                },
+            )
+        }
+
+        "generalBook.getInfo" => ctx.read_profile(|p| {
+
+
+            let books = p.va_config.get("general_book").and_then(PlayerJson::as_object);
+            Value::map((1..=3u32).map(|book_id| {
+                let k = book_id.to_string();
+                let sub = books.and_then(|m| m.get(&k)).and_then(PlayerJson::as_object);
+                let lv = sub
+                    .and_then(|s| s.get("level"))
+                    .and_then(PlayerJson::as_i64)
+                    .unwrap_or(0)
+                    .max(0) as i32;
+                let total_exp = sub
+                    .and_then(|s| s.get("total_exp"))
+                    .and_then(PlayerJson::as_i64)
+                    .unwrap_or(0)
+                    .max(0) as i32;
+                let star_exp = sub
+                    .and_then(|s| s.get("star_exp"))
+                    .map(player_json_to_amf3)
+                    .unwrap_or_else(Value::empty_array);
+                (
+                    k,
+                    vmap!("level" => lv, "total_exp" => total_exp, "star_exp" => star_exp),
+                )
+            }))
+        }),
+        _ => None,
+    }
+}

@@ -13,7 +13,7 @@ use gserver_player::json::JsonValue as PlayerJson;
 use gserver_player::PlayerProfile;
 use gserver_protocol::amf3::{Amf3Object, Value};
 
-use crate::bridge::player_json_to_amf3;
+use gserver_gameplay::state_sync::player_json_to_amf3;
 
 const DEFAULT_SNAPSHOT_SERVER_ID: u32 = 2_900_161;
 

@@ -1,0 +1,33 @@
+use crate::player_rpcs::combat::{
+    p13_load_state, p13_prepare_attacker, p13_state_ref, PreparedAttacker,
+};
+use crate::rpc_ctx::*;
+use gserver_gameplay::state_sync::{dto_to_amf3, player_json_to_amf3};
+use gserver_player::{BagDelta, BagType, CurrencyType, JsonValue as PlayerJson, PlayerError};
+use gserver_protocol::{RpcRequest, Value};
+use std::collections::BTreeMap;
+
+mod clan_boss;
+mod fragseize_rob;
+mod helpers;
+mod trial_road;
+
+pub(crate) use helpers::*;
+
+pub(super) fn try_handle_pvp_cross_modes_rpc(
+    ctx: &mut RpcCtx<'_>,
+    req: &RpcRequest,
+    m: &str,
+) -> RpcResult {
+    if matches!(m, "CGCBBoss.getBaseInfo" | "cGCBBoss.getBaseInfo")
+        && !ctx
+            .store
+            .get_player(ctx.uid)
+            .is_some_and(|p| p.event_state.contains_key("clean_battle_boss"))
+    {
+        return None;
+    }
+    trial_road::try_handle(ctx, req, m)
+        .or_else(|| fragseize_rob::try_handle(ctx, req, m))
+        .or_else(|| clan_boss::try_handle(ctx, req, m))
+}

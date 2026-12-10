@@ -292,13 +292,14 @@ def gate_rust_architecture(cobalt_dir: Path, errors: List[str]) -> Dict[str, int
 
     tier_map = {
         "gserver-protocol": 0,
-        "gserver-rpc-catalog": 1,
-        "gserver-data": 0,
         "gserver-http": 0,
-        "gserver-player": 1,
-        "gserver-gameplay": 1,
-        "gserver-qa-harness": 1,
-        "gserver": 2,
+        "gserver-data": 1,
+        "gserver-rpc-catalog": 2,
+        "gserver-player": 2,
+        "gserver-qa-harness": 2,
+        "gserver-gameplay": 3,
+        "gserver-events": 4,
+        "gserver": 5,
     }
 
     amf3_files = list((cobalt_dir / "crates").rglob("amf3.rs"))

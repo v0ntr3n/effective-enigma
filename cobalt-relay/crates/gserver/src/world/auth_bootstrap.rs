@@ -11,7 +11,7 @@ use gserver_player::{is_valid_battle_grid_cell, JsonValue as PlayerJson};
 use gserver_protocol::{RpcRequest, S2cEnvelope, Value};
 use gserver_rpc_catalog::bootstrap::{build_random_names_ret, VaConfig};
 
-use crate::bridge::{
+use gserver_gameplay::state_sync::{
     amf3_to_player_json, dto_to_amf3, dto_to_player_json, export_gameplay_engines_to_profile,
     export_raffle_state_to_profile, player_json_to_amf3, profile_to_gameplay_state_with_store,
     u64_to_amf3,

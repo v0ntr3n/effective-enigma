@@ -1,0 +1,226 @@
+use super::*;
+
+pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> RpcResult {
+    let uid = ctx.uid;
+    let is_tm = ctx.is_tm;
+    let now_ts = ctx.now_ts;
+    let now_i64 = ctx.now_i64;
+    let _ = (uid, is_tm, now_ts, now_i64);
+    match m {
+        "ploy.getPloy" | "ploy.upgradePloy" | "ploy.equipPloy" | "ploy.removePloy"
+        | "ploy.transPloy" => {
+            let a0 = arg_i64(req, 0).unwrap_or(1).max(1) as u32;
+            let a1 = arg_i64(req, 1).unwrap_or(1).max(1) as u32;
+            ctx.mutate_sync_user(
+                |p| {
+                    let mut root = p
+                        .va_config
+                        .get("tm_ploy")
+                        .and_then(PlayerJson::as_object)
+                        .cloned()
+                        .unwrap_or_default();
+                    let mut ploys = root
+                        .get("ploys")
+                        .and_then(PlayerJson::as_object)
+                        .cloned()
+                        .unwrap_or_default();
+                    let mut slot = root
+                        .get("slot")
+                        .and_then(PlayerJson::as_object)
+                        .cloned()
+                        .unwrap_or_default();
+                    match m {
+                        "ploy.getPloy" => {
+                            ploys
+                                .entry(a0.to_string())
+                                .or_insert_with(|| PlayerJson::from(0u32));
+                        }
+                        "ploy.upgradePloy" => {
+                            let cur = ploys
+                                .get(&a0.to_string())
+                                .and_then(PlayerJson::as_i64)
+                                .unwrap_or(0) as u32;
+                            ploys.insert(
+                                a0.to_string(),
+                                PlayerJson::from(cur.saturating_add(1).min(50)),
+                            );
+                        }
+                        "ploy.equipPloy" => {
+                            let a1_i = i64::from(a1);
+                            slot.retain(|_, v| v.as_i64() != Some(a1_i));
+                            slot.insert(a0.to_string(), PlayerJson::from(a1));
+                        }
+                        "ploy.removePloy" => {
+                            slot.remove(&a0.to_string());
+                        }
+                        _ => {
+                            let v0 = slot.remove(&a0.to_string());
+                            let v1 = slot.remove(&a1.to_string());
+                            if let Some(val) = v0 {
+                                slot.insert(a1.to_string(), val);
+                            }
+                            if let Some(val) = v1 {
+                                slot.insert(a0.to_string(), val);
+                            }
+                        }
+                    }
+                    root.insert("ploys".into(), PlayerJson::Object(ploys));
+                    root.insert("slot".into(), PlayerJson::Object(slot));
+                    p.va_config
+                        .insert("tm_ploy".into(), PlayerJson::Object(root));
+                    p.recalculate_fight_force();
+                    Ok(())
+                },
+                |_, ()| Value::String("ok".into()),
+            )
+        }
+
+        "greatSeal.getInfo" => ctx.read_profile(|p| {
+            let Some(seals) = p
+                .va_config
+                .get("great_seal")
+                .and_then(PlayerJson::as_object)
+            else {
+                return Value::empty_array();
+            };
+            let arr: Vec<Value> = seals
+                .iter()
+                .map(|(k, v)| {
+                    let mut obj = v.as_object().cloned().unwrap_or_default();
+                    let tid = obj
+                        .get("tid")
+                        .or_else(|| obj.get("id"))
+                        .and_then(PlayerJson::as_u64)
+                        .or_else(|| k.parse::<u64>().ok())
+                        .unwrap_or(1) as u32;
+                    obj.insert("tid".into(), PlayerJson::from(tid));
+                    obj.insert("id".into(), PlayerJson::from(tid));
+                    obj.entry("exp".into())
+                        .or_insert_with(|| PlayerJson::from(0u32));
+                    player_json_to_amf3(&PlayerJson::Object(obj))
+                })
+                .collect();
+            Value::dense_array(arr)
+        }),
+
+        "greatSeal.compose" | "greatSeal.levelUp" | "greatSeal.addStar" | "greatSeal.equip"
+        | "greatSeal.unload" | "greatSeal.transfer" | "greatSeal.reborn" => {
+            let seal_id = arg_i64(req, 0).unwrap_or(1).max(1) as u32;
+            let pos_or_cnt = arg_i64(req, 1).unwrap_or(1).max(1) as u32;
+            ctx.mutate_sync_user(
+                |p| {
+                    let mut seals = p
+                        .va_config
+                        .get("great_seal")
+                        .and_then(PlayerJson::as_object)
+                        .cloned()
+                        .unwrap_or_default();
+                    let key = seal_id.to_string();
+                    let mut entry = seals
+                        .get(&key)
+                        .and_then(PlayerJson::as_object)
+                        .cloned()
+                        .unwrap_or_else(|| {
+                            BTreeMap::from([
+                                ("tid".into(), PlayerJson::from(seal_id)),
+                                ("id".into(), PlayerJson::from(seal_id)),
+                                ("level".into(), PlayerJson::from(1u32)),
+                                ("exp".into(), PlayerJson::from(0u32)),
+                                ("star".into(), PlayerJson::from(0u32)),
+                                ("pos".into(), PlayerJson::from(0u32)),
+                            ])
+                        });
+                    entry.insert("tid".into(), PlayerJson::from(seal_id));
+                    entry.insert("id".into(), PlayerJson::from(seal_id));
+                    let mut out_lv_exp: (u32, u32) = (
+                        entry.get("level").and_then(PlayerJson::as_i64).unwrap_or(1) as u32,
+                        entry.get("exp").and_then(PlayerJson::as_i64).unwrap_or(0) as u32,
+                    );
+                    match m {
+                        "greatSeal.compose" => {}
+                        "greatSeal.levelUp" => {
+                            let step = pos_or_cnt.clamp(1, 50);
+                            let lv = out_lv_exp.0.saturating_add(step).min(100);
+                            let exp = out_lv_exp.1.saturating_add(step.saturating_mul(100));
+                            entry.insert("level".into(), PlayerJson::from(lv));
+                            entry.insert("exp".into(), PlayerJson::from(exp));
+                            out_lv_exp = (lv, exp);
+                        }
+                        "greatSeal.addStar" => {
+                            let st =
+                                entry.get("star").and_then(PlayerJson::as_i64).unwrap_or(0) as u32;
+                            entry.insert(
+                                "star".into(),
+                                PlayerJson::from(st.saturating_add(1).min(10)),
+                            );
+                        }
+                        "greatSeal.equip" => {
+                            entry.insert("pos".into(), PlayerJson::from(pos_or_cnt));
+                        }
+                        "greatSeal.transfer" => {
+                            let mut moved = false;
+                            for v in seals.values_mut() {
+                                if let Some(obj) = v.as_object_mut() {
+                                    let cur_p =
+                                        obj.get("pos").and_then(PlayerJson::as_i64).unwrap_or(0)
+                                            as u32;
+                                    if cur_p == seal_id {
+                                        obj.insert("pos".into(), PlayerJson::from(pos_or_cnt));
+                                        moved = true;
+                                    } else if cur_p == pos_or_cnt {
+                                        obj.insert("pos".into(), PlayerJson::from(seal_id));
+                                    }
+                                }
+                            }
+                            if moved {
+                                p.va_config
+                                    .insert("great_seal".into(), PlayerJson::Object(seals));
+                                p.recalculate_fight_force();
+                                return Ok(out_lv_exp);
+                            }
+                            entry.insert("pos".into(), PlayerJson::from(pos_or_cnt));
+                        }
+                        "greatSeal.unload" => {
+                            let mut unloaded = false;
+                            for v in seals.values_mut() {
+                                if let Some(obj) = v.as_object_mut() {
+                                    if obj.get("pos").and_then(PlayerJson::as_i64).unwrap_or(0)
+                                        as u32
+                                        == seal_id
+                                    {
+                                        obj.insert("pos".into(), PlayerJson::from(0u32));
+                                        unloaded = true;
+                                    }
+                                }
+                            }
+                            if unloaded {
+                                p.va_config
+                                    .insert("great_seal".into(), PlayerJson::Object(seals));
+                                p.recalculate_fight_force();
+                                return Ok(out_lv_exp);
+                            }
+                            entry.insert("pos".into(), PlayerJson::from(0u32));
+                        }
+                        _ => {
+                            entry.insert("level".into(), PlayerJson::from(1u32));
+                            entry.insert("exp".into(), PlayerJson::from(0u32));
+                            entry.insert("star".into(), PlayerJson::from(0u32));
+                            out_lv_exp = (1, 0);
+                        }
+                    }
+                    seals.insert(key, PlayerJson::Object(entry));
+                    p.va_config
+                        .insert("great_seal".into(), PlayerJson::Object(seals));
+                    p.recalculate_fight_force();
+                    Ok(out_lv_exp)
+                },
+                |_, (lv, exp)| match m {
+                    "greatSeal.levelUp" => vmap!("level" => lv as i32, "exp" => exp as i32),
+                    "greatSeal.reborn" => Value::empty_array(),
+                    _ => Value::String("ok".into()),
+                },
+            )
+        }
+        _ => None,
+    }
+}

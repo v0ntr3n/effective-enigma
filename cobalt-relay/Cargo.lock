@@ -243,6 +243,7 @@ dependencies = [
  "arc-swap",
  "bytes",
  "gserver-data",
+ "gserver-events",
  "gserver-gameplay",
  "gserver-http",
  "gserver-player",
@@ -261,8 +262,19 @@ name = "gserver-data"
 version = "0.1.0"
 dependencies = [
  "flate2",
+ "gserver-protocol",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "gserver-events"
+version = "0.1.0"
+dependencies = [
+ "gserver-data",
+ "gserver-gameplay",
+ "gserver-player",
+ "gserver-protocol",
 ]
 
 [[package]]
@@ -272,6 +284,8 @@ dependencies = [
  "arc-swap",
  "flate2",
  "gserver-data",
+ "gserver-player",
+ "gserver-protocol",
  "serde_json",
 ]
 

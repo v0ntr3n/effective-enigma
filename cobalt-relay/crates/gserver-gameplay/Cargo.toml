@@ -13,3 +13,5 @@ serde_json = { workspace = true }
 flate2 = { workspace = true }
 arc-swap = { workspace = true }
 gserver-data = { path = "../gserver-data" }
+gserver-player = { path = "../gserver-player" }
+gserver-protocol = { path = "../gserver-protocol" }

@@ -1,0 +1,15 @@
+[package]
+name = "gserver-events"
+version = "0.1.0"
+edition = "2021"
+description = "Domain RPC handlers for Hoạt động, Welfare, Payment, Player Progression & Combat Modes (extracted from gserver per #12)"
+license = "MIT OR Apache-2.0"
+
+[lints]
+workspace = true
+
+[dependencies]
+gserver-protocol = { path = "../gserver-protocol" }
+gserver-data = { path = "../gserver-data" }
+gserver-player = { path = "../gserver-player" }
+gserver-gameplay = { path = "../gserver-gameplay" }

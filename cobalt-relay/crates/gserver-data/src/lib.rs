@@ -6,8 +6,10 @@ use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Read};
 use std::sync::{LazyLock, Mutex, Once};
 
+pub mod asset_decrypt;
+pub mod asset_paths;
 pub mod authentic_db;
-pub mod bt_decrypt;
+pub use asset_decrypt as bt_decrypt;
 pub mod bt_row;
 pub mod combat_calc;
 pub mod drop_tables;

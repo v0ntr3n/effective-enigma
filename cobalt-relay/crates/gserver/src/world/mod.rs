@@ -20,11 +20,11 @@ use gserver_http::{AccountPersistence, MapiService, PersistedAccount, RoleSummar
 use gserver_player::{Account, EventCatalogRow, PlayerProfile, PlayerStore};
 use gserver_protocol::{RpcRequest, S2cEnvelope, ServerTxEncoder, Value};
 
-use crate::bridge::{dto_to_amf3, player_json_to_dto};
 use crate::bxh_snapshot::BxhSnapshot;
 use crate::config::DaemonConfig;
 use crate::peer_tx::PeerTx;
-use crate::player_rpcs::{normalize_player_method, try_handle_player_rpc};
+use gserver_events::{normalize_player_method, try_handle_player_rpc};
+use gserver_gameplay::state_sync::{dto_to_amf3, player_json_to_dto};
 
 macro_rules! vmap {
     ($($k:expr => $v:expr),* $(,)?) => {
@@ -823,10 +823,11 @@ impl ServerWorld {
                 != Some(cur_sig)
                 || !guard.gameplay.players_map(is_tm_realm).contains_key(&uid);
             if needs_hydrate {
-                let mut gp_state = crate::bridge::profile_to_gameplay_state_with_store(
-                    &cur_prof,
-                    Some(&self.data_store),
-                );
+                let mut gp_state =
+                    gserver_gameplay::state_sync::profile_to_gameplay_state_with_store(
+                        &cur_prof,
+                        Some(&self.data_store),
+                    );
                 gp_state.is_tm = is_tm_realm;
                 guard.gameplay.register_player(gp_state);
                 guard.hydrated_revisions.insert((uid, is_tm_realm), cur_sig);
@@ -961,7 +962,8 @@ impl ServerWorld {
                                     .with_time(now_i64),
                             );
                             if let Some(exp) = dt.export_player_state(uid) {
-                                let exp_json = crate::bridge::dto_to_player_json(&exp);
+                                let exp_json =
+                                    gserver_gameplay::state_sync::dto_to_player_json(&exp);
                                 let _ = store.mutate_player(uid, now_ts, |p| {
                                     p.raffle_state.insert("gp_daily_task".to_owned(), exp_json);
                                     Ok(())
