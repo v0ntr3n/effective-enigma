@@ -624,7 +624,7 @@ function parseData(a,b)if b=="level error"or b=="activity_close"or b==false or b
 return end if type(b)=="table"and next(b)==nil then a.level_error=true a.info=c(b)return end b=c(b)return q(a,b)end
 local j=getInfo function getInfo(a)local cur=(j and j(a))or a.info if type(cur)~="table"then cur=c({})a.info=cur else c(
 cur)end return cur end do local r=getCollectionAttr function getCollectionAttr(a,b,c)if a.level_error then return 0 end
-if type(a.info)~="table"or a.info.flag_for_client~=true then return 0 end local d,e=pcall(r,a,b,c)return(d and type(e)==
+if type(a.info)~="table"or a.info.flag_for_client==nil then return 0 end local d,e=pcall(r,a,b,c)return(d and type(e)==
 "number"and e)or 0 end local k=canGetBoxReward if type(k)=="function"then function canGetBoxReward(a,...)if a.level_error
 or type(a.info)~="table"then return false end local b,c=pcall(k,a,...)return(b and c and true)or false end end local l=
 canGetLikeReward if type(l)=="function"then function canGetLikeReward(a,...)if a.level_error or type(a.info)~="table"

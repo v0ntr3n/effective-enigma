@@ -252,7 +252,7 @@ heroFormationData:updateState()FormationTipUtil:showFcTip()end end,{b,c})end fun
 sendMsg(g.netConst_TM.CS_COLLECTION_GET_SCORE_REWARD,function(e,f)if e=="index error"then g.alertSuspend:showAlert(lang(
 "translate_2892"))return end if e=="already got"then g.alertSuspend:showAlert(lang("translate_2893"))return end if e=="ok"
 then if d then d()end local h,i=AttrCalculateUtil:getTotalFc()local j=a:getInfo()local k=j.scoreRewardStatus["page_"..b]or{}k
-[tostring(c)]=true j.flag_for_client=(not j.flag_for_client)and true or false a:setInfo(j)local l=g.mainData_TM.
+[tostring(c)]=true j.scoreRewardStatus["page_"..b]=k j.flag_for_client=(not j.flag_for_client)and true or false a:setInfo(j)local l=g.mainData_TM.
 collectionData:getCollectionConfigStaticData()[b or 1]local m=l.main_prograss_reward local n={}table.insert(n,m[c])g.
 rewardManager_TM:addRewardsByFixTb(n,false)g.moduleManager.open(g.panelNameConst_TM.gainItemListInfoPanel,n)local o,p=
 AttrCalculateUtil:getTotalFc()local q=AttrCalculateUtil:getAttrMapDis(i,p,{1,9,4,5})g.tipsManager:showAttributeChangeTips({[
