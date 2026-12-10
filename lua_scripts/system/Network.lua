@@ -157,7 +157,7 @@ local isMainCopyRpc=(cbStr=="copy.attack"or cbStr=="copy.pass"or cbStr=="copy.sw
 local isTmCopyRpc=(cbStr=="timeMachineCopy.attack"or cbStr=="timeMachineCopy.pass"or cbStr=="timeMachineCopy.sweep"or cbStr=="timeMachineCopy.fetchPrize"or cbStr=="timeMachineCopy.fetchBoxReward"or cbStr=="tmCopy.attack"or cbStr=="tmCopy.pass"or cbStr=="tmCopy.sweep")
 local isDotaRpc=(string.find(cbStr,"^dota%.")~=nil or string.find(cbStr,"^tmDota%.")~=nil)
 if isDotaRpc and type(gTbl)=="table"then gTbl._autoDotaEnabled=false;gTbl._autoDotaInFlight=false;gTbl._autoTmDotaEnabled=false;gTbl._autoTmDotaInFlight=false end
-if cbStr=="discount.buy"or cbStr=="mergeDiscount.buy"then pcall(function()local p=require("game.modules.activity.actDiscount.ActivityDiscountProxy"):ins()if p then p._buyingAll=false end end)end
+if cbStr=="discount.buy"or cbStr=="mergeDiscount.buy"or cbStr=="discount.buyAll"or cbStr=="mergeDiscount.buyAll"then pcall(function()local p=require("game.modules.activity.actDiscount.ActivityDiscountProxy"):ins()if p then p._buyingAll=false end end)end
 local isPillRpc=string.find(cbStr,"^pillCopy%.")~=nil
 local isDgRpc=string.find(cbStr,"^darkGoldCopy%.")~=nil
 local isStatueRpc=string.find(cbStr,"^statueCopy%.")~=nil

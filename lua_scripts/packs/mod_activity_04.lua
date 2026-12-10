@@ -1431,8 +1431,7 @@ then local b=g.databaseManager.actSingleRechargeNewReader a.rechargeLV=b:getRowB
 return{}end function getReward(a,b,c,d,e)local f=function(f,g)a:getRewardHandler(f,g,b,d,c,e)end g.network:sendMsg(g.netConst.CS_ACTIVITY_RECHARGEREWARD_RECIEVEREWARD_NEW,
 f,{b,c})end function getRewardHandler(a,b,c,d,e,f,h)if b=="ok"then if f then g.rewardManager:addRewardsByFixTb({h[f]},
 false)g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,{h[f]})else g.rewardManager:addRewardsByFixTb(h,false)
-g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,h)end local i=a:getNetData()i[tostring(d)]["now_num"]=i[
-tostring(d)]["now_num"]+1 g.mainData.actSingleRechargeNewData.singleRechargeChange=not g.mainData.actSingleRechargeNewData.singleRechargeChange
+g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,h)end local i=a:getNetData()if type(i)=="table"then local k=tostring(d)i[k]=i[k]or{max_num=1,now_num=0}i[k]["now_num"]=(tonumber(i[k]["now_num"])or 0)+1 end g.mainData.actSingleRechargeNewData.singleRechargeChange=not g.mainData.actSingleRechargeNewData.singleRechargeChange
 if e then e()end a:resetRpState()elseif b=="over_time"then g.alertSuspend:showAlert(lang("translate_2596"))elseif b==
 "'times_limit"then g.alertSuspend:showAlert(lang("translate_2597"))end end function resetRpState(a)g.actRedPointManager.rpNodes[
 g.activityConst.ACTIVITY_63]:clearState()g.actRedPointManager:setActBtnRp(g.activityConst.ACTIVITY_63)end function

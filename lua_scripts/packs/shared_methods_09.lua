@@ -654,7 +654,7 @@ g.colorGoldGifts[c]>0 then e=e+1 end end return e end S[6321]=function(a,b,c)if 
 local d=b:getArmInfo()local e=0 for f=1,4 do local g=d:getArm(f)if g and g.trayGoldGifts and g.trayGoldGifts[c]and g.trayGoldGifts[
 c]>0 then e=e+1 end end return e end S[6322]=function(a,b,c)local d={}for e,f in ipairs(b)do local g={item=f,type=1}
 table.insert(d,g)end for h,i in ipairs(c)do local j={item=i,type=2}table.insert(d,j)end return d end S[6323]=function(a,
-b,c,d,e)if b=="ok"then local f=a:getNetData()f[tostring(d)]["now_num"]=f[tostring(d)]["now_num"]+1 if e then e()end a:resetRpState()
+b,c,d,e)if b=="ok"then local f=a:getNetData()if type(f)=="table"then local k=tostring(d)f[k]=f[k]or{max_num=1,now_num=0}f[k]["now_num"]=(tonumber(f[k]["now_num"])or 0)+1 end if e then e()end a:resetRpState()
 elseif b=="time"then g.alertSuspend:showAlert(lang("activity_10"))end end S[6324]=function(a)UIEffectUtil:playArmature(
 "juntuanjianhseTX_lizixing",nil,ccp(0,0),-1,a.bgImg)UIEffectUtil:playFadeInAndMoveBy(a._name,1,4,200,0)a:setOutSideClose(
 true,true)local b=function(...)a:setOutSideClose(true,true)end UIEffectUtil:delayDoCallback(a._panel,1,b)end S[6325]=

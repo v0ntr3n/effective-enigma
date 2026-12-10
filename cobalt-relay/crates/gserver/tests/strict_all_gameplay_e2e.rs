@@ -2084,6 +2084,17 @@ fn active_events_instant_buy_welfare_passes_vip_and_wal_restart_e2e() {
         ("loginReward.make", vargs![1]),
         ("consume.getInfo", vargs![]),
     ]);
+    // Verify atomic 1-RPC `discount.buyAll` buys multiple offers in one transaction and respects buy_limit.
+    let buy_all_ret = client.ok(
+        "discount.buyAll",
+        vargs![Value::dense_array(vec![
+            Value::dense_array(vec![Value::Int(1), Value::Int(2)]),
+            Value::dense_array(vec![Value::Int(2), Value::Int(2)]),
+        ])],
+    );
+    assert_eq!(buy_all_ret.str_f("ret"), Some("ok"));
+    assert_eq!(buy_all_ret.get_field("bought").and_then(|m| m.i64("1")), Some(2));
+    assert!(buy_all_ret.i64("total_gold").unwrap_or(0) > 0);
     // Player spent 1000+ gold on growth.buy + discount.buy -> claim 200-gold consume milestone!
     client.ok_all(&[
         ("consume.recieveReward", vargs![200]),
@@ -2092,6 +2103,13 @@ fn active_events_instant_buy_welfare_passes_vip_and_wal_restart_e2e() {
         ("activityRechargeReward.getInfo", vargs![]),
         ("activityRechargeReward.recieveReward", vargs![1]),
     ]);
+    let single_new = client.ok("activityRechargeRewardNew.getInfo", vargs![]);
+    for tier in ["6", "68", "168"] {
+        assert!(
+            single_new.get_field(tier).and_then(|v| v.i64("now_num")).is_some(),
+            "activityRechargeRewardNew.getInfo must include tier {tier}"
+        );
+    }
 
     // `activeTaskShop` (`buy_type = 14`), `activity8Years` (`buy_type = 21`), `activityBattlePass` (`buy_type = 29`)
     client.ok_all(&[

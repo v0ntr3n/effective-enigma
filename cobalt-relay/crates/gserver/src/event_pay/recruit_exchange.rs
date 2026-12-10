@@ -547,6 +547,103 @@ pub(super) fn try_handle_recruit_exchange_rpc(
             )
         }
 
+        "discount.buyAll" | "mergeDiscount.buyAll" => {
+            let mut req_pairs: Vec<(u32, u32)> = Vec::new();
+            if let Some(Value::Array { dense, assoc }) = arg_val(req, 0) {
+                let iter_entries = dense.iter().chain(assoc.iter().map(|(_, v)| v));
+                for entry in iter_entries {
+                    if let Value::Array { dense: ed, assoc: ea } = entry {
+                        let id_v = ed.first().or_else(|| ea.iter().find(|(k, _)| k == "1" || k == "id").map(|(_, v)| v));
+                        let qty_v = ed.get(1).or_else(|| ea.iter().find(|(k, _)| k == "2" || k == "num" || k == "qty").map(|(_, v)| v));
+                        if let Some(id) = id_v.and_then(val_as_i64_loose).filter(|&v| v > 0).and_then(|v| u32::try_from(v).ok()) {
+                            let qty = qty_v.and_then(val_as_i64_loose).filter(|&v| v > 0).and_then(|v| u32::try_from(v).ok()).unwrap_or(u32::MAX);
+                            req_pairs.push((id, qty));
+                        }
+                    }
+                }
+            }
+            mutate_grant(
+                ctx,
+                |p| {
+                    let mut dc = get_sub_obj(p, "festival_discount");
+                    let mut rem_gold = p.currency(CurrencyType::Gold);
+                    let mut total_gold = 0u64;
+                    let mut bought_map: BTreeMap<u32, u32> = BTreeMap::new();
+                    let mut reward_merged: BTreeMap<(u32, u32), u64> = BTreeMap::new();
+                    let mut reward_order: Vec<(u32, u32)> = Vec::new();
+
+                    for (id, req_qty) in req_pairs {
+                        let Some(offer) = gserver_gameplay::festival_conf::lookup_discount_offer(id) else {
+                            continue;
+                        };
+                        let k = id.to_string();
+                        let prev = obj_u64(&dc, &k, 0) as u32;
+                        let rem = offer.buy_limit.saturating_sub(prev);
+                        if rem == 0 {
+                            continue;
+                        }
+                        let want = req_qty.min(rem);
+                        let afford = if offer.unit_gold > 0 {
+                            (rem_gold / offer.unit_gold).min(u64::from(want)) as u32
+                        } else {
+                            want
+                        };
+                        if afford == 0 {
+                            continue;
+                        }
+                        let Some(cost) = offer.unit_gold.checked_mul(u64::from(afford)) else {
+                            continue;
+                        };
+                        let Some(add_qty) = offer.reward_qty.checked_mul(u64::from(afford)) else {
+                            continue;
+                        };
+                        rem_gold = rem_gold.saturating_sub(cost);
+                        total_gold = total_gold.saturating_add(cost);
+                        dc.insert(k, PlayerJson::from(prev.saturating_add(afford)));
+                        *bought_map.entry(id).or_insert(0) += afford;
+                        let rkey = (offer.reward_type, offer.reward_tid);
+                        if !reward_merged.contains_key(&rkey) {
+                            reward_order.push(rkey);
+                        }
+                        *reward_merged.entry(rkey).or_insert(0) += add_qty;
+                    }
+
+                    let merged_triplets: Vec<Triplet> = reward_order
+                        .into_iter()
+                        .filter_map(|(rt, tid)| {
+                            let qty = reward_merged.get(&(rt, tid)).copied().unwrap_or(0);
+                            (qty > 0).then_some((rt, tid, qty))
+                        })
+                        .collect();
+
+                    if total_gold > 0 {
+                        p.consume_currency(CurrencyType::Gold, total_gold, now_ts)?;
+                    }
+                    let (d, hids) = if merged_triplets.is_empty() {
+                        (BagDelta::new(), Vec::new())
+                    } else {
+                        grant_triplets(p, &merged_triplets, now_ts)?
+                    };
+                    if !bought_map.is_empty() {
+                        set_sub_obj(p, "festival_discount", dc);
+                    }
+                    Ok((d, hids, (bought_map, total_gold, merged_triplets)))
+                },
+                |_, (bought_map, total_gold, merged_triplets)| {
+                    let bought_entries: Vec<(String, Value)> = bought_map
+                        .into_iter()
+                        .map(|(id, qty)| (id.to_string(), Value::Int(qty as i32)))
+                        .collect();
+                    vmap!(
+                        "ret" => "ok",
+                        "bought" => Value::map(bought_entries),
+                        "total_gold" => u64_to_amf3(total_gold),
+                        "rewards" => triplets_to_amf3(&merged_triplets),
+                    )
+                },
+            )
+        }
+
 
         "consume.recieveReward" => {
             let req_consume = match parse_optional_positive_u64(arg_val(req, 0), "invalid_consume_tier") {

@@ -34,6 +34,12 @@ lto = true
 codegen-units = 1
 strip = "symbols"
 
+[profile.dev-fast]
+inherits = "release"
+opt-level = 2
+lto = false
+codegen-units = 16
+
 [workspace.lints.rust]
 unsafe_code = "forbid"
 unused_must_use = "deny"

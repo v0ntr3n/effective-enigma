@@ -622,7 +622,7 @@ pub(super) fn record_full_recharge_with_festivals(profile: &mut PlayerProfile, g
     set_sub_obj(profile, "sign", sign);
 
     let rmb_tier = gold_equiv / 10;
-    if [6u64, 8, 20, 30, 40, 80, 98, 198, 200, 328, 400, 600, 648, 2000].contains(&rmb_tier) {
+    if SINGLE_RECHARGE_TIERS.contains(&rmb_tier) {
         let mut single = get_sub_obj(profile, "act_single_recharge");
         let tk = rmb_tier.to_string();
         let mut sub = obj_nested(&single, &tk);
@@ -1002,11 +1002,17 @@ pub(super) fn build_month_card_info_value(profile: &PlayerProfile, now_ts: u64) 
     if entries.is_empty() { Value::empty_array() } else { Value::map(entries) }
 }
 
+const SINGLE_RECHARGE_TIERS: &[u64] = &[
+    6, 8, 20, 30, 40, 68, 80, 98, 128, 168, 198, 200, 328, 400, 600, 648, 998, 1998, 2000,
+];
+
 pub(super) fn build_single_recharge_value(profile: &PlayerProfile) -> Value {
     let single = sub_obj_ref(profile, "act_single_recharge");
     let mut entries = vec![("level".to_string(), Value::Int(profile.level.max(1) as i32))];
-    for &req_rmb in &[6u64, 8, 20, 30, 40, 80, 98, 198, 200, 328, 400, 600, 648, 2000] {
+    let mut seen = std::collections::BTreeSet::new();
+    for &req_rmb in SINGLE_RECHARGE_TIERS {
         let k = req_rmb.to_string();
+        seen.insert(k.clone());
         let sub = nested_ref(single, &k);
         entries.push((
             k,
@@ -1015,6 +1021,19 @@ pub(super) fn build_single_recharge_value(profile: &PlayerProfile) -> Value {
                 "now_num" => obj_u64(sub, "now_num", 0) as i32,
             ),
         ));
+    }
+    for (k, v) in single {
+        if !seen.contains(k) {
+            if let Some(sub) = v.as_object() {
+                entries.push((
+                    k.clone(),
+                    vmap!(
+                        "max_num" => obj_u64(sub, "max_num", 0) as i32,
+                        "now_num" => obj_u64(sub, "now_num", 0) as i32,
+                    ),
+                ));
+            }
+        }
     }
     Value::map(entries)
 }
