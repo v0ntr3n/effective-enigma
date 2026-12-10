@@ -763,6 +763,8 @@ impl ServerWorld {
                     || norm_world_method.starts_with("activityWeekly.")
                     || norm_world_method.starts_with("activityMonthly.")
                     || norm_world_method.starts_with("activityBeauty.")
+                    || norm_world_method.starts_with("activityStarPlayOpen.")
+                    || norm_world_method.starts_with("activityStarPlaySignOpen.")
                     || norm_world_method.starts_with("activitySoulStoneRecruit.")
                     || norm_world_method.starts_with("activityTopAnimalRecruit.")
                     || norm_world_method.starts_with("activityFamousRaffle.")

@@ -1225,6 +1225,27 @@ pub(super) const ACT_STAR_GIFT_TIERS: &[ActStarGiftTier] = &[
         copper: 800_000,
         items: &[(31_001, 1), (14_085, 5)],
     },
+    ActStarGiftTier {
+        id: 8,
+        req_level: 15,
+        gold: 288,
+        copper: 100_000,
+        items: &[(29_018, 1)],
+    },
+    ActStarGiftTier {
+        id: 9,
+        req_level: 15,
+        gold: 288,
+        copper: 100_000,
+        items: &[(29_019, 1)],
+    },
+    ActStarGiftTier {
+        id: 10,
+        req_level: 15,
+        gold: 288,
+        copper: 100_000,
+        items: &[(29_020, 1)],
+    },
 ];
 
 pub(super) const ACT_STAR_SIGN_LEVELS: &[u32] = &[5, 10, 20, 30, 40, 50, 60];
