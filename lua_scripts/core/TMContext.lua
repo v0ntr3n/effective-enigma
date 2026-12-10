@@ -1197,17 +1197,7 @@ function TMContext.installAllAliases()
     local loaders = package.loaders or package.searchers
     if type(loaders) == "table" then
       TMContext._nativeAliasLoaderInstalled = true
-      local insertPos = 2
-      local P = rawget(_G, "__KESTREL_PACKS_CACHE__")
-      if type(P) == "table" and type(P._ciSearcherFn) == "function" then
-        for idx = 1, #loaders do
-          if loaders[idx] == P._ciSearcherFn then
-            insertPos = idx + 1
-            break
-          end
-        end
-      end
-      table.insert(loaders, insertPos, function(modName)
+      table.insert(loaders, function(modName)
         local dotSpec, slashSpec = _normalizeSpec(modName)
         if not slashSpec then
           return nil
