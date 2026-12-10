@@ -68,6 +68,7 @@ using namespace gclient::app_detail;
 using gclient::common::normalizePosixDirPath;
 using gclient::common::parseBoundedInt;
 using gclient::common::toForwardSlash;
+using gclient::utf8::collectBootstrapEnvMap;
 using gclient::utf8::firstNonEmptyEnv;
 using gclient::utf8::fsPathToUtf8;
 using gclient::utf8::readEnvBool;

@@ -205,6 +205,10 @@ AlertDialogGate& sharedAlertDialogGate() {
     return *s_gate;
 }
 
+bool shouldDisplayAlertDialogPopup(const std::string& messageText, bool nonInteractive) {
+    return sharedAlertDialogGate().shouldDisplayPopup(messageText, nonInteractive);
+}
+
 void maybeShowWin32AlertPopup(const std::string& titleStr, const std::string& msgStr, bool showAlert) {
 #ifdef _WIN32
     if (!showAlert) return;

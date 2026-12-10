@@ -64,6 +64,8 @@
 namespace gclient {
 
 using namespace gclient::app_detail;
+using gclient::common::normalizePosixDirPath;
+using gclient::common::toForwardSlash;
 using gclient::utf8::collectBootstrapEnvMap;
 using gclient::utf8::firstNonEmptyEnv;
 using gclient::utf8::hasBootstrapEnvPrefix;
@@ -421,7 +423,7 @@ void AppDelegate::registerLuaBindings(lua_State* L) {
             diagnostics::LogLevel::Error, "CCMessageBox", "[%s] %s", titleStr.c_str(), msgStr.c_str());
         diagnostics::CrashAndTelemetry::flushLogs();
 
-        const bool showAlert = sharedAlertDialogGate().shouldDisplayPopup(
+        const bool showAlert = shouldDisplayAlertDialogPopup(
             titleStr + "\n" + msgStr, isHeadlessEnvironmentActive());
         maybeShowWin32AlertPopup(titleStr, msgStr, showAlert);
         return 0;

@@ -8,6 +8,8 @@
 #include <atomic>
 #include <filesystem>
 #include <string>
+#include <string_view>
+#include <unordered_set>
 #include <vector>
 
 struct lua_State;
@@ -26,11 +28,12 @@ void setConfiguredWritableDirSnapshot(std::string dir);
 std::vector<std::string> getInitialSearchPathsSnapshot();
 void setInitialSearchPathsSnapshot(std::vector<std::string> paths);
 bool isHeadlessEnvironmentActive();
+bool shouldDisplayAlertDialogPopup(const std::string& messageText, bool nonInteractive);
 void maybeShowWin32AlertPopup(const std::string& titleStr, const std::string& msgStr, bool showAlert);
 std::vector<std::filesystem::path> collectOrderedAssetRootPaths(const AppConfig& cfg);
 void appendSearchLayer(std::vector<std::string>& searchPaths,
-                       const std::filesystem::path& layer,
-                       bool highPriority);
+                       std::unordered_set<std::string>& seen,
+                       std::string_view rawRoot);
 int luaLoadDecryptedScriptChunk(lua_State* L);
 int gclientLuaLoader(lua_State* L);
 
