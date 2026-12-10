@@ -573,9 +573,8 @@ impl PlayerProfile {
             ));
         }
         let (old_lv, old_exp) = (hero.level, hero.exp);
-        let target_lv = old_lv
-            .saturating_add(add_lv_count)
-            .min(self.level.max(old_lv).min(210));
+        let level_cap = self.level.max(old_lv).min(210);
+        let target_lv = old_lv.saturating_add(add_lv_count).min(level_cap);
         if target_lv <= old_lv {
             return Err(PlayerError::InvalidParameter(
                 "hero has already reached the level cap".into(),
@@ -586,75 +585,92 @@ impl PlayerProfile {
             .map(|h| h.exp_id)
             .or_else(|| gserver_data::hero_by_htid(hero.htid).map(|h| h.exp_curve_id))
             .unwrap_or(4);
-        let (needed_exp, dst_base_exp) =
-            if let Some(curve) = gserver_data::authentic_exp_curve(curve_id) {
-                let (cur_tot, dst_tot) = (
-                    old_exp.max(curve.total_exp_for_level(old_lv)),
-                    curve.total_exp_for_level(target_lv),
-                );
-                (
-                    dst_tot
-                        .saturating_sub(cur_tot)
-                        .max(u64::from(target_lv - old_lv) * 300),
-                    dst_tot,
-                )
-            } else if let Some(curve) = gserver_data::exp_curve_by_id(curve_id) {
-                let (cur_tot, dst_tot) = (
-                    old_exp.max(curve.total_exp_for_level(old_lv)),
-                    curve.total_exp_for_level(target_lv),
-                );
-                (
-                    dst_tot
-                        .saturating_sub(cur_tot)
-                        .max(u64::from(target_lv - old_lv) * 300),
-                    dst_tot,
-                )
-            } else {
-                (u64::from(target_lv - old_lv) * 600, old_exp)
-            };
+        let auth_curve = gserver_data::authentic_exp_curve(curve_id);
+        let fallback_curve = if auth_curve.is_none() {
+            gserver_data::exp_curve_by_id(curve_id)
+        } else {
+            None
+        };
+
+        let cur_tot = if let Some(curve) = auth_curve {
+            old_exp.max(curve.total_exp_for_level(old_lv))
+        } else if let Some(curve) = fallback_curve {
+            old_exp.max(curve.total_exp_for_level(old_lv))
+        } else {
+            old_exp
+        };
+        let dst_tot = if let Some(curve) = auth_curve {
+            curve.total_exp_for_level(target_lv)
+        } else if let Some(curve) = fallback_curve {
+            curve.total_exp_for_level(target_lv)
+        } else {
+            cur_tot.saturating_add(u64::from(target_lv - old_lv) * 600)
+        };
+        let cap_tot = if let Some(curve) = auth_curve {
+            curve.total_exp_for_level(level_cap)
+        } else if let Some(curve) = fallback_curve {
+            curve.total_exp_for_level(level_cap)
+        } else {
+            cur_tot.saturating_add(u64::from(level_cap - old_lv) * 600)
+        };
+        let needed_exp = dst_tot
+            .saturating_sub(cur_tot)
+            .max(u64::from(target_lv - old_lv) * 300);
 
         let total_avail_exp: u64 = EXP_PILLS.iter().fold(0u64, |acc, &(ptid, pval)| {
             acc.saturating_add(self.inventory.count_by_template(ptid).saturating_mul(pval))
         });
-        if total_avail_exp < needed_exp {
+        if total_avail_exp == 0 {
             return Err(PlayerError::InsufficientItemCount {
                 template_id: 17_001,
-                available: total_avail_exp,
+                available: 0,
                 required: needed_exp,
             });
         }
 
-        let (mut rem_exp, mut to_consume) = (needed_exp, Vec::<(u32, u32, u64)>::new());
-        for &(ptid, pval) in &EXP_PILLS {
-            if rem_exp == 0 {
-                break;
-            }
-            let take = (rem_exp / pval).min(self.inventory.count_by_template(ptid));
-            if take > 0 {
-                to_consume.push((ptid, take as u32, pval));
-                rem_exp -= take * pval;
-            }
-        }
-        if rem_exp > 0 {
-            for &(ptid, pval) in EXP_PILLS.iter().rev() {
-                let already = to_consume
-                    .iter()
-                    .find(|&&(t, _, _)| t == ptid)
-                    .map_or(0, |&(_, c, _)| u64::from(c));
-                let avail = self
-                    .inventory
-                    .count_by_template(ptid)
-                    .saturating_sub(already);
+        let mut to_consume = Vec::<(u32, u32, u64)>::new();
+        if total_avail_exp <= needed_exp {
+            // Partial EXP feeding: consume all available EXP books so remaining books advance
+            // hero EXP progress (and any intermediate levels) instead of rejecting.
+            for &(ptid, pval) in &EXP_PILLS {
+                let avail = self.inventory.count_by_template(ptid);
                 if avail > 0 {
-                    let take = rem_exp.div_ceil(pval).min(avail);
-                    if let Some(entry) = to_consume.iter_mut().find(|e| e.0 == ptid) {
-                        entry.1 += take as u32;
-                    } else {
-                        to_consume.push((ptid, take as u32, pval));
-                    }
-                    rem_exp = rem_exp.saturating_sub(take * pval);
-                    if rem_exp == 0 {
-                        break;
+                    to_consume.push((ptid, avail as u32, pval));
+                }
+            }
+        } else {
+            let mut rem_exp = needed_exp;
+            for &(ptid, pval) in &EXP_PILLS {
+                if rem_exp == 0 {
+                    break;
+                }
+                let take = (rem_exp / pval).min(self.inventory.count_by_template(ptid));
+                if take > 0 {
+                    to_consume.push((ptid, take as u32, pval));
+                    rem_exp -= take * pval;
+                }
+            }
+            if rem_exp > 0 {
+                for &(ptid, pval) in EXP_PILLS.iter().rev() {
+                    let already = to_consume
+                        .iter()
+                        .find(|&&(t, _, _)| t == ptid)
+                        .map_or(0, |&(_, c, _)| u64::from(c));
+                    let avail = self
+                        .inventory
+                        .count_by_template(ptid)
+                        .saturating_sub(already);
+                    if avail > 0 {
+                        let take = rem_exp.div_ceil(pval).min(avail);
+                        if let Some(entry) = to_consume.iter_mut().find(|e| e.0 == ptid) {
+                            entry.1 += take as u32;
+                        } else {
+                            to_consume.push((ptid, take as u32, pval));
+                        }
+                        rem_exp = rem_exp.saturating_sub(take * pval);
+                        if rem_exp == 0 {
+                            break;
+                        }
                     }
                 }
             }
@@ -671,18 +687,48 @@ impl PlayerProfile {
             *item_cost.entry(ptid).or_insert(0) += cnt;
         }
 
-        let leftover_exp = total_exp_fed.saturating_sub(needed_exp);
+        let raw_new_tot = cur_tot.saturating_add(total_exp_fed);
+        let new_lv = if total_avail_exp >= needed_exp {
+            target_lv
+        } else if let Some(curve) = auth_curve {
+            curve
+                .level_from_total_exp(raw_new_tot, old_lv)
+                .clamp(old_lv, target_lv)
+        } else if let Some(curve) = fallback_curve {
+            curve
+                .level_from_total_exp(raw_new_tot, old_lv)
+                .clamp(old_lv, target_lv)
+        } else {
+            old_lv
+                .saturating_add((total_exp_fed / 600) as u32)
+                .min(target_lv)
+        };
+        let final_tot = if new_lv >= level_cap {
+            raw_new_tot.min(cap_tot)
+        } else {
+            raw_new_tot
+        };
+        let cur_lv_base = if let Some(curve) = auth_curve {
+            curve.total_exp_for_level(new_lv)
+        } else if let Some(curve) = fallback_curve {
+            curve.total_exp_for_level(new_lv)
+        } else {
+            final_tot
+        };
+        let leftover_exp = final_tot.saturating_sub(cur_lv_base);
+        let exp_delta = final_tot.saturating_sub(old_exp);
+
         let hero_mut = self.heroes.get_mut(&hid).expect("verified");
-        hero_mut.level = target_lv;
-        hero_mut.exp = dst_base_exp.saturating_add(leftover_exp);
+        hero_mut.level = new_lv;
+        hero_mut.exp = final_tot;
         self.recalculate_fight_force();
         self.bump_revision();
         Ok(HeroLevelUpVnsg2Outcome {
             hid,
             old_lv,
-            newlv: target_lv,
+            newlv: new_lv,
             exp: leftover_exp,
-            exp_delta: total_exp_fed,
+            exp_delta,
             copper_spent: total_exp_fed,
             item_cost,
             bag_deltas,

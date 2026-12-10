@@ -611,7 +611,8 @@ CHAPTER_TX_PATH,CHAPTER_FRESHER_REWARD_UP_TX))g.assetManager:removeRes(string.fo
 CHAPTER_FRESHER_REWARD_DOWN_TX))g.assetManager:removeRes(POINT_ARMATURE)g.assetManager:removeRes(
 "common/BG_lianyufubenTX_2")end S[7653]=function(a)regNotification(g.noteConst.HERO_ADD_ARMING_OK,a.checkHeroRedPoint,a)
 regNotification(g.noteConst.HERO_REMOVE_ARMING_OK,a.checkHeroRedPoint,a)regNotification(g.noteConst.HERO_TRANSFER_ARMING_OK,
-a.checkHeroRedPoint,a)regNotification(g.noteConst.BAG_DATA_CHANGE,a.checkHeroRedPoint,a)regNotification(g.noteConst.FORMATION_HERO_ON_OK,
+a.checkHeroRedPoint,a)regNotification(g.noteConst.BAG_DATA_CHANGE,a.checkHeroRedPoint,a)regNotification(g.noteConst.HERO_LV_UP_OK,
+a.checkHeroRedPoint,a)regNotification(g.noteConst.HERO_PROGRESS_OK,a.checkHeroRedPoint,a)regNotification(g.noteConst.FORMATION_HERO_ON_OK,
 a.onFormationHeroOnOk,a)regNotification(g.noteConst.OPEN_PARTNER_OK,a.onOpenPartnerOk,a)regNotification(g.noteConst.FORMATION_BUDDY_OPEN_OK,
 a.onOpenBuddyOk,a)regNotification(g.noteConst.FORMATION_BUDDY_ON_OK,a.onBuddyOnOk,a)regNotification(g.noteConst.NOTE_HEROSKIN_UP_SECCESS,
 a.checkHeroRedPoint,a)regNotification(g.noteConst.NOTE_HEROSKIN_SET_SKIN,a.checkHeroRedPoint,a)regNotification(g.noteConst.NOTE_HEROSKIN_REBORN_SECCESS,

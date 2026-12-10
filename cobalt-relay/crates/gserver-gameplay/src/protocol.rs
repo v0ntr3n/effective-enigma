@@ -557,16 +557,34 @@ fn write_amf3_str_raw(out: &mut Vec<u8>, s: &str) {
     out.extend_from_slice(s.as_bytes());
 }
 
-fn read_amf3_str_raw(buf: &[u8], pos: &mut usize) -> Result<String, CodecError> {
-    let len = (read_u29(buf, pos)? >> 1) as usize;
+fn read_amf3_str_ref(
+    buf: &[u8],
+    pos: &mut usize,
+    str_refs: &mut Vec<String>,
+) -> Result<String, CodecError> {
+    let raw = read_u29(buf, pos)?;
+    if (raw & 1) == 0 {
+        let idx = (raw >> 1) as usize;
+        return str_refs.get(idx).cloned().ok_or(CodecError::UnexpectedEof);
+    }
+    let len = (raw >> 1) as usize;
     if pos.saturating_add(len) > buf.len() {
         return Err(CodecError::UnexpectedEof);
     }
     let slice = &buf[*pos..*pos + len];
     *pos += len;
-    core::str::from_utf8(slice)
-        .map(str::to_owned)
-        .map_err(|_| CodecError::InvalidUtf8)
+    let s = String::from_utf8_lossy(slice).into_owned();
+    if !s.is_empty() {
+        str_refs.push(s.clone());
+    }
+    Ok(s)
+}
+
+#[derive(Default)]
+struct Amf3DecodeTables {
+    str_refs: Vec<String>,
+    obj_refs: Vec<DtoValue>,
+    traits_refs: Vec<(bool, Vec<String>)>,
 }
 
 pub fn encode_amf3(val: &DtoValue) -> Vec<u8> {
@@ -626,7 +644,8 @@ fn encode_amf3_inner(val: &DtoValue, out: &mut Vec<u8>) {
 pub fn decode_amf3(buf: &[u8]) -> Result<DtoValue, CodecError> {
     let mut pos = 0;
     let mut remaining_nodes = 65_536usize;
-    decode_amf3_inner(buf, &mut pos, 0, &mut remaining_nodes)
+    let mut tables = Amf3DecodeTables::default();
+    decode_amf3_inner(buf, &mut pos, 0, &mut remaining_nodes, &mut tables)
 }
 
 fn decode_amf3_inner(
@@ -634,6 +653,7 @@ fn decode_amf3_inner(
     pos: &mut usize,
     depth: usize,
     remaining_nodes: &mut usize,
+    tables: &mut Amf3DecodeTables,
 ) -> Result<DtoValue, CodecError> {
     const MAX_DEPTH: usize = 32;
     if depth > MAX_DEPTH || *remaining_nodes == 0 {
@@ -663,27 +683,53 @@ fn decode_amf3_inner(
             *pos += 8;
             Ok(DtoValue::Float(f64::from_be_bytes(bytes)))
         }
-        AMF3_STRING => Ok(DtoValue::Str(read_amf3_str_raw(buf, pos)?)),
+        AMF3_STRING => Ok(DtoValue::Str(read_amf3_str_ref(
+            buf,
+            pos,
+            &mut tables.str_refs,
+        )?)),
         AMF3_BYTE_ARRAY => {
-            let len = (read_u29(buf, pos)? >> 1) as usize;
+            let raw = read_u29(buf, pos)?;
+            if (raw & 1) == 0 {
+                let idx = (raw >> 1) as usize;
+                return tables
+                    .obj_refs
+                    .get(idx)
+                    .cloned()
+                    .ok_or(CodecError::UnexpectedEof);
+            }
+            let len = (raw >> 1) as usize;
             if pos.saturating_add(len) > buf.len() {
                 return Err(CodecError::UnexpectedEof);
             }
             let data = buf[*pos..*pos + len].to_vec();
             *pos += len;
-            Ok(DtoValue::Bytes(data))
+            let val = DtoValue::Bytes(data);
+            tables.obj_refs.push(val.clone());
+            Ok(val)
         }
         AMF3_ARRAY => {
-            let dense_len = (read_u29(buf, pos)? >> 1) as usize;
+            let raw = read_u29(buf, pos)?;
+            if (raw & 1) == 0 {
+                let idx = (raw >> 1) as usize;
+                return tables
+                    .obj_refs
+                    .get(idx)
+                    .cloned()
+                    .ok_or(CodecError::UnexpectedEof);
+            }
+            let ref_slot = tables.obj_refs.len();
+            tables.obj_refs.push(DtoValue::Null);
+            let dense_len = (raw >> 1) as usize;
             let mut assoc = BTreeMap::new();
             loop {
-                let key = read_amf3_str_raw(buf, pos)?;
+                let key = read_amf3_str_ref(buf, pos, &mut tables.str_refs)?;
                 if key.is_empty() {
                     break;
                 }
                 assoc.insert(
                     key,
-                    decode_amf3_inner(buf, pos, depth + 1, remaining_nodes)?,
+                    decode_amf3_inner(buf, pos, depth + 1, remaining_nodes, tables)?,
                 );
             }
             let rem_bytes = buf.len().saturating_sub(*pos);
@@ -692,49 +738,81 @@ fn decode_amf3_inner(
             }
             let mut dense = Vec::with_capacity(dense_len.min(4_096));
             for _ in 0..dense_len {
-                dense.push(decode_amf3_inner(buf, pos, depth + 1, remaining_nodes)?);
+                dense.push(decode_amf3_inner(
+                    buf,
+                    pos,
+                    depth + 1,
+                    remaining_nodes,
+                    tables,
+                )?);
             }
-            if assoc.is_empty() {
-                Ok(DtoValue::Array(dense))
+            let val = if assoc.is_empty() {
+                DtoValue::Array(dense)
             } else {
                 for (idx, item) in dense.into_iter().enumerate() {
                     assoc.insert((idx + 1).to_string(), item);
                 }
-                Ok(DtoValue::Map(assoc))
-            }
+                DtoValue::Map(assoc)
+            };
+            tables.obj_refs[ref_slot] = val.clone();
+            Ok(val)
         }
         AMF3_OBJECT => {
             let traits = read_u29(buf, pos)?;
-            let (is_dynamic, sealed_count) = ((traits & 0x08) != 0, (traits >> 4) as usize);
-            let _class_name = read_amf3_str_raw(buf, pos)?;
-            let rem_bytes = buf.len().saturating_sub(*pos);
-            if sealed_count > rem_bytes {
-                return Err(CodecError::UnexpectedEof);
+            if (traits & 1) == 0 {
+                let idx = (traits >> 1) as usize;
+                return tables
+                    .obj_refs
+                    .get(idx)
+                    .cloned()
+                    .ok_or(CodecError::UnexpectedEof);
             }
-            let mut sealed_names = Vec::with_capacity(sealed_count.min(4_096));
-            for _ in 0..sealed_count {
-                sealed_names.push(read_amf3_str_raw(buf, pos)?);
-            }
+            let ref_slot = tables.obj_refs.len();
+            tables.obj_refs.push(DtoValue::Null);
+            let (is_dynamic, sealed_names) = if (traits & 2) == 0 {
+                let t_idx = (traits >> 2) as usize;
+                tables
+                    .traits_refs
+                    .get(t_idx)
+                    .cloned()
+                    .ok_or(CodecError::UnexpectedEof)?
+            } else {
+                let is_dyn = (traits & 0x08) != 0;
+                let sealed_count = (traits >> 4) as usize;
+                let _class_name = read_amf3_str_ref(buf, pos, &mut tables.str_refs)?;
+                let rem_bytes = buf.len().saturating_sub(*pos);
+                if sealed_count > rem_bytes {
+                    return Err(CodecError::UnexpectedEof);
+                }
+                let mut names = Vec::with_capacity(sealed_count.min(4_096));
+                for _ in 0..sealed_count {
+                    names.push(read_amf3_str_ref(buf, pos, &mut tables.str_refs)?);
+                }
+                tables.traits_refs.push((is_dyn, names.clone()));
+                (is_dyn, names)
+            };
             let mut map = BTreeMap::new();
             for name in sealed_names {
                 map.insert(
                     name,
-                    decode_amf3_inner(buf, pos, depth + 1, remaining_nodes)?,
+                    decode_amf3_inner(buf, pos, depth + 1, remaining_nodes, tables)?,
                 );
             }
             if is_dynamic {
                 loop {
-                    let key = read_amf3_str_raw(buf, pos)?;
+                    let key = read_amf3_str_ref(buf, pos, &mut tables.str_refs)?;
                     if key.is_empty() {
                         break;
                     }
                     map.insert(
                         key,
-                        decode_amf3_inner(buf, pos, depth + 1, remaining_nodes)?,
+                        decode_amf3_inner(buf, pos, depth + 1, remaining_nodes, tables)?,
                     );
                 }
             }
-            Ok(DtoValue::Map(map))
+            let val = DtoValue::Map(map);
+            tables.obj_refs[ref_slot] = val.clone();
+            Ok(val)
         }
         other => Err(CodecError::UnsupportedMarker(other)),
     }

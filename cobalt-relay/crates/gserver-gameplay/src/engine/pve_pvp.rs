@@ -277,13 +277,15 @@ impl GameplayEngine {
                     copy.attack_tm_stage(&active_players[&uid], ch, cid)
                 }
                 rpc::COPY_PASS => {
+                    let report = crate::battle_copy::extract_dto_report_bytes(req.args.get(2));
                     if is_tm {
                         let (ch, cid) = tm_copy_pair();
-                        let out = copy.pass_tm_stage(
+                        let out = copy.pass_tm_stage_with_report(
                             active_players.get_mut(&uid).unwrap(),
                             ch,
                             cid,
                             now_ts,
+                            report,
                         );
                         if out.is_ok() {
                             if let Some(tp) = active_daily_task.record_progress_push(uid, 1, 1) {
@@ -294,8 +296,13 @@ impl GameplayEngine {
                         push_res(out, client_pushes)
                     } else {
                         let (ch, cid) = (req_id_u32(req, 0, 1001), req_id_u32(req, 1, 100_101));
-                        let out =
-                            copy.pass_stage(active_players.get_mut(&uid).unwrap(), ch, cid, now_ts);
+                        let out = copy.pass_stage_with_report(
+                            active_players.get_mut(&uid).unwrap(),
+                            ch,
+                            cid,
+                            now_ts,
+                            report,
+                        );
                         if out.is_ok() {
                             if let Some(tp) = active_daily_task.record_progress_push(uid, 1, 1) {
                                 client_pushes.push(tp);
@@ -306,9 +313,15 @@ impl GameplayEngine {
                     }
                 }
                 "timeMachineCopy.pass" => {
+                    let report = crate::battle_copy::extract_dto_report_bytes(req.args.get(2));
                     let (ch, cid) = tm_copy_pair();
-                    let out =
-                        copy.pass_tm_stage(active_players.get_mut(&uid).unwrap(), ch, cid, now_ts);
+                    let out = copy.pass_tm_stage_with_report(
+                        active_players.get_mut(&uid).unwrap(),
+                        ch,
+                        cid,
+                        now_ts,
+                        report,
+                    );
                     if out.is_ok() {
                         if let Some(tp) = active_daily_task.record_progress_push(uid, 1, 1) {
                             client_pushes.push(tp);
@@ -467,13 +480,15 @@ impl GameplayEngine {
                     req_id_u32(req, 1, 200_101),
                 ),
                 "ecopy.pass" | "copy_elite.pass" => {
+                    let report = crate::battle_copy::extract_dto_report_bytes(req.args.get(2));
                     let (ch, stage) = (req_id_u32(req, 0, 2001), req_id_u32(req, 1, 200_101));
-                    let out = EliteCopyEngine::pass(
+                    let out = EliteCopyEngine::pass_with_report(
                         copy,
                         active_players.get_mut(&uid).unwrap(),
                         ch,
                         stage,
                         now_ts,
+                        report,
                     );
                     if out.is_ok() {
                         if let Some(tp) = active_daily_task.record_progress_push(uid, 17, 1) {

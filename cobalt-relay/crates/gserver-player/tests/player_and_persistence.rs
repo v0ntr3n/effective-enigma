@@ -2103,6 +2103,26 @@ fn test_47_hero_progression_vnsg2_level_up_evolve_one_key_quality_awake_star_was
     assert_eq!((lv_out.old_lv, lv_out.newlv), (1, 6));
     assert!(lv_out.exp_delta > 0);
     assert!(!lv_out.item_cost.is_empty());
+    // Partial EXP book feeding: when remaining books are < 1 full level, books still advance EXP!
+    let low_hid = p.summon_hero(102, 50).unwrap();
+    p.level = 80;
+    // Clear existing exp books then add just 1 small book (300 EXP < 1 full level at Lv50)
+    for ptid in [17_001u32, 17_002, 17_003, 17_004] {
+        let cnt = p.inventory.count_by_template(ptid) as u32;
+        if cnt > 0 {
+            let _ = p.remove_item_by_template_with_delta(ptid, cnt).unwrap();
+        }
+    }
+    p.add_item(17_001, 1, 106).unwrap();
+    let partial_out = p.hero_level_up_vnsg2(low_hid, 1, 107).unwrap();
+    assert_eq!(partial_out.old_lv, 50);
+    assert_eq!(partial_out.newlv, 50);
+    assert!(partial_out.exp_delta >= 300);
+    assert_eq!(p.inventory.count_by_template(17_001), 0);
+    assert!(
+        p.hero_level_up_vnsg2(low_hid, 1, 108).is_err(),
+        "0 EXP books remaining must reject with InsufficientItemCount"
+    );
     assert_eq!(
         p.inventory.count_by_template(10_014),
         5,

@@ -443,7 +443,7 @@ return false end S[5531]=function(a)a._layout=g.baseJsonUI:new("UI_cuplicate_Jie
 =a._layout:getUIByName("Panel_icon")a._numLbl=a._layout:getUIByName("Label_num")a._expImg=a._layout:getUIByName(
 "Image_exp")end S[5532]=function(a)a._panel=g.baseJsonUI:new("UI_cuplicate_starReward")a:addChild(a._panel)a._rewardPanel
 =a._panel:getUIByName("Panel_icon_reward1")a._markImg=a._panel:getUIByName("Image_biaoqian")a._desLbl=a._panel:getUIByName(
-"Label_condition")end S[5533]=function(a)a.infoItem1=SuperMapSamllMapItem:new()a.Panel_info:addChild(a.infoItem1)a.infoItem2
+"Label_condition")local st=a._panel:getUIByName("Image_27")if st then st:setScale(0.85)st:setPosition(ccp(17,114))end if a._desLbl then a._desLbl:setAnchorPoint(ccp(0,0.5))a._desLbl:setPosition(ccp(32,114))a._desLbl:setFontSize(15)a._desLbl:ignoreContentAdaptWithSize(false)a._desLbl:setTextAreaSize(CCSize(106,52))a._desLbl:setTextHorizontalAlignment(0)a._desLbl:setTextVerticalAlignment(1)local vr=a._desLbl.getVirtualRenderer and a._desLbl:getVirtualRenderer()if vr and vr.setDimensions then vr:setDimensions(106,52)if vr.setScale then vr:setScale(1)end end end end S[5533]=function(a)a.infoItem1=SuperMapSamllMapItem:new()a.Panel_info:addChild(a.infoItem1)a.infoItem2
 =SuperMapSamllMapItem:new()a.Panel_info:addChild(a.infoItem2)a.infoItem1:setPositionY(-55)a.infoItem2:setPositionY(-110)
 end S[5534]=function(a)a.panel=g.baseJsonUI:new("UI_Bag_TreasureTalent")a.panel_title=a.panel:getUIByName("Panel_title")
 a.img_title=a.panel:getUIByName("Image_title")a._container=a.panel:getUIByName("Panel_3")a:addChild(a.panel)end S[5535]=

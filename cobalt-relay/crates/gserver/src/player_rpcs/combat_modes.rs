@@ -1169,12 +1169,14 @@ pub(super) fn try_handle_pve_combat_modes_rpc(
                 );
                 ctx.gameplay.copy.record_battle(sim.clone());
 
+                let (sim_eval_mask, _) =
+                    gserver_gameplay::battle_copy::evaluate_stage_stars(sid, &sim.telemetry);
                 if sub == "attack" {
                     let _ = ctx.store.mutate_player(uid, now_ts, |p| {
                         let mut pst = p13_load_state(p, &state_key);
                         pst.insert("last_sim_sid".into(), PlayerJson::from(sid));
                         pst.insert("last_sim_win".into(), PlayerJson::from(sim.is_win));
-                        pst.insert("last_sim_stars".into(), PlayerJson::from(sim.stars));
+                        pst.insert("last_sim_mask".into(), PlayerJson::from(sim_eval_mask));
                         p.va_config
                             .insert(state_key.clone(), PlayerJson::Object(pst));
                         Ok(())
@@ -1188,24 +1190,38 @@ pub(super) fn try_handle_pve_combat_modes_rpc(
                     ));
                 }
 
-                let (is_win, stars) = if st.get("last_sim_sid").and_then(PlayerJson::as_u64)
+                let client_tele = req
+                    .args
+                    .get(2)
+                    .and_then(|v| match v {
+                        Value::ByteArray(b) | Value::ByteString(b) if !b.is_empty() => {
+                            Some(b.as_slice())
+                        }
+                        Value::String(s) if !s.is_empty() => Some(s.as_bytes()),
+                        _ => None,
+                    })
+                    .and_then(gserver_gameplay::battle_copy::parse_client_fight_report_telemetry);
+
+                let (is_win, star_mask) = if let Some(tele) = client_tele {
+                    let (mask, _) = gserver_gameplay::battle_copy::evaluate_stage_stars(sid, &tele);
+                    (tele.is_win, mask)
+                } else if st.get("last_sim_sid").and_then(PlayerJson::as_u64)
                     == Some(u64::from(sid))
                 {
+                    let w = st
+                        .get("last_sim_win")
+                        .and_then(PlayerJson::as_bool)
+                        .unwrap_or(sim.is_win);
+                    let m = st
+                        .get("last_sim_mask")
+                        .and_then(PlayerJson::as_u64)
+                        .map_or(sim_eval_mask, |v| v as u32);
+                    (w, if w { m.max(1) & 0b111 } else { 0 })
+                } else {
                     (
-                        st.get("last_sim_win")
-                            .and_then(PlayerJson::as_bool)
-                            .unwrap_or(sim.is_win),
-                        st.get("last_sim_stars")
-                            .and_then(PlayerJson::as_u64)
-                            .map_or(sim.stars, |v| v as u32),
+                        sim.is_win,
+                        if sim.is_win { sim_eval_mask.max(1) } else { 0 },
                     )
-                } else {
-                    (sim.is_win, sim.stars)
-                };
-                let star_mask = if is_win {
-                    ((1u32 << stars.clamp(1, 3)) - 1).min(7)
-                } else {
-                    0
                 };
                 let copper_gain = 3_000 + u64::from(ch_offset) * 1_000 + u64::from(sh_idx) * 500;
                 let item_qty = 1 + (sh_idx / 4);
@@ -1218,6 +1234,7 @@ pub(super) fn try_handle_pve_combat_modes_rpc(
                         let mut pst = p13_load_state(p, &state_key);
                         pst.remove("last_sim_sid");
                         pst.remove("last_sim_win");
+                        pst.remove("last_sim_mask");
                         let mut delta = BagDelta::new();
                         if is_win {
                             let cur_left = pst.get("left_num").and_then(PlayerJson::as_u64).unwrap_or(3);

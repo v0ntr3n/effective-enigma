@@ -245,11 +245,11 @@ StarConditionCell,140,3)end function getJsonUIName(a)return"UI_cuplicate_InfoPan
 function getJsonUIName(a)return"UI_cuplicate_InfoPanel_common"end end)_R("game/modules/copy/copyInfo/StarConditionCell",
 function(...)module(...,_SU"BaseListViewCell",_PS)proxy=_RM("copy.CopyProxy"):ins()_B(_M,"ctor",1012)function
 _initLayout(a)a.layout=g.baseJsonUI:new("UI_cuplicate_starReward")a:addChild(a.layout)a._rewardPanel=a.layout:getUIByName(
-"Panel_icon_reward1")a._markImg=a.layout:getUIByName("Image_biaoqian")a._desLbl=a.layout:getUIByName("Label_condition")
+"Panel_icon_reward1")a._markImg=a.layout:getUIByName("Image_biaoqian")a._desLbl=a.layout:getUIByName("Label_condition")local st=a.layout:getUIByName("Image_27")if st then st:setScale(0.85)st:setPosition(ccp(17,114))end if a._desLbl then a._desLbl:setAnchorPoint(ccp(0,0.5))a._desLbl:setPosition(ccp(32,114))a._desLbl:setFontSize(15)a._desLbl:ignoreContentAdaptWithSize(false)a._desLbl:setTextAreaSize(CCSize(106,52))a._desLbl:setTextHorizontalAlignment(0)a._desLbl:setTextVerticalAlignment(1)local vr=a._desLbl.getVirtualRenderer and a._desLbl:getVirtualRenderer()if vr and vr.setDimensions then vr:setDimensions(106,52)if vr.setScale then vr:setScale(1)end end end
 end function setData(a,b,c)super.setData(a,b,c)a._index=c a._rewardPanel:removeAllChildrenWithCleanup(true)a._rewardCell
 =g.priceIconFactory:createIconByTable(b.reward,g.priceTypeConst.TYPE_4,true,g.priceTypeConst.TIPS_TYPE_CLICK,false,true,
 nil,g.soundConst.SOUND_CHAT_SEND_BTN)a._rewardPanel:addChild(a._rewardCell)a._desLbl:setText(g.databaseManager.copyStarConditionReader:getConditionDesById(
-b.starId))a:refreshUI()end function refreshUI(a)local b=proxy:checkIsReachConditionByIndex(proxy.curCopyId,a._index)
+b.starId))if a._desLbl then a._desLbl:setTextAreaSize(CCSize(106,52))local vr=a._desLbl.getVirtualRenderer and a._desLbl:getVirtualRenderer()if vr and vr.setDimensions then vr:setDimensions(106,52)if vr.setScale then vr:setScale(1)end end end a:refreshUI()end function refreshUI(a)local b=proxy:checkIsReachConditionByIndex(proxy.curCopyId,a._index)
 local c=""if b then c=string.format("%s%s.png",g.resPathConst.PublicWordSource,"public_word_cuplicate_icon_reach")else c
 =string.format("%s%s.png",g.resPathConst.PublicWordSource,"public_word_cuplicate_icon_undone")end a._markImg:loadTexture(
 c)end end)_R("game/modules/copy/copyOneKeySweep/CopyOneKeySweepConfigPanel",function(...)module(...,_SU"BasePanel",_PS)
@@ -1308,10 +1308,10 @@ and i then j:forceCloseChapter()local function k()j:openChapterMotion(c)end i:pl
 end _B(_M,"recheckData",1774,"createInstance",239,"dispose",5736)end)_R(
 "game/modules/copy/copyStarReward/CopyStarRewardCell",function(...)module(...,_SU"BaseListViewCell",_PS)_B(_M,"ctor",
 1012)function _initLayout(a)a._layout=g.baseJsonUI:new("UI_cuplicate_pop_starReward_cell")a:addChild(a._layout)a._rewardPanel
-=a._layout:getUIByName("Panel_icon_reward")a._desLbl=a._layout:getUIByName("Label_condition")end function setData(a,b,c)
+=a._layout:getUIByName("Panel_icon_reward")a._desLbl=a._layout:getUIByName("Label_condition")local st=a._layout:getUIByName("Image_star")if st then st:setScale(0.85)st:setPosition(ccp(28,186))end if a._desLbl then a._desLbl:setAnchorPoint(ccp(0,0.5))a._desLbl:setPosition(ccp(48,186))a._desLbl:setFontSize(18)a._desLbl:ignoreContentAdaptWithSize(false)a._desLbl:setTextAreaSize(CCSize(124,68))a._desLbl:setTextHorizontalAlignment(0)a._desLbl:setTextVerticalAlignment(1)local vr=a._desLbl.getVirtualRenderer and a._desLbl:getVirtualRenderer()if vr and vr.setDimensions then vr:setDimensions(124,68)if vr.setScale then vr:setScale(1)end end end end function setData(a,b,c)
 super.setData(a,b,c)a._index=c a._rewardPanel:removeAllChildrenWithCleanup(true)a._rewardCell=g.priceIconFactory:createIconByTable(
 b.reward,g.priceTypeConst.TYPE_5,true,g.priceTypeConst.TIPS_TYPE_CLICK,false,true)a._rewardPanel:addChild(a._rewardCell)
-a._desLbl:setText(g.databaseManager.copyStarConditionReader:getConditionDesById(b.starId))end end)_R(
+a._desLbl:setText(g.databaseManager.copyStarConditionReader:getConditionDesById(b.starId))if a._desLbl then a._desLbl:setTextAreaSize(CCSize(124,68))local vr=a._desLbl.getVirtualRenderer and a._desLbl:getVirtualRenderer()if vr and vr.setDimensions then vr:setDimensions(124,68)if vr.setScale then vr:setScale(1)end end end end end)_R(
 "game/modules/copy/copyStarReward/CopyStarRewardPanel",function(...)module(...,_SU"BasePanel",_PS)CopyStarRewardCell=_RM
 "copy.copyStarReward.CopyStarRewardCell"proxy=_RM("copy.CopyProxy"):ins()COPY_SUCCESS_WIN_TITLE=
 "copy/zhandoushengliTX_hengfu_guang"function ctor(a,b,c)g.assetManager:loadRes(COPY_SUCCESS_WIN_TITLE)super.ctor(a)if

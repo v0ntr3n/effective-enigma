@@ -171,7 +171,7 @@ pub(super) fn try_handle_hero_formation_rpc(
                     vmap!(
                         "ret" => "ok", "hid" => out.hid, "oldLv" => out.old_lv as i32,
                         "newlv" => out.newlv as i32, "level" => out.newlv as i32,
-                        "exp" => out.exp, "itemCost" => item_cost, "fight_force" => updated.fc,
+                        "exp" => out.exp_delta, "itemCost" => item_cost, "fight_force" => updated.fc,
                     )
                 },
             )

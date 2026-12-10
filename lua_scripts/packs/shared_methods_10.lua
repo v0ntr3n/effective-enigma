@@ -1177,7 +1177,7 @@ ccp(-100,-500))a.lay_bg_white:setAnchorPoint(ccp(0,0))a._ui:addNode(a.lay_bg_whi
 g.util:shader(a.Button_receive,1,true)else a.stageChange=2 a.Label_tip:setVisible(false)a.ListView_reward:setVisible(
 true)g.util:shader(a.Button_receive,0,true)end end S[7165]=function(a)removeNotification(g.noteConst.HERO_ADD_ARMING_OK,
 a)removeNotification(g.noteConst.HERO_REMOVE_ARMING_OK,a)removeNotification(g.noteConst.HERO_TRANSFER_ARMING_OK,a)
-removeNotification(g.noteConst.BAG_DATA_CHANGE,a)removeNotification(g.noteConst.FORMATION_HERO_ON_OK,a)
+removeNotification(g.noteConst.BAG_DATA_CHANGE,a)removeNotification(g.noteConst.HERO_LV_UP_OK,a)removeNotification(g.noteConst.HERO_PROGRESS_OK,a)removeNotification(g.noteConst.FORMATION_HERO_ON_OK,a)
 removeNotification(g.noteConst.OPEN_PARTNER_OK,a)removeNotification(g.noteConst.FORMATION_BUDDY_OPEN_OK,a)
 removeNotification(g.noteConst.FORMATION_BUDDY_ON_OK,a)removeNotification(g.noteConst.NOTE_HEROSKIN_SET_SKIN,a)
 removeNotification(g.noteConst.NOTE_HEROSKIN_UP_SECCESS,a)removeNotification(g.noteConst.NOTE_HEROSKIN_REBORN_SECCESS,a)
@@ -1273,8 +1273,8 @@ g.itemConsts.ITEM_TYPE_GOD))local d if b then local e={}for f,h in pairs(g.mainD
 do if h.tempItemType==g.itemConsts.ITEM_TYPE_GODARM_GEM and h.dbItem.if_refinery==1 then table.insert(e,h)end end d=g.util:mergeTable(
 c,e)else d=c end a:sortGodItemLower(d)return d end S[7196]=function(a,b)local c=b.data.level_up local d=b.data.itemCost
 local e={}for f,g in ipairs(a.heroInfo.record.show_base_attr)do local h=a.heroInfo.record.grow_attrs_map[g]or 0 if h>0
-then table.insert(e,{g,h*c})end end a.isBtnAvailable=true a:updateValue(true)local i=function()a.heroDetailPanel:onLevelUp(
-c,e)end a:playEffect(i,d)end S[7197]=function(a,b)local c=g.databaseManager.heroTitleReader local d=c:getRowById(b)a.record
+then table.insert(e,{g,h*c})end end a.isBtnAvailable=true a:updateValue(true)local i=function()if c and c>0 then a.heroDetailPanel:onLevelUp(
+c,e)else if a.heroDetailPanel then a.heroDetailPanel:setRedPoint()end if AudioEngine and AudioEngine.playEffectByID then AudioEngine.playEffectByID(g.soundConst.SOUND_HERO_LV_UP)end end end a:playEffect(i,d)end S[7197]=function(a,b)local c=g.databaseManager.heroTitleReader local d=c:getRowById(b)a.record
 =d a._lb_name:setText(a.record["name"])a._lb_info:setText(a.record["des"])local e=g.mainData.heroTitleData.titleData[b]
 local f=0 if e and e.data~=0 then f=1 end a._lb_num:setText(f)a._lb_name:setColor(ccc3(g.qualityColourConst.getColourByQualityId(
 a.record["quality"])))end S[7198]=function(a,b)local c={}if b.link then for d,e in ipairs(b.link)do local f=LinkDto:new({
@@ -1358,7 +1358,7 @@ e)if(f)then for h,i in ipairs(f["lock_num"])do local j="astAttr"..h table.insert
 for l,m in ipairs(f["suit_items"])do k[m]=true end return c,k end S[7223]=function(a,b,c)super.setData(a,b,c)a._data=b a._index
 =c local d=b.reward a._rewardPanel:removeAllChildrenWithCleanup(true)a._rewardCell=g.priceIconFactory:createIconByTable(
 b.reward,g.priceTypeConst.TYPE_4,true,g.priceTypeConst.TIPS_TYPE_CLICK,false,true,nil,g.soundConst.SOUND_CHAT_SEND_BTN)a._rewardPanel:addChild(
-a._rewardCell)a._desLbl:setText(g.databaseManager.copyStarConditionReader:getConditionDesById(b.starId))a:refreshUI()end
+a._rewardCell)a._desLbl:setText(g.databaseManager.copyStarConditionReader:getConditionDesById(b.starId))if a._desLbl then a._desLbl:setTextAreaSize(CCSize(106,52))local vr=a._desLbl.getVirtualRenderer and a._desLbl:getVirtualRenderer()if vr and vr.setDimensions then vr:setDimensions(106,52)if vr.setScale then vr:setScale(1)end end end a:refreshUI()end
 S[7224]=function(a,b,c)local d=false if b["dbItem"]["if_upgrade"]~=1 then if c then g.alertSuspend:showAlert(lang(
 "translate_1602"))return d end end local e=g.mainData.heroFormationData.masterInfo local f=e:getMasterLevel(9)if f>=a._arm_master_star_level
 and g.mainData.userdata.level>=a._arm_need_user_level then d=true end if c and not d then g.alertSuspend:showAlert(

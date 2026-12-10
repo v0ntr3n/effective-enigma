@@ -175,6 +175,7 @@ fn build_exec_exp_push(player: &PlayerState, prev_level: u32, now_ts: u64) -> Pu
 #[derive(Debug, Clone, Default)]
 pub struct StageRecord {
     pub stars: u32,
+    pub star_mask: u32,
     pub attacks_today: u32,
     pub resets_today: u32,
     pub box_claimed: bool,
@@ -402,7 +403,15 @@ impl CopyCampaignEngine {
                         ("normal_star", DtoValue::from(rec.stars)),
                         (
                             "star_status",
-                            DtoValue::from(calc_star_status(chapter_id, rec.stars)),
+                            DtoValue::from(if chapter_id >= 2001 {
+                                if rec.star_mask > 0 {
+                                    rec.star_mask
+                                } else {
+                                    calc_star_status(chapter_id, rec.stars)
+                                }
+                            } else {
+                                0
+                            }),
                         ),
                         ("pass", DtoValue::from(rec.attacks_today)),
                         ("box_reward", DtoValue::from(u32::from(rec.box_claimed))),
@@ -566,8 +575,26 @@ impl CopyCampaignEngine {
             m.insert("appraisal".to_owned(), DtoValue::from(sim.appraisal));
             m.insert("fightRet".to_owned(), DtoValue::Bytes(report_bytes));
         }
+        let telemetry = sim.telemetry;
         self.battle_records.insert(brid, sim);
+        let _ = telemetry;
         attack_dto
+    }
+
+    pub fn attack_custom_stage_with_telemetry(
+        &mut self,
+        player: &PlayerState,
+        copy_id: u32,
+        monster_lv: u32,
+    ) -> (DtoValue, BattleStarTelemetry) {
+        let dto = self.attack_custom_stage(player, copy_id, monster_lv);
+        let telemetry = self
+            .battle_records
+            .values()
+            .next_back()
+            .map(|b| b.telemetry)
+            .unwrap_or_default();
+        (dto, telemetry)
     }
 
     fn attack_stage_ext(
@@ -653,7 +680,18 @@ impl CopyCampaignEngine {
         copy_id: u32,
         now_ts: u64,
     ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        self.pass_stage_ext(player, chapter_id, copy_id, now_ts, false)
+        self.pass_stage_ext(player, chapter_id, copy_id, now_ts, false, None)
+    }
+
+    pub fn pass_stage_with_report(
+        &mut self,
+        player: &mut PlayerState,
+        chapter_id: u32,
+        copy_id: u32,
+        now_ts: u64,
+        client_report: Option<&[u8]>,
+    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+        self.pass_stage_ext(player, chapter_id, copy_id, now_ts, false, client_report)
     }
 
     pub fn pass_tm_stage(
@@ -663,7 +701,18 @@ impl CopyCampaignEngine {
         copy_id: u32,
         now_ts: u64,
     ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        self.pass_stage_ext(player, chapter_id, copy_id, now_ts, true)
+        self.pass_stage_ext(player, chapter_id, copy_id, now_ts, true, None)
+    }
+
+    pub fn pass_tm_stage_with_report(
+        &mut self,
+        player: &mut PlayerState,
+        chapter_id: u32,
+        copy_id: u32,
+        now_ts: u64,
+        client_report: Option<&[u8]>,
+    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+        self.pass_stage_ext(player, chapter_id, copy_id, now_ts, true, client_report)
     }
 
     fn pass_stage_ext(
@@ -673,6 +722,7 @@ impl CopyCampaignEngine {
         copy_id: u32,
         now_ts: u64,
         is_tm: bool,
+        client_report: Option<&[u8]>,
     ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
         self.validate_stage_unlocked(player.uid, chapter_id, copy_id, false, is_tm)?;
         let (copy_type, exec_cost) =
@@ -689,7 +739,10 @@ impl CopyCampaignEngine {
                     .ok_or("no_active_battle")?
             }
         };
-        if !pending.sim.is_win {
+        let telemetry = client_report
+            .and_then(parse_client_fight_report_telemetry)
+            .unwrap_or(pending.sim.telemetry);
+        if !telemetry.is_win {
             self.battle_records.insert(pending.brid, pending.sim);
             return Ok((
                 DtoValue::map([
@@ -716,14 +769,29 @@ impl CopyCampaignEngine {
         let exp_gain = u64::from(prev_level.max(1)) * 60;
         Self::add_player_exp_with_level_up(player, exp_gain);
 
-        let new_stars = pending.sim.stars.max(1);
+        let (eval_mask, eval_stars) = evaluate_stage_stars(copy_id, &telemetry);
+        let new_stars = eval_stars.max(1);
+        let new_star_status = if chapter_id >= 2001 {
+            eval_mask.max(1)
+        } else {
+            0
+        };
         let is_final_stage = last_stage_for_chapter(chapter_id, is_tm) == Some(copy_id);
         let mut unlocked_chapters = Vec::new();
-        let chap_score = {
+        let (chap_score, persisted_star_status) = {
             let chapters = self.ensure_player_chapters(player.uid, is_tm, copy_type);
             let chap = chapters.entry(chapter_id).or_default();
             let rec = chap.stages.entry(copy_id).or_default();
-            rec.stars = rec.stars.max(new_stars);
+            if chapter_id >= 2001 {
+                if rec.star_mask == 0 && rec.stars > 0 {
+                    rec.star_mask = calc_star_status(chapter_id, rec.stars);
+                }
+                rec.star_mask |= new_star_status;
+                rec.stars = rec.star_mask.count_ones();
+            } else {
+                rec.stars = rec.stars.max(new_stars);
+            }
+            let persisted_mask = if chapter_id >= 2001 { rec.star_mask } else { 0 };
             rec.attacks_today += 1;
             let total_score: u32 = chap.stages.values().map(|s| s.stars).sum();
             if is_final_stage {
@@ -734,7 +802,7 @@ impl CopyCampaignEngine {
                     unlocked_chapters.push(DtoValue::from(next_chap));
                 }
             }
-            total_score
+            (total_score, persisted_mask)
         };
 
         if !is_tm
@@ -769,10 +837,7 @@ impl CopyCampaignEngine {
             ("brid", DtoValue::from(brid)),
             ("star", DtoValue::from(new_stars)),
             ("score", DtoValue::from(chap_score)),
-            (
-                "star_status",
-                DtoValue::from(calc_star_status(chapter_id, new_stars)),
-            ),
+            ("star_status", DtoValue::from(persisted_star_status)),
             ("exp", DtoValue::from(exp_gain)),
             ("drop", drop_dto.clone()),
             ("reward", drop_dto),
@@ -1355,6 +1420,7 @@ impl CopyCampaignEngine {
                     copy_id.to_string(),
                     DtoValue::map([
                         ("stars", DtoValue::from(rec.stars)),
+                        ("star_mask", DtoValue::from(rec.star_mask)),
                         ("attacks_today", DtoValue::from(rec.attacks_today)),
                         ("resets_today", DtoValue::from(rec.resets_today)),
                         ("box_claimed", DtoValue::from(rec.box_claimed)),
@@ -1393,6 +1459,10 @@ impl CopyCampaignEngine {
                             let rec = dst_chap.stages.entry(copy_id).or_default();
                             rec.stars =
                                 rec_val.get("stars").and_then(DtoValue::as_u32).unwrap_or(0);
+                            rec.star_mask = rec_val
+                                .get("star_mask")
+                                .and_then(DtoValue::as_u32)
+                                .unwrap_or_else(|| calc_star_status(chap_id, rec.stars));
                             rec.attacks_today = rec_val
                                 .get("attacks_today")
                                 .and_then(DtoValue::as_u32)
@@ -1527,6 +1597,18 @@ impl EliteCopyEngine {
     ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
         Self::ensure_elite(chapter_id)?;
         copy_engine.pass_stage(player, chapter_id, copy_id, now_ts)
+    }
+
+    pub fn pass_with_report(
+        copy_engine: &mut CopyCampaignEngine,
+        player: &mut PlayerState,
+        chapter_id: u32,
+        copy_id: u32,
+        now_ts: u64,
+        client_report: Option<&[u8]>,
+    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+        Self::ensure_elite(chapter_id)?;
+        copy_engine.pass_stage_with_report(player, chapter_id, copy_id, now_ts, client_report)
     }
 
     pub fn sweep(

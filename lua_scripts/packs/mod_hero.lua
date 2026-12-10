@@ -7,8 +7,8 @@ a.upgrade_limit[7]=b["upgrade_limit3"]a.upgrade_limit[8]=b["upgrade_limit4"]a.up
 upgrade_open_lv=b["upgrade_open_lv"]a.hero_wash_open=b["hero_wash_open"]a.heroWashConfig=g.databaseManager.
 heroWashConfigReader:getRowById(1)end function essentialData(a)return{g.mainData.achievementData,g.mainData.copyData,g.
 mainData.dotaData,g.mainData.godArmCopyData}end function isHeroCanLevelUp(a,b)if(b["level"]>=b:levelLimit())then return false
-,"level_limit"end local c,d,e=b:getExpInfo()local f=e-d local h=0 for i=1,4 do local j=a.expItemList[i]local k=g.mainData.
-bagData:getNumByTempId(j)local l=ItemFactory:getRecord(j)h=h+l["hero_provide_exp"]*k end if(f>h)then return false,
+,"level_limit"end local h=0 for i=1,4 do local j=a.expItemList[i]local k=g.mainData.
+bagData:getNumByTempId(j)local l=ItemFactory:getRecord(j)if l and l["hero_provide_exp"]then h=h+l["hero_provide_exp"]*k end end if(h<=0)then return false,
 "item_limit"end return true end function isHeroCanProgress(a,b,c)if(b:isProgressMax())then if(c)then g.alertSuspend:
 showAlert(lang("hero_progress_alert_1"))end return false end local d=g.databaseManager.heroProgressReader:getRowById(b:
 getProgressId())if(b["level"]<d["require_hero_lv"])then if(c)then g.alertSuspend:showAlert(lang("hero_progress_alert_2"))end

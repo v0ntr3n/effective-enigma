@@ -1,3 +1,4 @@
+use super::star_eval::BattleStarTelemetry;
 use std::collections::{BTreeMap, HashMap};
 use std::io::{Read, Write};
 use std::sync::OnceLock;
@@ -1159,6 +1160,7 @@ pub struct SimulatedBattle {
     pub appraisal: u32,
     pub stars: u32,
     pub rounds: u32,
+    pub telemetry: BattleStarTelemetry,
     pub steps: Vec<BattleStep>,
     pub server_attack_dto: DtoValue,
     pub fight_report_dto: DtoValue,
@@ -1742,11 +1744,41 @@ pub fn simulate_battle_with_extra(
 
     let is_win = !t2.iter().any(CombatUnit::is_alive) && t1.iter().any(CombatUnit::is_alive);
     let appraisal = if is_win { 50 } else { 10 };
-    let dead_allies = t1.iter().filter(|u| !u.is_alive()).count();
+    let ally_total = t1.len() as u32;
+    let ally_alive = t1.iter().filter(|u| u.is_alive()).count() as u32;
+    let ally_dead = ally_total.saturating_sub(ally_alive);
+    let ally_cur_hp: u128 = t1.iter().map(|u| u.cur_hp.max(0) as u128).sum();
+    let ally_max_hp: u128 = t1.iter().map(|u| u.max_hp.max(1) as u128).sum();
+    let ally_hp_bps = ally_cur_hp
+        .saturating_mul(10_000)
+        .checked_div(ally_max_hp)
+        .unwrap_or(0)
+        .min(10_000) as u32;
+    let enemy_cur_hp: u128 = t2.iter().map(|u| u.cur_hp.max(0) as u128).sum();
+    let enemy_max_hp: u128 = t2.iter().map(|u| u.max_hp.max(1) as u128).sum();
+    let enemy_dmg_bps = if is_win {
+        10_000
+    } else {
+        enemy_max_hp
+            .saturating_sub(enemy_cur_hp)
+            .saturating_mul(10_000)
+            .checked_div(enemy_max_hp)
+            .unwrap_or(0)
+            .min(10_000) as u32
+    };
+    let telemetry = BattleStarTelemetry {
+        is_win,
+        rounds: round.max(1),
+        ally_total,
+        ally_alive,
+        ally_dead,
+        ally_hp_bps,
+        enemy_dmg_bps,
+    };
     let stars = if !is_win {
         0
     } else {
-        (3usize.saturating_sub(dead_allies)).max(1) as u32
+        (3u32.saturating_sub(ally_dead)).max(1)
     };
 
     let reaction_arr = |s: &BattleStep| {
@@ -1896,6 +1928,7 @@ pub fn simulate_battle_with_extra(
         appraisal,
         stars,
         rounds: round.max(1),
+        telemetry,
         steps,
         server_attack_dto,
         fight_report_dto,

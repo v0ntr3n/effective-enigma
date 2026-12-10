@@ -1300,10 +1300,23 @@ impl ServerWorld {
                 guard.hydrated_revisions.insert((uid, false), cur_sig);
                 let mlv =
                     ((chap_id.saturating_sub(7001)) * 2 + (strongh_id % 100).max(1) + 40).max(1);
-                let battle_dto = guard
+                let (battle_dto, sim_telemetry) = guard
                     .gameplay
                     .copy
-                    .attack_custom_stage(&gp_player, strongh_id, mlv);
+                    .attack_custom_stage_with_telemetry(&gp_player, strongh_id, mlv);
+                let (sim_mask, _) =
+                    gserver_gameplay::battle_copy::evaluate_stage_stars(strongh_id, &sim_telemetry);
+                let _ = guard.store.mutate_player(uid, now_ts, |p| {
+                    p.va_config.insert(
+                        "hero_legend_last_sim".into(),
+                        PlayerJson::Object(BTreeMap::from([
+                            ("sid".into(), PlayerJson::from(strongh_id)),
+                            ("win".into(), PlayerJson::from(sim_telemetry.is_win)),
+                            ("mask".into(), PlayerJson::from(sim_mask)),
+                        ])),
+                    );
+                    Ok(())
+                });
                 Self::ok_reply(req, session, dto_to_amf3(&battle_dto, true), now_i64)
             }
 
@@ -1325,16 +1338,88 @@ impl ServerWorld {
                 if !(base_sid + 1..=base_sid + 10).contains(&strongh_id) {
                     return Some(Self::err_reply(req, "invalid_stronghold_id", now_i64));
                 }
-                let star_bits = req
+                let (is_win, star_bits) = if let Some(explicit_bits) = req
                     .args
                     .get(2)
                     .and_then(Value::as_i64)
                     .filter(|&v| (1..=7).contains(&v))
-                    .unwrap_or(7) as u32;
+                {
+                    (true, explicit_bits as u32)
+                } else if let Some(report_bytes) = req.args.get(2).and_then(|v| match v {
+                    Value::ByteArray(b) | Value::ByteString(b) if !b.is_empty() => {
+                        Some(b.as_slice())
+                    }
+                    Value::String(s) if !s.is_empty() => Some(s.as_bytes()),
+                    _ => None,
+                }) {
+                    if let Some(tele) =
+                        gserver_gameplay::battle_copy::parse_client_fight_report_telemetry(
+                            report_bytes,
+                        )
+                    {
+                        let (mask, _) =
+                            gserver_gameplay::battle_copy::evaluate_stage_stars(strongh_id, &tele);
+                        (tele.is_win, mask)
+                    } else {
+                        let last = guard
+                            .store
+                            .get_player(uid)
+                            .and_then(|p| p.va_config.get("hero_legend_last_sim"));
+                        if last.and_then(|v| v.get("sid")).and_then(PlayerJson::as_u64)
+                            == Some(u64::from(strongh_id))
+                        {
+                            let w = last
+                                .and_then(|v| v.get("win"))
+                                .and_then(PlayerJson::as_bool)
+                                .unwrap_or(true);
+                            let m = last
+                                .and_then(|v| v.get("mask"))
+                                .and_then(PlayerJson::as_u64)
+                                .unwrap_or(1) as u32;
+                            (w, m)
+                        } else {
+                            (true, 1)
+                        }
+                    }
+                } else {
+                    let last = guard
+                        .store
+                        .get_player(uid)
+                        .and_then(|p| p.va_config.get("hero_legend_last_sim"));
+                    if last.and_then(|v| v.get("sid")).and_then(PlayerJson::as_u64)
+                        == Some(u64::from(strongh_id))
+                    {
+                        let w = last
+                            .and_then(|v| v.get("win"))
+                            .and_then(PlayerJson::as_bool)
+                            .unwrap_or(true);
+                        let m = last
+                            .and_then(|v| v.get("mask"))
+                            .and_then(PlayerJson::as_u64)
+                            .unwrap_or(1) as u32;
+                        (w, m)
+                    } else {
+                        (true, 1)
+                    }
+                };
+                if !is_win {
+                    return Some(Self::ok_reply(
+                        req,
+                        session,
+                        Value::map([
+                            ("battle_result", Value::Int(0)),
+                            ("star_status", Value::Int(0)),
+                            ("drop", Value::empty_array()),
+                        ]),
+                        now_i64,
+                    ));
+                }
+                let star_bits = star_bits.max(1) & 0b111;
                 let day_key = now_ts.saturating_add(7 * 3_600) / 86_400;
                 let mut res_star = star_bits;
                 let mut err_out: Option<&'static str> = None;
                 let mut_res = guard.store.mutate_player(uid, now_ts, |p| {
+                    p.va_config.remove("hero_legend_last_sim");
                     let mut st = load_hero_legend_copy_state(Some(p), day_key);
                     if st.attack_num >= 5 {
                         err_out = Some("hero_legend_copy_no_attempts");

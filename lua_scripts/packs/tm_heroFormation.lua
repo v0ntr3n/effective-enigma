@@ -578,7 +578,12 @@ tab["Button_dress"]=g.soundConst.SOUND_UI_NORMAL_CLICK tab["Button_storyDress"]=
 "Button_pill"]=g.soundConst.SOUND_UI_NORMAL_CLICK tab["Button_jointskill"]=g.soundConst.SOUND_UI_NORMAL_CLICK tab[
 "Button_herobreach"]=2 return tab end function _tabBtnsHandler(self,page)self:showUIAdapter(page)self:addResourceUI(page)
 self:updateSomeButtons()self:updateButtonBreach()self:updateButtonJointSkill()self:updateButtonDarkGold()self:updateButtonPurpleGold()
-self:updateButtonColorGold()self:updateButtonTrayGold()self:updateButtonGildGold()end end end,true)_R(
+self:updateButtonColorGold()self:updateButtonTrayGold()self:updateButtonGildGold()end function regNote(self)regNotification(g.noteConst_TM.FORMATION_PARTNER_ON_OK,
+self.close,self)regNotification(g.noteConst_TM.FORMATION_HERO_ON_OK,self.onHeroOnOk,self)regNotification(g.noteConst_TM.BAG_DATA_CHANGE,
+self.bagUpdate,self)regNotification(g.noteConst_TM.FORMATION_BUDDY_ON_OK,self.close,self)regNotification(g.noteConst_TM.HERO_LV_UP_OK,
+self.onHeroLvUpNotif,self)regNotification(g.noteConst_TM.HERO_PROGRESS_OK,self.onHeroProgressNotif,self)end function removeNote(self)removeNotification(g.noteConst_TM.FORMATION_PARTNER_ON_OK,self)
+removeNotification(g.noteConst_TM.FORMATION_HERO_ON_OK,self)removeNotification(g.noteConst_TM.BAG_DATA_CHANGE,self)
+removeNotification(g.noteConst_TM.FORMATION_BUDDY_ON_OK,self)removeNotification(g.noteConst_TM.HERO_LV_UP_OK,self)removeNotification(g.noteConst_TM.HERO_PROGRESS_OK,self)end function onHeroLvUpNotif(self)self:setFc()self:setRedPoint()end function onHeroProgressNotif(self)self:setFc()self:setRedPoint()end end end,true)_R(
 "game/game_TM/modules_TM/heroFormation/MoraleCalculateData",function(...)module(...,_SM
 "heroFormation.MoraleCalculateData",_PS)super=super.super _morale=nil _dirty=nil _B(_M,"ins",951)_BT(_M,"ctor",7315)
 function refreshData(a)local b if a._shouldShowRed then b=#a.giftTb lastPurpleGoldGiftNum=#a.purpleGoldGiftTb end a.giftTb

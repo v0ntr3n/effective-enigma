@@ -1030,9 +1030,9 @@ ccc3(0x5c,0x33,0x20),1,true)self.panel:getUIByName("Button_change"):setTitleOffs
 "Button_takeOff"):setTitleOffsetPosition(ccp(15,0))end function regNote(self)regNotification(g.noteConst.FORMATION_PARTNER_ON_OK,
 self.close,self)regNotification(g.noteConst.FORMATION_HERO_ON_OK,self.onHeroOnOk,self)regNotification(g.noteConst.BAG_DATA_CHANGE,
 self.bagUpdate,self)regNotification(g.noteConst.FORMATION_BUDDY_ON_OK,self.close,self)regNotification(g.noteConst.HERO_LV_UP_OK,
-self.setFc,self)end function removeNote(self)removeNotification(g.noteConst.FORMATION_PARTNER_ON_OK,self)
+self.onHeroLvUpNotif,self)regNotification(g.noteConst.HERO_PROGRESS_OK,self.onHeroProgressNotif,self)end function removeNote(self)removeNotification(g.noteConst.FORMATION_PARTNER_ON_OK,self)
 removeNotification(g.noteConst.FORMATION_HERO_ON_OK,self)removeNotification(g.noteConst.BAG_DATA_CHANGE,self)
-removeNotification(g.noteConst.FORMATION_BUDDY_ON_OK,self)removeNotification(g.noteConst.HERO_LV_UP_OK,self)end function
+removeNotification(g.noteConst.FORMATION_BUDDY_ON_OK,self)removeNotification(g.noteConst.HERO_LV_UP_OK,self)removeNotification(g.noteConst.HERO_PROGRESS_OK,self)end function onHeroLvUpNotif(self)self:setFc()self:setRedPoint()end function onHeroProgressNotif(self)self:setFc()self:setRedPoint()end function
 onHeroOnOk(self)self.is_not_send_attr=true self:close()end function addHeroView(self)self:removeHeroView()if(self.heroInfo[
 "record"]["lh_id"]and g.mainData.configData:getConfig("hero_show_lihui"))then self:addLihuiSprite()else self:addArmature()
 end self.button_hero:setVisible(false)end function addLihuiSprite(self)self.armature=LihuiSprite:new()self.armature:setId(
@@ -1043,8 +1043,8 @@ then motion_effect=g.databaseManager.heroModelReader:getRowById(name)["motion_ef
 body_effect_list=nil end local data={type=g.modelConst.MT_NPC,motion_id=name,npcData={},is_scale=self.heroInfo["record"][
 "is_scale"],body_effect=body_effect_list,motion_effect=motion_effect}self.armature=g.actionDisplayManager:creatActionSprite(
 data)self.armature:setPosition(ccp(165,12))self.armature:setScale(1.25)self.panel_hero:addNode(self.armature)end
-function onProgressOk(self)self.label_name:setText(self.heroInfo:getNameWitheEvolveLevel())end function onLevelUp(self,
-level_up,attrList)self.label_level:setText(self.heroInfo["level"])self:playLvUpEffect(level_up,attrList)self:addLvUpSound()
+function onProgressOk(self)self.label_name:setText(self.heroInfo:getNameWitheEvolveLevel())self:setFc()self:setRedPoint()end function onLevelUp(self,
+level_up,attrList)self.label_level:setText(self.heroInfo["level"])self:setRedPoint()self:playLvUpEffect(level_up,attrList)self:addLvUpSound()
 end function addLvUpSound(self)AudioEngine.playEffectByID(g.soundConst.SOUND_HERO_LV_UP)end function playLvUpEffect(self,
 level_up,attrList)local fun=function()if self._effect_util then local cb=function()self.FormationTipUtil:showFcTip()end
 local tb1=nil if(self.heroInfo:isLvUpOpenProgress())then self._effect_util:setSpeedScale(0.5)local name_color=ccc3(g.qualityColourConst.getColourByQualityId(
