@@ -693,12 +693,70 @@ local function _mainDotToTmDot(name)
   end
   return nil
 end
+local _TM_PREFIX_FALLBACK_RULES = {
+  { "game/game_TM/modules_TM/", "game/modules/" },
+  { "game/game_TM/struct_TM/", "game/struct/" },
+  { "game/game_TM/gamedata_TM/", "game/gamedata/" },
+  { "game/game_TM/dbReader_TM/", "game/dbReader/" },
+  { "game/game_TM/manager_TM/", "game/manager/" },
+  { "game/game_TM/ui_TM/", "ui/" },
+  { "game/game_TM/consts_TM/", "game/consts/" },
+  { "game/game_TM/util_TM/", "game/util/" },
+}
+local _TM_SPECIAL_FALLBACK_ALIASES = {
+  ["game/game_TM/modules_TM/heroFormation/HeroProgressOkPanel"] = "game/game_TM/modules_TM/heroFormation/component/HeroProgressOkPanel",
+  ["game/game_TM/modules_TM/shop/components/shopEnter/ShopEnterPanel"] = "game/modules/shop/shopEnter/ShopEnterPanel",
+}
+local function _hasFallbackTarget(slashTarget)
+  if package.preload[slashTarget] or package.loaded[slashTarget] then
+    return true
+  end
+  local dotTarget = string.gsub(slashTarget, "/", ".")
+  if package.preload[dotTarget] or package.loaded[dotTarget] then
+    return true
+  end
+  local P = rawget(_G, "__KESTREL_PACKS_CACHE__")
+  if type(P) == "table" then
+    local lc = string.lower(slashTarget)
+    if (P._loaders and P._loaders[slashTarget]) or (P._ciLoaders and P._ciLoaders[lc]) then
+      return true
+    end
+    if type(P._ciSearcherFn) == "function" then
+      local ok, fn = pcall(P._ciSearcherFn, slashTarget)
+      if ok and type(fn) == "function" then
+        return true
+      end
+    end
+  end
+  return false
+end
 local function _resolveNativeTmAlias(tmSlash)
   local nativeFn = rawget(_G, "__KESTREL_RESOLVE_TM_ALIAS__")
   if type(nativeFn) == "function" then
     local ok, target = pcall(nativeFn, tmSlash)
     if ok and type(target) == "string" and target ~= "" then
       return target
+    end
+  end
+  return nil
+end
+local function _resolveFallbackTmAlias(tmSlash)
+  if type(tmSlash) ~= "string" then
+    return nil
+  end
+  local special = _TM_SPECIAL_FALLBACK_ALIASES[tmSlash]
+  if special then
+    return special
+  end
+  for i = 1, #_TM_PREFIX_FALLBACK_RULES do
+    local rule = _TM_PREFIX_FALLBACK_RULES[i]
+    local pfx = rule[1]
+    if string.sub(tmSlash, 1, #pfx) == pfx then
+      local mapped = rule[2] .. string.sub(tmSlash, #pfx + 1)
+      if _hasFallbackTarget(mapped) then
+        return mapped
+      end
+      return nil
     end
   end
   return nil
@@ -1139,12 +1197,25 @@ function TMContext.installAllAliases()
     local loaders = package.loaders or package.searchers
     if type(loaders) == "table" then
       TMContext._nativeAliasLoaderInstalled = true
-      table.insert(loaders, 2, function(modName)
+      local insertPos = 2
+      local P = rawget(_G, "__KESTREL_PACKS_CACHE__")
+      if type(P) == "table" and type(P._ciSearcherFn) == "function" then
+        for idx = 1, #loaders do
+          if loaders[idx] == P._ciSearcherFn then
+            insertPos = idx + 1
+            break
+          end
+        end
+      end
+      table.insert(loaders, insertPos, function(modName)
         local dotSpec, slashSpec = _normalizeSpec(modName)
         if not slashSpec then
           return nil
         end
         local baseTarget = _resolveNativeTmAlias(slashSpec)
+        if not baseTarget and type(rawget(_G, "__KESTREL_RESOLVE_TM_ALIAS__")) ~= "function" then
+          baseTarget = _resolveFallbackTmAlias(slashSpec)
+        end
         if baseTarget then
           _registerSingleAlias(slashSpec, baseTarget)
           local pre = package.preload[dotSpec] or package.preload[slashSpec]
