@@ -1553,14 +1553,16 @@ public:
     virtual void removeAllNodes() {
         std::vector<Issue8Node*> snapshot;
         drainTrackedArrayToSnapshot(nodes, snapshot);
-        for (Issue8Node* n : snapshot) { Issue8Node::removeChild(n, true); n->release(); }
+        for (Issue8Node* n : snapshot) { Issue8Node::removeChild(n, true); }
+        for (Issue8Node* n : snapshot) { n->release(); }
     }
 
     void removeAllChildrenWithCleanup(bool cleanup = true) override {
         std::vector<Issue8Node*> snapshot;
         drainTrackedArrayToSnapshot(widgetChildren, snapshot);
         drainTrackedArrayToSnapshot(nodes, snapshot);
-        for (Issue8Node* item : snapshot) { Issue8Node::removeChild(item, cleanup); item->release(); }
+        for (Issue8Node* item : snapshot) { Issue8Node::removeChild(item, cleanup); }
+        for (Issue8Node* item : snapshot) { item->release(); }
     }
 
     virtual Issue8Array* getNodes() {
@@ -1852,15 +1854,15 @@ bool testIssue8GainItemPanelLifecycleAndImageViewRendering() {
 
             auto* reentrantChild = new Issue8Armature();
             auto* companionNode = new Issue8Armature();
-            cell->addNode(companionNode, 3, 505);
-            companionNode->release();
             reentrantChild->onExitCallback = [cell, companionNode]() {
-                if (companionNode->getParent() == cell) {
+                if (cell->children->containsObject(companionNode) && companionNode->getParent() == cell) {
                     companionNode->removeFromParentAndCleanup(true);
                 }
             };
-            cell->addNode(reentrantChild, 3, 506);
+            cell->addNode(reentrantChild, 3, 505);
             reentrantChild->release();
+            cell->addNode(companionNode, 3, 506);
+            companionNode->release();
 
             iconQuality->release();
             icon->release();
