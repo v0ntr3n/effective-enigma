@@ -120,7 +120,7 @@ network:sendMsg(g.netConst_TM.CS_TM_ARENA_RECRANKREWARD,function(a,e)if a=="ok"t
 tmArenaData.rankInfo or{})do if h.activityDay==b then h.isRewardRec=true end end local i={}for j,k in pairs(c)do table.
 insert(i,k.reward)end g.rewardManager_TM:addRewardsByFixTb(i,false)AudioEngine.playEffectByID(g.soundConst.SOUND_MISSION_GAIN
 )g.rewardListInfoManager_TM:showInfo(i)g.mainData_TM.tmArenaData:refreshStage()sendNotification(g.noteConst_TM.
-NOTE_TM_ARENA_REFRESH_RANKREWARD)if d then d()end end end,{b})end function sendRankUser(a,b)g.network:sendMsg(g.netConst_TM.
+NOTE_TM_ARENA_REFRESH_RANKREWARD)if d then d()end elseif a=="received"then for f,h in pairs(g.mainData_TM.tmArenaData.rankInfo or{})do if h.activityDay==b then h.isRewardRec=true end end g.mainData_TM.tmArenaData:refreshStage()sendNotification(g.noteConst_TM.NOTE_TM_ARENA_REFRESH_RANKREWARD)if d then d()end end end,{b})end function sendRankUser(a,b)g.network:sendMsg(g.netConst_TM.
 CS_TM_ARENA_GETDEFENDRANK,function(a,c)if a.err=="ok"then if b then b(a)end elseif a.err=="close"then g.alertSuspend:
 showAlert(lang("translate_4285"))elseif a.err=="regroup"then g.alertSuspend:showAlert(lang("translate_4286"))end end,{})end
 function sendGetMatch(a,b)g.network:sendMsg(g.netConst_TM.CS_TM_ARENA_GETMATCHPLAYER,function(a,c)if a.err=="ok"or a.err==

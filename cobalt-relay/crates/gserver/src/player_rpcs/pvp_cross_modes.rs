@@ -149,6 +149,21 @@ fn build_trial_road_map_json(base_fc: u64, base_lv: u32) -> PlayerJson {
     PlayerJson::Object(roads)
 }
 
+fn trial_road_reward_data_amf3(va_task: Option<&PlayerJson>) -> Value {
+    let Some(rd) = va_task.and_then(|t| t.get("rewardData")) else {
+        return Value::empty_array();
+    };
+    if let Some(arr) = rd.as_array() {
+        let ids: Vec<Value> = arr.iter().filter_map(PlayerJson::as_u64).map(|v| Value::Int(v as i32)).collect();
+        return if ids.is_empty() { Value::empty_array() } else { Value::dense_array(ids) };
+    }
+    if let Some(map) = rd.as_object() {
+        let ids: Vec<Value> = map.keys().filter_map(|k| k.parse::<i32>().ok()).map(Value::Int).collect();
+        return if ids.is_empty() { Value::empty_array() } else { Value::dense_array(ids) };
+    }
+    Value::empty_array()
+}
+
 fn build_trial_road_info_value(st: &BTreeMap<String, PlayerJson>, now_ts: u64) -> Value {
     let get_i = |k: &str, d: i32| st.get(k).and_then(PlayerJson::as_i64).map_or(d, |v| v as i32);
     let va_map = st
@@ -161,12 +176,7 @@ fn build_trial_road_info_value(st: &BTreeMap<String, PlayerJson>, now_ts: u64) -
         .filter(|v| v.as_object().is_some_and(|m| !m.is_empty()))
         .map(player_json_to_amf3)
         .unwrap_or_else(Value::empty_array);
-    let reward_data = st
-        .get("va_task")
-        .and_then(|t| t.get("rewardData"))
-        .filter(|v| v.as_object().is_some_and(|m| !m.is_empty()))
-        .map(player_json_to_amf3)
-        .unwrap_or_else(Value::empty_array);
+    let reward_data = trial_road_reward_data_amf3(st.get("va_task"));
     vmap!(
         "errCode" => "ok",
         "begin_time" => now_ts.saturating_sub(86_400),
@@ -407,14 +417,19 @@ pub(super) fn try_handle_pvp_cross_modes_rpc(
                     .and_then(PlayerJson::as_object)
                     .cloned()
                     .unwrap_or_default();
-                let atk_cnt = type_data.get("1").and_then(PlayerJson::as_u64).unwrap_or(0) + 1;
-                type_data.insert("1".into(), PlayerJson::from(atk_cnt));
+                let read_cnt = |m: &BTreeMap<String, PlayerJson>, k: &str| {
+                    m.get(k)
+                        .and_then(|v| v.as_u64().or_else(|| v.get("num").and_then(PlayerJson::as_u64)))
+                        .unwrap_or(0)
+                };
+                let atk_cnt = read_cnt(&type_data, "1") + 1;
+                type_data.insert("1".into(), PlayerJson::Object(BTreeMap::from([("num".into(), PlayerJson::from(atk_cnt))])));
                 if is_win {
-                    let win_cnt = type_data.get("2").and_then(PlayerJson::as_u64).unwrap_or(0) + 1;
-                    type_data.insert("2".into(), PlayerJson::from(win_cnt));
+                    let win_cnt = read_cnt(&type_data, "2") + 1;
+                    type_data.insert("2".into(), PlayerJson::Object(BTreeMap::from([("num".into(), PlayerJson::from(win_cnt))])));
                 }
                 task_obj.insert("typeData".into(), PlayerJson::Object(type_data.clone()));
-                task_obj.entry("rewardData".into()).or_insert_with(PlayerJson::empty_object);
+                task_obj.entry("rewardData".into()).or_insert_with(|| PlayerJson::Array(Vec::new()));
 
                 let mut records = st
                     .get("records")
@@ -452,11 +467,7 @@ pub(super) fn try_handle_pvp_cross_modes_rpc(
                 let (fight_ret, battle_zlib) = sim.to_both_report_bytes();
                 let va_task_val = vmap!(
                     "typeData" => player_json_to_amf3(&PlayerJson::Object(type_data)),
-                    "rewardData" => task_obj
-                        .get("rewardData")
-                        .filter(|v| v.as_object().is_some_and(|m| !m.is_empty()))
-                        .map(player_json_to_amf3)
-                        .unwrap_or_else(Value::empty_array),
+                    "rewardData" => trial_road_reward_data_amf3(Some(&PlayerJson::Object(task_obj))),
                 );
                 ctx.finish_sync(None, &[], copper_gain > 0, Vec::new(), Vec::new(), false, |_| {
                     vmap!(
@@ -506,12 +517,7 @@ pub(super) fn try_handle_pvp_cross_modes_rpc(
                     .filter(|v| v.as_object().is_some_and(|m| !m.is_empty()))
                     .map(player_json_to_amf3)
                     .unwrap_or_else(Value::empty_array);
-                let rd = st
-                    .get("va_task")
-                    .and_then(|t| t.get("rewardData"))
-                    .filter(|v| v.as_object().is_some_and(|m| !m.is_empty()))
-                    .map(player_json_to_amf3)
-                    .unwrap_or_else(Value::empty_array);
+                let rd = trial_road_reward_data_amf3(st.get("va_task"));
                 vmap!("errCode" => "ok", "va_task" => vmap!("typeData" => td, "rewardData" => rd))
             }),
             "recieveTaskReward" => {
@@ -524,12 +530,16 @@ pub(super) fn try_handle_pvp_cross_modes_rpc(
                             .or_insert_with(PlayerJson::empty_object)
                             .as_object_mut()
                             .expect("obj");
-                        let rd = task_obj
-                            .entry("rewardData".into())
-                            .or_insert_with(PlayerJson::empty_object)
-                            .as_object_mut()
-                            .expect("obj");
-                        rd.insert(task_id.to_string(), PlayerJson::from(1u32));
+                        let mut claimed: Vec<u32> = match task_obj.get("rewardData") {
+                            Some(PlayerJson::Array(arr)) => arr.iter().filter_map(PlayerJson::as_u64).map(|v| v as u32).collect(),
+                            Some(PlayerJson::Object(map)) => map.keys().filter_map(|k| k.parse::<u32>().ok()).collect(),
+                            _ => Vec::new(),
+                        };
+                        if claimed.contains(&task_id) {
+                            return Err(PlayerError::InvalidParameter("already_claimed".into()));
+                        }
+                        claimed.push(task_id);
+                        task_obj.insert("rewardData".into(), PlayerJson::Array(claimed.into_iter().map(PlayerJson::from).collect()));
                         p.va_config.insert(state_key.into(), PlayerJson::Object(st));
                         p.grant_currency(CurrencyType::Copper, 10_000, now_ts);
                         Ok(())

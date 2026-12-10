@@ -530,7 +530,7 @@ impl ActivityRecruitEngine {
             ("todayRechargeNum".into(), DtoValue::from(tr_snap.recharge_num)),
             ("totalActivePoint".into(), DtoValue::from(100u32)),
             ("todayActivePoint".into(), DtoValue::from(100u32)),
-            ("taskRewardStatus".into(), DtoValue::Map(BTreeMap::new())),
+            ("taskRewardStatus".into(), DtoValue::Map(st.claimed_tasks.iter().map(|t| (t.to_string(), DtoValue::from(true))).collect())),
         ]);
         if include_rounds {
             let vb: BTreeMap<String, DtoValue> = tr_snap
@@ -583,7 +583,7 @@ impl ActivityRecruitEngine {
     }
 
     pub fn famous_open_box(&mut self, player: &mut PlayerState, box_id: u32, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        let &req = [100u32, 300, 600, 1000].get(box_id.wrapping_sub(1) as usize).ok_or("invalid_box_id")?;
+        let &req = [30u32, 60, 120, 200].get(box_id.wrapping_sub(1) as usize).ok_or("invalid_box_id")?;
         let frag_tid = RED_HERO_FRAGS[(box_id as usize) % RED_HERO_FRAGS.len()];
         self.inner.claim_box(
             player.uid, Self::SUB_FAMOUS, 0, 0, player, box_id, req, "score_not_enough",
@@ -702,6 +702,18 @@ impl SecondaryRaffleHub {
         ] {
             if let Some(dto) = v { root.insert(k.into(), dto); }
         }
+        let mut pt_map = BTreeMap::new();
+        for sub in [ActivityRecruitEngine::SUB_SOUL, ActivityRecruitEngine::SUB_FAMOUS, ActivityRecruitEngine::SUB_ANIMAL] {
+            if let Some(tr) = self.festival.pay_trackers.get(&(uid, sub)) {
+                if tr.recharge_num > 0 || !tr.va_buy.is_empty() {
+                    let vb: BTreeMap<String, DtoValue> = tr.va_buy.iter().map(|(k, v)| (k.to_string(), DtoValue::from(*v))).collect();
+                    pt_map.insert(sub.to_string(), DtoValue::map([("recharge_num", DtoValue::from(tr.recharge_num)), ("va_buy", DtoValue::Map(vb))]));
+                }
+            }
+        }
+        if !pt_map.is_empty() {
+            root.insert("pay_trackers".into(), DtoValue::Map(pt_map));
+        }
         (!root.is_empty()).then_some(DtoValue::Map(root))
     }
 
@@ -723,6 +735,17 @@ impl SecondaryRaffleHub {
         if let Some(m) = root.get("famous_hero").and_then(DtoValue::as_map) { self.festival.inner.import_sub(uid, ActivityRecruitEngine::SUB_FAMOUS, m, 0, 0); }
         if let Some(m) = root.get("top_animal").and_then(DtoValue::as_map) { self.festival.inner.import_sub(uid, ActivityRecruitEngine::SUB_ANIMAL, m, 0, 0); }
         if let Some(m) = root.get("limit_arm").and_then(DtoValue::as_map) { self.limit_arm.0.import_sub(uid, 0, m, 0, 0); }
+        if let Some(pm) = root.get("pay_trackers").and_then(DtoValue::as_map) {
+            for (k, v) in pm {
+                if let (Ok(sub), Some(sm)) = (k.parse::<u8>(), v.as_map()) {
+                    let recharge_num = sm.get("recharge_num").and_then(DtoValue::as_u64).unwrap_or(0);
+                    let va_buy = sm.get("va_buy").and_then(DtoValue::as_map)
+                        .map(|vm| vm.iter().filter_map(|(bk, bv)| Some((bk.parse::<u32>().ok()?, bv.as_u32()?))).collect())
+                        .unwrap_or_default();
+                    self.festival.pay_trackers.insert((uid, sub), RecruitPayTracker { va_buy, recharge_num });
+                }
+            }
+        }
     }
 
     pub fn dispatch_rpc(

@@ -73,6 +73,7 @@ pub struct ArenaEngine {
     pub(super) tm_defend_num: BTreeMap<u64, u32>,
     pub(super) tm_last_match_refresh: BTreeMap<u64, u64>,
     pub(super) tm_claimed_rank_days: BTreeMap<u64, BTreeSet<u64>>,
+    pub(super) tm_day_bucket: BTreeMap<u64, u64>,
 }
 
 impl Default for ArenaEngine {
@@ -124,6 +125,7 @@ impl ArenaEngine {
             tm_defend_num: BTreeMap::new(),
             tm_last_match_refresh: BTreeMap::new(),
             tm_claimed_rank_days: BTreeMap::new(),
+            tm_day_bucket: BTreeMap::new(),
         }
     }
 
@@ -624,11 +626,26 @@ impl ArenaEngine {
         Ok((DtoValue::map([("ret", DtoValue::from("ok"))]), pushes))
     }
 
+    fn ensure_tm_day(&mut self, uid: u64, now_ts: u64) {
+        if now_ts == 0 {
+            return;
+        }
+        let day = now_ts / 86_400;
+        let prev = self.tm_day_bucket.get(&uid).copied().unwrap_or(day);
+        if prev != day {
+            self.tm_atk_num.insert(uid, 0);
+            self.tm_rec_day.insert(uid, 0);
+            self.tm_rec_challenge.insert(uid, 0);
+        }
+        self.tm_day_bucket.insert(uid, day);
+    }
+
     pub fn tm_get_info(&mut self, player: &PlayerState) -> DtoValue {
         self.tm_get_info_with_time(player, 1_700_000_000)
     }
 
     pub fn tm_get_info_with_time(&mut self, player: &PlayerState, now_ts: u64) -> DtoValue {
+        self.ensure_tm_day(player.uid, now_ts);
         let _ = self.ensure_registered(player);
         let server_num = parse_server_id_num(&player.server_id);
         let mut top_info = Vec::with_capacity(3);
@@ -823,6 +840,7 @@ impl ArenaEngine {
                 self.sync_player_snapshot(tp);
             }
         }
+        self.ensure_tm_day(player.uid, now_ts);
         let need_ticket = self.tm_atk_num.get(&player.uid).copied().unwrap_or(0) >= 2;
         if need_ticket && player.bag.count_by_tid(19_186) == 0 {
             return Ok((DtoValue::map([("err", DtoValue::from("no item"))]), Vec::new()));
@@ -1005,6 +1023,7 @@ impl ArenaEngine {
     }
 
     pub fn tm_rec_today_reward(&mut self, player: &mut PlayerState, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+        self.ensure_tm_day(player.uid, now_ts);
         if self.tm_rec_day.get(&player.uid).copied() == Some(1) {
             return Ok((DtoValue::from("received"), Vec::new()));
         }
@@ -1014,6 +1033,7 @@ impl ArenaEngine {
     }
 
     pub fn tm_rec_challenge_reward(&mut self, player: &mut PlayerState, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+        self.ensure_tm_day(player.uid, now_ts);
         if self.tm_rec_challenge.get(&player.uid).copied() == Some(1) {
             return Ok((DtoValue::from("received"), Vec::new()));
         }
@@ -1316,6 +1336,7 @@ impl ArenaEngine {
         let tm_day = self.tm_rec_day.get(&uid).copied().unwrap_or(0);
         let tm_chal = self.tm_rec_challenge.get(&uid).copied().unwrap_or(0);
         let tm_defend = self.tm_defend_num.get(&uid).copied().unwrap_or(0);
+        let tm_day_bkt = self.tm_day_bucket.get(&uid).copied().unwrap_or(0);
         let tm_rank_days: Vec<DtoValue> = self.tm_claimed_rank_days.get(&uid).map(|s| s.iter().copied().map(DtoValue::from).collect()).unwrap_or_default();
         let claimed: Vec<DtoValue> = self.claimed_num_rewards.get(&uid).map(|s| s.iter().copied().map(DtoValue::from).collect()).unwrap_or_default();
 
@@ -1343,6 +1364,7 @@ impl ArenaEngine {
             ("tm_day", DtoValue::from(tm_day)),
             ("tm_chal", DtoValue::from(tm_chal)),
             ("tm_defend", DtoValue::from(tm_defend)),
+            ("tm_day_bucket", DtoValue::from(tm_day_bkt)),
             ("tm_rank_days", DtoValue::Array(tm_rank_days)),
             ("comp", comp_dto),
         ]))
@@ -1394,6 +1416,9 @@ impl ArenaEngine {
         }
         if let Some(v) = m.get("reward_time").and_then(DtoValue::as_u64).filter(|&v| v > 0) {
             self.last_reward_time.insert(uid, v);
+        }
+        if let Some(v) = m.get("tm_day_bucket").and_then(DtoValue::as_u64).filter(|&v| v > 0) {
+            self.tm_day_bucket.insert(uid, v);
         }
         if let Some(arr) = m.get("claimed_num").and_then(DtoValue::as_array) {
             let set: BTreeSet<u32> = arr.iter().filter_map(DtoValue::as_u32).collect();

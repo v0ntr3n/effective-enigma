@@ -1991,7 +1991,7 @@ _pushBuySuccessHandler(a,b)local c=function()if a.delay_timer then g.timerManage
 =nil if b.voucherNum and b.voucherNum>0 then g.alertManager:showAlert(lang("translate_2672"),function(...)end,lang(
 "friend_18"),nil,lang("ui_2568"),lang("friend_20"),true)return end if tonumber(b.id)~=30 then a.chargeConfig=a:getChargeData()
 g.rewardManager_TM:addRewardsByFixTb(a.chargeConfig[tonumber(b.id)].charge_reward_content,false)g.moduleManager.open(g.panelNameConst_TM.gainItemListInfoPanel,
-a.chargeConfig[tonumber(b.id)].charge_reward_content)a:addGiftInfoBuyNumByID(b.id,1)else a.fund_high=true end
+a.chargeConfig[tonumber(b.id)].charge_reward_content)a:addGiftInfoBuyNumByID(b.id,1)else a.fund_high=true a:checkRPFun()end
 sendNotification(g.noteConst_TM.NOTE_TIME_MACHINE_PAY_CHANGE)end a.delay_timer=g.timerManager:addTimer(1,nil,c,1)end
 function methodName(a)return g.netConst_TM.CS_TIME_MACHINE_TRADER_GETINFO end function parseData(a,b)if type(b)~="table"
 then return end a.fund_exp=0 a.gift_info=a.gift_info or{}for c,d in pairs(b)do a[c]=d end a.fund_exp=tonumber(a.fund_exp)

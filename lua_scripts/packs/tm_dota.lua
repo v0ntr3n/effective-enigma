@@ -88,7 +88,7 @@ sendRankReward(self,activityDay,get_reward,cb)g.network:sendMsg(g.netConst_TM.CS
 ret,args)if ret=="ok"then local reward={}g.mainData_TM.dotaData:recRankReward(activityDay)for k,v in pairs(get_reward)do
 table.insert(reward,v.reward)end g.rewardManager_TM:addRewardsByFixTb(reward,false)AudioEngine.playEffectByID(g.soundConst.
 SOUND_MISSION_GAIN)g.rewardListInfoManager_TM:showInfo(reward)sendNotification(g.noteConst_TM.NOTE_TM_DOTA_REFRESH_RANKREWARD
-)if cb then cb()end end end,{activityDay})end function sendRankInfo(self,cb)g.network:sendMsg(g.netConst_TM.
+)if cb then cb()end elseif ret=="received"then g.mainData_TM.dotaData:recRankReward(activityDay)sendNotification(g.noteConst_TM.NOTE_TM_DOTA_REFRESH_RANKREWARD)if cb then cb()end end end,{activityDay})end function sendRankInfo(self,cb)g.network:sendMsg(g.netConst_TM.
 CS_TM_DOTA_GETRANKINFO,function(ret,args)if ret.err=="ok"then g.mainData_TM.dotaData:setRankData(ret)if cb then cb(ret)end
 elseif ret.err=="close"then elseif ret.err=="no team"then elseif ret.err=="time out"then elseif ret.err=="regroup"then end
 end)end function autoAttack(self,callback)if self:getLives()>0 then self:addRewards()self:dotaUp()self:checkElite()self:

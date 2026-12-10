@@ -630,8 +630,8 @@ noteConst.NOTE_BABEL_TOWER_UPDATE_RED_POINT_SCORE)end if f then f()end end funct
 .babelTowerData:checkInAct()then g.alertSuspend:showAlert(lang("solo_not_begin"))return end g.network:sendMsg(
 "babeltower.autoReceiveReward",function(d,e)a:onAutoReceiveReward(d,e,b,c)end,{b})end function onAutoReceiveReward(a,b,c,d,e)
 if b then local f if d==1 then f=g.mainData.babelTowerData.layer_reward_map else f=g.mainData.babelTowerData.score_map end
-local h={}for i,j in pairs(b["receive"])do local k=f[tonumber(j)]k:setState(true)if d==1 then for l,m in ipairs(k.reward)do
-table.insert(h,m)end else for n,o in ipairs(k:getReward())do table.insert(h,o)end end end g.rewardManager:addRewardsByFixTb(h
+local h={}for i,j in pairs(b["receive"])do local k=f[tonumber(j)]if k then k:setState(true)if d==1 then for l,m in ipairs(k.reward)do
+table.insert(h,m)end else for n,o in ipairs(k:getReward())do table.insert(h,o)end end end end g.rewardManager:addRewardsByFixTb(h
 ,false)if d==1 then g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,{items=g.util:mergeRewards(h)})else g.
 moduleManager.open(g.panelNameConst.gainItemListInfoPanel,{items=h,isBabelTowerItem=true})end end if e then e()end end end
 )_R("game/modules/babelTower/rank/BabelTowerRankPanel",function(...)module(...,_SU"BasePanel",_PS)BabelTowerRankProxy=_RM

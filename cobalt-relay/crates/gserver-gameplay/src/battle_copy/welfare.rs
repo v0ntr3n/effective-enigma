@@ -29,6 +29,8 @@ pub struct SignAndOnlineService {
     pub(super) super_checkin_days: BTreeMap<u64, BTreeMap<u32, u32>>,
     pub(super) super_checkin_acc: BTreeMap<u64, u32>,
     pub(super) claimed_online_tiers: BTreeMap<u64, BTreeSet<u32>>,
+    pub(super) claimed_open_online_tiers: BTreeMap<u64, BTreeSet<u32>>,
+    pub(super) online_day_bucket: BTreeMap<u64, u64>,
 }
 
 impl SignAndOnlineService {
@@ -53,6 +55,8 @@ impl SignAndOnlineService {
         self.super_checkin_days.remove(&uid);
         self.super_checkin_acc.remove(&uid);
         self.claimed_online_tiers.remove(&uid);
+        self.claimed_open_online_tiers.remove(&uid);
+        self.online_day_bucket.remove(&uid);
     }
 
     pub fn get_sign_info(&self, uid: u64, now_ts: u64) -> DtoValue {
@@ -212,7 +216,18 @@ impl SignAndOnlineService {
     }
 
     pub fn get_online_info(&self, player: &PlayerState) -> DtoValue {
-        let claimed = set_to_dto_vec(&self.claimed_online_tiers, player.uid);
+        self.get_online_info_ext(player, false, 0)
+    }
+
+    pub fn get_online_info_ext(&self, player: &PlayerState, is_open_online: bool, now_ts: u64) -> DtoValue {
+        let same_day = is_open_online || now_ts == 0 || self.online_day_bucket.get(&player.uid).copied().unwrap_or(now_ts / 86_400) == (now_ts / 86_400);
+        let claimed = if is_open_online {
+            set_to_dto_vec(&self.claimed_open_online_tiers, player.uid)
+        } else if same_day {
+            set_to_dto_vec(&self.claimed_online_tiers, player.uid)
+        } else {
+            Vec::new()
+        };
         let step = claimed.len() as u32;
         let count_down = Self::online_tier_spec(step + 1).map_or(0, |(secs, _)| secs).saturating_sub(player.online_accum_secs);
         DtoValue::map([
@@ -230,15 +245,27 @@ impl SignAndOnlineService {
     }
 
     pub fn fetch_online_reward(&mut self, player: &mut PlayerState, tier_id: u32, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+        self.fetch_online_reward_ext(player, tier_id, false, now_ts)
+    }
+
+    pub fn fetch_online_reward_ext(&mut self, player: &mut PlayerState, tier_id: u32, is_open_online: bool, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
         let (req_secs, entry) = Self::online_tier_spec(tier_id).ok_or("invalid_online_tier")?;
         if player.online_accum_secs < req_secs {
             return Err("online_time_not_enough");
         }
-        if self.claimed_online_tiers.get(&player.uid).is_some_and(|c| c.contains(&tier_id)) {
+        if !is_open_online && now_ts > 0 {
+            let day = now_ts / 86_400;
+            if self.online_day_bucket.get(&player.uid).copied().unwrap_or(day) != day {
+                self.claimed_online_tiers.remove(&player.uid);
+            }
+            self.online_day_bucket.insert(player.uid, day);
+        }
+        let target_map = if is_open_online { &mut self.claimed_open_online_tiers } else { &mut self.claimed_online_tiers };
+        if target_map.get(&player.uid).is_some_and(|c| c.contains(&tier_id)) {
             return Err("online_tier_already_claimed");
         }
         let pushes = grant_rewards_to_player(player, &[entry], now_ts)?;
-        self.claimed_online_tiers.entry(player.uid).or_default().insert(tier_id);
+        target_map.entry(player.uid).or_default().insert(tier_id);
         Ok((DtoValue::map([("ret", DtoValue::from("ok")), ("id", DtoValue::from(tier_id))]), pushes))
     }
 
@@ -256,8 +283,10 @@ impl SignAndOnlineService {
             .unwrap_or_default();
         let super_acc = self.super_checkin_acc.get(&uid).copied().unwrap_or(0);
         let online_tiers = set_to_dto_vec(&self.claimed_online_tiers, uid);
+        let open_online_tiers = set_to_dto_vec(&self.claimed_open_online_tiers, uid);
+        let online_day = self.online_day_bucket.get(&uid).copied().unwrap_or(0);
 
-        if sign_days == 0 && day_bucket == 0 && last_ts == 0 && !vip_claimed && acc_sign.is_empty() && rec_sign.is_empty() && super_days.is_empty() && super_acc == 0 && online_tiers.is_empty() {
+        if sign_days == 0 && day_bucket == 0 && last_ts == 0 && !vip_claimed && acc_sign.is_empty() && rec_sign.is_empty() && super_days.is_empty() && super_acc == 0 && online_tiers.is_empty() && open_online_tiers.is_empty() {
             return None;
         }
         Some(DtoValue::map([
@@ -270,6 +299,8 @@ impl SignAndOnlineService {
             ("super_days", DtoValue::Map(super_days)),
             ("super_acc", DtoValue::from(super_acc)),
             ("online_tiers", DtoValue::Array(online_tiers)),
+            ("open_online_tiers", DtoValue::Array(open_online_tiers)),
+            ("online_day", DtoValue::from(online_day)),
         ]))
     }
 
@@ -290,6 +321,10 @@ impl SignAndOnlineService {
         import_u32_set(m, "acc_sign", uid, &mut self.acc_sign_claimed);
         import_u32_set(m, "rec_sign", uid, &mut self.recharge_sign_claimed);
         import_u32_set(m, "online_tiers", uid, &mut self.claimed_online_tiers);
+        import_u32_set(m, "open_online_tiers", uid, &mut self.claimed_open_online_tiers);
+        if let Some(v) = m.get("online_day").and_then(DtoValue::as_u64).filter(|&v| v > 0) {
+            self.online_day_bucket.insert(uid, v);
+        }
         if let Some(sm) = m.get("super_days").and_then(DtoValue::as_map) {
             let map: BTreeMap<u32, u32> = sm.iter().filter_map(|(k, v)| Some((k.parse().ok()?, v.as_u32()?))).collect();
             if !map.is_empty() {
@@ -316,6 +351,7 @@ pub struct DailyTaskEngine {
     pub(super) active_points: BTreeMap<u64, u32>,
     pub(super) claimed_score_boxes: BTreeMap<u64, BTreeSet<u32>>,
     pub(super) completed_main_tasks: BTreeMap<u64, BTreeSet<u32>>,
+    pub(super) day_buckets: BTreeMap<u64, u64>,
 }
 
 fn daily_task_spec(task_id: u32) -> (u32, u32) {
@@ -390,6 +426,21 @@ impl DailyTaskEngine {
         self.active_points.remove(&uid);
         self.claimed_score_boxes.remove(&uid);
         self.completed_main_tasks.remove(&uid);
+        self.day_buckets.remove(&uid);
+    }
+
+    pub fn ensure_day(&mut self, uid: u64, now_ts: u64) {
+        if now_ts == 0 {
+            return;
+        }
+        let day = now_ts / 86_400;
+        let prev = self.day_buckets.get(&uid).copied().unwrap_or(day);
+        if prev != day {
+            self.tasks.remove(&uid);
+            self.active_points.remove(&uid);
+            self.claimed_score_boxes.remove(&uid);
+        }
+        self.day_buckets.insert(uid, day);
     }
 
     pub fn record_progress(&mut self, uid: u64, task_id: u32, add_num: u32, _target: u32) {
@@ -419,6 +470,11 @@ impl DailyTaskEngine {
             return Some(PushPacket { callback_name: "dailytask.updateTask".to_owned(), ret: payload, time: 0 });
         }
         None
+    }
+
+    pub fn get_info_at(&mut self, player: &PlayerState, now_ts: u64) -> DtoValue {
+        self.ensure_day(player.uid, now_ts);
+        self.get_info(player)
     }
 
     pub fn get_info(&mut self, player: &PlayerState) -> DtoValue {
@@ -454,6 +510,7 @@ impl DailyTaskEngine {
     }
 
     pub fn receive_task(&mut self, player: &mut PlayerState, task_id: u32, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+        self.ensure_day(player.uid, now_ts);
         self.ensure_seeded(player.uid);
         let gained_score = {
             let prog = self.tasks.get(&player.uid).and_then(|m| m.get(&task_id)).ok_or("task_not_found")?;
@@ -486,6 +543,7 @@ impl DailyTaskEngine {
     }
 
     pub fn receive_active_point(&mut self, player: &mut PlayerState, score_threshold: u32, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+        self.ensure_day(player.uid, now_ts);
         if score_threshold == 0 || self.active_points.get(&player.uid).copied().unwrap_or(0) < score_threshold {
             return Err("active_point_not_enough");
         }
@@ -499,6 +557,7 @@ impl DailyTaskEngine {
 
     pub fn receive_all_task(&mut self, player: &mut PlayerState, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
         const ACTIVE_BOX_SCORES: [u32; 5] = [30, 60, 90, 120, 185];
+        self.ensure_day(player.uid, now_ts);
         self.ensure_seeded(player.uid);
         let (mut claimed_tasks, mut added_score) = (0u32, 0u32);
         if let Some(task_map) = self.tasks.get(&player.uid) {
@@ -575,6 +634,7 @@ impl DailyTaskEngine {
         let active_pt = self.active_points.get(&uid).copied().unwrap_or(0);
         let boxes = set_to_dto_vec(&self.claimed_score_boxes, uid);
         let main_tasks = set_to_dto_vec(&self.completed_main_tasks, uid);
+        let day_bucket = self.day_buckets.get(&uid).copied().unwrap_or(0);
         if tasks_map.is_empty() && active_pt == 0 && boxes.is_empty() && main_tasks.is_empty() {
             return None;
         }
@@ -583,12 +643,16 @@ impl DailyTaskEngine {
             ("active_points", DtoValue::from(active_pt)),
             ("claimed_boxes", DtoValue::Array(boxes)),
             ("completed_main", DtoValue::Array(main_tasks)),
+            ("day_bucket", DtoValue::from(day_bucket)),
         ]))
     }
 
     pub fn import_player_state(&mut self, uid: u64, data: &DtoValue) {
         let Some(m) = data.as_map() else { return };
         self.ensure_seeded(uid);
+        if let Some(d) = m.get("day_bucket").and_then(DtoValue::as_u64).filter(|&d| d > 0) {
+            self.day_buckets.insert(uid, d);
+        }
         if let Some(tm) = m.get("tasks").and_then(DtoValue::as_map) {
             let map = self.tasks.entry(uid).or_default();
             for (k, v) in tm {
@@ -735,7 +799,8 @@ impl EatChickenService {
     pub const BONUS_GOLD: i64 = 50;
 
     pub fn window_for_timestamp(now_ts: u64) -> u32 {
-        match (now_ts % 86_400) / 3_600 {
+        let local_ts = now_ts.saturating_add(7 * 3_600);
+        match (local_ts % 86_400) / 3_600 {
             12..=13 => 1,
             18..=19 => 2,
             21..=22 => 3,
@@ -755,11 +820,18 @@ impl EatChickenService {
     }
 
     pub fn get_info(&self, uid: u64, now_ts: u64) -> DtoValue {
-        DtoValue::Bool(!self.eaten_slots.contains(&(uid, now_ts / 86_400, Self::window_for_timestamp(now_ts).max(1))))
+        let local_day = now_ts.saturating_add(7 * 3_600) / 86_400;
+        let window = Self::window_for_timestamp(now_ts);
+        if window == 0 {
+            return DtoValue::Bool(false);
+        }
+        DtoValue::Bool(!self.eaten_slots.contains(&(uid, local_day, window)))
     }
 
     pub fn eat_chicken(&mut self, player: &mut PlayerState, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        if !self.eaten_slots.insert((player.uid, now_ts / 86_400, Self::window_for_timestamp(now_ts).max(1))) {
+        let local_day = now_ts.saturating_add(7 * 3_600) / 86_400;
+        let slot = Self::window_for_timestamp(now_ts).max(1);
+        if !self.eaten_slots.insert((player.uid, local_day, slot)) {
             return Err("already_eaten");
         }
         player.execution = player.execution.saturating_add(Self::EXEC_GAIN);

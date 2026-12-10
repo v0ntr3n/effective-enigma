@@ -104,6 +104,9 @@ pub struct WorldBossAndRebelEngine {
     pub(super) boss_damage: BTreeMap<u64, u64>,
     pub(super) boss_attack_num: BTreeMap<u64, u32>,
     pub(super) boss_last_attack_time: BTreeMap<u64, u64>,
+    pub(super) boss_open_box_day: BTreeMap<u64, u64>,
+    pub(super) boss_open_box_num: BTreeMap<u64, u32>,
+    pub(super) fiend_open_box_day: BTreeMap<u64, u64>,
     pub(super) rebel_players: BTreeMap<u64, RebelPlayerState>,
     pub(super) active_rebels: BTreeMap<u64, Vec<RebelInstance>>,
 }
@@ -122,6 +125,9 @@ impl WorldBossAndRebelEngine {
             boss_damage: BTreeMap::new(),
             boss_attack_num: BTreeMap::new(),
             boss_last_attack_time: BTreeMap::new(),
+            boss_open_box_day: BTreeMap::new(),
+            boss_open_box_num: BTreeMap::new(),
+            fiend_open_box_day: BTreeMap::new(),
             rebel_players: BTreeMap::new(),
             active_rebels: BTreeMap::new(),
         }
@@ -403,6 +409,71 @@ impl WorldBossAndRebelEngine {
         Ok((DtoValue::from("ok"), pushes))
     }
 
+    pub fn get_rebel_damage_reward(&mut self, player: &mut PlayerState, reward_id: u32, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+        if reward_id == 0 {
+            return Err("invalid_reward_id");
+        }
+        if self.rebel_players.get(&player.uid).is_some_and(|s| s.damage_reward_claimed.contains(&reward_id)) {
+            return Err("already_claimed");
+        }
+        let rewards = [RewardEntry::Copper(25_000), RewardEntry::Item { tid: 17_002, qty: 2 }];
+        let pushes = grant_rewards_to_player(player, &rewards, now_ts)?;
+        self.rebel_players.entry(player.uid).or_default().damage_reward_claimed.insert(reward_id);
+        Ok((DtoValue::from("ok"), pushes))
+    }
+
+    pub fn one_key_rebel_damage_reward(&mut self, player: &mut PlayerState, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+        let mut to_claim = Vec::new();
+        {
+            let st = self.rebel_players.entry(player.uid).or_default();
+            if st.damage > 0 {
+                for id in 1..=20u32 {
+                    if !st.damage_reward_claimed.contains(&id) {
+                        to_claim.push(id);
+                    }
+                }
+            }
+        }
+        if to_claim.is_empty() {
+            return Err("already_claimed");
+        }
+        let n = to_claim.len() as i64;
+        let rewards = [RewardEntry::Copper(25_000 * n), RewardEntry::Item { tid: 17_002, qty: (2 * to_claim.len()) as u32 }];
+        let pushes = grant_rewards_to_player(player, &rewards, now_ts)?;
+        let st = self.rebel_players.entry(player.uid).or_default();
+        for id in to_claim {
+            st.damage_reward_claimed.insert(id);
+        }
+        Ok((DtoValue::from("ok"), pushes))
+    }
+
+    pub fn boss_open_box(&mut self, player: &mut PlayerState, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+        let day = now_ts / 86_400;
+        let same_day = self.boss_open_box_day.get(&player.uid).copied() == Some(day);
+        let opened = if same_day { self.boss_open_box_num.get(&player.uid).copied().unwrap_or(0) } else { 0 };
+        if opened >= 1 {
+            return Err("already_claimed");
+        }
+        let rewards = [RewardEntry::Gold(50), RewardEntry::Copper(50_000)];
+        let pushes = grant_rewards_to_player(player, &rewards, now_ts)?;
+        self.boss_open_box_day.insert(player.uid, day);
+        self.boss_open_box_num.insert(player.uid, opened + 1);
+        let rw_dto = DtoValue::Array(rewards.into_iter().map(RewardEntry::to_triplet_dto).collect());
+        Ok((DtoValue::map([("ret", DtoValue::from("ok")), ("reward", rw_dto)]), pushes))
+    }
+
+    pub fn fiend_open_box(&mut self, player: &mut PlayerState, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+        let day = now_ts / 86_400;
+        if self.fiend_open_box_day.get(&player.uid).copied() == Some(day) {
+            return Err("already_claimed");
+        }
+        let rewards = [RewardEntry::Gold(50), RewardEntry::Copper(50_000)];
+        let pushes = grant_rewards_to_player(player, &rewards, now_ts)?;
+        self.fiend_open_box_day.insert(player.uid, day);
+        let rw_dto = DtoValue::Array(rewards.into_iter().map(RewardEntry::to_triplet_dto).collect());
+        Ok((DtoValue::map([("ret", DtoValue::from("ok")), ("reward", rw_dto)]), pushes))
+    }
+
     pub fn get_boss_data(&self, player: &PlayerState, now_ts: u64) -> DtoValue {
         let atk_hp = self.boss_damage.get(&player.uid).copied().unwrap_or(0);
         DtoValue::map([
@@ -481,6 +552,12 @@ impl WorldBossAndRebelEngine {
 
     pub fn get_boss_fiend_info(&self, player: &PlayerState, now_ts: u64) -> DtoValue {
         let atk_hp = self.boss_damage.get(&player.uid).copied().unwrap_or(0);
+        let day = now_ts / 86_400;
+        let open_box_num = if self.boss_open_box_day.get(&player.uid).copied() == Some(day) {
+            self.boss_open_box_num.get(&player.uid).copied().unwrap_or(0)
+        } else {
+            0
+        };
         DtoValue::map([
             (
                 "boss",
@@ -506,7 +583,8 @@ impl WorldBossAndRebelEngine {
                     ("atk_hp", DtoValue::from(atk_hp)),
                     ("total_atk_hp", DtoValue::from(atk_hp)),
                     ("cd_num", DtoValue::from(0u32)),
-                    ("open_box_num", DtoValue::from(0u32)),
+                    ("open_num", DtoValue::from(open_box_num)),
+                    ("open_box_num", DtoValue::from(open_box_num)),
                     ("attack_time", DtoValue::from(self.boss_last_attack_time.get(&player.uid).copied().unwrap_or(0))),
                     ("attack_num", DtoValue::from(self.boss_attack_num.get(&player.uid).copied().unwrap_or(0))),
                     ("buy_num", DtoValue::from(0u32)),
@@ -521,8 +599,14 @@ impl WorldBossAndRebelEngine {
     }
 
     pub fn get_fiend_info(&self, now_ts: u64) -> DtoValue {
+        self.get_fiend_info_for_uid(0, now_ts)
+    }
+
+    pub fn get_fiend_info_for_uid(&self, uid: u64, now_ts: u64) -> DtoValue {
+        let day = now_ts / 86_400;
+        let is_open_box = uid > 0 && self.fiend_open_box_day.get(&uid).copied() == Some(day);
         DtoValue::map([
-            ("is_open_box", DtoValue::from(false)),
+            ("is_open_box", DtoValue::from(is_open_box)),
             ("kill_uid", DtoValue::from(0u64)),
             ("magic", DtoValue::map([("cur_magic", DtoValue::from(0u32)), ("max_magic", DtoValue::from(100u32)), ("level", DtoValue::from(1u32)), ("reset_time", DtoValue::from(now_ts))])),
             (
@@ -556,14 +640,20 @@ impl WorldBossAndRebelEngine {
         let dmg = self.boss_damage.get(&uid).copied();
         let atk_num = self.boss_attack_num.get(&uid).copied();
         let last_atk = self.boss_last_attack_time.get(&uid).copied();
+        let boss_box_day = self.boss_open_box_day.get(&uid).copied();
+        let boss_box_num = self.boss_open_box_num.get(&uid).copied();
+        let fiend_box_day = self.fiend_open_box_day.get(&uid).copied();
         let rebel = self.rebel_players.get(&uid);
-        if dmg.is_none() && atk_num.is_none() && last_atk.is_none() && rebel.is_none() {
+        if dmg.is_none() && atk_num.is_none() && last_atk.is_none() && boss_box_day.is_none() && fiend_box_day.is_none() && rebel.is_none() {
             return None;
         }
         let mut root = BTreeMap::from([
             ("boss_damage".to_owned(), DtoValue::from(dmg.unwrap_or(0))),
             ("boss_attack_num".to_owned(), DtoValue::from(atk_num.unwrap_or(0))),
             ("boss_last_attack_time".to_owned(), DtoValue::from(last_atk.unwrap_or(0))),
+            ("boss_open_box_day".to_owned(), DtoValue::from(boss_box_day.unwrap_or(0))),
+            ("boss_open_box_num".to_owned(), DtoValue::from(boss_box_num.unwrap_or(0))),
+            ("fiend_open_box_day".to_owned(), DtoValue::from(fiend_box_day.unwrap_or(0))),
         ]);
         if let Some(r) = rebel {
             root.insert(
@@ -593,6 +683,15 @@ impl WorldBossAndRebelEngine {
         }
         if let Some(v) = m.get("boss_last_attack_time").and_then(DtoValue::as_u64).filter(|&v| v > 0) {
             self.boss_last_attack_time.insert(uid, v);
+        }
+        if let Some(v) = m.get("boss_open_box_day").and_then(DtoValue::as_u64).filter(|&v| v > 0) {
+            self.boss_open_box_day.insert(uid, v);
+        }
+        if let Some(v) = m.get("boss_open_box_num").and_then(DtoValue::as_u32).filter(|&v| v > 0) {
+            self.boss_open_box_num.insert(uid, v);
+        }
+        if let Some(v) = m.get("fiend_open_box_day").and_then(DtoValue::as_u64).filter(|&v| v > 0) {
+            self.fiend_open_box_day.insert(uid, v);
         }
         if let Some(rm) = m.get("rebel").and_then(DtoValue::as_map) {
             let mut st = RebelPlayerState::default();

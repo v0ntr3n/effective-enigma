@@ -385,7 +385,7 @@ impl GameplayEngine {
 
                 // --- Trial Tower & Purgatory (`dota.*`, `tmDota.*`, `timeMachineDotaTop.*`, `purgatory.*`) ---
                 "dota.getInfo" | "dota.getDotaInfo" | "purgatory.getInfo" | "purgatory.getPurgatoryInfo" => {
-                    Ok((if is_tm { tm_dota_tower } else { dota_tower }).get_info(uid))
+                    Ok((if is_tm { tm_dota_tower } else { dota_tower }).get_info_at(uid, now_ts))
                 }
                 "dota.attack" | "dota.attackNormalTower" | "dota.attackElite" | "dota.attackEliteTower"
                 | "purgatory.attack" | "purgatory.attackPurgatory" => {
@@ -474,7 +474,7 @@ impl GameplayEngine {
                     ].into_iter().map(RewardEntry::to_triplet_dto).collect();
                     Ok(DtoValue::map([("reward", DtoValue::Array(reward_dto)), ("sweep_num", DtoValue::from(completed))]))
                 }
-                "timeMachineDotaTop.getInfo" => Ok(tm_dota_tower.top_get_info(uid)),
+                "timeMachineDotaTop.getInfo" => Ok(tm_dota_tower.top_get_info_at(uid, now_ts)),
                 "timeMachineDotaTop.getLayerRank" => Ok(tm_dota_tower.top_get_layer_rank(&active_players[&uid], active_players)),
                 "timeMachineDotaTop.getRankHistory" => Ok(tm_dota_tower.top_get_rank_history(uid, now_ts)),
                 "timeMachineDotaTop.recTodayReward" => {
@@ -523,6 +523,13 @@ impl GameplayEngine {
                     let cnt = req_pos_u32(req, 0, 1, "invalid_buy_num")?;
                     push_res(world_boss_rebel.buy_rebel_atk_num(active_players.get_mut(&uid).unwrap(), cnt, now_ts), client_pushes)
                 }
+                "rebel.getDamageReward" => {
+                    let rid = req_pos_u32(req, 0, 1, "invalid_reward_id")?;
+                    push_res(world_boss_rebel.get_rebel_damage_reward(active_players.get_mut(&uid).unwrap(), rid, now_ts), client_pushes)
+                }
+                "rebel.oneKeyGetDamageReward" => {
+                    push_res(world_boss_rebel.one_key_rebel_damage_reward(active_players.get_mut(&uid).unwrap(), now_ts), client_pushes)
+                }
                 "boss.getBossData" | "boss.getInfo" => Ok(world_boss_rebel.get_boss_data(&active_players[&uid], now_ts)),
                 "boss.attack" | "boss.attackBoss" => {
                     let out = world_boss_rebel.attack_boss(active_players.get_mut(&uid).unwrap(), copy, now_ts);
@@ -533,8 +540,14 @@ impl GameplayEngine {
                     }
                     push_res(out, client_pushes)
                 }
+                "boss.openBox" => {
+                    push_res(world_boss_rebel.boss_open_box(active_players.get_mut(&uid).unwrap(), now_ts), client_pushes)
+                }
                 "boss.getFiendInfo" => Ok(world_boss_rebel.get_boss_fiend_info(&active_players[&uid], now_ts)),
-                "fiend.getFiendInfo" | "fiend.enter" => Ok(world_boss_rebel.get_fiend_info(now_ts)),
+                "fiend.getFiendInfo" | "fiend.enter" => Ok(world_boss_rebel.get_fiend_info_for_uid(uid, now_ts)),
+                "fiend.openBox" => {
+                    push_res(world_boss_rebel.fiend_open_box(active_players.get_mut(&uid).unwrap(), now_ts), client_pushes)
+                }
 
                 // --- Territory Exploration (`discover.*`) ---
                 "discover.getRewardCity" | "discover.getInfo" => Ok(discover.get_reward_city(uid)),

@@ -1044,25 +1044,30 @@ pub(super) fn build_sign_info_value(profile: &PlayerProfile, now_ts: u64) -> Val
     let sign = sub_obj_ref(profile, "sign");
     let sign_num = obj_u64(sign, "sign_num", 0) as i32;
     let last_sign_time = obj_u64(sign, "last_sign_time", 0);
-    let last_vip_multi = obj_u64(sign, "last_sign_vip_multi", 0) as i32;
+    let vip_sign_time = obj_u64(sign, "vip_sign_time", 0);
+    let same_vip_day = vip_sign_time > 0 && (vip_sign_time / 86_400) == day_bucket;
+    let last_vip_multi = if same_vip_day || vip_sign_time == 0 {
+        obj_u64(sign, "last_sign_vip_multi", 0) as i32
+    } else {
+        0
+    };
     let rech_sign_num = obj_u64(sign, "recharge_sign_num", 0) as i32;
     let last_rech_sign_time = obj_u64(sign, "last_recharge_sign_time", 0);
     let same_rech_day = obj_u64(sign, "recharge_day_bucket", u64::MAX) == day_bucket;
     let today_nb = if same_rech_day { obj_u64(sign, "today_recharge_nb", 0) } else { 0 };
-    let effective_nb = today_nb.max(profile.gold_recharge_accum_all);
+    let today_rmb = today_nb / 10;
     let prev_va_rs = if same_rech_day { nested_ref(sign, "va_recharge_sign") } else { empty_json_map() };
-    let va_rs_entries: Vec<(String, Value)> = [8u64, 40, 100]
-        .into_iter()
-        .filter_map(|tier| {
-            let k = tier.to_string();
-            prev_va_rs
-                .get(&k)
-                .and_then(PlayerJson::as_bool)
-                .map(|c| (k.clone(), Value::Bool(c)))
-                .or_else(|| (effective_nb >= tier).then_some((k, Value::Bool(false))))
-        })
+    let mut va_rs_map: BTreeMap<String, Value> = prev_va_rs
+        .iter()
+        .filter_map(|(k, v)| v.as_bool().map(|c| (k.clone(), Value::Bool(c))))
         .collect();
-    let va_rs_val = if va_rs_entries.is_empty() { Value::empty_array() } else { Value::map(va_rs_entries) };
+    for tier in [8u64, 40, 100] {
+        let k = tier.to_string();
+        if !va_rs_map.contains_key(&k) && today_nb >= tier {
+            va_rs_map.insert(k, Value::Bool(false));
+        }
+    }
+    let va_rs_val = if va_rs_map.is_empty() { Value::empty_array() } else { Value::map(va_rs_map) };
     let lv = profile.level.max(1) as i32;
     vmap!(
         "uid" => profile.uid,
@@ -1076,9 +1081,9 @@ pub(super) fn build_sign_info_value(profile: &PlayerProfile, now_ts: u64) -> Val
         "level_recharge" => lv,
         "recharge_sign_num" => rech_sign_num,
         "last_recharge_sign_time" => last_rech_sign_time,
-        "vip_sign_time" => 0u64,
-        "rechargeRmb" => today_nb,
-        "today_gold_all" => effective_nb,
+        "vip_sign_time" => vip_sign_time,
+        "rechargeRmb" => today_rmb,
+        "today_gold_all" => today_nb,
         "acc_got" => json_u32_array_to_amf(sign.get("acc_got")),
         "va_sign" => Value::empty_array(),
         "va_recharge_sign" => va_rs_val,
@@ -1131,8 +1136,8 @@ pub(super) fn build_eight_years_info(profile: &PlayerProfile, now_ts: u64) -> Va
     let task_entries: Vec<(String, Value)> = (1..=15u32)
         .map(|tid| {
             let tk = tid.to_string();
-            let st = if obj_bool(task_claimed, &tk, false) { 3 } else { 2 };
-            (tk, vmap!("rate" => 10, "status" => st))
+            let st = if obj_bool(task_claimed, &tk, false) { 3 } else { 1 };
+            (tk, vmap!("rate" => 0, "status" => st))
         })
         .collect();
     let dinner_score = obj_u64(m, "dinner_score", 50) as i32;

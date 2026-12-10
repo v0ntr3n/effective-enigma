@@ -490,6 +490,7 @@ pub struct DotaPlayerState {
     pub purgatory_attack_time: u32,
     pub purgatory_last_layer: u32,
     pub top_is_rec_day: u32,
+    pub top_rec_day_bucket: u64,
     pub top_claimed_rank_days: BTreeSet<u64>,
 }
 
@@ -513,6 +514,7 @@ impl Default for DotaPlayerState {
             purgatory_attack_time: 0,
             purgatory_last_layer: 1,
             top_is_rec_day: 0,
+            top_rec_day_bucket: 0,
             top_claimed_rank_days: BTreeSet::new(),
         }
     }
@@ -643,10 +645,20 @@ impl DotaTowerEngine {
     }
 
     pub fn get_info(&mut self, uid: u64) -> DtoValue {
+        self.get_info_at(uid, 0)
+    }
+
+    pub fn get_info_at(&mut self, uid: u64, now_ts: u64) -> DtoValue {
         let st = self.players.entry(uid).or_default();
         let normal_lives = (Self::DEFEAT_LIMIT + st.normal_buy_attack_num).saturating_sub(st.defeat_num + st.normal_buy_attack_num_used);
         let elite_lives = (Self::ELITE_DAILY_FREE_LIMIT + st.elite_buy_attack_num).saturating_sub(st.elite_attack_num);
         let purgatory_lives = (Self::PURGATORY_DAILY_FREE_LIMIT + st.purgatory_buy_time).saturating_sub(st.purgatory_attack_time);
+        let has_rank_reward = if now_ts > 0 {
+            let yesterday_ts = (now_ts / 86_400).saturating_sub(1) * 86_400;
+            st.normal_max_layer > 0 && !st.top_claimed_rank_days.contains(&yesterday_ts)
+        } else {
+            st.normal_max_layer > 0 && st.top_claimed_rank_days.is_empty()
+        };
         DtoValue::map([
             ("normal_layer", DtoValue::from(st.normal_layer)),
             ("normal_max_layer", DtoValue::from(st.normal_max_layer)),
@@ -670,7 +682,7 @@ impl DotaTowerEngine {
             ("purgatory_last_layer", DtoValue::from(st.purgatory_last_layer.max(1))),
             ("attack_num", DtoValue::from(purgatory_lives)),
             ("attack_num_recover_time", DtoValue::from(0u32)),
-            ("rank_reward", DtoValue::from(st.normal_max_layer > 0 && st.top_claimed_rank_days.is_empty())),
+            ("rank_reward", DtoValue::from(has_rank_reward)),
         ])
     }
 
@@ -962,7 +974,7 @@ impl DotaTowerEngine {
         let mut pushes = grant_rewards_to_player(player, &rewards, now_ts)?;
         let st = self.players.entry(player.uid).or_default();
         st.normal_layer = target;
-        st.is_open = 0;
+        st.is_open = u32::from(Self::is_box_floor(target));
         if let Some(field) = player.add_currency_by_price_type(10, total_tower_coin) {
             pushes.push(PlayerState::build_user_update_push([field], now_ts));
         }
@@ -1007,7 +1019,7 @@ impl DotaTowerEngine {
         st.normal_layer = end_layer;
         st.normal_max_layer = st.normal_max_layer.max(end_layer);
         st.normal_max_attack_layer = st.normal_max_attack_layer.max(end_layer);
-        st.is_open = 0;
+        st.is_open = u32::from(Self::is_box_floor(end_layer));
 
         let dota_dto = DtoValue::Array(dota_entries.into_iter().map(RewardEntry::to_triplet_dto).collect());
         let box_dto = if box_key_qty > 0 {
@@ -1026,8 +1038,18 @@ impl DotaTowerEngine {
     }
 
     pub fn top_get_info(&mut self, uid: u64) -> DtoValue {
+        self.top_get_info_at(uid, 0)
+    }
+
+    pub fn top_get_info_at(&mut self, uid: u64, now_ts: u64) -> DtoValue {
         let st = self.players.entry(uid).or_default();
-        DtoValue::map([("err", DtoValue::from("ok")), ("curStage", DtoValue::from(1u32)), ("isRecDay", DtoValue::from(st.top_is_rec_day))])
+        let is_rec_day = if now_ts > 0 {
+            let day = now_ts / 86_400;
+            u32::from(st.top_is_rec_day == 1 && (st.top_rec_day_bucket == 0 || st.top_rec_day_bucket == day))
+        } else {
+            st.top_is_rec_day
+        };
+        DtoValue::map([("err", DtoValue::from("ok")), ("curStage", DtoValue::from(1u32)), ("isRecDay", DtoValue::from(is_rec_day))])
     }
 
     pub fn top_get_layer_rank(&mut self, player: &PlayerState, all_players: &BTreeMap<u64, PlayerState>) -> DtoValue {
@@ -1111,11 +1133,14 @@ impl DotaTowerEngine {
     }
 
     pub fn top_rec_today_reward(&mut self, player: &mut PlayerState, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        if self.players.get(&player.uid).is_some_and(|st| st.top_is_rec_day == 1) {
+        let day = now_ts / 86_400;
+        if self.players.get(&player.uid).is_some_and(|st| st.top_is_rec_day == 1 && (st.top_rec_day_bucket == 0 || st.top_rec_day_bucket == day)) {
             return Ok((DtoValue::from("received"), Vec::new()));
         }
         let pushes = grant_rewards_to_player(player, &[RewardEntry::TowerCoin(10_000)], now_ts)?;
-        self.players.entry(player.uid).or_default().top_is_rec_day = 1;
+        let st = self.players.entry(player.uid).or_default();
+        st.top_is_rec_day = 1;
+        st.top_rec_day_bucket = day;
         Ok((DtoValue::from("ok"), pushes))
     }
 
@@ -1152,6 +1177,7 @@ impl DotaTowerEngine {
             ("purgatory_attack_time", DtoValue::from(st.purgatory_attack_time)),
             ("purgatory_last_layer", DtoValue::from(st.purgatory_last_layer)),
             ("top_is_rec_day", DtoValue::from(st.top_is_rec_day)),
+            ("top_rec_day_bucket", DtoValue::from(st.top_rec_day_bucket)),
             ("top_claimed_days", DtoValue::Array(st.top_claimed_rank_days.iter().copied().map(DtoValue::from).collect())),
         ]))
     }
@@ -1177,6 +1203,7 @@ impl DotaTowerEngine {
         st.purgatory_attack_time = u32_or("purgatory_attack_time", 0);
         st.purgatory_last_layer = u32_or("purgatory_last_layer", 1);
         st.top_is_rec_day = u32_or("top_is_rec_day", 0);
+        st.top_rec_day_bucket = m.get("top_rec_day_bucket").and_then(DtoValue::as_u64).unwrap_or(0);
         if let Some(arr) = m.get("top_claimed_days").and_then(DtoValue::as_array) {
             st.top_claimed_rank_days = arr.iter().filter_map(DtoValue::as_u64).collect();
         }

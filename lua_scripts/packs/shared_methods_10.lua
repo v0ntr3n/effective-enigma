@@ -643,7 +643,7 @@ a.itemIcon:showNewTip()a.img_icon:addChild(a.itemIcon)a.itemIcon:setTouchEnabled
 function(b,c)a:iconSelected(b,c)end)else a.itemIcon:removeFromParentAndCleanup(true)a.itemIcon=nil a:addItemIcon(b)end
 end S[6986]=function(a,b)if b then a.strongh_info={}for c,d in pairs(b)do local e={}c=tonumber(c)e["is_pass"]=false if d[
 "va_is_pass"]and d["va_is_pass"]==1 then e["is_pass"]=true end local f=BitArray:new()f:setDecimal2BitArray(d[
-"va_star_status"])e["get_reward"]=f e["box_reward_tag"]=b["va_strongh_box_reward"]a.strongh_info[c]=e end end end S[6987]
+"va_star_status"])e["get_reward"]=f e["box_reward_tag"]=d["va_strongh_box_reward"]a.strongh_info[c]=e end end end S[6987]
 =function(a,b)local c=function(b,c)local d=a:getSortWeight(b)local e=a:getSortWeight(c)if d==e then local f=a.titleData[
 b].titleCData.quality local g=a.titleData[c].titleCData.quality if f==g then return b<c else return f>g end else return
 a:getSortWeight(b)>a:getSortWeight(c)end end table.sort(b,c)end S[6988]=function(a,b)local c=0 if b and string.len(b)>0

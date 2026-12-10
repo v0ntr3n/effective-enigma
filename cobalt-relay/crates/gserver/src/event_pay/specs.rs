@@ -16,8 +16,8 @@ use super::helpers::{
     build_active_task_shop_shop_info, build_eight_years_info, build_month_card_info_value,
     build_quarter_info_value, build_sign_info_value, build_single_recharge_value, empty_json_map,
     get_sub_obj, grant_triplets, json_map_to_amf, json_u32_array_to_amf, nested_amf_ref,
-    nested_ref, obj_bool, obj_nested, obj_u64, set_sub_obj, sub_obj_ref, NormalizedDailyState,
-    Triplet,
+    nested_ref, obj_bool, obj_nested, obj_u64, set_sub_obj, sub_obj_ref, triplets_to_amf3,
+    NormalizedDailyState, Triplet,
 };
 
 fn build_open_carnival_achieve_value(
@@ -32,7 +32,23 @@ fn build_open_carnival_achieve_value(
     let daily_claimed = nested_ref(st, "daily_claimed");
     let discount_claimed = nested_ref(st, "discount_claimed");
     let recharge_claimed = nested_ref(st, "recharge_claimed");
+    let active_claimed = nested_ref(st, "claimed");
     let rmb = (profile.gold_recharge_accum_all / 10) as i32;
+    let build_active_arr = |slot: &str| -> Value {
+        let mut out = Vec::new();
+        for (ck, cv) in active_claimed {
+            if cv.as_u64().unwrap_or(0) == 0 && !cv.as_bool().unwrap_or(false) {
+                continue;
+            }
+            if let Some(id) = ck.rsplit('_').next().and_then(|s| s.parse::<i32>().ok()) {
+                if slot == "active_one" || ck.contains(slot) {
+                    out.push(vmap!("achieveId" => id, "isGet" => 1, "isReceive" => 1, "number" => 1));
+                }
+            }
+        }
+        Value::dense_array(out)
+    };
+    let active_one_arr = build_active_arr("active_one");
 
     Value::map((1..=max_days).map(|day| {
         let dk = day.to_string();
@@ -48,7 +64,7 @@ fn build_open_carnival_achieve_value(
                     "reward" => day_rech,
                     "recharge_num" => rmb,
                 ),
-                "active_one" => Value::empty_array(),
+                "active_one" => active_one_arr.clone(),
                 "active_two" => Value::empty_array(),
                 "active_three" => Value::empty_array(),
             ),
@@ -65,8 +81,8 @@ fn build_double_gift_info_value(profile: &PlayerProfile) -> Value {
     let gift_items: Vec<Value> = (1..=32u32)
         .map(|idx| {
             let k = idx.to_string();
-            let is_buy = if obj_u64(vouchers, &k, 0) > 0 { 1 } else { 0 };
-            let is_ex = if obj_u64(exchanged, &k, 0) > 0 { 1 } else { 0 };
+            let is_buy = obj_u64(vouchers, &k, 0) > 0;
+            let is_ex = obj_u64(exchanged, &k, 0) > 0;
             vmap!("is_buy" => is_buy, "is_exchange" => is_ex)
         })
         .collect();
@@ -158,6 +174,13 @@ fn build_xilian_act_info_value(profile: &PlayerProfile, state_key: &str) -> Valu
         (k, Value::Int(v))
     }));
 
+    let saved_fund = nested_ref(st, "fund_info");
+    let saved_charge = nested_ref(st, "charge_list");
+    let charge_list = Value::map((1..=30u32).map(|id| {
+        let k = id.to_string();
+        let claimed = obj_bool(saved_charge, &k, false) || obj_u64(saved_charge, &k, 0) > 0;
+        (k, Value::Bool(claimed))
+    }));
     let total_score = obj_u64(st, "total_score", 0) as i32;
     let use_score = obj_u64(st, "use_score", 0) as i32;
     vmap!(
@@ -172,12 +195,16 @@ fn build_xilian_act_info_value(profile: &PlayerProfile, state_key: &str) -> Valu
         "gift_list" => gift_list,
         "fund_high" => obj_bool(st, "fund_high", false),
         "activity_day" => obj_u64(st, "activity_day", 1).max(1) as i32,
-        "fund_info" => Value::dense_array(vec![Value::empty_array(), Value::empty_array()]),
+        "fund_info" => vmap!(
+            "1" => nested_amf_ref(saved_fund, "1"),
+            "2" => nested_amf_ref(saved_fund, "2"),
+        ),
         "charge_num" => if state_key == "act_counsellor_xilian" {
             u64_to_amf3(obj_u64(st, "charge_num", profile.gold_recharge_accum_all.saturating_mul(400)))
         } else {
             Value::Int((profile.gold_recharge_accum_all / 10) as i32)
         },
+        "charge_list" => charge_list,
         "total_recharge_list" => total_recharge_list,
     )
 }
@@ -198,6 +225,8 @@ enum FieldSpec {
     NestedEmptyObjs(&'static str, &'static [&'static str]),
     NestedDefaults(&'static str, &'static [(&'static str, u32)]),
     U32Arr(&'static str),
+    MapKeysU32Arr(&'static str),
+    Bool(&'static str, bool),
     NestedLen(&'static str),
     TopEventU64(&'static str, u64),
     TopEventRmbOrAccum(&'static str),
@@ -242,6 +271,16 @@ impl FieldSpec {
                 if out.is_empty() { Value::empty_array() } else { Value::map(out) }
             }
             Self::U32Arr(k) => json_u32_array_to_amf(st.get(k)),
+            Self::MapKeysU32Arr(k) => {
+                let mut ids: Vec<u32> = nested_ref(st, k)
+                    .iter()
+                    .filter(|(_, v)| v.as_u64().unwrap_or(0) > 0 || v.as_bool().unwrap_or(false))
+                    .filter_map(|(ek, _)| ek.parse::<u32>().ok())
+                    .collect();
+                ids.sort_unstable();
+                Value::dense_array(ids.into_iter().map(|id| Value::Int(id as i32)).collect())
+            }
+            Self::Bool(k, def) => Value::Bool(obj_bool(st, k, def) || obj_u64(st, k, 0) > 0),
             Self::NestedLen(k) => Value::Int(nested_ref(st, k).len() as i32),
             Self::TopEventU64(k, def) => u64_to_amf3(profile.event_state.get(k).and_then(PlayerJson::as_u64).unwrap_or(def)),
             Self::TopEventRmbOrAccum(k) => u64_to_amf3(
@@ -360,6 +399,9 @@ pub(super) static EVENT_INFO_SPECS: &[EventInfoSpec] = &[
         state_key: "act_limit",
         fields: &[
             ("ret", FieldSpec::ConstStr("ok")),
+            ("id", FieldSpec::Int("id", 1, 1)),
+            ("num", FieldSpec::Int("num", 0, 0)),
+            ("reward_record", FieldSpec::MapKeysU32Arr("received")),
             ("received", FieldSpec::Nested("received")),
             ("progress", FieldSpec::Nested("progress")),
         ],
@@ -402,10 +444,10 @@ pub(super) static EVENT_INFO_SPECS: &[EventInfoSpec] = &[
                 "login",
                 FieldSpec::SubMap(&[
                     ("act_day", FieldSpec::Int("act_day", 1, 1)),
-                    ("high_status", FieldSpec::Int("login_high", 0, 0)),
-                    ("rare_status", FieldSpec::Int("login_rare", 0, 0)),
+                    ("high_status", FieldSpec::Bool("login_high", false)),
+                    ("rare_status", FieldSpec::Bool("login_rare", false)),
                     ("login_info", FieldSpec::Nested("login_info")),
-                    ("all_status", FieldSpec::Int("login_all", 0, 0)),
+                    ("all_status", FieldSpec::Bool("login_all", false)),
                 ]),
             ),
             ("memory", FieldSpec::Nested("memory")),
@@ -415,9 +457,9 @@ pub(super) static EVENT_INFO_SPECS: &[EventInfoSpec] = &[
                     ("edict_score", FieldSpec::Int("edict_score", 0, 0)),
                     ("edict_info", FieldSpec::Nested("edict_info")),
                     ("box_open_num", FieldSpec::Int("box_open_num", 0, 0)),
-                    ("high_status", FieldSpec::Int("edict_high", 0, 0)),
-                    ("rare_status", FieldSpec::Int("edict_rare", 0, 0)),
-                    ("all_status", FieldSpec::Int("edict_all", 0, 0)),
+                    ("high_status", FieldSpec::Bool("edict_high", false)),
+                    ("rare_status", FieldSpec::Bool("edict_rare", false)),
+                    ("all_status", FieldSpec::Bool("edict_all", false)),
                 ]),
             ),
             ("task", FieldSpec::Nested("task")),
@@ -447,7 +489,7 @@ pub(super) static EVENT_INFO_SPECS: &[EventInfoSpec] = &[
                 ]),
             ),
             ("exchange", FieldSpec::Nested("exchange")),
-            ("gift_info", FieldSpec::Nested("gift_info")),
+            ("gift_info", FieldSpec::NestedDefaults("gift_info", &[("1", 0), ("2", 0)])),
         ],
     },
     EventInfoSpec {
@@ -498,7 +540,7 @@ pub(super) static EVENT_INFO_SPECS: &[EventInfoSpec] = &[
             ("edict_info", FieldSpec::Nested("edict_info")),
             ("sign_info", FieldSpec::Nested("sign_info")),
             ("task_info", FieldSpec::Nested("task_info")),
-            ("gift_info", FieldSpec::Nested("gift_info")),
+            ("gift_info", FieldSpec::NestedDefaults("gift_info", &[("1", 0), ("2", 0)])),
             ("gift_recv_reward", FieldSpec::Nested("gift_recv_reward")),
             ("gift_buy_count", FieldSpec::Int("gift_buy_count", 0, 0)),
         ],
@@ -525,8 +567,12 @@ pub(super) static EVENT_INFO_SPECS: &[EventInfoSpec] = &[
         state_key: "act_festival_valentine",
         fields: &[
             ("point", FieldSpec::Int("point", 0, 0)),
+            ("love_num", FieldSpec::Int("point", 0, 0)),
+            ("love_num_total", FieldSpec::Int("point", 0, 0)),
             ("unlock", FieldSpec::Int("unlock", 1, 0)),
             ("va_box", FieldSpec::Nested("va_box")),
+            ("va_rec_box", FieldSpec::MapKeysU32Arr("va_box")),
+            ("va_rewardId", FieldSpec::EmptyArr),
             ("total_reward", FieldSpec::Nested("va_box")),
         ],
     },
@@ -538,12 +584,14 @@ pub(super) static EVENT_INFO_SPECS: &[EventInfoSpec] = &[
             ("va_box", FieldSpec::Nested("va_box")),
             ("va_buy", FieldSpec::Nested("va_buy")),
             ("va_recharge", FieldSpec::Nested("va_recharge")),
+            ("va_receive", FieldSpec::Nested("va_receive")),
+            ("va_make", FieldSpec::Nested("va_make")),
         ],
     },
     EventInfoSpec {
         methods: &["activityHeroGift.getInfo"],
         state_key: "act_hero_gift",
-        fields: &[("gottenReward", FieldSpec::Nested("gottenReward"))],
+        fields: &[("gottenReward", FieldSpec::MapKeysU32Arr("gottenReward"))],
     },
     EventInfoSpec {
         methods: &["activityJigsaw.getInfo"],
@@ -551,7 +599,11 @@ pub(super) static EVENT_INFO_SPECS: &[EventInfoSpec] = &[
         fields: &[
             ("love", FieldSpec::Int("love", 0, 0)),
             ("lettreId", FieldSpec::Int("lettreId", 0, 0)),
+            ("va_jigsaw", FieldSpec::Nested("received")),
             ("received", FieldSpec::Nested("received")),
+            ("recv_list", FieldSpec::EmptyArr),
+            ("send_list", FieldSpec::EmptyArr),
+            ("love_time", FieldSpec::Int("love_time", 0, 0)),
         ],
     },
     EventInfoSpec {
@@ -559,6 +611,12 @@ pub(super) static EVENT_INFO_SPECS: &[EventInfoSpec] = &[
         state_key: "act_rare_treasure",
         fields: &[
             ("pool_generate", FieldSpec::NonZeroBool("pool_generate")),
+            ("coin", FieldSpec::Int("coin", 0, 0)),
+            ("pool", FieldSpec::Nested("pool")),
+            ("recharge", FieldSpec::RechargeDiv10),
+            ("recharge_use", FieldSpec::Int("recharge_use", 0, 0)),
+            ("daily_score", FieldSpec::Int("daily_score", 0, 0)),
+            ("daily_score_pos", FieldSpec::Int("daily_score_pos", 0, 0)),
             ("received", FieldSpec::Nested("received")),
             ("exchange_recharge", FieldSpec::Nested("exchange_recharge")),
             ("reset_count", FieldSpec::Int("reset_count", 0, 0)),
@@ -765,7 +823,21 @@ pub(super) fn try_handle_declarative_info(ctx: &mut RpcCtx<'_>, m: &str) -> RpcR
         "firstWeek.getInfo" => ctx.read_profile(|p| {
             let fw = sub_obj_ref(p, "first_week");
             let def_open = if p.gold_recharge_accum_all >= 2_000 { p.create_time.max(1) } else { 0 };
-            vmap!("open_time" => obj_u64(fw, "open_time", def_open), "va_reward" => nested_amf_ref(fw, "va_reward"))
+            let open_ts = obj_u64(fw, "open_time", def_open);
+            let rec_map = nested_amf_ref(fw, "va_reward");
+            let reward_ts = obj_u64(fw, "reward_time", 0);
+            vmap!(
+                "create_time" => u64_to_amf3(p.create_time.max(1)),
+                "open_time" => u64_to_amf3(open_ts),
+                "va_reward" => rec_map.clone(),
+                "va_rec_info" => vmap!(
+                    "1" => vmap!(
+                        "rechargeTime" => u64_to_amf3(open_ts),
+                        "rec" => rec_map,
+                        "rewardTime" => u64_to_amf3(reward_ts),
+                    ),
+                ),
+            )
         }),
         "crossGuildWar.getBaseInfo" => {
             let prev = ctx.store.is_tm_scope();
@@ -818,7 +890,7 @@ pub(super) fn try_handle_declarative_info(ctx: &mut RpcCtx<'_>, m: &str) -> RpcR
                 "treasure_cart" => Value::empty_array(),
                 "passenger_treasure_cart" => Value::empty_array(),
                 "card_end_time" => u64_to_amf3(obj_u64(st, "card_end_time", 0)),
-                "card_daily_reward" => obj_bool(st, "card_daily_reward", false),
+                "card_daily_reward" => obj_u64(st, "card_daily_day_bucket", 0) == (now_ts / 86_400),
             )
         }),
         "activityForwardPurchase.getInfo" => ctx.read_profile(|p| {
@@ -858,22 +930,39 @@ pub(super) fn try_handle_declarative_info(ctx: &mut RpcCtx<'_>, m: &str) -> RpcR
             let st = sub_obj_ref(p, "act_all_server_gift");
             let saved_buy = nested_ref(st, "buy");
             let saved_all = nested_ref(st, "all_buy_num");
+            let saved_free = nested_ref(st, "free");
+            let saved_task = nested_ref(st, "task");
             let buy_map = Value::map((1..=7u32).map(|d| {
                 let k = d.to_string();
-                let v = obj_u64(saved_buy, &k, 0) as i32;
-                (k, Value::Int(v))
+                (k.clone(), Value::Int(obj_u64(saved_buy, &k, 0) as i32))
+            }));
+            let free_map = Value::map((1..=7u32).map(|d| {
+                let k = d.to_string();
+                (k.clone(), Value::Int(obj_u64(saved_free, &k, 0) as i32))
+            }));
+            let task_map = Value::map((1..=7u32).map(|d| {
+                let dk = d.to_string();
+                let dsub = nested_ref(saved_task, &dk);
+                let inner = Value::map((1..=10u32).map(|tid| {
+                    let tk = tid.to_string();
+                    (tk.clone(), Value::Int(obj_u64(dsub, &tk, 0) as i32))
+                }));
+                (dk, inner)
             }));
             let all_map = Value::map((1..=7u32).map(|d| {
                 let k = d.to_string();
-                let v = obj_u64(saved_all, &k, 10) as i32;
-                (k, Value::Int(v))
+                (k.clone(), Value::Int(obj_u64(saved_all, &k, 10) as i32))
             }));
+            let abr = obj_bool(st, "all_buy_reward", false)
+                || !nested_ref(st, "all_buy_reward").is_empty();
+            let ablr = obj_bool(st, "all_buy_limit_reward", false)
+                || !nested_ref(st, "all_buy_limit_reward").is_empty();
             vmap!(
-                "free" => nested_amf_ref(st, "free"),
-                "all_buy_reward" => nested_amf_ref(st, "all_buy_reward"),
-                "all_buy_limit_reward" => nested_amf_ref(st, "all_buy_limit_reward"),
+                "free" => free_map,
+                "all_buy_reward" => abr,
+                "all_buy_limit_reward" => ablr,
                 "buy" => buy_map,
-                "task" => nested_amf_ref(st, "task"),
+                "task" => task_map,
                 "all_buy_num" => all_map,
             )
         }),
@@ -883,7 +972,7 @@ pub(super) fn try_handle_declarative_info(ctx: &mut RpcCtx<'_>, m: &str) -> RpcR
                 "halidom_list" => nested_amf_ref(st, "halidom_list"),
                 "fast_recv" => obj_u64(st, "fast_recv", 1) as i32,
                 "card_end_time" => u64_to_amf3(obj_u64(st, "card_end_time", 0)),
-                "card_daily_reward" => obj_bool(st, "card_daily_reward", false),
+                "card_daily_reward" => obj_u64(st, "card_daily_day_bucket", 0) == (now_ts / 86_400),
                 "last_recv_time" => u64_to_amf3(obj_u64(st, "last_recv_time", now_ts.saturating_sub(3_600))),
                 "cur_reward" => Value::empty_array(),
                 "last_calcu_time" => u64_to_amf3(obj_u64(st, "last_calcu_time", now_ts)),
@@ -1004,7 +1093,7 @@ pub(super) fn try_handle_declarative_info(ctx: &mut RpcCtx<'_>, m: &str) -> RpcR
                 "reward_info" => nested_amf_ref(st, "reward_info"),
             )
         }),
-        "activitySixYearFund.getInfo" => ctx.read_profile(|p| {
+        "activitySixYearFund.getInfo" | "activityAnniversary6Fund.getInfo" => ctx.read_profile(|p| {
             let st = sub_obj_ref(p, "six_year_fund");
             vmap!(
                 "recharge" => nested_amf_ref(st, "recharge"),
@@ -1013,34 +1102,126 @@ pub(super) fn try_handle_declarative_info(ctx: &mut RpcCtx<'_>, m: &str) -> RpcR
             )
         }),
         "activityFestivalReturn.getInfo" => ctx.read_profile(|p| {
-            let claimed = nested_amf_ref(sub_obj_ref(p, "rotating_event_state"), "activityFestivalReturn");
-            vmap!("ret" => "ok", "va_receive" => claimed.clone(), "claimed" => claimed)
-        }),
-        "activitySevenStar.getInfo" => ctx.read_profile(|p| {
-            let claimed = nested_amf_ref(sub_obj_ref(p, "rotating_event_state"), "activitySevenStar");
+            let rot = nested_ref(sub_obj_ref(p, "rotating_event_state"), "activityFestivalReturn");
+            let mut days: Vec<i32> = rot
+                .keys()
+                .filter_map(|k| k.rsplit('_').next().and_then(|s| s.parse::<i32>().ok()))
+                .collect();
+            days.sort_unstable();
+            days.dedup();
+            let va_rec = Value::dense_array(days.into_iter().map(Value::Int).collect());
             vmap!(
                 "ret" => "ok",
-                "claimed" => claimed,
+                "login_num" => 7,
+                "va_receive" => va_rec,
+                "claimed" => nested_amf_ref(sub_obj_ref(p, "rotating_event_state"), "activityFestivalReturn"),
+            )
+        }),
+        "activitySevenStar.getInfo" => ctx.read_profile(|p| {
+            let rot = nested_ref(sub_obj_ref(p, "rotating_event_state"), "activitySevenStar");
+            let is_rec = !rot.is_empty();
+            vmap!(
+                "ret" => "ok",
+                "is_rec" => is_rec,
+                "claimed" => nested_amf_ref(sub_obj_ref(p, "rotating_event_state"), "activitySevenStar"),
                 "crossInfo" => vmap!("arrRewardId" => Value::empty_array()),
             )
         }),
         "activitySignInJoy.getInfo" => ctx.read_profile(|p| {
             let rot = nested_ref(sub_obj_ref(p, "rotating_event_state"), "activitySignInJoy");
-            let sign_cnt = rot.len() as i32;
+            let mut sign_entries: BTreeMap<String, Value> = BTreeMap::new();
+            let mut add_up = 0i32;
+            for k in rot.keys() {
+                if let Some(day_s) = k.rsplit('_').next().filter(|s| s.parse::<u32>().is_ok()) {
+                    let is_addup = k.contains("addUpSign");
+                    if is_addup { add_up += 1; }
+                    sign_entries.insert(
+                        day_s.to_owned(),
+                        vmap!("isSign" => !is_addup, "isAddUpSign" => is_addup),
+                    );
+                }
+            }
             vmap!(
                 "ret" => "ok",
                 "level" => p.level as i32,
-                "add_up_sign_num" => sign_cnt,
-                "va_sign_info" => nested_amf_ref(sub_obj_ref(p, "rotating_event_state"), "activitySignInJoy"),
+                "add_up_sign_num" => add_up.max(sign_entries.len() as i32),
+                "va_sign_info" => if sign_entries.is_empty() { Value::empty_array() } else { Value::map(sign_entries) },
             )
         }),
-        "activitytask.getInfo"
-        | "activityAnniversary6SignIn.getInfo" => {
-            let prefix = m.split('.').next().unwrap_or(m);
-            ctx.read_profile(|p| {
-                vmap!("ret" => "ok", "claimed" => nested_amf_ref(sub_obj_ref(p, "rotating_event_state"), prefix))
-            })
-        }
+        "activityAnniversary6SignIn.getInfo" => ctx.read_profile(|p| {
+            let rot = nested_ref(sub_obj_ref(p, "rotating_event_state"), "activityAnniversary6SignIn");
+            let mut claimed_days: Vec<i32> = rot
+                .keys()
+                .filter_map(|k| k.rsplit('_').next().and_then(|s| s.parse::<i32>().ok()))
+                .collect();
+            claimed_days.sort_unstable();
+            claimed_days.dedup();
+            let sign_arr: Vec<Value> = (1..=7i32)
+                .map(|day| {
+                    let prog = if claimed_days.contains(&day) { 3 } else { 2 };
+                    vmap!("idx" => day, "progress" => prog)
+                })
+                .collect();
+            vmap!(
+                "ret" => "ok",
+                "sign" => Value::dense_array(sign_arr),
+                "supplement" => 0,
+                "claimed" => nested_amf_ref(sub_obj_ref(p, "rotating_event_state"), "activityAnniversary6SignIn"),
+            )
+        }),
+        "activitytask.getInfo" => ctx.read_profile(|p| {
+            let rot = nested_ref(sub_obj_ref(p, "rotating_event_state"), "activitytask");
+            let mut by_type: BTreeMap<i32, Vec<Value>> = BTreeMap::new();
+            for k in rot.keys() {
+                let parts: Vec<&str> = k.split('_').collect();
+                if parts.len() >= 3 {
+                    if let (Ok(t), Ok(id)) = (parts[parts.len() - 2].parse::<i32>(), parts[parts.len() - 1].parse::<i32>()) {
+                        by_type.entry(t).or_default().push(vmap!("id" => id, "is_reward" => 1));
+                    }
+                }
+            }
+            let out: Vec<Value> = by_type
+                .into_iter()
+                .map(|(t, recs)| vmap!("type" => t, "num" => 1, "reward_record" => Value::dense_array(recs)))
+                .collect();
+            Value::dense_array(out)
+        }),
+        "activityBusinessman.getInfo" => ctx.read_profile(|p| {
+            let st = sub_obj_ref(p, "act_businessman");
+            let mut out = vec![
+                ("all_num".to_owned(), Value::Int(obj_u64(st, "all_num", 0) as i32)),
+                ("recharge_id".to_owned(), Value::Int(obj_u64(st, "recharge_id", 0) as i32)),
+                ("recharge_num".to_owned(), Value::Int(obj_u64(st, "recharge_num", 0) as i32)),
+                ("schedule_full_time".to_owned(), u64_to_amf3(obj_u64(st, "schedule_full_time", 0))),
+                ("va_all".to_owned(), nested_amf_ref(st, "va_all")),
+            ];
+            let mut va_disc = Vec::with_capacity(12);
+            for i in 1..=12u32 {
+                let dk = format!("discount_num_{i}");
+                let v = obj_u64(st, &dk, 0) as i32;
+                out.push((dk, Value::Int(v)));
+                va_disc.push((i.to_string(), Value::Int(v)));
+            }
+            out.push(("va_discount_info".to_owned(), Value::map(va_disc)));
+            Value::map(out)
+        }),
+        "activityRechargeRebate.getInfo" => ctx.read_profile(|p| {
+            let st = sub_obj_ref(p, "act_day_rebate");
+            let rec_days = nested_ref(st, "received_days");
+            let day1_rec = i32::from(obj_u64(rec_days, "1", 0) > 0);
+            let rech_sum = obj_u64(st, "recharge_gold_sum", p.gold_recharge_accum_all);
+            let achieved = i32::from(rech_sum > 0);
+            let raffle_left = obj_u64(st, "raffle", 3) as i32;
+            vmap!(
+                "1" => vmap!(
+                    "achieved" => achieved,
+                    "received" => day1_rec,
+                    "recharge_gold_sum" => u64_to_amf3(rech_sum),
+                ),
+                "raffle" => raffle_left,
+                "va_reward" => Value::empty_array(),
+            )
+        }),
         _ => None,
     }
 }
@@ -1093,7 +1274,7 @@ pub(super) static BUCKET_CLAIM_SPECS: &[BucketClaimSpec] = &[
     },
     BucketClaimSpec {
         methods: &["activityPowerWheel.exchangeBox"],
-        state_key: "act_power_wheel", bucket: "va_box", store_bool: false, ret_map: false, id_offset: 1, allow_str_key: false,
+        state_key: "act_power_wheel", bucket: "va_box", store_bool: false, ret_map: false, id_offset: 0, allow_str_key: false,
         reward: &[(2, 0, 200), (4, 16_012, 1)],
     },
     BucketClaimSpec {
@@ -1103,7 +1284,7 @@ pub(super) static BUCKET_CLAIM_SPECS: &[BucketClaimSpec] = &[
     },
     BucketClaimSpec {
         methods: &["newYearGift.newYearGiftCode"],
-        state_key: "act_new_year_gift", bucket: "recive_info", store_bool: false, ret_map: false, id_offset: 0, allow_str_key: true,
+        state_key: "act_new_year_gift", bucket: "recive_info", store_bool: false, ret_map: true, id_offset: 0, allow_str_key: true,
         reward: &[(2, 0, 200), (1, 0, 100_000)],
     },
     BucketClaimSpec {
@@ -1113,12 +1294,12 @@ pub(super) static BUCKET_CLAIM_SPECS: &[BucketClaimSpec] = &[
     },
     BucketClaimSpec {
         methods: &["activityHeroGift.receiveGift"],
-        state_key: "act_hero_gift", bucket: "gottenReward", store_bool: false, ret_map: false, id_offset: 0, allow_str_key: false,
+        state_key: "act_hero_gift", bucket: "gottenReward", store_bool: false, ret_map: true, id_offset: 0, allow_str_key: false,
         reward: &[(2, 0, 200), (1, 0, 100_000)],
     },
     BucketClaimSpec {
         methods: &["activityRareTreasure.receiveReward"],
-        state_key: "act_rare_treasure", bucket: "received", store_bool: false, ret_map: false, id_offset: 0, allow_str_key: false,
+        state_key: "act_rare_treasure", bucket: "received", store_bool: false, ret_map: true, id_offset: 0, allow_str_key: false,
         reward: &[(2, 0, 200), (4, 16_012, 1)],
     },
     BucketClaimSpec {
@@ -1160,6 +1341,9 @@ pub(super) fn try_handle_bucket_claim(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m:
             Ok(opt) => opt.unwrap_or(1).to_string(),
             Err(code) => return rpc_err(code),
         }
+    } else if m == "activityPowerWheel.exchangeBox" {
+        let base = req.args.first().and_then(Value::as_i64).unwrap_or(0).max(0) as u32;
+        base.to_string()
     } else if spec.id_offset > 0 {
         let base = req.args.first().and_then(Value::as_i64).unwrap_or(0).max(0) as u32;
         (base + spec.id_offset).to_string()
@@ -1192,7 +1376,17 @@ pub(super) fn try_handle_bucket_claim(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m:
             set_sub_obj(p, spec.state_key, st);
             Ok((grant_triplets(p, spec.reward, now_ts)?.0, ()))
         },
-        |_, ()| if spec.ret_map { vmap!("ret" => "ok") } else { Value::String("ok".into()) },
+        |_, ()| {
+            if spec.ret_map {
+                vmap!(
+                    "ret" => "ok",
+                    "reward" => triplets_to_amf3(spec.reward),
+                    "extra" => Value::empty_array(),
+                )
+            } else {
+                Value::String("ok".into())
+            }
+        },
     )
 }
 

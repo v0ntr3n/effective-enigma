@@ -262,7 +262,7 @@ pub(super) fn try_handle_festival_activities_rpc(
                     }
                     let (d, _) = grant_triplets(p, row.reward, now_ts)?;
                     cell.insert("received_num".into(), PlayerJson::from(rec + 1));
-                    cell.insert("total".into(), PlayerJson::from((tot + 1).max(rec + 1)));
+                    cell.insert("total".into(), PlayerJson::from(tot.max(rec + 1)));
                     d
                 } else {
                     if is_buy_call {
@@ -358,7 +358,7 @@ pub(super) fn try_handle_festival_activities_rpc(
                         return Err(PlayerError::InvalidParameter("already_claimed".into()));
                     }
                     let (d, hs) = grant_triplets(p, rw, now_ts)?;
-                    fr.insert(k, PlayerJson::from(1u32));
+                    fr.insert(k, PlayerJson::from(now_ts));
                     p.va_recharge.insert("first_recharge".into(), PlayerJson::Object(fr));
                     Ok((d, hs, ()))
                 },
@@ -395,11 +395,15 @@ pub(super) fn try_handle_festival_activities_rpc(
                     if p.vip < req_vip {
                         return Err(PlayerError::InvalidParameter("vip_too_low".into()));
                     }
+                    let day_bucket = now_ts / 86_400;
                     let mut sign = get_sub_obj(p, "sign");
-                    if obj_u64(&sign, "last_sign_vip_multi", 0) > 0 {
+                    let vip_ts = obj_u64(&sign, "vip_sign_time", 0);
+                    let same_vip_day = vip_ts > 0 && (vip_ts / 86_400) == day_bucket;
+                    if same_vip_day || (vip_ts == 0 && obj_u64(&sign, "last_sign_vip_multi", 0) > 0) {
                         return Err(PlayerError::InvalidParameter("already_claimed".into()));
                     }
                     sign.insert("last_sign_vip_multi".into(), PlayerJson::from(1u32));
+                    sign.insert("vip_sign_time".into(), PlayerJson::from(now_ts));
                     set_sub_obj(p, "sign", sign);
                     p.grant_currency(CurrencyType::Gold, 100, now_ts);
                     Ok(())
@@ -416,7 +420,7 @@ pub(super) fn try_handle_festival_activities_rpc(
             ctx.mutate_sync(
                 |p| {
                     let mut sign = get_sub_obj(p, "sign");
-                    if obj_u64(&sign, "sign_num", 1) < req_days {
+                    if obj_u64(&sign, "sign_num", 0) < req_days {
                         return Err(PlayerError::InvalidParameter("sign_days_not_enough".into()));
                     }
                     let mut acc = sign.get("acc_got").and_then(PlayerJson::as_array).map(<[PlayerJson]>::to_vec).unwrap_or_default();
@@ -491,7 +495,14 @@ pub(super) fn try_handle_festival_activities_rpc(
                 return rpc_err("invalid_day");
             }
             ctx.mutate_sync_ok(|p| {
+                let cycle = (now_ts / 86_400) / 30;
                 let mut ss = get_sub_obj(p, "super_sign");
+                if obj_u64(&ss, "cycle", cycle) != cycle {
+                    ss.insert("signed".into(), PlayerJson::empty_object());
+                    ss.insert("acc_claimed".into(), PlayerJson::empty_object());
+                    ss.insert("sign_count".into(), PlayerJson::from(0u32));
+                }
+                ss.insert("cycle".into(), PlayerJson::from(cycle));
                 let mut signed = obj_nested(&ss, "signed");
                 let k = day.to_string();
                 if obj_u64(&signed, &k, 0) > 0 || obj_bool(&signed, &k, false) {
@@ -510,7 +521,14 @@ pub(super) fn try_handle_festival_activities_rpc(
         "superSign.receiveAccReward" | "superCheckin.fetchReward" => {
             let explicit_id = req.args.first().and_then(Value::as_i64).filter(|&v| v > 0).map(|v| v as u32);
             ctx.mutate_sync_ok(|p| {
+                let cycle = (now_ts / 86_400) / 30;
                 let mut ss = get_sub_obj(p, "super_sign");
+                if obj_u64(&ss, "cycle", cycle) != cycle {
+                    ss.insert("signed".into(), PlayerJson::empty_object());
+                    ss.insert("acc_claimed".into(), PlayerJson::empty_object());
+                    ss.insert("sign_count".into(), PlayerJson::from(0u32));
+                }
+                ss.insert("cycle".into(), PlayerJson::from(cycle));
                 let mut acc = obj_nested(&ss, "acc_claimed");
                 let box_id = match explicit_id {
                     Some(id) => id,
@@ -632,6 +650,7 @@ pub(super) fn try_handle_festival_activities_rpc(
                 Ok(opt) => opt.unwrap_or(1),
                 Err(code) => return rpc_err(code),
             };
+            let arg1 = req.args.get(1).and_then(Value::as_i64).unwrap_or(1).max(1) as u32;
             ctx.mutate_sync_ok(|p| {
                 let mut ey = get_sub_obj(p, "eight_years");
                 let k = arg_id.to_string();
@@ -642,6 +661,52 @@ pub(super) fn try_handle_festival_activities_rpc(
                         cell.insert("sign".into(), PlayerJson::Bool(true));
                         si.insert(k, PlayerJson::Object(cell));
                         ey.insert("sign_info".into(), PlayerJson::Object(si));
+                    }
+                    "activity8Years.continueRecvSignReawrd" => {
+                        let mut si = obj_nested(&ey, "sign_info");
+                        let mut cell = obj_nested(&si, &k);
+                        cell.insert("rare".into(), PlayerJson::Bool(true));
+                        si.insert(k, PlayerJson::Object(cell));
+                        ey.insert("sign_info".into(), PlayerJson::Object(si));
+                    }
+                    "activity8Years.recvEdictReward" => {
+                        let mut ei = obj_nested(&ey, "edict_info");
+                        let mut cell = obj_nested(&ei, &k);
+                        let tier = match arg1 { 2 => "rare", 3 => "super", _ => "normal" };
+                        cell.insert(tier.into(), PlayerJson::Bool(true));
+                        ei.insert(k, PlayerJson::Object(cell));
+                        ey.insert("edict_info".into(), PlayerJson::Object(ei));
+                    }
+                    "activity8Years.oneKeyRecvEdictReward" => {
+                        let mut ei = obj_nested(&ey, "edict_info");
+                        for pid in 1..=15u32 {
+                            let pk = pid.to_string();
+                            let mut cell = obj_nested(&ei, &pk);
+                            cell.insert("normal".into(), PlayerJson::Bool(true));
+                            ei.insert(pk, PlayerJson::Object(cell));
+                        }
+                        ey.insert("edict_info".into(), PlayerJson::Object(ei));
+                    }
+                    "activity8Years.recvLuckyDailyReward" => {
+                        ey.insert("lucky_daily_reward".into(), PlayerJson::Bool(true));
+                    }
+                    "activity8Years.exchangeYearShop" => {
+                        let mut ye = obj_nested(&ey, "year_exchange_info");
+                        ye.insert(k.clone(), PlayerJson::from(obj_u64(&ye, &k, 0).saturating_add(u64::from(arg1))));
+                        ey.insert("year_exchange_info".into(), PlayerJson::Object(ye));
+                    }
+                    "activity8Years.commitDinnerScore" => {
+                        ey.insert("dinner_score".into(), PlayerJson::from(obj_u64(&ey, "dinner_score", 50).saturating_add(10 * u64::from(arg_id))));
+                    }
+                    "activity8Years.recvDinnerReward" => {
+                        let mut di = obj_nested(&ey, "dinner_info");
+                        di.insert(k, PlayerJson::Bool(true));
+                        ey.insert("dinner_info".into(), PlayerJson::Object(di));
+                    }
+                    "activity8Years.recvLuckyReward" => {
+                        let mut lr = obj_nested(&ey, "lucky_reward");
+                        lr.insert(k, PlayerJson::Bool(true));
+                        ey.insert("lucky_reward".into(), PlayerJson::Object(lr));
                     }
                     "activity8Years.recvWheelReward" => {
                         let mut wr = obj_nested(&ey, "wheel_reward");
@@ -903,7 +968,9 @@ pub(super) fn try_handle_festival_activities_rpc(
         | "activity9Years.recvUnLimitBoxReward"
         | "activity9Years.buyFreeGift"
         | "activity9Years.useVoucher" => {
-            let rid = req.args.first().and_then(Value::as_i64).unwrap_or(1).max(1) as u32;
+            let explicit_rid = req.args.first().and_then(Value::as_i64).filter(|&v| v > 0).map(|v| v as u32);
+            let rid = explicit_rid.unwrap_or(1);
+            let arg1 = req.args.get(1).and_then(Value::as_i64).unwrap_or(1).max(1) as u32;
             let bucket = match m {
                 "activity9Years.recvLoginReward" => "login_info",
                 "activity9Years.recvEdictReward" => "edict_info",
@@ -920,25 +987,84 @@ pub(super) fn try_handle_festival_activities_rpc(
                 let mut st = get_sub_obj(p, "act_nine_years");
                 let mut sub = obj_nested(&st, bucket);
                 let k = rid.to_string();
-                if !is_rep && sub.contains_key(&k) {
-                    return Err(PlayerError::InvalidParameter("already_claimed".into()));
+                match m {
+                    "activity9Years.recvEdictReward" => {
+                        if explicit_rid.is_none() {
+                            let mut any = false;
+                            for pid in 1..=15u32 {
+                                let pk = pid.to_string();
+                                let mut cell = obj_nested(&sub, &pk);
+                                if !obj_bool(&cell, "normal", false) {
+                                    cell.insert("normal".into(), PlayerJson::Bool(true));
+                                    cell.entry("high".into()).or_insert(PlayerJson::Bool(false));
+                                    cell.entry("rare".into()).or_insert(PlayerJson::Bool(false));
+                                    sub.insert(pk, PlayerJson::Object(cell));
+                                    any = true;
+                                }
+                            }
+                            if !any {
+                                return Err(PlayerError::InvalidParameter("already_claimed".into()));
+                            }
+                        } else {
+                            let mut cell = obj_nested(&sub, &k);
+                            let tier = match arg1 { 2 => "high", 3 => "rare", _ => "normal" };
+                            if obj_bool(&cell, tier, false) {
+                                return Err(PlayerError::InvalidParameter("already_claimed".into()));
+                            }
+                            cell.insert(tier.into(), PlayerJson::Bool(true));
+                            cell.entry("normal".into()).or_insert(PlayerJson::Bool(false));
+                            cell.entry("high".into()).or_insert(PlayerJson::Bool(false));
+                            cell.entry("rare".into()).or_insert(PlayerJson::Bool(false));
+                            sub.insert(k, PlayerJson::Object(cell));
+                        }
+                        st.insert("edict_score".into(), PlayerJson::from(obj_u64(&st, "edict_score", 0).saturating_add(20)));
+                    }
+                    "activity9Years.recvTaskReward" => {
+                        let mut cell = obj_nested(&sub, &k);
+                        if obj_u64(&cell, "status", 0) >= 3 {
+                            return Err(PlayerError::InvalidParameter("already_claimed".into()));
+                        }
+                        cell.insert("rate".into(), PlayerJson::from(1u32));
+                        cell.insert("status".into(), PlayerJson::from(3u32));
+                        sub.insert(k, PlayerJson::Object(cell));
+                    }
+                    "activity9Years.recvBook" => {
+                        if obj_bool(&sub, "is_book_recv", false) && explicit_rid.is_none() {
+                            return Err(PlayerError::InvalidParameter("already_claimed".into()));
+                        }
+                        if let Some(id) = explicit_rid {
+                            let ik = id.to_string();
+                            let mut cell = obj_nested(&sub, &ik);
+                            if obj_bool(&cell, "is_book_recv", false) {
+                                return Err(PlayerError::InvalidParameter("already_claimed".into()));
+                            }
+                            cell.insert("is_book_recv".into(), PlayerJson::Bool(true));
+                            cell.insert("is_card_recv".into(), PlayerJson::Bool(true));
+                            sub.insert(ik, PlayerJson::Object(cell));
+                        }
+                        sub.insert("is_book_recv".into(), PlayerJson::Bool(true));
+                        sub.insert("is_card_recv".into(), PlayerJson::Bool(true));
+                    }
+                    _ => {
+                        if !is_rep && sub.contains_key(&k) {
+                            return Err(PlayerError::InvalidParameter("already_claimed".into()));
+                        }
+                        sub.insert(k.clone(), PlayerJson::from(obj_u64(&sub, &k, 0).saturating_add(1)));
+                        if m == "activity9Years.recvUnLimitBoxReward" {
+                            st.insert("box_open_num".into(), PlayerJson::from(obj_u64(&st, "box_open_num", 0).saturating_add(1)));
+                        } else if m == "activity9Years.useVoucher" {
+                            apply_nine_years_unlock(&mut st, rid);
+                        }
+                    }
                 }
-                sub.insert(k.clone(), PlayerJson::from(obj_u64(&sub, &k, 0).saturating_add(1)));
                 st.insert(bucket.into(), PlayerJson::Object(sub));
-                if m == "activity9Years.recvEdictReward" {
-                    st.insert("edict_score".into(), PlayerJson::from(obj_u64(&st, "edict_score", 0).saturating_add(20)));
-                } else if m == "activity9Years.recvUnLimitBoxReward" {
-                    st.insert("box_open_num".into(), PlayerJson::from(obj_u64(&st, "box_open_num", 0).saturating_add(1)));
-                } else if m == "activity9Years.useVoucher" {
-                    apply_nine_years_unlock(&mut st, rid);
-                }
                 set_sub_obj(p, "act_nine_years", st);
                 Ok(grant_triplets(p, &[(2, 0, 150), (1, 0, 100_000)], now_ts)?.0)
             })
         }
 
         "activityHeroesTreasure.setUltimatePrize" => {
-            let idx = req.args.first().and_then(Value::as_i64).unwrap_or(1).max(0) as u64;
+            let idx = req.args.get(1).or_else(|| req.args.first()).and_then(Value::as_i64).unwrap_or(1).max(0) as u64;
             ctx.mutate_quiet(|p| {
                 let mut st = get_sub_obj(p, "act_heroes_treasure");
                 st.insert("ultimate_prize_idx".into(), PlayerJson::from(idx));
@@ -1073,6 +1199,7 @@ pub(super) fn try_handle_festival_activities_rpc(
         | "activitySecretEdict.recvTaskReward"
         | "activitySecretEdict.useVoucher" => {
             let rid = req.args.first().and_then(Value::as_i64).unwrap_or(1).max(1) as u32;
+            let arg1 = req.args.get(1).and_then(Value::as_i64).unwrap_or(1).max(1) as u32;
             let bucket = match m {
                 "activitySecretEdict.sign" | "activitySecretEdict.supSign" | "activitySecretEdict.continueRecvSignReawrd" => "sign_info",
                 "activitySecretEdict.recvEdictReward" | "activitySecretEdict.oneKeyRecvEdictReward" => "edict_info",
@@ -1084,19 +1211,77 @@ pub(super) fn try_handle_festival_activities_rpc(
                 let mut st = get_sub_obj(p, "act_secret_edict");
                 let mut sub = obj_nested(&st, bucket);
                 let k = rid.to_string();
-                if sub.contains_key(&k) {
-                    return Err(PlayerError::InvalidParameter("already_claimed".into()));
+                match m {
+                    "activitySecretEdict.sign" | "activitySecretEdict.supSign" => {
+                        let mut cell = obj_nested(&sub, &k);
+                        if obj_bool(&cell, "sign", false) {
+                            return Err(PlayerError::InvalidParameter("already_claimed".into()));
+                        }
+                        cell.insert("sign".into(), PlayerJson::Bool(true));
+                        cell.entry("rare".into()).or_insert(PlayerJson::Bool(false));
+                        sub.insert(k, PlayerJson::Object(cell));
+                    }
+                    "activitySecretEdict.continueRecvSignReawrd" => {
+                        let mut cell = obj_nested(&sub, &k);
+                        if obj_bool(&cell, "rare", false) {
+                            return Err(PlayerError::InvalidParameter("already_claimed".into()));
+                        }
+                        cell.entry("sign".into()).or_insert(PlayerJson::Bool(true));
+                        cell.insert("rare".into(), PlayerJson::Bool(true));
+                        sub.insert(k, PlayerJson::Object(cell));
+                    }
+                    "activitySecretEdict.recvEdictReward" => {
+                        let mut cell = obj_nested(&sub, &k);
+                        let tier = match arg1 { 2 => "rare", 3 => "super", _ => "normal" };
+                        if obj_bool(&cell, tier, false) {
+                            return Err(PlayerError::InvalidParameter("already_claimed".into()));
+                        }
+                        cell.insert(tier.into(), PlayerJson::Bool(true));
+                        cell.entry("normal".into()).or_insert(PlayerJson::Bool(false));
+                        cell.entry("rare".into()).or_insert(PlayerJson::Bool(false));
+                        sub.insert(k, PlayerJson::Object(cell));
+                    }
+                    "activitySecretEdict.oneKeyRecvEdictReward" => {
+                        let mut any = false;
+                        for pid in 1..=15u32 {
+                            let pk = pid.to_string();
+                            let mut cell = obj_nested(&sub, &pk);
+                            if !obj_bool(&cell, "normal", false) {
+                                cell.insert("normal".into(), PlayerJson::Bool(true));
+                                cell.entry("rare".into()).or_insert(PlayerJson::Bool(false));
+                                sub.insert(pk, PlayerJson::Object(cell));
+                                any = true;
+                            }
+                        }
+                        if !any {
+                            return Err(PlayerError::InvalidParameter("already_claimed".into()));
+                        }
+                    }
+                    "activitySecretEdict.recvTaskReward" => {
+                        let mut cell = obj_nested(&sub, &k);
+                        if obj_u64(&cell, "status", 0) >= 3 {
+                            return Err(PlayerError::InvalidParameter("already_claimed".into()));
+                        }
+                        cell.insert("rate".into(), PlayerJson::from(1u32));
+                        cell.insert("status".into(), PlayerJson::from(3u32));
+                        sub.insert(k, PlayerJson::Object(cell));
+                    }
+                    "activitySecretEdict.useVoucher" => {
+                        if obj_u64(&sub, &k, 0) > 0 {
+                            return Err(PlayerError::InvalidParameter("already_claimed".into()));
+                        }
+                        sub.insert(k, PlayerJson::from(1u32));
+                        st.insert("gift_buy_count".into(), PlayerJson::from(obj_u64(&st, "gift_buy_count", 0).saturating_add(1)));
+                    }
+                    _ => {
+                        if obj_bool(&sub, &k, false) || obj_u64(&sub, &k, 0) > 0 {
+                            return Err(PlayerError::InvalidParameter("already_claimed".into()));
+                        }
+                        sub.insert(k, PlayerJson::Bool(true));
+                    }
                 }
-                sub.insert(k, PlayerJson::from(1u32));
                 st.insert(bucket.into(), PlayerJson::Object(sub));
                 st.insert("score".into(), PlayerJson::from(obj_u64(&st, "score", 0).saturating_add(20)));
-                if m == "activitySecretEdict.useVoucher" {
-                    let mut gi = obj_nested(&st, "gift_info");
-                    let rk = rid.to_string();
-                    gi.insert(rk.clone(), PlayerJson::from(obj_u64(&gi, &rk, 0).saturating_add(1)));
-                    st.insert("gift_info".into(), PlayerJson::Object(gi));
-                    st.insert("gift_buy_count".into(), PlayerJson::from(obj_u64(&st, "gift_buy_count", 0).saturating_add(1)));
-                }
                 set_sub_obj(p, "act_secret_edict", st);
                 Ok(grant_triplets(p, &[(2, 0, 150), (1, 0, 100_000)], now_ts)?.0)
             })
@@ -1180,12 +1365,12 @@ pub(super) fn try_handle_festival_activities_rpc(
                         st.insert("va_box".into(), PlayerJson::Object(vx));
                     }
                     _ => {
-                        let mut vr = obj_nested(&st, "va_recharge");
-                        if vr.contains_key(&k) {
+                        let mut vr = obj_nested(&st, "va_receive");
+                        if obj_u64(&vr, &k, 0) > 0 {
                             return Err(PlayerError::InvalidParameter("already_claimed".into()));
                         }
                         vr.insert(k, PlayerJson::from(1u32));
-                        st.insert("va_recharge".into(), PlayerJson::Object(vr));
+                        st.insert("va_receive".into(), PlayerJson::Object(vr));
                     }
                 }
                 set_sub_obj(p, "act_festival_yuanxiao", st);
@@ -1195,31 +1380,40 @@ pub(super) fn try_handle_festival_activities_rpc(
 
         "activityJigsaw.giveLove" | "activityJigsaw.openLetter" | "activityJigsaw.recieveReward" => {
             let rid = req.args.first().and_then(Value::as_i64).unwrap_or(1).max(1) as u32;
-            ctx.mutate_sync_ok(|p| {
-                let mut st = get_sub_obj(p, "act_jigsaw");
-                match m {
-                    "activityJigsaw.giveLove" => {
-                        st.insert("love".into(), PlayerJson::from(obj_u64(&st, "love", 0).saturating_add(1)));
-                    }
-                    "activityJigsaw.openLetter" => {
-                        if obj_u64(&st, "lettreId", 0) > 0 {
-                            return Err(PlayerError::InvalidParameter("already_claimed".into()));
+            const JIGSAW_RW: &[Triplet] = &[(2, 0, 150), (1, 0, 50_000)];
+            ctx.mutate_sync(
+                |p| {
+                    let mut st = get_sub_obj(p, "act_jigsaw");
+                    match m {
+                        "activityJigsaw.giveLove" => {
+                            st.insert("love".into(), PlayerJson::from(obj_u64(&st, "love", 0).saturating_add(1)));
+                            st.insert("love_time".into(), PlayerJson::from(now_ts));
                         }
-                        st.insert("lettreId".into(), PlayerJson::from(rid));
-                    }
-                    _ => {
-                        let mut recv = obj_nested(&st, "received");
-                        let k = rid.to_string();
-                        if recv.contains_key(&k) {
-                            return Err(PlayerError::InvalidParameter("already_claimed".into()));
+                        "activityJigsaw.openLetter" => {
+                            if obj_u64(&st, "lettreId", 0) > 0 {
+                                return Err(PlayerError::InvalidParameter("already_claimed".into()));
+                            }
+                            st.insert("lettreId".into(), PlayerJson::from(rid));
                         }
-                        recv.insert(k, PlayerJson::from(1u32));
-                        st.insert("received".into(), PlayerJson::Object(recv));
+                        _ => {
+                            let mut recv = obj_nested(&st, "received");
+                            let k = rid.to_string();
+                            if recv.contains_key(&k) {
+                                return Err(PlayerError::InvalidParameter("already_claimed".into()));
+                            }
+                            recv.insert(k, PlayerJson::from(1u32));
+                            st.insert("received".into(), PlayerJson::Object(recv));
+                        }
                     }
-                }
-                set_sub_obj(p, "act_jigsaw", st);
-                Ok(grant_triplets(p, &[(2, 0, 150), (1, 0, 50_000)], now_ts)?.0)
-            })
+                    set_sub_obj(p, "act_jigsaw", st);
+                    Ok((grant_triplets(p, JIGSAW_RW, now_ts)?.0, ()))
+                },
+                |_, ()| match m {
+                    "activityJigsaw.openLetter" => Value::Int(rid as i32),
+                    "activityJigsaw.recieveReward" => triplets_to_amf3(JIGSAW_RW),
+                    _ => Value::String("ok".into()),
+                },
+            )
         }
 
         "activityRareTreasure.generatePool" | "activityRareTreasure.reset" => ctx.mutate_quiet(|p| {
@@ -1271,6 +1465,17 @@ pub(super) fn try_handle_festival_activities_rpc(
                     let mut dc = obj_nested(&st, "daily_claimed");
                     dc.insert(rid.to_string(), PlayerJson::from(1u32));
                     st.insert("daily_claimed".into(), PlayerJson::Object(dc));
+                } else if m.ends_with(".receiveActiveReward") {
+                    let mut ac = obj_nested(&st, "active_one");
+                    let dk = rid.to_string();
+                    let mut arr = ac
+                        .get(&dk)
+                        .and_then(PlayerJson::as_array)
+                        .map(<[PlayerJson]>::to_vec)
+                        .unwrap_or_default();
+                    arr.push(PlayerJson::from(arg1.max(1)));
+                    ac.insert(dk, PlayerJson::Array(arr));
+                    st.insert("active_one".into(), PlayerJson::Object(ac));
                 } else if m.ends_with(".receiveDiscountReward") || m.ends_with(".buyDiscount") {
                     let mut dsc = obj_nested(&st, "discount_claimed");
                     dsc.insert(rid.to_string(), PlayerJson::from(1u32));

@@ -1061,6 +1061,9 @@ impl CopyCampaignEngine {
         if !tm_by_type.is_empty() {
             by_type.insert("tm".to_owned(), DtoValue::Map(tm_by_type));
         }
+        if let Some(&fidx) = self.fresher_reward_index.get(&uid).filter(|&&v| v > 0) {
+            by_type.insert("fresher_reward_index".to_owned(), DtoValue::from(fidx));
+        }
         DtoValue::Map(by_type)
     }
 
@@ -1069,6 +1072,9 @@ impl CopyCampaignEngine {
         self.import_chapters_map(uid, false, by_type);
         if let Some(tm_map) = by_type.get("tm").and_then(DtoValue::as_map) {
             self.import_chapters_map(uid, true, tm_map);
+        }
+        if let Some(fidx) = by_type.get("fresher_reward_index").and_then(DtoValue::as_u32).filter(|&v| v > 0) {
+            self.fresher_reward_index.insert(uid, fidx);
         }
     }
 

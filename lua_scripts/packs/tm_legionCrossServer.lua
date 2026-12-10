@@ -143,7 +143,7 @@ then g.alertSuspend:showAlert(lang("legion_get_progress_boxreward"))return elsei
 else g.alertSuspend:showAlert(lang("legion_less_progress"))return end end function getProgressReward(self,type)if not self:
 checkCanGetProgressReward(type)then return end g.network:sendMsg(g.netConst_TM.CS_LEGION_CROSS_SERVER_PROGRESS_REWARD,
 function(ret,args)self:rewardResponse(ret,args)end,{type})end function rewardResponse(self,ret,args)if"not_In_Guild"==ret
-then g.mainData_TM.legionCrossServerData:quitLegion()return end local type=args[1]g.mainData_TM.legionCrossServerData:
+then g.mainData_TM.legionCrossServerData:quitLegion()return end if ret~="ok"then local type=args[1]g.mainData_TM.legionCrossServerData:onGetBoxReward(type)sendNotification(g.noteConst_TM.NOTE_LEGION_CROSS_SERVER_HALL_BOX_REWARD)return end local type=args[1]g.mainData_TM.legionCrossServerData:
 onGetBoxReward(type)local get_reward=g.databaseManager_TM.clanCrossServerReader:getRewardBySchedule(type,g.mainData_TM.
 userdata.level)g.rewardManager_TM:addRewardsByFixTb(get_reward,false)g.moduleManager.open(g.panelNameConst_TM.
 gainItemListInfoPanel,get_reward)sendNotification(g.noteConst_TM.NOTE_LEGION_CROSS_SERVER_HALL_BOX_REWARD)end function

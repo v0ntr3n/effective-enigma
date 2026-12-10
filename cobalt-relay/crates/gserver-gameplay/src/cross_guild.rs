@@ -85,6 +85,7 @@ pub struct CrossGuildMemberRecord {
     pub contri_day_bucket: u64,
     pub sign_num: u32,
     pub last_sign_day: u64,
+    pub reward_day_bucket: u64,
     pub va_reward_type: BTreeSet<u32>,
 }
 
@@ -182,6 +183,7 @@ impl CrossGuildEngine {
                 contri_day_bucket: 0,
                 sign_num: 1,
                 last_sign_day: 0,
+                reward_day_bucket: 0,
                 va_reward_type: BTreeSet::new(),
             },
         )]);
@@ -325,7 +327,11 @@ impl CrossGuildEngine {
         let contri_num = if guild.contri_day_bucket == day { guild.contri_num } else { 0 };
         let contri_type = if member.contri_day_bucket == day { member.contri_type } else { 0 };
         let can_sign = member.last_sign_day != day;
-        let va_reward: Vec<DtoValue> = member.va_reward_type.iter().copied().map(DtoValue::from).collect();
+        let va_reward: Vec<DtoValue> = if member.reward_day_bucket == 0 || member.reward_day_bucket == day {
+            member.va_reward_type.iter().copied().map(DtoValue::from).collect()
+        } else {
+            Vec::new()
+        };
         DtoValue::map([
             ("uid", DtoValue::from(member.uid)),
             ("pid", DtoValue::from(member.pid.as_str())),
@@ -533,6 +539,7 @@ impl CrossGuildEngine {
             contri_day_bucket: 0,
             sign_num: 0,
             last_sign_day: 0,
+            reward_day_bucket: 0,
             va_reward_type: BTreeSet::new(),
         };
         let guild = CrossGuildRecord {
@@ -880,6 +887,7 @@ impl CrossGuildEngine {
             contri_day_bucket: 0,
             sign_num: 0,
             last_sign_day: 0,
+            reward_day_bucket: 0,
             va_reward_type: BTreeSet::new(),
         };
         guild.members.insert(entry.uid, member.clone());
@@ -1193,9 +1201,13 @@ impl CrossGuildEngine {
             return Ok((DtoValue::from("not_In_Guild"), Vec::new()));
         };
         let box_clamped = box_type.clamp(1, 4);
-        let Some(member) = guild.members.get(&player.uid) else {
+        let day = Self::day_bucket(now_ts);
+        let Some(member) = guild.members.get_mut(&player.uid) else {
             return Ok((DtoValue::from("not_In_Guild"), Vec::new()));
         };
+        if member.reward_day_bucket != 0 && member.reward_day_bucket != day {
+            member.va_reward_type.clear();
+        }
         if member.va_reward_type.contains(&box_clamped) {
             return Ok((DtoValue::from("processed"), Vec::new()));
         }
@@ -1204,7 +1216,9 @@ impl CrossGuildEngine {
             &[RewardEntry::Copper(20_000), RewardEntry::Item { tid: 19_178, qty: 5 }],
             now_ts,
         )?;
-        guild.members.get_mut(&player.uid).expect("checked").va_reward_type.insert(box_clamped);
+        let member_mut = guild.members.get_mut(&player.uid).expect("checked");
+        member_mut.reward_day_bucket = day;
+        member_mut.va_reward_type.insert(box_clamped);
         guild.state_seq = guild.state_seq.saturating_add(1);
         Ok((DtoValue::from("ok"), pushes))
     }
@@ -1265,6 +1279,7 @@ impl CrossGuildEngine {
             ("contri_day_bucket", DtoValue::from(m.contri_day_bucket)),
             ("sign_num", DtoValue::from(m.sign_num)),
             ("last_sign_day", DtoValue::from(m.last_sign_day)),
+            ("reward_day_bucket", DtoValue::from(m.reward_day_bucket)),
             ("va_reward_type", DtoValue::Array(m.va_reward_type.iter().copied().map(DtoValue::from).collect())),
         ])
     }
@@ -1288,6 +1303,7 @@ impl CrossGuildEngine {
             contri_day_bucket: get_u64(sm, "contri_day_bucket", 0),
             sign_num: get_u32(sm, "sign_num", 0),
             last_sign_day: get_u64(sm, "last_sign_day", 0),
+            reward_day_bucket: get_u64(sm, "reward_day_bucket", 0),
             va_reward_type: sm
                 .get("va_reward_type")
                 .and_then(DtoValue::as_array)

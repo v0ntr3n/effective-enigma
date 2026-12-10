@@ -1182,8 +1182,7 @@ local d=a:getFundRewardDayByType(b)if d==0 then return false end local e=a:getMo
 "va_recharge_time"][tostring(b)]if not f then return false end if(c.startTime==1504713600 and f>0)then local h=a:
 checkGetFundRewardByTypeAndDay(b,d)if not h then return true,true end return false,true end if f~=3 then return false
 end local i=a:checkGetFundRewardByTypeAndDay(b,d)if not i then return true,true end return false,true end function
-checkGetFundRewardByTypeAndDay(a,b,c)local d=a:getMonthFundData()local e=nil if d["va_rec_info"]then if d["va_rec_info"]
-[tostring(b)]then e=d["va_rec_info"][tostring(b)][c]end end return e end function checkFundIsRecharge(a)for b=1,2 do
+checkGetFundRewardByTypeAndDay(a,b,c)local d=a:getMonthFundData()local e=nil if d["va_rec_info"]then local sub=d["va_rec_info"][tostring(b)]if sub then e=sub[c]or sub[tostring(c)]end end return e end function checkFundIsRecharge(a)for b=1,2 do
 local c=a:getMonthFundData()["va_recharge_time"][tostring(b)]if c and c==COMPLETE_RECHARGE then return true end end
 return false end function checkFundIsTimeOver(a)if g.SDKUtil.getAppleReviewState()then return false end if not g.
 festivalManager:isOpen(g.festivalConst.ACTIVITY_MONTH_FUND)then return false end local b=g.festivalManager:getDb(g.
@@ -2245,10 +2244,9 @@ then a:push2FixedTimeRefreshData()a._isNotTag=true end end function resetNpcStat
 do c:setPass(false)end end function checkInAct(a)local b=g.timeManager:getServerTime()return b-a.end_time<0 end function
 fixedTimeRefreshData(a)a.attack_num=0 a.buy_attack_num=0 a:checkRedPoint()end function createScoreInfo(a,b)a.score_map={
 }local c=g.databaseManager.babelTowerScoreReader for d,e in ipairs(c:getAllIds())do local f=BabelTowerScoreItem:new()f:
-initData(e)a.score_map[f.dbItem.integral]=f end for h,i in pairs(b)do a.score_map[tonumber(h)]:setState(true)end end
+initData(e)a.score_map[f.dbItem.integral]=f end for h,i in pairs(b)do local si=a.score_map[tonumber(h)]if si then si:setState(true)end end end
 function createLayerInfo(a,b)a.layer_reward_map={}local c=g.databaseManager.babelTowerConfigReader for d,e in ipairs(c:
-getAllIds())do local f=BabelTowerLayerItem:new()f:initData(e)a.layer_reward_map[e]=f end for h,i in pairs(b)do a.
-layer_reward_map[tonumber(h)]:setState(true)end end function updateNpcData(a,b)if a.layer_buff_id>0 then local c=
+getAllIds())do local f=BabelTowerLayerItem:new()f:initData(e)a.layer_reward_map[e]=f end for h,i in pairs(b)do local li=a.layer_reward_map[tonumber(h)]if li then li:setState(true)end end end function updateNpcData(a,b)if a.layer_buff_id>0 then local c=
 BabelTowerBuffItem:new()c:initDataById(a.layer_buff_id)a:updateBuff(c)sendNotification(g.noteConst.
 NOTE_BABEL_TOWER_ADD_BUFF,c)end a:addScore(a:getCurrentScore())a.layer=g.mainData.babelTowerData.layer+1 if not b[
 "npcInfo"]then return end a.layer_buff_id=b["addBuff"]a.layer_npc_data={}for d,e in pairs(b["npcInfo"])do local f=

@@ -340,12 +340,17 @@ impl GameplayEngine {
                 rpc::SUPER_CHECKIN_FETCH | "superSign.receiveAccReward" | "superCheckin.fetch" | "superCheckin.gainReward" => {
                     push_res(active_sign_online.super_checkin_fetch_reward(active_players.get_mut(&uid).unwrap(), now_ts), client_pushes)
                 }
-                rpc::ONLINE_GET_INFO | rpc::OPEN_ONLINE_GET_INFO | "online.getOnlineInfo" => Ok(active_sign_online.get_online_info(&active_players[&uid])),
-                rpc::ONLINE_FETCH | rpc::OPEN_ONLINE_RECEIVE | "online.fetchOnlineReward" | "online.recv" => {
+                rpc::ONLINE_GET_INFO | "online.getOnlineInfo" => Ok(active_sign_online.get_online_info_ext(&active_players[&uid], false, now_ts)),
+                rpc::OPEN_ONLINE_GET_INFO => Ok(active_sign_online.get_online_info_ext(&active_players[&uid], true, now_ts)),
+                rpc::ONLINE_FETCH | "online.fetchOnlineReward" | "online.recv" => {
                     let tier = req_pos_u32(req, 0, 1, "invalid_online_tier")?;
-                    push_res(active_sign_online.fetch_online_reward(active_players.get_mut(&uid).unwrap(), tier, now_ts), client_pushes)
+                    push_res(active_sign_online.fetch_online_reward_ext(active_players.get_mut(&uid).unwrap(), tier, false, now_ts), client_pushes)
                 }
-                "dailytask.getInfo" | "dailytask.getDailyTaskInfo" => Ok(active_daily_task.get_info(&active_players[&uid])),
+                rpc::OPEN_ONLINE_RECEIVE => {
+                    let tier = req_pos_u32(req, 0, 1, "invalid_online_tier")?;
+                    push_res(active_sign_online.fetch_online_reward_ext(active_players.get_mut(&uid).unwrap(), tier, true, now_ts), client_pushes)
+                }
+                "dailytask.getInfo" | "dailytask.getDailyTaskInfo" => Ok(active_daily_task.get_info_at(&active_players[&uid], now_ts)),
                 "dailytask.receiveTask" | "dailytask.complete" | "dailytask.getTaskPrize" => {
                     let tid = req_pos_u32(req, 0, 1, "invalid_task_id")?;
                     push_res(active_daily_task.receive_task(active_players.get_mut(&uid).unwrap(), tid, now_ts), client_pushes)

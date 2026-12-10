@@ -266,6 +266,7 @@ pub(super) fn try_handle_pve_combat_modes_rpc(
                 st.insert("attack_num".into(), PlayerJson::from(atk_num));
                 st.insert("now_layer".into(), PlayerJson::from(begin));
                 st.insert("end_layer".into(), PlayerJson::from(0u32));
+                st.remove("opened_boxes");
                 st.remove("hero_hp");
                 st.remove("hero_rage");
                 st.remove("last_sim_layer");
@@ -664,6 +665,7 @@ pub(super) fn try_handle_pve_combat_modes_rpc(
                 st.insert("stage".into(), PlayerJson::from(2u32));
                 st.insert("now_layer".into(), PlayerJson::from(0u32));
                 st.insert("end_layer".into(), PlayerJson::from(0u32));
+                st.remove("opened_boxes");
                 st.remove("hero_hp");
                 st.remove("hero_rage");
                 p.va_config.insert(state_key.into(), PlayerJson::Object(st));
@@ -694,6 +696,17 @@ pub(super) fn try_handle_pve_combat_modes_rpc(
                     |p| {
                         let mut pst = p13_load_state(p, state_key);
                         pst.insert("now_layer".into(), PlayerJson::from(max_layer));
+                        let mut opened: Vec<u64> = pst
+                            .get("opened_boxes")
+                            .and_then(PlayerJson::as_array)
+                            .map(|a| a.iter().filter_map(PlayerJson::as_u64).collect())
+                            .unwrap_or_default();
+                        for fl in (6..=max_layer).step_by(6) {
+                            if !opened.contains(&fl) {
+                                opened.push(fl);
+                            }
+                        }
+                        pst.insert("opened_boxes".into(), PlayerJson::Array(opened.into_iter().map(PlayerJson::from).collect()));
                         p.va_config.insert(state_key.into(), PlayerJson::Object(pst));
                         p.grant_currency(CurrencyType::PetCoin, pet_coin, now_ts);
                         p.grant_currency(CurrencyType::Copper, copper, now_ts);
@@ -891,6 +904,9 @@ pub(super) fn try_handle_pve_combat_modes_rpc(
                             .as_object_mut()
                             .expect("obj");
                         let prev_mask = ch_obj.get("prize").and_then(PlayerJson::as_u64).unwrap_or(0) as u32;
+                        if (prev_mask & (1 << box_idx)) != 0 {
+                            return Err(gserver_player::PlayerError::InvalidParameter("already_claimed".into()));
+                        }
                         ch_obj.insert("prize".into(), PlayerJson::from(prev_mask | (1 << box_idx)));
                         p.va_config.insert(state_key.clone(), PlayerJson::Object(st));
                         let (_, d) = p.add_item_with_delta(reward_tid, 2, now_ts)?;
@@ -926,6 +942,9 @@ pub(super) fn try_handle_pve_combat_modes_rpc(
                             .or_insert_with(PlayerJson::empty_object)
                             .as_object_mut()
                             .expect("obj");
+                        if sh.get("va_strongh_box_reward").and_then(PlayerJson::as_u64).unwrap_or(0) > 0 {
+                            return Err(gserver_player::PlayerError::InvalidParameter("already_claimed".into()));
+                        }
                         sh.insert("va_strongh_box_reward".into(), PlayerJson::from(1u32));
                         p.va_config.insert(state_key.clone(), PlayerJson::Object(st));
                         let (_, d) = p.add_item_with_delta(reward_tid, 1, now_ts)?;
@@ -1441,7 +1460,10 @@ pub(super) fn try_handle_pve_combat_modes_rpc(
                 st.insert("reset_num".into(), PlayerJson::from(r + 1));
                 st.insert("cur_layer".into(), PlayerJson::from(1u32));
                 st.insert("cur_pos".into(), PlayerJson::from(0u32));
+                st.insert("pass_layer".into(), PlayerJson::from(0u32));
                 st.insert("challenge_num".into(), PlayerJson::from(5u32));
+                st.insert("challenge_buy_num".into(), PlayerJson::from(0u32));
+                st.remove("va_box");
                 st.remove("passed_nodes");
                 p.va_config.insert(state_key.into(), PlayerJson::Object(st));
                 Ok(Value::String("ok".into()))

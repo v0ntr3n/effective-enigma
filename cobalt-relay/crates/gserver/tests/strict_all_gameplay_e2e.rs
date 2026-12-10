@@ -2928,7 +2928,8 @@ fn m3_iter3_time_machine_and_dota_strict_all() {
     assert!(tm_onekey.get_field("list").and_then(|l| l.get_field("copyData")).is_some());
 
     // 5. tmProgress.getInfo & tmProgress.receiveReward (advance TM Dota sequentially from 5 -> 21 => "3" == 10021 => ID 301 eligible!)
-    client.ok("tmDota.openBoxReward", vargs![]);
+    // Floor 5 box was already claimed atomically inside `tmDota.oneKeySweepNormalTower`.
+    client.err("tmDota.openBoxReward", vargs![], "box_already_opened");
     for fl in 6..=21 {
         client.ok_all(&[
             ("tmDota.attackNormalTower", vargs![fl]),
@@ -5760,7 +5761,7 @@ fn all_event_activity_auto_purchase_matrix_mainline_and_tm_e2e() {
     assert!(matches!(p_dg.get_field("reward"), Some(Value::Array { dense, .. }) if dense.len() == 3 && dense[0].as_i64().is_some()));
     let dg_info = client.ok("activityDoubleGift.getInfo", vargs![]);
     if let Some(Value::Array { dense, .. }) = dg_info.get_field("gift_data") {
-        assert_eq!(dense[2].i64("is_buy"), Some(1));
+        assert_eq!(dense[2].bool_f("is_buy"), Some(true));
     } else {
         panic!("gift_data missing");
     }
@@ -5992,7 +5993,7 @@ fn all_event_activity_auto_purchase_matrix_mainline_and_tm_e2e() {
     );
     let ny_info = client.ok("activity9Years.getInfo", vargs![]);
     assert_eq!(ny_info.get_field("gift_info").and_then(|m| m.i64("6")), Some(1));
-    assert_eq!(ny_info.get_field("edict").and_then(|e| e.i64("all_status")), Some(1));
+    assert_eq!(ny_info.get_field("edict").and_then(|e| e.bool_f("all_status")), Some(true));
 
     let _ = buy_and_expect_push(
         &mut client,
