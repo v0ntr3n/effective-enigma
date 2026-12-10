@@ -4,6 +4,7 @@
 // Bytecode Round-Trip, Lua 2.2.6 Compat Shim, CRT Hygiene, and AMF3 Suite.
 // ============================================================================
 
+#include "common/LuaSehFirewall.h"
 #include "compat/Lua226CompatShim.h"
 #include "net/Amf3Module.h"
 
@@ -29,6 +30,7 @@ extern "C" {
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -72,12 +74,16 @@ bool testLuaJitVmBootJitModeAndStackAbi() {
 
     lua_getfield(vm.L, -2, "version_num");
     const lua_Integer jitVerNum = lua_tointeger(vm.L, -1);
+    lua_getfield(vm.L, -3, "arch");
+    const char* jitArchCStr = lua_tostring(vm.L, -1);
+    const std::string jitArch = jitArchCStr ? jitArchCStr : "";
     if constexpr (sizeof(void*) == 8) {
         CHECK_ABI(jitVerNum >= 20100);
+        CHECK_ABI(jitArch == "x64" || jitArch == "arm64");
     } else {
         CHECK_ABI(jitVerNum >= 20001);
     }
-    lua_pop(vm.L, 3);
+    lua_pop(vm.L, 4);
 
     lua_register(vm.L, "c_mul_add", &nativeCallbackMultiplyAdd);
     const char* jitScript =
@@ -91,6 +97,55 @@ bool testLuaJitVmBootJitModeAndStackAbi() {
     REQUIRE_NEAR(lua_tonumber(vm.L, -1), 125012500.0, 0.5);
     lua_pop(vm.L, 1);
     CHECK_ABI(lua_gettop(vm.L) == 0);
+    return true;
+}
+
+int g_raiiDestructorCount = 0;
+
+struct RaiiUnwindSentinel {
+    std::string label;
+    std::vector<int> scratch;
+    explicit RaiiUnwindSentinel(const char* name) : label(name), scratch(32, 7) {}
+    ~RaiiUnwindSentinel() { ++g_raiiDestructorCount; }
+};
+
+extern "C" int nativeFirewallThrowsCppException(lua_State* L) {
+    return gclient::lua::invokeWithErrorFirewall(L, [](lua_State*, char*, size_t) -> int {
+        RaiiUnwindSentinel s1("cpp_ex_outer");
+        RaiiUnwindSentinel s2("cpp_ex_inner");
+        (void)s1;
+        (void)s2;
+        throw std::runtime_error("firewall_cpp_exception_77");
+    });
+}
+
+extern "C" int nativeFirewallReturnsLuaError(lua_State* L) {
+    return gclient::lua::invokeWithErrorFirewall(L, [](lua_State*, char* err, size_t cap) -> int {
+        RaiiUnwindSentinel s1("lua_err_outer");
+        RaiiUnwindSentinel s2("lua_err_inner");
+        (void)s1;
+        (void)s2;
+        std::snprintf(err, cap, "firewall_pod_error_99");
+        return gclient::lua::kLuaFirewallError;
+    });
+}
+
+bool testLuaJitSehFirewallRaiiDestructorUnwind() {
+    ScopedLuaVm vm;
+    CHECK_ABI(vm.L != nullptr);
+    g_raiiDestructorCount = 0;
+    lua_register(vm.L, "c_fw_throw", &nativeFirewallThrowsCppException);
+    lua_register(vm.L, "c_fw_err", &nativeFirewallReturnsLuaError);
+
+    const char* script = R"LUA(
+        local ok1, err1 = xpcall(function() return c_fw_throw() end, debug.traceback)
+        assert(not ok1 and type(err1) == "string" and string.find(err1, "firewall_cpp_exception_77", 1, true))
+        local ok2, err2 = xpcall(function() return c_fw_err() end, debug.traceback)
+        assert(not ok2 and type(err2) == "string" and string.find(err2, "firewall_pod_error_99", 1, true))
+        return "firewall_raii_ok"
+    )LUA";
+    CHECK_ABI(vm.evalExpectString(script, "firewall_raii_ok", "Firewall RAII Unwind"));
+    REQUIRE_EQ(g_raiiDestructorCount, 4);
     return true;
 }
 
@@ -116,12 +171,66 @@ bool testLuaJitErrorUnwindAndBytecodeRoundTrip() {
     CHECK_ABI(bytecode.size() > 5);
     CHECK_ABI(static_cast<unsigned char>(bytecode[0]) == 0x1Bu);
     CHECK_ABI(bytecode[1] == 'L' && bytecode[2] == 'J');
+    // Gate 3: On 64-bit targets, LuaJIT MUST be compiled with LJ_GC64 (sets BCDUMP_F_FR2 = 0x08 in flags byte [4]).
+    if constexpr (sizeof(void*) == 8) {
+        const unsigned char bcFlags = static_cast<unsigned char>(bytecode[4]);
+        CHECK_ABI((bcFlags & 0x08u) != 0u);
+    }
 
     CHECK_ABI(luaL_loadbuffer(vm.L, bytecode.data(), bytecode.size(), "=dumped_chunk") == 0);
     CHECK_ABI(lua_pcall(vm.L, 0, 1, 0) == 0);
     REQUIRE_EQ(std::string(lua_tostring(vm.L, -1)), std::string("60:kestrel"));
     lua_pop(vm.L, 1);
     CHECK_ABI(lua_gettop(vm.L) == 0);
+    return true;
+}
+
+int g_raiiDestructorCount = 0;
+
+struct RaiiUnwindSentinel {
+    std::string label;
+    std::vector<int> scratch;
+    explicit RaiiUnwindSentinel(const char* name) : label(name), scratch(32, 7) {}
+    ~RaiiUnwindSentinel() { ++g_raiiDestructorCount; }
+};
+
+extern "C" int nativeFirewallThrowsCppException(lua_State* L) {
+    return gclient::lua::invokeWithErrorFirewall(L, [](lua_State*, char*, size_t) -> int {
+        RaiiUnwindSentinel s1("cpp_ex_outer");
+        RaiiUnwindSentinel s2("cpp_ex_inner");
+        (void)s1;
+        (void)s2;
+        throw std::runtime_error("firewall_cpp_exception_77");
+    });
+}
+
+extern "C" int nativeFirewallReturnsLuaError(lua_State* L) {
+    return gclient::lua::invokeWithErrorFirewall(L, [](lua_State*, char* err, size_t cap) -> int {
+        RaiiUnwindSentinel s1("lua_err_outer");
+        RaiiUnwindSentinel s2("lua_err_inner");
+        (void)s1;
+        (void)s2;
+        std::snprintf(err, cap, "firewall_pod_error_99");
+        return gclient::lua::kLuaFirewallError;
+    });
+}
+
+bool testLuaJitSehFirewallRaiiDestructorUnwind() {
+    ScopedLuaVm vm;
+    CHECK_ABI(vm.L != nullptr);
+    g_raiiDestructorCount = 0;
+    lua_register(vm.L, "c_fw_throw", &nativeFirewallThrowsCppException);
+    lua_register(vm.L, "c_fw_err", &nativeFirewallReturnsLuaError);
+
+    const char* script = R"LUA(
+        local ok1, err1 = xpcall(function() return c_fw_throw() end, debug.traceback)
+        assert(not ok1 and type(err1) == "string" and string.find(err1, "firewall_cpp_exception_77", 1, true))
+        local ok2, err2 = xpcall(function() return c_fw_err() end, debug.traceback)
+        assert(not ok2 and type(err2) == "string" and string.find(err2, "firewall_pod_error_99", 1, true))
+        return "firewall_raii_ok"
+    )LUA";
+    CHECK_ABI(vm.evalExpectString(script, "firewall_raii_ok", "Firewall RAII Unwind"));
+    REQUIRE_EQ(g_raiiDestructorCount, 4);
     return true;
 }
 
@@ -582,6 +691,7 @@ int main() {
     gclient::test::TestSuite suite("Kestrel Canvas LuaJIT 2.1 x64 ABI, Shim & Native AMF3 Test Suite");
     suite.run("01_LuaJIT_VmBoot_JitModeOn_And_HotLoopStackDiscipline", testLuaJitVmBootJitModeAndStackAbi);
     suite.run("02_LuaJIT_ErrorUnwindAcrossCBoundary_And_BytecodeRoundTrip", testLuaJitErrorUnwindAndBytecodeRoundTrip);
+    suite.run("02b_LuaJIT_SehFirewall_RaiiDestructorUnwind_AcrossLuaError", testLuaJitSehFirewallRaiiDestructorUnwind);
     suite.run("03_Amf3NativeModule_SparseFloatKeys_And_MalformedOomGuard", testAmf3NativeModuleRoundTripAndFuzzGuards);
     suite.run("04_Lua226CompatShim_Geometry_Handler_BMFont_And_WidgetCallbacks", testLua226CompatShimRuntimeBridges);
     suite.run("04b_Lua226CompatShim_Stroke_TitleStroke_Shadow_And_RichTextAliases", testLua226CompatShimStrokeAndRichText);

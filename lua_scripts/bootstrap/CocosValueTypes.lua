@@ -62,12 +62,15 @@ function string.split(input,delimiter)
 input=tostring(input or"")
 delimiter=tostring(delimiter or"")
 if delimiter==""then return{input}end
-local pos,arr=1,{}
-for st,sp in function()return string.find(input,delimiter,pos,true)end do
-arr[#arr+1]=string.sub(input,pos,st-1)
+local pos,arr,n=1,{},0
+while true do
+local st,sp=string.find(input,delimiter,pos,true)
+if not st then break end
+n=n+1
+arr[n]=string.sub(input,pos,st-1)
 pos=sp+1
 end
-arr[#arr+1]=string.sub(input,pos)
+arr[n+1]=string.sub(input,pos)
 return arr
 end
 end

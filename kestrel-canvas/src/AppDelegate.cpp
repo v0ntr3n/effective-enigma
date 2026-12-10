@@ -1218,8 +1218,20 @@ void AppDelegate::registerLuaBindings(lua_State* L) {
         return 0;
     });
 
+    gclient::assets::SetRenderThreadId();
+    if (readEnvBool({"GCLIENT_BC7_GPU_PASSTHROUGH", "KESTREL_BC7_GPU_PASSTHROUGH"}, false)) {
+        gclient::assets::SetBc7GpuPassthroughEnabled(true);
+    }
     tryMountBundledScriptVfs(m_config);
     setGlobalFn("__GCLIENT_LOAD_SCRIPT_CHUNK__", &luaLoadDecryptedScriptChunk);
+    setGlobalFn("__KESTREL_BCDEC_MAIN_THREAD_COUNT__", [](lua_State* s) -> int {
+        lua_pushnumber(s, static_cast<lua_Number>(gclient::assets::GetBcdecMainThreadCount()));
+        return 1;
+    });
+    setGlobalFn("__KESTREL_BCDEC_RESET_COUNTERS__", [](lua_State*) -> int {
+        gclient::assets::ResetBcdecCounters();
+        return 0;
+    });
     if (g_scriptVfsMounted && g_scriptVfs.isOpen()) {
         setGlobalFn("__kestrel_vfs_i18n_get", &luaKestrelVfsI18nGet);
     }

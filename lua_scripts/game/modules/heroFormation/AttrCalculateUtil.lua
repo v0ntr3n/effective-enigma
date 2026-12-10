@@ -764,25 +764,30 @@ function getAttrMapDis(a, b, c, d)
   end
   return e
 end
+local function _accumFormationFc(a, c)
+  local total = 0
+  local d = g.mainData and g.mainData.heroFormationData
+  if d and type(d.position) == "table" then
+    for e in pairs(d.position) do
+      local h = d:getHeroInfo(e)
+      if h then
+        local i, j = a:getFc(h)
+        total = total + i
+        a:_saveAttr(c, j)
+      end
+    end
+  end
+  return total
+end
 function getTotalFc(a)
   a._teamAttrCache = { base = {}, per = {}, final = {}, per_final = {}, wash = {}, gift = {} }
   local b = 0
   local c = {}
-  local d, e = pcall(function()
-    local d = g.mainData and g.mainData.heroFormationData
-    if d and type(d.position) == "table" then
-      for e, f in pairs(d.position) do
-        local h = d:getHeroInfo(e)
-        if h then
-          local i, j = a:getFc(h)
-          b = b + i
-          a:_saveAttr(c, j)
-        end
-      end
-    end
-  end)
+  local d, e = pcall(_accumFormationFc, a, c)
   a._teamAttrCache = nil
-  if not d and Logger and Logger.showError then
+  if d and type(e) == "number" then
+    b = e
+  elseif not d and Logger and Logger.showError then
     pcall(Logger.showError, tostring(e))
   end
   local f, h = pcall(a.getGodAnimalFc, a)

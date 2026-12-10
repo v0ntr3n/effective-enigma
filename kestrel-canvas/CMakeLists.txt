@@ -560,6 +560,13 @@ if(GCLIENT_BUILD_TESTS)
         )
         if(MSVC)
             target_compile_options(${TARGET_NAME} PRIVATE /W3 /utf-8 /EHsc /permissive- /Zc:char8_t- ${_GCLIENT_FS} ${_GCLIENT_DEBUG_FLAG})
+            if(GCLIENT_ENABLE_ASAN)
+                target_compile_options(${TARGET_NAME} PRIVATE /fsanitize=address)
+                target_compile_definitions(${TARGET_NAME} PRIVATE
+                    _DISABLE_VECTOR_ANNOTATION=1
+                    _DISABLE_STRING_ANNOTATION=1
+                )
+            endif()
             gclient_apply_exe_link_options(${TARGET_NAME})
         else()
             target_compile_options(${TARGET_NAME} PRIVATE -fno-char8_t)

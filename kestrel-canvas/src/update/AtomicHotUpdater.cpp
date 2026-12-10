@@ -11,6 +11,7 @@
 #include <cctype>
 #include <chrono>
 #include <cstdio>
+#include <cstring>
 #include <ctime>
 #include <fstream>
 #include <iomanip>
@@ -964,8 +965,41 @@ bool AtomicHotUpdater::writeFileAtomically(const fs::path& targetPath,
         return false;
     }
 
+    // Attempt NTFS POSIX-semantics atomic swap first (succeeds on Windows 10/11 even when
+    // another handle has the target open for read), then fall back to MoveFileExW.
+    auto tryPosixRename = [&]() -> bool {
+        HANDLE hSrc = CreateFileW(
+            tmpPath.wstring().c_str(), DELETE,
+            FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+            OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (hSrc == INVALID_HANDLE_VALUE) return false;
+        const std::wstring dstW = targetPath.wstring();
+        const size_t nameBytes = dstW.size() * sizeof(wchar_t);
+        const size_t infoBytes = sizeof(FILE_RENAME_INFO) + nameBytes;
+        std::vector<uint8_t> buf(infoBytes, 0);
+        auto* info = reinterpret_cast<FILE_RENAME_INFO*>(buf.data());
+#if defined(FILE_RENAME_FLAG_REPLACE_IF_EXISTS) && defined(FILE_RENAME_FLAG_POSIX_SEMANTICS)
+        info->Flags = FILE_RENAME_FLAG_REPLACE_IF_EXISTS | FILE_RENAME_FLAG_POSIX_SEMANTICS;
+#else
+        info->ReplaceIfExists = TRUE;
+#endif
+        info->RootDirectory = nullptr;
+        info->FileNameLength = static_cast<DWORD>(nameBytes);
+        std::memcpy(info->FileName, dstW.data(), nameBytes);
+#if defined(FileRenameInfoEx) || (_WIN32_WINNT >= 0x0A00)
+        const BOOL ok = SetFileInformationByHandle(
+            hSrc, FileRenameInfoEx, info, static_cast<DWORD>(infoBytes));
+#else
+        const BOOL ok = SetFileInformationByHandle(
+            hSrc, FileRenameInfo, info, static_cast<DWORD>(infoBytes));
+#endif
+        CloseHandle(hSrc);
+        return ok != FALSE;
+    };
+
     for (uint32_t attempt = 0; attempt <= m_config.lockProbeMaxRetries; ++attempt) {
-        if (MoveFileExW(tmpPath.wstring().c_str(), targetPath.wstring().c_str(),
+        if (tryPosixRename() ||
+            MoveFileExW(tmpPath.wstring().c_str(), targetPath.wstring().c_str(),
                         MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
             return true;
         }

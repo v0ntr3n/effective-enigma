@@ -34,11 +34,13 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Run Python offline validator & PE32/PE32+ auditor unit tests
+      - name: Run Python offline validator, Gate 5 JIT check & PE32/PE32+ auditor unit tests
         shell: pwsh
         run: |
           $env:PYTHONDONTWRITEBYTECODE = "1"
           python -B -m py_compile tools/validate_resources.py tools/audit_pe_dependencies.py
+          python -B ../tools/verify_jit_gate5.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -B tests/test_patch_and_pe_validator.py
           $tracked = @(git ls-files '*.dll' '*.exe' '*.pdb' '*.pyc')
           if ($tracked.Count -gt 0) {

@@ -33,6 +33,32 @@ function unbindSetter(a, b, c)
     end
   end
 end
+local _getterNameCache = {}
+local _setterNameCache = {}
+local function _getGetterName(k)
+  local v = _getterNameCache[k]
+  if not v then
+    v = "getter_" .. tostring(k)
+    _getterNameCache[k] = v
+  end
+  return v
+end
+local function _getSetterName(k)
+  local v = _setterNameCache[k]
+  if not v then
+    v = "setter_" .. tostring(k)
+    _setterNameCache[k] = v
+  end
+  return v
+end
+local function _fireBindMap(d, c)
+  for e, f in pairs(d) do
+    f(e, c)
+  end
+end
+local function _invokeParseData(a, d)
+  a:parseData(d)
+end
 function dobindCallback(a, b, c)
   local d = a._bindPropertyMap[b]
   if (d) then
@@ -41,11 +67,7 @@ function dobindCallback(a, b, c)
       return
     end
     a._firingProps[b] = true
-    local ok, err = xpcall(function()
-      for e, f in pairs(d) do
-        f(e, c)
-      end
-    end, debug.traceback)
+    local ok, err = xpcall(_fireBindMap, debug.traceback, d, c)
     a._firingProps[b] = nil
     if not ok then
       error(err)
@@ -78,9 +100,7 @@ end
 function onReceiveData(a, b, c)
   Logger.showTrace(a:toString() .. "返回后端数据")
   local d = b
-  local e, f = xpcall(function()
-    a:parseData(d)
-  end, debug.traceback)
+  local e, f = xpcall(_invokeParseData, debug.traceback, a, d)
   if not e and Logger and type(Logger.showError) == "function" then
     pcall(Logger.showError, a:toString() .. ":parseData error: " .. tostring(f))
   end
@@ -120,7 +140,7 @@ function new(a, b)
   local f = {
     __index = function(a, b)
     if c._getterAndSetterMap[b] then
-      local d = a[e][string.format("getter_%s", b)]
+      local d = a[e][_getGetterName(b)]
       if d then
         return d(a[e])
       end
@@ -130,7 +150,7 @@ function new(a, b)
   end,
     __newindex = function(a, b, d)
     if c._getterAndSetterMap[b] then
-      local f = a[e][string.format("setter_%s", b)]
+      local f = a[e][_getSetterName(b)]
       if f then
         f(a[e], d)
       else
@@ -146,11 +166,7 @@ function new(a, b)
   if type(g) == "function" and g ~= parseData then
     c.parseData = function(a, b, ...)
       if type(b) ~= "table" then
-        local c = { ... }
-        local d = select("#", ...)
-        local e, f = xpcall(function()
-          return g(a, b, unpack(c, 1, d))
-        end, debug.traceback)
+        local e, f = xpcall(g, debug.traceback, a, b, ...)
         if e then
           return f
         end

@@ -1,4 +1,4 @@
-#Requires -Version 5.1
+﻿#Requires -Version 5.1
 <#
 .SYNOPSIS
     Deterministic Win32 process startup, --validate-assets, Unicode/space path, and crash-code
@@ -57,6 +57,13 @@ New-Item -ItemType Directory -Force -Path $ProfDir | Out-Null
 Set-Content -LiteralPath (Join-Path $ResDir "platform\config.json") -Value '{"gn":"kestrel","env":"local"}' -Encoding UTF8
 Set-Content -LiteralPath (Join-Path $ResDir "scripts\main.lua") -Value @'
 print("[SmokeFixture] scripts/main.lua booted cleanly under LuaJIT")
+if type(__KESTREL_BCDEC_MAIN_THREAD_COUNT__) == "function" then
+    local bc = __KESTREL_BCDEC_MAIN_THREAD_COUNT__()
+    print("[Gate5] bcdec_main_thread_count=" .. tostring(bc))
+    if bc > 0 then
+        print("[Gate5][FAIL] synchronous bcdec on main thread detected: " .. tostring(bc))
+    end
+end
 if CCDirector and CCDirector.sharedDirector then
     CCDirector:sharedDirector():end()
 end
@@ -125,6 +132,9 @@ function Invoke-BoundedGClient([string]$Label, [string[]]$Arguments) {
         }
         if ($logTxt -match "Failed to create Win32 OpenGL 2\.0 view") {
             $glContextFailedInHeadless = $true
+        }
+        if ($logTxt -match "\[Gate5\]\[FAIL\]") {
+            $script:HardFailure = $true
         }
         $lines = @($logTxt -split "\r?\n" | Where-Object { $_ -ne "" })
         if ($lines.Count -gt 12) {

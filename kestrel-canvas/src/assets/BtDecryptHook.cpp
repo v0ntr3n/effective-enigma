@@ -17,6 +17,7 @@
 #include <mutex>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <unordered_set>
 #include <vector>
 
@@ -71,8 +72,15 @@ std::atomic<uint64_t>                 g_assetLookupEpoch{1};
 std::atomic<StartupKeepaliveCallback> g_startupKeepaliveCallback{nullptr};
 std::mutex                            g_mountedAssetPaksMutex;
 std::vector<std::shared_ptr<gclient::pak::KestrelAssetPak>> g_mountedAssetPaks;
+std::atomic<bool>                     g_bc7GpuPassthrough{false};
+std::atomic<uint64_t>                 g_bcdecMainThreadCount{0};
+std::atomic<uint64_t>                 g_bcdecWorkerThreadCount{0};
+std::atomic<bool>                     g_renderThreadIdSet{false};
+std::thread::id                       g_renderThreadId{};
 
 // Decode BC7 DX10 .dds blobs on-the-fly into uncompressed PVRv3 RGBA8888 (premultiplied alpha).
+// DXT1/DXT5 pass straight through untouched; when GPU BPTC/BC7 passthrough is enabled, BC7 also
+// bypasses CPU decode completely. Large CPU-fallback atlases decode in parallel row stripes.
 void TranscodeBc7DdsToPvr3IfNeeded(std::vector<uint8_t>& bytes) {
     if (bytes.size() < 148 || std::memcmp(bytes.data(), "DDS ", 4) != 0) return;
 
@@ -81,11 +89,18 @@ void TranscodeBc7DdsToPvr3IfNeeded(std::vector<uint8_t>& bytes) {
     const uint32_t fourCC     = readLE<uint32_t>(bytes.data() + 84);
     const uint32_t dxgiFormat = readLE<uint32_t>(bytes.data() + 128);
     if (fourCC != 0x30315844u || (dxgiFormat != 98u && dxgiFormat != 99u)) return;
+    if (g_bc7GpuPassthrough.load(std::memory_order_acquire)) return;
     if (width == 0 || height == 0 || width > 16384u || height > 16384u) return;
 
     const uint32_t blocksX = (width + 3u) / 4u;
     const uint32_t blocksY = (height + 3u) / 4u;
     if (bytes.size() < 148u + static_cast<size_t>(blocksX) * blocksY * BCDEC_BC7_BLOCK_SIZE) return;
+
+    if (g_renderThreadIdSet.load(std::memory_order_acquire) && std::this_thread::get_id() == g_renderThreadId) {
+        g_bcdecMainThreadCount.fetch_add(1u, std::memory_order_relaxed);
+    } else {
+        g_bcdecWorkerThreadCount.fetch_add(1u, std::memory_order_relaxed);
+    }
 
 #pragma pack(push, 1)
     struct Pvr3Hdr {
@@ -107,33 +122,57 @@ void TranscodeBc7DdsToPvr3IfNeeded(std::vector<uint8_t>& bytes) {
     uint8_t*       dstPixels = out.data() + sizeof(Pvr3Hdr);
     const int      dstPitch  = static_cast<int>(width * 4u);
 
-    for (uint32_t by = 0; by < blocksY; ++by) {
-        for (uint32_t bx = 0; bx < blocksX; ++bx) {
-            const uint8_t* blk = srcBlocks + (static_cast<size_t>(by) * blocksX + bx) * BCDEC_BC7_BLOCK_SIZE;
-            if ((bx + 1u) * 4u <= width && (by + 1u) * 4u <= height) {
-                bcdec_bc7(blk, dstPixels + (static_cast<size_t>(by * 4u) * width + bx * 4u) * 4u, dstPitch);
-            } else {
-                uint8_t tmp[64];
-                bcdec_bc7(blk, tmp, 16);
-                const uint32_t maxY = std::min(4u, height - by * 4u);
-                const uint32_t maxX = std::min(4u, width - bx * 4u);
-                for (uint32_t py = 0; py < maxY; ++py) {
-                    std::memcpy(dstPixels + (static_cast<size_t>(by * 4u + py) * width + bx * 4u) * 4u,
-                                tmp + py * 16u, maxX * 4u);
+    auto decodeRows = [&](uint32_t yBegin, uint32_t yEnd) {
+        for (uint32_t by = yBegin; by < yEnd; ++by) {
+            for (uint32_t bx = 0; bx < blocksX; ++bx) {
+                const uint8_t* blk = srcBlocks + (static_cast<size_t>(by) * blocksX + bx) * BCDEC_BC7_BLOCK_SIZE;
+                if ((bx + 1u) * 4u <= width && (by + 1u) * 4u <= height) {
+                    bcdec_bc7(blk, dstPixels + (static_cast<size_t>(by * 4u) * width + bx * 4u) * 4u, dstPitch);
+                } else {
+                    uint8_t tmp[64];
+                    bcdec_bc7(blk, tmp, 16);
+                    const uint32_t maxY = std::min(4u, height - by * 4u);
+                    const uint32_t maxX = std::min(4u, width - bx * 4u);
+                    for (uint32_t py = 0; py < maxY; ++py) {
+                        std::memcpy(dstPixels + (static_cast<size_t>(by * 4u + py) * width + bx * 4u) * 4u,
+                                    tmp + py * 16u, maxX * 4u);
+                    }
+                }
+            }
+            const uint32_t pxYStart = by * 4u;
+            const uint32_t pxYEnd   = std::min(height, pxYStart + 4u);
+            for (uint32_t py = pxYStart; py < pxYEnd; ++py) {
+                uint8_t* row = dstPixels + static_cast<size_t>(py) * width * 4u;
+                for (uint32_t px = 0; px < width; ++px) {
+                    uint8_t* p = row + static_cast<size_t>(px) * 4u;
+                    const uint32_t a = p[3];
+                    if (a == 0u) {
+                        p[0] = p[1] = p[2] = 0u;
+                    } else if (a < 255u) {
+                        p[0] = static_cast<uint8_t>((p[0] * a + 127u) / 255u);
+                        p[1] = static_cast<uint8_t>((p[1] * a + 127u) / 255u);
+                        p[2] = static_cast<uint8_t>((p[2] * a + 127u) / 255u);
+                    }
                 }
             }
         }
-    }
+    };
 
-    for (size_t i = 0; i < pixelBytes; i += 4u) {
-        const uint32_t a = dstPixels[i + 3u];
-        if (a == 0u) {
-            dstPixels[i] = dstPixels[i + 1u] = dstPixels[i + 2u] = 0u;
-        } else if (a < 255u) {
-            dstPixels[i]      = static_cast<uint8_t>((dstPixels[i] * a + 127u) / 255u);
-            dstPixels[i + 1u] = static_cast<uint8_t>((dstPixels[i + 1u] * a + 127u) / 255u);
-            dstPixels[i + 2u] = static_cast<uint8_t>((dstPixels[i + 2u] * a + 127u) / 255u);
+    const unsigned hwThreads = std::min(4u, std::max(1u, std::thread::hardware_concurrency()));
+    if (blocksY >= 64u && hwThreads > 1u) {
+        std::vector<std::thread> workers;
+        workers.reserve(hwThreads - 1u);
+        const uint32_t stripe = (blocksY + hwThreads - 1u) / hwThreads;
+        for (unsigned t = 1u; t < hwThreads; ++t) {
+            const uint32_t y0 = t * stripe;
+            if (y0 >= blocksY) break;
+            const uint32_t y1 = std::min(blocksY, y0 + stripe);
+            workers.emplace_back([&, y0, y1]() { decodeRows(y0, y1); });
         }
+        decodeRows(0u, std::min(blocksY, stripe));
+        for (auto& w : workers) w.join();
+    } else {
+        decodeRows(0u, blocksY);
     }
     bytes.swap(out);
 }
@@ -941,6 +980,32 @@ void UnmountAllAssetPaks() {
         g_mountedAssetPaks.clear();
     }
     BumpAssetLookupEpoch();
+}
+
+void SetRenderThreadId() noexcept {
+    g_renderThreadId = std::this_thread::get_id();
+    g_renderThreadIdSet.store(true, std::memory_order_release);
+}
+
+void SetBc7GpuPassthroughEnabled(bool enabled) noexcept {
+    g_bc7GpuPassthrough.store(enabled, std::memory_order_release);
+}
+
+bool IsBc7GpuPassthroughEnabled() noexcept {
+    return g_bc7GpuPassthrough.load(std::memory_order_acquire);
+}
+
+uint64_t GetBcdecMainThreadCount() noexcept {
+    return g_bcdecMainThreadCount.load(std::memory_order_relaxed);
+}
+
+uint64_t GetBcdecWorkerThreadCount() noexcept {
+    return g_bcdecWorkerThreadCount.load(std::memory_order_relaxed);
+}
+
+void ResetBcdecCounters() noexcept {
+    g_bcdecMainThreadCount.store(0u, std::memory_order_relaxed);
+    g_bcdecWorkerThreadCount.store(0u, std::memory_order_relaxed);
 }
 
 void InstallBtDecryptHook(cocos2d::CCFileUtils* fileUtils) {

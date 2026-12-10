@@ -133,6 +133,14 @@ void PumpStartupKeepalive() noexcept;
 // Structured error logger for decryption failures.
 void LogDecryptFailure(const DecryptResult& diag, const char* contextPath = nullptr);
 
+// Gate 5 / BC7 GPU passthrough & main-thread decode telemetry.
+void SetRenderThreadId() noexcept;
+void SetBc7GpuPassthroughEnabled(bool enabled) noexcept;
+bool IsBc7GpuPassthroughEnabled() noexcept;
+uint64_t GetBcdecMainThreadCount() noexcept;
+uint64_t GetBcdecWorkerThreadCount() noexcept;
+void ResetBcdecCounters() noexcept;
+
 } // namespace assets
 } // namespace gclient
 

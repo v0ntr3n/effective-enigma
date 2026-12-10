@@ -24,7 +24,9 @@ jobs:
       - name: Install LuaJIT 2.1 bytecode verifier
         run: sudo apt-get update && sudo apt-get install -y luajit
       - name: Run 8-gate cross-layer static verifier (Lua AST/Bytecode, PAK Widgets, Rust DAG, C++ Headers)
-        run: python3 tools/static_verify.py --repo-root .
+        run: |
+          python3 tools/static_verify.py --repo-root .
+          python3 tools/verify_jit_gate5.py
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
