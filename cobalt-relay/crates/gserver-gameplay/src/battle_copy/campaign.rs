@@ -1272,7 +1272,13 @@ impl DailyCopyEngine {
             .sum();
         if !sim.is_win && dealt > 0 && dealt.saturating_mul(10) >= enemy_total_hp {
             sim.is_win = true;
-            sim.appraisal = sim.appraisal.max(3);
+            sim.appraisal = if dealt.saturating_mul(2) >= enemy_total_hp {
+                40
+            } else if dealt.saturating_mul(4) >= enemy_total_hp {
+                30
+            } else {
+                20
+            };
             sim.stars = sim.stars.max(1);
             if let DtoValue::Map(ref mut m) = sim.server_attack_dto {
                 m.insert("appraisal".to_owned(), DtoValue::from(sim.appraisal));

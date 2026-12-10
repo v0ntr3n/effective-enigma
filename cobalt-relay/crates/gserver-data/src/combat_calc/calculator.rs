@@ -154,7 +154,12 @@ impl AuthenticGameDb {
         }
         if let Ok(mut guard) = self.squad_cache.write() {
             if guard.len() >= MAX_SQUAD_CACHE_ENTRIES && !guard.contains_key(&(uid, is_tm)) {
-                guard.clear();
+                let evict_n = (MAX_SQUAD_CACHE_ENTRIES / 10).max(1);
+                for _ in 0..evict_n {
+                    if guard.pop_first().is_none() {
+                        break;
+                    }
+                }
             }
             guard.insert((uid, is_tm), input);
         }
@@ -319,6 +324,22 @@ impl AuthenticGameDb {
         );
         self.apply_gift_thresholds(&row.gold_gifts, hero.gold_rank, &mut out, team_auras);
 
+        // 3b. Sub-tier & high-quality promotion bonuses (`awake_level`, `gold_level`, dark..iron gold ranks)
+        let sub_tier_bp = f64::from(hero.awake_level) * 150.0 + f64::from(hero.gold_level) * 200.0;
+        let high_rank_bp = f64::from(hero.dark_gold_rank) * 800.0
+            + f64::from(hero.purple_gold_rank) * 1_100.0
+            + f64::from(hero.color_gold_rank) * 1_500.0
+            + f64::from(hero.nirvana_gold_rank) * 2_000.0
+            + f64::from(hero.gild_gold_rank) * 2_600.0
+            + f64::from(hero.iron_gold_rank) * 3_400.0;
+        let total_tier_bp = sub_tier_bp + high_rank_bp;
+        if total_tier_bp > 0.0 {
+            add_attr(&mut out, 11, total_tier_bp);
+            add_attr(&mut out, 19, total_tier_bp);
+            add_attr(&mut out, 14, total_tier_bp);
+            add_attr(&mut out, 15, total_tier_bp);
+        }
+
         // 4. Hero Wash & Hero Skin (`dress_hero.db`)
         add_pairs_scaled(&mut out, &hero.wash_attrs, 1.0);
         if hero.dress_id > 0 {
@@ -329,19 +350,28 @@ impl AuthenticGameDb {
         }
 
         // 5. Unions (`hero_union.db`: hero bonds + equipped arm/treasure/godarm bonds)
+        let hero_proto = crate::hero_skills::hero_skill_entry_by_htid(hero.htid)
+            .map_or(hero.htid, |e| e.prototype_htid);
         for &uid in &row.union_ids {
             let Some(u) = self.unions.get(&uid) else {
                 continue;
             };
             let active = match u.union_type {
-                1 => {
+                1 | 4 => {
                     !u.use_ids.is_empty()
-                        && u.use_ids
-                            .iter()
-                            .all(|&req_h| req_h == hero.htid || active_hero_htids.contains(req_h))
+                        && u.use_ids.iter().all(|&req_h| {
+                            req_h == hero.htid
+                                || req_h == hero_proto
+                                || active_hero_htids.contains(req_h)
+                        })
                 }
                 2 | 3 => u.use_ids.iter().any(|&req_t| {
-                    req_t > 0 && hero.arms.iter().any(|a| a.item_template_id == req_t)
+                    req_t > 0
+                        && hero
+                            .arms
+                            .iter()
+                            .chain(hero.extra_equips.iter())
+                            .any(|a| a.item_template_id == req_t)
                 }),
                 _ => false,
             };
@@ -674,19 +704,28 @@ impl AuthenticGameDb {
     /// Computes complete 4-layer attributes and DB-authentic `fight_force` for a 6-slot squad.
     pub fn compute_squad(&self, squad: &SquadCalcInput) -> SquadCalcOutput {
         let mut active_htids = ActiveHtidSet::new();
+        let mut insert_hero_and_proto = |htid: u32| {
+            if htid == 0 {
+                return;
+            }
+            active_htids.insert(htid);
+            if let Some(entry) = crate::hero_skills::hero_skill_entry_by_htid(htid) {
+                if entry.prototype_htid > 0 && entry.prototype_htid != htid {
+                    active_htids.insert(entry.prototype_htid);
+                }
+            }
+        };
         for h in squad.slots.iter().flatten() {
             if h.hid > 0 && h.htid > 0 {
-                active_htids.insert(h.htid);
+                insert_hero_and_proto(h.htid);
             }
         }
         for &p_htid in &squad.partner_htids {
-            if p_htid > 0 {
-                active_htids.insert(p_htid);
-            }
+            insert_hero_and_proto(p_htid);
         }
         for (_, bh, _) in &squad.buddies {
             if bh.hid > 0 && bh.htid > 0 {
-                active_htids.insert(bh.htid);
+                insert_hero_and_proto(bh.htid);
             }
         }
 

@@ -878,6 +878,16 @@ impl CombatUnit {
             }
             out
         };
+        let safe_dress_id = if self.dress_id > 0
+            && (self.dress_id <= 1_000
+                || gserver_data::AuthenticGameDb::global()
+                    .dress_heroes
+                    .contains_key(&self.dress_id))
+        {
+            self.dress_id
+        } else {
+            0
+        };
         DtoValue::map([
             ("hid", DtoValue::from(self.hid)),
             ("htid", DtoValue::from(self.htid as i64)),
@@ -891,8 +901,8 @@ impl CombatUnit {
             ("curRage", DtoValue::from(self.cur_rage)),
             ("rage", DtoValue::from(self.cur_rage)),
             ("rage_cost", DtoValue::from(self.rage_cost)),
-            ("dress_id", DtoValue::from(self.dress_id)),
-            ("dress", DtoValue::from(self.dress_id)),
+            ("dress_id", DtoValue::from(safe_dress_id)),
+            ("dress", DtoValue::from(safe_dress_id)),
             ("star_lv", DtoValue::from(self.star_lv)),
             ("evolve_level", DtoValue::from(self.evolve_level)),
             ("awake_rank", DtoValue::from(self.awake_rank)),
@@ -1433,7 +1443,8 @@ pub fn simulate_battle_with_extra(
     let rage_count = steps.iter().filter(|s| s.is_rage_skill).count();
     let mut reaction_log_vec = Vec::with_capacity(steps.len());
     let mut rage_queue_vec = Vec::with_capacity(rage_count);
-    for s in &steps {
+    for (step_idx, s) in steps.iter().enumerate() {
+        let replay_skill_idx = step_idx as u32;
         if s.is_rage_skill {
             rage_queue_vec.push(DtoValue::map([
                 ("round", DtoValue::from(s.round)),
@@ -1441,7 +1452,7 @@ pub fn simulate_battle_with_extra(
                 ("attackRoundNum", DtoValue::from(s.attack_round)),
                 ("atk", DtoValue::from(s.attacker_hid)),
                 ("hid", DtoValue::from(s.attacker_hid)),
-                ("skillIndex", DtoValue::from(s.skill_index)),
+                ("skillIndex", DtoValue::from(replay_skill_idx)),
                 ("skillId", DtoValue::from(s.skill_id)),
                 ("fireRageType", DtoValue::from(1u32)),
                 ("isUserJump", DtoValue::from(false)),
@@ -1452,7 +1463,7 @@ pub fn simulate_battle_with_extra(
             ("round", DtoValue::from(s.round)),
             ("attackRound", DtoValue::from(s.attack_round)),
             ("atk", DtoValue::from(s.attacker_hid)),
-            ("skillIndex", DtoValue::from(s.skill_index)),
+            ("skillIndex", DtoValue::from(replay_skill_idx)),
             ("skillId", DtoValue::from(s.skill_id)),
             ("arrReaction", reaction_arr(s)),
         ]));
