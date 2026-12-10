@@ -1,0 +1,238 @@
+//! Quick-buy loop for `shop.quickBuy` and `tmShop.quickBuy`.
+//!
+//! Honors the real Lua wire contract `(shop_type, item_arr, hero_arr, coin_type, gold_limit, consume)`
+//! where `consume` is an array of allowed non-gold resource `price_type` IDs.
+
+use std::collections::BTreeMap;
+
+use crate::player::{BagState, PlayerState};
+use crate::protocol::{DtoValue, PushPacket};
+
+use super::shops::ShopEngine;
+use super::SHOP_REFRESH_TOKEN_TID;
+
+impl ShopEngine {
+    pub fn quick_buy(
+        &mut self,
+        player: &mut PlayerState,
+        shop_type: u32,
+        target_items: &[u32],
+        target_heroes: &[u32],
+        refresh_mode: u32,
+        gold_limit: u64,
+        max_refresh: u32,
+        now_ts: u64,
+    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+        let is_tm = player.is_tm;
+        self.quick_buy_with_consume(
+            player,
+            shop_type,
+            is_tm,
+            target_items,
+            target_heroes,
+            refresh_mode,
+            gold_limit,
+            max_refresh,
+            &[],
+            now_ts,
+        )
+    }
+
+    pub fn quick_buy_ext(
+        &mut self,
+        player: &mut PlayerState,
+        shop_type: u32,
+        is_time_machine: bool,
+        target_items: &[u32],
+        target_heroes: &[u32],
+        refresh_mode: u32,
+        gold_limit: u64,
+        max_refresh: u32,
+        now_ts: u64,
+    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+        self.quick_buy_with_consume(
+            player,
+            shop_type,
+            is_time_machine,
+            target_items,
+            target_heroes,
+            refresh_mode,
+            gold_limit,
+            max_refresh,
+            &[],
+            now_ts,
+        )
+    }
+
+    pub fn quick_buy_with_consume(
+        &mut self,
+        player: &mut PlayerState,
+        shop_type: u32,
+        is_time_machine: bool,
+        target_items: &[u32],
+        target_heroes: &[u32],
+        refresh_mode: u32,
+        gold_limit: u64,
+        max_refresh: u32,
+        allowed_consume: &[u32],
+        now_ts: u64,
+    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+        {
+            let sheet = self.ensure_sheet_ext(player.uid, shop_type, is_time_machine, now_ts);
+            sheet.quick_buy_items = target_items.to_vec();
+            sheet.quick_buy_heroes = target_heroes.to_vec();
+        }
+        let (mut cost_type_counts, mut refresh_done, mut gold_spent_refresh) =
+            ([0u32; 4], 0u32, 0u64);
+        let (mut resource_spent, mut reward_items, mut reward_heroes, mut all_pushes) = (
+            BTreeMap::<u32, u64>::new(),
+            BTreeMap::<u32, u32>::new(),
+            BTreeMap::<u32, u32>::new(),
+            Vec::new(),
+        );
+        let cap = max_refresh.min(20);
+
+        loop {
+            let candidates: Vec<_> = {
+                let sheet = self.ensure_sheet_ext(player.uid, shop_type, is_time_machine, now_ts);
+                sheet
+                    .offers
+                    .iter()
+                    .filter(|o| {
+                        let pt = o.currency.price_type_id();
+                        let currency_ok = if pt == 2 {
+                            refresh_mode != 2
+                        } else {
+                            refresh_mode != 1
+                                && (allowed_consume.is_empty() || allowed_consume.contains(&pt))
+                        };
+                        currency_ok
+                            && o.bought < o.effective_max_buy(player.vip, sheet.is_multi)
+                            && ((o.reward_type == 4 && target_items.contains(&o.item_tid))
+                                || (o.reward_type == 5 && target_heroes.contains(&o.item_tid)))
+                    })
+                    .map(|o| {
+                        (
+                            o.idx,
+                            o.id,
+                            o.reward_type,
+                            o.item_tid,
+                            o.item_qty,
+                            o.currency.price_type_id(),
+                            o.total_cost_for(1).unwrap_or(o.unit_price),
+                        )
+                    })
+                    .collect()
+            };
+            for (idx, id, rtype, tid, qty, pt, price) in candidates {
+                if pt == 2 && gold_spent_refresh.saturating_add(price) > gold_limit {
+                    continue;
+                }
+                let before = player.currency_by_price_type(pt);
+                if let Ok((_, bp)) =
+                    self.buy_ext(player, shop_type, is_time_machine, "", idx, id, 1, now_ts)
+                {
+                    let diff = before.saturating_sub(player.currency_by_price_type(pt));
+                    if pt == 2 {
+                        gold_spent_refresh += diff;
+                    } else if diff > 0 {
+                        *resource_spent.entry(pt).or_insert(0) += diff;
+                    }
+                    *if rtype == 5 {
+                        &mut reward_heroes
+                    } else {
+                        &mut reward_items
+                    }
+                    .entry(tid)
+                    .or_insert(0) += qty;
+                    all_pushes.extend(bp);
+                }
+            }
+            if refresh_done >= cap {
+                break;
+            }
+            let has_free = self
+                .ensure_sheet_ext(player.uid, shop_type, is_time_machine, now_ts)
+                .free_num
+                > 0;
+            if !has_free
+                && player.bag.count_by_tid(SHOP_REFRESH_TOKEN_TID) < 1
+                && (refresh_mode == 2 || gold_spent_refresh + 20 > gold_limit || player.gold < 20)
+            {
+                break;
+            }
+            let before_gold = player.gold;
+            let Ok((ct, bdeltas, ufield)) =
+                self.step_one_refresh(player, shop_type, is_time_machine, now_ts)
+            else {
+                break;
+            };
+            refresh_done += 1;
+            if (1..=4).contains(&ct) {
+                cost_type_counts[(ct - 1) as usize] += 1;
+            }
+            gold_spent_refresh += (before_gold - player.gold).max(0) as u64;
+            if let Some(bp) = BagState::build_update_push(&bdeltas, now_ts) {
+                all_pushes.push(bp);
+            }
+            if let Some(uf) = ufield {
+                all_pushes.push(PlayerState::build_user_update_push([uf], now_ts));
+            }
+        }
+
+        let sheet = self.ensure_sheet_ext(player.uid, shop_type, is_time_machine, now_ts);
+        (sheet.is_multi, sheet.goods_key_int) = (false, 1);
+        let va_shop = Self::encode_va_shop(&sheet.offers, 1);
+        let mut reward_map = BTreeMap::new();
+        if !reward_items.is_empty() {
+            reward_map.insert(
+                "4".into(),
+                DtoValue::Map(
+                    reward_items
+                        .into_iter()
+                        .map(|(k, v)| (k.to_string(), DtoValue::from(v)))
+                        .collect(),
+                ),
+            );
+        }
+        if !reward_heroes.is_empty() {
+            reward_map.insert(
+                "5".into(),
+                DtoValue::Map(
+                    reward_heroes
+                        .into_iter()
+                        .map(|(k, v)| (k.to_string(), DtoValue::from(v)))
+                        .collect(),
+                ),
+            );
+        }
+        Ok((
+            DtoValue::map([
+                (
+                    "costType",
+                    DtoValue::array(cost_type_counts.into_iter().map(DtoValue::from)),
+                ),
+                ("refreshNum", DtoValue::from(refresh_done)),
+                ("goods_key", DtoValue::from(1u32)),
+                ("va_shop", va_shop),
+                (
+                    "cost",
+                    DtoValue::map([
+                        (
+                            "resource",
+                            DtoValue::Map(
+                                resource_spent
+                                    .into_iter()
+                                    .map(|(k, v)| (k.to_string(), DtoValue::from(v)))
+                                    .collect(),
+                            ),
+                        ),
+                        ("gold", DtoValue::from(gold_spent_refresh)),
+                    ]),
+                ),
+                ("reward", DtoValue::Map(reward_map)),
+            ]),
+            all_pushes,
+        ))
+    }
+}

@@ -306,6 +306,27 @@ fn shop_engine_all_types_awake_365_gold_stepped_exchange_hero_and_refresh_key_1(
         .0
         .get("costType")
         .is_some());
+    // Real Lua client wire shape: args[5] = consume array (e.g. [16] for Hồn Ngọc), coin_type = 3, cost = 16000
+    let mut eng = crate::engine::GameplayEngine::new(77);
+    let mut p_eng = p.clone();
+    p_eng.gold = 50_000;
+    eng.register_player(p_eng);
+    let qb_req = crate::protocol::RpcRequest::new(
+        crate::protocol::rpc::SHOP_QUICK_BUY,
+        vec![
+            DtoValue::from(3u32),
+            DtoValue::array([DtoValue::from(181001u32), DtoValue::from(17002u32)]),
+            DtoValue::array([DtoValue::from(108u32)]),
+            DtoValue::from(3u32),
+            DtoValue::from(16_000u64),
+            DtoValue::array([DtoValue::from(16u32)]),
+        ],
+        191,
+    );
+    let qb_out = eng.dispatch(10, &qb_req, NOW);
+    assert_eq!(qb_out.response.err, "ok");
+    assert!(qb_out.response.ret.get("costType").is_some());
+    assert!(qb_out.response.ret.get("va_shop").is_some());
     assert_eq!(
         shop.normal_shop_auto_buy(&mut p, 8, &[(2, 2, 2)], 200, NOW)
             .unwrap()

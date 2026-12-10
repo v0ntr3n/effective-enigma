@@ -231,13 +231,19 @@ impl GameplayEngine {
                         dto_to_u32_vec(req.args.get(1)),
                         dto_to_u32_vec(req.args.get(2)),
                     );
-                    let (rm, gl, mr) = (
-                        req_nonneg_u32(req, 3, 1, "invalid_refresh_mode")?,
-                        req_nonneg_u64(req, 4, 500, "invalid_gold_limit")?,
-                        req_nonneg_u32(req, 5, 5, "invalid_max_refresh")?,
-                    );
+                    let rm = req_nonneg_u32(req, 3, 1, "invalid_refresh_mode")?;
+                    let gl = req_nonneg_u64(req, 4, 500, "invalid_gold_limit")?;
+                    let (mr, consume) = match req.args.get(5) {
+                        Some(DtoValue::Array(_) | DtoValue::Map(_)) => {
+                            (20, dto_to_u32_vec(req.args.get(5)))
+                        }
+                        _ => (
+                            req_nonneg_u32(req, 5, 5, "invalid_max_refresh")?,
+                            Vec::new(),
+                        ),
+                    };
                     push_res(
-                        shop.quick_buy_ext(
+                        shop.quick_buy_with_consume(
                             active_players.get_mut(&uid).unwrap(),
                             st,
                             is_tm,
@@ -246,6 +252,7 @@ impl GameplayEngine {
                             rm,
                             gl,
                             mr,
+                            &consume,
                             now_ts,
                         ),
                         client_pushes,

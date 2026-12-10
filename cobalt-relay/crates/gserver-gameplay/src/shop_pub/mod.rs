@@ -6,6 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::protocol::{push, DtoValue, PushPacket};
 
+mod quick_buy;
 mod secondary_raffle;
 mod shops;
 mod tavern;
