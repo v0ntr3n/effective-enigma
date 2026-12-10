@@ -701,12 +701,19 @@ impl WorldBossAndRebelEngine {
             .max(1);
         let report_blob = sim.to_amf3_report_bytes();
 
-        let pushes = grant_rewards_to_player(player, &[RewardEntry::Copper(25_000)], now_ts)?;
+        let mut pushes = grant_rewards_to_player(player, &[RewardEntry::Copper(25_000)], now_ts)?;
         copy_engine.record_battle(sim);
         self.boss_cur_hp = (self.boss_cur_hp - (dmg.min(i64::MAX as u64) as i64)).max(0);
-        *self.boss_damage.entry(player.uid).or_insert(0) += dmg;
+        let total = self.boss_damage.entry(player.uid).or_insert(0);
+        *total += dmg;
+        let total_dmg = *total;
         *self.boss_attack_num.entry(player.uid).or_insert(0) += 1;
         self.boss_last_attack_time.insert(player.uid, now_ts);
+        pushes.push(PushPacket::new(
+            "re.Boss.topFive",
+            DtoValue::array([Self::boss_top_entry(player, total_dmg)]),
+            now_ts,
+        ));
         let is_kill = self.boss_cur_hp == 0;
         Ok((
             DtoValue::map([

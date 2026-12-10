@@ -562,9 +562,7 @@ impl GameplayEngine {
                     if out.as_ref().is_ok_and(|(dto, _)| {
                         dto.get("is_pass").and_then(DtoValue::as_u32) == Some(1)
                     }) {
-                        if let Some(tp) = active_daily_task.record_progress_push(uid, 18, 1) {
-                            client_pushes.push(tp);
-                        }
+                        dt(active_daily_task, uid, &[18], 1, client_pushes);
                     }
                     push_res(out, client_pushes)
                 }
@@ -576,9 +574,7 @@ impl GameplayEngine {
                     let dc = if is_tm { tm_daily_copy } else { daily_copy };
                     let out = dc.sweep(active_players.get_mut(&uid).unwrap(), cid, pid, now_ts);
                     if out.is_ok() {
-                        if let Some(tp) = active_daily_task.record_progress_push(uid, 18, 1) {
-                            client_pushes.push(tp);
-                        }
+                        dt(active_daily_task, uid, &[18], 1, client_pushes);
                     }
                     push_res(out, client_pushes)
                 }
@@ -601,9 +597,7 @@ impl GameplayEngine {
                     let out =
                         dc.one_key_sweep(active_players.get_mut(&uid).unwrap(), is_tm, now_ts);
                     if out.is_ok() {
-                        if let Some(tp) = active_daily_task.record_progress_push(uid, 18, 1) {
-                            client_pushes.push(tp);
-                        }
+                        dt(active_daily_task, uid, &[18], 1, client_pushes);
                     }
                     push_res(out, client_pushes)
                 }
@@ -1041,6 +1035,21 @@ impl GameplayEngine {
                 "boss.getBossData" | "boss.getInfo" => {
                     Ok(world_boss_rebel.get_boss_data(&active_players[&uid], now_ts))
                 }
+                "boss.enter" => {
+                    let top = world_boss_rebel.boss_top_list(active_players);
+                    if top.as_array().is_some_and(|a| !a.is_empty()) {
+                        client_pushes.push(PushPacket::new("re.Boss.topFive", top, now_ts));
+                    }
+                    Ok(DtoValue::from("ok"))
+                }
+                "boss.getTotalTop" | "boss.getMaxTop" => {
+                    Ok(world_boss_rebel.boss_top_list(active_players))
+                }
+                "boss.resetCdTime" => push_res(
+                    world_boss_rebel.reset_boss_cd(active_players.get_mut(&uid).unwrap(), now_ts),
+                    client_pushes,
+                ),
+                "boss.setIsOutLine" => Ok(DtoValue::from(1u32)),
                 "boss.attack" | "boss.attackBoss" | "boss.attackAndResetCd" => {
                     let out = world_boss_rebel.attack_boss(
                         active_players.get_mut(&uid).unwrap(),
@@ -1048,9 +1057,7 @@ impl GameplayEngine {
                         now_ts,
                     );
                     if out.is_ok() {
-                        if let Some(tp) = active_daily_task.record_progress_push(uid, 13, 1) {
-                            client_pushes.push(tp);
-                        }
+                        dt(active_daily_task, uid, &[13], 1, client_pushes);
                     }
                     push_res(out, client_pushes)
                 }

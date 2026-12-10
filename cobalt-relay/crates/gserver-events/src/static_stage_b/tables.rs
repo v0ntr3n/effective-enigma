@@ -41,8 +41,6 @@ pub(super) const STAGE_B_EMPTY_ARRAY_METHODS: &[&str] = &[
     "clanRobGrain.getRankListInfo",
     "clanRobGrain.getCanOfferListInfo",
     "clanRobGrain.getOfferList",
-    "boss.getTotalTop",
-    "boss.getMaxTop",
     "lordwar.getMyteamInfo",
     "lordwar.getMySupport",
     "lordwar.getMyRecord",

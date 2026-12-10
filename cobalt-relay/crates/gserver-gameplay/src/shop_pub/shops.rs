@@ -477,6 +477,9 @@ impl ShopEngine {
             return Err("exceed_buy_limit");
         }
         let total_cost = offer.total_cost_for(buy_num).ok_or("price_overflow")?;
+        if offer.need_item.is_some() && buy_num > 100_000 {
+            return Err("exceed_buy_limit");
+        }
         let price_type = offer.currency.price_type_id();
 
         if total_cost > 0 && player.currency_by_price_type(price_type) < total_cost {

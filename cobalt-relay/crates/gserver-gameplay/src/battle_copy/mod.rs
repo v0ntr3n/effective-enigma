@@ -18,6 +18,7 @@ pub const fn utc7_day_index(now_ts: u64) -> u64 {
 }
 
 mod arena;
+mod boss_rank;
 mod campaign;
 mod combat;
 mod combat_snapshot;
