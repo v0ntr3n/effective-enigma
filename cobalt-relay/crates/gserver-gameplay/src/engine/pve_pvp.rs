@@ -734,13 +734,9 @@ impl GameplayEngine {
                         0
                     };
                     let layer = req_pos_u32(req, 0, 1, "invalid_layer")?;
-                    (if is_tm { tm_dota_tower } else { dota_tower }).attack_mode(
-                        &active_players[&uid],
-                        mode,
-                        layer,
-                        is_tm,
-                        copy,
-                    )
+                    let tower = if is_tm { tm_dota_tower } else { dota_tower };
+                    tower.rollover_daily(uid, now_ts);
+                    tower.attack_mode(&active_players[&uid], mode, layer, is_tm, copy)
                 }
                 "dota.pass"
                 | "dota.battleResult"

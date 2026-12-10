@@ -663,6 +663,7 @@ pub struct DotaPlayerState {
     pub top_is_rec_day: u32,
     pub top_rec_day_bucket: u64,
     pub top_claimed_rank_days: BTreeSet<u64>,
+    pub daily_reset_day: u64,
 }
 
 impl Default for DotaPlayerState {
@@ -687,6 +688,7 @@ impl Default for DotaPlayerState {
             top_is_rec_day: 0,
             top_rec_day_bucket: 0,
             top_claimed_rank_days: BTreeSet::new(),
+            daily_reset_day: 0,
         }
     }
 }
@@ -836,12 +838,39 @@ impl DotaTowerEngine {
         u128::from(player_fc) > threshold
     }
 
+    fn rollover_daily_state(st: &mut DotaPlayerState, now_ts: u64) {
+        if now_ts == 0 {
+            return;
+        }
+        let today = super::utc7_day_index(now_ts);
+        if st.daily_reset_day != today {
+            st.daily_reset_day = today;
+            st.normal_reset_num = 0;
+            st.defeat_num = 0;
+            st.normal_buy_attack_num = 0;
+            st.normal_buy_attack_num_used = 0;
+            st.elite_attack_num = 0;
+            st.elite_buy_attack_num = 0;
+            st.purgatory_attack_time = 0;
+            st.purgatory_buy_time = 0;
+        }
+    }
+
+    pub fn rollover_daily(&mut self, uid: u64, now_ts: u64) {
+        if now_ts == 0 {
+            return;
+        }
+        let st = self.players.entry(uid).or_default();
+        Self::rollover_daily_state(st, now_ts);
+    }
+
     pub fn get_info(&mut self, uid: u64) -> DtoValue {
         self.get_info_at(uid, 0)
     }
 
     pub fn get_info_at(&mut self, uid: u64, now_ts: u64) -> DtoValue {
         let st = self.players.entry(uid).or_default();
+        Self::rollover_daily_state(st, now_ts);
         let normal_lives = (Self::DEFEAT_LIMIT + st.normal_buy_attack_num)
             .saturating_sub(st.defeat_num + st.normal_buy_attack_num_used);
         let elite_lives = (Self::ELITE_DAILY_FREE_LIMIT + st.elite_buy_attack_num)
@@ -1032,6 +1061,7 @@ impl DotaTowerEngine {
         is_win: bool,
         now_ts: u64,
     ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+        self.rollover_daily(player.uid, now_ts);
         let pend_info = self
             .pending_battles
             .get(&(player.uid, mode))
@@ -1153,6 +1183,7 @@ impl DotaTowerEngine {
         mode: u32,
         now_ts: u64,
     ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+        self.rollover_daily(player.uid, now_ts);
         {
             let cur_st = self.players.get(&player.uid);
             match mode {
@@ -1226,6 +1257,7 @@ impl DotaTowerEngine {
         now_ts: u64,
     ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
         let st = self.players.entry(player.uid).or_default();
+        Self::rollover_daily_state(st, now_ts);
         if st.normal_reset_num >= max_resets {
             return Err("reset_limit_reached");
         }
@@ -1260,6 +1292,7 @@ impl DotaTowerEngine {
         if count == 0 {
             return Err("invalid_count");
         }
+        self.rollover_daily(player.uid, now_ts);
         let unit_cost = match mode {
             0 => 50i64,
             1 => 30,
@@ -1315,6 +1348,7 @@ impl DotaTowerEngine {
         is_tm: bool,
         now_ts: u64,
     ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+        self.rollover_daily(player.uid, now_ts);
         let max_cap = if is_tm {
             Self::MAX_TM_NORMAL_LAYER
         } else {
@@ -1355,6 +1389,7 @@ impl DotaTowerEngine {
         is_tm: bool,
         now_ts: u64,
     ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+        self.rollover_daily(player.uid, now_ts);
         let max_cap = if is_tm {
             Self::MAX_TM_NORMAL_LAYER
         } else {
@@ -1658,6 +1693,7 @@ impl DotaTowerEngine {
             ),
             ("top_is_rec_day", DtoValue::from(st.top_is_rec_day)),
             ("top_rec_day_bucket", DtoValue::from(st.top_rec_day_bucket)),
+            ("daily_reset_day", DtoValue::from(st.daily_reset_day)),
             (
                 "top_claimed_days",
                 DtoValue::Array(
@@ -1694,6 +1730,10 @@ impl DotaTowerEngine {
         st.top_is_rec_day = u32_or("top_is_rec_day", 0);
         st.top_rec_day_bucket = m
             .get("top_rec_day_bucket")
+            .and_then(DtoValue::as_u64)
+            .unwrap_or(0);
+        st.daily_reset_day = m
+            .get("daily_reset_day")
             .and_then(DtoValue::as_u64)
             .unwrap_or(0);
         if let Some(arr) = m.get("top_claimed_days").and_then(DtoValue::as_array) {

@@ -1672,4 +1672,91 @@ pub(super) mod unit_tests {
             (0, gold_after_sign)
         );
     }
+
+    #[test]
+    fn dota_tower_daily_reset_rollover_utc7_preserves_progress() {
+        let mut p = make_geared_lv_player(2099, "TowerDailyTester", 1, 100);
+        p.gold = 10_000;
+        let mut copy_eng = CopyCampaignEngine::new();
+        let mut dota = DotaTowerEngine::default();
+
+        // Day 1: 23:30:00 UTC+7 (utc7_day_index changes 30m later at 00:00:00 UTC+7)
+        let day1_ts = ((utc7_day_index(TS) + 1) * 86_400) - 7 * 3600 - 1800;
+        let day1_later_ts = day1_ts + 600; // 23:40:00 UTC+7 (same day)
+        let day2_ts = day1_ts + 2400; // 00:10:00 UTC+7 (next day)
+        assert_eq!(utc7_day_index(day1_ts), utc7_day_index(day1_later_ts));
+        assert_eq!(utc7_day_index(day1_ts) + 1, utc7_day_index(day2_ts));
+
+        // Climb floor 1, fail floor 2, buy attempts, and consume the 1 TM daily reset.
+        dota.attack(&p, 1, &mut copy_eng).unwrap();
+        dota.pass(&mut p, 0, 1, true, day1_ts).unwrap();
+        dota.attack(&p, 2, &mut copy_eng).unwrap();
+        dota.pass(&mut p, 0, 2, false, day1_ts).unwrap();
+        dota.buy_atk_num(&mut p, 0, 1, day1_ts).unwrap();
+        dota.reset_with_cap(&mut p, 1, day1_ts).unwrap();
+        assert_eq!(
+            dota.reset_with_cap(&mut p, 1, day1_later_ts).unwrap_err(),
+            "reset_limit_reached"
+        );
+
+        // Same UTC+7 day across export/import must keep normal_reset_num == 1.
+        let exported = dota.export_player_state(p.uid).unwrap();
+        let mut restored = DotaTowerEngine::default();
+        restored.import_player_state(p.uid, &exported);
+        let same_day = restored.get_info_at(p.uid, day1_later_ts);
+        assert_eq!(
+            same_day.get("normal_reset_num").and_then(DtoValue::as_u32),
+            Some(1)
+        );
+        assert_eq!(
+            same_day.get("normal_max_layer").and_then(DtoValue::as_u32),
+            Some(1)
+        );
+
+        // Crossing 00:00:00 UTC+7 automatically resets daily counters while keeping max layer.
+        let next_day = restored.get_info_at(p.uid, day2_ts);
+        assert_eq!(
+            next_day.get("normal_reset_num").and_then(DtoValue::as_u32),
+            Some(0)
+        );
+        assert_eq!(
+            next_day.get("defeat_num").and_then(DtoValue::as_u32),
+            Some(0)
+        );
+        assert_eq!(
+            next_day
+                .get("normal_buy_attack_num")
+                .and_then(DtoValue::as_u32),
+            Some(0)
+        );
+        assert_eq!(
+            next_day.get("normal_max_layer").and_then(DtoValue::as_u32),
+            Some(1)
+        );
+        assert!(restored.reset_with_cap(&mut p, 1, day2_ts).is_ok());
+
+        // Legacy saved state without daily_reset_day (e.g., stuck at normal_reset_num == 7)
+        // must immediately auto-rollover on first Day 2 read.
+        let legacy_dto = DtoValue::map([
+            ("normal_layer", DtoValue::from(111u32)),
+            ("normal_max_layer", DtoValue::from(111u32)),
+            ("normal_reset_num", DtoValue::from(7u32)),
+            ("defeat_num", DtoValue::from(2u32)),
+        ]);
+        let mut legacy = DotaTowerEngine::default();
+        legacy.import_player_state(p.uid, &legacy_dto);
+        let upgraded = legacy.get_info_at(p.uid, day2_ts);
+        assert_eq!(
+            upgraded.get("normal_reset_num").and_then(DtoValue::as_u32),
+            Some(0)
+        );
+        assert_eq!(
+            upgraded.get("defeat_num").and_then(DtoValue::as_u32),
+            Some(0)
+        );
+        assert_eq!(
+            upgraded.get("normal_layer").and_then(DtoValue::as_u32),
+            Some(111)
+        );
+    }
 }
