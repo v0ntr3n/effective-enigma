@@ -2,6 +2,7 @@
 //! Chat/GM, Mail/Reward Center, Shop/Tavern & Secondary Raffles, PvE Copy/Dungeons/WorldBoss/Rebel,
 //! Arena (`arena.*` & `timeMachineArena.*`), and Sign/Online/DailyTask/Achievement/EatChicken modules.
 
+mod daily_credit;
 mod pve_pvp;
 mod shop_welfare;
 mod social_town;

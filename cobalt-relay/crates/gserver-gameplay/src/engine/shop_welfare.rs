@@ -188,21 +188,13 @@ impl GameplayEngine {
                         now_ts,
                     );
                     if out.is_ok() {
-                        let resolved_tid = shop
-                            .offer_item_tid(uid, shop_type, is_tm, idx, id)
-                            .unwrap_or(id);
-                        let task_id = match (id, resolved_tid) {
-                            (101 | 22_102, _) | (_, 22_102) => Some(10u32),
-                            (102 | 22_202, _) | (_, 22_202) => Some(11u32),
-                            _ => None,
-                        };
-                        if let Some(tid) = task_id {
-                            if let Some(tp) =
-                                active_daily_task.record_progress_push(uid, tid, buy_num)
-                            {
-                                client_pushes.push(tp);
-                            }
-                        }
+                        super::daily_credit::credit_shop_pill_task(
+                            shop,
+                            active_daily_task,
+                            uid,
+                            (shop_type, is_tm, idx, id, buy_num),
+                            client_pushes,
+                        );
                     }
                     push_res(out, client_pushes)
                 }
@@ -279,17 +271,26 @@ impl GameplayEngine {
                         }
                     }
                     let gold_limit = req_nonneg_u32(req, 2, 1_000, "invalid_gold_limit")?;
-                    push_res(
-                        shop.normal_shop_auto_buy_ext(
-                            active_players.get_mut(&uid).unwrap(),
-                            shop_type,
-                            is_tm,
+                    let out = shop.normal_shop_auto_buy_ext(
+                        active_players.get_mut(&uid).unwrap(),
+                        shop_type,
+                        is_tm,
+                        &quick_tb,
+                        gold_limit,
+                        now_ts,
+                    );
+                    if let Ok((ref res_dto, _)) = out {
+                        super::daily_credit::credit_normal_shop_auto_buy_tasks(
+                            shop,
+                            active_daily_task,
+                            uid,
+                            (shop_type, is_tm),
                             &quick_tb,
-                            gold_limit,
-                            now_ts,
-                        ),
-                        client_pushes,
-                    )
+                            res_dto,
+                            client_pushes,
+                        );
+                    }
+                    push_res(out, client_pushes)
                 }
                 "timeMachineTrader.getInfo" | "traderShop.getInfo" => {
                     Ok(trader_shop.get_info(uid, now_ts))

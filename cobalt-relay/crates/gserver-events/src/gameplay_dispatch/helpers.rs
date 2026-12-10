@@ -280,3 +280,204 @@ pub fn assemble_ordered_caller_envelopes(
     out.extend(post_pushes);
     out
 }
+
+fn count_amf3_collection(v: Option<&gserver_protocol::Value>) -> u32 {
+    match v {
+        Some(gserver_protocol::Value::Array { dense, assoc }) => {
+            (dense.len() + assoc.len()).clamp(1, 50) as u32
+        }
+        Some(gserver_protocol::Value::Object(m)) => {
+            (m.dynamic_members.len() + m.sealed_members.len()).clamp(1, 50) as u32
+        }
+        _ => 1,
+    }
+}
+
+/// Complete Daily Task (IDs 1..=46) credit mapping for player/world/event RPCs outside
+/// `GameplayEngine`'s internal shop/copy/tower/raffle/guild hooks.
+pub fn daily_task_credits_for_rpc(
+    norm_method: &str,
+    req: &gserver_protocol::RpcRequest,
+    ret: Option<&gserver_protocol::Value>,
+) -> Vec<(u32, u32)> {
+    use gserver_protocol::Value;
+    let first_i64 = req.args.first().and_then(Value::as_i64);
+    match norm_method {
+        "forge.reinforceArm" | "forge.reinforce" => {
+            let is_once = req
+                .args
+                .get(1)
+                .map(|v| match v {
+                    Value::Bool(b) => *b,
+                    other => other.as_i64().is_none_or(|n| n != 0),
+                })
+                .unwrap_or(true);
+            vec![(4, if is_once { 1 } else { 5 })]
+        }
+        "forge.autoReinforceArm" | "forge.autoReinforceAll" => vec![(4, 5)],
+        "forge.upgradeArm" | "forge.upgrade" => vec![(5, 1)],
+        "forge.upgradeArmUpLevel" => vec![(5, 3)],
+        "forge.reinforceTreasure" => {
+            let mats = count_amf3_collection(req.args.get(1));
+            fn find_up_i64(pairs: &[(String, Value)]) -> Option<i64> {
+                pairs
+                    .iter()
+                    .find(|(k, _)| k == "upLevel" || k == "up_level")
+                    .and_then(|(_, v)| v.as_i64())
+            }
+            let up_lv = ret
+                .and_then(|v| match v {
+                    Value::Object(m) => {
+                        find_up_i64(&m.dynamic_members).or_else(|| find_up_i64(&m.sealed_members))
+                    }
+                    Value::Array { assoc, .. } => find_up_i64(assoc),
+                    _ => None,
+                })
+                .unwrap_or(1)
+                .max(1) as u32;
+            vec![(6, mats.max(up_lv).clamp(1, 5))]
+        }
+        "forge.upgradeTreasure" | "forge.evolveTreasure" | "forge.upgradeStarTreasure" => {
+            vec![(6, 1)]
+        }
+        "forge.oneKeyUpgradeTreasure" => vec![(6, 3)],
+        "hero.heroLevelUp" | "hero.levelUp" | "hero.addExp" => vec![(7, 1)],
+        "user.buyCopper" => vec![(12, first_i64.unwrap_or(1).clamp(1, 50) as u32)],
+        "alchemy.alchemy" | "alchemy.buy" => vec![(12, 1)],
+        "bosselite.attackBosselite" | "bosselite.passBosselite" => vec![(19, 1), (31, 1)],
+        "monthCard.receiveReward" | "monthCard.buy" | "activityMonthFund.recReward" => {
+            vec![(20, 1)]
+        }
+        "pay.instantBuy" => {
+            let buy_type = req
+                .args
+                .get(2)
+                .and_then(Value::as_str)
+                .or_else(|| req.args.first().and_then(Value::as_str))
+                .unwrap_or("");
+            if buy_type == "02" || buy_type == "03" {
+                vec![(20, 1)]
+            } else {
+                Vec::new()
+            }
+        }
+        "forge.exploreSoul"
+        | "exploreSoul.explore"
+        | "exploreSoul.attack"
+        | "exploreSoul.pass"
+        | "exploreSoul.call" => vec![(21, first_i64.unwrap_or(1).clamp(1, 50) as u32)],
+        "exploreSoul.quickExplore" => vec![(21, 10)],
+        "mine.attack" | "mine.capture" | "mine.occupy" | "mine.sendResult" => vec![(22, 1)],
+        "worldMine.attack" | "worldMine.sendResult" => vec![(22, 1), (34, 1)],
+        "passcity.attack" | "passcity.pass" | "passcity.sweep" | "passcity.sweepByAssistant" => {
+            vec![(23, 1), (43, 1)]
+        }
+        "passcity.passEliteNPC" => vec![(23, 1), (43, 1)],
+        "team.start" | "team.enter" | "worldTrinity.matchEnemy" | "worldTrinity.register" => {
+            vec![(24, 1)]
+        }
+        "worldarena.attack" | "worldRank.match" | "crossClanBattle.register" => vec![(25, 1)],
+        "worldperson.attack" => vec![(25, 1), (31, 1)],
+        "godarmMonster.attack" | "godarmMonster.pass" | "godarmMonster.sweep" => vec![(26, 1)],
+        "animalCopy.attack"
+        | "animalCopy.pass"
+        | "animalCopy.sweep"
+        | "animalCopy.enterLayerEnemy"
+        | "animalCopy.reset"
+        | "animal.attackAnimal"
+        | "animal.createAnimalByGold" => vec![(27, 1)],
+        "friendEnergy.presentEnergy" => vec![(28, 1)],
+        "friendEnergy.presentEnergyForList" => vec![(28, count_amf3_collection(req.args.first()))],
+        "friendEnergy.oneKeyReceiveAndPresent" => vec![(28, 10)],
+        "guildcopy.attack"
+        | "guildcopy.allFight"
+        | "crossGuildCopy.challenge"
+        | "crossGuildCopy.march"
+        | "crossGuildCopy.justPlay" => vec![(29, 1)],
+        "guildarmy.sweep" | "guildarmy.sweepNew" | "guildarmy.attack" => vec![(30, 1)],
+        "forge.reinforcePet"
+        | "forge.upgradePet"
+        | "forge.breakPet"
+        | "forge.reinforceGodAnimal"
+        | "forge.upgradeGodAnimal"
+        | "pet.feed"
+        | "pet.feedOneKey"
+        | "pet.reinforce" => vec![(32, 1)],
+        "guildWar.captureCity"
+        | "guildWar.signUp"
+        | "unify.attack"
+        | "crossGuildWar.march"
+        | "crossCrazyWar.challenge"
+        | "crossCrazyWar.march" => vec![(34, 1)],
+        "soulGeneral.attack" | "soulGeneral.pass" | "soulGeneral.sweep" => vec![(35, 1)],
+        "trialRoad.attack" => vec![(36, 1)],
+        "brochureCopy.attack" | "brochureCopy.pass" | "brochureCopy.sweep" => vec![(37, 1)],
+        "pillCopy.attack" | "pillCopy.pass" | "pillCopy.sweep" | "statueCopy.attack"
+        | "statueCopy.pass" | "statueCopy.sweep" => vec![(38, 1)],
+        "twinsBattle.attack" | "twinsBattle.sweep" | "twinsBattle.regTeam" => vec![(39, 1)],
+        "jointSkillCopy.attack" | "jointSkillCopy.pass" | "jointSkillCopy.sweep" => vec![(40, 1)],
+        "darkGoldCopy.attack" | "darkGoldCopy.pass" | "darkGoldCopy.sweep" => vec![(41, 1)],
+        "heroLegendCopy.attack" => vec![(42, 1)],
+        "fodderBattle.challenge" | "fodderBattle.march" | "fodderBattle.justPlay" => {
+            vec![(45, 1)]
+        }
+        _ => Vec::new(),
+    }
+}
+
+/// Parameter bundle for [`apply_daily_task_credits`].
+pub struct DailyTaskCreditCtx<'a> {
+    pub uid: u64,
+    pub is_tm_realm: bool,
+    pub norm_method: &'a str,
+    pub req: &'a gserver_protocol::RpcRequest,
+    pub ret: Option<&'a gserver_protocol::Value>,
+    pub now_ts: u64,
+}
+
+/// Applies all daily task credits for `ctx.norm_method`, appends `dailytask.updateTask` pushes,
+/// and persists the updated `gp_daily_task` snapshot onto `store`.
+pub fn apply_daily_task_credits(
+    store: &mut PlayerStore,
+    gameplay: &mut GameplayEngine,
+    ctx: &DailyTaskCreditCtx<'_>,
+    out_pushes: &mut Vec<gserver_protocol::S2cEnvelope>,
+) {
+    let credits = daily_task_credits_for_rpc(ctx.norm_method, ctx.req, ctx.ret);
+    if credits.is_empty() {
+        return;
+    }
+    let dt = if ctx.is_tm_realm {
+        &mut gameplay.tm_daily_task
+    } else {
+        &mut gameplay.daily_task
+    };
+    let cb = if ctx.is_tm_realm {
+        "tmDailytask.updateTask"
+    } else {
+        "dailytask.updateTask"
+    };
+    let mut changed = false;
+    let now_i64 = ctx.now_ts as i64;
+    for (task_id, add_num) in credits {
+        if let Some(tp) = dt.record_progress_push(ctx.uid, task_id, add_num) {
+            out_pushes.push(
+                gserver_protocol::S2cEnvelope::push(
+                    cb,
+                    gserver_gameplay::state_sync::dto_to_amf3(&tp.ret, true),
+                )
+                .with_time(now_i64),
+            );
+            changed = true;
+        }
+    }
+    if changed {
+        if let Some(exp) = dt.export_player_state(ctx.uid) {
+            let exp_json = gserver_gameplay::state_sync::dto_to_player_json(&exp);
+            let _ = store.mutate_player(ctx.uid, ctx.now_ts, |p| {
+                p.raffle_state.insert("gp_daily_task".to_owned(), exp_json);
+                Ok(())
+            });
+        }
+    }
+}

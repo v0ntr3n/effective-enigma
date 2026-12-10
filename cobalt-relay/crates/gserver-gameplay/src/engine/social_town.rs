@@ -753,10 +753,15 @@ impl GameplayEngine {
                 "crossGuild.getDynamicList" | "guild.getDynamicList" => {
                     Ok(cross_guild.get_dynamic_list(uid))
                 }
-                "crossGuild.sign" => push_res(
-                    cross_guild.sign(active_players.get_mut(&uid).unwrap(), now_ts),
-                    client_pushes,
-                ),
+                "crossGuild.sign" | "guild.sign" => {
+                    let out = cross_guild.sign(active_players.get_mut(&uid).unwrap(), now_ts);
+                    if out.is_ok() {
+                        if let Some(tp) = active_daily_task.record_progress_push(uid, 16, 1) {
+                            client_pushes.push(tp);
+                        }
+                    }
+                    push_res(out, client_pushes)
+                }
                 "crossGuild.quitGuild" => {
                     let mut caller = active_players.remove(&uid).ok_or("user_not_found")?;
                     let ret = cross_guild.quit_guild(&mut caller, active_players, now_ts);
@@ -847,7 +852,7 @@ impl GameplayEngine {
                     cross_guild.sync_players(active_players);
                     Ok(ret)
                 }
-                "crossGuild.contribute" => {
+                "crossGuild.contribute" | "guild.contribute" => {
                     let bt = req_pos_u32(req, 0, 1, "invalid_build_type")?;
                     let out =
                         cross_guild.contribute(active_players.get_mut(&uid).unwrap(), bt, now_ts);

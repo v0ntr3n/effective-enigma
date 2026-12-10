@@ -19,8 +19,9 @@ use crate::world_rpcs::{err_reply, ok_reply, WorldRpcOutput};
 mod helpers;
 use helpers::is_mutating_cross_guild_method;
 pub use helpers::{
-    assemble_ordered_caller_envelopes, collect_mapi_roles, ensure_player_loaded_in_gameplay,
-    gp_register_and_role, sync_events_catalog_from_turso,
+    apply_daily_task_credits, assemble_ordered_caller_envelopes, collect_mapi_roles,
+    daily_task_credits_for_rpc, ensure_player_loaded_in_gameplay, gp_register_and_role,
+    sync_events_catalog_from_turso, DailyTaskCreditCtx,
 };
 
 pub type HydratedProfileSig = (u64, u64, u64, u64, u64);
@@ -248,12 +249,21 @@ pub fn dispatch_gameplay_rpc(env: &mut GameplayDispatchEnv<'_>) -> GameplayDispa
                 now_i64,
             ));
         }
-        return GameplayDispatchOutput::from_world(ok_reply(
-            req,
-            env.session_token,
-            Value::empty_array(),
-            now_i64,
-        ));
+        let mut out = ok_reply(req, env.session_token, Value::empty_array(), now_i64);
+        apply_daily_task_credits(
+            env.store,
+            env.gameplay,
+            &DailyTaskCreditCtx {
+                uid,
+                is_tm_realm,
+                norm_method: norm_world_method,
+                req,
+                ret: None,
+                now_ts,
+            },
+            &mut out.caller_envelopes,
+        );
+        return GameplayDispatchOutput::from_world(out);
     }
 
     // Pillar 2.2.2: Persist state changes back to `PlayerStore` strictly scoped by `(uid, is_tm)`!

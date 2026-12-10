@@ -5,6 +5,7 @@ use crate::mail::RewardEntry;
 use crate::player::PlayerState;
 use crate::protocol::{rpc, DtoValue, PushPacket, RpcRequest};
 
+use super::daily_credit::credit_daily_tasks as dt;
 use super::social_town::build_player_other_formation_dto;
 use super::{
     dto_to_key_string, parse_nonneg_u32_or_default, parse_optional_positive_dto_u32,
@@ -288,9 +289,7 @@ impl GameplayEngine {
                             report,
                         );
                         if out.is_ok() {
-                            if let Some(tp) = active_daily_task.record_progress_push(uid, 1, 1) {
-                                client_pushes.push(tp);
-                            }
+                            dt(active_daily_task, uid, &[1], 1, client_pushes);
                             trader_shop.add_fund_exp(uid, 10, now_ts);
                         }
                         push_res(out, client_pushes)
@@ -304,9 +303,7 @@ impl GameplayEngine {
                             report,
                         );
                         if out.is_ok() {
-                            if let Some(tp) = active_daily_task.record_progress_push(uid, 1, 1) {
-                                client_pushes.push(tp);
-                            }
+                            dt(active_daily_task, uid, &[1], 1, client_pushes);
                             active_achievements.record_achievement(uid, 100_001, 1);
                         }
                         push_res(out, client_pushes)
@@ -323,9 +320,7 @@ impl GameplayEngine {
                         report,
                     );
                     if out.is_ok() {
-                        if let Some(tp) = active_daily_task.record_progress_push(uid, 1, 1) {
-                            client_pushes.push(tp);
-                        }
+                        dt(active_daily_task, uid, &[1], 1, client_pushes);
                         trader_shop.add_fund_exp(uid, 10, now_ts);
                     }
                     push_res(out, client_pushes)
@@ -642,7 +637,12 @@ impl GameplayEngine {
                     )
                 }
                 "babeltower.passFloor" | "babeltower.pass" => {
-                    babel_tower.pass_floor(uid, req_nonneg_u32(req, 0, 0, "invalid_floor")?)
+                    let out =
+                        babel_tower.pass_floor(uid, req_nonneg_u32(req, 0, 0, "invalid_floor")?);
+                    if out.is_ok() {
+                        dt(active_daily_task, uid, &[15], 1, client_pushes);
+                    }
+                    out
                 }
                 "babeltower.answer" => {
                     let (fl, idx, ch) = (
@@ -676,10 +676,13 @@ impl GameplayEngine {
                         client_pushes,
                     )
                 }
-                "babeltower.sweep" => push_res(
-                    babel_tower.sweep(active_players.get_mut(&uid).unwrap(), now_ts),
-                    client_pushes,
-                ),
+                "babeltower.sweep" => {
+                    let out = babel_tower.sweep(active_players.get_mut(&uid).unwrap(), now_ts);
+                    if out.is_ok() {
+                        dt(active_daily_task, uid, &[15], 3, client_pushes);
+                    }
+                    push_res(out, client_pushes)
+                }
                 "babeltower.reset" => Ok(babel_tower.reset(uid, now_ts)),
                 "babeltower.buyAtkNum" => {
                     let cnt = req_pos_u32(req, 0, 1, "invalid_buy_num")?;
@@ -896,6 +899,8 @@ impl GameplayEngine {
                     if completed == 0 {
                         return Err("nothing_to_sweep");
                     }
+                    let tids: &[u32] = if mode == 2 { &[15, 44] } else { &[15] };
+                    dt(active_daily_task, uid, tids, completed, client_pushes);
                     let reward_dto: Vec<DtoValue> = [
                         RewardEntry::Copper(60_000i64 * i64::from(completed)),
                         RewardEntry::TowerCoin(500u64 * u64::from(completed)),
@@ -963,15 +968,16 @@ impl GameplayEngine {
                 }
                 "awakeCopy.quickBattle" | "awakeCopy.attack" => {
                     let cid = req_pos_u32(req, 0, 1, "invalid_copy_stage")?;
-                    push_res(
-                        awake_copy.quick_battle(
-                            active_players.get_mut(&uid).unwrap(),
-                            cid,
-                            copy,
-                            now_ts,
-                        ),
-                        client_pushes,
-                    )
+                    let out = awake_copy.quick_battle(
+                        active_players.get_mut(&uid).unwrap(),
+                        cid,
+                        copy,
+                        now_ts,
+                    );
+                    if out.is_ok() {
+                        dt(active_daily_task, uid, &[24, 30], 1, client_pushes);
+                    }
+                    push_res(out, client_pushes)
                 }
                 "awakeCopy.buyNum" | "awakeCopy.buyAtkNum" => {
                     let cnt = req_pos_u32(req, 0, 1, "invalid_buy_num")?;
@@ -1001,11 +1007,7 @@ impl GameplayEngine {
                         now_ts,
                     );
                     if out.is_ok() {
-                        for tid in [3u32, 31] {
-                            if let Some(tp) = active_daily_task.record_progress_push(uid, tid, 1) {
-                                client_pushes.push(tp);
-                            }
-                        }
+                        dt(active_daily_task, uid, &[3, 14, 31], 1, client_pushes);
                     }
                     push_res(out, client_pushes)
                 }
@@ -1039,7 +1041,7 @@ impl GameplayEngine {
                 "boss.getBossData" | "boss.getInfo" => {
                     Ok(world_boss_rebel.get_boss_data(&active_players[&uid], now_ts))
                 }
-                "boss.attack" | "boss.attackBoss" => {
+                "boss.attack" | "boss.attackBoss" | "boss.attackAndResetCd" => {
                     let out = world_boss_rebel.attack_boss(
                         active_players.get_mut(&uid).unwrap(),
                         copy,
@@ -1077,11 +1079,13 @@ impl GameplayEngine {
                     let out =
                         discover.attack_mob(active_players.get_mut(&uid).unwrap(), cid, now_ts);
                     if out.is_ok() {
-                        for tid in [3u32, 14, 19, 31] {
-                            if let Some(tp) = active_daily_task.record_progress_push(uid, tid, 1) {
-                                client_pushes.push(tp);
-                            }
-                        }
+                        dt(
+                            active_daily_task,
+                            uid,
+                            &[3, 14, 19, 31, 36],
+                            1,
+                            client_pushes,
+                        );
                     }
                     push_res(out, client_pushes)
                 }
@@ -1090,11 +1094,13 @@ impl GameplayEngine {
                     let out =
                         discover.quick_attack(active_players.get_mut(&uid).unwrap(), cid, now_ts);
                     if out.is_ok() {
-                        for tid in [3u32, 14, 19, 31] {
-                            if let Some(tp) = active_daily_task.record_progress_push(uid, tid, 1) {
-                                client_pushes.push(tp);
-                            }
-                        }
+                        dt(
+                            active_daily_task,
+                            uid,
+                            &[3, 14, 19, 31, 36],
+                            1,
+                            client_pushes,
+                        );
                     }
                     push_res(out, client_pushes)
                 }
@@ -1107,11 +1113,13 @@ impl GameplayEngine {
                     let cid = req_pos_u32(req, 0, 1, "invalid_city_id")?;
                     let out = discover.pass(active_players.get_mut(&uid).unwrap(), cid, now_ts);
                     if out.is_ok() {
-                        for tid in [3u32, 14, 19, 31] {
-                            if let Some(tp) = active_daily_task.record_progress_push(uid, tid, 1) {
-                                client_pushes.push(tp);
-                            }
-                        }
+                        dt(
+                            active_daily_task,
+                            uid,
+                            &[3, 14, 19, 31, 36],
+                            1,
+                            client_pushes,
+                        );
                     }
                     push_res(out, client_pushes)
                 }
@@ -1157,7 +1165,7 @@ impl GameplayEngine {
                     let out =
                         devil_copy.pass(active_players.get_mut(&uid).unwrap(), sid, copy, now_ts);
                     if out.is_ok() {
-                        if let Some(tp) = active_daily_task.record_progress_push(uid, 41, 1) {
+                        if let Some(tp) = active_daily_task.record_progress_push(uid, 46, 1) {
                             client_pushes.push(tp);
                         }
                     }
@@ -1168,7 +1176,7 @@ impl GameplayEngine {
                     let out =
                         devil_copy.quick_attack(active_players.get_mut(&uid).unwrap(), sid, now_ts);
                     if out.is_ok() {
-                        if let Some(tp) = active_daily_task.record_progress_push(uid, 41, 1) {
+                        if let Some(tp) = active_daily_task.record_progress_push(uid, 46, 1) {
                             client_pushes.push(tp);
                         }
                     }

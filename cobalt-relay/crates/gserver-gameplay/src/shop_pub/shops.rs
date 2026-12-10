@@ -378,11 +378,7 @@ impl ShopEngine {
         idx: u32,
         offer_id: u32,
     ) -> Option<u32> {
-        let sheet_key = if is_time_machine {
-            shop_type.saturating_add(10_000)
-        } else {
-            shop_type
-        };
+        let sheet_key = Self::sheet_map_key(shop_type, is_time_machine);
         if let Some(sheet) = self.sheets.get(&(uid, sheet_key)) {
             if let Some(o) = sheet.offers.iter().find(|o| {
                 if offer_id == 0 {

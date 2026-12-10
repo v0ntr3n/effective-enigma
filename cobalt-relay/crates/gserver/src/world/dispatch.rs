@@ -1,7 +1,7 @@
 //! Top-level RPC dispatcher coordinating Stage A auth, Stage B static cache, player RPCs,
 //! world RPCs, GameplayEngine dispatch, and Sharded Actor replay deduplication.
 
-use gserver_events::gameplay_dispatch::HydratedProfileSig;
+use gserver_events::gameplay_dispatch::{DailyTaskCreditCtx, HydratedProfileSig};
 use gserver_events::{normalize_player_method, try_handle_player_rpc};
 use gserver_gameplay::state_sync::{dto_to_amf3, PlayerRealmKey};
 use gserver_protocol::{RpcRequest, S2cEnvelope, Value};
@@ -234,102 +234,19 @@ impl ServerWorld {
             }
             return match player_res {
                 Ok(mut ok) => {
-                    if let Some((task_id, add_num)) = match norm_world_method.as_str() {
-                        "forge.reinforceArm" | "forge.reinforce" => Some((4u32, 1u32)),
-                        "forge.autoReinforceArm" => Some((4, 5)),
-                        "forge.upgradeArm" | "forge.upgradeArmUpLevel" | "forge.upgrade" => {
-                            Some((5, 1))
-                        }
-                        "forge.reinforceTreasure"
-                        | "forge.upgradeTreasure"
-                        | "forge.evolveTreasure" => Some((6, 1)),
-                        "forge.oneKeyUpgradeTreasure" => Some((6, 3)),
-                        "hero.heroLevelUp" | "hero.levelUp" | "hero.addExp" => Some((7, 1)),
-                        "user.buyCopper" => {
-                            let cnt = req
-                                .args
-                                .first()
-                                .and_then(Value::as_i64)
-                                .unwrap_or(1)
-                                .clamp(1, 50) as u32;
-                            Some((12, cnt))
-                        }
-                        "alchemy.alchemy" | "alchemy.buy" => Some((12, 1)),
-                        "forge.exploreSoul"
-                        | "exploreSoul.explore"
-                        | "exploreSoul.quickExplore" => {
-                            let n = if norm_world_method == "exploreSoul.quickExplore" {
-                                5
-                            } else {
-                                req.args
-                                    .first()
-                                    .and_then(Value::as_i64)
-                                    .unwrap_or(1)
-                                    .clamp(1, 50) as u32
-                            };
-                            Some((21, n))
-                        }
-                        "mine.attack" | "worldMine.attack" | "mine.capture" | "mine.occupy" => {
-                            Some((22, 1))
-                        }
-                        "passcity.pass" | "passcity.sweep" | "passcity.sweepByAssistant" => {
-                            Some((23, 1))
-                        }
-                        "animalCopy.attack" | "animalCopy.pass" | "animalCopy.sweep" => {
-                            Some((27, 1))
-                        }
-                        "friendEnergy.presentEnergy" => Some((28, 1)),
-                        "friendEnergy.presentEnergyForList" => {
-                            let n = req
-                                .args
-                                .first()
-                                .and_then(|v| match v {
-                                    Value::Array { dense, assoc } => {
-                                        Some((dense.len() + assoc.len()).clamp(1, 50) as u32)
-                                    }
-                                    Value::Object(m) => Some(
-                                        (m.dynamic_members.len() + m.sealed_members.len())
-                                            .clamp(1, 50)
-                                            as u32,
-                                    ),
-                                    _ => None,
-                                })
-                                .unwrap_or(1);
-                            Some((28, n))
-                        }
-                        "friendEnergy.oneKeyReceiveAndPresent" => Some((28, 10)),
-                        "forge.reinforcePet" | "pet.feed" | "pet.feedOneKey" => Some((32, 1)),
-                        "soulGeneral.attack" => Some((35, 1)),
-                        "pillCopy.pass" | "pillCopy.sweep" | "statueCopy.pass"
-                        | "statueCopy.sweep" => Some((38, 1)),
-                        "darkGoldCopy.pass" | "darkGoldCopy.sweep" => Some((40, 1)),
-                        _ => None,
-                    } {
-                        let dt = if is_tm_realm {
-                            &mut gameplay.tm_daily_task
-                        } else {
-                            &mut gameplay.daily_task
-                        };
-                        if let Some(tp) = dt.record_progress_push(uid, task_id, add_num) {
-                            let cb = if is_tm_realm {
-                                "tmDailytask.updateTask"
-                            } else {
-                                "dailytask.updateTask"
-                            };
-                            ok.caller_pushes.push(
-                                S2cEnvelope::push(cb, dto_to_amf3(&tp.ret, true))
-                                    .with_time(now_i64),
-                            );
-                            if let Some(exp) = dt.export_player_state(uid) {
-                                let exp_json =
-                                    gserver_gameplay::state_sync::dto_to_player_json(&exp);
-                                let _ = store.mutate_player(uid, now_ts, |p| {
-                                    p.raffle_state.insert("gp_daily_task".to_owned(), exp_json);
-                                    Ok(())
-                                });
-                            }
-                        }
-                    }
+                    gserver_events::gameplay_dispatch::apply_daily_task_credits(
+                        store,
+                        gameplay,
+                        &DailyTaskCreditCtx {
+                            uid,
+                            is_tm_realm,
+                            norm_method: &norm_world_method,
+                            req,
+                            ret: Some(&ok.ret),
+                            now_ts,
+                        },
+                        &mut ok.caller_pushes,
+                    );
                     if is_tm_realm {
                         for env in &mut ok.caller_pushes {
                             if let Some(ref mut cb) = env.callback_name {
@@ -463,7 +380,23 @@ impl ServerWorld {
                     peer_envelopes: out.peer_envelopes,
                 };
             }
-            if let Some(out) = gserver_events::world_rpcs::try_handle_world_rpc(&mut env) {
+            if let Some(mut out) = gserver_events::world_rpcs::try_handle_world_rpc(&mut env) {
+                let succeeded = out.caller_envelopes.iter().any(|e| e.err == "ok");
+                if succeeded {
+                    gserver_events::gameplay_dispatch::apply_daily_task_credits(
+                        env.store,
+                        env.gameplay,
+                        &DailyTaskCreditCtx {
+                            uid: ctx.uid,
+                            is_tm_realm: ctx.is_tm_realm,
+                            norm_method: ctx.norm_world_method,
+                            req: ctx.req,
+                            ret: None,
+                            now_ts: ctx.now_ts,
+                        },
+                        &mut out.caller_envelopes,
+                    );
+                }
                 return HandledRpc {
                     caller_envelopes: out.caller_envelopes,
                     peer_envelopes: out.peer_envelopes,
@@ -476,7 +409,26 @@ impl ServerWorld {
             now_ts,
             now_i64,
         ) {
-            return Self::ok_reply(req, session, ret_val, now_i64);
+            let mut reply = Self::ok_reply(req, session, ret_val, now_i64);
+            let WorldInner {
+                ref mut store,
+                ref mut gameplay,
+                ..
+            } = *guard;
+            gserver_events::gameplay_dispatch::apply_daily_task_credits(
+                store,
+                gameplay,
+                &DailyTaskCreditCtx {
+                    uid: ctx.uid,
+                    is_tm_realm: ctx.is_tm_realm,
+                    norm_method: ctx.norm_world_method,
+                    req: ctx.req,
+                    ret: None,
+                    now_ts: ctx.now_ts,
+                },
+                &mut reply.caller_envelopes,
+            );
+            return reply;
         }
 
         let gp_out = {
