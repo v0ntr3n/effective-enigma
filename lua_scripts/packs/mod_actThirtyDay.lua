@@ -29,7 +29,7 @@ tonumber(c.fore_achievement)if a.foreId==0 then a.foreId=nil end a.backId=c.back
 TYPE_SELECT_FOUR=4 function addNoter(a)regNotification(g.noteConst.NOYR_ACT_OPEN_THIRTYDAY_REWARD_UPDATE,a.refreshList,a)
 regNotification(g.noteConst.NOYR_ACT_OPEN_THIRTYDAY_SELECT_DAY,a.dayBtnHandler,a)end function removeNoter(a)
 removeNotification(g.noteConst.NOYR_ACT_OPEN_THIRTYDAY_REWARD_UPDATE,a)removeNotification(g.noteConst.NOYR_ACT_OPEN_THIRTYDAY_SELECT_DAY,
-a)end function dispose(a)a._time_adapter1:dispose()a._time_adapter2:dispose()a.tabButtons:dispose()a.tabButtons=nil a._proxy
+a)end function dispose(a)if a.cell_4 then a.cell_4:dispose()a.cell_4:removeFromParentAndCleanup(true)a.cell_4=nil end a._time_adapter1:dispose()a._time_adapter2:dispose()a.tabButtons:dispose()a.tabButtons=nil a._proxy
 =nil a._panel=nil a.tamp=nil g.assetManager:removeSpriteFrameByName("UI_sevendayActivity")if a._list_day_adapter then a._list_day_adapter:dispose()
 end a._list_day_adapter=nil if a._list_item_adapter then a._list_item_adapter:dispose()end a._list_item_adapter=nil a:removeNoter()
 super.dispose(a)end function ctor(a,b)super.ctor(a,b)a.tamp=nil a._proxy=ActThirtyDayProxy:ins()a._proxy:checkDataAvialable(
@@ -59,9 +59,8 @@ b)a.tabButtons:setAllDefaultSound()a.tabButtons:setDefaultSelect(a._btn_select_o
 >0 then a._lb_end_time:setVisible(true)a._lb_rewardend_time:setVisible(false)a._lb_end:setVisible(true)a._lb_rewardend:setVisible(
 false)else a._lb_end_time:setVisible(false)a._lb_rewardend_time:setVisible(true)a._lb_end:setVisible(false)a._lb_rewardend:setVisible(
 true)end end function setPanelData(a)local b=a._proxy.listData[a.day]a._btn_select_two:setTitleText(b[2]["des"])a._btn_select_three:setTitleText(
-b[3]["des"])a:setListData()end function setListData(a)local b=a:getListData()if a.dayIndex==4 then a.cell_4=
-ActThirtyDay4Cell:new()a.cell_4:setData(b[1])a._panel_show:addChild(a.cell_4)a._list_item_adapter:resetData({})else if a.cell_4
-then a.cell_4:dispose()a.cell_4:removeFromParentAndCleanup(true)a.cell_4=nil end a._list_item_adapter:resetData(b)a._list_item_adapter:selectedIndex(
+b[3]["des"])a:setListData()end function setListData(a)local b=a:getListData()if a.cell_4 then a.cell_4:dispose()a.cell_4:removeFromParentAndCleanup(true)a.cell_4=nil end if a.dayIndex==4 then a.cell_4=
+ActThirtyDay4Cell:new()a.cell_4:setData(b[1])a._panel_show:addChild(a.cell_4)a._list_item_adapter:resetData({})a:checkTabBtnRedPoint(a.day)else a._list_item_adapter:resetData(b)a._list_item_adapter:selectedIndex(
 1)a:checkTabBtnRedPoint(a.day)end end function getListData(a)local b={}if a.dayIndex==1 then b=a._proxy:getActiveThreeByDay(
 a.day)a._list_item_adapter:regUI(a._list_itme,nil,166,5,1,166,0)a._list_item_adapter:regCellCreater(a.cell_1_Creater,a)
 return b elseif a.dayIndex==2 then b=a._proxy:getActiveOneByDay(a.day)a._list_item_adapter:regUI(a._list_itme,nil,166,5,

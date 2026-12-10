@@ -77,9 +77,8 @@ g.soundConst.SOUND_UI_NORMAL_TABBUTTON b["Button_details"]=g.soundConst.SOUND_UI
 initList(a)a._listViewAdapter=ListViewWithBaseCellAdapter:new()a._listViewAdapter:regUI(a.listView_item,nil,155,2,1,655,
 0)end _B(_M,"setPanelData",5047,"closeTimeLblAdapter",4262,"backPanel",1557,"getLessTime1",5860,"getLessTime2",5861,
 "_lessTimerChangeFunc1",1050,"_lessTimerComplete1",1072,"_lessTimerChangeFunc2",1050)function _lessTimerComplete2(a)a._timeLblAdapter2:dispose()
-end function setListData(a)local b=a:getlistData()if a.dayIndex==4 then a.cell_4=ActSevenDay4Cell:new()a.cell_4:setData(
-b[1])a.panel_show:addChild(a.cell_4)a._listViewAdapter:resetData({})else if a.cell_4 then a.cell_4:dispose()a.cell_4:removeFromParentAndCleanup(
-true)a.cell_4=nil end a._listViewAdapter:resetData(b)a._listViewAdapter:selectedIndex(1)a:checkTabBtnRedPoint(a.day)end
+end function setListData(a)local b=a:getlistData()if a.cell_4 then a.cell_4:dispose()a.cell_4:removeFromParentAndCleanup(true)a.cell_4=nil end if a.dayIndex==4 then a.cell_4=ActSevenDay4Cell:new()a.cell_4:setData(
+b[1])a.panel_show:addChild(a.cell_4)a._listViewAdapter:resetData({})a:checkTabBtnRedPoint(a.day)else a._listViewAdapter:resetData(b)a._listViewAdapter:selectedIndex(1)a:checkTabBtnRedPoint(a.day)end
 end function getlistData(a)local b={}if a.dayIndex==1 then b=a.proxy:getActiveThreeByDay(a.day)a._listViewAdapter:regUI(
 a.listView_item,nil,155,5,1,655,0)a._listViewAdapter:regCellCreater(a.cell_1_Creater,a)return b elseif a.dayIndex==2
 then b=a.proxy:getActiveOneByDay(a.day)a._listViewAdapter:regUI(a.listView_item,nil,155,5,1,655,0)a._listViewAdapter:regCellCreater(
@@ -94,7 +93,7 @@ local d=a._listViewAdapter:getCellByCellTypeFromPool("2")if d~=nil then return d
 return d end d=ActSevenDay3Cell:new()d:setCellType("3")return d end function cell_4_Creater(a,b,c)local d=a._listViewAdapter:getCellByCellTypeFromPool(
 "4")if d~=nil then return d end d=ActSevenDay4Cell:new()d:setCellType("4")return d end function cell_5_Creater(a,b,c)
 local d=a._listViewAdapter:getCellByCellTypeFromPool("5")if d~=nil then return d end d=ActSevenDay5Cell:new()d:setCellType(
-"5")return d end function getName(a)return g.panelNameConst.actSevenDayPanel end function dispose(a)a._timeLblAdapter1:dispose()
+"5")return d end function getName(a)return g.panelNameConst.actSevenDayPanel end function dispose(a)if a.cell_4 then a.cell_4:dispose()a.cell_4:removeFromParentAndCleanup(true)a.cell_4=nil end a._timeLblAdapter1:dispose()
 a._timeLblAdapter2:dispose()a:removeNoter()a.panel=nil a.tabSelectButtons:dispose()a.tabSelectButtons=nil a.proxy=nil g.assetManager:removeSpriteFrameByName(
 "UI_sevendayActivity")super.dispose(a)end end)_R("game/modules/activitySevenDay/ActSevenDayProxy",function()return
 function(...)module(...,_SC"BaseProxy",_PS)TaskNote=_RC"TaskNote"ActSevenDayDTO=_RM"activitySevenDay.ActSevenDayDTO"
