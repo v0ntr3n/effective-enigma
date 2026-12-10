@@ -26,6 +26,25 @@ use super::instant_buy::{
     fulfill_daily_recharge2_charge,
 };
 
+fn eight_years_war_reward(pid: u32, tier: u32) -> &'static [Triplet] {
+    match (pid, tier) {
+        (5 | 10 | 15, 1) => &[(97, 0, 1)],
+        (_, 1) => &[(95, 0, 1)],
+        (1 | 6 | 11, 2) => &[(95, 0, 2), (4, 21_143, 10)],
+        (2 | 7 | 12, 2) => &[(95, 0, 2), (4, 15_304, 5)],
+        (3 | 8 | 13, 2) => &[(95, 0, 2), (4, 24_992, 2)],
+        (4 | 9 | 14, 2) => &[(95, 0, 2), (4, 20_418, 2)],
+        (5, 2) => &[(97, 0, 2), (4, 20_280, 5)],
+        (10, 2) => &[(97, 0, 2), (4, 20_911, 4)],
+        (15, 2) => &[(97, 0, 2), (4, 21_243, 30)],
+        (4 | 9 | 14, 3) => &[(95, 0, 6), (4, 20_280, 10)],
+        (5 | 10, 3) => &[(97, 0, 6), (4, 20_911, 6)],
+        (15, 3) => &[(97, 0, 6), (4, 20_279, 30)],
+        (_, 3) => &[(95, 0, 6), (4, 20_911, 2)],
+        _ => &[(95, 0, 1)],
+    }
+}
+
 pub(super) fn try_handle_festival_activities_rpc(
     ctx: &mut RpcCtx<'_>,
     req: &RpcRequest,
@@ -653,75 +672,144 @@ pub(super) fn try_handle_festival_activities_rpc(
             let arg1 = req.args.get(1).and_then(Value::as_i64).unwrap_or(1).max(1) as u32;
             ctx.mutate_sync_ok(|p| {
                 let mut ey = get_sub_obj(p, "eight_years");
+                let gi = obj_nested(&ey, "gift_info");
+                let has_high_sign =
+                    obj_u64(&gi, "1", 0) > 0 || obj_bool(&ey, "high_sign_unlocked", false);
+                let has_rare_edict =
+                    obj_u64(&gi, "2", 0) > 0 || obj_bool(&ey, "high_edict_unlocked", false);
+                let has_super_edict =
+                    obj_u64(&gi, "3", 0) > 0 || obj_bool(&ey, "super_edict_unlocked", false);
                 let k = arg_id.to_string();
+                let mut rewards: Vec<Triplet> = Vec::new();
                 match m {
                     "activity8Years.sign" | "activity8Years.supSign" => {
                         let mut si = obj_nested(&ey, "sign_info");
                         let mut cell = obj_nested(&si, &k);
+                        if obj_bool(&cell, "sign", false)
+                            && (!has_high_sign || obj_bool(&cell, "rare", false))
+                        {
+                            return Err(PlayerError::InvalidParameter("have received".into()));
+                        }
                         cell.insert("sign".into(), PlayerJson::Bool(true));
+                        if has_high_sign {
+                            cell.insert("rare".into(), PlayerJson::Bool(true));
+                            rewards.extend_from_slice(&[(95, 0, 11), (4, 24_992, 8)]);
+                        } else {
+                            cell.entry("rare".into()).or_insert(PlayerJson::Bool(false));
+                            rewards.push((95, 0, 3));
+                        }
                         si.insert(k, PlayerJson::Object(cell));
                         ey.insert("sign_info".into(), PlayerJson::Object(si));
                     }
                     "activity8Years.continueRecvSignReawrd" => {
                         let mut si = obj_nested(&ey, "sign_info");
                         let mut cell = obj_nested(&si, &k);
+                        if obj_bool(&cell, "rare", false) {
+                            return Err(PlayerError::InvalidParameter("have received".into()));
+                        }
+                        cell.entry("sign".into()).or_insert(PlayerJson::Bool(true));
                         cell.insert("rare".into(), PlayerJson::Bool(true));
                         si.insert(k, PlayerJson::Object(cell));
                         ey.insert("sign_info".into(), PlayerJson::Object(si));
+                        rewards.extend_from_slice(&[(95, 0, 8), (4, 24_992, 8)]);
                     }
                     "activity8Years.recvEdictReward" => {
                         let mut ei = obj_nested(&ey, "edict_info");
                         let mut cell = obj_nested(&ei, &k);
                         let tier = match arg1 { 2 => "rare", 3 => "super", _ => "normal" };
+                        if obj_bool(&cell, tier, false) {
+                            return Err(PlayerError::InvalidParameter("have received".into()));
+                        }
+                        cell.entry("normal".into()).or_insert(PlayerJson::Bool(false));
+                        cell.entry("rare".into()).or_insert(PlayerJson::Bool(false));
+                        cell.entry("super".into()).or_insert(PlayerJson::Bool(false));
                         cell.insert(tier.into(), PlayerJson::Bool(true));
                         ei.insert(k, PlayerJson::Object(cell));
                         ey.insert("edict_info".into(), PlayerJson::Object(ei));
+                        rewards.extend_from_slice(eight_years_war_reward(arg_id, arg1));
                     }
                     "activity8Years.oneKeyRecvEdictReward" => {
+                        let edict_score = obj_u64(&ey, "edict_score", 200);
                         let mut ei = obj_nested(&ey, "edict_info");
+                        let mut any = false;
                         for pid in 1..=15u32 {
+                            if u64::from(pid) * 100 > edict_score {
+                                break;
+                            }
                             let pk = pid.to_string();
                             let mut cell = obj_nested(&ei, &pk);
-                            cell.insert("normal".into(), PlayerJson::Bool(true));
+                            cell.entry("normal".into()).or_insert(PlayerJson::Bool(false));
+                            cell.entry("rare".into()).or_insert(PlayerJson::Bool(false));
+                            cell.entry("super".into()).or_insert(PlayerJson::Bool(false));
+                            if !obj_bool(&cell, "normal", false) {
+                                cell.insert("normal".into(), PlayerJson::Bool(true));
+                                rewards.extend_from_slice(eight_years_war_reward(pid, 1));
+                                any = true;
+                            }
+                            if has_rare_edict && !obj_bool(&cell, "rare", false) {
+                                cell.insert("rare".into(), PlayerJson::Bool(true));
+                                rewards.extend_from_slice(eight_years_war_reward(pid, 2));
+                                any = true;
+                            }
+                            if has_super_edict && !obj_bool(&cell, "super", false) {
+                                cell.insert("super".into(), PlayerJson::Bool(true));
+                                rewards.extend_from_slice(eight_years_war_reward(pid, 3));
+                                any = true;
+                            }
                             ei.insert(pk, PlayerJson::Object(cell));
+                        }
+                        if !any {
+                            return Err(PlayerError::InvalidParameter("have received".into()));
                         }
                         ey.insert("edict_info".into(), PlayerJson::Object(ei));
                     }
                     "activity8Years.recvLuckyDailyReward" => {
                         ey.insert("lucky_daily_reward".into(), PlayerJson::Bool(true));
+                        rewards.extend_from_slice(&[(2, 0, 100), (4, 22_102, 2)]);
                     }
                     "activity8Years.exchangeYearShop" => {
                         let mut ye = obj_nested(&ey, "year_exchange_info");
                         ye.insert(k.clone(), PlayerJson::from(obj_u64(&ye, &k, 0).saturating_add(u64::from(arg1))));
                         ey.insert("year_exchange_info".into(), PlayerJson::Object(ye));
+                        rewards.extend_from_slice(&[(2, 0, 100), (4, 22_102, 2)]);
                     }
                     "activity8Years.commitDinnerScore" => {
                         ey.insert("dinner_score".into(), PlayerJson::from(obj_u64(&ey, "dinner_score", 50).saturating_add(10 * u64::from(arg_id))));
+                        rewards.extend_from_slice(&[(2, 0, 100), (4, 22_102, 2)]);
                     }
                     "activity8Years.recvDinnerReward" => {
                         let mut di = obj_nested(&ey, "dinner_info");
                         di.insert(k, PlayerJson::Bool(true));
                         ey.insert("dinner_info".into(), PlayerJson::Object(di));
+                        rewards.extend_from_slice(&[(2, 0, 100), (4, 22_102, 2)]);
                     }
                     "activity8Years.recvLuckyReward" => {
                         let mut lr = obj_nested(&ey, "lucky_reward");
                         lr.insert(k, PlayerJson::Bool(true));
                         ey.insert("lucky_reward".into(), PlayerJson::Object(lr));
+                        rewards.extend_from_slice(&[(2, 0, 100), (4, 22_102, 2)]);
                     }
                     "activity8Years.recvWheelReward" => {
                         let mut wr = obj_nested(&ey, "wheel_reward");
                         wr.insert(k, PlayerJson::Bool(true));
                         ey.insert("wheel_reward".into(), PlayerJson::Object(wr));
+                        rewards.extend_from_slice(&[(2, 0, 100), (4, 22_102, 2)]);
                     }
                     "activity8Years.recvTaskReward" => {
                         let mut tc = obj_nested(&ey, "task_claimed");
+                        if obj_bool(&tc, &k, false) {
+                            return Err(PlayerError::InvalidParameter("have received".into()));
+                        }
                         tc.insert(k, PlayerJson::Bool(true));
                         ey.insert("task_claimed".into(), PlayerJson::Object(tc));
+                        rewards.extend_from_slice(&[(94, 0, 30), (95, 0, 1), (2, 0, 88)]);
                     }
-                    _ => {}
+                    _ => {
+                        rewards.extend_from_slice(&[(2, 0, 100), (4, 22_102, 2)]);
+                    }
                 }
                 set_sub_obj(p, "eight_years", ey);
-                Ok(grant_triplets(p, &[(2, 0, 100), (4, 22_102, 2)], now_ts)?.0)
+                Ok(grant_triplets(p, &rewards, now_ts)?.0)
             })
         }
 
@@ -989,18 +1077,31 @@ pub(super) fn try_handle_festival_activities_rpc(
                 let k = rid.to_string();
                 match m {
                     "activity9Years.recvEdictReward" => {
+                        let has_high = obj_bool(&st, "edict_high", false)
+                            || obj_bool(&st, "edict_all", false);
+                        let has_rare = obj_bool(&st, "edict_rare", false)
+                            || obj_bool(&st, "edict_all", false);
                         if explicit_rid.is_none() {
                             let mut any = false;
                             for pid in 1..=15u32 {
                                 let pk = pid.to_string();
                                 let mut cell = obj_nested(&sub, &pk);
+                                cell.entry("normal".into()).or_insert(PlayerJson::Bool(false));
+                                cell.entry("high".into()).or_insert(PlayerJson::Bool(false));
+                                cell.entry("rare".into()).or_insert(PlayerJson::Bool(false));
                                 if !obj_bool(&cell, "normal", false) {
                                     cell.insert("normal".into(), PlayerJson::Bool(true));
-                                    cell.entry("high".into()).or_insert(PlayerJson::Bool(false));
-                                    cell.entry("rare".into()).or_insert(PlayerJson::Bool(false));
-                                    sub.insert(pk, PlayerJson::Object(cell));
                                     any = true;
                                 }
+                                if has_high && !obj_bool(&cell, "high", false) {
+                                    cell.insert("high".into(), PlayerJson::Bool(true));
+                                    any = true;
+                                }
+                                if has_rare && !obj_bool(&cell, "rare", false) {
+                                    cell.insert("rare".into(), PlayerJson::Bool(true));
+                                    any = true;
+                                }
+                                sub.insert(pk, PlayerJson::Object(cell));
                             }
                             if !any {
                                 return Err(PlayerError::InvalidParameter("already_claimed".into()));
@@ -1242,16 +1343,29 @@ pub(super) fn try_handle_festival_activities_rpc(
                         sub.insert(k, PlayerJson::Object(cell));
                     }
                     "activitySecretEdict.oneKeyRecvEdictReward" => {
+                        let gi = obj_nested(&st, "gift_info");
+                        let has_rare = obj_u64(&gi, "2", 0) > 0;
+                        let has_super = obj_u64(&gi, "3", 0) > 0;
                         let mut any = false;
                         for pid in 1..=15u32 {
                             let pk = pid.to_string();
                             let mut cell = obj_nested(&sub, &pk);
+                            cell.entry("normal".into()).or_insert(PlayerJson::Bool(false));
+                            cell.entry("rare".into()).or_insert(PlayerJson::Bool(false));
+                            cell.entry("super".into()).or_insert(PlayerJson::Bool(false));
                             if !obj_bool(&cell, "normal", false) {
                                 cell.insert("normal".into(), PlayerJson::Bool(true));
-                                cell.entry("rare".into()).or_insert(PlayerJson::Bool(false));
-                                sub.insert(pk, PlayerJson::Object(cell));
                                 any = true;
                             }
+                            if has_rare && !obj_bool(&cell, "rare", false) {
+                                cell.insert("rare".into(), PlayerJson::Bool(true));
+                                any = true;
+                            }
+                            if has_super && !obj_bool(&cell, "super", false) {
+                                cell.insert("super".into(), PlayerJson::Bool(true));
+                                any = true;
+                            }
+                            sub.insert(pk, PlayerJson::Object(cell));
                         }
                         if !any {
                             return Err(PlayerError::InvalidParameter("already_claimed".into()));

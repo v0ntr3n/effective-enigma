@@ -2115,22 +2115,22 @@ pub(super) fn build_eight_years_info(profile: &PlayerProfile, now_ts: u64) -> Va
     let m = sub_obj_ref(profile, "eight_years");
     let mut sign_info_map = obj_nested(m, "sign_info");
     for day in 1..=7u32 {
-        sign_info_map.entry(day.to_string()).or_insert_with(|| {
-            PlayerJson::Object(BTreeMap::from([
-                ("sign".into(), PlayerJson::from(false)),
-                ("rare".into(), PlayerJson::from(false)),
-            ]))
-        });
+        let dk = day.to_string();
+        let mut cell = obj_nested(&sign_info_map, &dk);
+        cell.entry("sign".into()).or_insert(PlayerJson::from(false));
+        cell.entry("rare".into()).or_insert(PlayerJson::from(false));
+        sign_info_map.insert(dk, PlayerJson::Object(cell));
     }
     let mut edict_info_map = obj_nested(m, "edict_info");
     for pid in 1..=15u32 {
-        edict_info_map.entry(pid.to_string()).or_insert_with(|| {
-            PlayerJson::Object(BTreeMap::from([
-                ("normal".into(), PlayerJson::from(false)),
-                ("rare".into(), PlayerJson::from(false)),
-                ("super".into(), PlayerJson::from(false)),
-            ]))
-        });
+        let pk = pid.to_string();
+        let mut cell = obj_nested(&edict_info_map, &pk);
+        cell.entry("normal".into())
+            .or_insert(PlayerJson::from(false));
+        cell.entry("rare".into()).or_insert(PlayerJson::from(false));
+        cell.entry("super".into())
+            .or_insert(PlayerJson::from(false));
+        edict_info_map.insert(pk, PlayerJson::Object(cell));
     }
     let mut gift_map = obj_nested(m, "gift_info");
     if obj_u64(m, "free_gift_day", u64::MAX) != now_ts / 86_400 {

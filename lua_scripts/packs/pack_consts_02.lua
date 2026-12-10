@@ -797,7 +797,7 @@ CS_QUSHUIYAN_TASKRECEIVE="tmActivityQushuiyan.receiveTask",CS_QUSHUIYAN_TASKRECE
 CS_TIME_MACHINE_TOWER_GETLAYERRANK="timeMachineDotaTop.getLayerRank",CS_TIME_MACHINE_TOWER_GETTDREWARD=
 "timeMachineDotaTop.recTodayReward",CS_TIME_MACHINE_TOWER_RECRANKREWARD="timeMachineDotaTop.recRankReward",
 CS_TIME_MACHINE_TRADER_BUYFREEGIFT="timeMachineTrader.buyFreeGift",CS_TIME_MACHINE_TRADER_GETINFO=
-"timeMachineTrader.getInfo",CS_TIME_MACHINE_TRADER_RECVFUNDREWARD="timeMachineTrader.recvFundReward",
+"timeMachineTrader.getInfo",CS_TIME_MACHINE_TRADER_RECVFUNDREWARD="timeMachineTrader.recvFundReward",CS_USER_LEAVE="tmUser.leave",
 CS_TIME_MACHINE_TREASUREBOX_BOXLEVELUP="timeMachineTreasureBox.boxLevelUp",CS_TIME_MACHINE_TREASUREBOX_GETINFO=
 "timeMachineTreasureBox.getInfo",CS_TIME_MACHINE_TREASUREBOX_OPENBOX="timeMachineTreasureBox.openBox",
 CS_TM_ARENA_ATTACKMATCHPLAYER="timeMachineArena.attackMatchPlayer",CS_TM_ARENA_CHALLENGEREWARD=

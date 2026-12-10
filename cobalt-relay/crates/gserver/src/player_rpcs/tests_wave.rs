@@ -960,3 +960,86 @@ fn tm_evolve_uses_soul_fragments_instead_of_duplicate_heroes() {
 
     let _ = std::fs::remove_dir_all(&tmp_dir);
 }
+
+#[test]
+fn activity8years_one_key_edict_persists_all_unlocked_tiers_up_to_score() {
+    let now_ts = 1_770_000_000u64;
+    let (tmp_dir, mut store, mut gameplay, data_store, uid) =
+        boot_player_env("act8y_edict_persist", "pid_a8y", "Act8YTester", now_ts);
+
+    // Unlock Quà Cao Cấp (2) and Quà Đặc Biệt (3) on Mainline profile (default edict_score = 200)
+    store
+        .mutate_player(uid, now_ts, |p| {
+            let mut ey = p
+                .event_state
+                .get("eight_years")
+                .and_then(gserver_player::JsonValue::as_object)
+                .cloned()
+                .unwrap_or_default();
+            let mut gi = std::collections::BTreeMap::new();
+            gi.insert("2".to_string(), gserver_player::JsonValue::from(1u32));
+            gi.insert("3".to_string(), gserver_player::JsonValue::from(1u32));
+            ey.insert("gift_info".into(), gserver_player::JsonValue::Object(gi));
+            p.event_state
+                .insert("eight_years".into(), gserver_player::JsonValue::Object(ey));
+            Ok(())
+        })
+        .expect("unlock rare+super edict");
+
+    // Claim all unlocked edict rewards (milestones 1 & 2 for score 200)
+    let r1 = call(
+        &mut store,
+        &mut gameplay,
+        &data_store,
+        uid,
+        now_ts + 1,
+        1,
+        "activity8Years.oneKeyRecvEdictReward",
+        vec![],
+    )
+    .expect("oneKeyRecvEdictReward");
+    assert_eq!(r1.ret.as_str(), Some("ok"));
+
+    // Second claim with no new score must reject as already received
+    let r2 = call(
+        &mut store,
+        &mut gameplay,
+        &data_store,
+        uid,
+        now_ts + 2,
+        2,
+        "activity8Years.oneKeyRecvEdictReward",
+        vec![],
+    );
+    assert!(r2.is_err(), "duplicate oneKeyRecvEdictReward must reject");
+
+    // Verify getInfo reports milestones 1 & 2 claimed across normal/rare/super, milestone 3 untouched
+    let info = call(
+        &mut store,
+        &mut gameplay,
+        &data_store,
+        uid,
+        now_ts + 3,
+        3,
+        "activity8Years.getInfo",
+        vec![],
+    )
+    .expect("activity8Years.getInfo");
+    let ei = info
+        .ret
+        .get_field("edict")
+        .and_then(|e| e.get_field("edict_info"))
+        .expect("edict_info");
+    for pid in ["1", "2"] {
+        let cell = ei.get_field(pid).expect("milestone cell");
+        assert_eq!(cell.get_field("normal"), Some(&Value::Bool(true)));
+        assert_eq!(cell.get_field("rare"), Some(&Value::Bool(true)));
+        assert_eq!(cell.get_field("super"), Some(&Value::Bool(true)));
+    }
+    let cell3 = ei.get_field("3").expect("milestone 3 cell");
+    assert_eq!(cell3.get_field("normal"), Some(&Value::Bool(false)));
+    assert_eq!(cell3.get_field("rare"), Some(&Value::Bool(false)));
+    assert_eq!(cell3.get_field("super"), Some(&Value::Bool(false)));
+
+    let _ = std::fs::remove_dir_all(&tmp_dir);
+}
