@@ -167,9 +167,12 @@ impl HeroInstance {
     }
 
     pub fn to_vnsg2_hero_info(&self) -> JsonValue {
-        let exp = self
-            .exp
-            .max(Self::min_total_exp_for_level(self.htid, self.level));
+        let min_exp = Self::min_total_exp_for_level(self.htid, self.level);
+        let exp = if self.level >= 200 {
+            min_exp
+        } else {
+            self.exp.max(min_exp)
+        };
         let (norm_pill_rank, norm_pill_level, pill_cfg_id, norm_inlay_slots, norm_pill_map) =
             self.normalized_pill_view();
         let mut dress_obj = BTreeMap::new();
@@ -615,7 +618,11 @@ impl PlayerProfile {
         self.insert_currency_wire_fields(&mut m);
         let min_exp = gserver_data::exp_curve_by_id(1)
             .map_or(0, |c| c.total_exp_for_level(self.level.max(1)));
-        let exp = self.exp.max(min_exp);
+        let exp = if self.level >= 200 {
+            min_exp
+        } else {
+            self.exp.max(min_exp)
+        };
         m.insert("htid".into(), JsonValue::from(self.utid));
         m.insert("exp".into(), JsonValue::from(exp));
         m.insert("exp_num".into(), JsonValue::from(exp));

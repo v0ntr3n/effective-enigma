@@ -282,7 +282,11 @@ pub fn profile_to_gameplay_state_with_store(
     let min_player_exp = gserver_data::exp_curve_by_id(1)
         .map(|c| c.total_exp_for_level(gp.level))
         .unwrap_or(0);
-    gp.exp = profile.exp.max(min_player_exp);
+    gp.exp = if gp.level >= 200 {
+        min_player_exp
+    } else {
+        profile.exp.max(min_player_exp)
+    };
     gp.vip = profile.vip;
     gp.vip_exp = profile.vip_exp;
     gp.is_recharge = profile.is_recharge;

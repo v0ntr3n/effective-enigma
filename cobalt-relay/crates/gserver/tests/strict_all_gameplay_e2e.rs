@@ -893,7 +893,7 @@ fn issue_3_flow_a_copy_battle_and_flow_b_act_star_gift_claim_live_e2e() {
     assert_catalog_valid("copy.pass", &pass_args, &pass_env);
     assert_eq!(pass_env.ret.i64("battle_result"), Some(1));
     assert_eq!(pass_env.ret.i64("star"), Some(3));
-    assert_eq!(pass_env.ret.i64("exp"), Some(2100));
+    assert_eq!(pass_env.ret.i64("exp"), Some(700));
     let pass_pushes = client_a.drain_pushes();
     assert!(pass_pushes
         .iter()
@@ -917,7 +917,7 @@ fn issue_3_flow_a_copy_battle_and_flow_b_act_star_gift_claim_live_e2e() {
     let mut expected_lv = 35u32;
     let mut expected_exp = exp_curve.total_exp_for_level(expected_lv);
     for _ in 0..5 {
-        expected_exp = expected_exp.saturating_add(u64::from(expected_lv) * 60);
+        expected_exp = expected_exp.saturating_add(u64::from(expected_lv) * 20);
         expected_lv = exp_curve
             .level_from_total_exp(expected_exp, expected_lv)
             .min(200);

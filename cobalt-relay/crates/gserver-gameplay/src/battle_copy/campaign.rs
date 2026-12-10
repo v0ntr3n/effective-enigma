@@ -303,7 +303,7 @@ impl CopyCampaignEngine {
             })
     }
 
-    fn ensure_player_chapters(
+    pub(super) fn ensure_player_chapters(
         &mut self,
         uid: u64,
         is_tm: bool,
@@ -766,7 +766,7 @@ impl CopyCampaignEngine {
         let prev_level = player.level;
         player.execution = player.execution.saturating_sub(exec_cost);
         player.execution_time = now_ts;
-        let exp_gain = u64::from(prev_level.max(1)) * 60;
+        let exp_gain = Self::stage_exp_gain(copy_id, is_tm, prev_level);
         Self::add_player_exp_with_level_up(player, exp_gain);
 
         let (eval_mask, eval_stars) = evaluate_stage_stars(copy_id, &telemetry);
@@ -863,16 +863,35 @@ impl CopyCampaignEngine {
         Ok(DtoValue::map([("ret", DtoValue::from("ok"))]))
     }
 
+    fn stage_exp_gain(copy_id: u32, is_tm: bool, player_level: u32) -> u64 {
+        let base = gserver_data::authentic_stage(copy_id, is_tm)
+            .map_or(20, |s| u64::from(s.exp_lv.max(20)));
+        if is_tm {
+            // `timeMachine_copy.db::timeMachine_strongh.normal_player_reward` is a flat per-stage EXP
+            // (see `tm_copy.lua`: `a._expLbl:setText(a._copyDto["exp_1_hero"])`).
+            base
+        } else {
+            // `copy.db::strongh.normal_player_reward` is a per-level multiplier (`20 * player.level`,
+            // see `mod_copy_01.lua` / `mod_copy_02.lua`).
+            u64::from(player_level.max(1)).saturating_mul(base)
+        }
+    }
+
     fn add_player_exp_with_level_up(player: &mut PlayerState, exp_gain: u64) {
         player.level = player.level.clamp(1, 200);
         if let Some(curve) = gserver_data::exp_curve_by_id(1) {
+            let max_exp = curve.total_exp_for_level(200);
             player.exp = player
                 .exp
                 .max(curve.total_exp_for_level(player.level))
-                .saturating_add(exp_gain);
+                .saturating_add(exp_gain)
+                .min(max_exp);
             player.level = curve
                 .level_from_total_exp(player.exp, player.level)
                 .min(200);
+            if player.level >= 200 {
+                player.exp = max_exp;
+            }
         } else {
             player.exp = player.exp.saturating_add(exp_gain);
             while player.level < 200 && player.exp >= u64::from(player.level.max(1)) * 200 {
@@ -955,11 +974,9 @@ impl CopyCampaignEngine {
         let prev_level = player.level;
         player.execution -= needed_exec;
         player.execution_time = now_ts;
-        let exp_lv_factor = gserver_data::authentic_stage(copy_id, is_tm)
-            .map_or(60, |s| u64::from(s.exp_lv.max(20)) * 3);
         let mut sweep_rounds = Vec::with_capacity(n as usize);
         for round_drop in round_drops {
-            let exp_per_round = u64::from(player.level.max(1)) * exp_lv_factor;
+            let exp_per_round = Self::stage_exp_gain(copy_id, is_tm, player.level);
             Self::add_player_exp_with_level_up(player, exp_per_round);
             let mut drop_map = match build_copy_drop_dto(&round_drop) {
                 DtoValue::Map(m) => m,
@@ -1315,7 +1332,7 @@ impl CopyCampaignEngine {
             swept_count += 1;
             player.execution = player.execution.saturating_sub(exec_cost);
             player.execution_time = now_ts;
-            let stage_exp = u64::from(player.level.max(1)) * 60;
+            let stage_exp = Self::stage_exp_gain(stage_id, true, player.level);
             total_exp += stage_exp;
             Self::add_player_exp_with_level_up(player, stage_exp);
             all_drops.extend(build_authentic_stage_drops(
@@ -1349,7 +1366,7 @@ impl CopyCampaignEngine {
             swept_count = 1;
             player.execution = player.execution.saturating_sub(exec_cost);
             player.execution_time = now_ts;
-            let stage_exp = u64::from(player.level.max(1)) * 60;
+            let stage_exp = Self::stage_exp_gain(sid, true, player.level);
             total_exp += stage_exp;
             Self::add_player_exp_with_level_up(player, stage_exp);
             all_drops.extend(build_authentic_stage_drops(sid, true, player.level, now_ts));

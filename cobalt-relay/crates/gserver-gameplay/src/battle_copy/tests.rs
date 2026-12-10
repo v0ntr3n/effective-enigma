@@ -1257,7 +1257,7 @@ pub(super) mod unit_tests {
             copy.attack_stage(&p, 1001, 100101, false).is_ok()
                 && copy.pass_stage(&mut p, 1001, 100101, TS).is_ok()
         );
-        let exp_after_one = base_exp_11 + 660;
+        let exp_after_one = base_exp_11 + 220;
         let lv_after_one = curve.level_from_total_exp(exp_after_one, 11).min(200);
         assert_eq!(
             (p.level, p.exp, p.roster.heroes[&main_hid].exp),
@@ -1758,5 +1758,64 @@ pub(super) mod unit_tests {
             upgraded.get("normal_layer").and_then(DtoValue::as_u32),
             Some(111)
         );
+    }
+
+    #[test]
+    fn tm_copy_sweep_uses_flat_authentic_exp_and_caps_max_level_exp() {
+        let curve = gserver_data::exp_curve_by_id(1).unwrap();
+        let mut p = make_geared_lv_player(2100, "TmExpTester", 1, 80);
+        let base_exp_80 = curve.total_exp_for_level(80);
+        p.exp = base_exp_80;
+        p.execution = 500;
+        let main_hid = p.roster.formation[0];
+        if let Some(mh) = p.roster.heroes.get_mut(&main_hid) {
+            mh.level = 80;
+            mh.exp = base_exp_80;
+            mh.recalculate_stats();
+        }
+
+        let mut copy = CopyCampaignEngine::new();
+        // Unlock and 3-star TM stage 100501 (`normal_player_reward = 72160` flat EXP).
+        let rec = copy
+            .ensure_player_chapters(p.uid, true, 1)
+            .entry(1005)
+            .or_default()
+            .stages
+            .entry(100_501)
+            .or_default();
+        rec.stars = 3;
+
+        let stage_exp = gserver_data::authentic_stage(100_501, true)
+            .map(|s| u64::from(s.exp_lv))
+            .unwrap();
+        assert_eq!(stage_exp, 72_160);
+
+        let (sweep_ret, _) = copy
+            .sweep_stage_ext(&mut p, 1005, 100_501, 10, TS, true)
+            .unwrap();
+        let rounds = sweep_ret.as_array().unwrap();
+        assert_eq!(rounds.len(), 10);
+        assert_eq!(
+            rounds[0].get("exp").and_then(DtoValue::as_u64),
+            Some(72_160)
+        );
+        // 10 rounds of TM 100501 = exactly 721,600 EXP (NOT 72160 * 3 * level = ~17M+!).
+        assert_eq!(p.exp, base_exp_80 + 721_600);
+        assert!(
+            p.level < 120,
+            "TM 10x sweep must not jump straight to Lv200 (got {})",
+            p.level
+        );
+
+        // At max level 200, additional EXP must clamp cleanly to total_exp_for_level(200) (no 33371%).
+        let max_exp = curve.total_exp_for_level(200);
+        p.level = 200;
+        p.exp = max_exp;
+        let _ = copy
+            .sweep_stage_ext(&mut p, 1005, 100_501, 5, TS + 10, true)
+            .unwrap();
+        assert_eq!(p.level, 200);
+        assert_eq!(p.exp, max_exp);
+        assert_eq!(p.roster.heroes[&main_hid].exp, max_exp);
     }
 }
