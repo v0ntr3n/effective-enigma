@@ -799,3 +799,95 @@ fn weighted_randgift_shop_box_pity_and_tm_treasure_box_e2e() {
 
     let _ = std::fs::remove_dir_all(&tmp_dir);
 }
+
+#[test]
+fn collection_unlock_and_score_reward_persist_and_grant_currencies() {
+    let now_ts = 1_706_000_000u64;
+    let (tmp_dir, mut store, mut gameplay, data_store, uid) =
+        boot_player_env("collection_persist", "pid_col", "ColTester", now_ts);
+
+    let copper_before = store
+        .get_player(uid)
+        .unwrap()
+        .currency(CurrencyType::Copper);
+    let r1 = call(
+        &mut store,
+        &mut gameplay,
+        &data_store,
+        uid,
+        now_ts + 1,
+        1,
+        "tmCollection.unlock",
+        vec![Value::Int(3), Value::Int(77)],
+    )
+    .expect("tmCollection.unlock");
+    assert_eq!(r1.ret.as_str(), Some("ok"));
+    assert_eq!(
+        store
+            .get_player(uid)
+            .unwrap()
+            .currency(CurrencyType::Copper),
+        copper_before + 20_000
+    );
+
+    // Duplicate unlock must reject cleanly without double-granting
+    let r2 = call(
+        &mut store,
+        &mut gameplay,
+        &data_store,
+        uid,
+        now_ts + 2,
+        2,
+        "tmCollection.unlock",
+        vec![Value::Int(3), Value::Int(77)],
+    )
+    .expect("tmCollection.unlock dup");
+    assert_eq!(r2.ret.as_str(), Some("already unlocked"));
+
+    // Score reward persists & grants 50k copper in TM
+    let rs = call(
+        &mut store,
+        &mut gameplay,
+        &data_store,
+        uid,
+        now_ts + 3,
+        3,
+        "tmCollection.getScoreReward",
+        vec![Value::Int(1), Value::Int(1)],
+    )
+    .expect("tmCollection.getScoreReward");
+    assert_eq!(rs.ret.as_str(), Some("ok"));
+    assert_eq!(
+        store
+            .get_player(uid)
+            .unwrap()
+            .currency(CurrencyType::Copper),
+        copper_before + 70_000
+    );
+
+    // getInfo must reflect both unlocked entry and claimed score reward
+    let info = call(
+        &mut store,
+        &mut gameplay,
+        &data_store,
+        uid,
+        now_ts + 4,
+        4,
+        "tmCollection.getInfo",
+        vec![],
+    )
+    .expect("tmCollection.getInfo");
+    assert_eq!(
+        info.ret.get_field("3").and_then(|b| b.get_field("77")),
+        Some(&Value::Bool(true))
+    );
+    assert_eq!(
+        info.ret
+            .get_field("scoreRewardStatus")
+            .and_then(|s| s.get_field("page_1"))
+            .and_then(|p| p.get_field("1")),
+        Some(&Value::Bool(true))
+    );
+
+    let _ = std::fs::remove_dir_all(&tmp_dir);
+}

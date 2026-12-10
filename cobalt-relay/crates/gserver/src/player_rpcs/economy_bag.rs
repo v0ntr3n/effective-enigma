@@ -995,11 +995,180 @@ pub(super) fn try_handle_economy_bag_rpc(
 
         "exchange.quickComposeItemNormal" => rpc_ok(Value::empty_array()),
 
-        "bag.recvWareHouse"
-        | "collection.unlock"
-        | "collection.getScoreReward"
-        | "collection.getLikeReward"
-        | "collection.like" => rpc_ok(Value::String("ok".into())),
+        "bag.recvWareHouse" => rpc_ok(Value::String("ok".into())),
+
+        "collection.getInfo" | "collection.getOtherInfo" => {
+            let today = (now_ts + 7 * 3600) / 86_400;
+            ctx.read_profile(|p| build_collection_info_amf3(p, today))
+        }
+
+        "collection.unlock" => {
+            let Some(col_type) = arg_i64(req, 0).filter(|&v| (1..=10).contains(&v)) else {
+                return rpc_ok(Value::String("type error".into()));
+            };
+            let Some(entry_id) = arg_i64(req, 1).filter(|&v| v > 0) else {
+                return rpc_ok(Value::String("can not unlock".into()));
+            };
+            let type_key = col_type.to_string();
+            let entry_key = entry_id.to_string();
+            ctx.mutate_sync(
+                |p| {
+                    let root = ensure_collection_state_obj(p);
+                    let unlocked = root
+                        .entry("unlocked".to_owned())
+                        .or_insert_with(|| PlayerJson::Object(BTreeMap::new()));
+                    let unlocked_map = match unlocked {
+                        PlayerJson::Object(m) => m,
+                        _ => {
+                            *unlocked = PlayerJson::Object(BTreeMap::new());
+                            match unlocked {
+                                PlayerJson::Object(m) => m,
+                                _ => unreachable!(),
+                            }
+                        }
+                    };
+                    let bucket = unlocked_map
+                        .entry(type_key.clone())
+                        .or_insert_with(|| PlayerJson::Object(BTreeMap::new()));
+                    if !matches!(bucket, PlayerJson::Object(_)) {
+                        *bucket = PlayerJson::Object(BTreeMap::new());
+                    }
+                    let already = bucket
+                        .as_object()
+                        .and_then(|m| m.get(&entry_key))
+                        .and_then(PlayerJson::as_bool)
+                        .unwrap_or(false);
+                    if already {
+                        return Ok((gserver_player::BagDelta::default(), "already unlocked"));
+                    }
+                    if let PlayerJson::Object(m) = bucket {
+                        m.insert(entry_key.clone(), PlayerJson::Bool(true));
+                    }
+                    if is_tm {
+                        p.grant_currency(CurrencyType::Copper, 20_000, now_ts);
+                    } else {
+                        p.grant_currency(CurrencyType::Gold, 200, now_ts);
+                    }
+                    Ok((gserver_player::BagDelta::default(), "ok"))
+                },
+                |_, status| Value::String(status.into()),
+            )
+        }
+
+        "collection.getScoreReward" => {
+            let page = arg_i64(req, 0).unwrap_or(1).clamp(1, 5);
+            let Some(idx) = arg_i64(req, 1).filter(|&v| v > 0) else {
+                return rpc_ok(Value::String("index error".into()));
+            };
+            let page_key = format!("page_{page}");
+            let idx_key = idx.to_string();
+            ctx.mutate_sync(
+                |p| {
+                    let root = ensure_collection_state_obj(p);
+                    let status_val = root
+                        .entry("scoreRewardStatus".to_owned())
+                        .or_insert_with(|| PlayerJson::Object(BTreeMap::new()));
+                    if !matches!(status_val, PlayerJson::Object(_)) {
+                        *status_val = PlayerJson::Object(BTreeMap::new());
+                    }
+                    let pages = match status_val {
+                        PlayerJson::Object(m) => m,
+                        _ => unreachable!(),
+                    };
+                    let page_val = pages
+                        .entry(page_key.clone())
+                        .or_insert_with(|| PlayerJson::Object(BTreeMap::new()));
+                    if !matches!(page_val, PlayerJson::Object(_)) {
+                        *page_val = PlayerJson::Object(BTreeMap::new());
+                    }
+                    if page_val
+                        .as_object()
+                        .and_then(|m| m.get(&idx_key))
+                        .and_then(PlayerJson::as_bool)
+                        .unwrap_or(false)
+                    {
+                        return Ok((gserver_player::BagDelta::default(), "already got"));
+                    }
+                    if let PlayerJson::Object(m) = page_val {
+                        m.insert(idx_key.clone(), PlayerJson::Bool(true));
+                    }
+                    if is_tm {
+                        p.grant_currency(CurrencyType::Copper, 50_000, now_ts);
+                    } else {
+                        p.grant_currency(CurrencyType::Gold, 1_000, now_ts);
+                    }
+                    Ok((gserver_player::BagDelta::default(), "ok"))
+                },
+                |_, status| Value::String(status.into()),
+            )
+        }
+
+        "collection.getLikeReward" => {
+            let idx_key = arg_i64(req, 1)
+                .or_else(|| arg_i64(req, 0))
+                .unwrap_or(1)
+                .max(1)
+                .to_string();
+            ctx.mutate_sync(
+                |p| {
+                    let root = ensure_collection_state_obj(p);
+                    let liked_val = root
+                        .entry("likedRewardStatus".to_owned())
+                        .or_insert_with(|| PlayerJson::Object(BTreeMap::new()));
+                    if !matches!(liked_val, PlayerJson::Object(_)) {
+                        *liked_val = PlayerJson::Object(BTreeMap::new());
+                    }
+                    if liked_val
+                        .as_object()
+                        .and_then(|m| m.get(&idx_key))
+                        .and_then(PlayerJson::as_bool)
+                        .unwrap_or(false)
+                    {
+                        return Ok((gserver_player::BagDelta::default(), "already got"));
+                    }
+                    if let PlayerJson::Object(m) = liked_val {
+                        m.insert(idx_key.clone(), PlayerJson::Bool(true));
+                    }
+                    let (_, delta) = p.add_item_with_delta(18_234, 40, now_ts)?;
+                    Ok((delta, "ok"))
+                },
+                |_, status| Value::String(status.into()),
+            )
+        }
+
+        "collection.like" => {
+            let today = (now_ts + 7 * 3600) / 86_400;
+            ctx.mutate_sync(
+                |p| {
+                    let root = ensure_collection_state_obj(p);
+                    let last_day = root
+                        .get("likeDay")
+                        .and_then(PlayerJson::as_u64)
+                        .unwrap_or(0);
+                    let mut today_num = if last_day == today {
+                        root.get("todayLikeNum")
+                            .and_then(PlayerJson::as_u64)
+                            .unwrap_or(0)
+                    } else {
+                        0
+                    };
+                    if today_num >= 10 {
+                        return Ok((gserver_player::BagDelta::default(), "times limit"));
+                    }
+                    today_num += 1;
+                    let liked_num = root
+                        .get("likedNum")
+                        .and_then(PlayerJson::as_u64)
+                        .unwrap_or(0)
+                        .saturating_add(1);
+                    root.insert("likeDay".into(), PlayerJson::from(today));
+                    root.insert("todayLikeNum".into(), PlayerJson::from(today_num));
+                    root.insert("likedNum".into(), PlayerJson::from(liked_num));
+                    Ok((gserver_player::BagDelta::default(), "ok"))
+                },
+                |_, status| Value::String(status.into()),
+            )
+        }
 
         "forge.armEvolve"
         | "forge.upgradeStar"
@@ -1166,4 +1335,80 @@ pub(super) fn try_handle_economy_bag_rpc(
 
         _ => None,
     }
+}
+
+fn ensure_collection_state_obj(
+    p: &mut gserver_player::PlayerProfile,
+) -> &mut BTreeMap<String, PlayerJson> {
+    let entry = p
+        .va_config
+        .entry("collection_state".to_owned())
+        .or_insert_with(|| PlayerJson::Object(BTreeMap::new()));
+    if !matches!(entry, PlayerJson::Object(_)) {
+        *entry = PlayerJson::Object(BTreeMap::new());
+    }
+    match entry {
+        PlayerJson::Object(m) => m,
+        _ => unreachable!(),
+    }
+}
+
+fn build_collection_info_amf3(p: &gserver_player::PlayerProfile, today: u64) -> Value {
+    let root = p
+        .va_config
+        .get("collection_state")
+        .and_then(PlayerJson::as_object);
+    let unlocked = root
+        .and_then(|r| r.get("unlocked"))
+        .and_then(PlayerJson::as_object);
+    let score_pages = root
+        .and_then(|r| r.get("scoreRewardStatus"))
+        .and_then(PlayerJson::as_object);
+    let liked_status = root
+        .and_then(|r| r.get("likedRewardStatus"))
+        .and_then(PlayerJson::as_object);
+    let liked_num = root
+        .and_then(|r| r.get("likedNum"))
+        .and_then(PlayerJson::as_i64)
+        .unwrap_or(0) as i32;
+    let like_day = root
+        .and_then(|r| r.get("likeDay"))
+        .and_then(PlayerJson::as_u64)
+        .unwrap_or(0);
+    let today_like = if like_day == today {
+        root.and_then(|r| r.get("todayLikeNum"))
+            .and_then(PlayerJson::as_i64)
+            .unwrap_or(0) as i32
+    } else {
+        0
+    };
+
+    let mut entries: Vec<(String, Value)> = (1..=10u32)
+        .map(|i| {
+            let k = i.to_string();
+            let v = unlocked
+                .and_then(|u| u.get(&k))
+                .map(player_json_to_amf3)
+                .unwrap_or_else(Value::empty_array);
+            (k, v)
+        })
+        .collect();
+    let pages = Value::map((1..=5u32).map(|i| {
+        let pk = format!("page_{i}");
+        let v = score_pages
+            .and_then(|sp| sp.get(&pk))
+            .map(player_json_to_amf3)
+            .unwrap_or_else(Value::empty_array);
+        (pk, v)
+    }));
+    let liked_amf = liked_status
+        .map(|m| player_json_to_amf3(&PlayerJson::Object(m.clone())))
+        .unwrap_or_else(Value::empty_array);
+    entries.extend([
+        ("scoreRewardStatus".into(), pages),
+        ("likedRewardStatus".into(), liked_amf),
+        ("likedNum".into(), Value::Int(liked_num)),
+        ("todayLikeNum".into(), Value::Int(today_like)),
+    ]);
+    Value::map(entries)
 }
