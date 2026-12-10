@@ -3,6 +3,9 @@
 use gserver_http::{start_mapi_server, GameServerEntry, ServerConfig};
 use std::{env, process, thread, time::Duration};
 
+#[global_allocator]
+static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 fn print_usage() {
     eprintln!(
         "gserver-http 0.1.0 - GServer (vnsg2) MAPI & Platform Auth HTTP Server\n\n\

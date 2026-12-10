@@ -1043,8 +1043,14 @@ impl PlayerProfile {
         for wkey in ["wash", "godArm_wash", "wash_attr"] {
             if let Some(wval) = item.va_item_text.get(wkey) {
                 if let Some(wmap) = wval.as_object() {
-                    if let Some(wid) = wmap.get("currWashId").and_then(JsonValue::as_u64).filter(|&v| v > 0) {
-                        if let Some((_, aid, val)) = gserver_data::equip_progression::arm_wash_entry(wid as u32) {
+                    if let Some(wid) = wmap
+                        .get("currWashId")
+                        .and_then(JsonValue::as_u64)
+                        .filter(|&v| v > 0)
+                    {
+                        if let Some((_, aid, val)) =
+                            gserver_data::equip_progression::arm_wash_entry(wid as u32)
+                        {
                             if aid > 0 && val > 0 {
                                 wash_attrs.push((aid, i64::from(val)));
                             }

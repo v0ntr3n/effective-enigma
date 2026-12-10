@@ -1171,6 +1171,7 @@ impl PlayerStore {
     }
 
     pub fn checkpoint(&mut self, now_ts: u64) -> Result<u64> {
+        let _ = self.turso.checkpoint_wal_truncate()?;
         if self.turso_only {
             self.ops_since_checkpoint = 0;
             return Ok(0);
@@ -1190,6 +1191,14 @@ impl PlayerStore {
 
     pub fn wal_size_bytes(&self) -> u64 {
         self.wal.as_ref().map_or(0, WriteAheadLog::size_bytes)
+    }
+
+    pub fn db_wal_size_bytes(&self) -> u64 {
+        self.turso.wal_file_size_bytes()
+    }
+
+    pub fn db_group_commit_stats(&self) -> crate::turso_db::GroupCommitStats {
+        self.turso.group_commit_stats()
     }
 
     fn maybe_auto_compact_wal(&mut self, now_ts: u64) -> Result<()> {

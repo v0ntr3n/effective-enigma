@@ -8,6 +8,9 @@ use std::time::Duration;
 
 use gserver::{DaemonConfig, RunningServer};
 
+#[global_allocator]
+static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 fn init_tracing() {
     let filter = tracing_subscriber::EnvFilter::try_from_default_env()
         .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info"));
@@ -84,7 +87,7 @@ fn main() {
     println!("  Advertised Host      : {}", cfg.public_host);
     println!("  Persistent Data Dir  : {}", cfg.data_dir.display());
     println!(
-        "  Database Engine      : Turso local SQLite ({})",
+        "  Database Engine      : SQLite WAL Group-Commit ({})",
         cfg.data_dir.join("gserver.db").display()
     );
     println!(

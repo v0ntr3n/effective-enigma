@@ -8,6 +8,8 @@ use std::sync::atomic::{AtomicU16, Ordering};
 use std::sync::{Arc, Mutex, Weak};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use arc_swap::ArcSwap;
+use bytes::{Bytes, BytesMut};
 use parking_lot::{Mutex as FastMutex, RwLock as FastRwLock};
 
 use gserver_data::GameDataStore;
@@ -21,6 +23,7 @@ use gserver_protocol::{RpcRequest, S2cEnvelope, ServerTxEncoder, Value};
 use crate::bridge::{dto_to_amf3, player_json_to_dto};
 use crate::bxh_snapshot::BxhSnapshot;
 use crate::config::DaemonConfig;
+use crate::peer_tx::PeerTx;
 use crate::player_rpcs::{normalize_player_method, try_handle_player_rpc};
 
 macro_rules! vmap {
@@ -175,10 +178,10 @@ pub struct ServerWorld {
     config: DaemonConfig,
     mapi: Arc<MapiService>,
     data_store: GameDataStore,
-    bxh_snapshot: BxhSnapshot,
+    bxh_snapshot: ArcSwap<BxhSnapshot>,
     tx_encoder: ServerTxEncoder,
     bound_tcp_port: AtomicU16,
-    peers: FastRwLock<HashMap<u64, Vec<Arc<Mutex<TcpStream>>>>>,
+    peers: FastRwLock<HashMap<u64, Vec<Arc<PeerTx>>>>,
     inner: FastMutex<WorldInner>,
 }
 
@@ -279,7 +282,7 @@ impl ServerWorld {
             config,
             mapi: Arc::clone(&mapi),
             data_store,
-            bxh_snapshot,
+            bxh_snapshot: ArcSwap::from_pointee(bxh_snapshot),
             tx_encoder: ServerTxEncoder::new(),
             bound_tcp_port: AtomicU16::new(9001),
             peers: FastRwLock::new(HashMap::new()),
@@ -354,6 +357,21 @@ impl ServerWorld {
         &self.data_store
     }
 
+    /// Lock-free atomic read of the current BXH leaderboard snapshot (`ArcSwap`).
+    pub fn bxh_snapshot(&self) -> arc_swap::Guard<Arc<BxhSnapshot>> {
+        self.bxh_snapshot.load()
+    }
+
+    /// Atomically publishes a refreshed BXH leaderboard snapshot without blocking RPC readers.
+    pub fn reload_bxh_snapshot(&self, next: BxhSnapshot) {
+        self.bxh_snapshot.store(Arc::new(next));
+    }
+
+    /// Atomically refreshes the lock-free Stage B static snapshot cache.
+    pub fn refresh_stage_b_cache() {
+        static_stage_b::refresh_stage_b_static_snapshot();
+    }
+
     pub fn now_unix_secs() -> u64 {
         SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -378,8 +396,8 @@ impl ServerWorld {
         self.bound_tcp_port.load(Ordering::Relaxed)
     }
 
-    /// Registers a live TCP writer for `uid` (preserving dual sockets e.g. Main + RoyalCity).
-    pub fn bind_peer_stream(&self, uid: u64, writer: Arc<Mutex<TcpStream>>) {
+    /// Registers a live bounded TCP sender for `uid` (preserving dual sockets e.g. Main + RoyalCity).
+    pub fn bind_peer_stream(&self, uid: u64, writer: Arc<PeerTx>) {
         let mut peers = self.peers.write();
         let list = peers.entry(uid).or_default();
         if !list.iter().any(|existing| Arc::ptr_eq(existing, &writer)) {
@@ -387,7 +405,7 @@ impl ServerWorld {
         }
     }
 
-    fn detach_peer_writer(&self, uid: u64, writer: &Arc<Mutex<TcpStream>>) -> (bool, usize) {
+    fn detach_peer_writer(&self, uid: u64, writer: &Arc<PeerTx>) -> (bool, usize) {
         let mut peers = self.peers.write();
         let mut removed = false;
         let mut remaining = 0usize;
@@ -403,9 +421,9 @@ impl ServerWorld {
         (removed, remaining)
     }
 
-    /// Removes a specific TCP stream from `peers[uid]` when a connection re-authenticates or
+    /// Removes a specific TCP sender from `peers[uid]` when a connection re-authenticates or
     /// leaves its previous `logged_in_uid`, leaving town cleanly if no sockets remain for `uid`.
-    pub fn unbind_peer_stream(&self, uid: u64, writer: &Arc<Mutex<TcpStream>>) {
+    pub fn unbind_peer_stream(&self, uid: u64, writer: &Arc<PeerTx>) {
         let (removed, remaining) = self.detach_peer_writer(uid, writer);
         if !removed || remaining > 0 {
             return;
@@ -415,7 +433,7 @@ impl ServerWorld {
             let mut guard = self.inner.lock();
             guard.gameplay.town.leave_town(uid, now_ts).1
         };
-        let pending_bcasts: Vec<(Vec<Arc<Mutex<TcpStream>>>, PushPacket)> = {
+        let pending_bcasts: Vec<(Vec<Arc<PeerTx>>, PushPacket)> = {
             let peers = self.peers.read();
             bcasts
                 .into_iter()
@@ -430,9 +448,9 @@ impl ServerWorld {
         self.deliver_push_packets(pending_bcasts);
     }
 
-    /// Removes only the disconnected writer from `peers`, leaving other active sockets (such as
+    /// Removes only the disconnected sender from `peers`, leaving other active sockets (such as
     /// the main socket when a `RoyalCity` secondary socket closes) connected cleanly.
-    pub fn on_disconnect(&self, session: &ConnectionSession, writer: &Arc<Mutex<TcpStream>>) {
+    pub fn on_disconnect(&self, session: &ConnectionSession, writer: &Arc<PeerTx>) {
         if session.session_token.is_empty() && session.logged_in_uid.is_none() {
             return;
         }
@@ -462,7 +480,7 @@ impl ServerWorld {
             }
             guard.gameplay.town.leave_town(uid, now_ts).1
         };
-        let pending_bcasts: Vec<(Vec<Arc<Mutex<TcpStream>>>, PushPacket)> = {
+        let pending_bcasts: Vec<(Vec<Arc<PeerTx>>, PushPacket)> = {
             let peers = self.peers.read();
             bcasts
                 .into_iter()
@@ -544,7 +562,24 @@ impl ServerWorld {
         Ok(envs.len())
     }
 
-    fn evict_dead_peer_streams(&self, dead: &[Arc<Mutex<TcpStream>>]) {
+    /// Encodes all caller S2C envelopes into a reusable `BytesMut` scratch buffer and freezes it
+    /// into a contiguous `Bytes` slice for zero-copy handoff to [`PeerTx`].
+    pub fn encode_envelopes_coalesced_into(
+        &self,
+        envs: &[S2cEnvelope],
+        scratch: &mut BytesMut,
+    ) -> io::Result<Bytes> {
+        scratch.clear();
+        for env in envs {
+            let frame = self
+                .encode_framed_envelope(env)
+                .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+            scratch.extend_from_slice(&frame);
+        }
+        Ok(scratch.split().freeze())
+    }
+
+    fn evict_dead_peer_streams(&self, dead: &[Arc<PeerTx>]) {
         if dead.is_empty() {
             return;
         }
@@ -555,7 +590,7 @@ impl ServerWorld {
         });
     }
 
-    fn deliver_push_packets(&self, deliveries: Vec<(Vec<Arc<Mutex<TcpStream>>>, PushPacket)>) {
+    fn deliver_push_packets(&self, deliveries: Vec<(Vec<Arc<PeerTx>>, PushPacket)>) {
         if deliveries.is_empty() {
             return;
         }
@@ -570,70 +605,39 @@ impl ServerWorld {
         self.deliver_encoded_envelopes(envelopes);
     }
 
-    fn deliver_encoded_envelopes(
-        &self,
-        deliveries: Vec<(Vec<Arc<Mutex<TcpStream>>>, S2cEnvelope)>,
-    ) {
-        let mut encoded_cache: Vec<(S2cEnvelope, Vec<u8>)> = Vec::new();
-        let mut dead_streams: Vec<Arc<Mutex<TcpStream>>> = Vec::new();
-        let is_dead_err = |k: io::ErrorKind| {
-            matches!(
-                k,
-                io::ErrorKind::BrokenPipe
-                    | io::ErrorKind::ConnectionReset
-                    | io::ErrorKind::ConnectionAborted
-                    | io::ErrorKind::NotConnected
-                    | io::ErrorKind::TimedOut
-                    | io::ErrorKind::WouldBlock
-            )
-        };
-        let write_peer_bounded =
-            |stream_arc: &Arc<Mutex<TcpStream>>, payload: &[u8]| -> io::Result<()> {
-                let mut guard = stream_arc
-                    .lock()
-                    .map_err(|_| io::Error::other("poisoned TCP stream mutex"))?;
-                let prev = guard.write_timeout().ok().flatten();
-                let _ = guard.set_write_timeout(Some(std::time::Duration::from_millis(250)));
-                let res = guard.write_all(payload).and_then(|()| guard.flush());
-                let _ = guard.set_write_timeout(prev);
-                res
-            };
-        for (streams, env) in deliveries {
-            if let Some((_, bytes)) = encoded_cache
+    fn deliver_encoded_envelopes(&self, deliveries: Vec<(Vec<Arc<PeerTx>>, S2cEnvelope)>) {
+        let mut encoded_cache: Vec<(S2cEnvelope, Bytes)> = Vec::new();
+        let mut dead_peers: Vec<Arc<PeerTx>> = Vec::new();
+        for (peers, env) in deliveries {
+            let payload: Bytes = if let Some((_, bytes)) = encoded_cache
                 .iter()
                 .find(|(cached_env, _)| *cached_env == env)
             {
-                for stream_arc in streams {
-                    if let Err(e) = write_peer_bounded(&stream_arc, bytes) {
-                        if is_dead_err(e.kind()) {
-                            dead_streams.push(stream_arc);
-                        }
-                    }
-                }
-                continue;
-            }
-            let Ok(bytes) = self.encode_framed_envelope(&env) else {
-                continue;
+                bytes.clone()
+            } else {
+                let Ok(raw) = self.encode_framed_envelope(&env) else {
+                    continue;
+                };
+                let frozen = Bytes::from(raw);
+                encoded_cache.push((env, frozen.clone()));
+                frozen
             };
-            for stream_arc in streams {
-                if let Err(e) = write_peer_bounded(&stream_arc, &bytes) {
-                    if is_dead_err(e.kind()) {
-                        dead_streams.push(stream_arc);
-                    }
+            for peer_tx in peers {
+                if peer_tx.try_send(payload.clone()).is_err() {
+                    dead_peers.push(peer_tx);
                 }
             }
-            encoded_cache.push((env, bytes));
         }
-        self.evict_dead_peer_streams(&dead_streams);
+        self.evict_dead_peer_streams(&dead_peers);
     }
 
     /// Delivers queued peer pushes across active TCP connections, encoding each distinct envelope once
-    /// without acquiring `self.inner`.
+    /// and enqueueing non-blockingly into each peer's bounded [`PeerTx`] without acquiring `self.inner`.
     pub fn broadcast_peer_pushes(&self, peer_envelopes: Vec<(u64, S2cEnvelope)>) {
         if peer_envelopes.is_empty() {
             return;
         }
-        let deliveries: Vec<(Vec<Arc<Mutex<TcpStream>>>, S2cEnvelope)> = {
+        let deliveries: Vec<(Vec<Arc<PeerTx>>, S2cEnvelope)> = {
             let peers = self.peers.read();
             peer_envelopes
                 .into_iter()
@@ -847,7 +851,8 @@ impl ServerWorld {
                         if let Some(target_uid) = req.args.first().and_then(Value::as_i64) {
                             if target_uid > 0 {
                                 let tuid = target_uid as u64;
-                                if let Some(snap_form) = self.bxh_snapshot.get_other_formation(tuid)
+                                if let Some(snap_form) =
+                                    self.bxh_snapshot.load().get_other_formation(tuid)
                                 {
                                     return Self::ok_reply(req, session, snap_form, now_i64);
                                 }

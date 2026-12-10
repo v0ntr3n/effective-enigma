@@ -11,4 +11,5 @@ workspace = true
 [dependencies]
 serde_json = { workspace = true }
 flate2 = { workspace = true }
+arc-swap = { workspace = true }
 gserver-data = { path = "../gserver-data" }

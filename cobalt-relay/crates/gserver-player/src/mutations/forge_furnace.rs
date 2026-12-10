@@ -866,48 +866,50 @@ impl PlayerProfile {
             }
         }
         let rev = self.revision;
-        let (rolled_id, wash_val) = self.mutate_item_and_finish(item_id, &mut bag_deltas, |it| {
-            let mut wash_obj = it
-                .va_item_text
-                .get("wash")
-                .and_then(JsonValue::as_object)
-                .cloned()
-                .unwrap_or_default();
-            let wash_id = if apply_replace {
-                let next_id = wash_obj
-                    .remove("refreshWashId")
-                    .and_then(|v| v.as_u64())
-                    .unwrap_or(0) as u32;
-                wash_obj.remove("replace");
-                if next_id > 0 {
-                    wash_obj.insert("currWashId".into(), JsonValue::from(next_id));
+        let (rolled_id, wash_val) =
+            self.mutate_item_and_finish(item_id, &mut bag_deltas, |it| {
+                let mut wash_obj = it
+                    .va_item_text
+                    .get("wash")
+                    .and_then(JsonValue::as_object)
+                    .cloned()
+                    .unwrap_or_default();
+                let wash_id = if apply_replace {
+                    let next_id = wash_obj
+                        .remove("refreshWashId")
+                        .and_then(|v| v.as_u64())
+                        .unwrap_or(0) as u32;
+                    wash_obj.remove("replace");
+                    if next_id > 0 {
+                        wash_obj.insert("currWashId".into(), JsonValue::from(next_id));
+                        it.va_item_text
+                            .insert("currentWashId".into(), JsonValue::from(next_id));
+                    }
+                    next_id
+                } else {
+                    let pool =
+                        gserver_data::equip_progression::arm_wash_pool_for_sub_type(sub_type);
+                    let prev_num = wash_obj
+                        .get("washNum")
+                        .and_then(JsonValue::as_u64)
+                        .unwrap_or(0);
+                    let next_num = prev_num.saturating_add(1);
+                    let pick_idx = (now_ts
+                        .wrapping_add(rev)
+                        .wrapping_add(next_num.wrapping_mul(13))
+                        .wrapping_add(item_id)) as usize
+                        % pool.len().max(1);
+                    let wid = pool.get(pick_idx).copied().unwrap_or(101);
+                    wash_obj.insert("refreshWashId".into(), JsonValue::from(wid));
+                    wash_obj.insert("washNum".into(), JsonValue::from(next_num));
                     it.va_item_text
-                        .insert("currentWashId".into(), JsonValue::from(next_id));
-                }
-                next_id
-            } else {
-                let pool = gserver_data::equip_progression::arm_wash_pool_for_sub_type(sub_type);
-                let prev_num = wash_obj
-                    .get("washNum")
-                    .and_then(JsonValue::as_u64)
-                    .unwrap_or(0);
-                let next_num = prev_num.saturating_add(1);
-                let pick_idx = (now_ts
-                    .wrapping_add(rev)
-                    .wrapping_add(next_num.wrapping_mul(13))
-                    .wrapping_add(item_id)) as usize
-                    % pool.len().max(1);
-                let wid = pool.get(pick_idx).copied().unwrap_or(101);
-                wash_obj.insert("refreshWashId".into(), JsonValue::from(wid));
-                wash_obj.insert("washNum".into(), JsonValue::from(next_num));
-                it.va_item_text
-                    .insert("washNum".into(), JsonValue::from(next_num));
-                wid
-            };
-            let val = JsonValue::Object(wash_obj);
-            it.va_item_text.insert("wash".into(), val.clone());
-            (wash_id, val)
-        })?;
+                        .insert("washNum".into(), JsonValue::from(next_num));
+                    wid
+                };
+                let val = JsonValue::Object(wash_obj);
+                it.va_item_text.insert("wash".into(), val.clone());
+                (wash_id, val)
+            })?;
         Ok((rolled_id, wash_val, bag_deltas))
     }
 
@@ -926,7 +928,8 @@ impl PlayerProfile {
         let pool = gserver_data::equip_progression::arm_wash_pool_for_sub_type(sub_type);
         let want_star = target_star.clamp(1, 10) as u8;
         let mut bag_deltas = BagDelta::new();
-        let (mut rolls, mut spent_15103, mut spent_copper, mut spent_gold) = (0u32, 0u32, 0u64, 0u64);
+        let (mut rolls, mut spent_15103, mut spent_copper, mut spent_gold) =
+            (0u32, 0u32, 0u64, 0u64);
         let mut last_wash_id = pool.first().copied().unwrap_or(101);
         let prev_num = snap
             .va_item_text
@@ -963,8 +966,8 @@ impl PlayerProfile {
                 .wrapping_add(item_id)) as usize
                 % pool.len().max(1);
             last_wash_id = pool.get(idx).copied().unwrap_or(101);
-            let star = gserver_data::equip_progression::arm_wash_entry(last_wash_id)
-                .map_or(1, |e| e.0);
+            let star =
+                gserver_data::equip_progression::arm_wash_entry(last_wash_id).map_or(1, |e| e.0);
             if star >= want_star {
                 break;
             }
@@ -988,7 +991,14 @@ impl PlayerProfile {
             it.va_item_text
                 .insert("washNum".into(), JsonValue::from(next_num));
         })?;
-        Ok((last_wash_id, rolls, spent_15103, spent_copper, spent_gold, bag_deltas))
+        Ok((
+            last_wash_id,
+            rolls,
+            spent_15103,
+            spent_copper,
+            spent_gold,
+            bag_deltas,
+        ))
     }
 
     pub fn arm_wash_cancel(&mut self, item_id: u64) -> Result<BagDelta> {
@@ -1064,7 +1074,10 @@ impl PlayerProfile {
             if cost_tid > 0 && cost_num > 0 {
                 let avail = self.inventory.count_by_template(cost_tid);
                 if avail >= u64::from(cost_num) {
-                    bag_deltas.merge(self.remove_item_by_template_with_delta(cost_tid, cost_num)?.1);
+                    bag_deltas.merge(
+                        self.remove_item_by_template_with_delta(cost_tid, cost_num)?
+                            .1,
+                    );
                 } else if avail > 0 {
                     return Err(PlayerError::InsufficientItemCount {
                         template_id: cost_tid,
@@ -1126,8 +1139,8 @@ impl PlayerProfile {
     pub fn break_pet_vnsg2(&mut self, item_id: u64, now_ts: u64) -> Result<(u32, BagDelta)> {
         let snap = self.require_item_class(item_id, ItemClass::Pet, "break_pet_vnsg2")?;
         let cur_break = va_u32(&snap, "break_level", 0);
-        let max_break = gserver_data::equip_progression::pet_break_cap(snap.item_template_id)
-            .unwrap_or(10);
+        let max_break =
+            gserver_data::equip_progression::pet_break_cap(snap.item_template_id).unwrap_or(10);
         let after_id = gserver_data::equip_progression::next_evolution_tid(
             snap.item_template_id,
             gserver_data::equip_progression::EquipTransition::PetBreak,
@@ -1186,7 +1199,9 @@ impl PlayerProfile {
         let snap =
             self.require_item_class(item_id, ItemClass::GodAnimal, "upgrade_god_animal_vnsg2")?;
         if va_u32(&snap, "progress_level", 0) >= 50 {
-            return Err(PlayerError::InvalidParameter("god_animal_progress_max".into()));
+            return Err(PlayerError::InvalidParameter(
+                "god_animal_progress_max".into(),
+            ));
         }
         if !mat_pairs.is_empty() {
             let mut gids_to_consume: Vec<(u32, u32, u64)> = Vec::new();
@@ -1220,18 +1235,19 @@ impl PlayerProfile {
                     bag_deltas.merge(self.remove_item_by_gid_with_delta(gid, cnt)?.1);
                     added_exp = added_exp.saturating_add(unit_exp.saturating_mul(u64::from(cnt)));
                 }
-                let (new_lv, new_exp) = self.mutate_item_and_finish(item_id, &mut bag_deltas, |it| {
-                    let cur_exp = va_u64(it, "progress_exp", 0);
-                    let next_exp = cur_exp.saturating_add(added_exp);
-                    let next_lv = va_u32(it, "progress_level", 0)
-                        .max(((next_exp / 100) as u32).min(50))
-                        .min(50);
-                    it.va_item_text
-                        .insert("progress_exp".into(), JsonValue::from(next_exp));
-                    it.va_item_text
-                        .insert("progress_level".into(), JsonValue::from(next_lv));
-                    (next_lv, next_exp)
-                })?;
+                let (new_lv, new_exp) =
+                    self.mutate_item_and_finish(item_id, &mut bag_deltas, |it| {
+                        let cur_exp = va_u64(it, "progress_exp", 0);
+                        let next_exp = cur_exp.saturating_add(added_exp);
+                        let next_lv = va_u32(it, "progress_level", 0)
+                            .max(((next_exp / 100) as u32).min(50))
+                            .min(50);
+                        it.va_item_text
+                            .insert("progress_exp".into(), JsonValue::from(next_exp));
+                        it.va_item_text
+                            .insert("progress_level".into(), JsonValue::from(next_lv));
+                        (next_lv, next_exp)
+                    })?;
                 return Ok((new_lv, new_exp, bag_deltas));
             }
         }
@@ -1503,7 +1519,10 @@ impl PlayerProfile {
                     .collect()
             })
             .unwrap_or_default();
-        let avail: u32 = candidates.iter().map(|&(_, n)| n).fold(0u32, u32::saturating_add);
+        let avail: u32 = candidates
+            .iter()
+            .map(|&(_, n)| n)
+            .fold(0u32, u32::saturating_add);
         if avail < need {
             return Err(PlayerError::InsufficientItemCount {
                 template_id: tid,
@@ -1551,7 +1570,8 @@ impl PlayerProfile {
         let mut avail_dups = self.count_unequipped_dups(item_id, snap.item_template_id);
         let step_limit = if one_key { 5u32 } else { 1u32 };
 
-        let (mut steps, mut total_stones, mut total_dups, mut total_copper) = (0u32, 0u32, 0u32, 0u64);
+        let (mut steps, mut total_stones, mut total_dups, mut total_copper) =
+            (0u32, 0u32, 0u32, 0u64);
         for offset in 0..step_limit {
             let Some((need_dup, need_stone, need_copper)) =
                 gserver_data::equip_progression::treasure_advance_cost(cur_lv + offset)
@@ -1607,7 +1627,10 @@ impl PlayerProfile {
         }
         let mut bag_deltas = BagDelta::new();
         if total_stones > 0 {
-            bag_deltas.merge(self.remove_item_by_template_with_delta(stone_tid, total_stones)?.1);
+            bag_deltas.merge(
+                self.remove_item_by_template_with_delta(stone_tid, total_stones)?
+                    .1,
+            );
         }
         if total_dups > 0 {
             bag_deltas.merge(self.consume_unequipped_dups(
@@ -1813,7 +1836,10 @@ impl PlayerProfile {
         }
         let mut bag_deltas = BagDelta::new();
         if total_stones > 0 {
-            bag_deltas.merge(self.remove_item_by_template_with_delta(stone_tid, total_stones)?.1);
+            bag_deltas.merge(
+                self.remove_item_by_template_with_delta(stone_tid, total_stones)?
+                    .1,
+            );
         }
         if total_dups > 0 {
             bag_deltas.merge(self.consume_unequipped_dups(
@@ -1840,7 +1866,6 @@ impl PlayerProfile {
             bag_deltas,
         })
     }
-
 }
 
 fn arm_refine_total_exp(quality: u8, lv: u32) -> u32 {
@@ -1867,4 +1892,3 @@ fn arm_refine_need_exp(quality: u8, lv: u32) -> u32 {
         .copied()
         .unwrap_or_else(|| table[9].saturating_add(lv.saturating_sub(9).saturating_mul(step)))
 }
-

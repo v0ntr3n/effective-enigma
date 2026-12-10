@@ -13,7 +13,7 @@ members = [
 default-members = ["crates/gserver"]
 
 [workspace.dependencies]
-turso = { version = "0.8", default-features = false }
+rusqlite = { version = "0.37", features = ["bundled"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "net"] }
 axum = "0.8"
 flate2 = { version = "1.1", default-features = false, features = ["zlib-rs"] }
@@ -27,11 +27,15 @@ toml = "0.8"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 parking_lot = "0.13"
+arc-swap = "1.9"
+bytes = "1.12"
+mimalloc = { version = "0.1", default-features = false }
 
 [profile.release]
 opt-level = 3
 lto = true
 codegen-units = 1
+panic = "abort"
 strip = "symbols"
 
 [profile.dev-fast]
@@ -39,6 +43,7 @@ inherits = "release"
 opt-level = 2
 lto = false
 codegen-units = 16
+panic = "unwind"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
@@ -48,3 +53,4 @@ unused_must_use = "deny"
 dbg_macro = "deny"
 todo = "deny"
 unimplemented = "deny"
+await_holding_lock = "deny"

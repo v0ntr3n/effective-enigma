@@ -34,5 +34,5 @@ jobs:
         working-directory: cobalt-relay
         run: |
           cargo fmt --all -- --check
-          cargo deny check bans licenses sources
+          cargo deny check advisories bans licenses sources
           cargo clippy --locked --workspace --all-targets -- -D warnings

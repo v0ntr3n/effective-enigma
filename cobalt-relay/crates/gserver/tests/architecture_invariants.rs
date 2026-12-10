@@ -288,6 +288,11 @@ fn workspace_lints_and_forbid_unsafe_enforced() {
             && root_toml.contains("unsafe_code = \"forbid\""),
         "root Cargo.toml must declare [workspace.lints.rust] unsafe_code = \"forbid\""
     );
+    assert!(
+        root_toml.contains("[workspace.lints.clippy]")
+            && root_toml.contains("await_holding_lock = \"deny\""),
+        "root Cargo.toml must declare [workspace.lints.clippy] await_holding_lock = \"deny\" (Gate 2)"
+    );
 
     for crate_name in workspace_allowlist().keys() {
         let manifest_path = ws_root.join("crates").join(crate_name).join("Cargo.toml");
@@ -487,5 +492,177 @@ fn all_source_files_respect_modular_loc_ceiling_and_canonical_amf3() {
     assert!(
         ws_root.join("crates/gserver/src/event_pay_rpcs.rs").is_file(),
         "crates/gserver/src/event_pay_rpcs.rs thin entry file must exist for run_kestrel_wire_test.py"
+    );
+}
+
+fn lf_normalized_byte_len(content: &str) -> usize {
+    content.len() - content.bytes().filter(|&b| b == b'\r').count()
+}
+
+#[test]
+fn gate1_module_size_ratchet_no_new_duplicate_utilities_and_gserver_budget() {
+    const NEW_PROD_FILE_MAX_BYTES: usize = 25 * 1024;
+    const GSERVER_PROD_BYTE_BUDGET: usize = 1_290_000;
+
+    // Ratchet allowlist for pre-existing >25 KiB production `.rs` files (to be reduced across #12).
+    // Any NEW production file >25 KiB or growth beyond a legacy file's ratchet fails CI immediately.
+    let legacy_over_25k_ratchet: BTreeMap<&str, usize> = BTreeMap::from([
+        ("crates/gserver-data/src/authentic_db.rs", 27_200),
+        ("crates/gserver-data/src/bt_decrypt.rs", 27_500),
+        ("crates/gserver-data/src/combat_calc/calculator.rs", 36_200),
+        ("crates/gserver-data/src/drop_tables.rs", 55_500),
+        ("crates/gserver-data/src/hero_skills.rs", 27_700),
+        ("crates/gserver-data/src/loader.rs", 26_300),
+        ("crates/gserver-gameplay/src/battle_copy/arena.rs", 65_600),
+        (
+            "crates/gserver-gameplay/src/battle_copy/campaign.rs",
+            76_500,
+        ),
+        ("crates/gserver-gameplay/src/battle_copy/combat.rs", 67_200),
+        (
+            "crates/gserver-gameplay/src/battle_copy/tm_systems.rs",
+            60_800,
+        ),
+        ("crates/gserver-gameplay/src/battle_copy/towers.rs", 70_900),
+        ("crates/gserver-gameplay/src/battle_copy/welfare.rs", 59_000),
+        (
+            "crates/gserver-gameplay/src/battle_copy/world_modes.rs",
+            71_800,
+        ),
+        ("crates/gserver-gameplay/src/chat_gm.rs", 28_800),
+        ("crates/gserver-gameplay/src/cross_guild.rs", 79_100),
+        ("crates/gserver-gameplay/src/engine/pve_pvp.rs", 64_700),
+        ("crates/gserver-gameplay/src/engine/shop_welfare.rs", 39_000),
+        ("crates/gserver-gameplay/src/engine/social_town.rs", 43_000),
+        ("crates/gserver-gameplay/src/festival_conf.rs", 47_400),
+        ("crates/gserver-gameplay/src/lib.rs", 63_600),
+        ("crates/gserver-gameplay/src/mail.rs", 54_100),
+        ("crates/gserver-gameplay/src/player.rs", 63_200),
+        ("crates/gserver-gameplay/src/protocol.rs", 30_800),
+        (
+            "crates/gserver-gameplay/src/shop_pub/secondary_raffle.rs",
+            50_000,
+        ),
+        ("crates/gserver-gameplay/src/shop_pub/shops.rs", 68_800),
+        ("crates/gserver-gameplay/src/shop_pub/tavern.rs", 40_500),
+        ("crates/gserver-player/src/bag.rs", 47_500),
+        ("crates/gserver-player/src/formation.rs", 42_300),
+        ("crates/gserver-player/src/models/mod.rs", 47_400),
+        ("crates/gserver-player/src/models/wire_vnsg2.rs", 40_000),
+        (
+            "crates/gserver-player/src/mutations/forge_furnace.rs",
+            71_100,
+        ),
+        ("crates/gserver-player/src/mutations/hero_roster.rs", 56_700),
+        (
+            "crates/gserver-player/src/mutations/inventory_use.rs",
+            76_100,
+        ),
+        ("crates/gserver-player/src/mutations/refinery.rs", 32_500),
+        ("crates/gserver-player/src/store.rs", 49_200),
+        ("crates/gserver-player/src/turso_db.rs", 37_600),
+        ("crates/gserver-protocol/src/amf3.rs", 38_000),
+        ("crates/gserver-rpc-catalog/src/bootstrap.rs", 32_200),
+        ("crates/gserver-rpc-catalog/src/validator.rs", 28_900),
+        ("crates/gserver/src/bridge.rs", 58_300),
+        (
+            "crates/gserver/src/event_pay/festival_activities.rs",
+            87_800,
+        ),
+        ("crates/gserver/src/event_pay/helpers.rs", 68_300),
+        ("crates/gserver/src/event_pay/instant_buy.rs", 70_700),
+        ("crates/gserver/src/event_pay/recruit_exchange.rs", 85_600),
+        ("crates/gserver/src/event_pay/specs.rs", 67_900),
+        ("crates/gserver/src/player_rpcs/combat_modes.rs", 76_600),
+        ("crates/gserver/src/player_rpcs/ctx.rs", 39_500),
+        ("crates/gserver/src/player_rpcs/economy_bag.rs", 87_700),
+        (
+            "crates/gserver/src/player_rpcs/forge_mine_progression.rs",
+            102_000,
+        ),
+        ("crates/gserver/src/player_rpcs/gear_subsystems.rs", 60_100),
+        ("crates/gserver/src/player_rpcs/hero_formation.rs", 59_300),
+        ("crates/gserver/src/player_rpcs/pvp_cross_modes.rs", 66_900),
+        ("crates/gserver/src/world/auth_bootstrap.rs", 45_100),
+        ("crates/gserver/src/world/gameplay_dispatch.rs", 29_800),
+        ("crates/gserver/src/world/mod.rs", 51_000),
+        ("crates/gserver/src/world/world_rpcs.rs", 87_600),
+    ]);
+
+    // Canonical utility owners + legacy duplicates slated for Wave 3/4 removal (zero new copies permitted).
+    let allowed_utility_paths: BTreeSet<&str> = BTreeSet::from([
+        "crates/gserver-data/src/bt_decrypt.rs",
+        "crates/gserver-data/src/json.rs",
+        "crates/gserver-http/src/json.rs",
+        "crates/gserver-http/src/md5.rs",
+        "crates/gserver-player/src/json.rs",
+        "crates/gserver-protocol/src/bt_decrypt.rs",
+        "crates/gserver-protocol/src/md5.rs",
+        "crates/gserver-protocol/src/zlib.rs",
+        "crates/gserver-qa-harness/src/framing.rs",
+        "crates/gserver-qa-harness/src/zlib.rs",
+    ]);
+
+    let ws_root = workspace_root();
+    let crates_dir = ws_root.join("crates");
+    let mut all_src_rs = Vec::new();
+    for entry in fs::read_dir(&crates_dir).expect("read crates/").flatten() {
+        let src_dir = entry.path().join("src");
+        if src_dir.is_dir() {
+            collect_rs_files(&src_dir, &mut all_src_rs);
+        }
+    }
+    all_src_rs.sort();
+
+    let mut size_violations = Vec::new();
+    let mut dup_utility_violations = Vec::new();
+    let mut gserver_prod_bytes = 0usize;
+
+    for rs in &all_src_rs {
+        let rel = rs
+            .strip_prefix(&ws_root)
+            .unwrap_or(rs)
+            .display()
+            .to_string()
+            .replace('\\', "/");
+        let fname = rs.file_name().and_then(|n| n.to_str()).unwrap_or("");
+        if matches!(
+            fname,
+            "json.rs" | "md5.rs" | "zlib.rs" | "bt_decrypt.rs" | "framing.rs"
+        ) && !allowed_utility_paths.contains(rel.as_str())
+        {
+            dup_utility_violations.push(rel.clone());
+        }
+
+        if fname == "tests.rs" || fname.starts_with("tests_") || fname.starts_with("generated_") {
+            continue;
+        }
+        let content = fs::read_to_string(rs).expect("read .rs source");
+        let bytes = lf_normalized_byte_len(&content);
+        if rel.starts_with("crates/gserver/src/") {
+            gserver_prod_bytes += bytes;
+        }
+        let ceiling = legacy_over_25k_ratchet
+            .get(rel.as_str())
+            .copied()
+            .unwrap_or(NEW_PROD_FILE_MAX_BYTES);
+        if bytes > ceiling {
+            size_violations.push(format!("{rel} ({bytes} B > ceiling {ceiling} B)"));
+        }
+    }
+
+    assert!(
+        size_violations.is_empty(),
+        "Gate 1 violation — production .rs file(s) exceeded 25 KiB / legacy ratchet:\n  {}",
+        size_violations.join("\n  ")
+    );
+    assert!(
+        dup_utility_violations.is_empty(),
+        "Gate 1 violation — forbidden duplicate utility module(s) outside canonical crate:\n  {}",
+        dup_utility_violations.join("\n  ")
+    );
+    assert!(
+        gserver_prod_bytes <= GSERVER_PROD_BYTE_BUDGET,
+        "Gate 1 violation — crates/gserver/src production size ({gserver_prod_bytes} B) exceeded ratchet budget ({GSERVER_PROD_BYTE_BUDGET} B)"
     );
 }

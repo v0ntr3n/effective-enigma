@@ -1,9 +1,18 @@
-use std::io::Write;
+use std::cell::RefCell;
 
-use flate2::write::ZlibEncoder;
-use flate2::{Compression, Decompress, FlushDecompress, Status};
+use flate2::{Compress, Compression, Decompress, FlushCompress, FlushDecompress, Status};
 
 use crate::error::ZlibError;
+
+thread_local! {
+    static TLS_DECOMPRESS: RefCell<Decompress> = RefCell::new(Decompress::new(true));
+    static TLS_COMPRESS_DEFAULT: RefCell<Compress> =
+        RefCell::new(Compress::new(Compression::default(), true));
+    static TLS_COMPRESS_FAST: RefCell<Compress> =
+        RefCell::new(Compress::new(Compression::fast(), true));
+    static TLS_COMPRESS_STORED: RefCell<Compress> =
+        RefCell::new(Compress::new(Compression::none(), true));
+}
 
 pub const DEFAULT_MAX_DECOMPRESSED_SIZE: usize = 64 * 1024 * 1024;
 
@@ -72,48 +81,51 @@ pub fn zlib_decompress_with_limit(
         .clamp(64, 65_536)
         .min(cap_limit);
     let mut output = Vec::with_capacity(init_cap);
-    let mut dec = Decompress::new(true);
 
-    loop {
-        let in_before = dec.total_in() as usize;
-        let out_before = output.len();
-        if in_before > input.len() {
-            return Err(ZlibError::UnexpectedEof);
-        }
-        let rem = &input[in_before..];
-        let status = match dec.decompress_vec(rem, &mut output, FlushDecompress::None) {
-            Ok(s) => s,
-            Err(_) => {
-                if output.len() > max_output_size {
-                    return Err(ZlibError::OutputLimitExceeded { max_output_size });
-                }
-                return Err(diagnose_zlib_stream_error(input, max_output_size));
+    TLS_DECOMPRESS.with(|cell| {
+        let mut dec = cell.borrow_mut();
+        dec.reset(true);
+        loop {
+            let in_before = dec.total_in() as usize;
+            let out_before = output.len();
+            if in_before > input.len() {
+                return Err(ZlibError::UnexpectedEof);
             }
-        };
-        if output.len() > max_output_size {
-            return Err(ZlibError::OutputLimitExceeded { max_output_size });
-        }
-        match status {
-            Status::StreamEnd => return Ok(output),
-            Status::Ok | Status::BufError => {
-                let consumed = (dec.total_in() as usize).saturating_sub(in_before);
-                let produced = output.len().saturating_sub(out_before);
-                if output.len() == output.capacity() {
-                    if output.len() >= cap_limit {
+            let rem = &input[in_before..];
+            let status = match dec.decompress_vec(rem, &mut output, FlushDecompress::None) {
+                Ok(s) => s,
+                Err(_) => {
+                    if output.len() > max_output_size {
                         return Err(ZlibError::OutputLimitExceeded { max_output_size });
                     }
-                    let grow = output.len().max(1024).min(cap_limit - output.len());
-                    output.reserve_exact(grow);
-                } else if consumed == 0 && produced == 0 {
-                    return Err(if rem.is_empty() {
-                        ZlibError::UnexpectedEof
-                    } else {
-                        ZlibError::InvalidHuffmanCode
-                    });
+                    return Err(diagnose_zlib_stream_error(input, max_output_size));
+                }
+            };
+            if output.len() > max_output_size {
+                return Err(ZlibError::OutputLimitExceeded { max_output_size });
+            }
+            match status {
+                Status::StreamEnd => return Ok(output),
+                Status::Ok | Status::BufError => {
+                    let consumed = (dec.total_in() as usize).saturating_sub(in_before);
+                    let produced = output.len().saturating_sub(out_before);
+                    if output.len() == output.capacity() {
+                        if output.len() >= cap_limit {
+                            return Err(ZlibError::OutputLimitExceeded { max_output_size });
+                        }
+                        let grow = output.len().max(1024).min(cap_limit - output.len());
+                        output.reserve_exact(grow);
+                    } else if consumed == 0 && produced == 0 {
+                        return Err(if rem.is_empty() {
+                            ZlibError::UnexpectedEof
+                        } else {
+                            ZlibError::InvalidHuffmanCode
+                        });
+                    }
                 }
             }
         }
-    }
+    })
 }
 
 #[cold]
@@ -178,12 +190,31 @@ pub fn zlib_compress(input: &[u8]) -> Vec<u8> {
 }
 
 pub fn zlib_compress_with_mode(input: &[u8], mode: CompressionMode) -> Vec<u8> {
-    let level = match mode {
-        CompressionMode::Stored => Compression::none(),
-        CompressionMode::FixedLiteralsOnly => Compression::fast(),
-        CompressionMode::FixedHuffmanLz77 => Compression::default(),
+    let tls = match mode {
+        CompressionMode::Stored => &TLS_COMPRESS_STORED,
+        CompressionMode::FixedLiteralsOnly => &TLS_COMPRESS_FAST,
+        CompressionMode::FixedHuffmanLz77 => &TLS_COMPRESS_DEFAULT,
     };
-    let mut encoder = ZlibEncoder::new(Vec::with_capacity(input.len().min(4096) + 32), level);
-    let _ = encoder.write_all(input);
-    encoder.finish().unwrap_or_default()
+    tls.with(|cell| {
+        let mut comp = cell.borrow_mut();
+        comp.reset();
+        let mut out = Vec::with_capacity(input.len().min(4096) + 64);
+        loop {
+            let in_before = comp.total_in() as usize;
+            let rem = &input[in_before.min(input.len())..];
+            let status = match comp.compress_vec(rem, &mut out, FlushCompress::Finish) {
+                Ok(s) => s,
+                Err(_) => return Vec::new(),
+            };
+            match status {
+                Status::StreamEnd => return out,
+                Status::Ok | Status::BufError => {
+                    if out.len() == out.capacity() {
+                        let grow = out.len().max(1024);
+                        out.reserve(grow);
+                    }
+                }
+            }
+        }
+    })
 }

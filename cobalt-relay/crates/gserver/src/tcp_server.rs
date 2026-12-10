@@ -7,10 +7,12 @@ use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
+use bytes::BytesMut;
 use gserver_protocol::{
     C2sFrameMode, C2sParserState, ClientRxDecoder, FrameError, ProtocolError, RpcRequest,
 };
 
+use crate::peer_tx::PeerTx;
 use crate::world::{ConnectionSession, ServerWorld};
 
 const MAX_TCP_LIFECYCLE_RECORDS: usize = 2_048;
@@ -294,10 +296,13 @@ fn handle_client_connection(
     let Ok(writer_stream) = reader.try_clone() else {
         return;
     };
-    let writer = Arc::new(Mutex::new(writer_stream));
+    let Ok(peer_tx) = PeerTx::spawn(conn_id, writer_stream) else {
+        return;
+    };
     let mut rx = ClientRxDecoder::new(C2sFrameMode::Auto);
     let mut session = ConnectionSession::default();
     let mut buf = [0u8; 8192];
+    let mut tx_scratch = BytesMut::with_capacity(4096);
 
     let mut rx_bytes_total = 0u64;
     let mut frames_decoded = 0u64;
@@ -353,8 +358,15 @@ fn handle_client_connection(
                                                     cb,
                                                     "invalid_rpc_payload",
                                                 );
-                                            let _ = world.write_envelope(&writer, &err_env);
-                                            responses_sent += 1;
+                                            if let Ok(frame) = world
+                                                .encode_envelopes_coalesced_into(
+                                                    &[err_env],
+                                                    &mut tx_scratch,
+                                                )
+                                            {
+                                                let _ = peer_tx.try_send(frame);
+                                                responses_sent += 1;
+                                            }
                                         }
                                     }
                                     continue;
@@ -365,19 +377,23 @@ fn handle_client_connection(
 
                             if session.logged_in_uid != was_logged_in {
                                 if let Some(old_uid) = was_logged_in {
-                                    world.unbind_peer_stream(old_uid, &writer);
+                                    world.unbind_peer_stream(old_uid, &peer_tx);
                                 }
                                 if let Some(uid) = session.logged_in_uid {
-                                    world.bind_peer_stream(uid, Arc::clone(&writer));
+                                    world.bind_peer_stream(uid, Arc::clone(&peer_tx));
                                 }
                             }
 
                             if !handled.caller_envelopes.is_empty() {
-                                match world
-                                    .write_envelopes_coalesced(&writer, &handled.caller_envelopes)
-                                {
-                                    Ok(sent_n) => {
-                                        responses_sent += sent_n as u64;
+                                let send_res = world
+                                    .encode_envelopes_coalesced_into(
+                                        &handled.caller_envelopes,
+                                        &mut tx_scratch,
+                                    )
+                                    .and_then(|bytes| peer_tx.try_send(bytes));
+                                match send_res {
+                                    Ok(()) => {
+                                        responses_sent += handled.caller_envelopes.len() as u64;
                                         last_event_at = Instant::now();
                                     }
                                     Err(err) => {
@@ -444,7 +460,8 @@ fn handle_client_connection(
         }
     };
 
-    world.on_disconnect(&session, &writer);
+    world.on_disconnect(&session, &peer_tx);
+    peer_tx.close_and_join();
     let _ = reader.shutdown(Shutdown::Write);
 
     let closed_at = Instant::now();

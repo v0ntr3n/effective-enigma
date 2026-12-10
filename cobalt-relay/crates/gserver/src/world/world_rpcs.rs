@@ -400,6 +400,7 @@ impl ServerWorld {
                 let self_profile = guard.store.get_player(uid);
                 let mut ret_val =
                     self.bxh_snapshot
+                        .load()
                         .build_top_get_reply_with(tab, self_profile, || guard.store.all_players());
                 let praise_counts = crate::player_rpcs::load_praise_counts(&guard.store);
                 apply_praise_counts_to_rank_amf3(&mut ret_val, &praise_counts);
@@ -410,6 +411,7 @@ impl ServerWorld {
                 let self_profile = guard.store.get_player(uid);
                 let mut ret_val = self
                     .bxh_snapshot
+                    .load()
                     .build_world_fight_force_reply_with(self_profile, || guard.store.all_players());
                 let praise_counts = crate::player_rpcs::load_praise_counts(&guard.store);
                 apply_praise_counts_to_rank_amf3(&mut ret_val, &praise_counts);
@@ -427,12 +429,13 @@ impl ServerWorld {
                 }
                 .filter(|&n| n >= 0)
                 .unwrap_or(0) as u64;
+                let snap = self.bxh_snapshot.load();
                 let resolved_uid = if target_uid == 0 {
                     req.args
                         .get(1)
                         .and_then(Value::as_str)
                         .and_then(|pid_s| {
-                            self.bxh_snapshot.find_uid_by_pid(pid_s).or_else(|| {
+                            snap.find_uid_by_pid(pid_s).or_else(|| {
                                 guard
                                     .store
                                     .all_players()
@@ -444,7 +447,7 @@ impl ServerWorld {
                 } else {
                     target_uid
                 };
-                if let Some(info) = self.bxh_snapshot.get_user_info(resolved_uid) {
+                if let Some(info) = snap.get_user_info(resolved_uid) {
                     return Some(Self::ok_reply(req, session, info, now_i64));
                 }
                 if let Some(p) = guard.store.get_player(resolved_uid) {
@@ -732,13 +735,14 @@ impl ServerWorld {
                     return Some(Self::ok_reply(req, session, ret_val, now_i64));
                 }
 
+                let snap = self.bxh_snapshot.load();
                 let snap_uid = resolved_uid.or_else(|| {
                     resolved_pid
                         .as_deref()
-                        .and_then(|pid| self.bxh_snapshot.find_uid_by_pid(pid))
+                        .and_then(|pid| snap.find_uid_by_pid(pid))
                 });
                 if let Some(suid) = snap_uid {
-                    if let Some(snap_form) = self.bxh_snapshot.get_other_formation(suid) {
+                    if let Some(snap_form) = snap.get_other_formation(suid) {
                         return Some(Self::ok_reply(req, session, snap_form, now_i64));
                     }
                 }
@@ -1690,6 +1694,7 @@ impl ServerWorld {
                 let self_profile = guard.store.get_player(uid);
                 let ret_val =
                     self.bxh_snapshot
+                        .load()
                         .build_top_self_reply_with(tab, self_profile, || guard.store.all_players());
                 Self::ok_reply(req, session, ret_val, now_i64)
             }

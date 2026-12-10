@@ -395,7 +395,8 @@ fn apply_item_tier_promotion(it: &mut BagItem, spec: &QualityTierSpec, m: &str, 
     if next_rank >= max_rank {
         if let Some(tr) = transition_for_forge_tag(spec.forge_tag) {
             let old_tid = it.item_template_id;
-            if let Some(new_tid) = gserver_data::equip_progression::next_evolution_tid(old_tid, tr) {
+            if let Some(new_tid) = gserver_data::equip_progression::next_evolution_tid(old_tid, tr)
+            {
                 if spec.forge_tag == "Red" {
                     it.va_item_text
                         .insert("to_red_tid".into(), PlayerJson::from(old_tid));

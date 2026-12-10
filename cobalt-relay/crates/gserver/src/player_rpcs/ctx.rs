@@ -925,11 +925,9 @@ pub(crate) fn resolve_bag_gid(profile: &PlayerProfile, gid_or_item_id: u64) -> O
 }
 
 pub(crate) fn resolve_any_item_id(profile: &PlayerProfile, item_id_or_gid: u64) -> Option<u64> {
-    if let Some(it) = profile
-        .formation
-        .iter_equipped_items()
-        .find(|it| it.item_id == item_id_or_gid || (it.gid > 0 && u64::from(it.gid) == item_id_or_gid))
-    {
+    if let Some(it) = profile.formation.iter_equipped_items().find(|it| {
+        it.item_id == item_id_or_gid || (it.gid > 0 && u64::from(it.gid) == item_id_or_gid)
+    }) {
         return Some(it.item_id);
     }
     if let Some((_, it)) = profile.inventory.get_by_item_id(item_id_or_gid) {

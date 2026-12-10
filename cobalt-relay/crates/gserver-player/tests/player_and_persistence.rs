@@ -3099,10 +3099,7 @@ fn test_wave1_rune_upgrade_syncs_keys_and_increases_combat_stats_and_fc() {
         eq2.va_item_text.get("runeId").and_then(JsonValue::as_u64),
         Some(2)
     );
-    assert!(
-        p.fc > fc_r1,
-        "Lv.2 rune must further increase fight_force"
-    );
+    assert!(p.fc > fc_r1, "Lv.2 rune must further increase fight_force");
 
     // Verify legacy asymmetric runeId-only state still contributes to combat stats
     {
@@ -3857,4 +3854,105 @@ fn test_wave2_explicit_realm_api_and_transactional_two_player_mutations() {
             .level,
         44
     );
+}
+
+#[test]
+fn test_gate4_concurrent_wal_group_commit_zero_sqlite_busy_and_under_32mb() {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    use std::sync::Arc;
+    use std::thread;
+
+    const THREADS: usize = 8;
+    const OPS_PER_THREAD: u64 = 260;
+    const MAX_WAL_BUDGET_BYTES: u64 = 32 * 1024 * 1024;
+
+    let dir = std::env::temp_dir().join(format!("gserver_gate4_wal_stress_{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).expect("create gate4 temp dir");
+    let db_path = dir.join("gserver.db");
+    let cfg = StarterPackConfig::default();
+
+    {
+        let db = Arc::new(gserver_player::TursoDb::open(&db_path).expect("open sqlite db"));
+        let max_wal_seen = Arc::new(AtomicU64::new(0));
+        let mut handles = Vec::with_capacity(THREADS);
+
+        for t in 0..THREADS {
+            let db_clone = Arc::clone(&db);
+            let max_wal_clone = Arc::clone(&max_wal_seen);
+            let cfg_clone = cfg.clone();
+            handles.push(thread::spawn(move || {
+                let uid = 95_000 + t as u64;
+                let mut profile = PlayerProfile::new_character(
+                    uid,
+                    format!("pid_stress_{t}"),
+                    "2900161",
+                    1,
+                    format!("StressHero_{t}"),
+                    1_796_000_000,
+                    &cfg_clone,
+                )
+                .expect("create stress profile");
+
+                for i in 0..OPS_PER_THREAD {
+                    let ts = 1_796_000_001 + i;
+                    profile.grant_currency(CurrencyType::Copper, 100, ts);
+                    profile.revision = profile.revision.saturating_add(1);
+                    db_clone.upsert_player(&profile, ts).unwrap_or_else(|err| {
+                        panic!("Gate 4 SQLITE_BUSY / write error on thread {t} op {i}: {err}")
+                    });
+                    if i % 16 == 0 {
+                        let cur_wal = db_clone.wal_file_size_bytes();
+                        max_wal_clone.fetch_max(cur_wal, Ordering::Relaxed);
+                    }
+                }
+            }));
+        }
+
+        for h in handles {
+            h.join().expect("stress writer thread must not panic");
+        }
+
+        let peak_wal = max_wal_seen
+            .load(Ordering::Relaxed)
+            .max(db.wal_file_size_bytes());
+        let stats = db.group_commit_stats();
+        let total_expected = (THREADS as u64) * OPS_PER_THREAD;
+
+        assert_eq!(stats.total_write_ops, total_expected);
+        assert!(
+            stats.total_commit_batches < total_expected,
+            "Group-commit must coalesce concurrent writes into shared transactions (ops={}, batches={})",
+            stats.total_write_ops,
+            stats.total_commit_batches
+        );
+        assert!(
+            stats.total_wal_checkpoints >= 2,
+            "Proactive PRAGMA wal_checkpoint(TRUNCATE) must trigger every 1,000 ops (got {})",
+            stats.total_wal_checkpoints
+        );
+        assert!(
+            peak_wal < MAX_WAL_BUDGET_BYTES,
+            "Gate 4 WAL disk budget exceeded: peak {peak_wal} B >= {MAX_WAL_BUDGET_BYTES} B"
+        );
+    }
+
+    // Verify clean shutdown checkpoint truncated `.db-wal` and all 8 profiles persisted durably.
+    let reopened = gserver_player::TursoDb::open(&db_path).expect("reopen sqlite db");
+    let loaded = reopened.load_all_players().expect("load stress players");
+    assert_eq!(loaded.len(), THREADS);
+    for t in 0..THREADS {
+        let uid = 95_000 + t as u64;
+        let p = loaded.get(&uid).expect("persisted stress profile");
+        assert!(
+            p.revision >= OPS_PER_THREAD,
+            "profile {uid} revision {} < {OPS_PER_THREAD}",
+            p.revision
+        );
+        assert!(
+            p.currency(CurrencyType::Copper) >= OPS_PER_THREAD * 100,
+            "profile {uid} copper did not persist all writes"
+        );
+    }
+    let _ = fs::remove_dir_all(&dir);
 }

@@ -80,9 +80,7 @@ fn unequip_nested_slot(
     slot: u8,
     now_ts: u64,
 ) -> Result<BagDelta, PlayerError> {
-    let removed = target_map(p)
-        .get_mut(&pos)
-        .and_then(|m| m.remove(&slot));
+    let removed = target_map(p).get_mut(&pos).and_then(|m| m.remove(&slot));
     let mut delta = BagDelta::new();
     if let Some(old_it) = removed {
         let (_, add_d) = p.add_item_with_delta(old_it.item_template_id, 1, now_ts)?;
@@ -189,10 +187,14 @@ fn handle_bing_collection_rpc(
                         .unwrap_or(1) as u32;
                     obj.insert("tid".into(), PlayerJson::from(tid));
                     obj.insert("id".into(), PlayerJson::from(tid));
-                    obj.entry("level".into()).or_insert_with(|| PlayerJson::from(1u32));
-                    obj.entry("exp".into()).or_insert_with(|| PlayerJson::from(0u32));
-                    obj.entry("star".into()).or_insert_with(|| PlayerJson::from(0u32));
-                    obj.entry("pos".into()).or_insert_with(|| PlayerJson::from(0u32));
+                    obj.entry("level".into())
+                        .or_insert_with(|| PlayerJson::from(1u32));
+                    obj.entry("exp".into())
+                        .or_insert_with(|| PlayerJson::from(0u32));
+                    obj.entry("star".into())
+                        .or_insert_with(|| PlayerJson::from(0u32));
+                    obj.entry("pos".into())
+                        .or_insert_with(|| PlayerJson::from(0u32));
                     player_json_to_amf3(&PlayerJson::Object(obj))
                 })
                 .collect();
@@ -237,7 +239,10 @@ fn handle_bing_collection_rpc(
                 }
                 "addStar" | "upgrade" => {
                     let st = entry.get("star").and_then(PlayerJson::as_u64).unwrap_or(0) as u32;
-                    entry.insert("star".into(), PlayerJson::from(st.saturating_add(1).min(10)));
+                    entry.insert(
+                        "star".into(),
+                        PlayerJson::from(st.saturating_add(1).min(10)),
+                    );
                 }
                 "equip" => {
                     for v in entries.values_mut() {
@@ -253,14 +258,17 @@ fn handle_bing_collection_rpc(
                     let mut unloaded = false;
                     for v in entries.values_mut() {
                         if let Some(o) = v.as_object_mut() {
-                            if o.get("pos").and_then(PlayerJson::as_u64) == Some(u64::from(id_or_pos)) {
+                            if o.get("pos").and_then(PlayerJson::as_u64)
+                                == Some(u64::from(id_or_pos))
+                            {
                                 o.insert("pos".into(), PlayerJson::from(0u32));
                                 unloaded = true;
                             }
                         }
                     }
                     if unloaded {
-                        p.va_config.insert(va_key.into(), PlayerJson::Object(entries));
+                        p.va_config
+                            .insert(va_key.into(), PlayerJson::Object(entries));
                         p.recalculate_fight_force();
                         return Ok((lv, exp));
                     }
@@ -277,7 +285,8 @@ fn handle_bing_collection_rpc(
                             }
                         }
                     }
-                    p.va_config.insert(va_key.into(), PlayerJson::Object(entries));
+                    p.va_config
+                        .insert(va_key.into(), PlayerJson::Object(entries));
                     p.recalculate_fight_force();
                     return Ok((lv, exp));
                 }
@@ -291,7 +300,8 @@ fn handle_bing_collection_rpc(
                 _ => {}
             }
             entries.insert(key, PlayerJson::Object(entry));
-            p.va_config.insert(va_key.into(), PlayerJson::Object(entries));
+            p.va_config
+                .insert(va_key.into(), PlayerJson::Object(entries));
             p.recalculate_fight_force();
             Ok((lv, exp))
         },

@@ -3,8 +3,9 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, LazyLock, Mutex, OnceLock};
+use std::sync::{Arc, LazyLock, OnceLock};
 
+use arc_swap::ArcSwapOption;
 use serde_json::{json, Value as Json};
 
 use crate::protocol::DtoValue;
@@ -321,7 +322,7 @@ struct ActivityConfCacheEntry {
 }
 
 #[derive(Default)]
-struct ActivityConfCache(Mutex<Option<ActivityConfCacheEntry>>);
+struct ActivityConfCache(ArcSwapOption<ActivityConfCacheEntry>);
 
 impl std::fmt::Debug for ActivityConfCache {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -331,8 +332,7 @@ impl std::fmt::Debug for ActivityConfCache {
 
 impl Clone for ActivityConfCache {
     fn clone(&self) -> Self {
-        let cached = self.0.lock().ok().and_then(|g| g.clone());
-        Self(Mutex::new(cached))
+        Self(ArcSwapOption::new(self.0.load_full()))
     }
 }
 
@@ -374,9 +374,7 @@ impl EventScheduleDb {
     }
 
     fn invalidate_conf_cache(&self) {
-        if let Ok(mut guard) = self.conf_cache.0.lock() {
-            *guard = None;
-        }
+        self.conf_cache.0.store(None);
     }
 
     fn vn_day_bucket(now_ts: u64) -> i64 {
@@ -734,18 +732,16 @@ impl EventScheduleDb {
     pub fn build_activity_conf_dto(&self, now_ts: u64) -> DtoValue {
         let day_bucket = Self::vn_day_bucket(now_ts);
         let eff_version = self.conf_version.max(1);
-        if let Ok(guard) = self.conf_cache.0.lock() {
-            if let Some(ref entry) = *guard {
-                if entry.day_bucket == day_bucket
-                    && entry.conf_version == eff_version
-                    && entry.rotation_seed == self.rotation_seed
-                    && entry.day_offset == self.day_offset
-                    && entry.auto_rotate == self.auto_rotate
-                    && entry.pinned_open == self.pinned_open
-                    && entry.pinned_closed == self.pinned_closed
-                {
-                    return entry.dto.clone();
-                }
+        if let Some(entry) = self.conf_cache.0.load().as_deref() {
+            if entry.day_bucket == day_bucket
+                && entry.conf_version == eff_version
+                && entry.rotation_seed == self.rotation_seed
+                && entry.day_offset == self.day_offset
+                && entry.auto_rotate == self.auto_rotate
+                && entry.pinned_open == self.pinned_open
+                && entry.pinned_closed == self.pinned_closed
+            {
+                return entry.dto.clone();
             }
         }
 
@@ -796,8 +792,9 @@ impl EventScheduleDb {
             ("version", DtoValue::from(eff_version)),
             ("arrData", DtoValue::Map(arr_data)),
         ]);
-        if let Ok(mut guard) = self.conf_cache.0.lock() {
-            *guard = Some(ActivityConfCacheEntry {
+        self.conf_cache
+            .0
+            .store(Some(Arc::new(ActivityConfCacheEntry {
                 day_bucket,
                 conf_version: eff_version,
                 rotation_seed: self.rotation_seed,
@@ -806,8 +803,7 @@ impl EventScheduleDb {
                 pinned_open: self.pinned_open.clone(),
                 pinned_closed: self.pinned_closed.clone(),
                 dto: dto.clone(),
-            });
-        }
+            })));
         dto
     }
 

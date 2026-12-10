@@ -10,8 +10,7 @@ workspace = true
 
 [dependencies]
 gserver-data = { path = "../gserver-data" }
-turso = { workspace = true }
-tokio = { workspace = true }
+rusqlite = { workspace = true }
 crc32fast = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }

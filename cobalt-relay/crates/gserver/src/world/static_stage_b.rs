@@ -1,9 +1,140 @@
 //! Declarative Stage B static & time-anchored `*.getInfo` stub dispatcher.
+//!
+//! Static empty-array routes and time-independent reply tables are pre-indexed into a lock-free
+//! [`ArcSwap`] snapshot (`STAGE_B_STATIC_SNAPSHOT`) so concurrent RPC threads serve Stage B
+//! queries via O(1) atomic pointer load + hash lookup without linear scans or repeated map rebuilds.
 
+use std::collections::{HashMap, HashSet};
+use std::sync::{Arc, LazyLock};
+
+use arc_swap::ArcSwap;
 use gserver_protocol::Value;
 use gserver_rpc_catalog::bootstrap::{BarrageState, EnterViewSnapshot};
 
 use crate::bridge::u64_to_amf3;
+
+struct StageBStaticSnapshot {
+    empty_array_methods: HashSet<&'static str>,
+    static_replies: HashMap<&'static str, Value>,
+}
+
+impl StageBStaticSnapshot {
+    fn build_default() -> Self {
+        let empty_array_methods: HashSet<&'static str> =
+            STAGE_B_EMPTY_ARRAY_METHODS.iter().copied().collect();
+        let ea = Value::empty_array;
+        let mut static_replies: HashMap<&'static str, Value> = HashMap::new();
+        static_replies.insert("assistant.getInfo", build_assistant_info());
+        static_replies.insert("collection.getInfo", build_collection_info());
+        static_replies.insert("collection.getOtherInfo", build_collection_info());
+        static_replies.insert("top.getOtherCollectionInfo", build_collection_info());
+        static_replies.insert("book.getBookInfo", build_collection_info());
+        static_replies.insert(
+            "dressBrightBook.getInfo",
+            vmap! {
+                "attr_list" => ea(),
+                "book_list" => Value::map((1..=12).map(|id| (id.to_string(), ea()))),
+            },
+        );
+        static_replies.insert("firstRide.getBaseInfo", build_first_ride_base_info());
+        static_replies.insert("firstRide.getInfo", build_first_ride_base_info());
+        static_replies.insert(
+            "crossServerRobGrain.getInfo",
+            build_cross_server_rob_grain_info(),
+        );
+        Self {
+            empty_array_methods,
+            static_replies,
+        }
+    }
+}
+
+fn build_assistant_info() -> Value {
+    let ea = Value::empty_array;
+    let mut info_assoc: Vec<(String, Value)> = Vec::with_capacity(20);
+    for id in 1..=20i32 {
+        let cfg = vmap! {
+            "copyId" => 1001,
+            "cityId" => 1,
+            "layer" => 1,
+            "num" => 1,
+        };
+        let entry = vmap! {
+            "is_open" => 0,
+            "is_auto_cost" => 0,
+            "totalNum" => 0,
+            "va_config" => cfg,
+        };
+        info_assoc.push((id.to_string(), entry));
+    }
+    vmap! {
+        "AssistInfo" => Value::Array { dense: Vec::new(), assoc: info_assoc },
+        "log" => ea(),
+        "batch" => 0,
+    }
+}
+
+fn build_collection_info() -> Value {
+    let ea = Value::empty_array;
+    let mut entries: Vec<(String, Value)> = (1..=10).map(|i| (i.to_string(), ea())).collect();
+    let pages = Value::map((1..=5).map(|i| (format!("page_{i}"), ea())));
+    entries.extend([
+        ("scoreRewardStatus".into(), pages),
+        ("likedRewardStatus".into(), ea()),
+        ("likedNum".into(), Value::Int(0)),
+        ("todayLikeNum".into(), Value::Int(0)),
+    ]);
+    Value::map(entries)
+}
+
+fn build_first_ride_base_info() -> Value {
+    let ea = Value::empty_array;
+    vmap! {
+        "my_country_id" => 1,
+        "isEnrolled" => false,
+        "isAutoEnroll" => false,
+        "isLeader" => false,
+        "isReady" => false,
+        "squadId" => 0,
+        "posId" => 0,
+        "refuse_invitation" => false,
+        "lastInviteTime" => 0,
+        "my_camp_rank" => 0,
+        "my_final_all_rank" => 0,
+        "my_final_score" => 0,
+        "my_final" => 0,
+        "squadInfo" => ea(),
+        "cheerInfo" => ea(),
+        "task" => ea(),
+        "va_buy" => vmap! { "1" => 0, "2" => 0 },
+        "vs" => vmap! {
+            "left" => vmap! { "country" => Value::dense_array(vec![Value::Int(1), Value::Int(2)]) },
+            "right" => vmap! { "country" => Value::dense_array(vec![Value::Int(3), Value::Int(4)]) },
+        },
+    }
+}
+
+fn build_cross_server_rob_grain_info() -> Value {
+    let ea = Value::empty_array;
+    vmap! {
+        "cross_guild_uid" => 0, "cross_guild_position" => 0, "new_cart_quality" => ea(),
+        "self_cart" => ea(), "group_cart" => ea(), "fast_cart" => ea(),
+        "last_refresh_time" => 0, "last_rob_time" => 0, "recharge_info" => vmap! { "1" => 0 },
+        "self_refresh_num" => 0, "multiple_refresh_num" => 0, "refresh" => 0,
+        "self_trans_num" => 1, "group_trans_num" => 1, "fast_self_trans_num" => 1, "fast_group_trans_num" => 1,
+        "goon_num" => 2, "passenger_num" => 2, "loot_num" => 2, "help_loot_num" => 2,
+        "treasure_group_trans_num" => 0, "treasure_passenger_num" => 0,
+        "treasure_cart" => ea(), "passenger_treasure_cart" => ea(),
+        "card_end_time" => 0, "card_daily_reward" => false,
+    }
+}
+
+static STAGE_B_STATIC_SNAPSHOT: LazyLock<ArcSwap<StageBStaticSnapshot>> =
+    LazyLock::new(|| ArcSwap::from_pointee(StageBStaticSnapshot::build_default()));
+
+pub fn refresh_stage_b_static_snapshot() {
+    STAGE_B_STATIC_SNAPSHOT.store(Arc::new(StageBStaticSnapshot::build_default()));
+}
 
 const STAGE_B_EMPTY_ARRAY_METHODS: &[&str] = &[
     "friendEnergy.getReceiveEnergyList",
@@ -100,8 +231,12 @@ const STAGE_B_EMPTY_ARRAY_METHODS: &[&str] = &[
 
 /// Declarative Stage B static & time-anchored `*.getInfo` stub dispatcher.
 pub(super) fn stage_b_static_reply(method: &str, now_ts: u64, now_i64: i64) -> Option<Value> {
-    if STAGE_B_EMPTY_ARRAY_METHODS.contains(&method) {
+    let snap = STAGE_B_STATIC_SNAPSHOT.load();
+    if snap.empty_array_methods.contains(method) {
         return Some(Value::empty_array());
+    }
+    if let Some(cached) = snap.static_replies.get(method) {
+        return Some(cached.clone());
     }
     let ea = Value::empty_array;
     Some(match method {
@@ -181,29 +316,6 @@ pub(super) fn stage_b_static_reply(method: &str, now_ts: u64, now_i64: i64) -> O
             "name" => "S1",
             "server_name" => "S1",
         }]),
-        "assistant.getInfo" => {
-            let mut info_assoc: Vec<(String, Value)> = Vec::new();
-            for id in 1..=20i32 {
-                let cfg = vmap! {
-                    "copyId" => 1001,
-                    "cityId" => 1,
-                    "layer" => 1,
-                    "num" => 1,
-                };
-                let entry = vmap! {
-                    "is_open" => 0,
-                    "is_auto_cost" => 0,
-                    "totalNum" => 0,
-                    "va_config" => cfg,
-                };
-                info_assoc.push((id.to_string(), entry));
-            }
-            vmap! {
-                "AssistInfo" => Value::Array { dense: Vec::new(), assoc: info_assoc },
-                "log" => ea(),
-                "batch" => 0,
-            }
-        }
         "assistant.getExeLog" => ea(),
         "assistant.setOpen"
         | "assistant.setAutoUse"
@@ -271,24 +383,6 @@ pub(super) fn stage_b_static_reply(method: &str, now_ts: u64, now_i64: i64) -> O
         "playerTitle.getAllPlayerTitle" => {
             vmap! { "titleArr" => ea(), "equipTitle" => 0, "equipAttrTitle" => 0 }
         }
-        "collection.getInfo"
-        | "collection.getOtherInfo"
-        | "top.getOtherCollectionInfo"
-        | "book.getBookInfo" => {
-            let mut entries: Vec<(String, Value)> =
-                (1..=10).map(|i| (i.to_string(), ea())).collect();
-            let pages = Value::map((1..=5).map(|i| (format!("page_{i}"), ea())));
-            entries.extend([
-                ("scoreRewardStatus".into(), pages),
-                ("likedRewardStatus".into(), ea()),
-                ("likedNum".into(), Value::Int(0)),
-                ("todayLikeNum".into(), Value::Int(0)),
-            ]);
-            Value::map(entries)
-        }
-        "dressBrightBook.getInfo" => vmap! {
-            "attr_list" => ea(), "book_list" => Value::map((1..=12).map(|id| (id.to_string(), ea())))
-        },
         "activityFestivalCouplet.getInfo" => vmap! {
             "reward" => 0, "today" => Value::dense_array(vec![Value::Int(1), Value::Int(2), Value::Int(3)])
         },
@@ -459,29 +553,6 @@ pub(super) fn stage_b_static_reply(method: &str, now_ts: u64, now_i64: i64) -> O
             ),
             "weeklyTask" => ea(),
         },
-        "firstRide.getBaseInfo" | "firstRide.getInfo" => vmap! {
-            "my_country_id" => 1,
-            "isEnrolled" => false,
-            "isAutoEnroll" => false,
-            "isLeader" => false,
-            "isReady" => false,
-            "squadId" => 0,
-            "posId" => 0,
-            "refuse_invitation" => false,
-            "lastInviteTime" => 0,
-            "my_camp_rank" => 0,
-            "my_final_all_rank" => 0,
-            "my_final_score" => 0,
-            "my_final" => 0,
-            "squadInfo" => ea(),
-            "cheerInfo" => ea(),
-            "task" => ea(),
-            "va_buy" => vmap! { "1" => 0, "2" => 0 },
-            "vs" => vmap! {
-                "left" => vmap! { "country" => Value::dense_array(vec![Value::Int(1), Value::Int(2)]) },
-                "right" => vmap! { "country" => Value::dense_array(vec![Value::Int(3), Value::Int(4)]) },
-            },
-        },
         "countryWar.getCountryRank" => Value::dense_array(
             (1..=4i32)
                 .map(|cid| vmap! { "country_id" => cid, "score" => 0 })
@@ -534,17 +605,6 @@ pub(super) fn stage_b_static_reply(method: &str, now_ts: u64, now_i64: i64) -> O
         "twinsBattle.getBaseInfo" => {
             vmap! { "is_open" => false, "bHaveTeam" => false, "tasks" => ea() }
         }
-        "crossServerRobGrain.getInfo" => vmap! {
-            "cross_guild_uid" => 0, "cross_guild_position" => 0, "new_cart_quality" => ea(),
-            "self_cart" => ea(), "group_cart" => ea(), "fast_cart" => ea(),
-            "last_refresh_time" => 0, "last_rob_time" => 0, "recharge_info" => vmap! { "1" => 0 },
-            "self_refresh_num" => 0, "multiple_refresh_num" => 0, "refresh" => 0,
-            "self_trans_num" => 1, "group_trans_num" => 1, "fast_self_trans_num" => 1, "fast_group_trans_num" => 1,
-            "goon_num" => 2, "passenger_num" => 2, "loot_num" => 2, "help_loot_num" => 2,
-            "treasure_group_trans_num" => 0, "treasure_passenger_num" => 0,
-            "treasure_cart" => ea(), "passenger_treasure_cart" => ea(),
-            "card_end_time" => 0, "card_daily_reward" => false,
-        },
         _ => return None,
     })
 }

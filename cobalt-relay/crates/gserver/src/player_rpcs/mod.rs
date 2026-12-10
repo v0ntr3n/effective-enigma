@@ -89,18 +89,10 @@ pub fn try_handle_player_rpc(
             "soulSkill" | "exchange" => try_handle_economy_bag_rpc(&mut ctx, req, m)
                 .or_else(|| try_handle_gear_subsystem_rpc(&mut ctx, req, m)),
 
-            "brochure"
-            | "brochureStrategy"
-            | "soulJade"
-            | "soulStone"
-            | "yanWu"
-            | "bingfu"
-            | "bingshu"
-            | "armHouse"
-            | "counsellor"
-            | "protection"
-            | "beastTemple"
-            | "book" => try_handle_gear_subsystem_rpc(&mut ctx, req, m),
+            "brochure" | "brochureStrategy" | "soulJade" | "soulStone" | "yanWu" | "bingfu"
+            | "bingshu" | "armHouse" | "counsellor" | "protection" | "beastTemple" | "book" => {
+                try_handle_gear_subsystem_rpc(&mut ctx, req, m)
+            }
 
             "hero" | "evolve" | "herostar" | "wash" | "dressHero" | "starSoul" | "destiny"
             | "newDestiny" | "heroTitle" | "heroSkin" | "formationBook" | "formation"
