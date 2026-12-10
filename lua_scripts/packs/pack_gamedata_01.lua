@@ -370,9 +370,9 @@ b==nil then return end b=tonumber(b)local c=a.bagYanWuMap for d,e in pairs(c)do 
 nil end _B(_M,"getItemTbByTidAndNum",6589,"getHeroLegendTemplateIdMap",4554,"getGodAnimalNumByTempId",5430)_BT(_M,
 "getGodAnimaNumByTidToShop",7312)pcall(function()local function a(a,b,c)local d,e=pcall(require,a)if d and type(e)==
 "table"and type(e[b])=="function"and not e["_throttled_"..b]then e["_throttled_"..b]=true local f=e[b]local h="_tmr_"..b
-local i="_clk_"..b local j="_arg_"..b e[b]=function(a,b,...)if b~=nil then a[j]=b end local d=os.clock()if not a[i]or(d-
-a[i])>=c then a[i]=d local e=a[j]a[j]=nil return f(a,e or b,...)elseif not a[h]and g.timerManager then a[h]=g.timerManager:addTimer(
-c,nil,function()a[h]=nil a[i]=os.clock()local b=a[j]a[j]=nil f(a,b)end,1)end end end end a(
+local i="_clk_"..b local j="_arg_"..b local p="_pnd_"..b e[b]=function(a,b,...)if b~=nil then a[j]=b end local d=os.clock()if not a[i]or(d-
+a[i])>=c then if a[h]and g and g.timerManager then g.timerManager:removeTimer(a[h])a[h]=nil end a[p]=nil a[i]=d local e=a[j]a[j]=nil return f(a,e or b,...)else a[p]=true if not a[h]and g.timerManager then a[h]=g.timerManager:addTimer(
+c,nil,function()a[h]=nil if not a[p]then return end a[p]=nil a[i]=os.clock()local b=a[j]a[j]=nil f(a,b)end,1)end end end end end a(
 "game.game_TM.gamedata_TM.AstrolabeData","checkRedPoint",.25)a("game.game_TM.gamedata_TM.TreasureBoxData","checkRPFun",
 .25)a("game.game_TM.gamedata_TM.HeroFormationData","_bagChangeHandler",.2)end)function _bagMonoNow(a)if CCDirector and
 CCDirector.getCurrentTime then local b=CCDirector:getCurrentTime()if type(b)=="number"then return b end end return os.clock()
@@ -380,10 +380,10 @@ end function _ensureBagListenerThrottles(a)if a._bagListenerThrottlesInstalled t
 then return end a._bagListenerThrottlesInstalled=true pcall(function()local function a()if CCDirector and CCDirector.getCurrentTime
 then local a=CCDirector:getCurrentTime()if type(a)=="number"then return a end end return os.clock()end local function b(
 b,c,d)local e,f=pcall(require,b)if e and type(f)=="table"and type(f[c])=="function"and not f["_throttled_"..c]then f[
-"_throttled_"..c]=true local h=f[c]local i="_tmr_"..c local j="_clk_"..c local k="_arg_"..c f[c]=function(b,c,...)if c~=
-nil then b[k]=c end local e=a()local f=b[j]if not f or e<f or(e-f)>=d then b[j]=e local l=b[k]b[k]=nil return h(b,l or c,
-...)elseif not b[i]and g and g.timerManager then b[i]=g.timerManager:addTimer(d,nil,function()b[i]=nil b[j]=a()local c=b[
-k]b[k]=nil h(b,c)end,1)end end end end local c={{"game.game_TM.gamedata_TM.AstrolabeData","checkRedPoint",.25},{
+"_throttled_"..c]=true local h=f[c]local i="_tmr_"..c local j="_clk_"..c local k="_arg_"..c local p="_pnd_"..c f[c]=function(b,c,...)if c~=
+nil then b[k]=c end local e=a()local f=b[j]if not f or e<f or(e-f)>=d then if b[i]and g and g.timerManager then g.timerManager:removeTimer(b[i])b[i]=nil end b[p]=nil b[j]=e local l=b[k]b[k]=nil return h(b,l or c,
+...)else b[p]=true if not b[i]and g and g.timerManager then b[i]=g.timerManager:addTimer(d,nil,function()b[i]=nil if not b[p]then return end b[p]=nil b[j]=a()local c=b[
+k]b[k]=nil h(b,c)end,1)end end end end end local c={{"game.game_TM.gamedata_TM.AstrolabeData","checkRedPoint",.25},{
 "game.game_TM.gamedata_TM.TreasureBoxData","checkRPFun",.25},{"game.game_TM.gamedata_TM.HeroFormationData",
 "_bagChangeHandler",.2}}for d=1,#c do local e=c[d]b(e[1],e[2],e[3])end end)end function _mergePendingBagSendData(a,b)if
 type(b)~="table"then return end if not a._coalescedBagSendData then a._coalescedBagSendData={add={},modfiy={},remove={},
@@ -895,13 +895,13 @@ SoulJadeInfo=require("game.struct.hero.SoulJadeInfo")arming=nil spirit=nil yanWu
 nil unionMap=nil armUnionMap=nil htidMap_pos=nil htidMap_partner=nil union_need_hero_map=nil union_need_arm_map=nil
 need_awake_map=nil attrList_giftAddAll=nil function toString(self)return"HeroFormationData"end function methodName(self)
 return g.netConst_TM.CS_FORMATION_GET_POSITION_INFO end function ctor(self)super.ctor(self)self.position={}self.partner={}self.buddy={}regNotification(g.noteConst_TM.BAG_DATA_CHANGE,
-self._bagChangeHandler,self)end function _bagChangeHandler(self,data)data=data.data.send_data or{}local changeTypeMap=
+self._bagChangeHandler,self)end function _bagChangeHandler(self,data)if type(data)~="table"or type(data.data)~="table"then return end data=data.data.send_data or{}if type(data.changeBagTypes)~="table"then return end local changeTypeMap=
 nil for bagType,v in pairs(data.changeBagTypes)do if bagType==g.bagConsts.BAG_GOD_ANIMAL then changeTypeMap=v break end
 end if self.godAnimalData and next(self.godAnimalData)and changeTypeMap then local unions={}for k,v in pairs(self.godAnimalData)
 do if changeTypeMap.add then local union=v.unionInfo:updateUnionState()v:_calculateUnionAttr()g.util:mergeTable(unions,
 union)elseif changeTypeMap.remove then v.unionInfo:updateUnionState()v:_calculateUnionAttr()elseif changeTypeMap.change
 then local union=v.unionInfo:updateUnionState()v:_calculateUnionAttr()end end if next(unions)then g.tipsManager:showAttributeChangeTips({[
-"union"]=union,["gap"]=-50})end FormationTipUtil:showFcTip()end end function parseData(self,data)self["arming"]={}self[
+"union"]=unions,["gap"]=-50})end FormationTipUtil:showFcTip()end end function parseData(self,data)self["arming"]={}self[
 "spirit"]={}self["yanWu"]={}self["counsellor"]={}self["brochure"]={}self["soulSkill"]={}self["soulStone"]={}self[
 "position"]=toarray(data["position"])self["partner"]=toarray(data["partner"])self["buddy"]=toarray(data["buddy"]or{})
 self["buddyLevelInfo"]=toarray(data["buddyLevelInfo"]or{})self["godAnimal"]=toarray(data["godanimal"])self["bingfu"]={}

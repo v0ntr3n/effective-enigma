@@ -2033,13 +2033,13 @@ MasterInfo=_RS"hero.MasterInfo"HeroConst=_RC"HeroConst"RpNode=_RS"redPoint.RpNod
 MoraleCalculateData=_RM"heroFormation.MoraleCalculateData"SoulStoneInfo=_RS"hero.SoulStoneInfo"SoulJadeInfo=_RS
 "hero.SoulJadeInfo"HeroSkinInfo=_RS"hero.HeroSkinInfo"arming=nil spirit=nil yanWu=nil soulSkill=nil position={}partner={}buddy={} unionMap=nil armUnionMap=nil htidMap_pos=nil htidMap_partner=nil union_need_hero_map=nil union_need_arm_map=nil
 need_awake_map=nil attrList_giftAddAll=nil function toString(a)return"HeroFormationData"end _B(_M,"methodName",308,
-"ctor",2418)function _bagChangeHandler(a,b)b=b.data.send_data or{}local c=nil for d,e in pairs(b.changeBagTypes)do if d
+"ctor",2418)function _bagChangeHandler(a,b)if type(b)~="table"or type(b.data)~="table"then return end b=b.data.send_data or{}if type(b.changeBagTypes)~="table"then return end local c=nil for d,e in pairs(b.changeBagTypes)do if d
 ==g.bagConsts.BAG_GOD_ANIMAL then c=e break end end for f,h in pairs(b.changeBagTypes)do if f==g.bagConsts.
 BAG_TOP_ANIMAL then a:clearTopAnimalRedP()sendNotification(g.noteConst.FORMATION_TOPANIMAL_CHG_OK)break end end if a.
 godAnimalData and next(a.godAnimalData)and c then local i={}for j,k in pairs(a.godAnimalData)do if c.add then local l=k.
 unionInfo:updateUnionState()k:_calculateUnionAttr()g.util:mergeTable(i,l)elseif c.remove then k.unionInfo:
 updateUnionState()k:_calculateUnionAttr()elseif c.change then local m=k.unionInfo:updateUnionState()k:
-_calculateUnionAttr()end end if next(i)then g.tipsManager:showAttributeChangeTips({["union"]=union,["gap"]=-50})end
+_calculateUnionAttr()end end if next(i)then g.tipsManager:showAttributeChangeTips({["union"]=i,["gap"]=-50})end
 FormationTipUtil:showFcTip()end end function parseData(a,b)a["arming"]={}a["spirit"]={}a["yanWu"]={}a["counsellor"]={}a[
 "brochure"]={}a["soulSkill"]={}a["soulStone"]={}a["position"]=toarray(b["position"])a["partner"]=toarray(b["partner"])a[
 "buddy"]=toarray(b["buddy"]or{})a["buddyLevelInfo"]=toarray(b["buddyLevelInfo"]or{})a["godAnimal"]=toarray(b["godanimal"
