@@ -1905,7 +1905,20 @@ impl DailyCopyEngine {
         }
         if !pend_win {
             self.pending.remove(&player.uid);
-            return Err("battle_lost");
+            let last_num = self
+                .slots
+                .get(&(player.uid, copy_type_id))
+                .map_or(2, |s| s.last_num);
+            return Ok((
+                DtoValue::map([
+                    ("ret", DtoValue::from("ok")),
+                    ("is_pass", DtoValue::from(0u32)),
+                    ("reward", DtoValue::from(0u32)),
+                    ("last_num", DtoValue::from(last_num)),
+                    ("drop", DtoValue::Map(BTreeMap::new())),
+                ]),
+                Vec::new(),
+            ));
         }
 
         let already_passed = {

@@ -846,6 +846,19 @@ mod unit_tests_combat {
             daily.one_key_sweep(&mut strong, false, TS).unwrap_err(),
             "nothing_to_sweep"
         );
+        // Defeat returns clean `{is_pass: 0, reward: 0}` (opens copyFailPanel) instead of fatal `battle_lost`
+        daily.attack(&weak, 1, 1001, &mut copy).unwrap();
+        let (d_fail, d_fail_pushes) = daily.pass(&mut weak, 1, 1001, TS).unwrap();
+        assert_eq!(d_fail.get("is_pass").and_then(DtoValue::as_u32), Some(0));
+        assert_eq!(d_fail.get("reward").and_then(DtoValue::as_u32), Some(0));
+        assert_eq!(d_fail.get("last_num").and_then(DtoValue::as_u32), Some(2));
+        assert!(d_fail_pushes.is_empty());
+        assert!(daily
+            .get_info(weak.uid, Some(1))
+            .get("pass")
+            .and_then(DtoValue::as_array)
+            .unwrap()
+            .is_empty());
         daily.attack(&strong, 1, 1001, &mut copy).unwrap();
         daily.pass(&mut strong, 1, 1001, TS).unwrap();
         let (d_sweep, _) = daily.one_key_sweep(&mut strong, false, TS).unwrap();
