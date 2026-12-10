@@ -17,7 +17,7 @@ end a._scoreLbl=a._panel:getUIByName("Label_score")a._scoreLbl:setText(a._info.s
 "shen_99"))d:setText(lang("shen_100"))else c:setText(lang("shen_101"))d:setText(lang("shen_102"))end local e=a._panel:getUIByName(
 "Button_gain")e:enableTitleStroke(ccc3(0x82,0x24,0x0f),2,true)if a._proxy:isBoxGotRewards(a._info.id)then local f=
 ImageView:create()f:loadTexture(string.format("%s%s.png",g.resPathConst.PublicSourceIcon,"public_icon_lingqu"))f:setScale(
-0.75)e:getParent():addChild(f)f:setPosition(ccp(e:getPositionX(),e:getPositionY()))e:setVisible(false)a._scoreLbl:setColor(
+0.75)__gclientPlaceSiblingAt(e,f)e:setVisible(false)a._scoreLbl:setColor(
 ccc3(0,255,0))else local h=a._proxy:getScore()if h>=a._info.score then e:setTouchEnabled(true)g.util:shader(e,0)a._scoreLbl:setColor(
 ccc3(0,255,0))else e:setTouchEnabled(false)g.util:shader(e,1)a._scoreLbl:setColor(ccc3(255,0,0))end end end _B(_M,
 "_createEventTab",2623,"_createTabSound",1943)function _getReward(a)local b=function()if a._data and a._data.cb then a._data.cb()
@@ -38,8 +38,7 @@ a._lblProgress:setText(string.format("%d)",a._taskDto.targetNum))else a._lblProg
 true)else a._btnLink:setVisible(a:_isShowLinkBtn())a._btnGain:setVisible(false)end if a._gotImg then a._gotImg:setVisible(
 false)end if a._taskDto.status==TaskConsts.STATUS_COMPLETE then a._btnLink:setVisible(false)a._btnGain:setVisible(false)
 if a._gotImg then a._gotImg:setVisible(true)else a._gotImg=ImageView:create()a._gotImg:loadTexture(string.format(
-"%s%s.png",g.resPathConst.PublicSourceIcon,"public_icon_lingqu"))a._gotImg:setScale(0.75)a._btnGain:getParent():addChild(
-a._gotImg)a._gotImg:setPosition(ccp(a._btnGain:getPositionX(),a._btnGain:getPositionY()))end g.util:shader(a._template,1,
+"%s%s.png",g.resPathConst.PublicSourceIcon,"public_icon_lingqu"))a._gotImg:setScale(0.75)__gclientPlaceSiblingAt(a._btnGain,a._gotImg)end g.util:shader(a._template,1,
 true)else g.util:shader(a._template,0,true)end end function setData(a,b,c)super.setData(a,b,c)a:_initTemplate(b)a._taskDto
 =a._proxy:getTaskDto(b)a.rewards={}a._lblTitle:setText(a._taskDto.name)if a._taskDto.icon then a:createIcon(a._taskDto.icon[
 1])end a._scoreLbl:setText(a._taskDto.score)a._listViewAdapter:resetData(a._taskDto.rewards)a:_dealRewardLbl()a:dataChange()
@@ -165,8 +164,7 @@ true)else local c=a:_isShowLinkBtn()a._btnLink:setVisible(c)a._btnLink:setTouchE
 false)end if a._gotImg then a._gotImg:setVisible(false)end if a._taskDto.status==TaskConsts.STATUS_COMPLETE then a._btnLink:setVisible(
 false)a._btnLink:setTouchEnabled(false)a._btnGain:setVisible(false)a._btnGain:setTouchEnabled(false)if a._gotImg then a._gotImg:setVisible(
 true)else a._gotImg=ImageView:create()a._gotImg:loadTexture(string.format("%s%s.png",g.resPathConst.PublicSourceIcon,
-"public_icon_lingqu"))a._gotImg:setScale(.75)a._btnGain:getParent():addChild(a._gotImg)a._gotImg:setPosition(ccp(a._btnGain:getPositionX(),
-a._btnGain:getPositionY()))end g.util:shader(a._template,1,true)else g.util:shader(a._template,0,true)end end function
+"public_icon_lingqu"))a._gotImg:setScale(.75)__gclientPlaceSiblingAt(a._btnGain,a._gotImg)end g.util:shader(a._template,1,true)else g.util:shader(a._template,0,true)end end function
 ListItem._completeCb(a)pcall(function()g.rewardListInfoManager:showInfo(a.rewards)end)if a._taskDto.openCopyChapters~=
 nil then g.mainData.copyData:openChapters(a._taskDto.openCopyChapters)end if a._taskDto.openDialogId~=nil and ListItem.Dialog
 then ListItem.Dialog:showDialog(a._taskDto.openDialogId,function()a:_dialogCb()end)else a:_dialogCb()end end end if
@@ -179,7 +177,7 @@ a._btnLink:setTouchEnabled(c)a._btnGain:setVisible(false)a._btnGain:setTouchEnab
 false)end if a._proxy:getDtoStatus(a._dto)==TaskConsts.STATUS_COMPLETE then a._btnLink:setVisible(false)a._btnLink:setTouchEnabled(
 false)a._btnGain:setVisible(false)a._btnGain:setTouchEnabled(false)if a._gotImg then a._gotImg:setVisible(true)else a._gotImg
 =ImageView:create()a._gotImg:loadTexture(string.format("%s%s.png",g.resPathConst.PublicSourceIcon,"public_icon_lingqu"))
-a._gotImg:setScale(.75)a._btnGain:getParent():addChild(a._gotImg)a._gotImg:setPosition(ccp(a._btnGain:getPositionX(),a._btnGain:getPositionY()))
+a._gotImg:setScale(.75)__gclientPlaceSiblingAt(a._btnGain,a._gotImg)
 end g.util:shader(a._template,1,true)else g.util:shader(a._template,0,true)end end function AchievementListItem._completeCb(
 a)pcall(function()g.rewardListInfoManager:showInfo(a.rewards)end)if a._dto.openCopyChapters~=nil then g.mainData.copyData:openChapters(
 a._dto.openCopyChapters)end if a._dto.openDialogId~=nil and AchievementListItem.Dialog then AchievementListItem.Dialog:showDialog(

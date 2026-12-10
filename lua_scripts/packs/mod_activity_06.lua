@@ -933,8 +933,8 @@ setText(d.."/"..e)else a.label_exp:setText("max")a.progress_score:setPercent(100
 ..b.config["title"]..".png")a.label_level:setText("LV."..b.level)a.label_taskToScore:setText(string.format(lang(
 "translate_2079"),b.config["integration"],b.config["experience"]))a.label_goldToScore:setText(string.format(lang(
 "translate_2080"),b.config["gold_experience"]))local f=a.proxy:getNextRechargeNum()if f then a.label_needGold:setText(f)a.
-label_rechargeGold:setText(string.format("(%d/%d)",b["recharge_gold"],f))a.label_reward:setText(lang("translate_2081"))a.
-label_recharge:setPositionX(a.label_recharge:getPositionX()-37)a.image_goldIcon:setPositionX(a.label_recharge:getPositionX()+
+label_rechargeGold:setText(string.format("(%d/%d)",b["recharge_gold"],f))a.label_reward:setText(lang("translate_2081"))if a._origRechargeX==nil then a._origRechargeX=a.label_recharge:getPositionX()end a.
+label_recharge:setPositionX(a._origRechargeX-37)a.image_goldIcon:setPositionX(a.label_recharge:getPositionX()+
 a.label_recharge:getSize().width+a.image_goldIcon:getSize().width/2+2)a.label_needGold:setPositionX(a.image_goldIcon:
 getPositionX()+a.image_goldIcon:getSize().width/2+a.label_needGold:getSize().width/2+2)a.label_reward:setPositionX(a.
 label_needGold:getPositionX()+a.label_needGold:getSize().width/2+2)a.label_rechargeGold:setPositionX(a.label_reward:
@@ -1385,8 +1385,7 @@ if g.mainData.activityJigsawData:isAllLight()then a.Label_over:setVisible(true)e
 _pieceInfo()end function _setLetterInfo(a)a.panel:getUIByName("Label_letterName"):setText(g.mainData.userdata.uname)local b=g
 .mainData.activityJigsawData:getLetterDesc()local c=a.Label_Letter:getFontSize()local d,e=g.richTextUtil:hypertextToTable(b)
 if a._label then a._label:removeFromParentAndCleanup(true)a._label=nil end a._label=g.richTextUtil:createRichTextFromTable(d,
-CCSize(450,200),{fontSize=c,color=a.Label_Letter:getColor()})a._label:setAnchorPoint(CCPoint(0,1))a._label:setPosition(ccp(a.
-Label_Letter:getPosition()))a.Label_Letter:setText("")a.Label_Letter:getParent():addChild(a._label)end function _pieceInfo(a)
+CCSize(450,200),{fontSize=c,color=a.Label_Letter:getColor()})a._label:setAnchorPoint(CCPoint(0,1))a.Label_Letter:setText("")__gclientPlaceSiblingAt(a.Label_Letter,a._label)end function _pieceInfo(a)
 a._pieceMap=g.mainData.activityJigsawData:getJigsawMap()for b,c in pairs(a._pieceMap)do a.panel:getUIByName("Panel_"..c.index
 ):setVisible(not c.isLight)end end function _freshLog(a)local b=a._proxy:getLogTb()a._logListView:resetData(b)end function
 _addRrestoreTrrigeTime(a)a:_onTimerCallback()local b=function()a:_onTimerCallback()end a._trrigeTimer=g.timerManager:

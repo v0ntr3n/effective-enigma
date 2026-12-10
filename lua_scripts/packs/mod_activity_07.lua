@@ -948,7 +948,7 @@ end local c=a._data.score a._numLbl=a._panel:getUIByName("Label_choujiangNum")a.
 "Label_title")d:setText(a._title)g.util.addLabelStroke(d,ccc3(0x2d,0x1a,0x08))a._panel:getUIByName("Panel_strongh2"):setVisible(
 false)a._panel:getUIByName("Panel_choujiang"):setVisible(true)local e=a._panel:getUIByName("Button_confirm")e:enableTitleStroke(
 ccc3(0x5c,0x33,0x20),2,true)if a._data.state==-1 then local f=ImageView:create()f:loadTexture(string.format("%s%s.png",g.resPathConst.PublicSourceIcon,
-"public_icon_lingqu"))f:setScale(0.75)e:setVisible(false)e:getParent():addChild(f)f:setPosition(ccp(e:getPositionX(),e:getPositionY()))
+"public_icon_lingqu"))f:setScale(0.75)e:setVisible(false)__gclientPlaceSiblingAt(e,f)
 a._numLbl:setColor(ccc3(0,255,0))else if a._data.state==1 then e:setTouchEnabled(true)a._numLbl:setColor(ccc3(0,255,0))g.util:shader(
 e,0)else e:setTouchEnabled(false)a._numLbl:setColor(ccc3(255,0,0))g.util:shader(e,1)end end local h=a._panel:getUIByName(
 "Label_jfiendadao")h:setText(a._tips1)local i=a._numLbl local j=a._panel:getUIByName("Label_kelingqu")j:setText(lang(

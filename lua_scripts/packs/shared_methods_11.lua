@@ -292,7 +292,7 @@ local i=f.upgrade_cost_item_num local j=f.upgrade_cost_coin for k,l in ipairs(h[
 c[l]=c[l]+i[1][k]end end d=d+j local m={}m[f["id"]]=1 local n=a:itemComposeTable(m,c,d)return n,d,c,e["to_evolve_tid"]
 end S[7577]=function(a,b,c)local d={}local e={}e.text=g.databaseManager.affixReader:getRowById(b)["display_name"]..":"e.color
 =ccc3(0xff,0xc8,0x5c)table.insert(d,e)local f={}f.text=string.format("  +%s",g.databaseManager.affixReader:getShowValue(
-b,c))f.color=ccc3(0xff,0xff8,0xd0)table.insert(d,f)local h={["type"]=2,["fontSize"]=22}local i=g.richTextUtil:createRichTextFromTable(
+b,c))f.color=ccc3(0xff,0xf8,0xd0)table.insert(d,f)local h={["type"]=2,["fontSize"]=22}local i=g.richTextUtil:createRichTextFromTable(
 d,nil,h)i:setAnchorPoint(ccp(0,0))return i end S[7578]=function(a,...)super.ctor(a,...)a.id=nil a.name=nil a.chapterName
 =nil a.description=nil a.icon=nil a.background_pic=nil a.background_music=nil a.background_EffectSound=nil a.level_limit
 =nil a.copyIds=nil a.rewards=nil a.scores=nil a.copyType=nil a.nextChapterId=nil a.preChapterId=nil a.copyIdsIndex=nil a.openChapters
@@ -685,7 +685,7 @@ c if a.slots[c]~=0 then local f=g.mainData.ployData.ployItemMap[a.slots[c]]f.for
 7671]=function(a,b,c)local d=Label:create()d:setFontSize(22)d:setColor(ccc3(0xff,0xc8,0x5c))d:setAnchorPoint(ccp(0,0))d:setText(
 g.databaseManager.affixReader:getRowById(b)["display_name"]..":")local e=Label:create()e:setFontSize(22)e:setColor(ccc3(
 0xff,0xf8,0xd0))e:setAnchorPoint(ccp(0,0))e:setText(g.databaseManager.affixReader:getShowValue(b,c))local f=Layout:create()
-f:setSize(CCSizeMake(100,24))f:addChild(d)e:setPositionX(60)f:addChild(e)return f end S[7672]=function(a)a.ListView_show:setVisible(
+local ex=math.max(60,d:getSize().width+6)f:setSize(CCSizeMake(math.max(100,ex+e:getSize().width),24))f:addChild(d)e:setPositionX(ex)f:addChild(e)return f end S[7672]=function(a)a.ListView_show:setVisible(
 true)if a.techDto:isUpgradeMaxLv()then a:isMaxLevel()elseif not g.mainData.hunshiTechData:isUnLockUpgrade(a.techDto)then
 a.Panel_highest:setVisible(false)a.Panel_exp:setVisible(false)a.Panel_open:setVisible(true)a.ListView_show:setVisible(
 false)a:updateProgress()a:refreshOpenList()else a.Panel_highest:setVisible(false)a.ProgressBar_38:setVisible(true)a.Image_schedule_bg:setVisible(
@@ -766,7 +766,7 @@ local l={}for m,n in ipairs(k)do table.insert(l,n.coor)end return l end return{f
 f.coor,i.coor,6)local p,q=a.smTiledMapIns:getPath(f.coor,i.coor,o,d)return p end S[7689]=function(a,b,c,d,e)if a[
 "lb_num"..b]then a["lb_num"..b]:removeFromParentAndCleanup(true)a["lb_num"..b]=nil end local f=ccc3(0xce,0xba,0xad)local
 h=f if c<d then h=ccc3(0xfe,0x1a,0x0e)end local i={{type=1,text=c,color=h},{type=1,text="/"..d,color=f}}local j=g.richTextUtil:createRichTextFromTable(
-i)j:setAnchorPoint(ccp(0,.5))j:setPosition(ccp(e:getPosition()))local k=e:getParent()k:addChild(j)a["lb_num"..b]=j end S[
+i)j:setAnchorPoint(ccp(0,.5))__gclientPlaceSiblingAt(e,j)a["lb_num"..b]=j end S[
 7690]=function(a)a.panel=g.baseJsonUI:new("UI_hero_colorGold_attr2")a:addChild(a.panel)a:setSize(a.panel:getSize())for b
 =1,12 do a["_lblLevel"..b]=a.panel:getUIByName("Label_attr_name"..b)a["_lblItemName"..b]=a.panel:getUIByName(
 "Label_attr_before"..(b>6 and b+1 or b))a["_lblNum"..b]=a.panel:getUIByName("Label_attr_after"..(b>6 and b+1 or b))end a._lblItemName13
@@ -972,9 +972,9 @@ local d=a._proxy:getHaveBuyTimes()local e=d+1 local f=e+a._buy_num-1 for h=e,f d
 =c local i=g.mainData.userdata:getGoldRecharge()if a._all_cost>i then a._lb_cost:setColor(ccc3(0xff,0x1e,0x1e))else a._lb_cost:setColor(
 ccc3(0xff,0xf8,0xd0))end a._lb_num:setText(a._buy_num)a._lb_cost:setText(a._all_cost)end S[7738]=function(a,b,c)local d=
 Label:create()d:setFontSize(22)d:setColor(ccc3(0xff,0xc8,0x5c))d:setAnchorPoint(ccp(0,0))d:setText(g.databaseManager.affixReader:getRowById(
-b)["display_name"]..":")local e=Label:create()e:setFontSize(22)e:setColor(ccc3(0xff,0xff8,0xd0))e:setAnchorPoint(ccp(0,0))
-e:setText(string.format("  +%s",g.databaseManager.affixReader:getShowValue(b,c)))local f=Layout:create()f:setSize(
-CCSizeMake(100,30))f:addChild(d)e:setPositionX(50)f:addChild(e)return f end S[7739]=function(a,b,c,d,e)if(b=="ok")then
+b)["display_name"]..":")local e=Label:create()e:setFontSize(22)e:setColor(ccc3(0xff,0xf8,0xd0))e:setAnchorPoint(ccp(0,0))
+e:setText(string.format("  +%s",g.databaseManager.affixReader:getShowValue(b,c)))local f=Layout:create()local ex=math.max(50,d:getSize().width+6)f:setSize(
+CCSizeMake(math.max(100,ex+e:getSize().width),30))f:addChild(d)e:setPositionX(ex)f:addChild(e)return f end S[7739]=function(a,b,c,d,e)if(b=="ok")then
 if ArmConst.isArm(d.type)or ArmConst.isAwake(d.type)or ArmConst.isTreasure(d.type)or ArmConst.isPet(d.type)then local f=
 d["dbItem"]["colorGold_cost_coin"]g.mainData.userdata:delCopper(f)d:colorGoldLevelUp()end if(d:isColorGoldMax())then if
 d.formationPos then local h=g.mainData.heroFormationData:updateArmUnionState(d.formationPos)g.tipsManager:showAttributeChangeTips({[
@@ -1778,9 +1778,9 @@ b,c))local h=Layout:create()h:setSize(CCSizeMake(200,30))h:addChild(e)f:setPosit
 local b=ccp(a.bgImg:getPosition())b.y=b.y+a.bgImg:getSize().height*.5 UIEffectUtil:playArmature(
 "zhandoushengliTX_hengfu_guang",nil,b,-1,a._panel)AudioEngine.playEffectByID(g.soundConst.SOUND_LEGION_BUILD_SUCCESS)end))
 a.bgImg:runAction(CCSequence:create(f))end S[7910]=function(a,b)a._attrPanel=Layout:create()a._attrPanel:setSize(a.panel_attr:getSize())
-for c,d in ipairs(b)do local e=a:createLabel(d[1],d[2])a._attrPanel:addChild(e)if c==1 then e:setPosition(ccp(10,a.panel_attr:getSize().height
--30))elseif c==2 then e:setPosition(ccp(60+e:getSize().width,a.panel_attr:getSize().height-30))elseif c==3 then e:setPosition(
-ccp(10,a.panel_attr:getSize().height-30*2))elseif c==4 then e:setPosition(ccp(60+e:getSize().width,a.panel_attr:getSize().height
+local prevR=160 for c,d in ipairs(b)do local e=a:createLabel(d[1],d[2])a._attrPanel:addChild(e)if c==1 then e:setPosition(ccp(10,a.panel_attr:getSize().height
+-30))prevR=math.max(160,10+e:getSize().width+16)elseif c==2 then e:setPosition(ccp(prevR,a.panel_attr:getSize().height-30))elseif c==3 then e:setPosition(
+ccp(10,a.panel_attr:getSize().height-30*2))prevR=math.max(160,10+e:getSize().width+16)elseif c==4 then e:setPosition(ccp(prevR,a.panel_attr:getSize().height
 -30*2))end end a.panel_attr:addChild(a._attrPanel)end S[7911]=function(a,b)a._iconSize=100 local c=ccc3(g.qualityColourConst.getColourByQualityId(
 a._data.dbItem.quality))a.lb_name:setText(a._data.dbItem.name)a.lb_name:setColor(c)a.frame:loadTexture(ColorMap[a._data.dbItem.quality])
 a.icon:loadTexture(string.format("%s%s.png",g.resPathConst.Icon,a._data.dbItem.small_pic))a.frame:setSize(CCSize(a._iconSize,
@@ -2566,7 +2566,7 @@ function(a)local b=a._dto.boxReward a:_initItemContainer(a._layout:getUIByName("
 b)else a:_setItemContainerData(b)a._listViewWithBaseCellAdapter:resetData({})end a._tipsLbl:setText(a._dto.name)a._rewardBtn:enableTitleStroke(
 ccc3(0x5c,0x33,0x20),2,true)if proxy:getCopyPointBoxRewardIsGot(a._dto.id)then local c=ImageView:create()c:loadTexture(
 string.format("%s%s.png",g.resPathConst.PublicSourceIcon,"public_icon_lingqu"))c:setScale(0.75)a._rewardBtn:setVisible(
-false)a._rewardBtn:getParent():addChild(c)c:setPosition(ccp(a._rewardBtn:getPositionX(),a._rewardBtn:getPositionY()))
+false)__gclientPlaceSiblingAt(a._rewardBtn,c)
 else if proxy:getCopyStarNum(a._dto.id)>0 then a._rewardBtn:setTouchEnabled(true)g.util:shader(a._rewardBtn,0)else a._rewardBtn:setTouchEnabled(
 false)g.util:shader(a._rewardBtn,1)end end end S[8052]=function(a,b)a._bgImg:stopAllActions()a.image_titleBg:stopAllActions()
 local c=CCArray:create()local d=function()a.button_in:setVisible(b)a.button_out:setVisible(not b)end if(b)then d()c:addObject(
@@ -2747,8 +2747,7 @@ a:updateUI(true)end S[8081]=function(a)local b=a._dto.boxReward a:initItemContai
 if#b>4 then a._list_adapter:resetData(b)else a:setItemContainerData(b)a._list_adapter:resetData({})end a._tipsLbl:setText(
 a._dto.name)a._rewardBtn:enableTitleStroke(ccc3(0x5c,0x33,0x20),2,true)if a._proxy:getStronghBoxIsGot(a._chapter_id,a._dto.id)
 then local c=ImageView:create()c:loadTexture(string.format("%s%s.png",g.resPathConst.PublicSourceIcon,
-"public_icon_lingqu"))c:setScale(0.75)a._rewardBtn:setVisible(false)a._rewardBtn:getParent():addChild(c)c:setPosition(
-ccp(a._rewardBtn:getPositionX(),a._rewardBtn:getPositionY()))else if a._proxy:getStarNumByStronghId(a._chapter_id,a._dto.id)
+"public_icon_lingqu"))c:setScale(0.75)a._rewardBtn:setVisible(false)__gclientPlaceSiblingAt(a._rewardBtn,c)else if a._proxy:getStarNumByStronghId(a._chapter_id,a._dto.id)
 >0 then a._rewardBtn:setTouchEnabled(true)g.util:shader(a._rewardBtn,0)else a._rewardBtn:setTouchEnabled(false)g.util:shader(
 a._rewardBtn,1)end end end S[8082]=function(a)local b=a._proxy:getSelctId()if not b then return end if a._type==
 SwapConst.OP_GODANIMAL then a._select_arm_icon=GodAnimalArmatureView:new()local c=g.itemFactory:getRecord(b)if c.lh_id

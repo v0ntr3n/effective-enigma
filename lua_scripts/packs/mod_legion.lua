@@ -479,7 +479,7 @@ w)end local x=ccc3(0xff,0xec,0xd0)local y=RichElementText:create(1,x,255,r,b,22)
 "type"]local C=RichElementText:create(1,z,255,B,b,22)a._label:pushBackElement(C)local D=lang("legion_trends_contribute")
 local E=RichElementText:create(1,z,255,D,b,22)a._label:pushBackElement(E)elseif LegionConst.LEGION_APPOINT_TYPE==
 tonumber(p)then local F=d["setMember"]["newType"]local G=g.databaseManager.clanPrivilegeReader:getNameByPost(F)local H=
-RichElementText:create(1,A,255,G,b,22)a._label:pushBackElement(H)end a._label:setAnchorPoint(ccp(0,0.5))a._label:setPosition(
+RichElementText:create(1,A,255,G,b,22)a._label:pushBackElement(H)end a._label:ignoreContentAdaptWithSize(false)a._label:setSize(CCSize(math.max(400,(a._size.width or 800)-20),math.max(44,a._size.height or 44)))a._label:formatText()a._label:setAnchorPoint(ccp(0,0.5))a._label:setPosition(
 ccp(10,a._size.height*0.5))a:addChild(a._label)end end _B(_M,"setSelected",2,"cancelSelected",2)end)_R(
 "game/modules/legion/building/LegionTrendsProxy",function(...)module(...,_SC"BaseProxy",_PS)_B(_M,"ins",951,"ctor",223)
 function _moduleRequestMethodName(a)return g.netConst.CS_LEGION_GETDYNAMICLIST end _B(_M,"essentialData",37)function

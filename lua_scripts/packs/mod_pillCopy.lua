@@ -108,7 +108,7 @@ string.format("%d/%d",e,d))a._completeImg:setVisible(d==e)a:checkHasBox()a:clear
 nil local f=pillCopyProxy:checkChapterCanAttack(c)if f then a._conditionLbl:setText("")a._conditionBgImg:setVisible(
 false)g.util:shader(a,0,true)if g.mainData.pillCopyData:checkChapterIsPassed(c)then a:clearSwordArmature()else a:addSwordArmature()
 end if a._chapterDto.icon then a:initBuildingArmature(g.util:split(a._chapterDto.icon,"_")[2])end else a._conditionLbl:setText(
-string.format(lang("translate_2074"),pillCopyProxy:getOpenTips(c)))a._conditionBgImg:setVisible(true)g.util:shader(a,1,
+string.format(lang("translate_2074"),pillCopyProxy:getOpenTips(c)))a._conditionBgImg:setSize(CCSize(math.max(220,a._conditionLbl:getSize().width+24),a._conditionBgImg:getSize().height))a._conditionBgImg:setVisible(true)g.util:shader(a,1,
 true)a:clearSwordArmature()end a._buildingImg:setTouchEnabled(f)a._starBgImg:setVisible(f)end _B(_M,"updateJiBanLayer",
 603,"checkItemStatus",5130)function checkHasBox(a)local b=a._chapterId local c=false if pillCopyProxy:checkHasBoxReward(
 b)then c=true end a._hasBoxImg:setVisible(c)end _B(_M,"addSwordArmature",4078,"createSwordArmature",3994,
@@ -280,8 +280,7 @@ pillCopyStronghProxy=_RM("pillCopy.strongh.PillCopyStronghProxy"):ins()_B(_M,"di
 then a._list_adapter:resetData(b)else a:setItemContainerData(b)a._list_adapter:resetData({})end a._tipsLbl:setText(a._dto.name)
 a._rewardBtn:enableTitleStroke(ccc3(0x5c,0x33,0x20),2,true)if pillCopyStronghProxy:getStronghBoxIsGot(a._chapter_id,a._dto.id)
 then local c=ImageView:create()c:loadTexture(string.format("%s%s.png",g.resPathConst.PublicSourceIcon,
-"public_icon_lingqu"))c:setScale(0.75)a._rewardBtn:setVisible(false)a._rewardBtn:getParent():addChild(c)c:setPosition(
-ccp(a._rewardBtn:getPositionX(),a._rewardBtn:getPositionY()))else if pillCopyStronghProxy:getStarNumByStronghId(a._chapter_id,
+"public_icon_lingqu"))c:setScale(0.75)a._rewardBtn:setVisible(false)__gclientPlaceSiblingAt(a._rewardBtn,c)else if pillCopyStronghProxy:getStarNumByStronghId(a._chapter_id,
 a._dto.id)>0 then a._rewardBtn:setTouchEnabled(true)g.util:shader(a._rewardBtn,0)else a._rewardBtn:setTouchEnabled(false)
 g.util:shader(a._rewardBtn,1)end end end _B(_M,"setItemContainerData",7517,"initItemContainer",2289)function
 getRewardHandler(a)pillCopyStronghProxy:sendGetStronghBox(a._chapter_id,a._dto.id,function()a:refreshLayout()if a._gotRewardCb

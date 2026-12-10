@@ -240,11 +240,9 @@ a.panel:getSize().width,A))a:setSize(CCSizeMake(a.panel:getSize().width,A))end _
 kCCTextAlignmentLeft)j:setVerticalAlignment(kCCTextAlignmentCenter)local k=CCLabelTTF:create("","",22)k:setColor(ccc3(0xFF,
 0xFF,0xFF))k:ignoreAnchorPointForPosition(false)k:setAnchorPoint(ccp(0,0))k:setPositionX(0)k:setHorizontalAlignment(
 kCCTextAlignmentLeft)k:setVerticalAlignment(kCCTextAlignmentCenter)if d then j:setString(tostring(b or""))k:setString(tostring(c or""))elseif e then j:
-setString(tostring(b or""))k:setString(tostring(c or""))k:setColor(ccc3(g.qualityColourConst.getColourByQualityId(h)))elseif f then j:setString(tostring(b or""))local l=j
-:getContentSize().width local m=400 i=math.ceil(l/m)j:setDimensions(CCSizeMake(m,_labelHeight*i))k:setVisible(false)else j:
+setString(tostring(b or""))k:setString(tostring(c or""))k:setColor(ccc3(g.qualityColourConst.getColourByQualityId(h)))elseif f then j:setString(tostring(b or""))local m=400 j:setDimensions(CCSizeMake(m,0))local jh=math.max(_labelHeight,j:getContentSize().height)i=math.max(1,math.ceil(jh/_labelHeight))k:setVisible(false)else j:
 setString(tostring(g.databaseManager.affixReader:getRowById(b)["display_name"]..":"))k:setString(tostring(g.databaseManager.affixReader:
-getShowValue(b,c)))end local n=Layout:create()n:setSize(CCSizeMake(200,30))n.num=i if f then n:setSize(CCSizeMake(j:
-getDimensions().width,j:getDimensions().height))n.num=i end n:addNode(j)k:setPositionX(140)n:addNode(k)return n end end)_A(
+getShowValue(b,c)))end local n=Layout:create()n:setSize(CCSizeMake(200,30))n.num=i if f then n:setSize(CCSizeMake(400,math.max(_labelHeight,j:getContentSize().height)))n.num=i end n:addNode(j)k:setPositionX(math.max(140,j:getContentSize().width+8))n:addNode(k)return n end end)_A(
 "game/modules/heroYanWu/component/YanWuDetailInfo","game/modules/heroSoulJade/component/SoulStoneDetailInfo")_R(
 "game/modules/heroYanWu/component/YanWuInfoUIAdapter",function(...)module(...,seeall("lib.Class"),_PS)YanWuAttrItemGift=_RM
 "heroYanWu.component.YanWuAttrItemGift"YanWuDetailCell=_RM"heroYanWu.component.YanWuDetailCell"YanWuDetailInfo=_RM
@@ -438,9 +436,8 @@ type(n)=="table"then for z,A in ipairs(n)do if A~=0 then local B=g.databaseManag
 :createLabel(false,B)a._listView:pushBackCustomItem(C)end end else if n~=0 then local D=g.databaseManager.herogiftReader:
 getRowById(n).des local E=a:createLabel(false,D)a._listView:pushBackCustomItem(E)end end end function createLabel(a,b,c)local
 d=CCLabelTTF:create(c,"",22)d:setColor(ccc3(0xce,0xba,0xad))d:ignoreAnchorPointForPosition(false)d:setAnchorPoint(ccp(0,0))d:
-setPositionX(0)d:setHorizontalAlignment(kCCTextAlignmentLeft)local e=d:getContentSize().width local f=400 local g=math.ceil(e
-/f)if b then d:setDimensions(CCSizeMake(f,30))else d:setDimensions(CCSizeMake(f,30*g))d:setPositionX(30)end local h=Layout:
-create()h:setSize(CCSizeMake(d:getDimensions().width,d:getDimensions().height))h:addNode(d)return h end _B(_M,"addNoter",1429
+setPositionX(0)d:setHorizontalAlignment(kCCTextAlignmentLeft)local f=400 d:setDimensions(CCSizeMake(f,0))if not b then d:setPositionX(30)end local dh=math.max(30,d:getContentSize().height)local h=Layout:
+create()h:setSize(CCSizeMake(f,dh))h:addNode(d)return h end _B(_M,"addNoter",1429
 ,"removeNoter",841,"ctor",3025,"bagUpdate",36)function _initLayout(a)a.panel=g.baseJsonUI:new"UI_yanwu_refine"a.panel:
 addEvent(a:createEventTable())a.panel:addTouchBeginSoundMap(a:createTabSound())a._lvLbl_name=a.panel:getUIByName
 "Label_level_name"a._lvLbl_name:setText(lang"ui_4017")a._lvLbl=a.panel:getUIByName"Label_level"a._nextLvLbl=a.panel:

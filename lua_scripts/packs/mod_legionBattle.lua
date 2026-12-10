@@ -139,8 +139,7 @@ STATE_OTHER then if a.sec<b then h=string.format("<tp=1,c=2ff135,fs=24,><>%s@|",
 true))..string.format("<tp=1,c=ffc85c,fs=24,>%s@|",lang("legion_battle_sign_state_4"))else h=string.format(
 "<tp=1,c=ffc85c,fs=24,>%s@|",e)end end if a._descLbl~=nil then a._descLbl:removeFromParentAndCleanup(true)a._descLbl=nil end
 local i,j=g.richTextUtil:hypertextToTable(h)a._descLbl=g.richTextUtil:createRichTextFromTable(i,CCSize(500,0),j)a._descLbl:
-setAnchorPoint(ccp(0.5,0.5))a._descLbl:setPosition(ccp(a.img_notice:getContentSize().width/2,a.img_notice:getContentSize().
-height/2))a.img_notice:addChild(a._descLbl)a.sec=a.sec-1 end function cdTimerClose(a)if a._cd_timer then g.timerManager:
+setAnchorPoint(ccp(0.5,0.5))a._descLbl:setPosition(ccp(0,0))a.img_notice:addChild(a._descLbl)a.sec=a.sec-1 end function cdTimerClose(a)if a._cd_timer then g.timerManager:
 removeTimer(a._cd_timer)end a._cd_timer=nil a:setSignState()end _B(_M,"closeHandler",531,"rankHandler",2)function
 createTabEvent(a)local b={}b["Button_integralReward"]=function()g.moduleManager.open(g.panelNameConst.manPVPScorePanel)end b[
 "Button_shop"]=function()g.shopManager:openShopById(g.shopConst.SHOP_TYPE_RENOWN)end b["Button_enemyList"]=function()a:
@@ -1807,8 +1806,7 @@ img_reward:loadTexture("jsonUI/publicSource/word/public_word_jifen.png")a.lb_rew
 lb_reward2:setVisible(false)a.img_reward2:setVisible(false)for n,o in ipairs(a.proxy:getReward(a.dataInfo.rewardId))do a[
 "lb_reward"..n]:setVisible(true)a["img_reward"..n]:setVisible(true)a["lb_reward"..n]:setText(g.priceIconFactory:
 getIconNumByType(o[1],o[3]))if o[1]==g.priceTypeConst.ITEM then local p=g.priceIconFactory:createIconByTable(o,g.
-priceTypeConst.TYPE_6)a["img_reward"..n]:setVisible(false)a["img_reward"..n]:getParent():addChild(p)p:setAnchorPoint(0.5,0.5)
-p:setPosition(ccp(a["img_reward"..n]:getPositionX(),a["img_reward"..n]:getPositionY()))else a["img_reward"..n]:loadTexture(g.
+priceTypeConst.TYPE_6)a["img_reward"..n]:setVisible(false)p:setAnchorPoint(ccp(0.5,0.5))__gclientPlaceSiblingAt(a["img_reward"..n],p)else a["img_reward"..n]:loadTexture(g.
 priceIconFactory:getPriceIconPath(o[1]))end end a.lb_timer=a.panel:getUIByName("Label_5")if(a.proxy.CDMap[a.dataInfo.key])
 then local q=a.proxy.CDMap[a.dataInfo.key]local r=CCRepeatForever:create(CCSequence:createWithTwoActions(CCCallFunc:create(
 function()a.lb_timer:setText(lang("legion_map_7")..q..lang("legion_map_8"))if(q<=0)then a.lb_timer:stopAllActions()a.lb_timer

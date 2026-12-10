@@ -426,11 +426,9 @@ kCCTextAlignmentLeft)j:setVerticalAlignment(kCCTextAlignmentCenter)local k=CCLab
 0xFF,0xFF,0xFF))k:ignoreAnchorPointForPosition(false)k:setAnchorPoint(ccp(0,0))k:setPositionX(0)k:setHorizontalAlignment(
 kCCTextAlignmentLeft)k:setVerticalAlignment(kCCTextAlignmentCenter)if d then j:setString(tostring(b or""))k:setString(
 tostring(c or""))elseif e then j:setString(tostring(g.databaseManager.affixReader:getRowById(b)["display_name"]..":"))k:setString(
-tostring(g.databaseManager.affixReader:getShowValue(b,c)))elseif f then j:setString(tostring(b or""))local l=j:getContentSize().width
-local m=400 i=math.ceil(l/m)j:setDimensions(CCSizeMake(m,_labelHeight*i))k:setVisible(false)else j:setString(tostring(
+tostring(g.databaseManager.affixReader:getShowValue(b,c)))elseif f then j:setString(tostring(b or""))local m=400 j:setDimensions(CCSizeMake(m,0))local jh=math.max(_labelHeight,j:getContentSize().height)i=math.max(1,math.ceil(jh/_labelHeight))k:setVisible(false)else j:setString(tostring(
 lang("translate_1060")..g.databaseManager.affixReader:getRowById(b)["display_name"]..":"))k:setString(tostring(g.databaseManager.affixReader:getShowValue(
-b,c)))end local n=Layout:create()n:setSize(CCSizeMake(200,30))n.num=i if f then n:setSize(CCSizeMake(j:getDimensions().width,
-j:getDimensions().height))n.num=i end n:addNode(j)k:setPositionX(140)n:addNode(k)return n end S[8300]=function(a,b,c)
+b,c)))end local n=Layout:create()n:setSize(CCSizeMake(200,30))n.num=i if f then n:setSize(CCSizeMake(400,math.max(_labelHeight,j:getContentSize().height)))n.num=i end n:addNode(j)k:setPositionX(math.max(140,j:getContentSize().width+8))n:addNode(k)return n end S[8300]=function(a,b,c)
 local d=b.red_get_attr_Map local e=b.red_get_attr_allMap local f=b.gold_get_attr_Map local g=b.gold_get_attr_allMap
 local h=b.darkGold_get_attr_Map or{}local i=b.darkGold_get_attr_allMap or{}local j=b.purpleGold_get_attr_Map or{}local k
 =b.purpleGold_get_attr_allMap or{}local l=b.colorGold_get_attr_Map or{}local m=b.colorGold_get_attr_allMap or{}local n=b.trayGold_get_attr_Map
@@ -472,7 +470,7 @@ false)a._lb_copper:setVisible(false)end if a.can_up_gold then if a.select_level>
 false)else a._btn_gold:setVisible(true)end end end S[8304]=function(a)a._lines=0 local b=a:_groupLine1Tips()local c=a:_groupLine2Tips()
 local d=a:_groupLine3Tips()local e=function(b,c)if c then local d=a._lblContainer local e=g.richTextUtil local f,h=e:hypertextToTable(
 b)h=h or{}if h.fontSize==nil then h.fontSize=20 end if h.color==nil then h.color=ccc3(0xff,0xff,0xff)end local i=e:createRichTextFromTable(
-f,CCSize(300,20),h)i:setAnchorPoint(ccp(0,1))d:addChild(i)return i end local j=Label:create()j:setText(b)j:setFontSize(
+f,CCSize(236,48),h)i:setAnchorPoint(ccp(0,1))d:addChild(i)return i end local j=Label:create()j:setText(b)j:setFontSize(
 20)j:setAnchorPoint(ccp(0,1))j:setColor(ccc3(0xff,0xff,0xff))a._lblContainer:addChild(j)return j end local function f(a)
 if a and a:getParent()then a:removeFromParentAndCleanup(true)end a=nil end if a._lastStr1~=b then if not a._item1 then a._item1
 =e(b)end a._item1:setText(b)a._lastStr1=b end if c~=""then if a._lastStr2~=c then if not a._item2 then a._item2=e(c)a._item2:setPositionY(
@@ -886,8 +884,7 @@ end local c=a._data.needScore a._numLbl=a._panel:getUIByName("Label_choujiangNum
 "Label_title")d:setText(lang("vip_raffle_box"))g.util.addLabelStroke(d,ccc3(0x2d,0x1a,0x08))a._panel:getUIByName(
 "Panel_strongh2"):setVisible(false)a._panel:getUIByName("Panel_choujiang"):setVisible(true)local e=a._panel:getUIByName(
 "Button_confirm")e:enableTitleStroke(ccc3(0x5c,0x33,0x20),2,true)if a._data.state==-1 then local f=ImageView:create()f:loadTexture(
-string.format("%s%s.png",g.resPathConst.PublicSourceIcon,"public_icon_lingqu"))f:setScale(0.75)e:setVisible(false)e:getParent():addChild(
-f)f:setPosition(ccp(e:getPositionX(),e:getPositionY()))a._numLbl:setColor(ccc3(0,255,0))else if a._data.state==1 then e:setTouchEnabled(
+string.format("%s%s.png",g.resPathConst.PublicSourceIcon,"public_icon_lingqu"))f:setScale(0.75)e:setVisible(false)__gclientPlaceSiblingAt(e,f)a._numLbl:setColor(ccc3(0,255,0))else if a._data.state==1 then e:setTouchEnabled(
 true)a._numLbl:setColor(ccc3(0,255,0))g.util:shader(e,0)else e:setTouchEnabled(false)a._numLbl:setColor(ccc3(255,0,0))g.util:shader(
 e,1)end end end S[8345]=function(a,b)local c=b[1]local d=0 local e={}if c.break_level>0 then local f=c.dbItem.break_cost1
 local h=c.dbItem.break_cost2 for i=1,c.break_level do local j=f[i][1]local k=f[i][2]local l=h[i][1]local m=h[i][2]if e[j]
@@ -1561,7 +1558,7 @@ local f=ImageView:create()f:setAnchorPoint(ccp(0,0))f:loadTexture(string.format(
 "Panel_icon")e:addChild(f)local h=a._panel:getUIByName("Button_confirm")h:enableTitleStroke(ccc3(0x5c,0x33,0x20),2,true)
 local i=proxy:getChapterGotRewards(a._data.chapterDto.id)if i:getBitValueByIndex(a._data.boxIndex)==1 then local j=
 ImageView:create()j:loadTexture(string.format("%s%s.png",g.resPathConst.PublicSourceIcon,"public_icon_lingqu"))j:setScale(
-0.75)h:setVisible(false)h:getParent():addChild(j)j:setPosition(ccp(h:getPositionX(),h:getPositionY()))a._numLbl:setColor(
+0.75)h:setVisible(false)__gclientPlaceSiblingAt(h,j)a._numLbl:setColor(
 ccc3(0,255,0))else if proxy:getChapterStarNum(a._data.chapterDto.id)>=d then h:setTouchEnabled(true)a._numLbl:setColor(
 ccc3(0,255,0))g.util:shader(h,0)else h:setTouchEnabled(false)a._numLbl:setColor(ccc3(255,0,0))g.util:shader(h,1)end end
 a._getRewardBtn=a._panel:getUIByName("Button_confirm")end S[8402]=function(a,b)local c=g.itemFactory:getRecord(b)local d
@@ -1621,7 +1618,7 @@ type="item",data=d,fixNum=f})end end for j,k in pairs(c)do local l=k.id local m=
 l)local o=BaseItemIcon:new()o:setItemInfo(n,g.itemIconSizeTypeConst.ITEM_ICON_TYPE_77)o:setTouchEnabled(true)o:setTag(l)
 o:addTouchEventListener(i)local p=o:getSize()o:setPosition(ccp(f,-p.height*.5))e:addChild(o)local q=Label:create()q:setFontSize(
 20)q:setFontName"FZY4JW--GB1-0"local r=ccc3(g.qualityColourConst.getColourByQualityId(n.dbItem.quality))q:setColor(r)q:setAnchorPoint(
-ccp(0,.5))q:setPosition(ccp(p.width+10,p.height-25))q:setText(n.dbItem.name)o:addChild(q)local s=a._proxy:getTreasureMaterialNum(
+ccp(0,.5))q:setPosition(ccp(p.width+10,p.height-25))q:setText(n.dbItem.name)local qw=q:getSize().width if qw>118 then q:setScale(118/qw)end o:addChild(q)local s=a._proxy:getTreasureMaterialNum(
 l,a._arm)local t=a._forhead_item_nums[l]if not t then t=s a._forhead_item_nums[l]=s else t=math.min(t,s)a._forhead_item_nums[
 l]=t end local u=ccc3(0xce,0xba,0xad)local v=u if t<m then v=ccc3(0xfe,0x1a,0x0e)end local w={{type=1,text=t,color=v},{
 type=1,text="/"..m,color=u}}local x=g.richTextUtil:createRichTextFromTable(w)x:setAnchorPoint(ccp(0,.5))x:setPosition(
@@ -1798,7 +1795,7 @@ t)local u=nil if LegionCrossServerConst.LEGION_CROSS_SERVER_APPOINT_TYPE==tonumb
 ccc3(0xff,0xec,0xd0)if tonumber(p)<=LegionCrossServerConst.LEGION_CROSS_SERVER_SIGN then local B=lang(lang("ui_185"))
 local C=RichElementText:create(1,z,255,B,b,22)a._label:pushBackElement(C)elseif LegionCrossServerConst.LEGION_CROSS_SERVER_APPOINT_TYPE
 ==tonumber(p)then local D=d["setMember"].type["newType"]local E=g.databaseManager.clanCrossServerPrivilegeReader:getNameByPost(
-D)local F=RichElementText:create(1,A,255,E,b,22)a._label:pushBackElement(F)end a._label:setAnchorPoint(ccp(0,0.5))a._label:setPosition(
+D)local F=RichElementText:create(1,A,255,E,b,22)a._label:pushBackElement(F)end a._label:ignoreContentAdaptWithSize(false)a._label:setSize(CCSize(math.max(400,(a._size.width or 800)-20),math.max(44,a._size.height or 44)))a._label:formatText()a._label:setAnchorPoint(ccp(0,0.5))a._label:setPosition(
 ccp(10,a._size.height*0.5))a:addChild(a._label)end end S[8419]=function(a)a._panel=g.baseJsonUI:new(
 "UI_cuplicateBoxReward")a:addWidget(a._panel)a._panel:addEvent(a:createEventTab())a._panel:addTouchBeginSoundMap(a:createTabSound())
 a:_initItemContainer(a._panel:getUIByName("Panel_mid"))local b=a._panel:getUIByName("Label_title")b:setText(lang(

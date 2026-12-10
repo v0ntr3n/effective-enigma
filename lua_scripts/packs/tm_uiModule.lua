@@ -16,8 +16,7 @@ function(...)module(...,_SM"uiModule.IntroductionPanel",_PS)super=super.super fu
 new("UI_current_introduction")a:addWidget(a.panel)a.title=a.panel:getUIByName("Label_title")a.contentLV=a.panel:getUIByName(
 "ListView_content")a.contentLV:setDirection(SCROLLVIEW_DIR_VERTICAL)g.util.addLabelStrokeHex(a.title,"2d1a08",1)local b=g.
 databaseManager.introductionReader:getRowById(a.initData)for c=1,b.total_num do local d=Label:create()d:setText(b[string.
-format("introduction_%d",c)])d:setColor(ccc3(0xce,0xba,0xad))d:setFontSize(22)d:setFontName("FZDHTJW--GB1-0")local e=d:
-getSize()local f=math.ceil(e.width/660)local h=f*22+16 d:setSize(CCSize(660,h))d:ignoreContentAdaptWithSize(false)a.contentLV
+format("introduction_%d",c)])d:setColor(ccc3(0xce,0xba,0xad))d:setFontSize(22)d:setFontName("FZDHTJW--GB1-0")d:setTextAreaSize(CCSize(660,0))local vr=d.getVirtualRenderer and d:getVirtualRenderer()if vr and vr.setDimensions then vr:setDimensions(660,0)end local e=d:getSize()local h=math.max(tonumber(e and e.height)or 30,math.ceil((tonumber(e and e.width)or 660)/660)*28+12)d:setTextAreaSize(CCSize(660,h))a.contentLV
 :pushBackCustomItem(d)end a:setOutSideClose(true)end _BT(_M,"getName",435)end)_R(
 "game/game_TM/modules_TM/uiModule/ResourcesFreeCombineUI",function(...)module(...,_SM"uiModule.ResourcesFreeCombineUI",_PS)
 super=super.super ResourcesCell=_RT"uiModule.resourcesUI.ResourcesCell"function regInfo(a,b,c,d)a._gap=c or 24 a._data=b or{g

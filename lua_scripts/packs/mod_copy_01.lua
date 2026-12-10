@@ -575,9 +575,7 @@ _motionEndCb then a._motionEndCb(a._motionEndCbInstance)end end _B(_M,"createIns
 d,e)a._iconPanel:removeAllChildrenWithCleanup(true)a._numLbl:setText("")if b then if b~=g.priceTypeConst.EXP then a._expImg:
 setVisible(false)local f=g.priceIconFactory:createIconById(b,0,c,g.priceTypeConst.TYPE_6,false)a._iconPanel:addChild(f)f:
 setBgVisible(false)else a._expImg:setVisible(true)end else a._expImg:setVisible(false)end if c then if e then if d then a.
-_numLbl:setText(d)local h=Label:create()a._numLbl:getParent():addChild(h)h:setFontSize(a._numLbl:getFontSize())h:
-setAnchorPoint(ccp(0,0.5))h:setPositionY(a._numLbl:getPositionY())h:setPositionX(a._numLbl:getPositionX()+a._numLbl:getSize()
-.width)h:setText(c)h:setColor(e)else a._numLbl:setText(c)a._numLbl:setColor(e)end else if d then c=d..c end a._numLbl:
+_numLbl:setText(d)local h=Label:create()h:setFontSize(a._numLbl:getFontSize())h:setAnchorPoint(ccp(0,0.5))h:setText(c)h:setColor(e)__gclientPlaceSiblingAt(a._numLbl,h,a._numLbl:getSize().width,0)else a._numLbl:setText(c)a._numLbl:setColor(e)end else if d then c=d..c end a._numLbl:
 setText(c)end end end _B(_M,"createInstance",239)end)_R("game/modules/copy/copyEnd/CopyAccountCell2",function(...)module(...,
 _SU"BaseUI",_PS)function ctor(a)a._layout=g.baseJsonUI:new("UI_cuplicate_JieSuanReward")a:addChild(a._layout)a._desLbl=a.
 _layout:getUIByName("Label_des")a._iconPanel=a._layout:getUIByName("Panel_6")a._numLbl=a._layout:getUIByName("Label_num")end
@@ -595,9 +593,7 @@ _img_icon:setScale(f)end a._lb_num:setText(c)if e then a._lb_num:setColor(e)end 
 ,d,e,f)Logger.showTrace(string.format("\n\n\t\t创建奖励：%d - %d\n",b,d))a._iconPanel:removeAllChildrenWithCleanup(true)
 a._numLbl:setText("")if b then if b~=g.priceTypeConst.EXP then a._expImg:setVisible(false)local h=g.priceIconFactory:
 createIconById(b,c,d,g.priceTypeConst.TYPE_6,false)a._iconPanel:addChild(h)h:setBgVisible(false)else a._expImg:setVisible(
-true)end else a._expImg:setVisible(false)end if d then if f then if e then a._numLbl:setText(e)local i=Label:create()a.
-_numLbl:getParent():addChild(i)i:setFontSize(a._numLbl:getFontSize())i:setAnchorPoint(ccp(0,0.5))i:setPositionY(a._numLbl:
-getPositionY())i:setPositionX(a._numLbl:getPositionX()+a._numLbl:getSize().width)i:setText(d)i:setColor(f)else a._numLbl:
+true)end else a._expImg:setVisible(false)end if d then if f then if e then a._numLbl:setText(e)local i=Label:create()i:setFontSize(a._numLbl:getFontSize())i:setAnchorPoint(ccp(0,0.5))i:setText(d)i:setColor(f)__gclientPlaceSiblingAt(a._numLbl,i,a._numLbl:getSize().width,0)else a._numLbl:
 setText(d)a._numLbl:setColor(f)end else if e then d=e..d end a._numLbl:setText(d)end end end _B(_M,"createInstance",239)end
 )_R("game/modules/copy/copyEnd/CopyAccountExpProgressCell",function(...)module(...,_SU"BaseUI",_PS)ProgressBarWithUI=_RU
 "progressBar.ProgressBarWithUI"function ctor(a)a._layout=g.baseJsonUI:new("UI_cuplicate_JieSuanLevelCell")a:addChild(a.

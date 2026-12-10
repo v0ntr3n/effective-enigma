@@ -280,10 +280,9 @@ a.data.serverId)local h=lang("translate_2517")local i="8d8d8d"if a.data.fightRes
 j=a.data.changeSocre if a.data.changeSocre>0 then j="+"..a.data.changeSocre end local k=lang("translate_2518")if a.data.
 curDanReocrd then k=lang("translate_2519")local l=lang("translate_2520")if a.data.fightResult then l=lang("translate_2521")
 end k=string.format(k,i,l,a.data.totalSocre,i,l,a.data.curDanReocrd.dan_grading)else k=string.format(k,f,i,h,j,a.data.
-totalSocre)end local m=a.Label_content:getSize()local n,o=g.richTextUtil:hypertextToTable(k)if a.Label_richText then a.
+totalSocre)end local m=a.Label_content:getSize()local mw=math.max(tonumber(m and m.width)or 0,570)local mh=math.max(tonumber(m and m.height)or 0,50)local n,o=g.richTextUtil:hypertextToTable(k)if a.Label_richText then a.
 Label_richText:removeFromParentAndCleanup(true)a.Label_richText=nil end a.Label_richText=g.richTextUtil:
-createRichTextFromTable(n,m,{fontSize=24})a.Label_richText:setAnchorPoint(CCPoint(0,1))a.Label_richText:setPosition(ccp(a.
-Label_content:getPosition()))a.Label_content:setText("")a.Label_content:getParent():addChild(a.Label_richText)end end)_R(
+createRichTextFromTable(n,CCSize(mw,mh),{fontSize=24})a.Label_richText:setAnchorPoint(CCPoint(0,1))a.Label_content:setText("")__gclientPlaceSiblingAt(a.Label_content,a.Label_richText)end end)_R(
 "game/modules/trialRoad/compnent/TrialRoadMapCompnent",function(...)module(...,_SU"BaseUI",_PS)TrialRoadEnemySprite=_RM
 "trialRoad.compnent.TrialRoadEnemySprite"TrialRoadPlayerSprite=_RM"trialRoad.compnent.TrialRoadPlayerSprite"TrialRoadProxy=
 _RM"trialRoad.TrialRoadProxy"_B(_M,"createInstance",239)function dispose(a)a:removeNote()if a._playerSprite then a.

@@ -975,7 +975,7 @@ dataReady(a)a:initlayout()a:initList()a:addNoter()end function initlayout(a)a.pa
 "Label_des2")a.label_des3=a.panel:getUIByName("Label_des3")a.lb_time=a.panel:getUIByName("Label_time")a.listView_show=a.panel:getUIByName(
 "ListView_reward")g.util.addLabelStroke(a.lb_time,ccc3(0x5c,0x33,0x20))g.util.addLabelStroke(a.label_des1,ccc3(0x5c,0x33,
 0x20))g.util.addLabelStroke(a.label_des2,ccc3(0x5c,0x33,0x20))g.util.addLabelStroke(a.label_des3,ccc3(0x5c,0x33,0x20))
-local b=a.label_des1:getPositionX()local c=a.label_des1:getSize()local d=a.panel:getUIByName("Image_des")local e=a.label_des1:getSize()
+local b=a.label_des1:getPositionX()local c=a.label_des1:getSize()local d=a.panel:getUIByName("Image_des")local e=d:getSize()
 d:setPositionX(b+c.width/2+e.width/2+40)b=d:getPositionX()c=a.label_des2:getSize()a.label_des2:setPositionX(b+c.width/2+
 e.width/2+45)b=a.label_des3:getPositionX()c=a.label_des3:getSize()d=a.panel:getUIByName("Image_des2")e=d:getSize()d:setPositionX(
 b+c.width/2+e.width/2+5)a._timeLblAdapter=LessTimeLabelAdapter:new()a._timeLblAdapter:regInfo(a.lb_time,a._lessTimerChangeFunc,
@@ -1249,8 +1249,7 @@ a.panel:getUIByName("ListView_5"),ActivitySignInJoyRewardItem,d,e)a._listView:re
 a._day)a._listView:resetData(a._rewards)a:refreshUI()end function refreshUI(a)local b=a._proxy:checkIsSigned(a._day)if a._gotImg
 then a._gotImg:setVisible(false)end if b then a._addUpPanel:setVisible(false)a._signUpBtn:setVisible(false)if a._gotImg
 then a._gotImg:setVisible(true)else a._gotImg=ImageView:create()a._gotImg:loadTexture(string.format("%s%s.png",g.resPathConst.PublicSourceIcon,
-"public_icon_lingqu"))a._signUpBtn:getParent():addChild(a._gotImg)a._gotImg:setPosition(ccp(a._signUpBtn:getPositionX(),
-a._signUpBtn:getPositionY()))end else local c=a._proxy:checkIsSignDay(a._day)if c then a._addUpPanel:setVisible(false)a._signUpBtn:setVisible(
+"public_icon_lingqu"))__gclientPlaceSiblingAt(a._signUpBtn,a._gotImg)end else local c=a._proxy:checkIsSignDay(a._day)if c then a._addUpPanel:setVisible(false)a._signUpBtn:setVisible(
 true)g.util:shader(a._signUpBtn,0)a._signUpBtn:setTouchEnabled(true)else if a._proxy:checkIsAddUpDay(a._day)then a:_refreshAddUpLayout()
 a._goldLbl:setVisible(true)a._goldImg:setVisible(true)g.util:shader(a._addUpBtn,0)a._addUpBtn:setTouchEnabled(true)else
 if a._proxy:isOverSignDay(a._day)then a._addUpPanel:setVisible(false)a._signUpBtn:setVisible(true)g.util:shader(a._signUpBtn,

@@ -18,14 +18,11 @@ local oppoFc=tonumber(oppoInfo.fc)or 0 self.name1:setText(myInfo.name or"")self.
 .getColourByQualityId(myQuality)))self.Image_lFC1=self.panel:getUIByName("Image_lFC1")self.Image_lFC2=self.panel:
 getUIByName("Image_lFC2")self.Image_lFC1:setAnchorPoint(ccp(0,0.5))self.Image_lFC2:setAnchorPoint(ccp(0,0.5))local
 tempSize=self.Image_lFC1:getSize()self.Image_lFC1:setPosition(ccp(self.Image_lFC1:getPositionX(),self.Image_lFC1:
-getPositionY()+tempSize.height/2))local tempPosX,tempPosY=self.Image_lFC1:getPosition()self.FC1=g.baseNumberImage:new(g.
-numberImageConst.BATTLE_TYPE,0)self.FC1:setAnchorPoint(ccp(0,0.5))self.FC1:setPosition(ccp(tempPosX+tempSize.width+10,
-tempPosY))self.Image_lFC1:getParent():addChild(self.FC1)self.FC1:setText(myFc)self.name2:setText(oppoInfo.name or"")self
+getPositionY()+tempSize.height/2))self.FC1=g.baseNumberImage:new(g.
+numberImageConst.BATTLE_TYPE,0)self.FC1:setAnchorPoint(ccp(0,0.5))__gclientPlaceSiblingAt(self.Image_lFC1,self.FC1,tempSize.width+10,0)self.FC1:setText(myFc)self.name2:setText(oppoInfo.name or"")self
 .name2:setColor(ccc3(g.qualityColourConst.getColourByQualityId(oppoQuality)))tempSize=self.Image_lFC2:getSize()self.
-Image_lFC2:setPosition(ccp(self.Image_lFC2:getPositionX(),self.Image_lFC2:getPositionY()+tempSize.height/2))tempPosX,
-tempPosY=self.Image_lFC2:getPosition()self.FC2=g.baseNumberImage:new(g.numberImageConst.BATTLE_TYPE,0)self.FC2:
-setAnchorPoint(ccp(0,0.5))self.FC2:setPosition(ccp(tempPosX+tempSize.width+10,tempPosY))self.Image_lFC2:getParent():
-addChild(self.FC2)self.FC2:setText(oppoFc)if myFc<oppoFc then self.hightFC=self.hightFC2 self.firstAttack=self.
+Image_lFC2:setPosition(ccp(self.Image_lFC2:getPositionX(),self.Image_lFC2:getPositionY()+tempSize.height/2))self.FC2=g.baseNumberImage:new(g.numberImageConst.BATTLE_TYPE,0)self.FC2:
+setAnchorPoint(ccp(0,0.5))__gclientPlaceSiblingAt(self.Image_lFC2,self.FC2,tempSize.width+10,0)self.FC2:setText(oppoFc)if myFc<oppoFc then self.hightFC=self.hightFC2 self.firstAttack=self.
 firstAttack2 else self.hightFC=self.hightFC1 self.firstAttack=self.firstAttack1 end self:addHeroPicture(1,myInfo.htid)
 self:addHeroPicture(2,oppoInfo.htid)end function startMotions(self)self:loadRes()UIEffectUtil:playArmature(
 "jingjichangzdks_huaguang",nil,ccp(568,320),87,self.panel)UIEffectUtil:playArmature("jingjichangzdks_xianshou",nil,ccp(0

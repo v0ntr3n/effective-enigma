@@ -1401,7 +1401,7 @@ a)a._timeLblAdapter:setLessTime(a:getLessTime())a:_initRedPoint()a:_initLihui()a
 "Label_progress_tips")local c=a._proxy.dbReader:getDiscountMaxScore()local d=b:getFontSize()local e=string.format(
 "<tp=1,c=ffffff,fs=%d,>%s@|",d,c)local f=string.format(lang("shen_123"),e)local h,i=g.richTextUtil:hypertextToTable(f)
 local j={["fontSize"]=d,["color"]=b:getColor()}a.label=g.richTextUtil:createRichTextFromTable(h,CCSize(240,70),j)a.label:setAnchorPoint(
-CCPoint(0,1))a.label:setPosition(ccp(b:getPosition()))b:setText("")b:getParent():addChild(a.label)end function
+CCPoint(0,1))b:setText("")__gclientPlaceSiblingAt(b,a.label)end function
 _initLihui(a)local b=1163 a._spine=g.spineSpriteManager:getLihuiSprite(b)a._lihuiContainer:addChild(a._spine)a._spine:setBgVisible(
 false)a._spine:getSprite():playAnimation(g.spineConst.LIHUI,true)end function _resetRpStatus(a)a._redPointRecharge:setVisible(
 g.mainData.activityBusinessmanData:checkHasRechargeRp())a._redPointReward:setVisible(g.mainData.activityBusinessmanData:checkHasRewardRp())
@@ -1507,11 +1507,10 @@ function _initProTips(a)if a._label then if a._label:getParent()then a._label:re
 nil end end local b=a._layout:getUIByName("Label_reward_tips")local c=b:getFontSize()local d=string.format(
 "<tp=1,c=2ff135,fs=%d,>%s@|",c,a._count)local e=string.format(lang("shen_134"),d)local f,h=g.richTextUtil:hypertextToTable(
 e)a._label=g.richTextUtil:createRichTextFromTable(f,CCSize(400,30),{fontSize=c,color=b:getColor()})a._label:setAnchorPoint(
-CCPoint(0,0.5))a._label:setPosition(ccp(b:getPosition()))b:setText("")b:getParent():addChild(a._label)end function
+CCPoint(0,0.5))b:setText("")__gclientPlaceSiblingAt(b,a._label)end function
 _refreshLayout(a)local b=a._layout:getUIByName("Button_get_reward")if a._gotImg then a._gotImg:setVisible(false)end if a._proxy:isReceiveBenifitById(
 a._id)then b:setTouchEnabled(false)b:setVisible(false)if a._gotImg then a._gotImg:setVisible(true)else a._gotImg=
-ImageView:create()a._gotImg:loadTexture(string.format("%s%s.png",g.resPathConst.PublicSourceIcon,"public_icon_lingqu"))b:getParent():addChild(
-a._gotImg)a._gotImg:setPosition(ccp(b:getPositionX(),b:getPositionY()))end else b:setVisible(true)if a._count>a._proxy:getAllPeopleNum()
+ImageView:create()a._gotImg:loadTexture(string.format("%s%s.png",g.resPathConst.PublicSourceIcon,"public_icon_lingqu"))__gclientPlaceSiblingAt(b,a._gotImg)end else b:setVisible(true)if a._count>a._proxy:getAllPeopleNum()
 then g.util:shader(b,1,true)b:setTouchEnabled(false)else g.util:shader(b,0,true)b:setTouchEnabled(true)end end end
 function _resetReward(a)a._rewardContainer:removeAllChildrenWithCleanup(true)local b=g.priceIconFactory:createIconByTable(
 a._reward,g.priceTypeConst.TYPE_5,true,g.priceTypeConst.TIPS_TYPE_CLICK,true,true,true)a._rewardContainer:addChild(b)end

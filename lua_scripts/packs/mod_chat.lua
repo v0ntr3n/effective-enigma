@@ -52,7 +52,7 @@ TYPE_CUSTOM,node=g.richTextUtil:createExpressionById(s.cont,30)}table.insert(i,u
 CHATCONST.VOICE_MSG then local v={type=g.modelConst.MT_NORMALEFFECT,motion_id="yuyin",path="chat/"}q=g.baseJsonUI:new(
 "UI_chat_voiceComp")a.bubleImg=q:getUIByName("Image_buble")a.voiceTimeLab=q:getUIByName("Label_time")a.voiceTimeLab:setText(
 string.format(lang("chat_2"),math.floor(p.time/1000)))a.yuyinArma=g.actionDisplayManager:getActionSprite(v)a.bubleImg:
-addNode(a.yuyinArma)a.yuyinArma:setPosition(ccp(POSCONST.YUYINFRAME.x,POSCONST.YUYINFRAME.y))a.yuyinArma:setAnchorPoint(0,0)a
+addNode(a.yuyinArma)a.yuyinArma:setPosition(ccp(POSCONST.YUYINFRAME.x,POSCONST.YUYINFRAME.y))a.yuyinArma:setAnchorPoint(ccp(0,0))a
 .yuyinArma:playArmature("stop")local function w(b,c)if c==TOUCH_EVENT_ENDED then a:voiceBubleHandler(1,p.id)end end a.
 bubleImg:addTouchEventListener(w)local x={type=RichTextConst.TYPE_CUSTOM,node=q}table.insert(i,x)elseif d.type==CHATCONST.
 BATTLE_MSG then local y=string.format("[%s VS %s]",p.myInfo.name,p.friendInfo.name)local z={type=RichTextConst.
@@ -122,7 +122,7 @@ Label:create()a.nameLab:setFontSize(22)a.nameLab:ignoreContentAdaptWithSize(true
 setPosition(ccp(0,_SIZECONST.h))a.nameLab:setTouchEnabled(false)a:addChild(a.nameLab)end function setData(a,b,c)local d=b.
 user_info local e=b.message a.nameLab:setText(string.format("%s:",d.uname))a.nameLab:setColor(ccc3(g.qualityColourConst.
 getColourByQualityId(d.quality)))local f=a.nameLab:getContentSize()if a.richText~=nil then a.richText:
-removeFromParentAndCleanup(true)a.richText=nil end a.richText=RichText:create()local h,i local j={}if e.type==CHATCONST.
+removeFromParentAndCleanup(true)a.richText=nil end local h,i local j={}if e.type==CHATCONST.
 NORMAL_MSG then local k=ChatProxy:t_toMultiTxtTable(e.message)local l=ChatProxy:getFixedLengthTextTb(k,MSGLENGTH)for m,n in
 ipairs(l)do if n.type==1 then local o={type=RichTextConst.TYPE_NORMAL_TEXT,text=n.cont}table.insert(j,o)elseif n.type==2 then
 local p={type=RichTextConst.TYPE_CUSTOM,node=g.richTextUtil:createExpressionById(n.cont,22)}table.insert(j,p)end end else h=e
@@ -131,7 +131,7 @@ baseJsonUI:new("UI_chat_voiceComp")a.bubleImg=i:getUIByName("Image_buble")a.voic
 voiceTimeLab:setText(string.format(lang("chat_4"),math.floor(h.time/1000)))local r=i:getSize()i:setSize(CCSize(r.width,r.
 height-2))a.bubleImg:setPosition(ccp(0,5))a.yuyinArma=g.actionDisplayManager:getActionSprite(q)a.yuyinArma:setTouchEnabled(
 false)a.bubleImg:addNode(a.yuyinArma)a.yuyinArma:setPosition(ccp(POSCONST.YUYINFRAME.x,POSCONST.YUYINFRAME.y))a.yuyinArma:
-setAnchorPoint(0,0)a.yuyinArma:playArmature("stop")local s={type=RichTextConst.TYPE_CUSTOM,node=i}table.insert(j,s)elseif e.
+setAnchorPoint(ccp(0,0))a.yuyinArma:playArmature("stop")local s={type=RichTextConst.TYPE_CUSTOM,node=i}table.insert(j,s)elseif e.
 type==CHATCONST.BATTLE_MSG then local t=string.format("%s VS %s",h.myInfo.name,h.friendInfo.name)local u=ChatProxy:
 t_toMultiTxtTable(t)local v=ChatProxy:getFixedLengthTextTb(u,MSGLENGTH)for w,x in ipairs(v)do if x.type==1 then local y={type
 =RichTextConst.TYPE_NORMAL_TEXT,text=x.cont}table.insert(j,y)elseif x.type==2 then local z={type=RichTextConst.TYPE_CUSTOM,

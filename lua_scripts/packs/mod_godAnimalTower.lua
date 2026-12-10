@@ -255,8 +255,7 @@ else i:setVisible(false)j:setVisible(false)end end a.lb_reward1=a.panel:getUIByN
 "Label_reward2"a.img_reward1=a.panel:getUIByName"Image_rewardIcon1"a.img_reward2=a.panel:getUIByName"Image_rewardIcon2"
 for n,o in ipairs(a.dataInfo.dbItem.drop_reward)do a["lb_reward"..n]:setVisible(true)a["img_reward"..n]:setVisible(true)
 a["lb_reward"..n]:setText(g.priceIconFactory:getIconNumByType(o[1],o[3]))if o[1]==g.priceTypeConst.ITEM then local p=g.priceIconFactory:createIconByTable(
-o,g.priceTypeConst.TYPE_6)a["img_reward"..n]:setVisible(false)a["img_reward"..n]:getParent():addChild(p)p:setAnchorPoint(
-.5,.5)p:setPosition(ccp(a["img_reward"..n]:getPositionX(),a["img_reward"..n]:getPositionY()))else a["img_reward"..n]:loadTexture(
+o,g.priceTypeConst.TYPE_6)a["img_reward"..n]:setVisible(false)p:setAnchorPoint(ccp(0.5,0.5))__gclientPlaceSiblingAt(a["img_reward"..n],p)else a["img_reward"..n]:loadTexture(
 g.priceIconFactory:getPriceIconPath(o[1]))end end local q=a.dataInfo.va_extra.god_animal if q then a.img_godAnimal:setVisible(
 true)a:addGodAnimalIcon(q.tid,q.star_level,a.img_godAnimal)local r=g.itemFactory:getRecord(q.tid)a.lb_godAnimal:setText(
 string.format("%s%s",r.name,(q.progress_level>0)and"+"..q.progress_level or""))a.lb_godAnimal:setColor(ccc3(g.qualityColourConst.getColourByQualityId(
@@ -408,8 +407,7 @@ f.va_extra.quality,f.va_extra.vip)a.lb_name:addChild(a._nameTxt)a.lb_level:setTe
 a.lb_server:setText(string.format(lang"translate_1790",f.server_name))a.fc_text:setText(tonumber(f.va_extra.fight_force))
 local h=a._sweep_data.result if h==1 then a.img_lose:setVisible(false)a.panel_res1:setVisible(true)a.panel_res2:setVisible(
 true)local i=a._sweep_data.info[2]for j,k in ipairs(i)do if k[1]==g.priceTypeConst.ITEM then local l=g.priceIconFactory:createIconByTable(
-k,g.priceTypeConst.TYPE_6)a["img_icon"..j]:setVisible(false)a["img_icon"..j]:getParent():addChild(l)table.insert(a._addedDropIcons,
-l)l:setAnchorPoint(.5,.5)l:setPosition(ccp(a["img_icon"..j]:getPositionX(),a["img_icon"..j]:getPositionY()))else a[
+k,g.priceTypeConst.TYPE_6)a["img_icon"..j]:setVisible(false)l:setAnchorPoint(ccp(0.5,0.5))__gclientPlaceSiblingAt(a["img_icon"..j],l)table.insert(a._addedDropIcons,l)else a[
 "img_icon"..j]:loadTexture(g.priceIconFactory:getPriceIconPath(k[1]))end a["lb_res"..j]:setText(string.format("+%i",k[3]))
 end elseif h==0 then a.img_lose:setVisible(true)a.panel_res1:setVisible(false)a.panel_res2:setVisible(false)end end _B(
 _M,"showMotion",558)function dispose(a)if a._nameTxt then a._nameTxt:removeFromParentAndCleanup(true)a._nameTxt=nil end

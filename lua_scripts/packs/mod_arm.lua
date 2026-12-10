@@ -879,7 +879,7 @@ i=g.mainData.bagData:getNumByTempId(a.costs[1])a.imageCost1:setVisible(true)a.ic
 a.iconCost1.lblIconNum:setVisible(true)if h[1]<=i then a.iconCost1.lblIconNum:setColor(ccc3(255,255,255))else a.iconCost1.lblIconNum:setColor(
 ccc3(255,0,0))end else a.imageCost1:setVisible(false)end if a.costs[2]then a.iconCost2:setTemplateId(a.costs[2],100)
 local j=g.mainData.bagData:getNumByTempId(a.costs[2])a.imageCost2:setVisible(true)a.iconCost2.lblIconNum:setText(j.."/"
-..h[2])a.iconCost2.lblIconNum:setVisible(true)if h[1]<j then a.iconCost2.lblIconNum:setColor(ccc3(255,255,255))else a.iconCost2.lblIconNum:setColor(
+..h[2])a.iconCost2.lblIconNum:setVisible(true)if h[2]<=j then a.iconCost2.lblIconNum:setColor(ccc3(255,255,255))else a.iconCost2.lblIconNum:setColor(
 ccc3(255,0,0))end else a.imageCost2:setVisible(false)end a.nextLevel=b a.imageIconNext:loadTexture(g.resPathConst.Icon..
 e.rune_icon..".png")else a.labelAttrDes2:setText("Max")a.labelAttrVal2:setText("")a.imageCost1:setVisible(false)a.imageCost2:setVisible(
 false)a.nextLevel=a._arm.runeId a.imageIconNext:loadTexture(g.resPathConst.Icon..g.databaseManager.runeArmReader:getRowById(

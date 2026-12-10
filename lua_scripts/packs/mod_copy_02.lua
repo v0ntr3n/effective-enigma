@@ -1223,7 +1223,7 @@ a._chapterDto.openFuncNamePic and a._chapterDto.openFuncNamePic~=""then a._openF
 string.format("%sfunctionName/%s.png",g.resPathConst.GameImage,a._chapterDto.openFuncNamePic))else a._openFuncPanel:setVisible(
 false)end end function _changeHandler(a,b)a._openFuncPanel:setVisible(false)if not g.mainData.copyData:checkCopyChapterHasOpen(
 a._chapterId)then a:_showOpenFuncName()a._starBgImg:setVisible(false)a._completeImg:setVisible(false)g.util:shader(a._container,
-1,true)a._conditionLbl:setText(a:groupNoOpenTips(a._chapterId))a._conditionBgImg:setVisible(true)if a._buildingArmature
+1,true)a._conditionLbl:setText(a:groupNoOpenTips(a._chapterId))a._conditionBgImg:setSize(CCSize(math.max(220,a._conditionLbl:getSize().width+24),a._conditionBgImg:getSize().height))a._conditionBgImg:setVisible(true)if a._buildingArmature
 then a._buildingArmature:setVisible(false)end a:_clearSwordArmature()else a._chapterBgImg:setVisible(true)a._nameBgImg:setVisible(
 true)a._conditionLbl:setText("")a._conditionBgImg:setVisible(false)a._starBgImg:setVisible(true)if b then g.util:shader(
 a._container,1,true)if a._buildingArmature then a._buildingArmature:setVisible(false)end else g.util:shader(a._container,

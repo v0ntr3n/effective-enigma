@@ -96,7 +96,7 @@ j=n.fontName or d.fontName or"FZYHK--GBK1-0.ttf"
 k=n.fontSize or d.fontSize or 20
 f=RichElementText:create(0,g,h,i,j,k)
 elseif n.type==RichTextConst.TYPE_ADV_TEXT then
-f=RichElementCustomNode:create(0,ccc3(0xff,0xff,0xff),255,a:createADVLabel(n,d))
+f=RichElementCustomNode:create(0,n.color or d.color or ccc3(0xff,0xff,0xff),n.opacity or d.opacity or 255,a:createADVLabel(n,d))
 elseif n.type==RichTextConst.TYPE_IMAGE then
 elseif n.type==RichTextConst.TYPE_CUSTOM then
 f=RichElementCustomNode:create(0,ccc3(0xff,0xff,0xff),255,n.node)
@@ -122,8 +122,8 @@ if _autoHeight226 then
 local _rawSetAnchor=e.setAnchorPoint
 if _rawSetAnchor then
 _rawSetAnchor(e,ccp(0.5,1))
-e.setAnchorPoint=function(self,pt)
-if pt then _rawSetAnchor(self,ccp(pt.x,1-pt.y))end
+e.setAnchorPoint=function(self,a1,a2)
+if type(a1)=="number"then _rawSetAnchor(self,ccp(a1,1-(tonumber(a2)or 0)))elseif a1 then _rawSetAnchor(self,ccp(a1.x,1-a1.y))end
 end
 end
 end

@@ -454,13 +454,13 @@ updateItemCost(self,index,costInfo)local image_frame=self["image_frame"..index]l
 local label_num=self["label_num"..index]local slot=self["slot"..index]local b=costInfo~=nil image_frame:setVisible(b)
 label_name:setVisible(b)label_num:setVisible(b)if(costInfo)then local id,num=costInfo[1],costInfo[2]local record=g.itemFactory_TM:getRecord(
 id)label_name:setText(record["name"])slot:addContent(id)label_num:setText(string.format("%s/%s",g.mainData_TM.bagData:getNumByTempId(
-id),num))self:updateLabelNum(index,self:getNumByTempId(id),num,label_num)end end function getNumByTempId(self,id)local
+id),num))self:updateLabelNum(index,self:getNumByTempId(id),num,label_num)elseif self["lb_num"..index]then self["lb_num"..index]:removeFromParentAndCleanup(true)self["lb_num"..index]=nil end end function getNumByTempId(self,id)local
 num=g.mainData_TM.bagData:getNumByTempId(id)if(self.arm["formationPos"]==nil and self.arm["dbItem"]["id"]==id)then num=
 num-1 end return num end function updateLabelNum(self,index,bagNum,totalNum,oldLable)oldLable:setVisible(false)if(self[
-"lb_num"..index])then self["lb_num"..index]:removeFromParentAndCleanup(true)end local color_1=ccc3(255,255,255)if bagNum
+"lb_num"..index])then self["lb_num"..index]:removeFromParentAndCleanup(true)self["lb_num"..index]=nil end local color_1=ccc3(255,255,255)if bagNum
 <totalNum then color_1=ccc3(0xfe,0x1a,0x0e)end local tb={{["type"]=1,["text"]=bagNum,["color"]=color_1},{["type"]=1,[
 "text"]="/"..totalNum,["color"]=ccc3(255,255,255)},}local lb_num=g.richTextUtil:createRichTextFromTable(tb)lb_num:setAnchorPoint(
-ccp(0,0.5))lb_num:setPosition(ccp(oldLable:getPosition()))local parent=oldLable:getParent()parent:addChild(lb_num)self[
+ccp(0,0.5))__gclientPlaceSiblingAt(oldLable,lb_num)self[
 "lb_num"..index]=lb_num end function addArmBg(self)if self.armBg==nil then self.armBg=BaseItemBigIcon:new()self.armBg:setItemInfo(
 self.arm)self.armBg:playFloat()self.panel_icon:addChild(self.armBg)else self.panel:removeChild(self.armBg)self.armBg=nil
 self:addArmBg()end end function createEventTable(self)local t={}t["Button_back"]=function()self:close()end t[

@@ -13,8 +13,7 @@ a:setSize(CCSize(490,95));end function dataChange(a)local b=g.mainData.achieveme
 a:_isShowLinkBtn())a._btnGain:setVisible(false);end if a._gotImg then a._gotImg:setVisible(false)end if a._proxy:getDtoStatus(
 a._dto)==TaskConsts.STATUS_COMPLETE then a._btnLink:setVisible(false)a._btnGain:setVisible(false)if a._gotImg then a._gotImg:setVisible(
 true)else a._gotImg=ImageView:create()a._gotImg:loadTexture(string.format("%s%s.png",g.resPathConst.PublicSourceIcon,
-"public_icon_lingqu"))a._gotImg:setScale(0.75)a._btnGain:getParent():addChild(a._gotImg)a._gotImg:setPosition(ccp(a._btnGain:getPositionX(),
-a._btnGain:getPositionY()))end g.util:shader(a._template,1,true)else g.util:shader(a._template,0,true)end end function
+"public_icon_lingqu"))a._gotImg:setScale(0.75)__gclientPlaceSiblingAt(a._btnGain,a._gotImg)end g.util:shader(a._template,1,true)else g.util:shader(a._template,0,true)end end function
 setData(a,b,c)super.setData(a,b,c)a:_initTemplate(b)a.rewards={}a._dto=a._proxy:getAchievementDto(b)a._lblTitle:setText(
 a._dto.name)if a._dto.icon then a:createIcon(a._dto.icon[1])end a._scoreLbl:setText(a._dto.score)a._listViewAdapter:resetData(
 a._dto.rewards)a:_dealRewardLbl()a:dataChange()end _B(_M,"createIcon",6788)function _dealRewardLbl(a)a:removeItems()

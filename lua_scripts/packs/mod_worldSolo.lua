@@ -497,8 +497,7 @@ MsgBoardProxy.channel==MsgBoardData.PERSON_CHANNEL then if b.sender_uid==d.uid a
 RichTextConst.TYPE_NORMAL_TEXT k.text=f..":"k.color=ccc3(g.qualityColourConst.getColourByQualityId(h))j={k}end else k.type
 =RichTextConst.TYPE_NORMAL_TEXT k.text=f..":"k.color=ccc3(g.qualityColourConst.getColourByQualityId(h))j={k}end a.msgText
 =g.richTextUtil:createRichTextFromTable(j,nil,m)a.msgText:setAnchorPoint(ccp(0,0.5))a.bgImg:addChild(a.msgText,0)a.msgText:setPosition(
-ccp(84,13))local p=a.msgText:getSize()a.contentLab:setPosition(ccp(MSG_CONST.x+p.width,MSG_CONST.y))a.contentLab:setSize(
-CCSizeMake(MSG_CONST.w-p.width,MSG_CONST.h))a.contentLab:setText(b.message)a.timeLab:setText(os.date("%y/%m/%d %X",b.time))
+ccp(84,13))local p=a.msgText:getSize()local cw=math.max(120,MSG_CONST.w-p.width)a.contentLab:setPosition(ccp(MSG_CONST.x+p.width,MSG_CONST.y))a.contentLab:setTextAreaSize(CCSizeMake(cw,MSG_CONST.h))local vr=a.contentLab.getVirtualRenderer and a.contentLab:getVirtualRenderer()if vr and vr.setDimensions then vr:setDimensions(cw,0)end a.contentLab:setText(b.message)a.timeLab:setText(os.date("%y/%m/%d %X",b.time))
 a.panel:addEvent(a:createTabEvent())a.panel:addTouchBeginSoundMap(a:createTabSound())end function clearData(a)a:removeUserHead()
 if a.msgText then a.msgText:removeFromParentAndCleanup(true)a.msgText=nil end super.clearData(a)end _B(_M,"dispose",224)
 function createTabEvent(a)local b={}b["Panel_head"]=function(...)local b=g.mainData.userdata local c=a.data if c.sender_uid

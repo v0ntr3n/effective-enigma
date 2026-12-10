@@ -473,7 +473,7 @@ nil if(c>0)then e=ccc3(0x2f,0xf1,0x35)else e=ccc3(0xff,0xf8,0xd0)end a.titleLab:
 text=string.format(j,k[2]),color=ccc3(0xec,0xd7,0xb7)}table.insert(h,i)end local l local m if(c==0)then m=1 else m=c end
 if(a.record["add_trigger_skill"])then local n=g.databaseManager.skillReader:getRowById(a.record["add_trigger_skill"])l=a:getSkillDes(
 n,m)else l=a.record["des"]end i={type=f.TYPE_NORMAL_TEXT,text=l,color=e}table.insert(h,i)local o={fontSize=18}local p=g.richTextUtil:createRichTextFromTable(
-h,CCSize(425,0),o)p:setAnchorPoint(ccp(0,1))p:setPosition(ccp(15,90))a:addChild(p)end _B(_M,"getSkillValue",4143,
+h,CCSize(425,0),o)p:setAnchorPoint(ccp(0,0))p:setPosition(ccp(15,90))a:addChild(p)end _B(_M,"getSkillValue",4143,
 "getSkillDes",6262,"createInstance",239)end)_R("game/modules/pet/component/attr/PetInfoItemSkill",function(...)module(
 ...,_SU"BaseUI",_PS)PetInfoItemSkillItem=_RM"pet.component.attr.PetInfoItemSkillItem"_B(_M,"ctor",152)function
 initLayout(a)a.panel=g.baseJsonUI:new("UI_petDetail_skill")a:addChild(a.panel)a:setSize(a.panel:getSize())a.titlePanel=a.panel:getUIByName(
@@ -701,7 +701,7 @@ local e=nil if(c>0)then e=ccc3(0x2f,0xf1,0x35)else e=ccc3(0xff,0xf8,0xd0)end a.t
 "translate_1590")elseif d==7 then j=lang("translate_2547")elseif d==8 then j=lang("translate_2548")end if(c==0)then
 local k=a.record["skill_level_up_require"][1]i={type=f.TYPE_NORMAL_TEXT,text=string.format(j,k[2]),color=ccc3(0xec,0xd7,
 0xb7)}table.insert(h,i)end i={type=f.TYPE_NORMAL_TEXT,text=a.record["des"],color=e}table.insert(h,i)local l={fontSize=22}
-local m=g.richTextUtil:createRichTextFromTable(h,CCSize(425,0),l)m:setAnchorPoint(ccp(0,1))m:setPosition(ccp(15,90))a:addChild(
+local m=g.richTextUtil:createRichTextFromTable(h,CCSize(425,0),l)m:setAnchorPoint(ccp(0,0))m:setPosition(ccp(15,90))a:addChild(
 m)end _B(_M,"getSkillValue",4143,"getSkillDes",6262,"createInstance",239)end)_R("game/modules/pet/PetBookPanel",function(
 ...)module(...,seeall("ui.BasePanel"),package.seeall)PetBookItem=require("game.modules.pet.component.PetBookItem")
 PetBookEmptyItem=require("game.modules.pet.component.PetBookEmptyItem")PetBookData=g.mainData.petBookData function ctor(

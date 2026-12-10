@@ -181,8 +181,8 @@ type=e.TYPE_NORMAL_TEXT,text=f.hero_name,color=ccc3(g.qualityColourConst.getColo
 {type=e.TYPE_NORMAL_TEXT,text=lang("translate_1393")}table.insert(h,i)i={type=e.TYPE_NORMAL_TEXT,text=string.format("%sX%d",g
 .priceIconFactory:getNameByTable({d.reward[1],d.reward[2]}),d.reward[3]),color=ccc3(g.qualityColourConst.
 getColourByQualityId(g.priceIconFactory:getPriceQualityByTypeAndID(d.reward[1],d.reward[2])))}table.insert(h,i)local j={
-fontSize=18,color=color,isStroke=false,StrokeColor=strokeColor,StrokeSize=1}local k=g.richTextUtil:createRichTextFromTable(h,
-CCSize(216,40),j)k:setAnchorPoint(ccp(0,0))a.panel:addChild(k)a.richText=k end function clearData(a)if a.richText then a.
+fontSize=18,color=ccc3(0xff,0xf8,0xd0),isStroke=false,StrokeColor=ccc3(0,0,0),StrokeSize=1}local k=g.richTextUtil:createRichTextFromTable(h,
+CCSize(216,0),j)k:setAnchorPoint(ccp(0,0))k:setPosition(ccp(0,40))a.panel:addChild(k)a.richText=k end function clearData(a)if a.richText then a.
 richText:removeFromParentAndCleanup(true)a.richText=nil end super.clearData(a)end _B(_M,"dispose",224)end)_R(
 "game/modules/activity/actHeroesTreasure/ActHeroesTreasureChooseCell",function(...)module(...,_SU"BaseListViewCell",_PS)
 ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"RewardPreviewCell2=_RM
@@ -1130,7 +1130,7 @@ panel)a.label_des1=a.panel:getUIByName("Label_des1")a.label_des2=a.panel:getUIBy
 getUIByName("Label_des3")a.lb_time=a.panel:getUIByName("Label_time")a.listView_show=a.panel:getUIByName("ListView_reward")g.
 util.addLabelStroke(a.lb_time,ccc3(0x5c,0x33,0x20))g.util.addLabelStroke(a.label_des1,ccc3(0x5c,0x33,0x20))g.util.
 addLabelStroke(a.label_des2,ccc3(0x5c,0x33,0x20))g.util.addLabelStroke(a.label_des3,ccc3(0x5c,0x33,0x20))local b=a.label_des1
-:getPositionX()local c=a.label_des1:getSize()local d=a.panel:getUIByName("Image_des")local e=a.label_des1:getSize()d:
+:getPositionX()local c=a.label_des1:getSize()local d=a.panel:getUIByName("Image_des")local e=d:getSize()d:
 setPositionX(b+c.width/2+e.width/2+40)b=d:getPositionX()c=a.label_des2:getSize()a.label_des2:setPositionX(b+c.width/2+e.width
 /2+45)b=a.label_des3:getPositionX()c=a.label_des3:getSize()d=a.panel:getUIByName("Image_des2")e=d:getSize()d:setPositionX(b+c
 .width/2+e.width/2+5)a:initList()a._timeLblAdapter=LessTimeLabelAdapter:new()a._timeLblAdapter:regInfo(a.lb_time,a.

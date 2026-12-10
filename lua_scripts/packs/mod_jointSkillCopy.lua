@@ -280,8 +280,7 @@ jointSkillCopyStronghProxy=_RM("jointSkillCopy.strongh.JointSkillCopyStronghProx
 "Panel_mid"))if#b>4 then a._list_adapter:resetData(b)else a:setItemContainerData(b)a._list_adapter:resetData({})end a._tipsLbl:setText(
 a._dto.name)a._rewardBtn:enableTitleStroke(ccc3(0x5c,0x33,0x20),2,true)if jointSkillCopyStronghProxy:getStronghBoxIsGot(
 a._chapter_id,a._dto.id)then local c=ImageView:create()c:loadTexture(string.format("%s%s.png",g.resPathConst.PublicSourceIcon,
-"public_icon_lingqu"))c:setScale(0.75)a._rewardBtn:setVisible(false)a._rewardBtn:getParent():addChild(c)c:setPosition(
-ccp(a._rewardBtn:getPositionX(),a._rewardBtn:getPositionY()))else if jointSkillCopyStronghProxy:getStarNumByStronghId(a._chapter_id,
+"public_icon_lingqu"))c:setScale(0.75)a._rewardBtn:setVisible(false)__gclientPlaceSiblingAt(a._rewardBtn,c)else if jointSkillCopyStronghProxy:getStarNumByStronghId(a._chapter_id,
 a._dto.id)>0 then a._rewardBtn:setTouchEnabled(true)g.util:shader(a._rewardBtn,0)else a._rewardBtn:setTouchEnabled(false)
 g.util:shader(a._rewardBtn,1)end end end _B(_M,"setItemContainerData",7517,"initItemContainer",2289)function
 getRewardHandler(a)jointSkillCopyStronghProxy:sendGetStronghBox(a._chapter_id,a._dto.id,function()a:refreshLayout()if a._gotRewardCb

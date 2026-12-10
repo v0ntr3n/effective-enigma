@@ -114,7 +114,7 @@ util.addLabelStroke(d,ccc3(0x2d,0x1a,0x08))a._panel:getUIByName("Panel_strongh2"
 "Panel_choujiang"):setVisible(true)a._panel:getUIByName("Label_jfiendadao"):setText(lang("qw_42"))local e=a._panel:
 getUIByName("Button_confirm")e:enableTitleStroke(ccc3(0x5c,0x33,0x20),2,true)if a._data.state==-1 then local f=ImageView:
 create()f:loadTexture(string.format("%s%s.png",g.resPathConst.PublicSourceIcon,"public_icon_lingqu"))f:setScale(0.75)e:
-setVisible(false)e:getParent():addChild(f)f:setPosition(ccp(e:getPositionX(),e:getPositionY()))a._numLbl:setColor(ccc3(0,255,
+setVisible(false)__gclientPlaceSiblingAt(e,f)a._numLbl:setColor(ccc3(0,255,
 0))else if a._data.state==1 then e:setTouchEnabled(true)a._numLbl:setColor(ccc3(0,255,0))g.util:shader(e,0)else e:
 setTouchEnabled(false)a._numLbl:setColor(ccc3(255,0,0))g.util:shader(e,1)end end end _B(_M,"_setItemContainerData",7517,
 "_initItemContainer",2289,"_createEventTab",2610,"_createTabSound",1933)function _getReward(a)local b=function()g.

@@ -11,8 +11,7 @@ ListViewWithBaseCellAdapter:new()a._listViewWithBaseCellAdapter:regUI(a._panel:g
 "Panel_mid"))if#b>4 then a._listViewWithBaseCellAdapter:resetData(c)else a:_setItemContainerData(c)a._listViewWithBaseCellAdapter:resetData({})
 end local d=a._data.need_luck a._numLbl=a._panel:getUIByName("Label_score")a._numLbl:setText(d)local e=a._panel:getUIByName(
 "Button_gain")e:enableTitleStroke(ccc3(0x5c,0x33,0x20),2,true)if a._data.state==-1 then local f=ImageView:create()f:loadTexture(
-string.format("%s%s.png",g.resPathConst.PublicSourceIcon,"public_icon_lingqu"))f:setScale(0.75)e:setVisible(false)e:getParent():addChild(
-f)f:setPosition(ccp(e:getPositionX(),e:getPositionY()))a._numLbl:setColor(ccc3(0,255,0))else if a._data.state==1 then e:setTouchEnabled(
+string.format("%s%s.png",g.resPathConst.PublicSourceIcon,"public_icon_lingqu"))f:setScale(0.75)e:setVisible(false)__gclientPlaceSiblingAt(e,f)a._numLbl:setColor(ccc3(0,255,0))else if a._data.state==1 then e:setTouchEnabled(
 true)a._numLbl:setColor(ccc3(0,255,0))g.util:shader(e,0)else e:setTouchEnabled(false)a._numLbl:setColor(ccc3(255,0,0))g.util:shader(
 e,1)end end end function _getrewardData(a,b)local c={}for d,e in ipairs(b)do local f={reward=e,max=#b~=d,_type=a._data._type}
 c[d]=f end return c end _B(_M,"_setItemContainerData",7517,"_initItemContainer",2289,"_createEventTab",2623,

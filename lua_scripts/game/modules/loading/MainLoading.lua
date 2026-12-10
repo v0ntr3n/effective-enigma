@@ -81,7 +81,7 @@ return icon end function _resetTips(self,id)self:_clearRichText()local temp=g.da
 local richTextUtil=g.richTextUtil local tb,tipsTb=richTextUtil:hypertextToTable(temp.tips)tipsTb=tipsTb or{}
 if tipsTb.fontSize==nil then tipsTb.fontSize=22 end if tipsTb.color==nil then tipsTb.color=ccc3(0xFF,0xFF,0xFF)end
 self._tipsRT=richTextUtil:createRichTextFromTable(tb,nil,tipsTb)self._tipsRT:setAnchorPoint(ccp(0.5,0.5))
-self._tipsLbl:getParent():addChild(self._tipsRT)self._tipsRT:setPosition(ccp(self._tipsLbl:getPosition()))
+__gclientPlaceSiblingAt(self._tipsLbl,self._tipsRT)
 end function _clearRichText(self)if self and self._tipsRT then self._tipsRT:removeFromParentAndCleanup(true)
 self._tipsRT=nil end end function _refreshProgress(self)self._progressLbl:setText(string.format("%d%%",self._bar:getPercent()))
 end function _clearScheduler(self)if self._schedulerId and self._schedulerId~=-1 then g.timerManager:removeTimer(self._schedulerId)end

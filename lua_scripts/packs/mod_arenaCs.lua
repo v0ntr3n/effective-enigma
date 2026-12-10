@@ -332,7 +332,7 @@ heroReader:getRowById(b.defend_utid).init_quality local f local h={}local i if b
 ),g.qualityColourConst.getColorStrByQid(d),b.attack_uname,g.qualityColourConst.getColorStrByQid(e),b.defend_uname,b.rank)h=g.
 richTextUtil:hypertextToTable(i)else i=string.format(lang("arenaCs_9"),g.qualityColourConst.getColorStrByQid(d),b.
 attack_uname,g.qualityColourConst.getColorStrByQid(e),b.defend_uname,b.rank)h=g.richTextUtil:hypertextToTable(i)end local j={
-fontSize=20,color=ccc3(0xff,0xf8,0xd0)}a.msgText=g.richTextUtil:createRichTextFromTable(h,nil,j)a.msgText:setAnchorPoint(ccp(
+fontSize=20,color=ccc3(0xff,0xf8,0xd0)}local ps=a.panel:getSize()local pw=(ps and ps.width and ps.width>100)and ps.width or 400 a.msgText=g.richTextUtil:createRichTextFromTable(h,CCSize(pw,38),j)a.msgText:setAnchorPoint(ccp(
 0,0.5))a.panel:addChild(a.msgText)a.msgText:setPosition(ccp(0,20))end function clearData(a)if a.msgText then a.msgText:
 removeFromParentAndCleanup(true)a.msgText=nil end super.clearData(a)end _B(_M,"dispose",224)end)_R(
 "game/modules/arenaCs/ArenaCsPlayerItem",function()return function(...)module(...,seeall("ui.BaseListViewCell"),package.

@@ -720,9 +720,9 @@ end)else a.itemIcon:removeFromParentAndCleanup(true)a.itemIcon=nil a:addItemIcon
 if c==TOUCH_EVENT_ENDED then AudioEngine.playEffectByID(g.soundConst.SOUND_CHAT_SEND_BTN)g.moduleManager.open(g.panelNameConst.topAnimalMainPanel,{
 item=a._data})end end _B(_M,"clearAttrPanel",1548,"createAttribute",7910)function createLabel(a,b,c)local d=Label:create()
 d:setFontSize(22)d:setColor(ccc3(0xff,0xc8,0x5c))d:setAnchorPoint(ccp(0,0))d:setText(g.databaseManager.affixReader:getRowById(
-b)["display_name"]..":")local e=Label:create()e:setFontSize(22)e:setColor(ccc3(0xff,0xff8,0xd0))e:setAnchorPoint(ccp(0,0))
-e:setText(string.format(" %s",g.databaseManager.affixReader:getShowValue(b,c)))local f=Layout:create()f:setSize(
-CCSizeMake(100,30))f:addChild(d)e:setPositionX(50)f:addChild(e)return f end _B(_M,"setSelected",2,"cancelSelected",2)end)
+b)["display_name"]..":")local e=Label:create()e:setFontSize(22)e:setColor(ccc3(0xff,0xf8,0xd0))e:setAnchorPoint(ccp(0,0))
+e:setText(string.format(" %s",g.databaseManager.affixReader:getShowValue(b,c)))local f=Layout:create()local ex=math.max(50,d:getSize().width+6)f:setSize(
+CCSizeMake(math.max(100,ex+e:getSize().width),30))f:addChild(d)e:setPositionX(ex)f:addChild(e)return f end _B(_M,"setSelected",2,"cancelSelected",2)end)
 _R("game/modules/bag/bagTopAnimal/BagTopAnimalFragmentCell",function(...)module(...,_SM"bag.BaseBagFragmentCell",_PS)
 BagTopAnimalProxy=_RM"bag.bagTopAnimal.BagTopAnimalProxy"_proxyField="BagTopAnimalProxy"_uiName=
 "UI_topLevelAnimal_item_get"_btnStrokeColor={0x82,0x3d,0x0f}_nameStrokeColor={0x88,0x34,0x32}_composeDataField=
