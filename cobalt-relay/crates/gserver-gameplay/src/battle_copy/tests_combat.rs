@@ -14,7 +14,7 @@ mod unit_tests_combat {
         p.gold = 50_000;
         p.bag.grid_max.insert(BagCategory::Treasure, 200);
         assert!(
-            p.bag.add_item(181_002, 200, TS).is_ok()
+            p.bag.add_item(182_001, 200, TS).is_ok()
                 && p.bag.is_category_full(BagCategory::Treasure)
         );
 
@@ -58,6 +58,11 @@ mod unit_tests_combat {
             Some(2)
         );
         assert!(!daily.pending.contains_key(&p.uid));
+
+        // Replace the newly added `181_001` stack slot with a non-stackable `182_001` so `Treasure`
+        // is 200/200 full without an existing `181_001` stack before testing replay `pass`/`sweep`.
+        p.bag.slots.remove(&freed_gid);
+        assert!(p.bag.add_item(182_001, 1, TS).is_ok());
 
         assert!(daily.attack(&p, 3, 301, &mut copy).is_ok());
         assert_eq!(daily.pass(&mut p, 3, 301, TS).unwrap_err(), "bag_full");

@@ -6601,8 +6601,24 @@ fn m4_t5_tier5_iter3_rem1_to_rem4_strict_all() {
             .unwrap()
     };
 
-    // REM-1: shop.buy([8, "", 10, 10, 200]) fails with bag_full without deducting gold,
+    // REM-1: when `treas` is full (200/200 non-stackable treasures), `shop.buy([8, "", 10, 10, 200])`
+    // (181_001 EXP treasure, needing 1 new stack slot) fails with bag_full without deducting gold,
     // and gold remains preserved across a subsequent valid RPC.
+    let bag_rem1 = client.call_rpc("bag.bagInfo", vargs![], false).ret;
+    let cur_treas_rem1 = match bag_rem1.get_field("treas") {
+        Some(Value::Object(m)) => m.dynamic_members.len() as i32,
+        _ => 0,
+    };
+    let treas_cap_rem1 = bag_rem1
+        .get_field("gridMaxNum")
+        .and_then(|gm| gm.get_field("treas"))
+        .and_then(Value::as_i64)
+        .unwrap_or(200) as i32;
+    let fill_rem1 = (treas_cap_rem1 - cur_treas_rem1).max(1);
+    client.ok(
+        "chat.sendWorld",
+        vargs![1, format!("/item 182001 {fill_rem1}")],
+    );
     client.ok("shop.getInfo", vargs![8]);
     let gold_rem1 = get_gold(&mut client);
     client.err(
@@ -6765,8 +6781,7 @@ fn m4_t5_tier5_iter4_rem5_copy_daily_bag_full_atomicity_strict_all() {
         client.ok("chat.sendWorld", vargs![1, gm]);
     }
 
-    // Fill Treasure sub-bag (`treas`) to 200/200 via `shop.buy([8, "", 10, 10, needed])`
-    client.ok("shop.getInfo", vargs![8]);
+    // Fill Treasure sub-bag (`treas`) to 200/200 with non-stackable treasures (`182001`)
     let bag0 = client.call_rpc("bag.bagInfo", vargs![], false).ret;
     let cur_treas = match bag0.get_field("treas") {
         Some(Value::Object(m)) => m.dynamic_members.len() as i32,
@@ -6778,7 +6793,10 @@ fn m4_t5_tier5_iter4_rem5_copy_daily_bag_full_atomicity_strict_all() {
         .and_then(Value::as_i64)
         .unwrap_or(200) as i32;
     let needed = (treas_cap - cur_treas).max(1);
-    client.ok("shop.buy", vargs![8, String::new(), 10, 10, needed]);
+    client.ok(
+        "chat.sendWorld",
+        vargs![1, format!("/item 182001 {needed}")],
+    );
 
     // Confirm `copy_daily.getInfo([3])` starts at last_num == 2, pass == []
     let info0 = client.call_rpc("copy_daily.getInfo", vargs![3], false).ret;
@@ -6829,8 +6847,19 @@ fn m4_t5_tier5_iter4_rem5_copy_daily_bag_full_atomicity_strict_all() {
     let pass_ok = client.ok("copy_daily.pass", vargs![3, 301, Value::empty_array()]);
     assert_eq!(pass_ok.i64("last_num"), Some(2));
 
-    // `copy_daily.pass([3, 301])` granted 1x 181_001 treasure, so `treas` is back at 200/200;
-    // verify replay `pass` and `sweep` preserve `last_num == 2` on `bag_full`
+    // Replace the newly created `181_001` stack slot with a non-stackable `182_001` so `treas` is
+    // 200/200 full with no `181_001` stack; verify replay `pass` and `sweep` preserve `last_num == 2` on `bag_full`
+    let bag_mid = client.call_rpc("bag.bagInfo", vargs![], false).ret;
+    let exp_treas_gid = match bag_mid.get_field("treas") {
+        Some(Value::Object(m)) => m
+            .iter()
+            .find(|(_, v)| v.get_field("item_template_id").and_then(Value::as_i64) == Some(181_001))
+            .and_then(|(k, _)| k.parse::<i32>().ok())
+            .expect("181001 treas gid"),
+        other => panic!("expected treas map, got {other:?}"),
+    };
+    client.ok("bag.sellItems", vargs![tdense![tdense![exp_treas_gid, 1]]]);
+    client.ok("chat.sendWorld", vargs![1, "/item 182001 1"]);
     client.ok("copy_daily.attack", vargs![3, 301]);
     client.err(
         "copy_daily.pass",

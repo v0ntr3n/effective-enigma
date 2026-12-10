@@ -503,6 +503,9 @@ fn rem1_shop_buy_and_raffles_are_atomic_on_bag_full() {
     let mut shop = ShopEngine::default();
     let mut p = PlayerState::new(103, "AtomicTester", 1);
     (p.gold, p.vip) = (1_000_000, 10);
+    p.bag
+        .grid_max
+        .insert(crate::player::BagCategory::Treasure, 0);
     let _ = shop.get_info(p.uid, 8, NOW);
     let (gold_before, bag_before) = (p.gold, p.bag.to_bag_info_dto());
     assert_eq!(
@@ -618,5 +621,21 @@ fn multi_refresh_and_activity_shop_range_queries_isolate_players_and_rollback_at
             .get("3")
             .and_then(DtoValue::as_u32),
         Some(1)
+    );
+}
+
+#[test]
+fn trader_fund_reward_10_stacks_4000_exp_treasures_in_single_slot() {
+    let mut p = PlayerState::new(901, "FundReward10", 1);
+    let mut trader = TimeMachineTraderEngine::new();
+    trader.add_fund_exp(p.uid, 1_500, NOW);
+    let before_slots = p.bag.used_grids(crate::player::BagCategory::Treasure);
+    let (ret, _) = trader.recv_fund_reward(&mut p, 10, NOW).unwrap();
+    assert_eq!(ret.as_str(), Some("ok"));
+    assert_eq!(p.bag.count_by_tid(181_002), 4_000);
+    assert_eq!(
+        p.bag.used_grids(crate::player::BagCategory::Treasure),
+        before_slots + 1,
+        "4000x 181002 EXP Trang Sức-Tím must stack into 1 Treasure slot"
     );
 }

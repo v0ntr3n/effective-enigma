@@ -28,6 +28,11 @@ macro_rules! define_bag_categories {
             pub const fn is_stackable(self) -> bool {
                 match self { $(Self::$var => $stack),+ }
             }
+
+            pub const fn is_stackable_for_template(self, tid: u32) -> bool {
+                self.is_stackable()
+                    || (matches!(self, Self::Treasure) && matches!(tid, 181_001 | 181_002))
+            }
         }
     };
 }
@@ -315,7 +320,7 @@ impl BagState {
             }
             let cat = BagCategory::from_template_id(tid);
             let idx = cat as usize;
-            if cat.is_stackable() {
+            if cat.is_stackable_for_template(tid) {
                 let exists_in_bag = if consumed_tid_active == Some(tid) {
                     surviving_consumed_tid
                 } else {
@@ -428,7 +433,7 @@ impl BagState {
             return Ok(Vec::new());
         }
         let cat = BagCategory::from_template_id(tid);
-        if cat.is_stackable() {
+        if cat.is_stackable_for_template(tid) {
             let (start, end) = cat.gid_range();
             if let Some((_, existing)) = self
                 .slots
