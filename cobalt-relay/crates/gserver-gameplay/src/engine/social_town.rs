@@ -168,7 +168,7 @@ impl GameplayEngine {
                     };
                     let msg_type = req.args.first().and_then(DtoValue::as_i64).map_or(ChatMsgType::Normal, ChatMsgType::from_i64);
                     let text = req.args.get(1).and_then(DtoValue::as_str).or_else(|| req.args.first().and_then(DtoValue::as_str)).unwrap_or("");
-                    let mut sender = active_players.remove(&uid).unwrap();
+                    let mut sender = active_players.remove(&uid).ok_or("user_not_found")?;
                     let trimmed = text.trim();
                     if sender.gm_enabled && (trimmed.eq_ignore_ascii_case("/event") || trimmed.to_ascii_lowercase().starts_with("/event ")) {
                         let summary = events_db.handle_gm_command(trimmed.get(6..).unwrap_or("").trim(), now_ts);
@@ -212,8 +212,8 @@ impl GameplayEngine {
                     let target_name = req.args.first().and_then(DtoValue::as_str).unwrap_or("");
                     let msg_type = req.args.get(1).and_then(DtoValue::as_i64).map_or(ChatMsgType::Normal, ChatMsgType::from_i64);
                     let text = req.args.get(2).and_then(DtoValue::as_str).unwrap_or("");
-                    if text.trim_start().starts_with('/') && active_players[&uid].gm_enabled {
-                        let mut sender = active_players.remove(&uid).unwrap();
+                    if text.trim_start().starts_with('/') && active_players.get(&uid).is_some_and(|p| p.gm_enabled) {
+                        let mut sender = active_players.remove(&uid).ok_or("user_not_found")?;
                         let (ret, sp, pp) = chat.send_channel_message(ChatChannel::Private, msg_type, text, &mut sender, &[], mail_center, town, now_ts);
                         active_players.insert(uid, sender);
                         client_pushes.extend(sp);
@@ -275,9 +275,13 @@ impl GameplayEngine {
                 }
                 "tmMail.drawMailItems" | "tmMail.fetchItem" => {
                     let mid = req.args.first().and_then(DtoValue::as_u64).unwrap_or(0);
-                    let player = active_players.get_mut(&uid).unwrap();
+                    let player = active_players.get_mut(&uid).ok_or("user_not_found")?;
                     let out = mail_center.draw_tm_mail_items(player, mid, now_ts).or_else(|e| {
-                        if e == "mail_items_not_found" { mail_center.draw_mail_items(player, mid, now_ts) } else { Err(e) }
+                        if !use_tm_realm && e == "mail_items_not_found" {
+                            mail_center.draw_mail_items(player, mid, now_ts)
+                        } else {
+                            Err(e)
+                        }
                     });
                     push_res(out, client_pushes)
                 }
@@ -307,10 +311,15 @@ impl GameplayEngine {
                 rpc::REWARD_RECEIVE_BY_RID_ARR | "tmReward.receiveByRidArr" => {
                     let rids: Vec<u64> = req.args.first().and_then(DtoValue::as_array)
                         .map(|arr| arr.iter().filter_map(DtoValue::as_u64).collect()).unwrap_or_default();
-                    let player = active_players.get_mut(&uid).unwrap();
+                    let player = active_players.get_mut(&uid).ok_or("user_not_found")?;
                     let out = if m == "tmReward.receiveByRidArr" {
-                        mail_center.receive_tm_by_rid_arr(player, &rids, now_ts)
-                            .or_else(|_| mail_center.receive_by_rid_arr(player, &rids, now_ts))
+                        mail_center.receive_tm_by_rid_arr(player, &rids, now_ts).or_else(|e| {
+                            if !use_tm_realm {
+                                mail_center.receive_by_rid_arr(player, &rids, now_ts)
+                            } else {
+                                Err(e)
+                            }
+                        })
                     } else {
                         mail_center.receive_by_rid_arr(player, &rids, now_ts)
                     };
@@ -431,7 +440,7 @@ impl GameplayEngine {
                 "crossGuild.getDynamicList" | "guild.getDynamicList" => Ok(cross_guild.get_dynamic_list(uid)),
                 "crossGuild.sign" => push_res(cross_guild.sign(active_players.get_mut(&uid).unwrap(), now_ts), client_pushes),
                 "crossGuild.quitGuild" => {
-                    let mut caller = active_players.remove(&uid).unwrap();
+                    let mut caller = active_players.remove(&uid).ok_or("user_not_found")?;
                     let ret = cross_guild.quit_guild(&mut caller, active_players, now_ts);
                     active_players.insert(uid, caller);
                     cross_guild.sync_players(active_players);

@@ -710,6 +710,8 @@ impl ServerWorld {
             || norm_world_method.starts_with("guild.")
             || norm_world_method.starts_with("guildTech.")
             || norm_world_method.starts_with("top.")
+            || norm_world_method.starts_with("heroLegend.")
+            || norm_world_method.starts_with("heroLegendCopy.")
             || (!req_is_tm
                 && (norm_world_method.starts_with("onlineFestival")
                     || norm_world_method == "pay.instantBuy"
@@ -727,6 +729,25 @@ impl ServerWorld {
                 || ((explicit_tm_char_rpc || chat_has_tm_prefix) && has_tm_profile));
         let is_tm_wire_or_realm = is_tm_realm || explicit_tm_char_rpc;
         guard.store.set_tm_scope(is_tm_realm);
+
+        // Keep realm-specific gameplay combat snapshot hydrated before player_rpcs combat helpers run.
+        if let Some(cur_prof) = guard.store.get_player(uid).cloned() {
+            let cur_sig: HydratedProfileSig = (
+                cur_prof.revision,
+                cur_prof.currency(gserver_player::CurrencyType::Execution),
+                cur_prof.currency(gserver_player::CurrencyType::Energy),
+                cur_prof.currency(gserver_player::CurrencyType::Gold),
+                cur_prof.currency(gserver_player::CurrencyType::Copper),
+            );
+            let needs_hydrate = guard.hydrated_revisions.get(&(uid, is_tm_realm)).copied() != Some(cur_sig)
+                || !guard.gameplay.players_map(is_tm_realm).contains_key(&uid);
+            if needs_hydrate {
+                let mut gp_state = crate::bridge::profile_to_gameplay_state_with_store(&cur_prof, Some(&self.data_store));
+                gp_state.is_tm = is_tm_realm;
+                guard.gameplay.register_player(gp_state);
+                guard.hydrated_revisions.insert((uid, is_tm_realm), cur_sig);
+            }
+        }
 
         // Check `PlayerStore`-backed progression, bag, hero, squad, arming, forge & extended RPCs
         let WorldInner {

@@ -94,11 +94,11 @@ pub const BAG_SUBBAG_KEYS: &[&str] = &[
 ];
 
 pub const BAG_GRID_START_DEFAULTS: &[(&str, i64)] = &[
-    ("item", 10_001), ("arm", 20_001), ("treasure", 30_001), ("fragment", 40_001), ("soul", 50_001),
+    ("treasure", 10_001), ("arm", 20_001), ("item", 30_001), ("fragment", 40_001), ("soul", 50_001),
     ("awake", 60_001), ("awake_fragment", 70_001), ("treasure_fragment", 80_001), ("spirit", 90_001),
     ("pet", 100_001), ("pet_fragment", 200_001), ("god_arm", 210_001), ("god_arm_fragment", 220_001),
     ("halidom_fragment", 230_001), ("gem", 240_001), ("god_animal", 310_001), ("god_animal_fragment", 320_001),
-    ("hero_legend", 420_001), ("hero_legend_fragment", 420_001), ("brochure", 510_001),
+    ("hero_legend", 410_001), ("hero_legend_fragment", 420_001), ("brochure", 510_001),
     ("brochure_fragment", 520_001), ("bingfu_fragment", 530_001), ("soul_skill", 540_001),
     ("yanwu", 580_001), ("yanwu_fragment", 590_001), ("yanwu_soul", 600_001),
     ("counsellor_equip", 630_001), ("top_animal", 710_001), ("top_animal_fragment", 720_001),

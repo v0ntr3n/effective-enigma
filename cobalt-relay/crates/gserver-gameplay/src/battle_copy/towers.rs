@@ -1051,7 +1051,7 @@ impl DotaTowerEngine {
     pub fn top_get_info_at(&mut self, uid: u64, now_ts: u64) -> DtoValue {
         let st = self.players.entry(uid).or_default();
         let is_rec_day = if now_ts > 0 {
-            let day = now_ts / 86_400;
+            let day = super::utc7_day_index(now_ts);
             u32::from(st.top_is_rec_day == 1 && (st.top_rec_day_bucket == 0 || st.top_rec_day_bucket == day))
         } else {
             st.top_is_rec_day
@@ -1140,7 +1140,7 @@ impl DotaTowerEngine {
     }
 
     pub fn top_rec_today_reward(&mut self, player: &mut PlayerState, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        let day = now_ts / 86_400;
+        let day = super::utc7_day_index(now_ts);
         if self.players.get(&player.uid).is_some_and(|st| st.top_is_rec_day == 1 && (st.top_rec_day_bucket == 0 || st.top_rec_day_bucket == day)) {
             return Ok((DtoValue::from("received"), Vec::new()));
         }

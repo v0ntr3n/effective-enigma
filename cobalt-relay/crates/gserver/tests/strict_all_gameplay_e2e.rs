@@ -1333,6 +1333,7 @@ fn wave2_bag_sell_use_openbox_furnace_compose_squad_hero_forge_tm_e2e() {
 
     client.ok_all(&[
         ("chat.sendWorld", vargs!["/item 15005 50"]),
+        ("chat.sendWorld", vargs!["/item 1200301 10"]),
         ("tmHerostar.levelUp", vargs![main_406]),
         ("tmWash.doWash", vargs![main_406, 1, 0]),
         ("tmWash.save", vargs![main_406]),
@@ -1911,6 +1912,7 @@ fn active_events_instant_buy_welfare_passes_vip_and_wal_restart_e2e() {
     client.ok("dailyDiscount.recRechargeReward", vargs![1]);
 
     // `dailyDiscount.useVoucher(6)` -> `voucher == false`
+    client.gms(&["/item 19901 20", "/item 14374 20"]);
     let (uv6_envs, uv6_midx, uv6_main) = client.call_rpc_with_raw_ordered(
         "dailyDiscount.useVoucher",
         vec![Value::Int(6)],
@@ -5040,6 +5042,7 @@ fn strict_rotating_events_stateful_and_restart_e2e() {
         let cfg = DaemonConfig::strict_all(dir.path.clone());
         let server = RunningServer::start(cfg).expect("start strict_all server");
         let (mut client, _uid, _) = wave2_login_and_enter(server.http_addr, server.tcp_addr, dev, 1, "EventTestWaveB", None);
+        client.gms(&["/item 19901 20"]);
         let _ = client.drain_pushes();
 
         // 1. activity9Years: claim -> getInfo read-back -> duplicate guard + missing 8 RPCs

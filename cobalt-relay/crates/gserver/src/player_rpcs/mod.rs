@@ -41,7 +41,8 @@ pub fn try_handle_player_rpc(
     now_ts: u64,
 ) -> Option<Result<PlayerRpcSuccess, String>> {
     let now_i64 = now_ts as i64;
-    let (norm_method, is_tm) = normalize_player_method(&req.method);
+    let (norm_method, req_is_tm) = normalize_player_method(&req.method);
+    let is_tm = req_is_tm || store.is_tm_scope();
     let m = norm_method.as_str();
     let prefix = m.split('.').next().unwrap_or("");
 

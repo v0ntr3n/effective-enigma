@@ -235,6 +235,12 @@ use super::ctx::parse_sell_bag_entries;
         for m in ["dress.set", "dress.setAttrDress", "dress.reinforce", "dress.reinforceOneKey"] {
             assert!(call(&mut store, &mut gameplay, &data_store, uid, now_ts, 17, m, vec![Value::Int(1)]).is_ok(), "{m} failed");
         }
+        store.mutate_player(uid, now_ts, |p| {
+            for tid in [1_200_301, 1_200_302, 1_200_303, 1_200_304, 1_200_305, 1_200_306, 1_200_101, 1_200_102, 1_200_103, 1_200_104, 1_200_201, 1_200_202] {
+                let _ = p.add_item(tid, 20, now_ts);
+            }
+            Ok(())
+        }).expect("grant pills");
         for m in ["heroPill.promote", "heroPill.inlay", "heroPill.inlayOnekey", "heroPill.compose", "heroPill.composeOnekey"] {
             assert!(call(&mut store, &mut gameplay, &data_store, uid, now_ts, 18, m, vec![u64_to_amf3(main_hid)]).is_ok(), "{m} failed");
         }
@@ -302,6 +308,14 @@ use super::ctx::parse_sell_bag_entries;
         .expect("heroPill.compose");
         assert_eq!(compose_res.ret.as_str(), Some("ok"));
 
+        store.mutate_player(uid_a, now_ts, |p| {
+            for pt in 1..=4u32 {
+                for g in 1..=5u32 {
+                    let _ = p.add_item(1_200_000 + pt * 100 + g, 10, now_ts);
+                }
+            }
+            Ok(())
+        }).expect("grant pills");
         let _ = call(
             &mut store,
             &mut gameplay,
@@ -1271,6 +1285,10 @@ use super::ctx::parse_sell_bag_entries;
         let (tmp_dir, mut store, mut gameplay, data_store, uid) =
             boot_player_env("wave1_8yr_hist", "pid_w1_8yr", "Wave1EightYr", now_ts);
 
+        store.mutate_player(uid, now_ts, |p| {
+            p.grant_currency(gserver_player::CurrencyType::VoucherCoin, 10, now_ts);
+            Ok(())
+        }).expect("grant voucher_coin");
         for (seq, cid, expected_key) in [
             (1u64, 1i32, "high_sign_unlocked"),
             (2u64, 2i32, "high_edict_unlocked"),

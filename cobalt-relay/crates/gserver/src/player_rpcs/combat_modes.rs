@@ -44,9 +44,9 @@ pub(super) fn p13_extract_combat_team_and_dto(
 ) {
     if let Some(gp) = ctx
         .gameplay
-        .players
+        .players_map(ctx.is_tm)
         .get(&prof.uid)
-        .or_else(|| ctx.gameplay.players.get(&target_uid))
+        .or_else(|| ctx.gameplay.players_map(ctx.is_tm).get(&target_uid))
     {
         let team = gserver_gameplay::battle_copy::extract_player_combat_units(gp);
         let dto = gserver_gameplay::battle_copy::build_user_battle_dto_with_utid(

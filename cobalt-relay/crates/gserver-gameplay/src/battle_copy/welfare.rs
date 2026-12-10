@@ -64,7 +64,7 @@ impl SignAndOnlineService {
     }
 
     pub fn get_sign_info_with_recharge(&self, uid: u64, recharge_nb: u64, now_ts: u64) -> DtoValue {
-        let signed_today = self.last_sign_day_bucket.get(&uid).copied() == Some(now_ts / 86_400);
+        let signed_today = self.last_sign_day_bucket.get(&uid).copied() == Some(super::utc7_day_index(now_ts));
         let sign_num = self.sign_days.get(&uid).copied().unwrap_or(0);
         let last_sign_ts = self.last_sign_timestamps.get(&uid).copied().unwrap_or(0);
         let vip_multi_int = u32::from(self.last_sign_vip_claimed.get(&uid).copied().unwrap_or(false));
@@ -102,7 +102,7 @@ impl SignAndOnlineService {
     }
 
     pub fn sign_today(&mut self, player: &mut PlayerState, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        let day_bucket = now_ts / 86_400;
+        let day_bucket = super::utc7_day_index(now_ts);
         if self.last_sign_day_bucket.get(&player.uid).copied() == Some(day_bucket) {
             return Err("already_signed_today");
         }
@@ -137,7 +137,7 @@ impl SignAndOnlineService {
     }
 
     pub fn gain_vip_sign_reward(&mut self, player: &mut PlayerState, req_vip: u32, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        if self.last_sign_day_bucket.get(&player.uid).copied() != Some(now_ts / 86_400) {
+        if self.last_sign_day_bucket.get(&player.uid).copied() != Some(super::utc7_day_index(now_ts)) {
             return Err("not_signed_today");
         }
         if player.vip < req_vip.max(1) {
@@ -171,7 +171,7 @@ impl SignAndOnlineService {
             .map(|days| days.iter().map(|(&d, &st)| (d.to_string(), DtoValue::from(st))).collect())
             .unwrap_or_default();
         DtoValue::map([
-            ("cur_day", DtoValue::from((((now_ts / 86_400) % 30) + 1) as u32)),
+            ("cur_day", DtoValue::from(((super::utc7_day_index(now_ts) % 30) + 1) as u32)),
             ("acc_num", DtoValue::from(self.super_checkin_acc.get(&uid).copied().unwrap_or(0))),
             ("va_sign", DtoValue::Map(va_sign)),
             ("va_reward", DtoValue::Array(Vec::new())),
@@ -185,7 +185,7 @@ impl SignAndOnlineService {
         if self.super_checkin_days.get(&player.uid).is_some_and(|days| days.contains_key(&day)) {
             return Err("already_checked_in");
         }
-        let cur_day = (((now_ts / 86_400) % 30) + 1) as u32;
+        let cur_day = ((super::utc7_day_index(now_ts) % 30) + 1) as u32;
         let prev_gold = player.gold;
         let mut pushes = Vec::with_capacity(3);
         let state = if day < cur_day {
@@ -210,6 +210,12 @@ impl SignAndOnlineService {
     }
 
     pub fn super_checkin_fetch_reward(&mut self, player: &mut PlayerState, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+        let signed_total = (self.super_checkin_days.get(&player.uid).map_or(0, BTreeMap::len) as u32)
+            .max(self.sign_days.get(&player.uid).copied().unwrap_or(0));
+        let acc_claimed = self.super_checkin_acc.get(&player.uid).copied().unwrap_or(0);
+        if acc_claimed >= signed_total {
+            return Err("not_enough_sign_days");
+        }
         let pushes = grant_rewards_to_player(player, &[RewardEntry::Gold(150), RewardEntry::Item { tid: 16012, qty: 1 }], now_ts)?;
         *self.super_checkin_acc.entry(player.uid).or_insert(0) += 1;
         Ok((DtoValue::map([("ret", DtoValue::from("ok"))]), pushes))
@@ -220,7 +226,8 @@ impl SignAndOnlineService {
     }
 
     pub fn get_online_info_ext(&self, player: &PlayerState, is_open_online: bool, now_ts: u64) -> DtoValue {
-        let same_day = is_open_online || now_ts == 0 || self.online_day_bucket.get(&player.uid).copied().unwrap_or(now_ts / 86_400) == (now_ts / 86_400);
+        let day = super::utc7_day_index(now_ts);
+        let same_day = is_open_online || now_ts == 0 || self.online_day_bucket.get(&player.uid).copied().unwrap_or(day) == day;
         let claimed = if is_open_online {
             set_to_dto_vec(&self.claimed_open_online_tiers, player.uid)
         } else if same_day {
@@ -254,7 +261,7 @@ impl SignAndOnlineService {
             return Err("online_time_not_enough");
         }
         if !is_open_online && now_ts > 0 {
-            let day = now_ts / 86_400;
+            let day = super::utc7_day_index(now_ts);
             if self.online_day_bucket.get(&player.uid).copied().unwrap_or(day) != day {
                 self.claimed_online_tiers.remove(&player.uid);
             }
@@ -433,7 +440,7 @@ impl DailyTaskEngine {
         if now_ts == 0 {
             return;
         }
-        let day = now_ts / 86_400;
+        let day = super::utc7_day_index(now_ts);
         let prev = self.day_buckets.get(&uid).copied().unwrap_or(day);
         if prev != day {
             self.tasks.remove(&uid);
@@ -820,7 +827,7 @@ impl EatChickenService {
     }
 
     pub fn get_info(&self, uid: u64, now_ts: u64) -> DtoValue {
-        let local_day = now_ts.saturating_add(7 * 3_600) / 86_400;
+        let local_day = super::utc7_day_index(now_ts);
         let window = Self::window_for_timestamp(now_ts);
         if window == 0 {
             return DtoValue::Bool(false);
@@ -829,7 +836,7 @@ impl EatChickenService {
     }
 
     pub fn eat_chicken(&mut self, player: &mut PlayerState, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        let local_day = now_ts.saturating_add(7 * 3_600) / 86_400;
+        let local_day = super::utc7_day_index(now_ts);
         let slot = Self::window_for_timestamp(now_ts).max(1);
         if !self.eaten_slots.insert((player.uid, local_day, slot)) {
             return Err("already_eaten");
@@ -911,7 +918,7 @@ impl FindBackEngine {
     }
 
     fn ensure_player_state(&mut self, player: &PlayerState, now_ts: u64) -> &mut FindBackPlayerState {
-        let now_day = now_ts / 86_400;
+        let now_day = super::utc7_day_index(now_ts);
         let st = self.players.entry(player.uid).or_default();
         if !st.seeded {
             if player.level >= 30 {

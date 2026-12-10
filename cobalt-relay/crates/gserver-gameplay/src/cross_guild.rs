@@ -222,7 +222,7 @@ impl CrossGuildEngine {
         );
     }
 
-    fn day_bucket(now_ts: u64) -> u64 { now_ts / 86_400 }
+    fn day_bucket(now_ts: u64) -> u64 { crate::battle_copy::utc7_day_index(now_ts) }
 
     fn guild_fight_force(guild: &CrossGuildRecord, all_players: &BTreeMap<u64, PlayerState>) -> u64 {
         guild

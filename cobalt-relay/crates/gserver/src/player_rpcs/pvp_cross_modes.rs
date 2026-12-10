@@ -59,9 +59,9 @@ pub(super) fn build_pvp_combat_opponent(
         }
         let gp_fc = ctx
             .gameplay
-            .players
+            .players_map(ctx.is_tm)
             .get(&def_prof.uid)
-            .or_else(|| ctx.gameplay.players.get(&dto_uid))
+            .or_else(|| ctx.gameplay.players_map(ctx.is_tm).get(&dto_uid))
             .map_or(0, gserver_gameplay::player::PlayerState::fight_force);
         return PvpCombatOpponent {
             resolved_uid: Some(def_prof.uid),

@@ -203,6 +203,7 @@ impl CopyCampaignEngine {
     pub const ELITE_EXEC_COST_PER_STAGE: u32 = 12;
     pub const MAX_DAILY_ATTACKS: u32 = 10;
     pub const MAX_ELITE_DAILY_ATTACKS: u32 = 3;
+    pub const MAX_BATTLE_RECORDS: usize = 512;
 
     pub fn new() -> Self {
         Self {
@@ -217,11 +218,17 @@ impl CopyCampaignEngine {
 
     pub fn alloc_brid(&mut self) -> u64 {
         let id = self.next_brid;
-        self.next_brid += 1;
+        self.next_brid = self.next_brid.saturating_add(1);
         id
     }
 
     pub fn record_battle(&mut self, sim: SimulatedBattle) {
+        if sim.brid >= self.next_brid {
+            self.next_brid = sim.brid.saturating_add(1);
+        }
+        while self.battle_records.len() >= Self::MAX_BATTLE_RECORDS {
+            let _ = self.battle_records.pop_first();
+        }
         self.battle_records.insert(sim.brid, sim);
     }
 

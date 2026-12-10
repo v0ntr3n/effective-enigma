@@ -883,7 +883,7 @@ impl ServerWorld {
 
             "heroLegend.open" => {
                 let book_id = req.args.first().and_then(Value::as_i64).unwrap_or(0);
-                if book_id <= 0 {
+                if !(1..=5000).contains(&book_id) {
                     return Some(Self::err_reply(req, "invalid_hero_legend_id", now_i64));
                 }
                 let res = guard.store.mutate_player(uid, now_ts, |p| {
@@ -908,7 +908,7 @@ impl ServerWorld {
             }
 
             "heroLegendCopy.getList" => {
-                let day_key = now_ts / 86_400;
+                let day_key = now_ts.saturating_add(7 * 3_600) / 86_400;
                 let st = load_hero_legend_copy_state(guard.store.get_player(uid), day_key);
                 let mut copy_entries = Vec::new();
                 for (chap_id, ch) in &st.chapters {
@@ -932,18 +932,23 @@ impl ServerWorld {
             }
 
             "heroLegendCopy.getCopy" => {
-                let chap_id = req.args.first().and_then(Value::as_i64).unwrap_or(7001).max(1) as u32;
-                let day_key = now_ts / 86_400;
+                let chap_id_i64 = req.args.first().and_then(Value::as_i64).unwrap_or(7001);
+                if !(1..=9999).contains(&chap_id_i64) {
+                    return Some(Self::err_reply(req, "invalid_chapter_id", now_i64));
+                }
+                let chap_id = chap_id_i64 as u32;
+                let Some(base_sid) = chap_id.checked_mul(100) else {
+                    return Some(Self::err_reply(req, "invalid_chapter_id", now_i64));
+                };
+                let day_key = now_ts.saturating_add(7 * 3_600) / 86_400;
                 let st = load_hero_legend_copy_state(guard.store.get_player(uid), day_key);
                 let mut stronghs = st
                     .chapters
                     .get(&chap_id)
                     .map(|c| c.stronghs.clone())
                     .unwrap_or_default();
-                if chap_id >= 7001 {
-                    for offset in 1..=4u32 {
-                        stronghs.entry(chap_id * 100 + offset).or_default();
-                    }
+                for offset in 1..=4u32 {
+                    stronghs.entry(base_sid.saturating_add(offset)).or_default();
                 }
                 let va_entries: Vec<(String, Value)> = stronghs
                     .into_iter()
@@ -967,14 +972,24 @@ impl ServerWorld {
             }
 
             "heroLegendCopy.attack" => {
-                let chap_id = req.args.first().and_then(Value::as_i64).unwrap_or(7001).max(1) as u32;
-                let strongh_id = req
+                let chap_id_i64 = req.args.first().and_then(Value::as_i64).unwrap_or(7001);
+                if !(1..=9999).contains(&chap_id_i64) {
+                    return Some(Self::err_reply(req, "invalid_chapter_id", now_i64));
+                }
+                let chap_id = chap_id_i64 as u32;
+                let Some(base_sid) = chap_id.checked_mul(100) else {
+                    return Some(Self::err_reply(req, "invalid_chapter_id", now_i64));
+                };
+                let strongh_id_i64 = req
                     .args
                     .get(1)
                     .and_then(Value::as_i64)
-                    .unwrap_or(i64::from(chap_id) * 100 + 1)
-                    .max(1) as u32;
-                let day_key = now_ts / 86_400;
+                    .unwrap_or(i64::from(base_sid + 1));
+                let strongh_id = u32::try_from(strongh_id_i64).unwrap_or(0);
+                if !(base_sid + 1..=base_sid + 10).contains(&strongh_id) {
+                    return Some(Self::err_reply(req, "invalid_stronghold_id", now_i64));
+                }
+                let day_key = now_ts.saturating_add(7 * 3_600) / 86_400;
                 let st = load_hero_legend_copy_state(guard.store.get_player(uid), day_key);
                 if st.attack_num >= 5 {
                     return Some(Self::err_reply(req, "hero_legend_copy_no_attempts", now_i64));
@@ -982,32 +997,46 @@ impl ServerWorld {
                 let Some(prof) = guard.store.get_player(uid).cloned() else {
                     return Some(Self::err_reply(req, "player_missing", now_i64));
                 };
-                let gp_player = guard
-                    .gameplay
-                    .players
-                    .get(&uid)
-                    .cloned()
-                    .unwrap_or_else(|| profile_to_gameplay_state_with_store(&prof, Some(&self.data_store)));
+                let gp_player = profile_to_gameplay_state_with_store(&prof, Some(&self.data_store));
+                let cur_sig = (
+                    prof.revision,
+                    prof.currency(CurrencyType::Execution),
+                    prof.currency(CurrencyType::Energy),
+                    prof.currency(CurrencyType::Gold),
+                    prof.currency(CurrencyType::Copper),
+                );
+                guard.gameplay.players.insert(uid, gp_player.clone());
+                guard.hydrated_revisions.insert((uid, false), cur_sig);
                 let mlv = ((chap_id.saturating_sub(7001)) * 2 + (strongh_id % 100).max(1) + 40).max(1);
                 let battle_dto = guard.gameplay.copy.attack_custom_stage(&gp_player, strongh_id, mlv);
                 Self::ok_reply(req, session, dto_to_amf3(&battle_dto, true), now_i64)
             }
 
             "heroLegendCopy.pass" => {
-                let chap_id = req.args.first().and_then(Value::as_i64).unwrap_or(7001).max(1) as u32;
-                let strongh_id = req
+                let chap_id_i64 = req.args.first().and_then(Value::as_i64).unwrap_or(7001);
+                if !(1..=9999).contains(&chap_id_i64) {
+                    return Some(Self::err_reply(req, "invalid_chapter_id", now_i64));
+                }
+                let chap_id = chap_id_i64 as u32;
+                let Some(base_sid) = chap_id.checked_mul(100) else {
+                    return Some(Self::err_reply(req, "invalid_chapter_id", now_i64));
+                };
+                let strongh_id_i64 = req
                     .args
                     .get(1)
                     .and_then(Value::as_i64)
-                    .unwrap_or(i64::from(chap_id) * 100 + 1)
-                    .max(1) as u32;
+                    .unwrap_or(i64::from(base_sid + 1));
+                let strongh_id = u32::try_from(strongh_id_i64).unwrap_or(0);
+                if !(base_sid + 1..=base_sid + 10).contains(&strongh_id) {
+                    return Some(Self::err_reply(req, "invalid_stronghold_id", now_i64));
+                }
                 let star_bits = req
                     .args
                     .get(2)
                     .and_then(Value::as_i64)
                     .filter(|&v| (1..=7).contains(&v))
                     .unwrap_or(7) as u32;
-                let day_key = now_ts / 86_400;
+                let day_key = now_ts.saturating_add(7 * 3_600) / 86_400;
                 let mut res_star = star_bits;
                 let mut err_out: Option<&'static str> = None;
                 let mut_res = guard.store.mutate_player(uid, now_ts, |p| {
@@ -1030,7 +1059,9 @@ impl ServerWorld {
                     if strongh_id % 100 >= 4 || ch.stronghs.values().filter(|it| it.is_pass).count() >= 4 {
                         ch.is_pass = true;
                         let next_chap = chap_id.saturating_add(1);
-                        st.chapters.entry(next_chap).or_default();
+                        if next_chap <= 7050 {
+                            st.chapters.entry(next_chap).or_default();
+                        }
                     }
                     save_hero_legend_copy_state(p, &st);
                     p.grant_currency(CurrencyType::HeroLegendCoin, 50, now_ts);
@@ -1041,26 +1072,55 @@ impl ServerWorld {
                     return Some(Self::err_reply(req, code, now_i64));
                 }
                 match mut_res {
-                    Ok(()) => Self::ok_reply(
-                        req,
-                        session,
-                        Value::map([
-                            ("battle_result", Value::Int(1)),
-                            ("star_status", Value::Int(res_star as i32)),
-                            ("drop", Value::empty_array()),
-                        ]),
-                        now_i64,
-                    ),
+                    Ok(()) => {
+                        let mut reply = Self::ok_reply(
+                            req,
+                            session,
+                            Value::map([
+                                ("battle_result", Value::Int(1)),
+                                ("star_status", Value::Int(res_star as i32)),
+                                ("drop", Value::empty_array()),
+                            ]),
+                            now_i64,
+                        );
+                        if let Some(p) = guard.store.get_player(uid) {
+                            reply.caller_envelopes.push(crate::player_rpcs::build_user_update_env(p, false, now_i64));
+                        }
+                        reply
+                    }
                     Err(e) => Self::err_reply(req, &e.to_string(), now_i64),
                 }
             }
 
             "heroLegendCopy.sweep" => {
+                let chap_id_i64 = req.args.first().and_then(Value::as_i64).unwrap_or(7001);
+                if !(1..=9999).contains(&chap_id_i64) {
+                    return Some(Self::err_reply(req, "invalid_chapter_id", now_i64));
+                }
+                let chap_id = chap_id_i64 as u32;
+                let Some(base_sid) = chap_id.checked_mul(100) else {
+                    return Some(Self::err_reply(req, "invalid_chapter_id", now_i64));
+                };
+                let strongh_id = req
+                    .args
+                    .get(1)
+                    .and_then(Value::as_i64)
+                    .and_then(|v| u32::try_from(v).ok())
+                    .unwrap_or(base_sid + 1);
                 let times = req.args.get(2).and_then(Value::as_i64).unwrap_or(1).clamp(1, 5) as u32;
-                let day_key = now_ts / 86_400;
+                let day_key = now_ts.saturating_add(7 * 3_600) / 86_400;
                 let mut err_out: Option<&'static str> = None;
                 let mut_res = guard.store.mutate_player(uid, now_ts, |p| {
                     let mut st = load_hero_legend_copy_state(Some(p), day_key);
+                    let cleared = st
+                        .chapters
+                        .get(&chap_id)
+                        .and_then(|ch| ch.stronghs.get(&strongh_id))
+                        .is_some_and(|s| s.is_pass);
+                    if !cleared {
+                        err_out = Some("stage_not_cleared");
+                        return Ok(());
+                    }
                     if st.attack_num.saturating_add(times) > 5 {
                         err_out = Some("hero_legend_copy_no_attempts");
                         return Ok(());
@@ -1075,59 +1135,110 @@ impl ServerWorld {
                     return Some(Self::err_reply(req, code, now_i64));
                 }
                 match mut_res {
-                    Ok(()) => Self::ok_reply(
-                        req,
-                        session,
-                        Value::map([
-                            ("drop", Value::empty_array()),
-                            ("copper", Value::Int((times * 15_000) as i32)),
-                        ]),
-                        now_i64,
-                    ),
+                    Ok(()) => {
+                        let mut reply = Self::ok_reply(
+                            req,
+                            session,
+                            Value::map([
+                                ("drop", Value::empty_array()),
+                                ("copper", Value::Int((times * 15_000) as i32)),
+                            ]),
+                            now_i64,
+                        );
+                        if let Some(p) = guard.store.get_player(uid) {
+                            reply.caller_envelopes.push(crate::player_rpcs::build_user_update_env(p, false, now_i64));
+                        }
+                        reply
+                    }
                     Err(e) => Self::err_reply(req, &e.to_string(), now_i64),
                 }
             }
 
             "heroLegendCopy.fetchPrize" => {
-                let chap_id = req.args.first().and_then(Value::as_i64).unwrap_or(7001).max(1) as u32;
-                let box_idx = req.args.get(1).and_then(Value::as_i64).unwrap_or(0).clamp(0, 15) as u32;
-                let day_key = now_ts / 86_400;
+                let chap_id_i64 = req.args.first().and_then(Value::as_i64).unwrap_or(7001);
+                if !(1..=9999).contains(&chap_id_i64) {
+                    return Some(Self::err_reply(req, "invalid_chapter_id", now_i64));
+                }
+                let chap_id = chap_id_i64 as u32;
+                let box_idx_i64 = req.args.get(1).and_then(Value::as_i64).unwrap_or(-1);
+                if !(0..=2).contains(&box_idx_i64) {
+                    return Some(Self::err_reply(req, "invalid_prize_index", now_i64));
+                }
+                let box_idx = box_idx_i64 as u32;
+                let need_stars = (box_idx + 1) * 3;
+                let day_key = now_ts.saturating_add(7 * 3_600) / 86_400;
+                let mut err_out: Option<&'static str> = None;
                 let mut_res = guard.store.mutate_player(uid, now_ts, |p| {
                     let mut st = load_hero_legend_copy_state(Some(p), day_key);
                     let ch = st.chapters.entry(chap_id).or_default();
-                    let bit = 1u32 << box_idx;
-                    if ch.prize & bit == 0 {
-                        ch.prize |= bit;
-                        save_hero_legend_copy_state(p, &st);
-                        p.grant_currency(CurrencyType::Gold, 50, now_ts);
-                        p.grant_currency(CurrencyType::HeroLegendCoin, 100, now_ts);
+                    if ch.star < need_stars {
+                        err_out = Some("not_enough_stars");
+                        return Ok(());
                     }
+                    let bit = 1u32 << box_idx;
+                    if ch.prize & bit != 0 {
+                        err_out = Some("already_claimed");
+                        return Ok(());
+                    }
+                    ch.prize |= bit;
+                    save_hero_legend_copy_state(p, &st);
+                    p.grant_currency(CurrencyType::Gold, 50, now_ts);
+                    p.grant_currency(CurrencyType::HeroLegendCoin, 100, now_ts);
                     Ok(())
                 });
+                if let Some(code) = err_out {
+                    return Some(Self::err_reply(req, code, now_i64));
+                }
                 match mut_res {
-                    Ok(()) => Self::ok_reply(req, session, Value::String("ok".into()), now_i64),
+                    Ok(()) => {
+                        let mut reply = Self::ok_reply(req, session, Value::String("ok".into()), now_i64);
+                        if let Some(p) = guard.store.get_player(uid) {
+                            reply.caller_envelopes.push(crate::player_rpcs::build_user_update_env(p, false, now_i64));
+                        }
+                        reply
+                    }
                     Err(e) => Self::err_reply(req, &e.to_string(), now_i64),
                 }
             }
 
             "heroLegendCopy.fetchBoxReward" => {
-                let strongh_id = req.args.first().and_then(Value::as_i64).unwrap_or(700101).max(1) as u32;
-                let chap_id = if strongh_id >= 100_000 { strongh_id / 100 } else { 7001 };
-                let day_key = now_ts / 86_400;
+                let strongh_id_i64 = req.args.first().and_then(Value::as_i64).unwrap_or(0);
+                let strongh_id = u32::try_from(strongh_id_i64).unwrap_or(0);
+                let chap_id = strongh_id / 100;
+                if !(1..=9999).contains(&chap_id) || !(1..=10).contains(&(strongh_id % 100)) {
+                    return Some(Self::err_reply(req, "invalid_stronghold_id", now_i64));
+                }
+                let day_key = now_ts.saturating_add(7 * 3_600) / 86_400;
+                let mut err_out: Option<&'static str> = None;
                 let mut_res = guard.store.mutate_player(uid, now_ts, |p| {
                     let mut st = load_hero_legend_copy_state(Some(p), day_key);
                     let ch = st.chapters.entry(chap_id).or_default();
                     let s = ch.stronghs.entry(strongh_id).or_default();
-                    if !s.box_reward {
-                        s.box_reward = true;
-                        save_hero_legend_copy_state(p, &st);
-                        p.grant_currency(CurrencyType::Gold, 30, now_ts);
-                        p.grant_currency(CurrencyType::HeroLegendCoin, 50, now_ts);
+                    if !s.is_pass {
+                        err_out = Some("stage_not_cleared");
+                        return Ok(());
                     }
+                    if s.box_reward {
+                        err_out = Some("already_claimed");
+                        return Ok(());
+                    }
+                    s.box_reward = true;
+                    save_hero_legend_copy_state(p, &st);
+                    p.grant_currency(CurrencyType::Gold, 30, now_ts);
+                    p.grant_currency(CurrencyType::HeroLegendCoin, 50, now_ts);
                     Ok(())
                 });
+                if let Some(code) = err_out {
+                    return Some(Self::err_reply(req, code, now_i64));
+                }
                 match mut_res {
-                    Ok(()) => Self::ok_reply(req, session, Value::String("ok".into()), now_i64),
+                    Ok(()) => {
+                        let mut reply = Self::ok_reply(req, session, Value::String("ok".into()), now_i64);
+                        if let Some(p) = guard.store.get_player(uid) {
+                            reply.caller_envelopes.push(crate::player_rpcs::build_user_update_env(p, false, now_i64));
+                        }
+                        reply
+                    }
                     Err(e) => Self::err_reply(req, &e.to_string(), now_i64),
                 }
             }

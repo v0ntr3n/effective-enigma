@@ -63,6 +63,7 @@ pub struct GameplayEngine {
     pub devil_copy: DevilCopyEngine,
     pub soaring_copy: SoaringCopyEngine,
     pub arena: ArenaEngine,
+    pub tm_arena: ArenaEngine,
     pub sign_online: SignAndOnlineService,
     pub tm_sign_online: SignAndOnlineService,
     pub daily_task: DailyTaskEngine,
@@ -76,6 +77,7 @@ pub struct GameplayEngine {
     pub tm_progress: TmProgressEngine,
     pub tm_treasure_box: TmTreasureBoxEngine,
     pub hero_book: HeroBookEngine,
+    pub tm_hero_book: HeroBookEngine,
     pub super_map_tasks: SuperMapTaskEngine,
     pub super_map: SuperMapEngine,
     pub cross_guild: CrossGuildEngine,
@@ -328,6 +330,7 @@ impl GameplayEngine {
             devil_copy: DevilCopyEngine::default(),
             soaring_copy: SoaringCopyEngine::default(),
             arena: ArenaEngine::new(),
+            tm_arena: ArenaEngine::new(),
             sign_online: SignAndOnlineService::default(),
             tm_sign_online: SignAndOnlineService::default(),
             daily_task: DailyTaskEngine::default(),
@@ -341,6 +344,7 @@ impl GameplayEngine {
             tm_progress: TmProgressEngine::new(),
             tm_treasure_box: TmTreasureBoxEngine::new(),
             hero_book: HeroBookEngine::new(),
+            tm_hero_book: HeroBookEngine::new(),
             super_map_tasks: SuperMapTaskEngine::new(),
             super_map: SuperMapEngine::new(),
             cross_guild: CrossGuildEngine::new(),
@@ -471,9 +475,10 @@ impl GameplayEngine {
             if res.is_ok() && !matches!(req.method.as_str(), "tmHeroBook.getInfo" | "heroBook.getInfo") {
                 let notify_pkt = {
                     let active_players = if use_tm_realm { &self.tm_players } else { &self.players };
+                    let active_book = if use_tm_realm { &mut self.tm_hero_book } else { &mut self.hero_book };
                     active_players
                         .get(&uid)
-                        .and_then(|p| self.hero_book.collect_newly_unlockable_push(p, now_ts))
+                        .and_then(|p| active_book.collect_newly_unlockable_push(p, now_ts))
                 };
                 if let Some(pkt) = notify_pkt {
                     client_pushes.push(pkt);

@@ -67,6 +67,7 @@ pub struct ArenaEngine {
     pub(super) wins_today: BTreeMap<u64, u32>,
     pub(super) claimed_num_rewards: BTreeMap<u64, BTreeSet<u32>>,
     pub(super) last_reward_time: BTreeMap<u64, u64>,
+    pub(super) rank_reward_claimed_day: BTreeMap<u64, u64>,
     pub(super) tm_atk_num: BTreeMap<u64, u32>,
     pub(super) tm_rec_day: BTreeMap<u64, u32>,
     pub(super) tm_rec_challenge: BTreeMap<u64, u32>,
@@ -119,6 +120,7 @@ impl ArenaEngine {
             wins_today: BTreeMap::new(),
             claimed_num_rewards: BTreeMap::new(),
             last_reward_time: BTreeMap::new(),
+            rank_reward_claimed_day: BTreeMap::new(),
             tm_atk_num: BTreeMap::new(),
             tm_rec_day: BTreeMap::new(),
             tm_rec_challenge: BTreeMap::new(),
@@ -592,6 +594,10 @@ impl ArenaEngine {
     }
 
     pub fn receive_rank_reward(&mut self, player: &mut PlayerState, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+        let cur_day = super::utc7_day_index(now_ts);
+        if self.rank_reward_claimed_day.get(&player.uid).copied() == Some(cur_day) {
+            return Err("already_claimed");
+        }
         let my_pos = self.ensure_registered(player);
         let mut rewards = gserver_data::authentic_arena_rank_reward(my_pos)
             .map(|r| authentic_triples_to_rewards(&r.rewards))
@@ -605,6 +611,7 @@ impl ArenaEngine {
         }
         let pushes = grant_rewards_to_player(player, &rewards, now_ts)?;
         self.last_reward_time.insert(player.uid, now_ts);
+        self.rank_reward_claimed_day.insert(player.uid, cur_day);
         let triplets = DtoValue::Array(rewards.into_iter().map(RewardEntry::to_triplet_dto).collect());
         Ok((DtoValue::map([("ret", DtoValue::from("ok")), ("reward_time", DtoValue::from(now_ts)), ("rewards", triplets)]), pushes))
     }
@@ -630,7 +637,7 @@ impl ArenaEngine {
         if now_ts == 0 {
             return;
         }
-        let day = now_ts / 86_400;
+        let day = super::utc7_day_index(now_ts);
         let prev = self.tm_day_bucket.get(&uid).copied().unwrap_or(day);
         if prev != day {
             self.tm_atk_num.insert(uid, 0);

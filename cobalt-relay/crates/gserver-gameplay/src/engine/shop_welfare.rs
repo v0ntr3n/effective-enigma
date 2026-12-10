@@ -42,7 +42,7 @@ impl GameplayEngine {
             shop, trader_shop, babel_shop, activity_shop, copy, tm_dota_tower,
             sign_online, tm_sign_online, daily_task, tm_daily_task, achievements, tm_achievements,
             eat_chicken, tm_eat_chicken, find_back, tm_find_back,
-            tm_progress, tm_treasure_box, hero_book, events_db, ..
+            tm_progress, tm_treasure_box, hero_book, tm_hero_book, events_db, ..
         } = self;
 
         let active_players = if use_tm_realm { tm_players } else { players };
@@ -53,6 +53,7 @@ impl GameplayEngine {
         let active_achievements = if use_tm_realm { tm_achievements } else { achievements };
         let active_eat_chicken = if use_tm_realm { tm_eat_chicken } else { eat_chicken };
         let active_find_back = if use_tm_realm { tm_find_back } else { find_back };
+        let active_hero_book = if use_tm_realm { tm_hero_book } else { hero_book };
 
         let synthesized_named_args;
         let sec_args: &[DtoValue] = if req.args.is_empty() && !req.named_args.is_empty() {
@@ -307,10 +308,10 @@ impl GameplayEngine {
                     push_res(tm_treasure_box.open_box(active_players.get_mut(&uid).unwrap(), box_id, explicit_count, now_ts), client_pushes)
                 }
                 "timeMachineTreasureBox.boxLevelUp" => tm_treasure_box.box_level_up(uid, req_pos_u32(req, 0, 1, "invalid_box_id")?),
-                "heroBook.getInfo" => Ok(hero_book.get_info(&active_players[&uid])),
+                "heroBook.getInfo" => Ok(active_hero_book.get_info(&active_players[&uid])),
                 "heroBook.activate" => {
                     let htid = req_pos_u32(req, 0, 0, "invalid_hero_id")?;
-                    push_res(hero_book.activate(active_players.get_mut(&uid).ok_or("user_not_found")?, htid, now_ts), client_pushes)
+                    push_res(active_hero_book.activate(active_players.get_mut(&uid).ok_or("user_not_found")?, htid, now_ts), client_pushes)
                 }
 
                 // --- Sign, SuperCheckin, Online, DailyTask, MainTask, Achievements, EatChicken, FindBack & ActivityConf ---
@@ -334,7 +335,7 @@ impl GameplayEngine {
                 }
                 rpc::SUPER_CHECKIN_GET_INFO | "superSign.getInfo" => Ok(active_sign_online.get_super_checkin_info(uid, now_ts)),
                 rpc::SUPER_CHECKIN_SIGN | "superSign.sign" => {
-                    let day = req_pos_u32(req, 0, (((now_ts / 86_400) % 30) + 1) as u32, "invalid_day")?;
+                    let day = req_pos_u32(req, 0, ((crate::battle_copy::utc7_day_index(now_ts) % 30) + 1) as u32, "invalid_day")?;
                     push_res(active_sign_online.super_checkin_sign(active_players.get_mut(&uid).unwrap(), day, now_ts), client_pushes)
                 }
                 rpc::SUPER_CHECKIN_FETCH | "superSign.receiveAccReward" | "superCheckin.fetch" | "superCheckin.gainReward" => {

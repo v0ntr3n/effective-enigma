@@ -141,13 +141,18 @@ impl GameplayEngine {
         let Self {
             players, tm_players, trader_shop, copy, daily_copy, tm_daily_copy,
             babel_tower, dota_tower, tm_dota_tower, awake_copy, world_boss_rebel,
-            discover, devil_copy, soaring_copy, arena,
+            discover, devil_copy, soaring_copy, arena, tm_arena,
             daily_task, tm_daily_task, achievements, tm_achievements, ..
         } = self;
 
         let active_players = if use_tm_realm { tm_players } else { players };
         let active_daily_task = if use_tm_realm { tm_daily_task } else { daily_task };
         let active_achievements = if use_tm_realm { tm_achievements } else { achievements };
+        let active_arena = if is_tm || m.starts_with("timeMachineArena.") || m.starts_with("tmArena.") {
+            tm_arena
+        } else {
+            arena
+        };
         let tm_copy_pair = || -> (u32, u32) {
             if req.args.len() >= 2 {
                 (req_id_u32(req, 0, 1001), req_id_u32(req, 1, 100_101))
@@ -492,8 +497,8 @@ impl GameplayEngine {
                         .or_else(|| active_players.values().find(|p| p.pid == target_pid));
                     if let Some(other) = real_other {
                         Ok(build_player_other_formation_dto(other))
-                    } else if let Some(guard_dto) = parsed_uid.and_then(|id| arena.build_other_formation_dto(id, is_tm))
-                        .or_else(|| arena.build_other_formation_dto(1, is_tm))
+                    } else if let Some(guard_dto) = parsed_uid.and_then(|id| active_arena.build_other_formation_dto(id, is_tm))
+                        .or_else(|| active_arena.build_other_formation_dto(1, is_tm))
                     {
                         Ok(guard_dto)
                     } else {
@@ -629,12 +634,12 @@ impl GameplayEngine {
                 }
 
                 // --- Arena (`arena.*`, `timeMachineArena.*`, `tmArena.*`) ---
-                rpc::ARENA_ENTER | rpc::ARENA_GET_BASE_DATA | rpc::ARENA_GET_ARENA_INFO => Ok(arena.enter_arena_at(&active_players[&uid], now_ts)),
-                rpc::ARENA_GET_RANK_LIST => Ok(arena.get_rank_list()),
+                rpc::ARENA_ENTER | rpc::ARENA_GET_BASE_DATA | rpc::ARENA_GET_ARENA_INFO => Ok(active_arena.enter_arena_at(&active_players[&uid], now_ts)),
+                rpc::ARENA_GET_RANK_LIST => Ok(active_arena.get_rank_list()),
                 rpc::ARENA_LEAVE | "tmArena.leaveArena" | "timeMachineArena.leaveArena" => Ok(DtoValue::map([("ret", DtoValue::from("ok"))])),
                 rpc::ARENA_CHALLENGE => {
                     let target_pos = parse_positive_id_arg_or_default(req.args.get(1).or_else(|| req.args.first()), 1);
-                    let out = arena.challenge(active_players.get_mut(&uid).unwrap(), target_pos, copy, now_ts);
+                    let out = active_arena.challenge(active_players.get_mut(&uid).ok_or("user_not_found")?, target_pos, copy, now_ts);
                     if out.is_ok() {
                         if let Some(tp) = active_daily_task.record_progress_push(uid, 2, 1) {
                             client_pushes.push(tp);
@@ -648,7 +653,7 @@ impl GameplayEngine {
                 }
                 rpc::ARENA_QUICK_CHALLENGE | "tmArena.quickChallenge" | rpc::ARENA_SWEEP | "tmArena.sweep" => {
                     let is_quick = matches!(m, rpc::ARENA_QUICK_CHALLENGE | "tmArena.quickChallenge");
-                    let my_pos = arena.ensure_registered(&active_players[&uid]);
+                    let my_pos = active_arena.ensure_registered(&active_players[&uid]);
                     let a0 = req_id_u32(req, 0, 1);
                     let (target_pos, count) = if is_quick {
                         if req.args.len() >= 3 || (a0 == my_pos && req.args.len() == 2) {
@@ -663,7 +668,7 @@ impl GameplayEngine {
                     } else {
                         (a0, req_pos_u32(req, 1, 5, "invalid_sweep_count")?)
                     };
-                    let out = arena.sweep(active_players.get_mut(&uid).unwrap(), target_pos, count, now_ts);
+                    let out = active_arena.sweep(active_players.get_mut(&uid).ok_or("user_not_found")?, target_pos, count, now_ts);
                     if let Ok((ref ret, _)) = out {
                         let actual = ret.get("rounds").and_then(DtoValue::as_array).and_then(|a| u32::try_from(a.len()).ok()).unwrap_or(1).max(1);
                         if let Some(tp) = active_daily_task.record_progress_push(uid, 2, actual) {
@@ -675,44 +680,44 @@ impl GameplayEngine {
                 rpc::ARENA_BUY_TIMES | "arena.buyAtkNum" | "arena.buyAddedChallenge"
                 | "tmArena.buyChallengeTimes" | "tmArena.buyAtkNum" | "tmArena.buyAddedChallenge" => {
                     let cnt = req_pos_u32(req, 0, 1, "invalid_buy_num")?;
-                    push_res(arena.buy_atk_num(active_players.get_mut(&uid).unwrap(), cnt, now_ts), client_pushes)
+                    push_res(active_arena.buy_atk_num(active_players.get_mut(&uid).ok_or("user_not_found")?, cnt, now_ts), client_pushes)
                 }
                 rpc::ARENA_FETCH_REWARD | "arena.receiveRankReward" | "arena.sendRankReward"
                 | "tmArena.fetchReward" | "tmArena.receiveRankReward" | "tmArena.sendRankReward" => {
-                    push_res(arena.receive_rank_reward(active_players.get_mut(&uid).unwrap(), now_ts), client_pushes)
+                    push_res(active_arena.receive_rank_reward(active_players.get_mut(&uid).ok_or("user_not_found")?, now_ts), client_pushes)
                 }
-                "arena.refreshPlayerList" | "tmArena.refreshPlayerList" => Ok(arena.refresh_player_list(&active_players[&uid])),
+                "arena.refreshPlayerList" | "tmArena.refreshPlayerList" => Ok(active_arena.refresh_player_list(&active_players[&uid])),
                 "arena.clearFightCd" | "tmArena.clearFightCd" => {
                     Ok(DtoValue::map([("ret", DtoValue::from("ok")), ("my_fightCD", DtoValue::from(0u32))]))
                 }
                 rpc::ARENA_FETCH_NUM_REWARD | "tmArena.fetchChallengeNumReward" => {
                     let rid = req_pos_u32(req, 0, 1, "invalid_reward_id")?;
-                    push_res(arena.fetch_challenge_num_reward(active_players.get_mut(&uid).unwrap(), rid, now_ts), client_pushes)
+                    push_res(active_arena.fetch_challenge_num_reward(active_players.get_mut(&uid).ok_or("user_not_found")?, rid, now_ts), client_pushes)
                 }
                 "timeMachineArena.getInfo" | "timeMachineArena.getArenaInfo" | "timeMachineArena.getBaseData" | "timeMachineArena.enterArena"
                 | "tmArena.getInfo" | "tmArena.getArenaInfo" | "tmArena.getBaseData" | "tmArena.enterArena" => {
-                    Ok(arena.tm_get_info_with_time(&active_players[&uid], now_ts))
+                    Ok(active_arena.tm_get_info_with_time(&active_players[&uid], now_ts))
                 }
                 "timeMachineArena.enter" | "tmArena.enter" => {
-                    let _ = arena.ensure_registered(&active_players[&uid]);
+                    let _ = active_arena.ensure_registered(&active_players[&uid]);
                     Ok(DtoValue::from("ok"))
                 }
                 "timeMachineArena.leave" | "tmArena.leave" => Ok(DtoValue::from("ok")),
-                "timeMachineArena.match" | "tmArena.match" => Ok(arena.tm_match(&active_players[&uid], false, now_ts)),
-                "timeMachineArena.refreshMatchPlayer" | "tmArena.refreshMatchPlayer" => Ok(arena.tm_match(&active_players[&uid], true, now_ts)),
+                "timeMachineArena.match" | "tmArena.match" => Ok(active_arena.tm_match(&active_players[&uid], false, now_ts)),
+                "timeMachineArena.refreshMatchPlayer" | "tmArena.refreshMatchPlayer" => Ok(active_arena.tm_match(&active_players[&uid], true, now_ts)),
                 "timeMachineArena.attackMatchPlayer" | "tmArena.attackMatchPlayer" => {
                     let target_pid = dto_to_key_string(req.args.get(1).or_else(|| req.args.first()));
-                    let mut caller = active_players.remove(&uid).unwrap();
-                    arena.sync_player_snapshot(&caller);
-                    let out = arena.tm_attack_match_player(&mut caller, &target_pid, active_players, copy, now_ts);
+                    let mut caller = active_players.remove(&uid).ok_or("user_not_found")?;
+                    active_arena.sync_player_snapshot(&caller);
+                    let out = active_arena.tm_attack_match_player(&mut caller, &target_pid, active_players, copy, now_ts);
                     active_players.insert(uid, caller);
                     push_res(out, client_pushes)
                 }
                 "timeMachineArena.challengeWinner" | "tmArena.challengeWinner" => {
                     let target_pid = dto_to_key_string(req.args.get(1).or_else(|| req.args.first()));
-                    let mut caller = active_players.remove(&uid).unwrap();
-                    arena.sync_player_snapshot(&caller);
-                    let out = arena.tm_challenge_winner(&mut caller, &target_pid, active_players, copy, now_ts);
+                    let mut caller = active_players.remove(&uid).ok_or("user_not_found")?;
+                    active_arena.sync_player_snapshot(&caller);
+                    let out = active_arena.tm_challenge_winner(&mut caller, &target_pid, active_players, copy, now_ts);
                     active_players.insert(uid, caller);
                     if let Ok((ref ret, _)) = out {
                         if ret.get("err").and_then(DtoValue::as_str) == Some("ok") {
@@ -723,14 +728,14 @@ impl GameplayEngine {
                     }
                     push_res(out, client_pushes)
                 }
-                "timeMachineArena.getDefendRank" | "tmArena.getDefendRank" => Ok(arena.tm_get_defend_rank(&active_players[&uid], active_players)),
-                "timeMachineArena.getRankHistory" | "tmArena.getRankHistory" => Ok(arena.tm_get_rank_history(uid, now_ts)),
+                "timeMachineArena.getDefendRank" | "tmArena.getDefendRank" => Ok(active_arena.tm_get_defend_rank(&active_players[&uid], active_players)),
+                "timeMachineArena.getRankHistory" | "tmArena.getRankHistory" => Ok(active_arena.tm_get_rank_history(uid, now_ts)),
                 "timeMachineArena.recRankReward" | "tmArena.recRankReward" => {
                     let day = req_nonneg_u64(req, 0, 0, "invalid_activity_day")?;
-                    push_res(arena.tm_rec_rank_reward(active_players.get_mut(&uid).unwrap(), day, now_ts), client_pushes)
+                    push_res(active_arena.tm_rec_rank_reward(active_players.get_mut(&uid).ok_or("user_not_found")?, day, now_ts), client_pushes)
                 }
                 "timeMachineArena.challenge" | "tmArena.challenge" => {
-                    let out = arena.tm_challenge(active_players.get_mut(&uid).unwrap(), copy, now_ts);
+                    let out = active_arena.tm_challenge(active_players.get_mut(&uid).ok_or("user_not_found")?, copy, now_ts);
                     if out.is_ok() {
                         if let Some(tp) = active_daily_task.record_progress_push(uid, 2, 1) {
                             client_pushes.push(tp);
@@ -739,10 +744,10 @@ impl GameplayEngine {
                     push_res(out, client_pushes)
                 }
                 "timeMachineArena.recTodayReward" | "tmArena.recTodayReward" => {
-                    push_res(arena.tm_rec_today_reward(active_players.get_mut(&uid).unwrap(), now_ts), client_pushes)
+                    push_res(active_arena.tm_rec_today_reward(active_players.get_mut(&uid).ok_or("user_not_found")?, now_ts), client_pushes)
                 }
                 "timeMachineArena.recChallengeReward" | "tmArena.recChallengeReward" => {
-                    push_res(arena.tm_rec_challenge_reward(active_players.get_mut(&uid).unwrap(), now_ts), client_pushes)
+                    push_res(active_arena.tm_rec_challenge_reward(active_players.get_mut(&uid).ok_or("user_not_found")?, now_ts), client_pushes)
                 }
 
                 _ => return Ok(None),

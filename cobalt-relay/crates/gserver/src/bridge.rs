@@ -1040,7 +1040,7 @@ pub fn export_gameplay_engines_to_profile(
     profile: &mut PlayerProfile,
 ) {
     if profile.is_tm_profile() {
-        let tm_entries: [(&str, Option<DtoValue>); 13] = [
+        let tm_entries: [(&str, Option<DtoValue>); 15] = [
             ("gp_shop", gameplay.shop.export_player_state_for_realm(uid, true)),
             ("gp_trader_shop", gameplay.trader_shop.export_player_state(uid)),
             ("gp_secondary_raffle", gameplay.tm_secondary_raffle.export_player_state(uid)),
@@ -1053,7 +1053,9 @@ pub fn export_gameplay_engines_to_profile(
             ("gp_tm_dota", gameplay.tm_dota_tower.export_player_state(uid)),
             ("gp_tm_progress", gameplay.tm_progress.export_player_state(uid)),
             ("gp_tm_treasure_box", gameplay.tm_treasure_box.export_player_state(uid)),
-            ("gp_hero_book", gameplay.hero_book.export_player_state(uid)),
+            ("gp_hero_book", gameplay.tm_hero_book.export_player_state(uid)),
+            ("gp_tm_arena", gameplay.tm_arena.export_player_state(uid)),
+            ("gp_super_map", gameplay.super_map.export_player_state(uid)),
         ];
         for (key, val_opt) in tm_entries {
             if let Some(val) = val_opt {
@@ -1108,12 +1110,13 @@ pub fn export_gameplay_engines_to_profile(
         }
     }
     if !has_dedicated_tm {
-        let legacy_tm_entries: [(&str, Option<DtoValue>); 5] = [
+        let legacy_tm_entries: [(&str, Option<DtoValue>); 6] = [
             ("gp_trader_shop", gameplay.trader_shop.export_player_state(uid)),
             ("gp_tm_daily_copy", gameplay.tm_daily_copy.export_player_state(uid)),
             ("gp_tm_dota", gameplay.tm_dota_tower.export_player_state(uid)),
             ("gp_tm_progress", gameplay.tm_progress.export_player_state(uid)),
             ("gp_tm_treasure_box", gameplay.tm_treasure_box.export_player_state(uid)),
+            ("gp_tm_arena", gameplay.tm_arena.export_player_state(uid)),
         ];
         for (key, val_opt) in legacy_tm_entries {
             if let Some(val) = val_opt {
@@ -1194,6 +1197,11 @@ pub fn import_gameplay_engines_from_profile_with_options(
                 .tm_dota_tower
                 .import_player_state(uid, &player_json_to_dto(v));
         }
+        if let Some(v) = profile.raffle_state.get("gp_tm_arena") {
+            gameplay
+                .tm_arena
+                .import_player_state(uid, &player_json_to_dto(v));
+        }
         if let Some(v) = profile.raffle_state.get("gp_tm_progress") {
             gameplay
                 .tm_progress
@@ -1206,7 +1214,17 @@ pub fn import_gameplay_engines_from_profile_with_options(
         }
         if let Some(v) = profile.raffle_state.get("gp_hero_book") {
             gameplay
-                .hero_book
+                .tm_hero_book
+                .import_player_state(uid, &player_json_to_dto(v));
+        }
+        if let Some(v) = profile.raffle_state.get("gp_tm_arena") {
+            gameplay
+                .tm_arena
+                .import_player_state(uid, &player_json_to_dto(v));
+        }
+        if let Some(v) = profile.raffle_state.get("gp_super_map") {
+            gameplay
+                .super_map
                 .import_player_state(uid, &player_json_to_dto(v));
         }
         return;
@@ -1346,6 +1364,11 @@ pub fn import_gameplay_engines_from_profile_with_options(
         if let Some(v) = profile.raffle_state.get("gp_tm_dota") {
             gameplay
                 .tm_dota_tower
+                .import_player_state(uid, &player_json_to_dto(v));
+        }
+        if let Some(v) = profile.raffle_state.get("gp_tm_arena") {
+            gameplay
+                .tm_arena
                 .import_player_state(uid, &player_json_to_dto(v));
         }
         if let Some(v) = profile.raffle_state.get("gp_tm_progress") {

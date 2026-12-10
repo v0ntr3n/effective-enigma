@@ -541,7 +541,7 @@ pub(super) fn mutate_voucher(
 ) -> RpcResult {
     let now_ts = ctx.now_ts;
     let (delta, hids, mod_push) = match ctx.store.mutate_player(ctx.uid, now_ts, |p| {
-        let mut d = try_consume_any_voucher_ticket(p, tickets, now_ts);
+        let mut d = try_consume_any_voucher_ticket(p, tickets, now_ts)?;
         record_full_recharge_with_festivals(p, vip_exp, now_ts);
         let (d_inner, hids, push) = f(p)?;
         d.merge(d_inner);
@@ -570,17 +570,28 @@ pub(super) fn mutate_voucher(
     }))
 }
 
-fn try_consume_any_voucher_ticket(profile: &mut PlayerProfile, ticket_tids: &[u32], _now_ts: u64) -> BagDelta {
+fn try_consume_any_voucher_ticket(
+    profile: &mut PlayerProfile,
+    ticket_tids: &[u32],
+    now_ts: u64,
+) -> Result<BagDelta, PlayerError> {
     let mut delta = BagDelta::new();
     for &tid in ticket_tids {
         if tid >= 10_000 && profile.inventory.count_by_template(tid) > 0 {
-            if let Ok((_, d)) = profile.remove_item_by_template_with_delta(tid, 1) {
-                delta.merge(d);
-                break;
-            }
+            let (_, d) = profile.remove_item_by_template_with_delta(tid, 1)?;
+            delta.merge(d);
+            return Ok(delta);
         }
     }
-    delta
+    if profile.currency(CurrencyType::VoucherCoin) >= 1 {
+        profile.consume_currency(CurrencyType::VoucherCoin, 1, now_ts)?;
+        return Ok(delta);
+    }
+    Err(PlayerError::InsufficientCurrency {
+        currency: CurrencyType::VoucherCoin.vnsg2_key(),
+        available: 0,
+        required: 1,
+    })
 }
 
 pub(super) fn record_full_recharge_with_festivals(profile: &mut PlayerProfile, gold_equiv: u64, now_ts: u64) {

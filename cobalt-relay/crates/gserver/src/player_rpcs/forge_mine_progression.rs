@@ -678,9 +678,9 @@ pub(super) fn try_handle_forge_mine_progression_rpc(
         }
 
         "exploreSoul.attack" => {
-            let gp = ctx.gameplay.players.get(&uid).cloned().unwrap_or_else(|| {
+            let gp = ctx.gameplay.players_map(ctx.is_tm).get(&uid).cloned().unwrap_or_else(|| {
                 let p = ctx.store.get_player(uid).expect("exists");
-                gserver_gameplay::player::PlayerState::new(uid, &p.uname, p.level)
+                crate::bridge::profile_to_gameplay_state_with_store(p, Some(ctx.data_store))
             });
             let team1 = gserver_gameplay::battle_copy::extract_player_combat_units(&gp);
             let team2 = gserver_gameplay::battle_copy::build_stage_team2(300_000, 9_300_000, gp.level);
@@ -972,9 +972,9 @@ pub(super) fn try_handle_forge_mine_progression_rpc(
                 let pits = load_shared_mine_pits(ctx.store, is_cs, is_tm, now_ts, Some((caller_ref, state_key)));
                 let (team1, gp_lv, gp_fc) = if let Some(gp) = ctx
                     .gameplay
-                    .players
+                    .players_map(ctx.is_tm)
                     .get(&caller_ref.uid)
-                    .or_else(|| ctx.gameplay.players.get(&uid))
+                    .or_else(|| ctx.gameplay.players_map(ctx.is_tm).get(&uid))
                 {
                     (
                         gserver_gameplay::battle_copy::extract_player_combat_units(gp),
@@ -1611,9 +1611,9 @@ pub(super) fn try_handle_forge_mine_progression_rpc(
         }
 
         "soulGeneral.attack" => {
-            let gp = ctx.gameplay.players.get(&uid).cloned().unwrap_or_else(|| {
+            let gp = ctx.gameplay.players_map(ctx.is_tm).get(&uid).cloned().unwrap_or_else(|| {
                 let p = ctx.store.get_player(uid).expect("exists");
-                gserver_gameplay::player::PlayerState::new(uid, &p.uname, p.level)
+                crate::bridge::profile_to_gameplay_state_with_store(p, Some(ctx.data_store))
             });
             let team1 = gserver_gameplay::battle_copy::extract_player_combat_units(&gp);
             let team2 = gserver_gameplay::battle_copy::build_stage_team2(300_000, 9_300_000, gp.level);

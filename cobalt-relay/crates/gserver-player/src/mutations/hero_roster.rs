@@ -696,7 +696,15 @@ impl PlayerProfile {
 
         let (pill_tid, req_cnt) = costs[(pos - 1) as usize];
         let mut delta = BagDelta::new();
-        if !cur_map.contains_key(&pos.to_string()) && self.inventory.count_by_template(pill_tid) >= u64::from(req_cnt) {
+        if !cur_map.contains_key(&pos.to_string()) {
+            let avail = self.inventory.count_by_template(pill_tid);
+            if avail < u64::from(req_cnt) {
+                return Err(PlayerError::InsufficientItemCount {
+                    template_id: pill_tid,
+                    available: avail,
+                    required: u64::from(req_cnt),
+                });
+            }
             delta.merge(self.remove_item_by_template_with_delta(pill_tid, req_cnt)?.1);
         }
         cur_map.insert(pos.to_string(), JsonValue::from(pill_tid));
@@ -728,11 +736,20 @@ impl PlayerProfile {
             if cur_map.contains_key(&k) {
                 continue;
             }
-            if self.inventory.count_by_template(pill_tid) >= u64::from(req_cnt) {
-                delta.merge(self.remove_item_by_template_with_delta(pill_tid, req_cnt)?.1);
+            if self.inventory.count_by_template(pill_tid) < u64::from(req_cnt) {
+                continue;
             }
+            delta.merge(self.remove_item_by_template_with_delta(pill_tid, req_cnt)?.1);
             cur_map.insert(k, JsonValue::from(pill_tid));
             inlaid_now.push(pos);
+        }
+        if inlaid_now.is_empty() {
+            let (first_tid, first_req) = costs.first().copied().unwrap_or((1_200_101, 1));
+            return Err(PlayerError::InsufficientItemCount {
+                template_id: first_tid,
+                available: self.inventory.count_by_template(first_tid),
+                required: u64::from(first_req),
+            });
         }
         if let Some(h) = self.heroes.get_mut(&hid) {
             h.hero_pill_rank = rank;

@@ -10,6 +10,14 @@
 //! Achievements (`AchievementData.lua`), and Stamina Supply Banquet (`ActChickenData.lua`, `ActivityChickenProxy.lua`).
 
 
+pub const UTC7_OFFSET_SECS: u64 = 7 * 3_600;
+
+/// Unified UTC+7 (`Asia/Ho_Chi_Minh`) calendar day index used across all daily gameplay rollovers.
+#[inline]
+pub const fn utc7_day_index(now_ts: u64) -> u64 {
+    now_ts.saturating_add(UTC7_OFFSET_SECS) / 86_400
+}
+
 mod arena;
 mod campaign;
 mod combat;

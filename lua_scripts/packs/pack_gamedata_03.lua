@@ -2385,9 +2385,9 @@ end function parseData(a,b)local c=g.databaseManager.heroLegendBookReader local 
 heroLegendMasterReader local e=c:getAllIds()local f={}local h=g.databaseManager.heroLegendChapterReader local i=h:
 getAllIds()local j={}local k={}local l=0 for m=1,#i do j[m]={id=i[m],bookIds={},haveNum=0}k[m]=h:getRowById(m).
 interface_armature end for n,o in ipairs(e)do local p=c:getRowById(o)f[o]={isHave=false,cData=p}table.insert(j[p.chapter
-].bookIds,o)end for q,r in ipairs(type(b)=="table"and b or{})do f[r].isHave=true local s=c:getRowById(r)g.attrUtil:
-addAttrs(a.attrMap,s.activate_attribute_base)g.attrUtil:addAttrs(a.bonusAttrMap,s.activate_attribute_pencent)j[s.chapter
-].haveNum=j[s.chapter].haveNum+1 l=l+1 end a.allOpenNum=l a.masterLv=d:getMasterLevel(l)a.masterAttrMap=d:getAllAttr(a.
+].bookIds,o)end for q,r in ipairs(type(b)=="table"and b or{})do if f[r]then f[r].isHave=true local s=c:getRowById(r)if s then g.attrUtil:
+addAttrs(a.attrMap,s.activate_attribute_base)g.attrUtil:addAttrs(a.bonusAttrMap,s.activate_attribute_pencent)if j[s.chapter]then j[s.chapter
+].haveNum=j[s.chapter].haveNum+1 end l=l+1 end end end a.allOpenNum=l a.masterLv=d:getMasterLevel(l)a.masterAttrMap=d:getAllAttr(a.
 masterLv)a.bookData=f a.chapterRes=k a.chapterTable=j a:push2FixedTimeRefreshData()a:initRedPoint()if not
 hasNotification(g.noteConst.BAG_DATA_CHANGE,a)then regNotification(g.noteConst.BAG_DATA_CHANGE,a.onBagDataChange,a)end
 end function initHalidomFixIds(a)a.halidomFixIds={}local b=g.databaseManager.currentConfigReader:getConfig()for c,d in
