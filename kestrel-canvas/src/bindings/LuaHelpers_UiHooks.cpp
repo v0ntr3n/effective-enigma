@@ -93,10 +93,9 @@ int hookWidgetLoadTexImpl(lua_State* L, CallFn&& call, bool trackNormalVisual = 
 }
 
 int hook_ImageView_create(lua_State* L) {
-    lua_CFunction orig = lua_tocfunction(L, lua_upvalueindex(1));
-    const int nArgs = lua_gettop(L);
-    if (orig) {
-        const int nRet = orig(L);
+    if (lua_isfunction(L, lua_upvalueindex(1))) {
+        const int nArgs = lua_gettop(L);
+        const int nRet  = callOriginalMethod(L);
         if (nRet >= 1) {
             if (auto* iv = lb::getAxObject<ax::ui::ImageView>(L, -1);
                 iv && nArgs <= 1 && iv->getRenderFile().file.empty()) {
@@ -112,10 +111,9 @@ int hook_ImageView_create(lua_State* L) {
 }
 
 int hook_Button_create(lua_State* L) {
-    lua_CFunction orig = lua_tocfunction(L, lua_upvalueindex(1));
-    const int nArgs = lua_gettop(L);
-    if (orig) {
-        const int nRet = orig(L);
+    if (lua_isfunction(L, lua_upvalueindex(1))) {
+        const int nArgs = lua_gettop(L);
+        const int nRet  = callOriginalMethod(L);
         if (nRet >= 1) {
             if (auto* btn = lb::getAxObject<ax::ui::Button>(L, -1);
                 btn && nArgs <= 1 && btn->getNormalFile().file.empty()) {
@@ -144,9 +142,17 @@ void syncListViewLayoutIfNonEmpty(ax::ui::ListView* lv) {
 }
 
 int hook_ListView_syncLayoutAndForward(lua_State* L) {
-    syncListViewLayoutIfNonEmpty(lb::getAxObject<ax::ui::ListView>(L, 1));
-    lua_CFunction orig = lua_tocfunction(L, lua_upvalueindex(1));
-    return orig ? orig(L) : 0;
+    if (auto* lv = lb::getAxObject<ax::ui::ListView>(L, 1); lv && !lv->getItems().empty()) {
+        return lb::preserveArgsAroundReentryAndForward(
+            L,
+            [lv]() {
+                lv->retain();
+                syncListViewLayoutIfNonEmpty(lv);
+                lv->release();
+            },
+            &callOriginalMethod);
+    }
+    return callOriginalMethod(L);
 }
 
 int hook_ListView_refreshView(lua_State* L) {

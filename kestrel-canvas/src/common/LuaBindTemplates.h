@@ -18,6 +18,7 @@ extern "C" {
 #include <tuple>
 #include <type_traits>
 #include <utility>
+#include <vector>
 
 namespace gclient::lua_bind {
 
@@ -259,6 +260,60 @@ inline void wrapMetatableMethods(lua_State* L,
         }
     }
     lua_pop(L, 1);
+}
+
+// Preserves Lua stack arguments [1..nArgs] in LUA_REGISTRYINDEX across a C++ pre-step
+// that may re-enter Lua via Axmol LuaStack::executeFunctionByHandler (which calls lua_settop(L, 0)),
+// then restores the exact arguments and unrefs all registry slots BEFORE invoking `forwardFn(L)`.
+template <typename PreFn, typename ForwardFn>
+inline int preserveArgsAroundReentryAndForward(lua_State* L, PreFn&& preFn, ForwardFn&& forwardFn) {
+    const int nArgs = lua_gettop(L);
+    {
+        int              stackRefs[8];
+        std::vector<int> heapRefs;
+        int*             refs = stackRefs;
+        if (nArgs > 8) {
+            heapRefs.assign(static_cast<size_t>(nArgs), LUA_NOREF);
+            refs = heapRefs.data();
+        } else {
+            for (int i = 0; i < nArgs; ++i) stackRefs[i] = LUA_NOREF;
+        }
+
+        struct RefCleanupGuard {
+            lua_State* state;
+            int*       arr;
+            int        count;
+            ~RefCleanupGuard() {
+                for (int i = 0; i < count; ++i) {
+                    if (arr[i] != LUA_NOREF && arr[i] != LUA_REFNIL) {
+                        luaL_unref(state, LUA_REGISTRYINDEX, arr[i]);
+                        arr[i] = LUA_NOREF;
+                    }
+                }
+            }
+        } cleanup{L, refs, nArgs};
+
+        for (int i = 0; i < nArgs; ++i) {
+            lua_pushvalue(L, i + 1);
+            refs[i] = luaL_ref(L, LUA_REGISTRYINDEX);
+        }
+
+        preFn();
+
+        lua_settop(L, 0);
+        if (nArgs > 0) lua_checkstack(L, nArgs + 4);
+        for (int i = 0; i < nArgs; ++i) {
+            if (refs[i] == LUA_REFNIL || refs[i] == LUA_NOREF) {
+                lua_pushnil(L);
+            } else {
+                lua_rawgeti(L, LUA_REGISTRYINDEX, refs[i]);
+                luaL_unref(L, LUA_REGISTRYINDEX, refs[i]);
+                refs[i] = LUA_NOREF;
+            }
+        }
+        cleanup.count = 0;
+    }
+    return forwardFn(L);
 }
 
 } // namespace gclient::lua_bind

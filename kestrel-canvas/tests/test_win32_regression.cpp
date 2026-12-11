@@ -4,6 +4,7 @@
 #include "assets/SpineJsonCompat.h"
 #include "assets/KestrelScriptVFS.h"
 #include "common/KestrelJson.h"
+#include "common/LuaBindTemplates.h"
 #include "assets/XmlbArmatureLoader.h"
 #if defined(GCLIENT_TEST_EGL_GL)
 #define GL_GLEXT_PROTOTYPES 1
@@ -4958,6 +4959,69 @@ bool testPbLocalTextureNormalizationFallbackRootsAndPlaceholders() {
     return true;
 }
 
+// 31. Preserve Lua arguments across re-entrant ListView::doLayout -> LuaStack::clean() (lua_settop(L, 0))
+bool testPreserveLuaArgsAcrossReentrantStackWipe() {
+    ScopedLuaVm vm;
+    lua_State* L = vm.L;
+    REQUIRE_TRUE(L != nullptr);
+
+    auto wrappedHook = +[](lua_State* s) -> int {
+        return gclient::lua_bind::preserveArgsAroundReentryAndForward(
+            s,
+            [s]() {
+                // Simulate Axmol LuaStack::executeFunctionByHandler -> clean() wiping the Lua stack
+                lua_settop(s, 0);
+                lua_pushstring(s, "stray_callback_value");
+            },
+            [](lua_State* st) -> int {
+                const int nargs = lua_gettop(st);
+                lua_pushvalue(st, lua_upvalueindex(1));
+                lua_insert(st, 1);
+                lua_call(st, nargs, LUA_MULTRET);
+                return lua_gettop(st);
+            });
+    };
+
+    // Original method expects exact (self, nil, "ok", 42) — would fail with argc=-1 if stack was wiped
+    const char* origScript =
+        "return function(self, optNil, tag, num)\n"
+        "  assert(type(self) == 'table' and self.id == 77, 'missing self')\n"
+        "  assert(optNil == nil, 'nil arg corrupted')\n"
+        "  assert(tag == 'ok' and num == 42, 'trailing args corrupted')\n"
+        "  return self.id + num, tag\n"
+        "end\n";
+    REQUIRE_EQ(luaL_loadstring(L, origScript), 0);
+    REQUIRE_EQ(lua_pcall(L, 0, 1, 0), 0);
+    lua_pushcclosure(L, wrappedHook, 1);
+    lua_setglobal(L, "__test_lv_hook");
+
+    const char* callScript =
+        "local self = { id = 77 }\n"
+        "local sum, tag = __test_lv_hook(self, nil, 'ok', 42)\n"
+        "assert(sum == 119 and tag == 'ok', 'unexpected return')\n"
+        "return 'ok'\n";
+    REQUIRE_EQ(luaL_loadstring(L, callScript), 0);
+    REQUIRE_EQ(lua_pcall(L, 0, 1, 0), 0);
+    REQUIRE_EQ(std::string(lua_tostring(L, -1)), std::string("ok"));
+    lua_pop(L, 1);
+
+    // Also test >8 args (heapRefs path)
+    const char* wideScript =
+        "return function(a1,a2,a3,a4,a5,a6,a7,a8,a9,a10)\n"
+        "  return a1 + a2 + a3 + a4 + a5 + a6 + a7 + a8 + a9 + a10\n"
+        "end\n";
+    REQUIRE_EQ(luaL_loadstring(L, wideScript), 0);
+    REQUIRE_EQ(lua_pcall(L, 0, 1, 0), 0);
+    lua_pushcclosure(L, wrappedHook, 1);
+    lua_setglobal(L, "__test_lv_wide");
+
+    REQUIRE_EQ(luaL_loadstring(L, "return __test_lv_wide(1,2,3,4,5,6,7,8,9,10)"), 0);
+    REQUIRE_EQ(lua_pcall(L, 0, 1, 0), 0);
+    REQUIRE_EQ(static_cast<int>(lua_tonumber(L, -1)), 55);
+    lua_pop(L, 1);
+    return true;
+}
+
 } // namespace
 
 int main() {
@@ -4992,5 +5056,6 @@ int main() {
     suite.run("28_HeaderTitleBackBtnClamp_TextWordWrap_And_NodeNullChildGuard", testHeaderTitleBackBtnClampWordWrapAndNodeNullChildGuard);
     suite.run("29_SanitizeVnTextSingleReturn_LabelNumberCoercion_Heartbeat35s_And_LoopbackReconnect", testSanitizeVnTextSingleReturnLabelNumberAndLoopbackReconnect);
     suite.run("30_PbLocalTextureNormalization_FallbackRoots_And_NonAsciiPlaceholderSuppression", testPbLocalTextureNormalizationFallbackRootsAndPlaceholders);
+    suite.run("31_ListViewSyncLayout_PreserveLuaArgsAcrossReentrantStackWipe", testPreserveLuaArgsAcrossReentrantStackWipe);
     return suite.finishWithBanner();
 }
