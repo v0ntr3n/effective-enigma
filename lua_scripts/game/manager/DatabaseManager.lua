@@ -355,6 +355,8 @@ function clearCache(self)local map=type(self)=="table"and rawget(self,"_readers"
 _clearSingleReaderCache(reader)end end local dbLoaded=package and package.loaded and package.loaded["game.dbReader.DbControllor"]
 if type(dbLoaded)=="table"and type(dbLoaded.ins)=="function"then local ok,ctrl=pcall(dbLoaded.ins,dbLoaded)
 if ok and ctrl and type(ctrl.clearAllTb)=="function"then pcall(ctrl.clearAllTb,ctrl)end end end
+local HOT_READERS={heroReader=true,itemReader=true,skillReader=true,affixReader=true,armReader=true,treasureReader=true,currentConfigReader=true,levelUpExpReader=true,vipReader=true,copyReader=true,shopConfigReader=true,openSwitchReader=true,priceIconReader=true,awakeReader=true,petReader=true,godAnimalReader=true}
+function clearColdCache(self)local map=type(self)=="table"and rawget(self,"_readers")or nil if map then for k,reader in pairs(map)do if not HOT_READERS[k]then _clearSingleReaderCache(reader)end end end end
 function dispose(self)if type(self)=="table"then self:clearCache()local map=rawget(self,"_readers")if map then
 for k in pairs(map)do rawset(self,k,nil)map[k]=nil end end end if _ins==self or self==_M_CLS then _ins=nil
 end end

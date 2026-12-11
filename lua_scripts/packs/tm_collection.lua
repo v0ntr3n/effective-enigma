@@ -121,7 +121,7 @@ local c=b.entrance_effect if not c or#c==0 then return end local d={[1]="_image_
 3]="_image_dress",[4]="_image_godArm",[5]="_image_pierre"}for e,f in pairs(c)do if a:checkIsCanShowEff(f,e)and not a[
 "IsShowEff_"..f]then a["IsShowEff_"..f]=true local h={}h.type=g.modelConst.MT_NORMALEFFECT h.motion_id=f h.path=
 "MagicEffect/"local i=g.actionDisplayManager:getActionSprite(h)i:play()i:setPosition(ccp(a[PANEL_NODE[e]]:getContentSize().
-width/2,a[PANEL_NODE[e]]:getContentSize().height/2))a[PANEL_NODE[e]]:addNode(i)a[d[e]]:setVisible(false)end end end _B(_M,
+width/2,a[PANEL_NODE[e]]:getContentSize().height/2))a[PANEL_NODE[e]]:addNode(i)a._nodeEffectSprites=a._nodeEffectSprites or{}table.insert(a._nodeEffectSprites,i)a[d[e]]:setVisible(false)end end end _B(_M,
 "updateCurIndex",7031,"removeEffect",2,"dispose",3800)_BT(_M,"getName",386)end)_R(
 "game/game_TM/modules_TM/collection/CollectionMainPanel",function(...)module(...,_SU"BasePanel",_PS)CollectionProxy=_RT
 "collection.CollectionProxy"ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"LessTimeLabelAdapter=_RU

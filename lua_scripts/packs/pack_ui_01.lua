@@ -287,18 +287,18 @@ function setCellType(a,b)a._cellType=b end function ctor(a)super.ctor(a)a._isScl
 a._cellType="ç√ß√©∑©∫∑∫∫˙"end _B(_M,"createInstance",199)function setData(a,b,c)a.data=b end function clearData(a)a.data
 =nil end _B(_M,"setSelected",36,"cancelSelected",2)function resetCellMessage(a,b)a.pos=b end function dispose(a)a._cellType
 =nil a.data=nil super.dispose(a)end end)_R("ui/BaseNumberImage",function(...)module(...,seeall("lib.Class"),_PS)
-_basePath=nil _url_map=nil _gap=nil _text=nil _container=nil function new(a,b,c)if b==nil then Logger.showFatal(
-"BaseNumberImage中接收的type是nil，请确认")return end local d=super.new(a)d:setGap(c)d._basePath=b CCSpriteFrameCache:sharedSpriteFrameCache():addSpriteFramesWithFile(
-string.format("%s%s.plist","gameImage/number/",b))d._container=CCSpriteBatchNode:create(string.format("%s%s.pvr.ccz",
+_basePath=nil _url_map=nil _gap=nil _text=nil _container=nil local _loadedNumPlists={}function new(a,b,c)if b==nil then Logger.showFatal(
+"BaseNumberImage中接收的type是nil，请确认")return end local d=super.new(a)d:setGap(c)d._basePath=b local sfc=CCSpriteFrameCache:sharedSpriteFrameCache()if not _loadedNumPlists[b]or not sfc:spriteFrameByName(b.."0.png")then sfc:addSpriteFramesWithFile(
+string.format("%s%s.plist","gameImage/number/",b))_loadedNumPlists[b]=true end d._container=CCSpriteBatchNode:create(string.format("%s%s.pvr.ccz",
 "gameImage/number/",b))d:addNode(d._container)d:_initMap()return d end function _initMap(a)a._url_map={}a._url_map["0"]=
 "0"a._url_map["1"]="1"a._url_map["2"]="2"a._url_map["3"]="3"a._url_map["4"]="4"a._url_map["5"]="5"a._url_map["6"]="6"a._url_map[
 "7"]="7"a._url_map["8"]="8"a._url_map["9"]="9"a._url_map[":"]="Colon"a._url_map["/"]="Div"a._url_map["%"]="Per"a._url_map[
 "+"]="Plus"a._url_map["-"]="Sub"a._url_map["."]="Point"a._url_map["x"]="Mul"a._url_map["X"]="Mul"a._url_map[lang(
 "ui_3210")]="Wan"a._url_map[lang("translate_2886")]="Yi"end function setGap(a,b)a._gap=b or 0 a._gap=tonumber(a._gap)a:setText(
-a._text)end function setText(a,b)a._text=tostring(b)if b==nil then return end a:_clearAllImage()local c=nil local d=nil
+a._text)end function setText(a,b)a._text=tostring(b)if b==nil then return end a:_clearAllImage()local c=nil local d=nil local sfc=CCSpriteFrameCache:sharedSpriteFrameCache()
 local e=0 local f=g.stringUtil.utfStrToTable(b)local h=#f local i=0 local j=""for k=1,h do d=f[k]local l=true if not a._url_map[
 d]then l=false j=j..d if k==h then d=j l=true end end if a._url_map[j]then d=j j=""l=true end if l then c=a:_getImagePath(
-d)local m=CCSprite:createWithSpriteFrameName(c)m:setScale(1)a._container:addChild(m)m:setPosition(ccp(e,0))m:setAnchorPoint(
+d)if c and not sfc:spriteFrameByName(c)then sfc:addSpriteFramesWithFile(string.format("%s%s.plist","gameImage/number/",a._basePath))end local m=CCSprite:createWithSpriteFrameName(c)m:setScale(1)a._container:addChild(m)m:setPosition(ccp(e,0))m:setAnchorPoint(
 ccp(0,0))e=m:getPositionX()+a._gap+m:getContentSize().width if i<m:getContentSize().height then i=m:getContentSize().height
 end end end a:setSize(CCSize(e,i))end function getWidth(a)return a:getSize().width end function _clearAllImage(a)a._container:removeAllChildrenWithCleanup(
 true)end function _getImagePath(a,b)local c=a._url_map[b]if c==nil then Logger.showFatal(string.format("没有找到对应的图片名称%s",b))
@@ -323,7 +323,7 @@ self._rootLayout)elseif type(self.addChild)=="function"then self:addChild(self._
 "%s%s.png",g.resPathConst.PublicSource,"word/public_word_kongbai"))tipImg:setPosition(ccp(g.config.designSize.width*.5,5))
 self:addChild(tipImg)g.util:adapterNodePosition(tipImg,false)local action1=CCFadeOut:create(1.5)local action2=CCFadeIn:create(
 1.5)local array=CCArray:create()array:addObject(action1)array:addObject(action2)tipImg:runAction(CCRepeatForever:create(
-CCSequence:create(array)))self._tipImg=tipImg end g.util:adapterNodePosition(self._rootLayout,false)else self:clearRootLayout()
+CCSequence:create(array)))self._tipImg=tipImg end g.util:adapterNodePosition(self._rootLayout,false)local pm=g and g.moduleManager and g.moduleManager.moduleManagerController and g.moduleManager.moduleManagerController.panelManager if pm and pm._syncSceneVisibility then pcall(pm._syncSceneVisibility,pm)end else self:clearRootLayout()
 end end function resetVisibleStatus(self,b)end function clickOutSideHandler(self)self:close()end function
 clearRootLayout(self)if self._tipImg then if not tolua.isnull(self._tipImg)then if self._tipImg:getParent()then self._tipImg:removeFromParentAndCleanup(
 true);end end self._tipImg=nil end if self._rootLayout then if not tolua.isnull(self._rootLayout)then self._rootLayout:setTouchEnabled(

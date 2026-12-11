@@ -4196,7 +4196,7 @@ end if f.setScale then f:setScale(1)end if f.setOpacity then f:setOpacity(255)en
 end end end end if c then c()end end function closeByPop(a,b,c)if b and b.stopAllActions then b:stopAllActions()end if c
 then c()end end function shakeScreen(a,b,c,d,e,f,g)if g then g()end end end)_R("game/manager/PanelManager",function()
 return function(...)module(...,seeall"lib.Class",_PS)MAX_PRIORITY=g.touchPriorityManager:getPriorityByType(g.touchPriorityManager.PANELLAYER)
-ACTION_DEFAULT=0 ACTION_POP=1 panelMap=nil function ctor(a)a.panelMap={}end function getPanelByName(a,b)local c=a.panelMap
+ACTION_DEFAULT=0 ACTION_POP=1 panelMap=nil function ctor(a)a.panelMap={}a._lastPurgeAt=0 end local function _isOpaqueFullScreenPanel(name,panel)if not name or not panel or(tolua and tolua.isnull and tolua.isnull(panel))then return false end if panel.isVisible and not panel:isVisible()then return false end if panel._rootLayout~=nil then return false end local low=string.lower(tostring(name))if string.find(low,"tips",1,true)or string.find(low,"poppanel",1,true)or string.find(low,"alert",1,true)then return false end if g and g.moduleManager and type(g.moduleManager.checkIsFullScreenPanel)=="function"then local ok,fs=pcall(g.moduleManager.checkIsFullScreenPanel,name)return ok and fs==true end return false end function _syncSceneVisibility(a)local sl=g and g.layerManager and g.layerManager.sceneLayer if not sl or(tolua and tolua.isnull and tolua.isnull(sl))then return end local hasOpaque=false for name,entry in pairs(a.panelMap or{})do if entry and _isOpaqueFullScreenPanel(name,entry.panel)then hasOpaque=true break end end if sl.setVisible then pcall(sl.setVisible,sl,not hasOpaque)end end function _purgeAfterPanelClose(a)local now=os.clock()if now-(a._lastPurgeAt or 0)<3 then return end a._lastPurgeAt=now if g and g.spineSpriteManager and type(g.spineSpriteManager.clearSpineCache)=="function"then pcall(g.spineSpriteManager.clearSpineCache,g.spineSpriteManager)end local sfc=CCSpriteFrameCache and CCSpriteFrameCache:sharedSpriteFrameCache()if sfc and sfc.removeUnusedSpriteFrames then pcall(sfc.removeUnusedSpriteFrames,sfc)end local tc=CCTextureCache and CCTextureCache:sharedTextureCache()if tc and tc.removeUnusedTextures then pcall(tc.removeUnusedTextures,tc)end end function getPanelByName(a,b)local c=a.panelMap
 and a.panelMap[b]if c and c.panel and not tolua.isnull(c.panel)then return c.panel end return nil end function
 getAllPriorityInfo(a)local b={}for c,d in pairs(a.panelMap or{})do local e=d and d.panel if e and not tolua.isnull(e)
 then b[#b+1]=string.format("----%s====%d",tostring(e:getName()or""),tonumber(e:getTouchPriority())or 0)end end return b
@@ -4209,12 +4209,12 @@ if d==nil then end local f=a.panelMap[b]local h if f then h=f.panel if h~=nil an
 ~=d then a:close(b)g.moduleManager.open(b,c)return nil end local i=tonumber(h:getTouchPriority())or(MAX_PRIORITY+1)local
 j={}for k,l in pairs(a.panelMap)do j[k]=l end for m,n in pairs(j)do if n.sceneName==d and n.panel and not tolua.isnull(n.panel)
 then local o=tonumber(n.panel:getTouchPriority())or(MAX_PRIORITY+1)if i>o then a:close(m)end end end h:reOpen(c)if a.panelMap[
-b]and not tolua.isnull(h)then h:setVisible(true)end return nil else a.panelMap[b]=nil end end h=require(b):new(nil,c,e)
+b]and not tolua.isnull(h)then h:setVisible(true)end a:_syncSceneVisibility()return nil else a.panelMap[b]=nil end end h=require(b):new(nil,c,e)
 if h==nil or tolua.isnull(h)or h._closedDuringCtor then if h~=nil and not tolua.isnull(h)and not h._isDisposed then if h._closedDuringCtor
 then if h.clearRootLayout then h:clearRootLayout()end h._basePanelLayoutBg=nil h._isDisposed=true else h:dispose()end
 end a.panelMap[b]=nil return nil end h._ctorCompleted=true g.layerManager.panelLayer:addChild(h)local p=a:_getMinPriority(
 d)if h.setTouchPriorityForSelf then h:setTouchPriorityForSelf(p)end a.panelMap[b]={panel=h,sceneName=d}if h.showFinished
-then h:showFinished()end if not a.panelMap[b]or tolua.isnull(h)then return nil end return h end function _getMinPriority(
+then h:showFinished()end if not a.panelMap[b]or tolua.isnull(h)then a:_syncSceneVisibility()return nil end a:_syncSceneVisibility()return h end function _getMinPriority(
 a,b)local c=g.layerManager.panelLayer:getChildrenCount()local d=MAX_PRIORITY+1 if c==0 then return d end local e=false
 for f,h in pairs(a.panelMap)do if h.sceneName==b and h.panel and not tolua.isnull(h.panel)then e=true local i=tonumber(h.panel:getTouchPriority())
 or d if i<d then d=i end end end if e then return d-8 end return d end function checkHasOpenPanel(a,b)local c=a.panelMap
@@ -4229,18 +4229,18 @@ g.layerManager.panelLayer then g.layerManager.panelLayer:removeChild(d,true)else
 end end,1)else d:removeFromParentAndCleanup(true)end end end function closeByPop(a,b)a:closeByDefault(b)end function
 showPanel(a,b)local c={}for d,e in pairs(a.panelMap or{})do if e.sceneName==b then c[#c+1]=e end end for f,g in ipairs(c)
 do local h=g.panel if h and not tolua.isnull(h)then if h.backPanel then h:backPanel()end if not tolua.isnull(h)and not h._isDisposed
-then h:setVisible(true)h:setTouchEnabled(true)end end end end function hidePanel(a,b)local c={}for d,e in pairs(a.panelMap
+then h:setVisible(true)h:setTouchEnabled(true)end end end a:_syncSceneVisibility()end function hidePanel(a,b)local c={}for d,e in pairs(a.panelMap
 or{})do if e.sceneName==b then c[#c+1]=e end end for f,g in ipairs(c)do local h=g.panel if h and not tolua.isnull(h)then
 if h.hidePanel then h:hidePanel()end if not tolua.isnull(h)and not h._isDisposed then h:setVisible(false)h:setTouchEnabled(
-false)end end end end function forceCloseAllPanel(a,b)local c={}for d,e in pairs(a.panelMap or{})do if e.sceneName==b
+false)end end end a:_syncSceneVisibility()end function forceCloseAllPanel(a,b)local c={}for d,e in pairs(a.panelMap or{})do if e.sceneName==b
 then c[#c+1]=e.panel a.panelMap[d]=nil end end for f=1,#c do local g=c[f]if g and not tolua.isnull(g)then a:closeByDefault(
-g)end end end function getAllPanelByCurScene(a,b,c)local d={}for e,f in pairs(a.panelMap or{})do if f.sceneName==b and f.panel
+g)end end a:_syncSceneVisibility()if#c>0 then a:_purgeAfterPanelClose()end end function getAllPanelByCurScene(a,b,c)local d={}for e,f in pairs(a.panelMap or{})do if f.sceneName==b and f.panel
 and not tolua.isnull(f.panel)then d[#d+1]=f.panel end end local function g(a,b)local d=tonumber(a:getTouchPriority())or
 0 local e=tonumber(b:getTouchPriority())or 0 if c then return d<e end return d>e end table.sort(d,g)return d end if not
 _G.__ensureCrash4LoadingToTownUafGuardsV12 then pcall(require,"core.BaseProxy")end if _G.__ensureCrash4LoadingToTownUafGuardsV12
 then pcall(_G.__ensureCrash4LoadingToTownUafGuardsV12)end function close(a,b)if b==nil or not a.panelMap then return nil
-end local c=a.panelMap[b]if not c then return nil end a.panelMap[b]=nil local d=c.panel if d==nil or tolua.isnull(d)then
-return nil end if d.actionType==ACTION_POP then a:closeByPop(d)else a:closeByDefault(d)end end function closeByDefault(a,
+end local c=a.panelMap[b]if not c then return nil end local wasFs=_isOpaqueFullScreenPanel(b,c.panel)a.panelMap[b]=nil local d=c.panel if d==nil or tolua.isnull(d)then
+a:_syncSceneVisibility()return nil end if d.actionType==ACTION_POP then a:closeByPop(d)else a:closeByDefault(d)end a:_syncSceneVisibility()if wasFs then a:_purgeAfterPanelClose()end end function closeByDefault(a,
 b)if b==nil or tolua.isnull(b)then return end pcall(function()if b.setTouchEnabled then b:setTouchEnabled(false)end if b.setVisible
 then b:setVisible(false)end if b.stopAllActions then b:stopAllActions()end end)if not b._isDisposed then pcall(b.dispose,
 b)end if b.clearUserData and not tolua.isnull(b)then pcall(b.clearUserData,b)end if _G.__deferDestroyCCNodeV12 then _G.__deferDestroyCCNodeV12(
@@ -4447,17 +4447,17 @@ checkRoyalCityRedP(a)local b=g.databaseManager.royalCityConfigReader and g.datab
 f]and a.buildingsStageRpFuns[f]()==true then d=true break end end sendNotification(g.menuConst.NOTE_MAIN_MENU_SHOW_RED_POINT,{
 key=g.menuConst.MAIN_MENU_HUANGCHENG,isShow=d})end function clearState(a)sendNotification(g.menuConst.NOTE_MAIN_MENU_SHOW_RED_POINT,{
 key=g.menuConst.MAIN_MENU_HUANGCHENG,isShow=false})end end)_R("game/manager/SceneManager",function(...)module(...,seeall(
-"lib.Class"),_PS)currentScene=nil sceneMap=nil currentSceneName=nil function new(a)local b=super.new(a)b.sceneMap={}
+"lib.Class"),_PS)currentScene=nil sceneMap=nil currentSceneName=nil function _softPurgeSceneMemory(a)local sl=g and g.layerManager and g.layerManager.sceneLayer if sl and not(tolua and tolua.isnull and tolua.isnull(sl))and sl.setVisible then pcall(sl.setVisible,sl,true)end local okJ,juc=pcall(require,"ui.JsonUiCache")if okJ and type(juc)=="table"and type(juc.ins)=="function"then local inst=juc:ins()if inst and type(inst.clearCache)=="function"then pcall(inst.clearCache,inst)end end if g and g.spineSpriteManager and type(g.spineSpriteManager.clearSpineCache)=="function"then pcall(g.spineSpriteManager.clearSpineCache,g.spineSpriteManager)end local sfc=CCSpriteFrameCache and CCSpriteFrameCache:sharedSpriteFrameCache()if sfc and sfc.removeUnusedSpriteFrames then pcall(sfc.removeUnusedSpriteFrames,sfc)end local tc=CCTextureCache and CCTextureCache:sharedTextureCache()if tc and tc.removeUnusedTextures then pcall(tc.removeUnusedTextures,tc)end if g and g.databaseManager and type(g.databaseManager.clearColdCache)=="function"then pcall(g.databaseManager.clearColdCache,g.databaseManager)end collectgarbage("step",200)end function new(a)local b=super.new(a)b.sceneMap={}
 return b end function getAllPriorityInfo(a)local b={}for c,d in ipairs(a.sceneMap)do local e=d.scene b[#b+1]=string.format(
 "----%s====%d",d.path,e:getTouchPriority())end return b end function fixedTimeRefreshView(a)for b,c in ipairs(a.sceneMap or{})
 do if c and c.scene and not tolua.isnull(c.scene)and c.scene.fixedTimeRefreshView then pcall(c.scene.fixedTimeRefreshView,c.scene)end end end function open(a,b,c,d,e,f)if _isMainlineRootScene(b)then _exitTMBeforeMain()end
 if a.currentSceneName==b then return false end if a:_checkIsOpened(b)then while true do local h=a.sceneMap[#a.sceneMap]
 local i=h.scene if h.path~=b then table.remove(a.sceneMap,#a.sceneMap)if i~=nil and not(tolua and tolua.isnull and tolua.isnull(
 i))then i:dispose()i=tolua.cast(i,"CCLayer")if i~=nil and not(tolua and tolua.isnull and tolua.isnull(i))then i:removeFromParentAndCleanup(
-true)end i=nil end else a:setCurrentScene(i,h.path)a.currentScene:backScene()i:setVisible(true)i:setTouchEnabled(true)
+true)end i=nil end else a:setCurrentScene(i,h.path)a.currentScene:backScene()i:setVisible(true)i:setTouchEnabled(true)a:_softPurgeSceneMemory()
 break end end return false end local prevName=a.currentSceneName a.currentSceneName=b a._isCb=false a._isEnterShown=
 false local function j()a._isCb=true if a._isEnterShown then a._isEnterShown=false a:_sceneChangedCb(d)if f then f()end
-CCTextureCache:sharedTextureCache():removeUnusedTextures()end end local function k()local f=require(b):new(c,j)g.layerManager.sceneLayer:addChild(
+a:_softPurgeSceneMemory()end end local function k()local f=require(b):new(c,j)g.layerManager.sceneLayer:addChild(
 f,999)local h=nil if d~=true then h=g.touchPriorityManager:getPriorityByType(g.touchPriorityManager.SCENELAYER)else h=g.touchPriorityManager:getPriorityByType(
 g.touchPriorityManager.SCENELAYER)-#a.sceneMap*4 end f:setTouchPriorityForSelf(h)a.sceneMap[#a.sceneMap+1]={path=b,scene
 =f}f:enterShow(c)a._isEnterShown=true if not e or a._isCb then j()end end if not e then g.loadingManager:showSwitchLoading()
@@ -4473,7 +4473,7 @@ then a.currentScene:hideScene()a.currentScene:setVisible(false)a.currentScene:se
 closeCurrentScene(a)local nextEntry=(#a.sceneMap>1)and a.sceneMap[#a.sceneMap-1]or nil if nextEntry and
 _isMainlineRootScene(nextEntry.path)then _exitTMBeforeMain()end a:disposeCurrentScene()if#a.sceneMap>0 then local b=a.sceneMap[
 #a.sceneMap]if _isMainlineRootScene(b.path)then _exitTMBeforeMain()end a:setCurrentScene(b.scene,b.path)b.scene:setVisible(
-true)b.scene:setTouchEnabled(true)a.currentScene:backScene()else Logger.showFatal("已经没有可显示的scene，设计出错啦，终于见底了吧！！！")end
+true)b.scene:setTouchEnabled(true)a.currentScene:backScene()a:_softPurgeSceneMemory()else Logger.showFatal("已经没有可显示的scene，设计出错啦，终于见底了吧！！！")end
 end function disposeCurrentScene(a)if a.currentScene~=nil then for b=#a.sceneMap,1,-1 do if a.currentScene==a.sceneMap[b].scene
 then table.remove(a.sceneMap,b)end end if not(tolua and tolua.isnull and tolua.isnull(a.currentScene))then a.currentScene:dispose()
 end local c=tolua.cast(a.currentScene,"CCLayer")if c~=nil and not(tolua and tolua.isnull and tolua.isnull(c))then c:removeFromParentAndCleanup(

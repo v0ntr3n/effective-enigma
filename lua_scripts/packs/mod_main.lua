@@ -316,7 +316,7 @@ nil self.activityNotifyTipsBtn=nil self.openFuncTipsBtn=nil g.assetManager:remov
 self)end function regGuide(self)if not self._isShowEnd then return end if not self._isInitEnd then return end if self.
 funcMenu~=nil and self.menu~=nil and self.activityMenu~=nil and not tolua.isnull(self.funcMenu)and not tolua.isnull(self.menu
 )and not tolua.isnull(self.activityMenu)then self.funcMenu:regGuide()self.menu:regGuide()self.activityMenu:regGuide()end end
-function initTimeScale(self)local ud=CCUserDefault:sharedUserDefault()local mig_key=tostring(g.pid or"")..
+function initTimeScale(self)local ud=CCUserDefault:sharedUserDefault()local fpsLim=ud:getIntegerForKey("note_fps_limit")if fpsLim~=30 then fpsLim=60 end CCDirector:sharedDirector():setAnimationInterval(1/fpsLim)local mig_key=tostring(g.pid or"")..
 "_smooth_ui_speed_v1"if not ud:getBoolForKey(mig_key)then ud:setBoolForKey(g.pid..g.noteConst.NOTE_QUICK_OPEN,false)ud:
 setBoolForKey(mig_key,true)ud:flush()end local time_scale=g.
 localDataManager:getNumber(g.pid..g.noteConst.NOTE_TIME_SCALE)or 0 local speed_open=ud:getBoolForKey(g.pid..g.noteConst.

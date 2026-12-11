@@ -276,7 +276,7 @@ getCollectionConfigStaticData()[a._curIndex or 1]local c=b.entrance_effect if no
 "_image_ploy",[7]="_image_topanimalcollection",}for e,f in pairs(c)do if a:checkIsCanShowEff(f,e)and not a["IsShowEff_"..f]
 then a["IsShowEff_"..f]=true local h={}h.type=g.modelConst.MT_NORMALEFFECT h.motion_id=f h.path="MagicEffect/"local i=g.
 actionDisplayManager:getActionSprite(h)i:play()i:setPosition(ccp(a[PANEL_NODE[IMGINDEXCHANGE[e]]]:getContentSize().width/2,a[
-PANEL_NODE[IMGINDEXCHANGE[e]]]:getContentSize().height/2))a[PANEL_NODE[IMGINDEXCHANGE[e]]]:addNode(i)a[d[IMGINDEXCHANGE[e]]]:
+PANEL_NODE[IMGINDEXCHANGE[e]]]:getContentSize().height/2))a[PANEL_NODE[IMGINDEXCHANGE[e]]]:addNode(i)a._nodeEffectSprites=a._nodeEffectSprites or{}table.insert(a._nodeEffectSprites,i)a[d[IMGINDEXCHANGE[e]]]:
 setVisible(false)end end end _B(_M,"updateCurIndex",7031,"getName",386,"removeEffect",2,"dispose",3800)end)_R(
 "game/modules/collection/CollectionPierrePanel",function(...)module(...,_SU"BasePanel",_PS)CollectionProxy=_RM
 "collection.CollectionProxy"CollectionContentSix=_RM"collection.CollectionContentSix"LessTimeLabelAdapter=_RU

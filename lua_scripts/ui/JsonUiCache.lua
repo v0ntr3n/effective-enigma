@@ -1,6 +1,6 @@
 module(...,seeall("lib.Class"),package.seeall)
 IS_RETAIN=true
-MAX_CACHE=48
+MAX_CACHE=10
 _ins=nil
 function ins(a)
 _ins=_ins or a:new()
