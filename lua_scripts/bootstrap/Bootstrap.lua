@@ -699,6 +699,8 @@ Bootstrap.installTraceback(opts)
 installRegistryPreloads()
 if activeMode=="client"then
 Bootstrap.preloadCompatAxmolRuntime()
+local okNr,nr=pcall(loadBootstrapSibling,"NetworkResilience")
+if okNr and type(nr)=="table"and type(nr.sweep)=="function"then pcall(nr.sweep)end
 if Bootstrap.installRuntimeHooks then pcall(Bootstrap.installRuntimeHooks)end
 end
 return Bootstrap
@@ -812,6 +814,9 @@ protectedModules={
 ["HeadlessStubs"]=true,
 ["bootstrap/HeadlessStubs"]=true,
 ["bootstrap.HeadlessStubs"]=true,
+["NetworkResilience"]=true,
+["bootstrap/NetworkResilience"]=true,
+["bootstrap.NetworkResilience"]=true,
 ["_G"]=true,["package"]=true,["coroutine"]=true,["table"]=true,
 ["io"]=true,["os"]=true,["string"]=true,["math"]=true,
 ["debug"]=true,["bit"]=true,["jit"]=true,["jit.opt"]=true,
@@ -827,6 +832,7 @@ protectedGlobals={
 ["CCSize"]=true,["CCSizeMake"]=true,["CCRect"]=true,["CCRectMake"]=true,
 ["ccBlendFunc"]=true,["ccBezierConfig"]=true,
 ["__KESTREL_AXMOL_RUNTIME_SHIM__"]=true,["__KESTREL_COCOS_VALUE_TYPES__"]=true,
+["__KESTREL_NET_RESILIENCE_MOD__"]=true,["__gclient_apply_net_resilience_sweep"]=true,["__gclient_rewrite_dead_staging_url"]=true,
 ["__KESTREL_BOOT_STATE__"]=true,["Bootstrap"]=true,["BootstrapConfig"]=true,
 ["__KESTREL_BOOTSTRAP__"]=true,["__KESTREL_BOOTSTRAP_CONFIG__"]=true,["__KESTREL_PACKS_CACHE__"]=true,
 ["g_protect"]=true,["ori_require"]=true,["cjson"]=true,["amf3"]=true,
