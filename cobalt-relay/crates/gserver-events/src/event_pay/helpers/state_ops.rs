@@ -266,9 +266,10 @@ pub fn grant_triplets(
             16 => grant(CurrencyType::RebelCoin),
             18 => grant(CurrencyType::PetCoin),
             19 => grant(CurrencyType::WorldCoin),
-            20 => grant(CurrencyType::LordwarCoin),
+            20 | 32 => grant(CurrencyType::LordwarCoin),
             21 => grant(CurrencyType::GodarmCoin),
             22 => grant(CurrencyType::GodanimalCoin),
+            37 => grant(CurrencyType::HeroSoul),
             73 => add_pass_score(profile, "act_weekly", qty),
             74 => add_pass_score(profile, "act_monthly", qty),
             87 => grant(CurrencyType::VoucherCoin),
@@ -420,12 +421,13 @@ pub(crate) fn record_full_recharge_with_festivals(
 
     let rmb_tier = gold_equiv / 10;
     if SINGLE_RECHARGE_TIERS.contains(&rmb_tier) {
+        let lim = gserver_gameplay::festival_rewards::lookup_single_recharge_limit(rmb_tier);
         let mut single = get_sub_obj(profile, "act_single_recharge");
         let tk = rmb_tier.to_string();
         let mut sub = obj_nested(&single, &tk);
         sub.insert(
             "max_num".into(),
-            PlayerJson::from(obj_u64(&sub, "max_num", 0).saturating_add(1)),
+            PlayerJson::from(obj_u64(&sub, "max_num", 0).saturating_add(1).min(lim)),
         );
         single.insert(tk, PlayerJson::Object(sub));
         set_sub_obj(profile, "act_single_recharge", single);

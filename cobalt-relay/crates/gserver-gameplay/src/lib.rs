@@ -7,6 +7,7 @@ pub mod contracts;
 pub mod cross_guild;
 pub mod engine;
 pub mod festival_conf;
+pub mod festival_rewards;
 pub mod mail;
 pub mod mail_types;
 pub mod player;

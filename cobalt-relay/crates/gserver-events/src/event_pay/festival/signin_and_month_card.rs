@@ -199,6 +199,10 @@ pub(super) fn try_handle(
             if !(1..=7).contains(&day) {
                 return rpc_err("invalid_day");
             }
+            let select_idx = arg_val(req, 1)
+                .and_then(Value::as_i64)
+                .filter(|&v| v >= 0)
+                .map(|v| v as usize);
             ctx.mutate_sync_ok(|p| {
                 let mut lr = get_sub_obj(p, "login_reward");
                 let mut maked = lr
@@ -213,7 +217,7 @@ pub(super) fn try_handle(
                 lr.insert("login_num".into(), PlayerJson::from(7u32));
                 lr.insert("maked".into(), PlayerJson::Array(maked));
                 set_sub_obj(p, "login_reward", lr);
-                let rw: &[Triplet] = match day {
+                let fallback: &[Triplet] = match day {
                     1 => &[(2, 0, 100), (4, 22_102, 2)],
                     2 => &[(2, 0, 150), (4, 22_202, 2)],
                     3 => &[(2, 0, 200), (4, 16_012, 2)],
@@ -222,6 +226,10 @@ pub(super) fn try_handle(
                     6 => &[(2, 0, 400), (4, 15_005, 200)],
                     _ => &[(2, 0, 500), (4, 28_002, 2)],
                 };
+                let csv_rw = gserver_gameplay::festival_rewards::lookup_login_reward_rewards(
+                    day, select_idx,
+                );
+                let rw = csv_rw.as_deref().unwrap_or(fallback);
                 Ok(grant_triplets(p, rw, now_ts)?.0)
             })
         }

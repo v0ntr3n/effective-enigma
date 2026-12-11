@@ -502,22 +502,27 @@ pub(crate) fn build_single_recharge_value(profile: &PlayerProfile) -> Value {
         let k = req_rmb.to_string();
         seen.insert(k.clone());
         let sub = nested_ref(single, &k);
+        let lim = gserver_gameplay::festival_rewards::lookup_single_recharge_limit(req_rmb);
         entries.push((
             k,
             vmap!(
-                "max_num" => obj_u64(sub, "max_num", 0) as i32,
-                "now_num" => obj_u64(sub, "now_num", 0) as i32,
+                "max_num" => obj_u64(sub, "max_num", 0).min(lim) as i32,
+                "now_num" => obj_u64(sub, "now_num", 0).min(lim) as i32,
             ),
         ));
     }
     for (k, v) in single {
         if !seen.contains(k) {
             if let Some(sub) = v.as_object() {
+                let lim = k.parse::<u64>().map_or(
+                    6,
+                    gserver_gameplay::festival_rewards::lookup_single_recharge_limit,
+                );
                 entries.push((
                     k.clone(),
                     vmap!(
-                        "max_num" => obj_u64(sub, "max_num", 0) as i32,
-                        "now_num" => obj_u64(sub, "now_num", 0) as i32,
+                        "max_num" => obj_u64(sub, "max_num", 0).min(lim) as i32,
+                        "now_num" => obj_u64(sub, "now_num", 0).min(lim) as i32,
                     ),
                 ));
             }

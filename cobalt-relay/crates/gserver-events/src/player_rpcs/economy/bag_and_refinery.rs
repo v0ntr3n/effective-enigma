@@ -186,6 +186,66 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
             })
         }
 
+        "user.buyAllVipGift" => ctx.mutate_sync(
+            |p| {
+                let max_vip = p.vip.min(16);
+                let mut bought = read_u32_set_from_va(p, "vip_gift_bought");
+                let unbought: Vec<u32> = (0..=max_vip)
+                    .filter(|lv| !bought.contains(lv))
+                    .collect();
+                if unbought.is_empty() {
+                    return Err(PlayerError::InvalidParameter("already_claimed".into()));
+                }
+                let mut rem_gold = p.currency(CurrencyType::Gold);
+                let mut total_gold = 0u64;
+                let mut newly_bought: Vec<u32> = Vec::new();
+                let min_cost = unbought
+                    .iter()
+                    .map(|&lv| vip_gift_gold_cost(lv))
+                    .min()
+                    .unwrap_or_else(|| vip_gift_gold_cost(0));
+                for lv in unbought {
+                    let cost = vip_gift_gold_cost(lv);
+                    if rem_gold < cost {
+                        continue;
+                    }
+                    rem_gold = rem_gold.saturating_sub(cost);
+                    total_gold = total_gold.saturating_add(cost);
+                    newly_bought.push(lv);
+                }
+                if newly_bought.is_empty() {
+                    return Err(PlayerError::InsufficientCurrency {
+                        currency: "gold",
+                        available: p.currency(CurrencyType::Gold),
+                        required: min_cost,
+                    });
+                }
+                if total_gold > 0 {
+                    p.consume_currency(CurrencyType::Gold, total_gold, now_ts)?;
+                }
+                let mut delta = BagDelta::new();
+                for &lv in &newly_bought {
+                    delta.merge(
+                        crate::event_pay::grant_triplets(p, vip_gift_reward_triplets(lv), now_ts)?
+                            .0,
+                    );
+                    bought.push(lv);
+                }
+                bought.sort_unstable();
+                bought.dedup();
+                write_u32_set_to_va(p, "vip_gift_bought", &bought);
+                Ok((delta, (newly_bought, total_gold)))
+            },
+            |_, (newly_bought, total_gold)| {
+                vmap!(
+                    "bought" => Value::dense_array(
+                        newly_bought.into_iter().map(|v| Value::Int(v as i32)).collect(),
+                    ),
+                    "total_gold" => u64_to_amf3(total_gold),
+                )
+            },
+        ),
+
         "avatar.setAvatar" | "user.headFrameChange" => {
             let frame_id = match parse_optional_nonneg_u32(arg_val(req, 0), "invalid_avatar_id") {
                 Ok(opt) => opt.unwrap_or(0),

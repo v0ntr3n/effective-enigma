@@ -208,12 +208,12 @@ fn discount_daily_reset_legacy_migration_and_active_event_wire_contracts_e2e() {
         assert_eq!(ncq.get_field("1").and_then(Value::as_i64), Some(1));
         assert_eq!(ncq.get_field("3").and_then(Value::as_i64), Some(1));
 
-        // activityRechargeRebate.recieveReward: daily claim marks `va_reward["1"].achieved == 1`
-        // (while `reached` stays boolean `0` until 5 days or total gift), then total gift `{id=1, type=0}`
-        // sets `gift == 1`, `reached == 1`, `+4` spins.
+        // activityRechargeRebate.recieveReward: daily choice (`[1, 2]` -> 1-based idx 2) marks
+        // `va_reward["1"].achieved == 1` (while `reached` stays boolean `0`), then row 7 total
+        // gift `[7, 0]` sets `gift == 1`, `reached == 1`, `+4` spins.
         c.call(
             "activityRechargeRebate.recieveReward",
-            vec![Value::Int(1), Value::Int(1)],
+            vec![Value::Int(1), Value::Int(2)],
             day_d + 11,
         );
         let reb_d1 = c.call("activityRechargeRebate.getInfo", vec![], day_d + 11);
@@ -228,7 +228,7 @@ fn discount_daily_reset_legacy_migration_and_active_event_wire_contracts_e2e() {
         assert_eq!(reb_d1.get_field("reached").and_then(Value::as_i64), Some(0));
         c.call(
             "activityRechargeRebate.recieveReward",
-            vec![Value::Int(1), Value::Int(0)],
+            vec![Value::Int(7), Value::Int(0)],
             day_d + 12,
         );
         let reb = c.call("activityRechargeRebate.getInfo", vec![], day_d + 12);

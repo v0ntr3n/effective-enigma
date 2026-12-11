@@ -270,23 +270,32 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 }
                 got.insert(k, PlayerJson::Bool(true));
                 set_sub_obj(p, "consume_got", got);
-                let rw: &[Triplet] = match req_consume {
+                let fallback: &[Triplet] = match req_consume {
                     0..=200 => &[(4, 22_102, 2), (1, 0, 100_000)],
                     201..=500 => &[(4, 16_012, 2), (1, 0, 200_000)],
                     501..=1_000 => &[(4, 17_004, 5), (4, 22_202, 3)],
                     1_001..=3_000 => &[(4, 28_002, 2), (4, 10_204, 30)],
                     _ => &[(4, 27_501, 1), (4, 15_005, 500)],
                 };
+                let csv_rw =
+                    gserver_gameplay::festival_rewards::lookup_consume_rewards(req_consume);
+                let rw = csv_rw.as_deref().unwrap_or(fallback);
                 Ok(grant_triplets(p, rw, now_ts)?.0)
             })
         }
 
-        "recharge.recieveReward" | "activityRecharge2.recieveReward" => {
+        "recharge.recieveReward"
+        | "activityRecharge2.recieveReward"
+        | "mergeRecharge.recieveReward" => {
             let req_rmb =
                 match parse_optional_positive_u64(arg_val(req, 0), "invalid_recharge_tier") {
                     Ok(opt) => opt.unwrap_or(6),
                     Err(code) => return rpc_err(code),
                 };
+            let select_idx = arg_val(req, 1)
+                .and_then(val_as_i64_loose)
+                .filter(|&v| v >= 0)
+                .map(|v| v as usize);
             ctx.mutate_sync_ok(|p| {
                 let rmb = p
                     .event_state
@@ -303,13 +312,17 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 }
                 got.insert(k, PlayerJson::Bool(true));
                 set_sub_obj(p, "recharge_got", got);
-                let rw: &[Triplet] = match req_rmb {
+                let fallback: &[Triplet] = match req_rmb {
                     0..=6 => &[(2, 0, 100), (4, 22_102, 2)],
                     7..=30 => &[(2, 0, 300), (4, 16_012, 3)],
                     31..=98 => &[(2, 0, 888), (4, 28_002, 2)],
                     99..=328 => &[(2, 0, 1_888), (4, 27_501, 1)],
                     _ => &[(2, 0, 3_888), (4, 28_006, 1)],
                 };
+                let csv_rw = gserver_gameplay::festival_rewards::lookup_accum_recharge_rewards(
+                    req_rmb, select_idx,
+                );
+                let rw = csv_rw.as_deref().unwrap_or(fallback);
                 Ok(grant_triplets(p, rw, now_ts)?.0)
             })
         }
@@ -330,24 +343,35 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 5 => 328,
                 other => other,
             };
+            let select_idx = arg_val(req, 1)
+                .and_then(val_as_i64_loose)
+                .filter(|&v| v >= 0)
+                .map(|v| v as usize);
             ctx.mutate_sync_ok(|p| {
+                let lim = gserver_gameplay::festival_rewards::lookup_single_recharge_limit(req_rmb);
                 let mut single = get_sub_obj(p, "act_single_recharge");
                 let k = req_rmb.to_string();
                 let mut sub = obj_nested(&single, &k);
-                let (max_num, now_num) = (obj_u64(&sub, "max_num", 0), obj_u64(&sub, "now_num", 0));
+                let max_num = obj_u64(&sub, "max_num", 0).min(lim);
+                let now_num = obj_u64(&sub, "now_num", 0).min(lim);
                 if now_num >= max_num {
                     return Err(PlayerError::InvalidParameter(
                         "single_recharge_not_available".into(),
                     ));
                 }
+                sub.insert("max_num".into(), PlayerJson::from(max_num));
                 sub.insert("now_num".into(), PlayerJson::from(now_num + 1));
                 single.insert(k, PlayerJson::Object(sub));
                 set_sub_obj(p, "act_single_recharge", single);
-                let rw: &[Triplet] = match req_rmb {
+                let fallback: &[Triplet] = match req_rmb {
                     0..=6 => &[(2, 0, 100), (4, 16_012, 2)],
                     7..=30 => &[(2, 0, 300), (4, 22_102, 5)],
                     _ => &[(2, 0, 888), (4, 28_002, 2)],
                 };
+                let csv_rw = gserver_gameplay::festival_rewards::lookup_single_recharge_rewards(
+                    req_rmb, p.level, now_ts, select_idx,
+                );
+                let rw = csv_rw.as_deref().unwrap_or(fallback);
                 Ok(grant_triplets(p, rw, now_ts)?.0)
             })
         }

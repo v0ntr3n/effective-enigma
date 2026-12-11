@@ -201,7 +201,7 @@ pub fn validate_base_csv_reader(csv: &str) -> Result<usize, String> {
     Ok(lines.len() - 3)
 }
 
-fn split_csv_line(line: &str) -> Result<Vec<String>, String> {
+pub(crate) fn split_csv_line(line: &str) -> Result<Vec<String>, String> {
     let mut chars = line.chars().peekable();
     let (mut in_quote, mut cur, mut out) = (false, String::new(), Vec::new());
     while let Some(ch) = chars.next() {
@@ -302,6 +302,12 @@ fn parse_official_events_tsv(tsv: &str) -> BTreeMap<String, OfficialEventRecord>
 static BASE_OFFICIAL_EVENTS_CATALOG: LazyLock<Arc<BTreeMap<String, OfficialEventRecord>>> =
     LazyLock::new(|| Arc::new(parse_official_events_tsv(official_events_tsv())));
 
+pub(crate) fn official_event_csv(key: &str) -> Option<&'static str> {
+    BASE_OFFICIAL_EVENTS_CATALOG
+        .get(key)
+        .map(|r| r.csv_data.as_str())
+}
+
 fn splitmix64(mut x: u64) -> u64 {
     x = x.wrapping_add(0x9E37_79B9_7F4A_7C15);
     x = (x ^ (x >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
@@ -377,7 +383,7 @@ impl EventScheduleDb {
         self.conf_cache.0.store(None);
     }
 
-    fn vn_day_bucket(now_ts: u64) -> i64 {
+    pub(crate) fn vn_day_bucket(now_ts: u64) -> i64 {
         (now_ts as i64)
             .saturating_add(Self::VN_TZ_OFFSET_SECS)
             .div_euclid(86_400)

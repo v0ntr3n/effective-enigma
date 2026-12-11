@@ -119,9 +119,14 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
         }
 
         "activityRechargeRebate.recieveReward" => {
-            let day = req.args.first().and_then(Value::as_i64).unwrap_or(1).max(1) as u32;
-            let req_type = req.args.get(1).and_then(Value::as_i64);
-            let is_total_gift = req_type == Some(0) || (req_type.is_none() && day >= 7);
+            let row_id = req.args.first().and_then(Value::as_i64).unwrap_or(1).max(1) as u32;
+            let select_1based_or_0 = req
+                .args
+                .get(1)
+                .and_then(Value::as_i64)
+                .filter(|&v| v >= 0)
+                .map(|v| v as u32);
+            let is_total_gift = row_id >= 7;
             ctx.mutate_sync(
                 |p| {
                     let mut st = get_sub_obj(p, "act_day_rebate");
@@ -135,7 +140,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                         st.insert("raffle".into(), PlayerJson::from(cur_r.saturating_add(4)));
                     } else {
                         let mut rec = obj_nested(&st, "received_days");
-                        let dk = day.to_string();
+                        let dk = row_id.to_string();
                         if obj_u64(&rec, &dk, 0) > 0 {
                             return Err(PlayerError::InvalidParameter("already_claimed".into()));
                         }
@@ -143,10 +148,13 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                         st.insert("received_days".into(), PlayerJson::Object(rec));
                     }
                     set_sub_obj(p, "act_day_rebate", st);
-                    Ok((
-                        grant_triplets(p, &[(2, 0, 200), (1, 0, 50_000)], now_ts)?.0,
-                        (),
-                    ))
+                    let fallback: &[Triplet] = &[(2, 0, 200), (1, 0, 50_000)];
+                    let csv_rw = gserver_gameplay::festival_rewards::lookup_recharge_rebate_rewards(
+                        row_id,
+                        select_1based_or_0,
+                    );
+                    let rw = csv_rw.as_deref().unwrap_or(fallback);
+                    Ok((grant_triplets(p, rw, now_ts)?.0, ()))
                 },
                 |_, ()| Value::String("ok".into()),
             )

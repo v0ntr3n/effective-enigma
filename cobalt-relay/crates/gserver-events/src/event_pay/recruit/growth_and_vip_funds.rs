@@ -184,6 +184,17 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 if arr.iter().any(|v| v.as_u64() == Some(u64::from(vip_req))) {
                     return Err(PlayerError::InvalidParameter("already_claimed".into()));
                 }
+                let rw = if is_daily {
+                    gserver_gameplay::festival_rewards::lookup_vip_daily_benefit(vip_req)
+                } else {
+                    let (sale_gold, pkg_rw) =
+                        gserver_gameplay::festival_rewards::lookup_vip_weekly_package(vip_req);
+                    if sale_gold > 0 && p.currency(CurrencyType::Gold) >= sale_gold {
+                        p.consume_currency(CurrencyType::Gold, sale_gold, now_ts)?;
+                    }
+                    pkg_rw
+                };
+                let (delta, _) = grant_triplets(p, rw, now_ts)?;
                 arr.push(PlayerJson::from(vip_req));
                 if is_daily {
                     vb.insert("day_bucket".into(), PlayerJson::from(day_bucket));
@@ -192,28 +203,60 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 }
                 vb.insert(arr_key.into(), PlayerJson::Array(arr));
                 set_sub_obj(p, "vip_benefit", vb);
-                let mut rw = vec![(1u32, 0u32, u64::from(vip_req + 1) * 10_000)];
-                if vip_req >= 1 {
-                    rw.push((4, 16_001, u64::from(vip_req.min(10))));
-                }
-                Ok(grant_triplets(p, &rw, now_ts)?.0)
+                Ok(delta)
             })
         }
+
+        "vipBenefit.makeAllDailyBenefit" => ctx.mutate_sync(
+            |p| {
+                let day_bucket = gserver_player::utc7_day_index(now_ts);
+                let mut vb = get_sub_obj(p, "vip_benefit");
+                let mut arr = if obj_u64(&vb, "day_bucket", u64::MAX) == day_bucket {
+                    vb.get("daily")
+                        .and_then(PlayerJson::as_array)
+                        .map(<[PlayerJson]>::to_vec)
+                        .unwrap_or_default()
+                } else {
+                    Vec::new()
+                };
+                let max_vip = p.vip.min(16);
+                let mut newly_claimed: Vec<u32> = Vec::new();
+                let mut delta = BagDelta::new();
+                for vip_lv in 0..=max_vip {
+                    if arr.iter().any(|v| v.as_u64() == Some(u64::from(vip_lv))) {
+                        continue;
+                    }
+                    let rw = gserver_gameplay::festival_rewards::lookup_vip_daily_benefit(vip_lv);
+                    delta.merge(grant_triplets(p, rw, now_ts)?.0);
+                    arr.push(PlayerJson::from(vip_lv));
+                    newly_claimed.push(vip_lv);
+                }
+                if newly_claimed.is_empty() {
+                    return Err(PlayerError::InvalidParameter("already_claimed".into()));
+                }
+                vb.insert("day_bucket".into(), PlayerJson::from(day_bucket));
+                vb.insert("daily".into(), PlayerJson::Array(arr));
+                set_sub_obj(p, "vip_benefit", vb);
+                Ok((delta, newly_claimed))
+            },
+            |_, claimed| {
+                vmap!(
+                    "claimed" => Value::dense_array(
+                        claimed.into_iter().map(|v| Value::Int(v as i32)).collect(),
+                    )
+                )
+            },
+        ),
 
         "weekGift.buy" => {
             let id = match parse_optional_positive_u32(arg_val(req, 0), "invalid_gift_id") {
                 Ok(opt) => opt.unwrap_or(1),
                 Err(code) => return rpc_err(code),
             };
-            if !(1..=13).contains(&id) {
+            let Some((cost_gold, rw)) =
+                gserver_gameplay::festival_rewards::lookup_vip_weekly_gift(id)
+            else {
                 return rpc_err("invalid_gift_id");
-            }
-            let (cost_gold, rw): (u64, &[Triplet]) = match id {
-                1 => (100, &[(1, 0, 200_000)]),
-                2 => (125, &[(4, 22_202, 5)]),
-                3 => (125, &[(4, 22_102, 5)]),
-                4 => (240, &[(4, 17_004, 5)]),
-                _ => (320, &[(4, 10_204, 20)]),
             };
             ctx.mutate_sync_ok(|p| {
                 p.consume_currency(CurrencyType::Gold, cost_gold, now_ts)?;
