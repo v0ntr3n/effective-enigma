@@ -116,7 +116,7 @@ netConst.CS_MINECS_GET_SELF_INFO,function(ret)for k,v in pairs(ret)do self._main
 mainData.userdata for k,v in ipairs(self._mainData.selfInfo)do self:processMineData(v)v.templateId=g.databaseManager.
 mineCsPageReader:getRowById(v.page).mine_ids[v.position]local tData=self._propConfigData[v.templateId]v.pid=userData.pid v.
 server_id=userData.server_id tmpTb[tData.capture_type]=v end for i=1,CAPTURENUMCONST do if tmpTb[i]==nil then tmpTb[i]={pid=0
-,server_id=0,page=0,position=0,begin_time=0,extend_num=0}end end self._mainData.selfInfo=tmpTb self:_myCheckDataAvailable(
+,server_id=0,page=0,position=0,begin_time=0,extend_num=0}end end self._mainData.selfInfo=tmpTb if self._mainData.capture_time~=nil then self._tmpData.captureTime=self:getTotleCaptureTime()end self:_myCheckDataAvailable(
 callback)end,{})g.network:sendMsg(g.netConst.CS_MINECS_GET_TECHINFO,function(ret)self:onGetTechInfo(ret,function()self:
 _myCheckDataAvailable(callback)end)end,{})end end function _myCheckDataAvailable(self,callback)self._notReady=self._notReady-
 1 if self._notReady==0 then self:addData()callback()end end function addData(self)g.network:regPushCallback(g.netConst.
@@ -148,8 +148,8 @@ else g.network:sendMsg(g.netConst.CS_MINECS_EXTEND,function(ret)self:onExtend(re
 sendMsg(g.netConst.CS_MINECS_GET_GUILDMINE,function(ret)self:onGetGuildMine(ret,field,callback)end,{field})end end function
 getMineByServerIdAndPid(self,serverId,pid,cb)g.network:sendMsg(g.netConst.CS_MINECS_GET_MINE_BY_SERVERID_AND_PID,function(ret
 )self:onGetMineByServerIdAndPid(ret,cb)end,{serverId,pid})end function onGetTechInfo(self,ret,cb)for k,v in pairs(ret)do self
-._mainData[k]=v end for k,v in ipairs(self._techData)do v.open=nil end for k,v in ipairs(self._mainData.opened_tech)do self.
-_techData[v].open=1 end self._mainData.opened_tech=nil self._tmpData.captureTime=self:getTotleCaptureTime()sendNotification(g
+._mainData[k]=v end for k,v in ipairs(self._techData)do v.open=nil end for k,v in ipairs(self._mainData.opened_tech or{})do if self._techData[v]then self.
+_techData[v].open=1 end end self._mainData.opened_tech=nil self._tmpData.captureTime=self:getTotleCaptureTime()sendNotification(g
 .noteConst.MINECS_REFRESH_TECH_PANEL)if cb then cb()end end function onOpenTech(self,ret,techId,cost,cb)g.spendManager:
 spendByFixTb(cost)self._techData[techId].open=1 sendNotification(g.noteConst.MINECS_REFRESH_TECH_PANEL)cb()local pop_info={}
 pop_info["name"]=lang("mineCs_11")pop_info["value"]=string.format("+%d%%",self._techData[techId].bonus/100)g.moduleManager.
@@ -215,9 +215,9 @@ tmpPageData})self._tmpData.isTouchJump=false if ret.position==self._tmpData.pos[
 MINECS_REFRESH_PROP_PANEL)end end end local templateId=g.databaseManager.mineCsPageReader:getRowById(myMineRet.page).mine_ids
 [myMineRet.position]local tData=g.databaseManager.mineCsPropReader:getRowById(templateId)if g.util:isMeBySidAndPid(myMineRet.
 pid,myMineRet.server_id)then local tmp_info=self._mainData.selfInfo[tData.capture_type]for k,v in pairs(myMineRet)do tmp_info
-[k]=v end tmp_info.templateId=templateId sendNotification(g.noteConst.MINECS_REFRESH_MY_MINE,tData.capture_type)else for
-selfInfo_k,selfInfo_v in ipairs(self._mainData.selfInfo)do if selfInfo_v.page==myMineRet.page and selfInfo_v.position==
-myMineRet.position then for k,v in pairs(myMineRet)do selfInfo_v[k]=v end selfInfo_v.templateId=templateId sendNotification(g
+[k]=v end tmp_info.templateId=templateId if self._mainData.capture_time~=nil then self._tmpData.captureTime=self:getTotleCaptureTime()end sendNotification(g.noteConst.MINECS_REFRESH_MY_MINE,tData.capture_type)else for
+selfInfo_k,selfInfo_v in ipairs(self._mainData.selfInfo or{})do if selfInfo_v.page==myMineRet.page and selfInfo_v.position==
+myMineRet.position then for k,v in pairs(myMineRet)do selfInfo_v[k]=v end selfInfo_v.templateId=templateId if self._mainData.capture_time~=nil then self._tmpData.captureTime=self:getTotleCaptureTime()end sendNotification(g
 .noteConst.MINECS_REFRESH_MY_MINE,selfInfo_k)break end end end end function sendGetAllReport(self,cb)g.network:sendMsg(g.
 netConst.CS_MINECS_GET_ALL_REPORT,function(ret)self:onGetAllReport(ret,cb)end,{})end function onGetAllReport(self,ret,cb)if#
 ret<MAX_REPORT then self.reportFull=true else self.reportFull=false end self._reportData=ret cb()end function refreshReport(
@@ -252,8 +252,7 @@ configData.page_order local cb=function()g.moduleManager.open(g.panelNameConst.m
 extend_num)local endTime1=time+default_time*(extend_num+1)local endTime2=endTime1+final_protect_time local nowTime=g.
 timeManager:getServerTime()if nowTime<endTime1 then return MINESTATE_CAPTURE,(endTime1-nowTime)elseif nowTime>=endTime1 and
 nowTime<endTime2 then return MINESTATE_SETTLE,(endTime2-nowTime)else return MINESTATE_NONE,0 end end function
-getTotleCaptureTime(self)local time=self._mainData.capture_time for k,v in ipairs(self._mainData.selfInfo)do if g.util:
-isMeBySidAndPid(v.pid,v.server_id)then time=time+g.timeManager:getServerTime()-v.begin_time end end return time end function
+getTotleCaptureTime(self)local time=tonumber(self._mainData.capture_time)or 0 local nowTs=g.timeManager:getServerTime()for k,v in ipairs(self._mainData.selfInfo or{})do if g.util:isMeBySidAndPid(v.pid,v.server_id)and(tonumber(v.begin_time)or 0)>0 then local elapsed=nowTs-v.begin_time if elapsed>0 then local tData=v.templateId and self._propConfigData and self._propConfigData[v.templateId]or nil local maxDur=((tData and tData.default_time)or 28800)*((v.extend_num or 0)+1)if elapsed>maxDur then elapsed=maxDur end time=time+elapsed end end end return time end function
 checkRedPointAndNotice(self)local t_data=self._mainData.selfInfo[1]local t_b=1 if g.util:isMeBySidAndPid(t_data.pid,t_data.
 server_id)then local tData=self._propConfigData[t_data.templateId]local state,lessTime=self:handleLessTime(t_data.begin_time,
 tData.default_time,tData.final_protect_time,t_data.extend_num)if state==MINESTATE_NONE then t_b=true else t_b=false end else
@@ -439,11 +438,10 @@ baseJsonUI:new("UI_mineCs_techPanel")a:addWidget(a.panel)regNotification(g.noteC
 a:initComp()a:setBlackBg()end function initComp(a)a.captureTime=a.panel:getUIByName("Label_captureTime")a.effect=a.panel:
 getUIByName("Label_effect")a.backBtn=a.panel:getUIByName("Button_back")local b=a.panel:getUIByName("ListView_tech")b:
 setDirection(SCROLLVIEW_DIR_VERTICAL)b:setTouchEnabled(true)b:setBounceEnabled(true)a.techLVA=ListViewWithBaseCellAdapter:
-new()a.techLVA:regUI(b,MineTechItem,160,0,2,470,0)a.techLVA:resetData(MineCsProxy._techData)a:onTechChg()a.captureTime:
-setText(string.format(lang("mineCs_1"),math.floor(MineCsProxy._tmpData.captureTime/3600)))a.panel:addEvent(a:createTabEvent()
-)a.panel:addTouchBeginSoundMap(a:createTabSound())end _B(_M,"createTabEvent",2599,"createTabSound",1920)function onTechChg(a)
+new()a.techLVA:regUI(b,MineTechItem,160,0,2,470,0)a.techLVA:resetData(MineCsProxy._techData)a:onTechChg()a.panel:addEvent(a:createTabEvent()
+)a.panel:addTouchBeginSoundMap(a:createTabSound())end _B(_M,"createTabEvent",2599,"createTabSound",1920)function _refreshCaptureTime(a)if not a.captureTime then return end local hrs=math.floor((tonumber(MineCsProxy._tmpData.captureTime)or 0)/3600)a.captureTime:setText(string.format(lang("mineCs_1"),hrs))local lCap=a.panel and a.panel:getUIByName("Label_lCaptureTime")local bg=a.panel and a.panel:getUIByName("Image_5")if lCap then local lTxt=lCap:getStringValue()or""if lTxt~=""and string.sub(lTxt,-1)~=":"then lCap:setText(lTxt..":")end local wL=lCap:getContentSize().width local wV=a.captureTime:getContentSize().width local gap=8 local totalW=wL+gap+wV if bg then local curSz=bg:getSize()local newW=math.max(curSz.width,totalW+32)if newW>curSz.width then bg:setSize(CCSize(newW,curSz.height))end local startX=(newW-totalW)*0.5 lCap:setPositionX(startX+wL*lCap:getAnchorPoint().x)a.captureTime:setPositionX(startX+wL+gap+wV*a.captureTime:getAnchorPoint().x)else a.captureTime:setPositionX(lCap:getPositionX()+wL*(1-lCap:getAnchorPoint().x)+gap+wV*a.captureTime:getAnchorPoint().x)end end end function onTechChg(a)
 local b=0 for c,d in ipairs(MineCsProxy._techData)do if d.open==1 then b=b+d.bonus end end a.effect:setText(string.format(
-"%d%%",b/100))end function getName(a)return g.panelNameConst.mineCsTechPanel end function clear(a)removeNotification(g.
+"%d%%",b/100))a:_refreshCaptureTime()end function getName(a)return g.panelNameConst.mineCsTechPanel end function clear(a)removeNotification(g.
 noteConst.MINECS_REFRESH_TECH_PANEL,a)if a.techLVA then a.techLVA:dispose()end super.clear(a)end end)_R(
 "game/modules/mineCs/MineCsTechPopPanel",function(...)module(...,_SU"BasePanel",_PS)UIEffectUtil=require"ui.UIEffectUtil"
 FrameRate=UIEffectUtil.FrameRate _B(_M,"clear",1642,"removeRes",1086,"loadRes",1083,"ctor",4662)function initLayout(a)a.
@@ -566,7 +564,7 @@ fontSize=24,color=ccc3(0xff,0xc8,0x5c)}a.reportText=g.richTextUtil:createRichTex
 panel:getUIByName("Image_state")a.openBtn=a.panel:getUIByName("Button_open")a.techImg=a.panel:getUIByName("Image_tech")a.
 openPanel=a.panel:getUIByName("Panel_open")a.openBtn:enableTitleStroke(ccc3(0,0,0),1,true)end function setData(a,b,c)a.
 nameLab:setText(b.name)a.costLab:setText(b.cost[1][2])a.techImg:loadTexture(string.format("%s%s.png",g.resPathConst.Icon,b.
-icon))local d=math.floor(MineCsProxy._tmpData.captureTime/3600)if b.open==1 then a.openPanel:setVisible(false)a.conditionLab:
+icon))local d=math.floor((tonumber(MineCsProxy._tmpData.captureTime)or 0)/3600)if b.open==1 then a.openPanel:setVisible(false)a.conditionLab:
 setVisible(false)a.stateImg:setVisible(true)a.stateImg:loadTexture(string.format("%sicon/public_icon_yikaiqi.png",g.
 resPathConst.PublicSource))elseif d>=b.hours_require then a.openPanel:setVisible(true)a.conditionLab:setVisible(true)a.
 stateImg:setVisible(false)a.conditionLab:setText(lang("mineCs_40"))a.conditionLab:setColor(ccc3(0x52,0xf9,0x1e))a.openBtn:

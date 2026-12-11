@@ -13,6 +13,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
         | "worldMine.getPageInfo" => {
             let (state_key, is_cs) = mine_state_key(m);
             let is_my = m.ends_with(".getMyPageInfo");
+            settle_expired_mine_captures_if_needed(ctx.store, uid, state_key, now_ts);
             let Some(caller_snapshot) = ctx.store.get_player(uid) else {
                 return rpc_err("player_missing");
             };
@@ -82,6 +83,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
 
         "mine.getTechInfo" | "worldMine.getTechInfo" => {
             let (state_key, _) = mine_state_key(m);
+            settle_expired_mine_captures_if_needed(ctx.store, uid, state_key, now_ts);
             ctx.read_profile(|p| {
                 let st = p.va_config.get(state_key);
                 let cap_time = st
@@ -104,7 +106,8 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
 
         "mine.openTech" | "worldMine.openTech" => {
             let (state_key, _) = mine_state_key(m);
-            let tech_id = arg_i64(req, 0).unwrap_or(1).max(1) as u32;
+            let tech_id = arg_i64(req, 0).unwrap_or(1).clamp(1, 6) as u32;
+            settle_expired_mine_captures_if_needed(ctx.store, uid, state_key, now_ts);
             ctx.mutate_sync_user(
                 |p| {
                     let mut st = p
@@ -126,6 +129,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                     if !opened.contains(&tech_id) {
                         p.consume_currency(CurrencyType::Copper, 10_000, now_ts)?;
                         opened.push(tech_id);
+                        opened.sort_unstable();
                     }
                     st.insert(
                         "opened_tech".into(),
@@ -201,6 +205,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
             let position = arg_i64(req, 1).unwrap_or(1).clamp(1, 9) as u32;
             let max_caps = if is_cs { 1usize } else { 2usize };
             let key = format!("{page}_{position}");
+            settle_expired_mine_captures_if_needed(ctx.store, uid, state_key, now_ts);
 
             let (
                 mut shared_pits,
@@ -385,6 +390,8 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                     && ctx.store.get_player(prev_owner_uid).is_some()
                 {
                     let _ = ctx.store.mutate_player(prev_owner_uid, now_ts, |prev_p| {
+                        settle_expired_mine_captures_in_profile(prev_p, state_key, now_ts);
+                        let bonus_bps = mine_tech_bonus(prev_p.va_config.get(state_key));
                         let mut pst = prev_p
                             .va_config
                             .get(state_key)
@@ -400,12 +407,22 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                                 .get("begin_time")
                                 .and_then(PlayerJson::as_u64)
                                 .unwrap_or(now_ts);
-                            let elapsed = now_ts
-                                .saturating_sub(bt)
-                                .clamp(30, MINE_DEFAULT_DURATION_SECS);
+                            let ext = old_cap
+                                .get("extend_num")
+                                .and_then(PlayerJson::as_u64)
+                                .unwrap_or(0);
+                            let elapsed = now_ts.saturating_sub(bt).min(pit_max_duration_secs(ext));
+                            let prev_ct = pst
+                                .get("capture_time")
+                                .and_then(PlayerJson::as_u64)
+                                .unwrap_or(0);
+                            pst.insert(
+                                "capture_time".into(),
+                                PlayerJson::from(prev_ct.saturating_add(elapsed)),
+                            );
                             prev_p.grant_currency(
                                 CurrencyType::Copper,
-                                25_000 + elapsed.saturating_mul(50),
+                                mine_settle_copper_reward(elapsed.max(30), 25_000, 50, bonus_bps),
                                 now_ts,
                             );
                         }
@@ -487,6 +504,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
             let page = arg_i64(req, 0).unwrap_or(1001).max(1) as u32;
             let position = arg_i64(req, 1).unwrap_or(1).clamp(1, 9) as u32;
             let key = format!("{page}_{position}");
+            settle_expired_mine_captures_if_needed(ctx.store, uid, state_key, now_ts);
 
             let mut shared_pits = {
                 let Some(caller_ref) = ctx.store.get_player(uid) else {
@@ -520,6 +538,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 .and_then(PlayerJson::as_u64)
                 .unwrap_or(0);
             if let Err(e) = ctx.store.mutate_player(uid, now_ts, |p| {
+                let bonus_bps = mine_tech_bonus(p.va_config.get(state_key));
                 let mut st = p
                     .va_config
                     .get(state_key)
@@ -529,10 +548,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 if let Some(caps) = st.get_mut("captures").and_then(PlayerJson::as_object_mut) {
                     caps.remove(&key);
                 }
-                let elapsed = now_ts
-                    .saturating_sub(bt)
-                    .max(60)
-                    .min(14_400u64.saturating_mul(ext.saturating_add(1)));
+                let elapsed = now_ts.saturating_sub(bt).min(pit_max_duration_secs(ext));
                 let prev_ct = st
                     .get("capture_time")
                     .and_then(PlayerJson::as_u64)
@@ -544,7 +560,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 p.va_config.insert(state_key.into(), PlayerJson::Object(st));
                 p.grant_currency(
                     CurrencyType::Copper,
-                    50_000 + elapsed.saturating_mul(100),
+                    mine_settle_copper_reward(elapsed.max(60), 50_000, 100, bonus_bps),
                     now_ts,
                 );
                 Ok(())

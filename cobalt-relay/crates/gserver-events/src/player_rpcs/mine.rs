@@ -1,7 +1,7 @@
 use crate::rpc_ctx::vmap;
 use gserver_gameplay::engine::GameplayEngine;
 use gserver_gameplay::state_sync::dto_to_amf3;
-use gserver_player::{JsonValue as PlayerJson, PlayerProfile, PlayerStore};
+use gserver_player::{CurrencyType, JsonValue as PlayerJson, PlayerProfile, PlayerStore};
 use gserver_protocol::{S2cEnvelope, Value};
 use std::collections::BTreeMap;
 
@@ -28,10 +28,145 @@ pub(super) fn shared_mine_kv_key(is_cs: bool, is_tm: bool) -> &'static str {
 
 pub(super) const MINE_DEFAULT_DURATION_SECS: u64 = 28_800;
 
+#[inline]
+pub(super) fn pit_max_duration_secs(extend_num: u64) -> u64 {
+    MINE_DEFAULT_DURATION_SECS.saturating_mul(extend_num.saturating_add(1))
+}
+
 pub(super) fn mine_tech_bonus(st: Option<&PlayerJson>) -> i32 {
     st.and_then(|v| v.get("opened_tech"))
         .and_then(PlayerJson::as_array)
         .map_or(0, |a| (a.len() as i32) * 500)
+}
+
+#[inline]
+pub(super) fn apply_mine_tech_bonus(base_copper: u64, bonus_bps: i32) -> u64 {
+    let mult = 10_000u64.saturating_add(bonus_bps.max(0) as u64);
+    base_copper.saturating_mul(mult) / 10_000
+}
+
+#[inline]
+pub(super) fn mine_settle_copper_reward(
+    elapsed_secs: u64,
+    base_flat: u64,
+    per_sec: u64,
+    bonus_bps: i32,
+) -> u64 {
+    let base = base_flat.saturating_add(elapsed_secs.saturating_mul(per_sec));
+    apply_mine_tech_bonus(base, bonus_bps)
+}
+
+fn has_expired_mine_capture(p: &PlayerProfile, state_key: &str, now_ts: u64) -> bool {
+    let Some(caps) = p
+        .va_config
+        .get(state_key)
+        .and_then(|v| v.get("captures"))
+        .and_then(PlayerJson::as_object)
+    else {
+        return false;
+    };
+    caps.values().any(|cap| {
+        let bt = cap
+            .get("begin_time")
+            .and_then(PlayerJson::as_u64)
+            .unwrap_or(0);
+        let ext = cap
+            .get("extend_num")
+            .and_then(PlayerJson::as_u64)
+            .unwrap_or(0);
+        bt > 0 && now_ts >= bt.saturating_add(pit_max_duration_secs(ext))
+    })
+}
+
+/// Settles all expired mine captures in `p.va_config[state_key]["captures"]` strictly once:
+/// credits each pit's full earned occupation duration into `capture_time`, grants Copper with
+/// `mine_tech_bonus` (`+5%` per unlocked Thuật Đốn Gỗ tier), and removes the expired entry.
+pub(super) fn settle_expired_mine_captures_in_profile(
+    p: &mut PlayerProfile,
+    state_key: &str,
+    now_ts: u64,
+) -> u64 {
+    if !has_expired_mine_capture(p, state_key, now_ts) {
+        return 0;
+    }
+    let Some(mut st) = p
+        .va_config
+        .get(state_key)
+        .and_then(PlayerJson::as_object)
+        .cloned()
+    else {
+        return 0;
+    };
+    let bonus_bps = mine_tech_bonus(p.va_config.get(state_key));
+    let mut expired_entries: Vec<(String, u64)> = Vec::new();
+    if let Some(caps) = st.get("captures").and_then(PlayerJson::as_object) {
+        for (k, cap) in caps {
+            let bt = cap
+                .get("begin_time")
+                .and_then(PlayerJson::as_u64)
+                .unwrap_or(0);
+            let ext = cap
+                .get("extend_num")
+                .and_then(PlayerJson::as_u64)
+                .unwrap_or(0);
+            let dur = pit_max_duration_secs(ext);
+            if bt > 0 && now_ts >= bt.saturating_add(dur) {
+                expired_entries.push((k.clone(), dur));
+            }
+        }
+    }
+    if expired_entries.is_empty() {
+        return 0;
+    }
+    let mut settled_secs = 0u64;
+    let mut total_copper = 0u64;
+    if let Some(caps) = st.get_mut("captures").and_then(PlayerJson::as_object_mut) {
+        for (k, dur) in expired_entries {
+            if caps.remove(&k).is_some() {
+                settled_secs = settled_secs.saturating_add(dur);
+                total_copper = total_copper
+                    .saturating_add(mine_settle_copper_reward(dur, 50_000, 100, bonus_bps));
+            }
+        }
+    }
+    if settled_secs > 0 {
+        let prev_ct = st
+            .get("capture_time")
+            .and_then(PlayerJson::as_u64)
+            .unwrap_or(0);
+        st.insert(
+            "capture_time".into(),
+            PlayerJson::from(prev_ct.saturating_add(settled_secs)),
+        );
+        p.va_config.insert(state_key.into(), PlayerJson::Object(st));
+        if total_copper > 0 {
+            p.grant_currency(CurrencyType::Copper, total_copper, now_ts);
+        }
+    }
+    settled_secs
+}
+
+/// Settles any expired mine captures for `uid` into persisted `capture_time` & Copper.
+/// Zero-write fast path when no pit has expired.
+pub(super) fn settle_expired_mine_captures_if_needed(
+    store: &mut PlayerStore,
+    uid: u64,
+    state_key: &str,
+    now_ts: u64,
+) -> u64 {
+    let needs_settle = store
+        .get_player(uid)
+        .is_some_and(|p| has_expired_mine_capture(p, state_key, now_ts));
+    if !needs_settle {
+        return 0;
+    }
+    store
+        .mutate_player(uid, now_ts, |p| {
+            Ok(settle_expired_mine_captures_in_profile(
+                p, state_key, now_ts,
+            ))
+        })
+        .unwrap_or(0)
 }
 
 pub(super) fn is_shared_pit_active(pit: &BTreeMap<String, PlayerJson>, now_ts: u64) -> bool {
@@ -332,7 +467,7 @@ pub(super) fn build_mine_capture_dto_ext(
             "occupant_uid" => uid as i32,
             "page" => page,
             "position" => position,
-            "server_id" => 1,
+            "server_id" => p.server_id.max(1) as i32,
             "pid" => num_pid,
             "occupy_time" => begin_time,
             "begin_time" => begin_time,

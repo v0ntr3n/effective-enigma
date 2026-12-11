@@ -1702,3 +1702,445 @@ fn costume_chests_both_realms_and_categories_emit_s2c_pushes_and_equip() {
     store.set_tm_scope(false);
     let _ = std::fs::remove_dir_all(&tmp_dir);
 }
+
+#[test]
+fn mine_tech_capture_time_settles_expired_evicted_extended_bonus_and_persists() {
+    let base_ts = 1_796_300_000u64;
+    let (tmp_dir, mut store, mut gameplay, data_store, uid_a) =
+        boot_player_env("gserver_mine_tech_count", "pid_mt_a", "LumberA", base_ts);
+    store
+        .register_account("pid_mt_b", "pid_mt_b", "LumberB", "tok_mt_b", base_ts)
+        .unwrap();
+    let uid_b = store
+        .create_character("pid_mt_b", "game2900161", 1, "LumberB", base_ts)
+        .unwrap()
+        .uid;
+    store
+        .mutate_player(uid_a, base_ts, |p| {
+            p.grant_currency(CurrencyType::Execution, 500, base_ts);
+            p.grant_currency(CurrencyType::Gold, 10_000, base_ts);
+            p.grant_currency(CurrencyType::Copper, 1_000_000, base_ts);
+            Ok(())
+        })
+        .unwrap();
+    store
+        .mutate_player(uid_b, base_ts, |p| {
+            p.level = 150;
+            p.grant_currency(CurrencyType::Execution, 500, base_ts);
+            for (slot, htid) in [(2u8, 102u32), (3, 201), (4, 301), (5, 401), (6, 406)] {
+                let hid = p.summon_hero(htid, 150)?;
+                p.formation.position.insert(slot, hid);
+            }
+            for h in p.heroes.values_mut() {
+                h.level = 150;
+                h.evolve_level = 20;
+                h.upgrade_level = 100;
+            }
+            p.recalculate_fight_force();
+            Ok(())
+        })
+        .unwrap();
+    resync_gameplay_with_store(&store, &mut gameplay, &data_store, uid_a);
+    resync_gameplay_with_store(&store, &mut gameplay, &data_store, uid_b);
+
+    // 1. Occupy pit (1001, 3) at base_ts. While active (+2h), `capture_time` stays 0 so Lua's
+    //    `getTotleCaptureTime()` (`capture_time + (now - begin_time)`) never double-counts.
+    let atk1 = call(
+        &mut store,
+        &mut gameplay,
+        &data_store,
+        uid_a,
+        base_ts,
+        1,
+        "mine.attack",
+        vec![Value::Int(1001), Value::Int(3), Value::Int(0)],
+    )
+    .expect("A occupies pit 1001_3");
+    assert_eq!(atk1.ret.get_field("is_win"), Some(&Value::Bool(true)));
+
+    let tech_active = call(
+        &mut store,
+        &mut gameplay,
+        &data_store,
+        uid_a,
+        base_ts + 7_200,
+        2,
+        "mine.getTechInfo",
+        vec![],
+    )
+    .unwrap();
+    assert_eq!(
+        tech_active
+            .ret
+            .get_field("capture_time")
+            .and_then(Value::as_i64),
+        Some(0),
+        "active pit must stay in selfInfo without being pre-added to historical capture_time"
+    );
+    let self_active = call(
+        &mut store,
+        &mut gameplay,
+        &data_store,
+        uid_a,
+        base_ts + 7_200,
+        3,
+        "mine.getSelfInfo",
+        vec![],
+    )
+    .unwrap();
+    assert!(matches!(
+        self_active.ret.get_field("selfInfo"),
+        Some(Value::Array { dense, .. }) if dense.len() == 1
+    ));
+
+    // 2. Natural expiration after 8h (28_800s): `mine.getTechInfo` settles exactly 28_800s once,
+    //    clears `selfInfo`, and never double-counts on subsequent calls.
+    let t_exp1 = base_ts + 28_800;
+    let tech_exp1 = call(
+        &mut store,
+        &mut gameplay,
+        &data_store,
+        uid_a,
+        t_exp1,
+        4,
+        "mine.getTechInfo",
+        vec![],
+    )
+    .unwrap();
+    assert_eq!(
+        tech_exp1
+            .ret
+            .get_field("capture_time")
+            .and_then(Value::as_i64),
+        Some(28_800),
+        "expired 8h pit must settle 28_800s into capture_time"
+    );
+    let tech_exp1_again = call(
+        &mut store,
+        &mut gameplay,
+        &data_store,
+        uid_a,
+        t_exp1 + 60,
+        5,
+        "mine.getTechInfo",
+        vec![],
+    )
+    .unwrap();
+    assert_eq!(
+        tech_exp1_again
+            .ret
+            .get_field("capture_time")
+            .and_then(Value::as_i64),
+        Some(28_800),
+        "settled expired pit must never be double-counted"
+    );
+    let self_after_exp = call(
+        &mut store,
+        &mut gameplay,
+        &data_store,
+        uid_a,
+        t_exp1 + 60,
+        6,
+        "mine.getSelfInfo",
+        vec![],
+    )
+    .unwrap();
+    assert!(matches!(
+        self_after_exp.ret.get_field("selfInfo"),
+        Some(Value::Array { dense, .. }) if dense.is_empty()
+    ));
+
+    // 3. Occupy again, extend 3x (max 32h = 115_200s), and manually endCapture after 20h (72_000s).
+    //    Must credit full 72_000s (not truncated at 4h * 4 = 57_600s).
+    let t2 = t_exp1 + 100;
+    call(
+        &mut store,
+        &mut gameplay,
+        &data_store,
+        uid_a,
+        t2,
+        7,
+        "mine.attack",
+        vec![Value::Int(1001), Value::Int(4), Value::Int(0)],
+    )
+    .unwrap();
+    for i in 0..3u64 {
+        call(
+            &mut store,
+            &mut gameplay,
+            &data_store,
+            uid_a,
+            t2 + 1 + i,
+            8 + i,
+            "mine.extend",
+            vec![Value::Int(1001), Value::Int(4)],
+        )
+        .unwrap();
+    }
+    let copper_before_end_no_tech = store
+        .get_player(uid_a)
+        .unwrap()
+        .currency(CurrencyType::Copper);
+    call(
+        &mut store,
+        &mut gameplay,
+        &data_store,
+        uid_a,
+        t2 + 72_000,
+        11,
+        "mine.endCapture",
+        vec![Value::Int(1001), Value::Int(4)],
+    )
+    .unwrap();
+    let copper_gain_no_tech = store
+        .get_player(uid_a)
+        .unwrap()
+        .currency(CurrencyType::Copper)
+        - copper_before_end_no_tech;
+    assert_eq!(copper_gain_no_tech, 50_000 + 72_000 * 100);
+    let tech_after_end = call(
+        &mut store,
+        &mut gameplay,
+        &data_store,
+        uid_a,
+        t2 + 72_000,
+        12,
+        "mine.getTechInfo",
+        vec![],
+    )
+    .unwrap();
+    assert_eq!(
+        tech_after_end
+            .ret
+            .get_field("capture_time")
+            .and_then(Value::as_i64),
+        Some(28_800 + 72_000)
+    );
+
+    // 4. Occupy + extend 3x (32h = 115_200s) and let expire -> total 216_000s (60h >= 50h tier 1!).
+    let t3 = t2 + 72_100;
+    call(
+        &mut store,
+        &mut gameplay,
+        &data_store,
+        uid_a,
+        t3,
+        13,
+        "mine.attack",
+        vec![Value::Int(1001), Value::Int(5), Value::Int(0)],
+    )
+    .unwrap();
+    for i in 0..3u64 {
+        call(
+            &mut store,
+            &mut gameplay,
+            &data_store,
+            uid_a,
+            t3 + 1 + i,
+            14 + i,
+            "mine.extend",
+            vec![Value::Int(1001), Value::Int(5)],
+        )
+        .unwrap();
+    }
+    let t4 = t3 + 115_200;
+    let tech_60h = call(
+        &mut store,
+        &mut gameplay,
+        &data_store,
+        uid_a,
+        t4,
+        17,
+        "mine.getTechInfo",
+        vec![],
+    )
+    .unwrap();
+    assert_eq!(
+        tech_60h
+            .ret
+            .get_field("capture_time")
+            .and_then(Value::as_i64),
+        Some(216_000),
+        "60h total occupation must accumulate cleanly"
+    );
+
+    // 5. Unlock Thuật Đốn Gỗ 1 (+5% production bonus) and verify +5% Copper on next settlement!
+    call(
+        &mut store,
+        &mut gameplay,
+        &data_store,
+        uid_a,
+        t4 + 1,
+        18,
+        "mine.openTech",
+        vec![Value::Int(1)],
+    )
+    .unwrap();
+    let t5 = t4 + 10;
+    call(
+        &mut store,
+        &mut gameplay,
+        &data_store,
+        uid_a,
+        t5,
+        19,
+        "mine.attack",
+        vec![Value::Int(1001), Value::Int(6), Value::Int(0)],
+    )
+    .unwrap();
+    for i in 0..3u64 {
+        call(
+            &mut store,
+            &mut gameplay,
+            &data_store,
+            uid_a,
+            t5 + 1 + i,
+            20 + i,
+            "mine.extend",
+            vec![Value::Int(1001), Value::Int(6)],
+        )
+        .unwrap();
+    }
+    let copper_before_bonus = store
+        .get_player(uid_a)
+        .unwrap()
+        .currency(CurrencyType::Copper);
+    call(
+        &mut store,
+        &mut gameplay,
+        &data_store,
+        uid_a,
+        t5 + 72_000,
+        23,
+        "mine.endCapture",
+        vec![Value::Int(1001), Value::Int(6)],
+    )
+    .unwrap();
+    let copper_gain_with_tech = store
+        .get_player(uid_a)
+        .unwrap()
+        .currency(CurrencyType::Copper)
+        - copper_before_bonus;
+    assert_eq!(
+        copper_gain_with_tech,
+        copper_gain_no_tech * 10_500 / 10_000,
+        "Thuật Đốn Gỗ 1 (+5%) must boost mine copper output by exactly 5%"
+    );
+
+    // 6. Eviction by stronger player B after 3h (10_800s) must credit A's capture_time!
+    let t6 = t5 + 72_100;
+    call(
+        &mut store,
+        &mut gameplay,
+        &data_store,
+        uid_a,
+        t6,
+        24,
+        "mine.attack",
+        vec![Value::Int(1001), Value::Int(7), Value::Int(0)],
+    )
+    .unwrap();
+    let steal = call(
+        &mut store,
+        &mut gameplay,
+        &data_store,
+        uid_b,
+        t6 + 10_800,
+        25,
+        "mine.attack",
+        vec![Value::Int(1001), Value::Int(7), Value::Int(uid_a as i32)],
+    )
+    .unwrap();
+    assert_eq!(steal.ret.get_field("is_win"), Some(&Value::Bool(true)));
+    let expected_total_secs = 216_000 + 72_000 + 10_800;
+    let tech_after_evict = call(
+        &mut store,
+        &mut gameplay,
+        &data_store,
+        uid_a,
+        t6 + 10_800,
+        26,
+        "mine.getTechInfo",
+        vec![],
+    )
+    .unwrap();
+    assert_eq!(
+        tech_after_evict
+            .ret
+            .get_field("capture_time")
+            .and_then(Value::as_i64),
+        Some(expected_total_secs)
+    );
+
+    // 7. worldMine refresh push carries real player server_id (not hardcoded 1) and settles expired pits.
+    let wm_atk = call(
+        &mut store,
+        &mut gameplay,
+        &data_store,
+        uid_a,
+        t6 + 10_900,
+        27,
+        "worldMine.attack",
+        vec![
+            Value::Int(1001),
+            Value::Int(2),
+            Value::Int(1),
+            Value::Int(0),
+        ],
+    )
+    .unwrap();
+    let wm_push = wm_atk
+        .caller_pushes
+        .iter()
+        .find(|e| e.callback_name.as_deref() == Some("re.worldMine.refreshMine"))
+        .expect("worldMine refresh push");
+    assert_eq!(
+        wm_push.ret.get_field("server_id").and_then(Value::as_i64),
+        Some(2_900_161),
+        "worldMine refreshMine must carry real player server_id for Lua isMeBySidAndPid"
+    );
+    let wm_tech_exp = call(
+        &mut store,
+        &mut gameplay,
+        &data_store,
+        uid_a,
+        t6 + 10_900 + 28_800,
+        28,
+        "worldMine.getTechInfo",
+        vec![],
+    )
+    .unwrap();
+    assert_eq!(
+        wm_tech_exp
+            .ret
+            .get_field("capture_time")
+            .and_then(Value::as_i64),
+        Some(28_800)
+    );
+
+    // 8. Cold SQLite reopen preserves capture_time + opened_tech durably.
+    store.flush_sync().expect("flush");
+    drop(store);
+    let reopened =
+        PlayerStore::open_turso_only(&tmp_dir, gserver_player::StarterPackConfig::default())
+            .expect("reopen");
+    let reloaded = reopened.get_main_player(uid_a).expect("reloaded A");
+    assert_eq!(
+        reloaded
+            .va_config
+            .get("mine_state")
+            .and_then(|v| v.get("capture_time"))
+            .and_then(PlayerJson::as_u64),
+        Some(expected_total_secs as u64)
+    );
+    assert_eq!(
+        reloaded
+            .va_config
+            .get("world_mine_state")
+            .and_then(|v| v.get("capture_time"))
+            .and_then(PlayerJson::as_u64),
+        Some(28_800)
+    );
+
+    let _ = std::fs::remove_dir_all(&tmp_dir);
+}

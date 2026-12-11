@@ -12,6 +12,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
             let page = arg_i64(req, 0).unwrap_or(1001).max(1) as u32;
             let position = arg_i64(req, 1).unwrap_or(1).clamp(1, 9) as u32;
             let key = format!("{page}_{position}");
+            settle_expired_mine_captures_if_needed(ctx.store, uid, state_key, now_ts);
 
             let mut shared_pits = {
                 let Some(caller_ref) = ctx.store.get_player(uid) else {
