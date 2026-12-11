@@ -258,8 +258,12 @@ impl ShopEngine {
                 last_free_num_time: now_ts,
                 is_multi: false,
                 normal_auto_buy_gold_limit: 0,
+                normal_auto_buy_items: Vec::new(),
                 quick_buy_items: Vec::new(),
                 quick_buy_heroes: Vec::new(),
+                quick_buy_coin_type: 0,
+                quick_buy_gold_limit: 0,
+                quick_buy_consume: Vec::new(),
                 offers: Self::generate_offers(rng, shop_type, is_time_machine),
             }
         });
@@ -344,9 +348,32 @@ impl ShopEngine {
                         "hero",
                         DtoValue::array(sheet.quick_buy_heroes.iter().copied().map(DtoValue::from)),
                     ),
+                    ("coin_type", DtoValue::from(sheet.quick_buy_coin_type)),
+                    ("cost", DtoValue::from(sheet.quick_buy_gold_limit)),
+                    (
+                        "consume",
+                        DtoValue::array(
+                            sheet.quick_buy_consume.iter().copied().map(DtoValue::from),
+                        ),
+                    ),
                 ]),
             ),
-            ("va_normal_auto_buy", DtoValue::Array(Vec::new())),
+            (
+                "va_normal_auto_buy",
+                DtoValue::Array(
+                    sheet
+                        .normal_auto_buy_items
+                        .iter()
+                        .map(|&(gid, db_id, num)| {
+                            DtoValue::array([
+                                DtoValue::from(gid),
+                                DtoValue::from(db_id),
+                                DtoValue::from(num),
+                            ])
+                        })
+                        .collect(),
+                ),
+            ),
             (
                 "normal_auto_buy_gold_limit",
                 DtoValue::from(sheet.normal_auto_buy_gold_limit),
@@ -847,8 +874,11 @@ impl ShopEngine {
         gold_limit: u32,
         now_ts: u64,
     ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        self.ensure_sheet_ext(player.uid, shop_type, is_time_machine, now_ts)
-            .normal_auto_buy_gold_limit = gold_limit;
+        {
+            let sheet = self.ensure_sheet_ext(player.uid, shop_type, is_time_machine, now_ts);
+            sheet.normal_auto_buy_gold_limit = gold_limit;
+            sheet.normal_auto_buy_items = quick_tb.to_vec();
+        }
         let (mut gold_spent, mut results, mut all_pushes) = (0u64, Vec::new(), Vec::new());
 
         for &(gid, db_id, want_num) in quick_tb {
@@ -857,7 +887,11 @@ impl ShopEngine {
             }
             let (idx, id, is_gold, buy_cnt) = {
                 let sheet = self.ensure_sheet_ext(player.uid, shop_type, is_time_machine, now_ts);
-                let Some(offer) = sheet.offers.iter().find(|o| o.idx == gid || o.id == db_id)
+                let Some(offer) = sheet
+                    .offers
+                    .iter()
+                    .find(|o| db_id != 0 && o.id == db_id)
+                    .or_else(|| sheet.offers.iter().find(|o| o.idx == gid))
                 else {
                     continue;
                 };
@@ -1002,6 +1036,21 @@ impl ShopEngine {
                         DtoValue::from(s.normal_auto_buy_gold_limit),
                     ),
                     (
+                        "normal_auto_buy_items",
+                        DtoValue::Array(
+                            s.normal_auto_buy_items
+                                .iter()
+                                .map(|&(gid, db_id, num)| {
+                                    DtoValue::array([
+                                        DtoValue::from(gid),
+                                        DtoValue::from(db_id),
+                                        DtoValue::from(num),
+                                    ])
+                                })
+                                .collect(),
+                        ),
+                    ),
+                    (
                         "quick_buy_items",
                         DtoValue::Array(
                             s.quick_buy_items
@@ -1015,6 +1064,21 @@ impl ShopEngine {
                         "quick_buy_heroes",
                         DtoValue::Array(
                             s.quick_buy_heroes
+                                .iter()
+                                .copied()
+                                .map(DtoValue::from)
+                                .collect(),
+                        ),
+                    ),
+                    ("quick_buy_coin_type", DtoValue::from(s.quick_buy_coin_type)),
+                    (
+                        "quick_buy_gold_limit",
+                        DtoValue::from(s.quick_buy_gold_limit),
+                    ),
+                    (
+                        "quick_buy_consume",
+                        DtoValue::Array(
+                            s.quick_buy_consume
                                 .iter()
                                 .copied()
                                 .map(DtoValue::from)
@@ -1093,6 +1157,26 @@ impl ShopEngine {
                 }
             }
             let cfg = config_for_shop_type(shop_type);
+            if !cfg.is_random_refresh && shop_type != 1 {
+                let mut seen_ids: BTreeSet<u32> = offers.iter().map(|o| o.id).collect();
+                let mut next_idx = offers.iter().map(|o| o.idx).max().unwrap_or(0);
+                if shop_type == 8 {
+                    for mut base in gold_defaults {
+                        if seen_ids.insert(base.id) {
+                            next_idx = next_idx.saturating_add(1);
+                            base.idx = next_idx;
+                            offers.push(base);
+                        }
+                    }
+                } else {
+                    for &row in static_pool {
+                        if seen_ids.insert(row.0) {
+                            next_idx = next_idx.saturating_add(1);
+                            offers.push(offer_from_static_row(next_idx, row));
+                        }
+                    }
+                }
+            }
             let u32_f = |k: &str, d: u32| m.get(k).and_then(DtoValue::as_u32).unwrap_or(d);
             let vec_f = |k: &str| {
                 m.get(k)
@@ -1100,6 +1184,22 @@ impl ShopEngine {
                     .map(|a| a.iter().filter_map(DtoValue::as_u32).collect())
                     .unwrap_or_default()
             };
+            let normal_auto_buy_items: Vec<(u32, u32, u32)> = m
+                .get("normal_auto_buy_items")
+                .and_then(DtoValue::as_array)
+                .map(|a| {
+                    a.iter()
+                        .filter_map(|e| {
+                            let sub = e.as_array()?;
+                            Some((
+                                sub.first()?.as_u32()?,
+                                sub.get(1)?.as_u32()?,
+                                sub.get(2)?.as_u32()?,
+                            ))
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
             self.sheets.insert(
                 (uid, Self::sheet_map_key(shop_type, is_tm)),
                 PlayerShopSheet {
@@ -1128,8 +1228,15 @@ impl ShopEngine {
                         .and_then(DtoValue::as_bool)
                         .unwrap_or(false),
                     normal_auto_buy_gold_limit: u32_f("normal_auto_buy_gold_limit", 0),
+                    normal_auto_buy_items,
                     quick_buy_items: vec_f("quick_buy_items"),
                     quick_buy_heroes: vec_f("quick_buy_heroes"),
+                    quick_buy_coin_type: u32_f("quick_buy_coin_type", 0),
+                    quick_buy_gold_limit: m
+                        .get("quick_buy_gold_limit")
+                        .and_then(DtoValue::as_u64)
+                        .unwrap_or(0),
+                    quick_buy_consume: vec_f("quick_buy_consume"),
                     offers,
                 },
             );

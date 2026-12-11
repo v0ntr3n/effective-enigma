@@ -68,9 +68,11 @@ pub(super) fn try_handle(env: &mut WorldRpcEnv<'_>) -> Option<WorldRpcOutput> {
                         now_i64,
                     );
                     if let Some(p) = env.store.get_player(uid) {
-                        reply
-                            .caller_envelopes
-                            .push(crate::build_user_update_env(p, false, now_i64));
+                        reply.caller_envelopes.push(crate::build_user_update_env(
+                            p,
+                            env.is_tm_realm,
+                            now_i64,
+                        ));
                     }
                     env.gameplay.daily_task.ensure_day(uid, now_ts);
                     if let Some(tp) = env.gameplay.daily_task.record_progress_push(uid, 42, times) {
@@ -132,9 +134,11 @@ pub(super) fn try_handle(env: &mut WorldRpcEnv<'_>) -> Option<WorldRpcOutput> {
                     let mut reply =
                         ok_reply(req, env.session_token, Value::String("ok".into()), now_i64);
                     if let Some(p) = env.store.get_player(uid) {
-                        reply
-                            .caller_envelopes
-                            .push(crate::build_user_update_env(p, false, now_i64));
+                        reply.caller_envelopes.push(crate::build_user_update_env(
+                            p,
+                            env.is_tm_realm,
+                            now_i64,
+                        ));
                     }
                     reply
                 }
@@ -177,9 +181,11 @@ pub(super) fn try_handle(env: &mut WorldRpcEnv<'_>) -> Option<WorldRpcOutput> {
                     let mut reply =
                         ok_reply(req, env.session_token, Value::String("ok".into()), now_i64);
                     if let Some(p) = env.store.get_player(uid) {
-                        reply
-                            .caller_envelopes
-                            .push(crate::build_user_update_env(p, false, now_i64));
+                        reply.caller_envelopes.push(crate::build_user_update_env(
+                            p,
+                            env.is_tm_realm,
+                            now_i64,
+                        ));
                     }
                     reply
                 }

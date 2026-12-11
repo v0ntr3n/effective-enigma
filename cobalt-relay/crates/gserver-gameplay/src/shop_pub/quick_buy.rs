@@ -149,6 +149,9 @@ impl ShopEngine {
             let sheet = self.ensure_sheet_ext(player.uid, shop_type, is_time_machine, now_ts);
             sheet.quick_buy_items = target_items.to_vec();
             sheet.quick_buy_heroes = target_heroes.to_vec();
+            sheet.quick_buy_coin_type = refresh_mode;
+            sheet.quick_buy_gold_limit = gold_limit;
+            sheet.quick_buy_consume = allowed_consume.to_vec();
         }
         let (mut cost_type_counts, mut refresh_done, mut gold_spent_refresh) =
             ([0u32; 4], 0u32, 0u64);

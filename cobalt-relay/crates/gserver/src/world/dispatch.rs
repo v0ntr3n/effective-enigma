@@ -11,6 +11,26 @@ use super::{
     WorldInner,
 };
 
+fn rewrite_tm_envelopes(envelopes: &mut [S2cEnvelope]) {
+    for env in envelopes {
+        if let Some(ref mut cb) = env.callback_name {
+            match cb.as_str() {
+                "user.updateUser" => *cb = "tmUser.updateUser".to_string(),
+                "bag.update" => *cb = "tmBag.update".to_string(),
+                "re.hero.new" => *cb = "re.tmHero.new".to_string(),
+                "re.dress.addDress" => *cb = "re.tmDress.addDress".to_string(),
+                "re.dresshero.addDress" => *cb = "re.tmDresshero.addDress".to_string(),
+                "re.heroSkin.addSkin" => *cb = "re.tmHeroSkin.addSkin".to_string(),
+                "re.heroTitle.getNewHeroTitle" => {
+                    *cb = "re.tmHeroTitle.getNewHeroTitle".to_string();
+                }
+                "dailytask.updateTask" => *cb = "tmDailytask.updateTask".to_string(),
+                _ => {}
+            }
+        }
+    }
+}
+
 impl ServerWorld {
     pub fn handle_rpc(&self, session: &mut ConnectionSession, req: &RpcRequest) -> HandledRpc {
         let now_ts = Self::now_unix_secs();
@@ -248,28 +268,7 @@ impl ServerWorld {
                         &mut ok.caller_pushes,
                     );
                     if is_tm_realm {
-                        for env in &mut ok.caller_pushes {
-                            if let Some(ref mut cb) = env.callback_name {
-                                match cb.as_str() {
-                                    "user.updateUser" => *cb = "tmUser.updateUser".to_string(),
-                                    "bag.update" => *cb = "tmBag.update".to_string(),
-                                    "re.hero.new" => *cb = "re.tmHero.new".to_string(),
-                                    "re.dress.addDress" => {
-                                        *cb = "re.tmDress.addDress".to_string();
-                                    }
-                                    "re.dresshero.addDress" => {
-                                        *cb = "re.tmDresshero.addDress".to_string();
-                                    }
-                                    "re.heroSkin.addSkin" => {
-                                        *cb = "re.tmHeroSkin.addSkin".to_string();
-                                    }
-                                    "re.heroTitle.getNewHeroTitle" => {
-                                        *cb = "re.tmHeroTitle.getNewHeroTitle".to_string();
-                                    }
-                                    _ => {}
-                                }
-                            }
-                        }
+                        rewrite_tm_envelopes(&mut ok.caller_pushes);
                     }
                     let pending_roles = ok.refresh_roles_pid.as_deref().and_then(|pid| {
                         gserver_events::gameplay_dispatch::collect_mapi_roles(store, pid)
@@ -372,9 +371,12 @@ impl ServerWorld {
                 now_ts: ctx.now_ts,
                 now_i64: ctx.now_i64,
             };
-            if let Some(out) =
+            if let Some(mut out) =
                 gserver_events::world_rpcs::try_handle_logged_in_bootstrap_rpc(&mut env)
             {
+                if ctx.is_tm_realm {
+                    rewrite_tm_envelopes(&mut out.caller_envelopes);
+                }
                 return HandledRpc {
                     caller_envelopes: out.caller_envelopes,
                     peer_envelopes: out.peer_envelopes,
@@ -396,6 +398,9 @@ impl ServerWorld {
                         },
                         &mut out.caller_envelopes,
                     );
+                }
+                if ctx.is_tm_realm {
+                    rewrite_tm_envelopes(&mut out.caller_envelopes);
                 }
                 return HandledRpc {
                     caller_envelopes: out.caller_envelopes,

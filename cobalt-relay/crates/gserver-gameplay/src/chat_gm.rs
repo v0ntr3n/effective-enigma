@@ -311,14 +311,14 @@ pub fn execute_gm_command(
             format!("[GM] Recruited hero htid={htid} -> hid={} (quality={})", hero.hid, hero.quality)
         }
         GmCommand::Mail { tid, qty } => {
-            let (mail, bundle, mail_pushes) = mail_center.send_system_mail(
-                player.uid,
-                0,
-                "GM Gift Delivery",
-                format!("GM dispatched item {tid} x{qty} + 500 Gold to your Reward Center."),
-                vec![RewardEntry::Gold(500), RewardEntry::Item { tid, qty }],
-                now_ts,
-            );
+            let subject = "GM Gift Delivery";
+            let content = format!("GM dispatched item {tid} x{qty} + 500 Gold to your Reward Center.");
+            let attachments = vec![RewardEntry::Gold(500), RewardEntry::Item { tid, qty }];
+            let (mail, bundle, mail_pushes) = if player.is_tm {
+                mail_center.send_tm_system_mail(player.uid, 0, subject, content, attachments, now_ts)
+            } else {
+                mail_center.send_system_mail(player.uid, 0, subject, content, attachments, now_ts)
+            };
             client_pushes.extend(mail_pushes);
             format!("[GM] Sent system mail mid={} & reward rid={}", mail.mid, bundle.map_or(0, |b| b.rid))
         }

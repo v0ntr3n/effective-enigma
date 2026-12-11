@@ -683,3 +683,187 @@ fn trader_fund_reward_10_stacks_4000_exp_treasures_in_single_slot() {
         "4000x 181002 EXP Trang Sức-Tím must stack into 1 Treasure slot"
     );
 }
+
+#[test]
+fn shop_batch_1000_tower_reconcile_and_mua_nhanh_persistence() {
+    let mut shop = ShopEngine::new();
+    let mut p = PlayerState::new(902, "BatchShopper", 1);
+    p.gold = 500_000;
+    p.tower_num = 500_000;
+    p.hero_soul = 500_000;
+
+    // 1. Fresh Shop Trang Bi (st=7) exposes all 62 authentic ware_type=1 offers
+    let info7 = shop.get_info(902, 7, NOW);
+    let offers7 = info7
+        .get("va_shop")
+        .and_then(DtoValue::as_array)
+        .and_then(|a| a.first())
+        .and_then(DtoValue::as_array)
+        .unwrap();
+    assert_eq!(
+        offers7.len(),
+        62,
+        "Shop Trang Bi (st=7) must expose all 62 authentic ware_type=1 rows"
+    );
+
+    // 2. Batch buy_num=1000 succeeds on unlimited offer (id=7, tid=3113001, max_num=-1)
+    let (_, _) = shop.buy(&mut p, 7, "0", 7, 7, 1_000, NOW).unwrap();
+    assert_eq!(p.bag.count_by_tid(3_113_001), 1_000);
+    // Capped offer (id=1, max_buy=10) rejects buy_num=1000 cleanly
+    assert_eq!(
+        shop.buy(&mut p, 7, "0", 1, 1, 1_000, NOW).unwrap_err(),
+        "exceed_buy_limit"
+    );
+
+    // 3. normal_shop_auto_buy persists va_normal_auto_buy + gold_limit across export/import
+    let (auto_res, _) = shop
+        .normal_shop_auto_buy(&mut p, 7, &[(2, 2, 1_000), (1, 1, 5)], 777, NOW)
+        .unwrap();
+    let auto_arr = auto_res.as_array().unwrap();
+    assert_eq!(auto_arr.len(), 2);
+    // id=2 (limit=100) clamped from 1000 -> 100; id=1 bought 5
+    assert_eq!(auto_arr[0].as_array().unwrap()[1].as_u32(), Some(100));
+    assert_eq!(auto_arr[1].as_array().unwrap()[1].as_u32(), Some(5));
+
+    // 4. quick_buy_with_consume persists va_quick_buy (item, hero, coin_type, cost, consume)
+    let _ = shop
+        .quick_buy_with_consume(
+            &mut p,
+            3,
+            false,
+            &[181_001, 17_002],
+            &[108],
+            3,
+            2_500,
+            2,
+            &[15],
+            NOW,
+        )
+        .unwrap();
+
+    let exported = shop.export_player_state(902).unwrap();
+    let mut reloaded = ShopEngine::new();
+    reloaded.import_player_state(902, &exported);
+
+    let re7 = reloaded.get_info(902, 7, NOW);
+    assert_eq!(
+        re7.get("normal_auto_buy_gold_limit")
+            .and_then(DtoValue::as_u32),
+        Some(777)
+    );
+    let saved_auto = re7
+        .get("va_normal_auto_buy")
+        .and_then(DtoValue::as_array)
+        .unwrap();
+    assert_eq!(saved_auto.len(), 2);
+    assert_eq!(
+        saved_auto[0].as_array().unwrap(),
+        &[
+            DtoValue::from(2u32),
+            DtoValue::from(2u32),
+            DtoValue::from(1_000u32)
+        ]
+    );
+    assert_eq!(
+        saved_auto[1].as_array().unwrap(),
+        &[
+            DtoValue::from(1u32),
+            DtoValue::from(1u32),
+            DtoValue::from(5u32)
+        ]
+    );
+
+    let re3 = reloaded.get_info(902, 3, NOW);
+    let qb = re3.get("va_quick_buy").unwrap();
+    assert_eq!(
+        qb.get("item").and_then(DtoValue::as_array).unwrap(),
+        &[DtoValue::from(181_001u32), DtoValue::from(17_002u32)]
+    );
+    assert_eq!(
+        qb.get("hero").and_then(DtoValue::as_array).unwrap(),
+        &[DtoValue::from(108u32)]
+    );
+    assert_eq!(qb.get("coin_type").and_then(DtoValue::as_u32), Some(3));
+    assert_eq!(qb.get("cost").and_then(DtoValue::as_u64), Some(2_500));
+    assert_eq!(
+        qb.get("consume").and_then(DtoValue::as_array).unwrap(),
+        &[DtoValue::from(15u32)]
+    );
+
+    // 5. Legacy pre-b9edbf6 saved st=7 sheet (only 5 offers 1..=5 + 1 wt=0 reward 101)
+    //    MUST reconcile to all 62 authentic catalog rows while preserving bought counts!
+    let legacy_snapshot = DtoValue::array([DtoValue::map([
+        ("shop_type", DtoValue::from(7u32)),
+        ("is_tm", DtoValue::Bool(false)),
+        ("goods_key_int", DtoValue::from(0u32)),
+        ("goods_key", DtoValue::from("0")),
+        (
+            "offers",
+            DtoValue::array([
+                DtoValue::map([
+                    ("idx", DtoValue::from(1u32)),
+                    ("id", DtoValue::from(1u32)),
+                    ("bought", DtoValue::from(3u32)),
+                ]),
+                DtoValue::map([
+                    ("idx", DtoValue::from(2u32)),
+                    ("id", DtoValue::from(2u32)),
+                    ("bought", DtoValue::from(0u32)),
+                ]),
+                DtoValue::map([
+                    ("idx", DtoValue::from(3u32)),
+                    ("id", DtoValue::from(3u32)),
+                    ("bought", DtoValue::from(0u32)),
+                ]),
+                DtoValue::map([
+                    ("idx", DtoValue::from(4u32)),
+                    ("id", DtoValue::from(4u32)),
+                    ("bought", DtoValue::from(0u32)),
+                ]),
+                DtoValue::map([
+                    ("idx", DtoValue::from(5u32)),
+                    ("id", DtoValue::from(5u32)),
+                    ("bought", DtoValue::from(0u32)),
+                ]),
+                DtoValue::map([
+                    ("idx", DtoValue::from(6u32)),
+                    ("id", DtoValue::from(101u32)),
+                    ("reward_type", DtoValue::from(1u32)),
+                    ("item_tid", DtoValue::from(0u32)),
+                    ("item_qty", DtoValue::from(100_000u32)),
+                    ("price_type", DtoValue::from(10u32)),
+                    ("unit_price", DtoValue::from(100u64)),
+                    ("max_buy", DtoValue::from(1u32)),
+                    ("bought", DtoValue::from(1u32)),
+                ]),
+            ]),
+        ),
+    ])]);
+    let mut legacy_shop = ShopEngine::new();
+    legacy_shop.import_player_state(903, &legacy_snapshot);
+    let rec7 = legacy_shop.get_info(903, 7, NOW);
+    let rec_offers = rec7
+        .get("va_shop")
+        .and_then(DtoValue::as_array)
+        .and_then(|a| a.first())
+        .and_then(DtoValue::as_array)
+        .unwrap();
+    assert_eq!(
+        rec_offers.len(),
+        63,
+        "legacy 5-item st=7 sheet must reconcile to all 62 wt=1 rows + preserved wt=0 row 101"
+    );
+    let offer1 = rec_offers
+        .iter()
+        .find(|o| o.get("id").and_then(DtoValue::as_u32) == Some(1))
+        .unwrap();
+    assert_eq!(offer1.get("num").and_then(DtoValue::as_u32), Some(3));
+    let offer101 = rec_offers
+        .iter()
+        .find(|o| o.get("id").and_then(DtoValue::as_u32) == Some(101))
+        .unwrap();
+    assert_eq!(offer101.get("num").and_then(DtoValue::as_u32), Some(1));
+    assert!(rec_offers
+        .iter()
+        .any(|o| o.get("id").and_then(DtoValue::as_u32) == Some(128)));
+}

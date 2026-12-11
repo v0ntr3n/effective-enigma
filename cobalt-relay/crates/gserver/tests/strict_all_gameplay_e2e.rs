@@ -8981,3 +8981,150 @@ fn all_event_activity_auto_purchase_matrix_mainline_and_tm_e2e() {
     drop(client);
     server.shutdown();
 }
+
+#[test]
+fn wave5_shop_batch_1000_mua_nhanh_persist_and_tm_isolation_e2e() {
+    let tmp = TempDirGuard::new("wave5_shop_and_tm_iso");
+    let mut cfg = DaemonConfig::strict_all(tmp.path.clone());
+    cfg.starter.initial_level = 80;
+    cfg.starter.initial_vip = 10;
+    cfg.starter.gold = 500_000;
+    let server = RunningServer::start(cfg.clone()).expect("start wave5 server");
+    let dev = "dev_wave5_shop_tm_iso";
+    let (mut client, uid, _) =
+        wave2_login_and_enter(server.http_addr, server.tcp_addr, dev, 1, "W5ShopTM", None);
+    let _ = client.drain_pushes();
+
+    // 1. Shop Trang Bi (st=7) returns all 62 authentic ware_type=1 items
+    let st7 = client.ok("shop.getInfo", vargs![7]);
+    let st7_offers_len = match st7.get_field("va_shop") {
+        Some(Value::Array { dense, .. }) => match dense.first() {
+            Some(Value::Array { dense: inner, .. }) => inner.len(),
+            _ => 0,
+        },
+        _ => 0,
+    };
+    assert_eq!(st7_offers_len, 62, "st=7 must expose all 62 wt=1 items");
+
+    // 2. Batch buy_num=1000 succeeds on unlimited Gold Shop offer (st=8, id=5, tid=30001)
+    //    and id=13 (Da Luyen Cam, limit=200) accepts 150 (> old 50 cap) & rejects 1000!
+    let _ = client.ok("shop.getInfo", vargs![8]);
+    client.ok("shop.buy", vargs![8, "0", 5, 5, 1_000]);
+    client.ok("shop.buy", vargs![8, "0", 13, 13, 150]);
+    client.err(
+        "shop.buy",
+        vargs![8, "0", 13, 13, 1_000],
+        "exceed_buy_limit",
+    );
+    let main_bag_before_tm = client.ok("bag.bagInfo", vargs![]);
+    assert_eq!(
+        sum_bag_template_count(&main_bag_before_tm, "item", 30_001),
+        1_000
+    );
+    assert_eq!(
+        sum_bag_template_count(&main_bag_before_tm, "item", 10_204),
+        150
+    );
+
+    // 3. Persist Mua nhanh settings on fixed shop (st=8) + refresh shop (st=3)
+    client.ok(
+        "shop.normalShopAutoBuy",
+        vargs![8, tdense![tdense![12, 12, 1_000], tdense![1, 1, 3]], 888],
+    );
+    client.ok(
+        "shop.quickBuy",
+        vargs![
+            3,
+            tdense![181_001, 17_002],
+            tdense![108],
+            3,
+            2_000,
+            tdense![15]
+        ],
+    );
+
+    // 4. Create TM character and verify 100% Mainline <-> TM bag/hero/mail isolation
+    client.ok_str("tmUser.createUser", vargs![1, 102], "ok");
+    client.ok("tmUser.enter", vargs![]);
+    let _ = client.drain_pushes();
+
+    let tm_bag0 = client.ok("tmBag.bagInfo", vargs![]);
+    assert_eq!(
+        sum_bag_template_count(&tm_bag0, "item", 30_001),
+        0,
+        "Mainline 1000x 30001 must NEVER leak into TM bag"
+    );
+
+    // Mutate TM bag via GM /item + /mail and verify ONLY tm* pushes fire
+    let (tm_item_envs, _, _) =
+        client.call_rpc_with_raw_ordered("chat.sendWorld", vargs![1, "/item 16012 77"], None, None);
+    assert!(
+        tm_item_envs
+            .iter()
+            .any(|e| e.callback_name.as_deref() == Some("tmBag.update")),
+        "TM /item must emit tmBag.update"
+    );
+    assert!(
+        !tm_item_envs
+            .iter()
+            .any(|e| e.callback_name.as_deref() == Some("bag.update")),
+        "TM /item must NOT emit Mainline bag.update"
+    );
+    client.gm("/mail 10204 19");
+    let tm_mail_list = client.ok("tmMail.getMailList", vargs![]);
+    let tm_mail_len = match &tm_mail_list {
+        Value::Array { dense, .. } => dense.len(),
+        _ => 0,
+    };
+    assert!(tm_mail_len > 0, "TM /mail must land in TM mailbox");
+    let tm_bag1 = client.ok("tmBag.bagInfo", vargs![]);
+    assert_eq!(sum_bag_template_count(&tm_bag1, "item", 16_012), 77);
+
+    // Leave TM back to Mainline and verify Mainline was 100% untouched!
+    client.ok_str("tmUser.leave", vargs![], "ok");
+    let main_bag_after_tm = client.ok("bag.bagInfo", vargs![]);
+    assert_eq!(
+        sum_bag_template_count(&main_bag_after_tm, "item", 16_012),
+        sum_bag_template_count(&main_bag_before_tm, "item", 16_012),
+        "TM /item 16012 x77 must NEVER mutate Mainline bag"
+    );
+    assert_eq!(
+        sum_bag_template_count(&main_bag_after_tm, "item", 30_001),
+        1_000
+    );
+
+    // 5. Cold restart and verify Mua nhanh persistence + TM/Mainline isolation survive SQLite reload
+    drop(client);
+    server.shutdown();
+
+    let server2 = RunningServer::start(cfg).expect("cold restart wave5 server");
+    let ticket2 = strict_auth_guest(server2.http_addr, dev);
+    let mut client2 = StrictWireClient::connect(server2.tcp_addr);
+    client2.ok("user.login", vargs![ticket2.login_map()]);
+    client2.ok_str("user.userLogin", vargs![uid as i32], "ok");
+
+    let cold_st8 = client2.ok("shop.getInfo", vargs![8]);
+    assert_eq!(cold_st8.i64("normal_auto_buy_gold_limit"), Some(888));
+    let cold_auto_len = match cold_st8.get_field("va_normal_auto_buy") {
+        Some(Value::Array { dense, .. }) => dense.len(),
+        _ => 0,
+    };
+    assert_eq!(cold_auto_len, 2);
+    let cold_st3 = client2.ok("shop.getInfo", vargs![3]);
+    let cold_qb = cold_st3.get_field("va_quick_buy").expect("va_quick_buy");
+    assert_eq!(cold_qb.i64("coin_type"), Some(3));
+    assert_eq!(cold_qb.i64("cost"), Some(2_000));
+
+    let cold_main_bag = client2.ok("bag.bagInfo", vargs![]);
+    assert_eq!(
+        sum_bag_template_count(&cold_main_bag, "item", 30_001),
+        1_000
+    );
+    client2.ok("tmUser.enter", vargs![]);
+    let cold_tm_bag = client2.ok("tmBag.bagInfo", vargs![]);
+    assert_eq!(sum_bag_template_count(&cold_tm_bag, "item", 16_012), 77);
+    assert_eq!(sum_bag_template_count(&cold_tm_bag, "item", 30_001), 0);
+
+    drop(client2);
+    server2.shutdown();
+}

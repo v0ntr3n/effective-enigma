@@ -323,8 +323,12 @@ pub struct PlayerShopSheet {
     pub last_free_num_time: u64,
     pub is_multi: bool,
     pub normal_auto_buy_gold_limit: u32,
+    pub normal_auto_buy_items: Vec<(u32, u32, u32)>,
     pub quick_buy_items: Vec<u32>,
     pub quick_buy_heroes: Vec<u32>,
+    pub quick_buy_coin_type: u32,
+    pub quick_buy_gold_limit: u64,
+    pub quick_buy_consume: Vec<u32>,
     pub offers: Vec<ShopOffer>,
 }
 
