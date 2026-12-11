@@ -258,7 +258,7 @@ pub(super) fn try_handle(
                 let k = row.id.to_string();
                 let mut cell = obj_nested(&tab_map, &k);
                 let rec = obj_u64(&cell, "received_num", 0) as u32;
-                let mut tot = obj_u64(&cell, "total", 0) as u32;
+                let tot = obj_u64(&cell, "total", 0) as u32;
                 let delta = if row.kind == 1 {
                     if rec >= row.buy_times {
                         return Err(PlayerError::InvalidParameter("already_bought".into()));
@@ -273,9 +273,6 @@ pub(super) fn try_handle(
                 } else {
                     if is_buy_call {
                         return Err(PlayerError::InvalidParameter("recharge_required".into()));
-                    }
-                    if tot == 0 && (p.gold_recharge_accum_all / 10) >= row.recharge_rmb {
-                        tot = 1;
                     }
                     if rec >= tot || rec >= row.buy_times {
                         return Err(PlayerError::InvalidParameter(

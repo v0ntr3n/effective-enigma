@@ -257,7 +257,19 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                             .get(&layer.to_string())
                             .and_then(PlayerJson::as_u64)
                             .unwrap_or(0);
-                        vbox.insert(layer.to_string(), PlayerJson::from(prev + u64::from(times)));
+                        let next = prev.saturating_add(u64::from(times));
+                        if next > 5 {
+                            return Err(gserver_player::PlayerError::InvalidParameter(
+                                "animal_box_limit".into(),
+                            ));
+                        }
+                        let paid = next
+                            .saturating_sub(1)
+                            .saturating_sub(prev.saturating_sub(1));
+                        if paid > 0 {
+                            p.consume_currency(CurrencyType::Gold, 50 * paid, now_ts)?;
+                        }
+                        vbox.insert(layer.to_string(), PlayerJson::from(next));
                         p.va_config
                             .insert(state_key.into(), PlayerJson::Object(pst));
                         let (_, d) = p.add_item_with_delta(18_001, qty, now_ts)?;
@@ -271,23 +283,34 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                     },
                 )
             }
-            "reset" => ctx.mutate_quiet(|p| {
-                let mut st = p13_load_state(p, state_key);
-                let r = st
-                    .get("reset_num")
-                    .and_then(PlayerJson::as_u64)
-                    .unwrap_or(0);
-                st.insert("reset_num".into(), PlayerJson::from(r + 1));
-                st.insert("cur_layer".into(), PlayerJson::from(1u32));
-                st.insert("cur_pos".into(), PlayerJson::from(0u32));
-                st.insert("pass_layer".into(), PlayerJson::from(0u32));
-                st.insert("challenge_num".into(), PlayerJson::from(5u32));
-                st.insert("challenge_buy_num".into(), PlayerJson::from(0u32));
-                st.remove("va_box");
-                st.remove("passed_nodes");
-                p.va_config.insert(state_key.into(), PlayerJson::Object(st));
-                Ok(Value::String("ok".into()))
-            }),
+            "reset" => ctx.mutate_sync_user(
+                |p| {
+                    let mut st = p13_load_state(p, state_key);
+                    let r = st
+                        .get("reset_num")
+                        .and_then(PlayerJson::as_u64)
+                        .unwrap_or(0);
+                    if r >= 2 {
+                        return Err(gserver_player::PlayerError::InvalidParameter(
+                            "reset_limit".into(),
+                        ));
+                    }
+                    if r > 0 {
+                        p.consume_currency(CurrencyType::Gold, 50, now_ts)?;
+                    }
+                    st.insert("reset_num".into(), PlayerJson::from(r + 1));
+                    st.insert("cur_layer".into(), PlayerJson::from(1u32));
+                    st.insert("cur_pos".into(), PlayerJson::from(0u32));
+                    st.insert("pass_layer".into(), PlayerJson::from(0u32));
+                    st.insert("challenge_num".into(), PlayerJson::from(5u32));
+                    st.insert("challenge_buy_num".into(), PlayerJson::from(0u32));
+                    st.remove("va_box");
+                    st.remove("passed_nodes");
+                    p.va_config.insert(state_key.into(), PlayerJson::Object(st));
+                    Ok(())
+                },
+                |_, ()| Value::String("ok".into()),
+            ),
             "buyChallengeNum" => {
                 let cnt = arg_i64(req, 0).unwrap_or(1).clamp(1, 20) as u64;
                 ctx.mutate_sync_user(

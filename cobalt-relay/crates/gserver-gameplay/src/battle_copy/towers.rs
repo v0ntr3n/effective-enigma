@@ -17,6 +17,7 @@ pub struct BabelPlayerState {
     pub idx: u32,
     pub is_sweep: u32,
     pub is_over: u32,
+    pub reset_num: u32,
     pub passed_idx: BTreeSet<u32>,
     pub attr_buffs: BTreeMap<u32, u32>,
     pub claimed_floor_rewards: BTreeSet<u32>,
@@ -37,6 +38,7 @@ impl Default for BabelPlayerState {
             idx: 0,
             is_sweep: 0,
             is_over: 0,
+            reset_num: 0,
             passed_idx: BTreeSet::new(),
             attr_buffs: BTreeMap::new(),
             claimed_floor_rewards: BTreeSet::new(),
@@ -408,18 +410,6 @@ impl BabelTowerEngine {
         ))
     }
 
-    pub fn reset(&mut self, uid: u64, now_ts: u64) -> DtoValue {
-        let st = self.players.entry(uid).or_default();
-        st.floor = 1;
-        st.pass_tag = 0;
-        st.idx = 0;
-        st.is_sweep = 0;
-        st.is_over = 0;
-        st.passed_idx.clear();
-        st.attr_buffs.clear();
-        self.get_babeltower_info(uid, now_ts)
-    }
-
     pub fn buy_atk_num(
         &mut self,
         player: &mut PlayerState,
@@ -592,6 +582,7 @@ impl BabelTowerEngine {
             ("idx", DtoValue::from(st.idx)),
             ("is_sweep", DtoValue::from(st.is_sweep)),
             ("is_over", DtoValue::from(st.is_over)),
+            ("reset_num", DtoValue::from(st.reset_num)),
             ("passed_idx", set_arr(&st.passed_idx)),
             ("attr_buffs", map_dto(&st.attr_buffs)),
             ("claimed_floor_rewards", set_arr(&st.claimed_floor_rewards)),
@@ -632,6 +623,7 @@ impl BabelTowerEngine {
                 idx: u32_or("idx", 0),
                 is_sweep: u32_or("is_sweep", 0),
                 is_over: u32_or("is_over", 0),
+                reset_num: u32_or("reset_num", 0),
                 passed_idx: parse_set("passed_idx"),
                 attr_buffs: parse_map("attr_buffs"),
                 claimed_floor_rewards: parse_set("claimed_floor_rewards"),
@@ -1611,33 +1603,6 @@ impl DotaTowerEngine {
         let st = self.players.entry(player.uid).or_default();
         st.top_is_rec_day = 1;
         st.top_rec_day_bucket = day;
-        Ok((DtoValue::from("ok"), pushes))
-    }
-
-    pub fn top_rec_rank_reward(
-        &mut self,
-        player: &mut PlayerState,
-        activity_day: u64,
-        now_ts: u64,
-    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        let day = if activity_day == 0 {
-            super::prev_utc7_midnight_ts(now_ts)
-        } else {
-            activity_day
-        };
-        if self
-            .players
-            .get(&player.uid)
-            .is_some_and(|st| st.top_claimed_rank_days.contains(&day))
-        {
-            return Ok((DtoValue::from("received"), Vec::new()));
-        }
-        let pushes = grant_rewards_to_player(player, &dota_rank_rewards_for(1, 1), now_ts)?;
-        self.players
-            .entry(player.uid)
-            .or_default()
-            .top_claimed_rank_days
-            .insert(day);
         Ok((DtoValue::from("ok"), pushes))
     }
 

@@ -31,6 +31,7 @@ fn rem5_cross_guild_sign_and_get_reward_are_atomic_on_bag_full() {
         (dyn_len_before, seq_before, 1)
     );
 
+    cg.guilds.get_mut(&gid).unwrap().daily_progress = 500;
     assert_eq!(cg.get_reward(&mut p, 1, TS).unwrap_err(), "bag_full");
     assert!(cg.guilds[&gid].members[&p.uid].va_reward_type.is_empty());
     assert_eq!(cg.guilds[&gid].state_seq, seq_before);

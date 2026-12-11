@@ -353,7 +353,7 @@ pub(crate) fn mutate_voucher(
     }))
 }
 
-fn try_consume_any_voucher_ticket(
+pub(crate) fn try_consume_any_voucher_ticket(
     profile: &mut PlayerProfile,
     ticket_tids: &[u32],
     now_ts: u64,

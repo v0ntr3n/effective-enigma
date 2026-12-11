@@ -19,7 +19,8 @@ use crate::event_pay::helpers::{
     is_week_gift_state_ready, lookup_act_daily_point_row, lookup_act_daily_row,
     lookup_act_daily_shop_row, lookup_daily_recharge2_row, lookup_first_gift_tier,
     lookup_week_gift_row, mutate_grant, mutate_voucher, nested_ref, obj_bool, obj_nested, obj_u64,
-    set_sub_obj, sub_obj_ref, triplets_to_amf3, NormalizedDailyState, Triplet, QUARTER_REWARDS,
+    set_sub_obj, sub_obj_ref, triplets_to_amf3, try_consume_any_voucher_ticket,
+    NormalizedDailyState, Triplet, QUARTER_REWARDS,
 };
 use crate::event_pay::instant_buy::{
     activate_quarter_pass, apply_nine_years_unlock, fulfill_act_daily_purchase,

@@ -232,6 +232,7 @@ mod unit_tests_combat {
             .is_none_or(|s| s.is_empty()));
 
         let mut ach = AchievementEngine::default();
+        ach.points.insert(p.uid, 1000);
         assert_eq!(
             ach.receive_achievement_point_prize(&mut p, 999, TS)
                 .unwrap_err(),

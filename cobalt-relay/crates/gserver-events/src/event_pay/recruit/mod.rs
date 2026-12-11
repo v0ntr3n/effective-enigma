@@ -16,8 +16,9 @@ use gserver_gameplay::state_sync::u64_to_amf3;
 use crate::event_pay::helpers::{
     get_sub_obj, grant_triplets, lookup_active_task_shop_gift, lookup_active_task_shop_ware,
     lookup_recharge_current_row, mutate_grant, mutate_voucher, nested_amf_ref, nested_ref,
-    obj_bool, obj_nested, obj_u64, set_sub_obj, sub_obj_ref, triplets_to_amf3, with_sub_obj_mut,
-    Triplet, ACTIVE_TASK_SHOP_GIFTS, RECHARGE_CURRENT_ROWS, TM_RECHARGE_CURRENT_ROWS,
+    obj_bool, obj_nested, obj_u64, set_sub_obj, sub_obj_ref, triplets_to_amf3,
+    try_consume_any_voucher_ticket, with_sub_obj_mut, Triplet, ACTIVE_TASK_SHOP_GIFTS,
+    RECHARGE_CURRENT_ROWS, TM_RECHARGE_CURRENT_ROWS,
 };
 use crate::event_pay::instant_buy::{
     fulfill_active_task_shop_gift, fulfill_battle_pass_charge, fulfill_cg_clan_battle_charge,

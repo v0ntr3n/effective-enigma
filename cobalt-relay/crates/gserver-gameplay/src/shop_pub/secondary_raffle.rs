@@ -743,7 +743,7 @@ impl ActivityRecruitEngine {
                     (
                         "rewards",
                         DtoValue::array([DtoValue::array([
-                            DtoValue::from(7u32),
+                            DtoValue::from(4u32),
                             DtoValue::from(reward_tid),
                             DtoValue::from(10u32),
                         ])]),
@@ -819,7 +819,7 @@ impl ActivityRecruitEngine {
             Self::TOKEN_SOUL_STONE,
             None,
             "not_enough_soul_stone_tokens",
-            1,
+            10,
             now_ts,
             |rng, i| {
                 if (is_ten && i == 9) || rng.gen_below(100) < 15 {
@@ -879,7 +879,7 @@ impl ActivityRecruitEngine {
             Self::TOKEN_TOP_ANIMAL,
             None,
             "not_enough_top_animal_tokens",
-            1,
+            10,
             now_ts,
             |rng, i| {
                 if (is_ten && i == 9) || rng.gen_below(100) < 10 {
@@ -1007,6 +1007,9 @@ impl ActivityRecruitEngine {
             Self::TOKEN_TOP_ANIMAL => Self::SUB_ANIMAL,
             _ => Self::SUB_FAMOUS,
         };
+        if !(1..=20).contains(&task_id) {
+            return Err("invalid_task_id");
+        }
         let mut st = self.inner.entry_mut(player.uid, sub, 0, 0).clone();
         if !st.claimed_tasks.insert(task_id) {
             return Err("task_already_claimed");

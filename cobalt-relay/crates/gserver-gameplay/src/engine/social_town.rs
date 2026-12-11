@@ -6,6 +6,7 @@ use crate::player::PlayerState;
 use crate::protocol::{push, rpc, DtoValue, PushPacket, RpcRequest};
 use crate::town::TownRoomManager;
 
+use super::daily_credit::credit_daily_tasks as dt;
 use super::{
     clamp_i32_arg, dto_to_key_string, parse_optional_nonneg_dto_u64, push_res, push_tup,
     req_nonneg_u32, req_nonneg_u64, req_pos_u32, GameplayEngine,
@@ -743,25 +744,37 @@ impl GameplayEngine {
                 "crossGuild.getDynamicList" | "guild.getDynamicList" => {
                     Ok(cross_guild.get_dynamic_list(uid))
                 }
-                "crossGuild.sign" | "guild.sign" => {
-                    let out = cross_guild.sign(active_players.get_mut(&uid).unwrap(), now_ts);
-                    if out.is_ok() {
-                        if let Some(tp) = active_daily_task.record_progress_push(uid, 16, 1) {
-                            client_pushes.push(tp);
-                        }
+                "crossGuild.sign" | "guild.sign" | "crossGuild.contribute" | "guild.contribute" => {
+                    let out = if m.ends_with(".sign") {
+                        cross_guild.sign(active_players.get_mut(&uid).unwrap(), now_ts)
+                    } else {
+                        let bt = req_pos_u32(req, 0, 1, "invalid_build_type")?;
+                        cross_guild.contribute(active_players.get_mut(&uid).unwrap(), bt, now_ts)
+                    };
+                    if out.as_ref().is_ok_and(|(r, _)| r.as_str() == Some("ok")) {
+                        dt(active_daily_task, uid, &[16], 1, client_pushes);
                     }
                     push_res(out, client_pushes)
                 }
-                "crossGuild.quitGuild" => {
-                    let mut caller = active_players.remove(&uid).ok_or("user_not_found")?;
-                    let ret = cross_guild.quit_guild(&mut caller, active_players, now_ts);
-                    active_players.insert(uid, caller);
+                "crossGuild.quitGuild" | "crossGuild.dismiss" => {
+                    let ret = if m == "crossGuild.quitGuild" {
+                        let mut caller = active_players.remove(&uid).ok_or("user_not_found")?;
+                        let r = cross_guild.quit_guild(&mut caller, active_players, now_ts);
+                        active_players.insert(uid, caller);
+                        r
+                    } else {
+                        cross_guild.dismiss(uid, active_players, now_ts)
+                    };
                     cross_guild.sync_players(active_players);
-                    Ok(ret)
-                }
-                "crossGuild.dismiss" => {
-                    let ret = cross_guild.dismiss(uid, active_players, now_ts);
-                    cross_guild.sync_players(active_players);
+                    if ret.as_str() == Some("ok") {
+                        client_pushes.push(PlayerState::build_user_update_push(
+                            [
+                                ("cross_guild_id", DtoValue::from(0u32)),
+                                ("tm_cross_guild_id", DtoValue::from(0u32)),
+                            ],
+                            now_ts,
+                        ));
+                    }
                     Ok(ret)
                 }
                 "crossGuild.agreeApply" => {
@@ -842,17 +855,6 @@ impl GameplayEngine {
                     cross_guild.sync_players(active_players);
                     Ok(ret)
                 }
-                "crossGuild.contribute" | "guild.contribute" => {
-                    let bt = req_pos_u32(req, 0, 1, "invalid_build_type")?;
-                    let out =
-                        cross_guild.contribute(active_players.get_mut(&uid).unwrap(), bt, now_ts);
-                    if out.is_ok() {
-                        if let Some(tp) = active_daily_task.record_progress_push(uid, 16, 1) {
-                            client_pushes.push(tp);
-                        }
-                    }
-                    push_res(out, client_pushes)
-                }
                 "crossGuild.getReward" => {
                     let bt = req_pos_u32(req, 0, 1, "invalid_box_id")?;
                     push_res(
@@ -868,7 +870,15 @@ impl GameplayEngine {
                 | "CGCBBoss.getBaseInfo" => Ok(DtoValue::from("close")),
                 "crossGuildTech.getInfo" => Ok(cross_guild.get_tech_info(uid)),
                 "crossGuildTech.levelUp" => {
-                    Ok(cross_guild.tech_level_up(uid, req_pos_u32(req, 0, 1, "invalid_tech_id")?))
+                    let tid = req_pos_u32(req, 0, 1, "invalid_tech_id")?;
+                    push_res(
+                        cross_guild.tech_level_up_with_cost(
+                            active_players.get_mut(&uid).unwrap(),
+                            tid,
+                            now_ts,
+                        ),
+                        client_pushes,
+                    )
                 }
 
                 _ => return Ok(None),

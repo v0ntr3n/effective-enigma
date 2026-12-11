@@ -57,9 +57,10 @@ pub(super) fn try_handle(
                         }
                     } else {
                         let cur_ticket = obj_u64(&ey, "lucky_ticket", 2);
-                        if cur_ticket >= need {
-                            ey.insert("lucky_ticket".into(), PlayerJson::from(cur_ticket - need));
+                        if cur_ticket < need {
+                            return Err(PlayerError::InvalidParameter("insufficient_ticket".into()));
                         }
+                        ey.insert("lucky_ticket".into(), PlayerJson::from(cur_ticket - need));
                     }
                     set_sub_obj(p, "eight_years", ey);
                     let (d, _) = grant_triplets(p, &[(4, 16_012, need), (4, 22_102, need * 2)], now_ts)?;
@@ -143,13 +144,17 @@ pub(super) fn try_handle(
         ),
 
         "activityDailyFundDraw.buyLotteryTicket" => {
-            let count = req.args.first().and_then(Value::as_i64).unwrap_or(1).max(1) as u64;
-            ctx.mutate_quiet(|p| {
-                let mut st = get_sub_obj(p, "act_daily_fund_draw");
-                st.insert("lottery_ticket_num".into(), PlayerJson::from(obj_u64(&st, "lottery_ticket_num", 0).saturating_add(count)));
-                set_sub_obj(p, "act_daily_fund_draw", st);
-                Ok(Value::String("ok".into()))
-            })
+            let count = req.args.first().and_then(Value::as_i64).unwrap_or(1).clamp(1, 100) as u64;
+            ctx.mutate_sync_user(
+                |p| {
+                    p.consume_currency(CurrencyType::Gold, 50 * count, now_ts)?;
+                    let mut st = get_sub_obj(p, "act_daily_fund_draw");
+                    st.insert("lottery_ticket_num".into(), PlayerJson::from(obj_u64(&st, "lottery_ticket_num", 0).saturating_add(count)));
+                    set_sub_obj(p, "act_daily_fund_draw", st);
+                    Ok(())
+                },
+                |_, ()| Value::String("ok".into()),
+            )
         }
 
         "activityDailyFundDraw.chooseGridItem" => {
@@ -168,7 +173,11 @@ pub(super) fn try_handle(
         "activityDailyFundDraw.lottery" => ctx.mutate_sync(
             |p| {
                 let mut st = get_sub_obj(p, "act_daily_fund_draw");
-                let new_tickets = obj_u64(&st, "lottery_ticket_num", 0).saturating_sub(1);
+                let cur_tickets = obj_u64(&st, "lottery_ticket_num", 0);
+                if cur_tickets < 1 {
+                    return Err(PlayerError::InvalidParameter("not_enough_ticket".into()));
+                }
+                let new_tickets = cur_tickets - 1;
                 let total = obj_u64(&st, "lottery_total_num", 0).saturating_add(1);
                 let (cur_floor, cur_round) = (obj_u64(&st, "cur_floor", 1).max(1), obj_u64(&st, "cur_round", 1).max(1));
                 let pos_out = ((total - 1) % 6 + 1) as i32;
@@ -191,13 +200,15 @@ pub(super) fn try_handle(
         "activityDailyFundDraw.useVoucher" => {
             let vid = req.args.first().and_then(Value::as_i64).unwrap_or(1).max(1) as u32;
             ctx.mutate_sync_ok(|p| {
+                let mut delta = try_consume_any_voucher_ticket(p, &[19_901, 19_902], now_ts)?;
                 let mut st = get_sub_obj(p, "act_daily_fund_draw");
                 let mut buys = obj_nested(&st, "charge_buy_list");
                 let k = vid.to_string();
                 buys.insert(k.clone(), PlayerJson::from(obj_u64(&buys, &k, 0).saturating_add(1)));
                 st.insert("charge_buy_list".into(), PlayerJson::Object(buys));
                 set_sub_obj(p, "act_daily_fund_draw", st);
-                Ok(grant_triplets(p, &[(2, 0, 150)], now_ts)?.0)
+                delta.merge(grant_triplets(p, &[(2, 0, 150)], now_ts)?.0);
+                Ok(delta)
             })
         }
 
@@ -329,6 +340,14 @@ pub(super) fn try_handle(
             };
             let is_rep = matches!(m, "activity9Years.recvUnLimitBoxReward" | "activity9Years.recvCardBoxReward");
             ctx.mutate_sync_ok(|p| {
+                let mut delta = gserver_player::BagDelta::new();
+                if m == "activity9Years.useVoucher" {
+                    delta.merge(try_consume_any_voucher_ticket(
+                        p,
+                        &[19_901, 19_902],
+                        now_ts,
+                    )?);
+                }
                 let mut st = get_sub_obj(p, "act_nine_years");
                 let mut sub = obj_nested(&st, bucket);
                 let k = rid.to_string();
@@ -366,6 +385,9 @@ pub(super) fn try_handle(
                         } else {
                             let mut cell = obj_nested(&sub, &k);
                             let tier = match arg1 { 2 => "high", 3 => "rare", _ => "normal" };
+                            if (tier == "high" && !has_high) || (tier == "rare" && !has_rare) {
+                                return Err(PlayerError::InvalidParameter("edict_not_unlocked".into()));
+                            }
                             if obj_bool(&cell, tier, false) {
                                 return Err(PlayerError::InvalidParameter("already_claimed".into()));
                             }
@@ -417,7 +439,8 @@ pub(super) fn try_handle(
                 }
                 st.insert(bucket.into(), PlayerJson::Object(sub));
                 set_sub_obj(p, "act_nine_years", st);
-                Ok(grant_triplets(p, &[(2, 0, 150), (1, 0, 100_000)], now_ts)?.0)
+                delta.merge(grant_triplets(p, &[(2, 0, 150), (1, 0, 100_000)], now_ts)?.0);
+                Ok(delta)
             })
         }
 

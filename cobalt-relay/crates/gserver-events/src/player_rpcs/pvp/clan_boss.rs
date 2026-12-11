@@ -427,13 +427,37 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 );
                 ctx.gameplay.copy.record_battle(sim.clone());
                 let is_win = sim.is_win;
-                let add_int = if is_win { 50 } else { 10 };
+                let add_int = if is_win { 50u64 } else { 10u64 };
                 let (fight_ret, battle_zlib) = sim.to_both_report_bytes();
+                let new_integral = match ctx.store.mutate_player(uid, now_ts, |p| {
+                    let mut pst = p13_load_state(p, p_state_key);
+                    let used = pst
+                        .get("plunder_used")
+                        .and_then(PlayerJson::as_u64)
+                        .unwrap_or(0);
+                    if used >= 5 {
+                        return Err(PlayerError::InvalidParameter("no_plunder_times".into()));
+                    }
+                    pst.insert("plunder_used".into(), PlayerJson::from(used + 1));
+                    let prev_int = pst
+                        .get("integral")
+                        .and_then(PlayerJson::as_u64)
+                        .unwrap_or(0);
+                    let next_int = prev_int.saturating_add(add_int);
+                    pst.insert("integral".into(), PlayerJson::from(next_int));
+                    p.va_config
+                        .insert(p_state_key.into(), PlayerJson::Object(pst));
+                    Ok(next_int)
+                }) {
+                    Ok(v) => v,
+                    Err(e) => return rpc_err(map_player_err(e)),
+                };
                 rpc_ok(vmap!(
                     "ret" => "ok",
                     "is_win" => is_win,
                     "result" => i32::from(is_win),
-                    "addIntegral" => add_int,
+                    "addIntegral" => add_int as i32,
+                    "integral" => new_integral,
                     "integral_2" => 100,
                     "subIntegral" => if is_win { 25 } else { 0 },
                     "brid" => brid,

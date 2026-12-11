@@ -91,6 +91,7 @@ fn reset_daily_player_rpc_states(profile: &mut PlayerProfile) {
         if let Some(JsonValue::Object(st)) = profile.va_config.get_mut(key) {
             st.insert("used".into(), JsonValue::from(0u32));
             st.insert("vip_buy".into(), JsonValue::from(0u32));
+            st.insert("plunder_used".into(), JsonValue::from(0u32));
         }
     }
     for key in ["trial_road_state_main", "trial_road_state_tm"] {

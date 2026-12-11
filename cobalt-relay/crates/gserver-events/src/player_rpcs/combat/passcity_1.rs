@@ -13,29 +13,57 @@ pub(super) fn try_handle(
     match sub {
         "getInfo" => ctx.read_profile(|p| build_passcity_info_value(p, state_key)),
 
-        "gotoBattle" => ctx.mutate_quiet(|p| {
-            let mut st = p13_load_state(p, state_key);
-            let begin = st
-                .get("begin_layer")
-                .and_then(PlayerJson::as_u64)
-                .unwrap_or(0);
-            let atk_num = st
-                .get("attack_num")
-                .and_then(PlayerJson::as_u64)
-                .unwrap_or(0)
-                .saturating_add(1);
-            st.insert("stage".into(), PlayerJson::from(1u32));
-            st.insert("attack_num".into(), PlayerJson::from(atk_num));
-            st.insert("now_layer".into(), PlayerJson::from(begin));
-            st.insert("end_layer".into(), PlayerJson::from(0u32));
-            st.remove("opened_boxes");
-            st.remove("hero_hp");
-            st.remove("hero_rage");
-            st.remove("last_sim_layer");
-            st.remove("last_sim_win");
-            p.va_config.insert(state_key.into(), PlayerJson::Object(st));
-            Ok(build_passcity_info_value(p, state_key))
-        }),
+        "gotoBattle" => {
+            let pos_arg = arg_val(req, 0).cloned();
+            let req_begin = arg_i64(req, 1).filter(|&v| v >= 0).map(|v| v as u64);
+            ctx.mutate_quiet(|p| {
+                let mut st = p13_load_state(p, state_key);
+                let cur_atk = st
+                    .get("attack_num")
+                    .and_then(PlayerJson::as_u64)
+                    .unwrap_or(0);
+                let buy_atk = st
+                    .get("buy_attack_num")
+                    .and_then(PlayerJson::as_u64)
+                    .unwrap_or(0);
+                if cur_atk > buy_atk {
+                    return Err(gserver_player::PlayerError::InvalidParameter(
+                        "no_attack_times".into(),
+                    ));
+                }
+                let max_layer = st
+                    .get("max_layer")
+                    .and_then(PlayerJson::as_u64)
+                    .unwrap_or(0);
+                let saved_begin = st
+                    .get("begin_layer")
+                    .and_then(PlayerJson::as_u64)
+                    .unwrap_or(0);
+                let begin = req_begin.unwrap_or(saved_begin).min(max_layer);
+                if let Some(ref pv) = pos_arg {
+                    let pos_ids: Vec<PlayerJson> = value_as_list(pv)
+                        .into_iter()
+                        .filter_map(val_as_i64_loose)
+                        .map(PlayerJson::from)
+                        .collect();
+                    if !pos_ids.is_empty() {
+                        st.insert("va_position".into(), PlayerJson::Array(pos_ids));
+                    }
+                }
+                st.insert("stage".into(), PlayerJson::from(1u32));
+                st.insert("attack_num".into(), PlayerJson::from(cur_atk + 1));
+                st.insert("begin_layer".into(), PlayerJson::from(begin));
+                st.insert("now_layer".into(), PlayerJson::from(begin));
+                st.insert("end_layer".into(), PlayerJson::from(0u32));
+                st.remove("opened_boxes");
+                st.remove("hero_hp");
+                st.remove("hero_rage");
+                st.remove("last_sim_layer");
+                st.remove("last_sim_win");
+                p.va_config.insert(state_key.into(), PlayerJson::Object(st));
+                Ok(build_passcity_info_value(p, state_key))
+            })
+        }
 
         "changePosition" => {
             let pos_val = arg_val(req, 0).cloned().unwrap_or_else(Value::empty_array);

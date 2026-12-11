@@ -53,6 +53,7 @@ impl BabelTowerEngine {
             st.unused_buy_num = 0;
             st.is_over = 0;
             st.is_sweep = 0;
+            st.reset_num = 0;
         }
     }
 }

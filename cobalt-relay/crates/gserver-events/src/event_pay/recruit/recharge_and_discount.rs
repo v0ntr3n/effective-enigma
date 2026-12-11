@@ -24,6 +24,9 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                     let mut mf = get_sub_obj(p, "multiple_funds");
                     let fk = format!("{fund_type}_1_free");
                     let mut fi = obj_nested(&mf, &fk);
+                    if obj_u64(&fi, &id.to_string(), 0) >= 3 {
+                        return Err(PlayerError::InvalidParameter("already_claimed".into()));
+                    }
                     fi.insert(id.to_string(), PlayerJson::from(3u32));
                     mf.insert(fk, PlayerJson::Object(fi));
                     set_sub_obj(p, "multiple_funds", mf);

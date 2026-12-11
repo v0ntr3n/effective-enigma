@@ -28,13 +28,20 @@ pub(super) fn try_handle(
                 |p| {
                     let day_bucket = gserver_player::utc7_day_index(now_ts);
                     let mut sign = get_sub_obj(p, "sign");
+                    let has_recorded_bucket = sign.contains_key("recharge_day_bucket");
                     let same_day = obj_u64(&sign, "recharge_day_bucket", u64::MAX) == day_bucket;
                     let today_nb = if same_day {
                         obj_u64(&sign, "today_recharge_nb", 0)
                     } else {
                         0
                     };
-                    let effective_nb = today_nb.max(p.gold_recharge_accum_all);
+                    let effective_nb = if has_recorded_bucket {
+                        today_nb
+                    } else if gserver_player::utc7_day_index(p.create_time) == day_bucket {
+                        today_nb.max(p.gold_recharge_accum_all)
+                    } else {
+                        0
+                    };
                     if effective_nb < req_nb {
                         return Err(PlayerError::InvalidParameter("recharge_not_enough".into()));
                     }

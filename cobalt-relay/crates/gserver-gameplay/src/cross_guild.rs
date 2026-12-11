@@ -131,11 +131,11 @@ pub struct CrossGuildRecord {
 
 #[derive(Debug, Clone)]
 pub struct CrossGuildEngine {
-    guilds: BTreeMap<u64, CrossGuildRecord>,
-    player_guild: BTreeMap<u64, u64>,
+    pub(crate) guilds: BTreeMap<u64, CrossGuildRecord>,
+    pub(crate) player_guild: BTreeMap<u64, u64>,
     rejoin_cd: BTreeMap<u64, u64>,
     applied_guilds: BTreeMap<u64, BTreeSet<u64>>,
-    tech_levels: BTreeMap<u64, BTreeMap<u32, u32>>,
+    pub(crate) tech_levels: BTreeMap<u64, BTreeMap<u32, u32>>,
     next_guild_id: u64,
 }
 
@@ -236,7 +236,7 @@ impl CrossGuildEngine {
         );
     }
 
-    fn day_bucket(now_ts: u64) -> u64 {
+    pub(crate) fn day_bucket(now_ts: u64) -> u64 {
         crate::battle_copy::utc7_day_index(now_ts)
     }
 
@@ -1384,90 +1384,6 @@ impl CrossGuildEngine {
         (DtoValue::from("ok"), pushes)
     }
 
-    pub fn contribute(
-        &mut self,
-        player: &mut PlayerState,
-        build_type: u32,
-        now_ts: u64,
-    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        let Some(&gid) = self.player_guild.get(&player.uid) else {
-            return Ok((DtoValue::from("not_In_Guild"), Vec::new()));
-        };
-        let Some(guild) = self.guilds.get_mut(&gid) else {
-            return Ok((DtoValue::from("not_In_Guild"), Vec::new()));
-        };
-        let day = Self::day_bucket(now_ts);
-        if guild.contri_day_bucket != day {
-            guild.contri_day_bucket = day;
-            guild.contri_num = 0;
-            guild.daily_progress = 0;
-        }
-        let Some(member) = guild.members.get_mut(&player.uid) else {
-            return Ok((DtoValue::from("not_In_Guild"), Vec::new()));
-        };
-        if member.contri_day_bucket == day && member.contri_type > 0 {
-            return Ok((DtoValue::from("processed"), Vec::new()));
-        }
-        let tier = build_type.clamp(1, 3);
-        let gain_contri = u64::from(tier) * 200;
-        let gain_prog = u64::from(tier) * 500;
-        member.contri_day_bucket = day;
-        member.contri_type = tier;
-        member.contri_total = member.contri_total.saturating_add(gain_contri);
-        guild.contri_num += 1;
-        guild.daily_progress = guild.daily_progress.saturating_add(gain_prog);
-        guild.curr_exp = guild.curr_exp.saturating_add(gain_prog);
-        guild.state_seq = guild.state_seq.saturating_add(1);
-        player.cross_guild_coin = player.cross_guild_coin.saturating_add(gain_contri);
-        let pushes = vec![PushPacket::new(
-            "user.updateUser",
-            DtoValue::map([("cross_guild_coin", DtoValue::from(player.cross_guild_coin))]),
-            now_ts,
-        )];
-        Ok((DtoValue::from("ok"), pushes))
-    }
-
-    pub fn get_reward(
-        &mut self,
-        player: &mut PlayerState,
-        box_type: u32,
-        now_ts: u64,
-    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        let Some(&gid) = self.player_guild.get(&player.uid) else {
-            return Ok((DtoValue::from("not_In_Guild"), Vec::new()));
-        };
-        let Some(guild) = self.guilds.get_mut(&gid) else {
-            return Ok((DtoValue::from("not_In_Guild"), Vec::new()));
-        };
-        let box_clamped = box_type.clamp(1, 4);
-        let day = Self::day_bucket(now_ts);
-        let Some(member) = guild.members.get_mut(&player.uid) else {
-            return Ok((DtoValue::from("not_In_Guild"), Vec::new()));
-        };
-        if member.reward_day_bucket != 0 && member.reward_day_bucket != day {
-            member.va_reward_type.clear();
-        }
-        if member.va_reward_type.contains(&box_clamped) {
-            return Ok((DtoValue::from("processed"), Vec::new()));
-        }
-        let pushes = grant_rewards_to_player(
-            player,
-            &[
-                RewardEntry::Copper(20_000),
-                RewardEntry::Item {
-                    tid: 19_178,
-                    qty: 5,
-                },
-            ],
-            now_ts,
-        )?;
-        let member_mut = guild.members.get_mut(&player.uid).expect("checked");
-        member_mut.reward_day_bucket = day;
-        member_mut.va_reward_type.insert(box_clamped);
-        guild.state_seq = guild.state_seq.saturating_add(1);
-        Ok((DtoValue::from("ok"), pushes))
-    }
-
     pub fn get_name_activity_info(&self, uid: u64, now_ts: u64) -> DtoValue {
         DtoValue::map([
             ("selfReward", DtoValue::Array(Vec::new())),
@@ -1501,29 +1417,6 @@ impl CrossGuildEngine {
             })
             .unwrap_or_default();
         DtoValue::Map(out)
-    }
-
-    pub fn tech_level_up(&mut self, uid: u64, tech_id: u32) -> DtoValue {
-        let Some(&gid) = self.player_guild.get(&uid) else {
-            return DtoValue::from("not_In_Guild");
-        };
-        let entry = self
-            .tech_levels
-            .entry(gid)
-            .or_default()
-            .entry(tech_id.max(1))
-            .or_insert(0);
-        *entry += 1;
-        let new_lv = *entry;
-        if let Some(guild) = self.guilds.get_mut(&gid) {
-            guild.state_seq = guild.state_seq.saturating_add(1);
-        }
-        DtoValue::map([
-            ("ret", DtoValue::from("ok")),
-            ("level", DtoValue::from(new_lv)),
-            ("curExp", DtoValue::from(u64::from(new_lv) * 100)),
-            ("sub", DtoValue::Map(BTreeMap::new())),
-        ])
     }
 
     fn member_to_dto(m: &CrossGuildMemberRecord) -> DtoValue {

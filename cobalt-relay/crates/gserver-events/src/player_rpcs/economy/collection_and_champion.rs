@@ -9,7 +9,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
     match m {
         "collection.getScoreReward" => {
             let page = arg_i64(req, 0).unwrap_or(1).clamp(1, 5);
-            let Some(idx) = arg_i64(req, 1).filter(|&v| v > 0) else {
+            let Some(idx) = arg_i64(req, 1).filter(|&v| (1..=20).contains(&v)) else {
                 return rpc_ok(Value::String("index error".into()));
             };
             let page_key = format!("page_{page}");
@@ -56,11 +56,13 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
         }
 
         "collection.getLikeReward" => {
-            let idx_key = arg_i64(req, 1)
+            let Some(idx) = arg_i64(req, 1)
                 .or_else(|| arg_i64(req, 0))
-                .unwrap_or(1)
-                .max(1)
-                .to_string();
+                .filter(|&v| (1..=20).contains(&v))
+            else {
+                return rpc_ok(Value::String("index error".into()));
+            };
+            let idx_key = idx.to_string();
             ctx.mutate_sync(
                 |p| {
                     let root = ensure_collection_state_obj(p);

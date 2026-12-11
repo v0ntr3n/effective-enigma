@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use super::*;
 use crate::mail::{grant_rewards_to_player, RewardEntry};
 use crate::player::{BagState, HeroInstance, PlayerState};
-use crate::protocol::{push, DtoValue, PushPacket};
+use crate::protocol::{DtoValue, PushPacket};
 
 #[derive(Debug, Clone)]
 pub struct ArenaCompetitor {
@@ -307,7 +307,7 @@ impl ArenaEngine {
         (units, u2, def_fc)
     }
 
-    fn top10_and_opponents(&self, my_pos: u32) -> (Vec<DtoValue>, Vec<DtoValue>) {
+    pub(super) fn top10_and_opponents(&self, my_pos: u32) -> (Vec<DtoValue>, Vec<DtoValue>) {
         let mut top10 = Vec::with_capacity(10);
         for (_, c) in self.ladder.range(1..=10) {
             top10.push(c.to_dto());
@@ -498,40 +498,18 @@ impl ArenaEngine {
             *self.wins_today.entry(player.uid).or_insert(0) += 1;
         }
 
-        let mut peer_pushes = Vec::new();
-        let mut new_pos = my_pos;
-        if won && target_pos < my_pos {
-            new_pos = target_pos;
-            let mut my_entry = self.ladder.remove(&my_pos).unwrap();
-            let mut def_entry = self.ladder.remove(&target_pos).unwrap();
-            my_entry.position = target_pos;
-            def_entry.position = my_pos;
-            self.uid_to_pos.insert(player.uid, target_pos);
-            self.uid_to_pos.insert(def_entry.uid, my_pos);
-            self.history_min_pos
-                .entry(player.uid)
-                .and_modify(|m| *m = (*m).min(target_pos))
-                .or_insert(target_pos);
-            let (def_uid, def_is_npc) = (def_entry.uid, def_entry.is_npc);
-            self.ladder.insert(target_pos, my_entry);
-            self.ladder.insert(my_pos, def_entry);
-
-            if !def_is_npc {
-                let (def_top10, def_opps) = self.top10_and_opponents(my_pos);
-                peer_pushes.push((
-                    def_uid,
-                    PushPacket::new(
-                        push::ARENA_DATA_REFRESH,
-                        DtoValue::map([
-                            ("position", DtoValue::from(my_pos)),
-                            ("top10", DtoValue::Array(def_top10)),
-                            ("opponents", DtoValue::Array(def_opps)),
-                        ]),
-                        now_ts,
-                    ),
-                ));
-            }
-        }
+        let mut self_pushes = self_pushes;
+        let (new_pos, peer_pushes) = if won && target_pos < my_pos {
+            self.apply_win_rank_swap_and_breakthrough(
+                player,
+                my_pos,
+                target_pos,
+                now_ts,
+                &mut self_pushes,
+            )
+        } else {
+            (my_pos, Vec::new())
+        };
 
         let (top10, opponents) = self.top10_and_opponents(new_pos);
         let draw = Self::build_flop_draw_dto();
@@ -606,14 +584,27 @@ impl ArenaEngine {
             RewardEntry::ArenaCoin(coin_per_round * u64::from(n)),
             RewardEntry::Copper(5_000 * i64::from(n)),
         ];
-        let pushes = grant_rewards_to_player(player, &rewards, now_ts)?;
+        let mut pushes = grant_rewards_to_player(player, &rewards, now_ts)?;
         self.attacks_used.insert(player.uid, used + n);
+        let mut new_pos = my_pos;
         if won {
             let entry = self.wins_today.entry(player.uid).or_insert(0);
             *entry = entry.saturating_add(n);
+            if target_pos < my_pos {
+                let (pos_after, _) = self.apply_win_rank_swap_and_breakthrough(
+                    player,
+                    my_pos,
+                    target_pos,
+                    now_ts,
+                    &mut pushes,
+                );
+                new_pos = pos_after;
+            }
         }
         let ret = DtoValue::map([
             ("ret", DtoValue::from("ok")),
+            ("position", DtoValue::from(new_pos)),
+            ("rank", DtoValue::from(new_pos)),
             (
                 "res",
                 DtoValue::map([
@@ -701,35 +692,7 @@ impl ArenaEngine {
         ))
     }
 
-    pub fn fetch_challenge_num_reward(
-        &mut self,
-        player: &mut PlayerState,
-        reward_id: u32,
-        now_ts: u64,
-    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        if reward_id == 0 {
-            return Err("invalid_reward_id");
-        }
-        if self
-            .claimed_num_rewards
-            .get(&player.uid)
-            .is_some_and(|s| s.contains(&reward_id))
-        {
-            return Err("already_claimed");
-        }
-        let pushes = grant_rewards_to_player(
-            player,
-            &[RewardEntry::ArenaCoin(100), RewardEntry::Copper(20_000)],
-            now_ts,
-        )?;
-        self.claimed_num_rewards
-            .entry(player.uid)
-            .or_default()
-            .insert(reward_id);
-        Ok((DtoValue::map([("ret", DtoValue::from("ok"))]), pushes))
-    }
-
-    fn ensure_tm_day(&mut self, uid: u64, now_ts: u64) {
+    pub(super) fn ensure_tm_day(&mut self, uid: u64, now_ts: u64) {
         if now_ts == 0 {
             return;
         }
@@ -1224,47 +1187,6 @@ impl ArenaEngine {
         ])
     }
 
-    pub fn tm_rec_rank_reward(
-        &mut self,
-        player: &mut PlayerState,
-        activity_day: u64,
-        now_ts: u64,
-    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        let day = if activity_day == 0 {
-            super::prev_utc7_midnight_ts(now_ts)
-        } else {
-            activity_day
-        };
-        if self
-            .tm_claimed_rank_days
-            .get(&player.uid)
-            .is_some_and(|s| s.contains(&day))
-        {
-            return Ok((DtoValue::from("received"), Vec::new()));
-        }
-        let rewards = [
-            RewardEntry::Item {
-                tid: 10_015,
-                qty: 10_000,
-            },
-            RewardEntry::Item {
-                tid: 28_929,
-                qty: 1,
-            },
-            RewardEntry::Item {
-                tid: 20_413,
-                qty: 2,
-            },
-            RewardEntry::TmTreasureCoin(800),
-        ];
-        let pushes = grant_rewards_to_player(player, &rewards, now_ts)?;
-        self.tm_claimed_rank_days
-            .entry(player.uid)
-            .or_default()
-            .insert(day);
-        Ok((DtoValue::from("ok"), pushes))
-    }
-
     pub fn tm_rec_today_reward(
         &mut self,
         player: &mut PlayerState,
@@ -1276,27 +1198,6 @@ impl ArenaEngine {
         }
         let pushes = grant_rewards_to_player(player, &[RewardEntry::Gold(50)], now_ts)?;
         self.tm_rec_day.insert(player.uid, 1);
-        Ok((DtoValue::from("ok"), pushes))
-    }
-
-    pub fn tm_rec_challenge_reward(
-        &mut self,
-        player: &mut PlayerState,
-        now_ts: u64,
-    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        self.ensure_tm_day(player.uid, now_ts);
-        if self.tm_rec_challenge.get(&player.uid).copied() == Some(1) {
-            return Ok((DtoValue::from("received"), Vec::new()));
-        }
-        let pushes = grant_rewards_to_player(
-            player,
-            &[
-                RewardEntry::TmTreasureCoin(300),
-                RewardEntry::ArenaCoin(100),
-            ],
-            now_ts,
-        )?;
-        self.tm_rec_challenge.insert(player.uid, 1);
         Ok((DtoValue::from("ok"), pushes))
     }
 

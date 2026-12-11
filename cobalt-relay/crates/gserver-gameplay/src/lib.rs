@@ -5,6 +5,7 @@ pub mod battle_copy;
 pub mod chat_gm;
 pub mod contracts;
 pub mod cross_guild;
+mod cross_guild_ops;
 pub mod engine;
 pub mod festival_conf;
 pub mod festival_rewards;

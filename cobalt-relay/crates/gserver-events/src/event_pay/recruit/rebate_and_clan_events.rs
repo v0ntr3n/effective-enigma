@@ -18,6 +18,9 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 ctx.mutate_sync_ok(|p| {
                     let mut st = get_sub_obj(p, "cg_clan_battle");
                     let mut sr = obj_nested(&st, "scoreReward");
+                    if obj_u64(&sr, &box_id.to_string(), 0) > 0 {
+                        return Err(PlayerError::InvalidParameter("already_claimed".into()));
+                    }
                     sr.insert(box_id.to_string(), PlayerJson::from(1u32));
                     st.insert("scoreReward".into(), PlayerJson::Object(sr));
                     set_sub_obj(p, "cg_clan_battle", st);
@@ -50,6 +53,9 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
             ctx.mutate_sync_ok(|p| {
                 let mut st = get_sub_obj(p, "six_year_fund");
                 if is_all_buy {
+                    if obj_bool(&st, "recAllBuyReward", false) {
+                        return Err(PlayerError::InvalidParameter("already_claimed".into()));
+                    }
                     st.insert("recAllBuyReward".into(), PlayerJson::Bool(true));
                 } else {
                     let mut rec = obj_nested(&st, "rewardRecInfo");
@@ -59,9 +65,10 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                         .and_then(PlayerJson::as_array)
                         .map(<[PlayerJson]>::to_vec)
                         .unwrap_or_default();
-                    if !arr.iter().any(|x| x.as_u64() == Some(u64::from(day))) {
-                        arr.push(PlayerJson::from(day));
+                    if arr.iter().any(|x| x.as_u64() == Some(u64::from(day))) {
+                        return Err(PlayerError::InvalidParameter("already_claimed".into()));
                     }
+                    arr.push(PlayerJson::from(day));
                     rec.insert(tk, PlayerJson::Array(arr));
                     st.insert("rewardRecInfo".into(), PlayerJson::Object(rec));
                 }
@@ -210,16 +217,16 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
             ctx.mutate_sync_ok(|p| {
                 let mut st = get_sub_obj(p, "act_save_gold_exchange");
                 let mut goods = obj_nested(&st, "goods");
+                let cur_tk = obj_u64(&st, "ticket", 0);
+                if cur_tk < cnt {
+                    return Err(PlayerError::InvalidParameter("not_enough_ticket".into()));
+                }
                 let k = rid.to_string();
                 goods.insert(
                     k.clone(),
                     PlayerJson::from(obj_u64(&goods, &k, 0).saturating_add(cnt)),
                 );
-                let cur_tk = obj_u64(&st, "ticket", 0);
-                st.insert(
-                    "ticket".into(),
-                    PlayerJson::from(cur_tk.saturating_sub(cnt)),
-                );
+                st.insert("ticket".into(), PlayerJson::from(cur_tk - cnt));
                 st.insert("goods".into(), PlayerJson::Object(goods));
                 set_sub_obj(p, "act_save_gold_exchange", st);
                 Ok(grant_triplets(p, &[(4, 16_012, cnt), (1, 0, 50_000 * cnt)], now_ts)?.0)
@@ -238,10 +245,12 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 let mut st = get_sub_obj(p, "act_six_year_shop");
                 let mut buys = obj_nested(&st, "buyInfo");
                 let k = item_id.to_string();
-                buys.insert(
-                    k.clone(),
-                    PlayerJson::from(obj_u64(&buys, &k, 0).saturating_add(cnt)),
-                );
+                let prev = obj_u64(&buys, &k, 0);
+                if prev.saturating_add(cnt) > 50 {
+                    return Err(PlayerError::InvalidParameter("buy_limit_reached".into()));
+                }
+                p.consume_currency(CurrencyType::Gold, 100 * cnt, now_ts)?;
+                buys.insert(k.clone(), PlayerJson::from(prev.saturating_add(cnt)));
                 st.insert("buyInfo".into(), PlayerJson::Object(buys));
                 set_sub_obj(p, "act_six_year_shop", st);
                 Ok(grant_triplets(p, &[(4, 16_012, cnt), (4, 22_102, cnt)], now_ts)?.0)

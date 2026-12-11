@@ -281,6 +281,16 @@ impl RealmMailbox {
         if self.drawn_mids.get(&uid).is_some_and(|s| s.contains(&mid)) {
             return Err("mail_items_already_drawn");
         }
+        if let Some(&rid) = self.linked_rid_by_mid.get(&(uid, mid)) {
+            if self
+                .rewards
+                .get(&uid)
+                .and_then(|l| l.iter().find(|b| b.rid == rid))
+                .is_some_and(|b| b.is_expired(now_ts))
+            {
+                return Err("mail_items_expired");
+            }
+        }
         let items = self
             .attachments
             .get(&(uid, mid))
@@ -322,10 +332,21 @@ impl RealmMailbox {
         let drawn = self.drawn_mids.get(&uid);
         let (mut mids, mut all_items) = (Vec::new(), Vec::new());
         for (&(_, mid), items) in self.attachments.range((uid, 0)..=(uid, u64::MAX)) {
-            if !drawn.is_some_and(|d| d.contains(&mid)) {
-                mids.push(mid);
-                all_items.extend_from_slice(items);
+            if drawn.is_some_and(|d| d.contains(&mid)) {
+                continue;
             }
+            if let Some(&rid) = self.linked_rid_by_mid.get(&(uid, mid)) {
+                if self
+                    .rewards
+                    .get(&uid)
+                    .and_then(|l| l.iter().find(|b| b.rid == rid))
+                    .is_some_and(|b| b.is_expired(now_ts))
+                {
+                    continue;
+                }
+            }
+            mids.push(mid);
+            all_items.extend_from_slice(items);
         }
         if mids.is_empty() {
             return Ok((

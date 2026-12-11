@@ -185,6 +185,19 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
 
         "friendEnergy.receiveEnergy" => ctx.mutate_sync_user(
             |p| {
+                let day = gserver_player::utc7_day_index(now_ts);
+                let mut st = get_sub_obj(p, "friend_energy");
+                let cur = if obj_u64(&st, "day", 0) == day {
+                    obj_u64(&st, "recv_count", 0)
+                } else {
+                    0
+                };
+                if cur >= 10 {
+                    return Err(PlayerError::InvalidParameter("daily_limit_reached".into()));
+                }
+                st.insert("day".into(), PlayerJson::from(day));
+                st.insert("recv_count".into(), PlayerJson::from(cur + 1));
+                set_sub_obj(p, "friend_energy", st);
                 p.grant_currency(CurrencyType::Energy, 10, now_ts);
                 Ok(())
             },
@@ -193,6 +206,19 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
 
         "friendEnergy.oneKeyReceiveAndPresent" => ctx.mutate_sync_user(
             |p| {
+                let day = gserver_player::utc7_day_index(now_ts);
+                let mut st = get_sub_obj(p, "friend_energy");
+                let cur = if obj_u64(&st, "day", 0) == day {
+                    obj_u64(&st, "recv_count", 0)
+                } else {
+                    0
+                };
+                if cur >= 10 {
+                    return Err(PlayerError::InvalidParameter("daily_limit_reached".into()));
+                }
+                st.insert("day".into(), PlayerJson::from(day));
+                st.insert("recv_count".into(), PlayerJson::from(cur + 1));
+                set_sub_obj(p, "friend_energy", st);
                 p.grant_currency(CurrencyType::Energy, 10, now_ts);
                 Ok(())
             },
@@ -228,7 +254,10 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 let mut st = get_sub_obj(p, "time_limit_recharge");
                 let mut ri = obj_nested(&st, "recieve_info");
                 let k = rid.to_string();
-                ri.insert(k.clone(), PlayerJson::from(obj_u64(&ri, &k, 0) + 1));
+                if obj_u64(&ri, &k, 0) > 0 {
+                    return Err(PlayerError::InvalidParameter("already_claimed".into()));
+                }
+                ri.insert(k.clone(), PlayerJson::from(1u32));
                 st.insert("recieve_info".into(), PlayerJson::Object(ri));
                 set_sub_obj(p, "time_limit_recharge", st);
                 Ok(grant_triplets(p, &[(2, 0, 200), (4, 16_012, 2)], now_ts)?.0)
@@ -270,9 +299,10 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 let mut ni = obj_nested(&st, "num_info");
                 let k = rid.to_string();
                 let avail = obj_u64(&gi, &k, 0);
-                if avail > 0 {
-                    gi.insert(k.clone(), PlayerJson::from(avail - 1));
+                if avail == 0 {
+                    return Err(PlayerError::InvalidParameter("no_reward_available".into()));
                 }
+                gi.insert(k.clone(), PlayerJson::from(avail - 1));
                 ni.insert(k.clone(), PlayerJson::from(obj_u64(&ni, &k, 0) + 1));
                 st.insert("get_info".into(), PlayerJson::Object(gi));
                 st.insert("num_info".into(), PlayerJson::Object(ni));
@@ -310,6 +340,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
             let item_id = req.args.get(1).and_then(Value::as_i64).unwrap_or(1).max(1) as u32;
             let pay_id = req.args.get(2).and_then(Value::as_i64).unwrap_or(1).max(1) as u32;
             ctx.mutate_sync_ok(|p| {
+                let mut delta = try_consume_any_voucher_ticket(p, &[19_901, 19_902], now_ts)?;
                 let mut st = get_sub_obj(p, "act_forward_purchase");
                 let mut va_buy = obj_nested(&st, "va_buy");
                 let tk = item_id.to_string();
@@ -319,7 +350,8 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 va_buy.insert(tk, PlayerJson::Object(sub));
                 st.insert("va_buy".into(), PlayerJson::Object(va_buy));
                 set_sub_obj(p, "act_forward_purchase", st);
-                Ok(grant_triplets(p, &[(2, 0, 200), (4, 16_012, 2)], now_ts)?.0)
+                delta.merge(grant_triplets(p, &[(2, 0, 200), (4, 16_012, 2)], now_ts)?.0);
+                Ok(delta)
             })
         }
 
@@ -332,20 +364,35 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
             let a0 = req.args.first().and_then(Value::as_i64).unwrap_or(1).max(1) as u32;
             let a1 = req.args.get(1).and_then(Value::as_i64).unwrap_or(1).max(1) as u32;
             ctx.mutate_sync_ok(|p| {
+                let mut delta = gserver_player::BagDelta::new();
                 let mut st = get_sub_obj(p, "act_all_server_gift");
                 match m {
                     "activityAllServerGift.recvFreeReward" => {
                         let mut f = obj_nested(&st, "free");
+                        if obj_u64(&f, &a0.to_string(), 0) > 0 {
+                            return Err(PlayerError::InvalidParameter("already_claimed".into()));
+                        }
                         f.insert(a0.to_string(), PlayerJson::from(1u32));
                         st.insert("free".into(), PlayerJson::Object(f));
                     }
                     "activityAllServerGift.recvAllBuyReward" => {
+                        if obj_bool(&st, "all_buy_reward", false) {
+                            return Err(PlayerError::InvalidParameter("already_claimed".into()));
+                        }
                         st.insert("all_buy_reward".into(), PlayerJson::Bool(true));
                     }
                     "activityAllServerGift.recvAllBuyLimitReward" => {
+                        if obj_bool(&st, "all_buy_limit_reward", false) {
+                            return Err(PlayerError::InvalidParameter("already_claimed".into()));
+                        }
                         st.insert("all_buy_limit_reward".into(), PlayerJson::Bool(true));
                     }
                     "activityAllServerGift.userVoucher" => {
+                        delta.merge(try_consume_any_voucher_ticket(
+                            p,
+                            &[19_901, 19_902],
+                            now_ts,
+                        )?);
                         let mut b = obj_nested(&st, "buy");
                         let dk = a0.to_string();
                         b.insert(dk.clone(), PlayerJson::from(obj_u64(&b, &dk, 0) + 1));
@@ -354,8 +401,15 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                     "activityAllServerGift.oneKeyRecvTaskReward" => {
                         let mut t = obj_nested(&st, "task");
                         let mut sub = obj_nested(&t, &a0.to_string());
+                        let mut any = false;
                         for tid in 1..=10u32 {
-                            sub.insert(tid.to_string(), PlayerJson::from(1u32));
+                            if obj_u64(&sub, &tid.to_string(), 0) == 0 {
+                                sub.insert(tid.to_string(), PlayerJson::from(1u32));
+                                any = true;
+                            }
+                        }
+                        if !any {
+                            return Err(PlayerError::InvalidParameter("already_claimed".into()));
                         }
                         t.insert(a0.to_string(), PlayerJson::Object(sub));
                         st.insert("task".into(), PlayerJson::Object(t));
@@ -363,13 +417,17 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                     _ => {
                         let mut t = obj_nested(&st, "task");
                         let mut sub = obj_nested(&t, &a0.to_string());
+                        if obj_u64(&sub, &a1.to_string(), 0) > 0 {
+                            return Err(PlayerError::InvalidParameter("already_claimed".into()));
+                        }
                         sub.insert(a1.to_string(), PlayerJson::from(1u32));
                         t.insert(a0.to_string(), PlayerJson::Object(sub));
                         st.insert("task".into(), PlayerJson::Object(t));
                     }
                 }
                 set_sub_obj(p, "act_all_server_gift", st);
-                Ok(grant_triplets(p, &[(2, 0, 200), (4, 16_012, 2)], now_ts)?.0)
+                delta.merge(grant_triplets(p, &[(2, 0, 200), (4, 16_012, 2)], now_ts)?.0);
+                Ok(delta)
             })
         }
 
@@ -384,14 +442,44 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                     fulfill_halidom_card_charge(p, 880, now_ts)
                 });
             }
+            if matches!(
+                m,
+                "halidomCollection.equipHalidom" | "halidomCollection.unloadHalidom"
+            ) {
+                let slot = req.args.first().and_then(Value::as_i64).unwrap_or(1).max(1) as u32;
+                let hid = req.args.get(1).and_then(Value::as_i64).unwrap_or(0).max(0) as u64;
+                return ctx.mutate_quiet(|p| {
+                    let mut st = get_sub_obj(p, "halidom_idle");
+                    let mut eq = obj_nested(&st, "equipped");
+                    if m == "halidomCollection.equipHalidom" {
+                        eq.insert(slot.to_string(), PlayerJson::from(hid));
+                    } else {
+                        eq.remove(&slot.to_string());
+                    }
+                    st.insert("equipped".into(), PlayerJson::Object(eq));
+                    set_sub_obj(p, "halidom_idle", st);
+                    Ok(Value::String("ok".into()))
+                });
+            }
             ctx.mutate_sync(
                 |p| {
                     let mut st = get_sub_obj(p, "halidom_idle");
                     if m == "halidomCollection.recvCardDailyReward" {
+                        if !obj_bool(&st, "card_active", false)
+                            && obj_u64(&st, "card_expire_time", 0) <= now_ts
+                        {
+                            return Err(PlayerError::InvalidParameter("card_not_active".into()));
+                        }
+                        if obj_bool(&st, "card_daily_reward", false) {
+                            return Err(PlayerError::InvalidParameter("already_claimed".into()));
+                        }
                         st.insert("card_daily_reward".into(), PlayerJson::Bool(true));
                     } else if m == "halidomCollection.quickRecvReward" {
                         let fr = obj_u64(&st, "fast_recv", 1);
-                        st.insert("fast_recv".into(), PlayerJson::from(fr.saturating_sub(1)));
+                        if fr == 0 {
+                            return Err(PlayerError::InvalidParameter("no_fast_recv_left".into()));
+                        }
+                        st.insert("fast_recv".into(), PlayerJson::from(fr - 1));
                     }
                     st.insert("last_recv_time".into(), PlayerJson::from(now_ts));
                     set_sub_obj(p, "halidom_idle", st);

@@ -14,6 +14,7 @@ pub use gserver_player::{
 };
 
 mod arena;
+mod arena_ops;
 mod boss_rank;
 mod campaign;
 mod combat;
@@ -21,8 +22,11 @@ mod combat_snapshot;
 mod daily_reset;
 mod star_eval;
 mod tm_systems;
+mod tower_ops;
 mod towers;
 mod welfare;
+mod welfare_ops;
+mod world_mode_ops;
 mod world_modes;
 
 pub use arena::*;

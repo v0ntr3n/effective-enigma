@@ -212,9 +212,18 @@ pub(crate) fn try_handle_bucket_claim(
         let rid = req.args.first().and_then(Value::as_i64).unwrap_or(1).max(1) as u32;
         rid.to_string()
     };
+    let is_voucher = m.ends_with(".useVoucher");
     let now_ts = ctx.now_ts;
     ctx.mutate_sync(
         |p| {
+            let mut delta = gserver_player::BagDelta::new();
+            if is_voucher {
+                delta.merge(try_consume_any_voucher_ticket(
+                    p,
+                    &[19_901, 19_902],
+                    now_ts,
+                )?);
+            }
             let mut st = get_sub_obj(p, spec.state_key);
             if spec.bucket.is_empty() {
                 if st.contains_key(&k) {
@@ -242,7 +251,8 @@ pub(crate) fn try_handle_bucket_claim(
                 st.insert(spec.bucket.into(), PlayerJson::Object(sub));
             }
             set_sub_obj(p, spec.state_key, st);
-            Ok((grant_triplets(p, spec.reward, now_ts)?.0, ()))
+            delta.merge(grant_triplets(p, spec.reward, now_ts)?.0);
+            Ok((delta, ()))
         },
         |_, ()| {
             if spec.ret_map {

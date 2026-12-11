@@ -350,15 +350,18 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
             }
             (_, "refuseWar" | "avoid") => {
                 let use_gold = arg_i64(req, 0).unwrap_or(0) != 0;
-                ctx.mutate_sync_user(
+                ctx.mutate_sync(
                     |p| {
+                        let mut delta = BagDelta::new();
                         if use_gold {
                             p.consume_currency(CurrencyType::Gold, 20, now_ts)?;
+                        } else {
+                            delta = p.remove_item_by_template_with_delta(16_016, 1)?.1;
                         }
                         let mut st = p13_load_state(p, state_key);
                         st.insert("avoid_until".into(), PlayerJson::from(now_ts + 3_600));
                         p.va_config.insert(state_key.into(), PlayerJson::Object(st));
-                        Ok(())
+                        Ok((delta, ()))
                     },
                     |_, ()| vmap!("ret" => "ok", "avoid_time" => now_ts + 3_600),
                 )

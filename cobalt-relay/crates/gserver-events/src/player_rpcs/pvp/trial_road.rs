@@ -102,6 +102,15 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                     .get("va_map")
                     .cloned()
                     .unwrap_or_else(|| build_trial_road_map_json(atk_fc, atk_lv));
+                let cur_pass = old_map_json
+                    .get(&road_id.to_string())
+                    .and_then(|r| r.get(&pos.to_string()))
+                    .and_then(|n| n.get("is_pass"))
+                    .and_then(PlayerJson::as_u64)
+                    .unwrap_or(0);
+                if cur_pass != 0 {
+                    return rpc_err("trial_already_passed");
+                }
                 if pos > 1 {
                     let prev_pass = old_map_json
                         .get(&road_id.to_string())
@@ -281,28 +290,47 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
             }
             "refresh" | "repel" => {
                 let is_repel = sub == "repel";
-                ctx.mutate_quiet(|p| {
-                    let mut st = p13_load_state(p, state_key);
-                    let map_json = build_trial_road_map_json(p.fc, p.level);
-                    st.insert("va_map".into(), map_json.clone());
-                    if is_repel {
-                        st.insert("hp".into(), PlayerJson::from(3u32));
-                        let rf = st
-                            .get("repel_free_num")
-                            .and_then(PlayerJson::as_u64)
-                            .unwrap_or(0);
-                        st.insert("repel_free_num".into(), PlayerJson::from(rf + 1));
-                    } else {
-                        let rf = st
-                            .get("refresh_free_num")
-                            .and_then(PlayerJson::as_u64)
-                            .unwrap_or(0);
-                        st.insert("refresh_free_num".into(), PlayerJson::from(rf + 1));
-                        st.insert("refresh_enemy_time".into(), PlayerJson::from(now_ts));
-                    }
-                    p.va_config.insert(state_key.into(), PlayerJson::Object(st));
-                    Ok(vmap!("errCode" => "ok", "va_map" => player_json_to_amf3(&map_json)))
-                })
+                ctx.mutate_sync_user(
+                    |p| {
+                        let mut st = p13_load_state(p, state_key);
+                        if is_repel {
+                            let rf = st
+                                .get("repel_free_num")
+                                .and_then(PlayerJson::as_u64)
+                                .unwrap_or(0);
+                            if rf == 0 {
+                                st.insert("repel_free_num".into(), PlayerJson::from(1u32));
+                            } else {
+                                p.consume_currency(CurrencyType::Gold, 50, now_ts)?;
+                                let pay = st
+                                    .get("repel_pay_num")
+                                    .and_then(PlayerJson::as_u64)
+                                    .unwrap_or(0);
+                                st.insert("repel_pay_num".into(), PlayerJson::from(pay + 1));
+                            }
+                            st.insert("hp".into(), PlayerJson::from(3u32));
+                        } else {
+                            let rf = st
+                                .get("refresh_free_num")
+                                .and_then(PlayerJson::as_u64)
+                                .unwrap_or(0);
+                            if rf == 0 {
+                                st.insert("refresh_free_num".into(), PlayerJson::from(1u32));
+                            } else {
+                                p.consume_currency(CurrencyType::Gold, 20, now_ts)?;
+                                st.insert("refresh_free_num".into(), PlayerJson::from(rf + 1));
+                            }
+                            st.insert("refresh_enemy_time".into(), PlayerJson::from(now_ts));
+                        }
+                        let map_json = build_trial_road_map_json(p.fc, p.level);
+                        st.insert("va_map".into(), map_json.clone());
+                        p.va_config.insert(state_key.into(), PlayerJson::Object(st));
+                        Ok(map_json)
+                    },
+                    |_, map_json| {
+                        vmap!("errCode" => "ok", "va_map" => player_json_to_amf3(&map_json))
+                    },
+                )
             }
             "getTaskList" => ctx.read_profile(|p| {
                 let st = p13_load_state(p, state_key);
@@ -316,7 +344,11 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 vmap!("errCode" => "ok", "va_task" => vmap!("typeData" => td, "rewardData" => rd))
             }),
             "recieveTaskReward" => {
-                let task_id = arg_i64(req, 0).unwrap_or(1).max(1) as u32;
+                let task_id = arg_i64(req, 0).unwrap_or(0);
+                if !(1..=20).contains(&task_id) {
+                    return rpc_err("invalid_task_id");
+                }
+                let task_id = task_id as u32;
                 ctx.mutate_sync_user(
                     |p| {
                         let mut st = p13_load_state(p, state_key);
@@ -325,6 +357,21 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                             .or_insert_with(PlayerJson::empty_object)
                             .as_object_mut()
                             .expect("obj");
+                        let total_progress: u64 = task_obj
+                            .get("typeData")
+                            .and_then(PlayerJson::as_object)
+                            .map(|m| {
+                                m.values()
+                                    .filter_map(|v| {
+                                        v.as_u64()
+                                            .or_else(|| v.get("num").and_then(PlayerJson::as_u64))
+                                    })
+                                    .sum()
+                            })
+                            .unwrap_or(0);
+                        if total_progress == 0 {
+                            return Err(PlayerError::InvalidParameter("task_not_completed".into()));
+                        }
                         let mut claimed: Vec<u32> = match task_obj.get("rewardData") {
                             Some(PlayerJson::Array(arr)) => arr
                                 .iter()

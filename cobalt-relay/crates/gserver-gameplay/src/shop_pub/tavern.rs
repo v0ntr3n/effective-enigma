@@ -206,15 +206,6 @@ impl PlayerRaffleState {
             self.warrior_free_left_today = 5;
             self.warrior_free_ready_at = 0;
             self.warrior_get_free_time = 0;
-            self.divine_free_used_today = 0;
-            self.divine_free_ready_at = 0;
-            self.divine_get_free_time = 0;
-            self.hot_free_used = 0;
-            self.hot_free_ready_at = 0;
-            self.hot_get_free_time = 0;
-            self.red_free_used = 0;
-            self.red_free_ready_at = 0;
-            self.red_get_free_time = 0;
             self.hot_num_today = 0;
             self.red_num_today = 0;
             self.hot_refresh_count = 0;
@@ -380,7 +371,7 @@ impl TavernRaffleEngine {
                         "hot_free_num",
                         DtoValue::from(u32::from(st.hot_free_used > 0)),
                     ),
-                    ("hot_free_time", DtoValue::from(0u32)),
+                    ("hot_free_time", DtoValue::from(st.hot_free_ready_at)),
                     ("hot_get_free_time", DtoValue::from(st.hot_get_free_time)),
                     ("hot_luck_num", DtoValue::from(st.hot_luck)),
                     ("va_hot_luck_hero", dto_u32_set(&st.claimed_hot_boxes)),
@@ -389,7 +380,7 @@ impl TavernRaffleEngine {
                         "red_free_num",
                         DtoValue::from(u32::from(st.red_free_used > 0)),
                     ),
-                    ("red_free_time", DtoValue::from(0u32)),
+                    ("red_free_time", DtoValue::from(st.red_free_ready_at)),
                     ("red_get_free_time", DtoValue::from(st.red_get_free_time)),
                     ("red_luck_num", DtoValue::from(st.red_luck)),
                     ("va_red_luck_hero", dto_u32_set(&st.claimed_red_boxes)),

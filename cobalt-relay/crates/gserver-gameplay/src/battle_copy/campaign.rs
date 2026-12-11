@@ -1298,11 +1298,15 @@ impl CopyCampaignEngine {
                 break;
             }
 
+            let stage_exec = Self::exec_cost_for_stage(stage_id / 100, stage_id, true);
+            if player.execution < stage_exec {
+                break;
+            }
             let is_final =
                 stage_id == last_stage_for_chapter(cur_chap, true).unwrap_or(cur_chap * 100 + 10);
             committed_steps.push((cur_chap, stage_id, true, is_final));
             swept_count += 1;
-            player.execution = player.execution.saturating_sub(exec_cost);
+            player.execution = player.execution.saturating_sub(stage_exec);
             player.execution_time = now_ts;
             let stage_exp = Self::stage_exp_gain(stage_id, true, player.level);
             total_exp += stage_exp;
@@ -1324,7 +1328,13 @@ impl CopyCampaignEngine {
                 return Err("fight_force_not_enough");
             }
             let frontier_chap = cur_chap.min(1150);
-            let sid = frontier_chap * 100 + 10;
+            let sid =
+                last_stage_for_chapter(frontier_chap, true).unwrap_or(frontier_chap * 100 + 10);
+            let sid_exec = Self::exec_cost_for_stage(sid / 100, sid, true);
+            if player.execution < sid_exec {
+                rollback_player(player);
+                return Err("not_enough_execution");
+            }
             let already_3star = self
                 .ensure_player_chapters(player.uid, true, 1)
                 .get(&frontier_chap)
@@ -1336,7 +1346,7 @@ impl CopyCampaignEngine {
             }
             committed_steps.push((frontier_chap, sid, false, false));
             swept_count = 1;
-            player.execution = player.execution.saturating_sub(exec_cost);
+            player.execution = player.execution.saturating_sub(sid_exec);
             player.execution_time = now_ts;
             let stage_exp = Self::stage_exp_gain(sid, true, player.level);
             total_exp += stage_exp;
@@ -2017,18 +2027,24 @@ impl DailyCopyEngine {
         if !(1..=9).contains(&copy_type_id) || count == 0 {
             return Err("invalid_daily_copy_buy");
         }
-        let cost = i64::from(count).checked_mul(20).ok_or("price_overflow")?;
-        if player.gold < cost {
-            return Err("not_enough_gold");
-        }
         let (cur_buy, cur_last) = self
             .slots
             .get(&(player.uid, copy_type_id))
             .map_or((0, 2), |s| (s.buy_num, s.last_num));
-        let (new_buy, new_last) = (
-            cur_buy.checked_add(count).ok_or("buy_limit_reached")?,
-            cur_last.checked_add(count).ok_or("buy_limit_reached")?,
-        );
+        let max_buy = 5u32.saturating_add(player.vip / 2);
+        let new_buy = cur_buy.checked_add(count).ok_or("buy_limit_reached")?;
+        if new_buy > max_buy {
+            return Err("buy_limit_reached");
+        }
+        let cost: i64 = (cur_buy..new_buy)
+            .try_fold(0i64, |acc, idx| {
+                acc.checked_add(i64::from(idx + 1).saturating_mul(20))
+            })
+            .ok_or("price_overflow")?;
+        if player.gold < cost {
+            return Err("not_enough_gold");
+        }
+        let new_last = cur_last.checked_add(count).ok_or("buy_limit_reached")?;
         player.gold -= cost;
         let slot = self.slots.entry((player.uid, copy_type_id)).or_default();
         slot.buy_num = new_buy;

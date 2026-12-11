@@ -59,8 +59,17 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                     | "activityHunShiXiLianAct.useVoucher"
                     | "activityCounsellorXiLian.useVoucher"
             );
+            let is_voucher = m.ends_with(".useVoucher");
             ctx.mutate_sync(
                 |p| {
+                    let mut delta = gserver_player::BagDelta::new();
+                    if is_voucher {
+                        delta.merge(try_consume_any_voucher_ticket(
+                            p,
+                            &[19_901, 19_902],
+                            now_ts,
+                        )?);
+                    }
                     let mut all_rot = get_sub_obj(p, "rotating_event_state");
                     let mut ev = obj_nested(&all_rot, prefix);
                     let ckey = if m == "festivalActivity.receiveReward" {
@@ -145,7 +154,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                                 st.insert("task".into(), PlayerJson::Object(tk));
                                 st.insert(
                                     "ticket".into(),
-                                    PlayerJson::from(obj_u64(&st, "ticket", 0).saturating_add(1)),
+                                    PlayerJson::from(obj_u64(&st, "ticket", 0).saturating_add(5)),
                                 );
                             }
                             set_sub_obj(p, "act_save_gold_exchange", st);
@@ -277,11 +286,10 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                     let mut claims = get_sub_obj(p, "rotating_event_claims");
                     claims.insert(ckey, PlayerJson::from(next));
                     set_sub_obj(p, "rotating_event_claims", claims);
-                    Ok((
-                        grant_triplets(p, &[(2, 0, 150), (1, 0, 100_000), (4, 16_012, 1)], now_ts)?
-                            .0,
-                        next,
-                    ))
+                    let (rw_delta, _) =
+                        grant_triplets(p, &[(2, 0, 150), (1, 0, 100_000), (4, 16_012, 1)], now_ts)?;
+                    delta.merge(rw_delta);
+                    Ok((delta, next))
                 },
                 |_, next_cnt| {
                     if m == "activityAnniversary6SignIn.receiveSignRewards" {

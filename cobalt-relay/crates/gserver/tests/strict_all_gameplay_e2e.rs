@@ -3512,10 +3512,15 @@ fn m3_core_gameplay_hardening_all_rpcs_dual_socket_and_wal_restart_e2e() {
         Some(atk_before + 1),
         "arena.quickChallenge must increment attack_num by exactly 1, never +5"
     );
+    let pos_after_qc = ent_after_qc.ret.i64("position").unwrap_or(15);
+    assert_eq!(
+        pos_after_qc, 15,
+        "winning arena.quickChallenge vs rank 15 must swap ladder rank to 15"
+    );
 
     // Task 7: Mutate Arena, Mail, Reward, Shop, Online, DailyTask before cold restart
     client.ok_all(&[
-        ("arena.challenge", vargs![my_pos as i32, 15]),
+        ("arena.challenge", vargs![pos_after_qc as i32, 14]),
         ("arena.fetchChallengeNumReward", vargs![1]),
     ]);
     let mail_send = client.ok(
@@ -3665,7 +3670,7 @@ fn m3_core_gameplay_hardening_all_rpcs_dual_socket_and_wal_restart_e2e() {
     let post_arena = client2.call_rpc("arena.enterArena", vargs![], false).ret;
     assert_eq!(
         post_arena.i64("position"),
-        Some(15),
+        Some(14),
         "Arena pos must survive cold restart"
     );
     client2.err(

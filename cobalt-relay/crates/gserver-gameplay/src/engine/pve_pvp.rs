@@ -354,9 +354,7 @@ impl GameplayEngine {
                             .and_then(|a| u32::try_from(a.len()).ok())
                             .unwrap_or(1)
                             .max(1);
-                        if let Some(tp) = active_daily_task.record_progress_push(uid, 1, actual) {
-                            client_pushes.push(tp);
-                        }
+                        dt(active_daily_task, uid, &[1], actual, client_pushes);
                         if is_tm {
                             trader_shop.add_fund_exp(uid, actual.saturating_mul(10), now_ts);
                         }
@@ -372,9 +370,7 @@ impl GameplayEngine {
                             .and_then(DtoValue::as_u32)
                             .unwrap_or(1)
                             .max(1);
-                        if let Some(tp) = active_daily_task.record_progress_push(uid, 1, actual) {
-                            client_pushes.push(tp);
-                        }
+                        dt(active_daily_task, uid, &[1], actual, client_pushes);
                         trader_shop.add_fund_exp(uid, actual.saturating_mul(10), now_ts);
                     }
                     push_res(out, client_pushes)
@@ -676,7 +672,19 @@ impl GameplayEngine {
                     }
                     push_res(out, client_pushes)
                 }
-                "babeltower.reset" => Ok(babel_tower.reset(uid, now_ts)),
+                "babeltower.reset" => push_res(
+                    babel_tower.reset_with_cost(active_players.get_mut(&uid).unwrap(), now_ts),
+                    client_pushes,
+                ),
+                "babeltower.useItemInBag" => push_res(
+                    babel_tower.use_item_in_bag(
+                        active_players.get_mut(&uid).unwrap(),
+                        req_pos_u32(req, 0, 1001, "invalid_babel_item")?,
+                        req_pos_u32(req, 1, 1, "invalid_count")?,
+                        now_ts,
+                    ),
+                    client_pushes,
+                ),
                 "babeltower.buyAtkNum" => {
                     let cnt = req_pos_u32(req, 0, 1, "invalid_buy_num")?;
                     push_res(
@@ -766,13 +774,9 @@ impl GameplayEngine {
                         now_ts,
                     );
                     if out.is_ok() {
-                        if let Some(tp) = active_daily_task.record_progress_push(uid, 15, 1) {
-                            client_pushes.push(tp);
-                        }
+                        dt(active_daily_task, uid, &[15], 1, client_pushes);
                         if mode == 2 && is_win {
-                            if let Some(tp) = active_daily_task.record_progress_push(uid, 44, 1) {
-                                client_pushes.push(tp);
-                            }
+                            dt(active_daily_task, uid, &[44], 1, client_pushes);
                         }
                     }
                     push_res(out, client_pushes)
@@ -800,13 +804,9 @@ impl GameplayEngine {
                     let tower = if is_tm { tm_dota_tower } else { dota_tower };
                     let out = tower.sweep(active_players.get_mut(&uid).unwrap(), mode, now_ts);
                     if out.is_ok() {
-                        if let Some(tp) = active_daily_task.record_progress_push(uid, 15, 1) {
-                            client_pushes.push(tp);
-                        }
+                        dt(active_daily_task, uid, &[15], 1, client_pushes);
                         if mode == 2 {
-                            if let Some(tp) = active_daily_task.record_progress_push(uid, 44, 1) {
-                                client_pushes.push(tp);
-                            }
+                            dt(active_daily_task, uid, &[44], 1, client_pushes);
                         }
                     }
                     push_res(out, client_pushes)
@@ -816,9 +816,7 @@ impl GameplayEngine {
                     let out =
                         tower.quick_sweep(active_players.get_mut(&uid).unwrap(), is_tm, now_ts);
                     if out.is_ok() {
-                        if let Some(tp) = active_daily_task.record_progress_push(uid, 15, 3) {
-                            client_pushes.push(tp);
-                        }
+                        dt(active_daily_task, uid, &[15], 3, client_pushes);
                     }
                     push_res(out, client_pushes)
                 }
@@ -830,9 +828,7 @@ impl GameplayEngine {
                         now_ts,
                     );
                     if out.is_ok() {
-                        if let Some(tp) = active_daily_task.record_progress_push(uid, 15, 3) {
-                            client_pushes.push(tp);
-                        }
+                        dt(active_daily_task, uid, &[15], 3, client_pushes);
                     }
                     push_res(out, client_pushes)
                 }
@@ -1095,7 +1091,7 @@ impl GameplayEngine {
                     }
                     push_res(out, client_pushes)
                 }
-                "discover.quickAttack" => {
+                "discover.quickAttack" | "discover.attackBossBack" => {
                     let cid = req_pos_u32(req, 0, 1, "invalid_city_id")?;
                     let out =
                         discover.quick_attack(active_players.get_mut(&uid).unwrap(), cid, now_ts);
@@ -1115,7 +1111,7 @@ impl GameplayEngine {
                     req_pos_u32(req, 0, 1, "invalid_city_id")?,
                     copy,
                 ),
-                "discover.pass" | "discover.passBoss" | "discover.attackBossBack" => {
+                "discover.pass" | "discover.passBoss" => {
                     let cid = req_pos_u32(req, 0, 1, "invalid_city_id")?;
                     let out = discover.pass(active_players.get_mut(&uid).unwrap(), cid, now_ts);
                     if out.is_ok() {
@@ -1306,9 +1302,7 @@ impl GameplayEngine {
                             .and_then(|a| u32::try_from(a.len()).ok())
                             .unwrap_or(1)
                             .max(1);
-                        if let Some(tp) = active_daily_task.record_progress_push(uid, 2, actual) {
-                            client_pushes.push(tp);
-                        }
+                        dt(active_daily_task, uid, &[2], actual, client_pushes);
                     }
                     push_res(out, client_pushes)
                 }

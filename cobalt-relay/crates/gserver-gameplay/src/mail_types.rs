@@ -78,8 +78,8 @@ impl RewardEntry {
                 htid: tid,
                 count: u32_amt,
             }),
-            7 | 15 => Some(Self::HeroSoul(u64_amt)),
-            8 | 9 => Some(Self::ArenaCoin(u64_amt)),
+            7..=9 => Some(Self::ArenaCoin(u64_amt)),
+            15 => Some(Self::HeroSoul(u64_amt)),
             10 if tid == 0 => Some(Self::TowerCoin(u64_amt)),
             10 => Some(Self::Hero {
                 htid: tid,

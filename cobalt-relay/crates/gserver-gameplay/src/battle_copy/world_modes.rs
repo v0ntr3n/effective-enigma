@@ -347,7 +347,7 @@ impl WorldBossAndRebelEngine {
             .rebel_players
             .get(&player.uid)
             .map_or((10, 0), |s| (s.atk_count, s.last_recovery_time));
-        let (recovered_atk, _) =
+        let (recovered_atk, new_rec_ts) =
             Self::compute_recovered_rebel_tokens(cur_atk, last_rec, player.level, now_ts);
         if recovered_atk < cost_count {
             return Err("not_enough_rebel_atk");
@@ -415,7 +415,11 @@ impl WorldBossAndRebelEngine {
         copy_engine.record_battle(sim);
         let st = self.rebel_players.entry(player.uid).or_default();
         st.atk_count = next_atk_count;
-        st.last_recovery_time = now_ts;
+        st.last_recovery_time = if recovered_atk >= 10 || new_rec_ts == 0 {
+            now_ts
+        } else {
+            new_rec_ts
+        };
         st.damage = st.damage.saturating_add(dmg);
         st.max_damage = st.max_damage.max(dmg);
 
@@ -493,73 +497,6 @@ impl WorldBossAndRebelEngine {
         let st = self.rebel_players.entry(player.uid).or_default();
         st.atk_count = new_atk;
         st.use_count = new_use;
-        Ok((DtoValue::from("ok"), pushes))
-    }
-
-    pub fn get_rebel_damage_reward(
-        &mut self,
-        player: &mut PlayerState,
-        reward_id: u32,
-        now_ts: u64,
-    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        if reward_id == 0 {
-            return Err("invalid_reward_id");
-        }
-        if self
-            .rebel_players
-            .get(&player.uid)
-            .is_some_and(|s| s.damage_reward_claimed.contains(&reward_id))
-        {
-            return Err("already_claimed");
-        }
-        let rewards = [
-            RewardEntry::Copper(25_000),
-            RewardEntry::Item {
-                tid: 17_002,
-                qty: 2,
-            },
-        ];
-        let pushes = grant_rewards_to_player(player, &rewards, now_ts)?;
-        self.rebel_players
-            .entry(player.uid)
-            .or_default()
-            .damage_reward_claimed
-            .insert(reward_id);
-        Ok((DtoValue::from("ok"), pushes))
-    }
-
-    pub fn one_key_rebel_damage_reward(
-        &mut self,
-        player: &mut PlayerState,
-        now_ts: u64,
-    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        let mut to_claim = Vec::new();
-        {
-            let st = self.rebel_players.entry(player.uid).or_default();
-            if st.damage > 0 {
-                for id in 1..=20u32 {
-                    if !st.damage_reward_claimed.contains(&id) {
-                        to_claim.push(id);
-                    }
-                }
-            }
-        }
-        if to_claim.is_empty() {
-            return Err("already_claimed");
-        }
-        let n = to_claim.len() as i64;
-        let rewards = [
-            RewardEntry::Copper(25_000 * n),
-            RewardEntry::Item {
-                tid: 17_002,
-                qty: (2 * to_claim.len()) as u32,
-            },
-        ];
-        let pushes = grant_rewards_to_player(player, &rewards, now_ts)?;
-        let st = self.rebel_players.entry(player.uid).or_default();
-        for id in to_claim {
-            st.damage_reward_claimed.insert(id);
-        }
         Ok((DtoValue::from("ok"), pushes))
     }
 
@@ -1745,7 +1682,14 @@ fn settle_boss_rush_outcome(
             qty: 10 * stage_id,
         }
     };
-    let pushes = grant_rewards_to_player(player, &[grant], now_ts)?;
+    let mut pushes = grant_rewards_to_player(player, &[grant], now_ts)?;
+    super::world_mode_ops::grant_boss_rush_currencies(
+        player,
+        spec.is_soaring,
+        stage_id,
+        now_ts,
+        &mut pushes,
+    );
     let st = states.entry(player.uid).or_default();
     st.pending = None;
     st.cleared_ids.insert(stage_id);
@@ -1755,6 +1699,7 @@ fn settle_boss_rush_outcome(
             st.cleared_ids.clear();
         }
     }
+    let va_copy = super::world_mode_ops::build_boss_rush_va_copy(&st.cleared_ids);
     let pass_copy_reward = if spec.is_soaring {
         DtoValue::array([
             DtoValue::array([
@@ -1786,7 +1731,7 @@ fn settle_boss_rush_outcome(
         DtoValue::map([
             ("battle_result", DtoValue::from(1u32)),
             ("va_curhp", DtoValue::map([("1", DtoValue::from(0i64))])),
-            ("va_copy", DtoValue::Map(BTreeMap::new())),
+            ("va_copy", va_copy),
             ("passCopyReward", pass_copy_reward),
             ("fightReport", DtoValue::Bytes(report_blob)),
         ]),

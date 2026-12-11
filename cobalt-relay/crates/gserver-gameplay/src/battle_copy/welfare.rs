@@ -634,7 +634,7 @@ fn lua_daily_task_status(internal_status: u32) -> u32 {
     }
 }
 
-fn daily_task_entry_dto(prog: &DailyTaskProgress) -> DtoValue {
+pub(super) fn daily_task_entry_dto(prog: &DailyTaskProgress) -> DtoValue {
     DtoValue::map([
         (
             "task_status",
@@ -646,7 +646,7 @@ fn daily_task_entry_dto(prog: &DailyTaskProgress) -> DtoValue {
 }
 
 impl DailyTaskEngine {
-    fn ensure_seeded(&mut self, uid: u64) {
+    pub(super) fn ensure_seeded(&mut self, uid: u64) {
         let map = self.tasks.entry(uid).or_default();
         if map.is_empty() {
             for tid in 1..=46u32 {
@@ -851,32 +851,7 @@ impl DailyTaskEngine {
         score_threshold: u32,
         now_ts: u64,
     ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        self.ensure_day(player.uid, now_ts);
-        if score_threshold == 0
-            || self.active_points.get(&player.uid).copied().unwrap_or(0) < score_threshold
-        {
-            return Err("active_point_not_enough");
-        }
-        if self
-            .claimed_score_boxes
-            .get(&player.uid)
-            .is_some_and(|s| s.contains(&score_threshold))
-        {
-            return Err("box_already_claimed");
-        }
-        let pushes = grant_rewards_to_player(
-            player,
-            &[
-                RewardEntry::Gold(50),
-                RewardEntry::Item { tid: 22102, qty: 1 },
-            ],
-            now_ts,
-        )?;
-        self.claimed_score_boxes
-            .entry(player.uid)
-            .or_default()
-            .insert(score_threshold);
-        Ok((DtoValue::from("ok"), pushes))
+        self.receive_active_point_checked(player, score_threshold, now_ts)
     }
 
     pub fn receive_all_task(
@@ -884,72 +859,7 @@ impl DailyTaskEngine {
         player: &mut PlayerState,
         now_ts: u64,
     ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        const ACTIVE_BOX_SCORES: [u32; 5] = [30, 60, 90, 120, 185];
-        self.ensure_day(player.uid, now_ts);
-        self.ensure_seeded(player.uid);
-        let (mut claimed_tasks, mut added_score, mut total_exp) = (0u32, 0u32, 0u64);
-        let lv = u64::from(player.level.max(1));
-        if let Some(task_map) = self.tasks.get(&player.uid) {
-            for (&tid, prog) in task_map {
-                if prog.status < 2 && prog.num >= prog.target {
-                    claimed_tasks += 1;
-                    added_score += prog.score.max(5);
-                    total_exp += task_exp_lv(tid) * lv;
-                }
-            }
-        }
-        let total_pts = self.active_points.get(&player.uid).copied().unwrap_or(0) + added_score;
-        let existing_boxes = self.claimed_score_boxes.get(&player.uid);
-        let claimed_boxes = ACTIVE_BOX_SCORES
-            .into_iter()
-            .filter(|&s| total_pts >= s && !existing_boxes.is_some_and(|b| b.contains(&s)))
-            .count() as u32;
-        let total_gold = i64::from(claimed_tasks * 20 + claimed_boxes * 50);
-        let mut pushes = if total_gold > 0 || total_exp > 0 {
-            grant_rewards_to_player(
-                player,
-                &[
-                    RewardEntry::Gold(total_gold),
-                    RewardEntry::Copper(i64::from(claimed_tasks) * 20_000),
-                    RewardEntry::Exp(total_exp),
-                ],
-                now_ts,
-            )?
-        } else {
-            Vec::new()
-        };
-        let mut updated_map = BTreeMap::new();
-        if let Some(task_map) = self.tasks.get_mut(&player.uid) {
-            for (&tid, prog) in task_map.iter_mut() {
-                if prog.status < 2 && prog.num >= prog.target {
-                    prog.status = 2;
-                    updated_map.insert(tid.to_string(), daily_task_entry_dto(prog));
-                }
-            }
-        }
-        if !updated_map.is_empty() {
-            pushes.push(PushPacket {
-                callback_name: "dailytask.updateTask".to_owned(),
-                ret: DtoValue::Map(updated_map),
-                time: now_ts,
-            });
-        }
-        self.active_points.insert(player.uid, total_pts);
-        let boxes_mut = self.claimed_score_boxes.entry(player.uid).or_default();
-        for s in ACTIVE_BOX_SCORES {
-            if total_pts >= s {
-                boxes_mut.insert(s);
-            }
-        }
-        Ok((
-            DtoValue::map([
-                ("ret", DtoValue::from("ok")),
-                ("point", DtoValue::from(total_pts)),
-                ("active_point", DtoValue::from(total_pts)),
-                ("super_checkin_score", DtoValue::from(total_pts)),
-            ]),
-            pushes,
-        ))
+        self.receive_all_task_authentic(player, now_ts)
     }
 
     pub fn get_all_main_tasks(&self, _uid: u64) -> DtoValue {
@@ -1170,31 +1080,7 @@ impl AchievementEngine {
         box_id: u32,
         now_ts: u64,
     ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        if box_id == 0 {
-            return Err("invalid_box_id");
-        }
-        if self
-            .claimed_boxes
-            .get(&player.uid)
-            .is_some_and(|s| s.contains(&box_id))
-        {
-            return Err("box_already_claimed");
-        }
-        let mut box_rewards = gserver_data::authentic_mode("achievement_point", box_id)
-            .map(|r| authentic_triples_to_rewards(&r.rewards))
-            .unwrap_or_default();
-        if box_rewards.is_empty() {
-            box_rewards = vec![
-                RewardEntry::Gold(150),
-                RewardEntry::Item { tid: 16012, qty: 2 },
-            ];
-        }
-        let pushes = grant_rewards_to_player(player, &box_rewards, now_ts)?;
-        self.claimed_boxes
-            .entry(player.uid)
-            .or_default()
-            .insert(box_id);
-        Ok((DtoValue::from("ok"), pushes))
+        self.receive_achievement_point_prize_checked(player, box_id, now_ts)
     }
 
     pub fn export_player_state(&self, uid: u64) -> Option<DtoValue> {

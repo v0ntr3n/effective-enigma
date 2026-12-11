@@ -86,14 +86,23 @@ pub(super) fn try_handle(
                     let mut delta = BagDelta::new();
                     if is_win {
                         let mut pst = p13_load_state(p, state_key);
-                        pst.insert(
-                            "elite_cur_layer".into(),
-                            PlayerJson::from(req_elite.max(elite_cur)),
-                        );
                         let used = pst
                             .get("elite_attack_num")
                             .and_then(PlayerJson::as_u64)
                             .unwrap_or(0);
+                        let bought = pst
+                            .get("elite_buy_attack_num")
+                            .and_then(PlayerJson::as_u64)
+                            .unwrap_or(0);
+                        if used >= 3 + bought {
+                            return Err(gserver_player::PlayerError::InvalidParameter(
+                                "no_attack_times".into(),
+                            ));
+                        }
+                        pst.insert(
+                            "elite_cur_layer".into(),
+                            PlayerJson::from(req_elite.max(elite_cur)),
+                        );
                         pst.insert("elite_attack_num".into(), PlayerJson::from(used + 1));
                         p.va_config
                             .insert(state_key.into(), PlayerJson::Object(pst));
@@ -143,20 +152,29 @@ pub(super) fn try_handle(
 
         "sweep" | "sweepByAssistant" => {
             let is_assist = sub == "sweepByAssistant";
-            let max_layer = {
+            let (now_layer, max_layer) = {
                 let Some(snap) = ctx.store.get_player(uid) else {
                     return rpc_err("player_missing");
                 };
-                p13_state_ref(snap, state_key)
-                    .and_then(|st| st.get("max_layer"))
-                    .and_then(PlayerJson::as_u64)
-                    .unwrap_or(0)
+                let st = p13_state_ref(snap, state_key);
+                (
+                    st.and_then(|s| s.get("now_layer"))
+                        .and_then(PlayerJson::as_u64)
+                        .unwrap_or(0),
+                    st.and_then(|s| s.get("max_layer"))
+                        .and_then(PlayerJson::as_u64)
+                        .unwrap_or(0),
+                )
             };
             if max_layer == 0 {
                 return rpc_err("passcity_not_cleared");
             }
-            let pet_coin = 30 * max_layer;
-            let copper = 3_000 * max_layer;
+            if now_layer >= max_layer {
+                return rpc_err("already_swept");
+            }
+            let swept_layers = max_layer - now_layer;
+            let pet_coin = 30 * swept_layers;
+            let copper = 3_000 * swept_layers;
             ctx.mutate_sync_user(
                 |p| {
                     let mut pst = p13_load_state(p, state_key);
@@ -210,31 +228,51 @@ pub(super) fn try_handle(
                 .or_else(|| arg_i64(req, 0))
                 .unwrap_or(1)
                 .clamp(1, 10) as u32;
-            let elite_cur = {
+            let (elite_cur, elite_used, elite_bought) = {
                 let Some(snap) = ctx.store.get_player(uid) else {
                     return rpc_err("player_missing");
                 };
-                p13_state_ref(snap, state_key)
-                    .and_then(|st| st.get("elite_cur_layer"))
-                    .and_then(PlayerJson::as_u64)
-                    .unwrap_or(0)
+                let st = p13_state_ref(snap, state_key);
+                (
+                    st.and_then(|s| s.get("elite_cur_layer"))
+                        .and_then(PlayerJson::as_u64)
+                        .unwrap_or(0),
+                    st.and_then(|s| s.get("elite_attack_num"))
+                        .and_then(PlayerJson::as_u64)
+                        .unwrap_or(0),
+                    st.and_then(|s| s.get("elite_buy_attack_num"))
+                        .and_then(PlayerJson::as_u64)
+                        .unwrap_or(0),
+                )
             };
             if elite_cur == 0 {
                 return rpc_err("passcity_elite_not_cleared");
             }
+            let rem = (3 + elite_bought).saturating_sub(elite_used);
+            if rem == 0 {
+                return rpc_err("no_attack_times");
+            }
+            let actual = cnt.min(rem as u32);
             ctx.mutate_sync(
                 |p| {
-                    let (_, d) = p.add_item_with_delta(19_033, 6 * cnt, now_ts)?;
+                    let mut pst = p13_load_state(p, state_key);
+                    pst.insert(
+                        "elite_attack_num".into(),
+                        PlayerJson::from(elite_used + u64::from(actual)),
+                    );
+                    p.va_config
+                        .insert(state_key.into(), PlayerJson::Object(pst));
+                    let (_, d) = p.add_item_with_delta(19_033, 6 * actual, now_ts)?;
                     Ok((d, ()))
                 },
                 |_, ()| {
                     let drop = Value::dense_array(vec![Value::dense_array(vec![
                         Value::Int(4),
                         Value::Int(19_033),
-                        Value::Int((6 * cnt) as i32),
+                        Value::Int((6 * actual) as i32),
                     ])]);
                     if is_assist {
-                        vmap!("num" => cnt as i32, "gold" => 0, "drop" => drop)
+                        vmap!("num" => actual as i32, "gold" => 0, "drop" => drop)
                     } else {
                         vmap!("ret" => "ok", "drop" => drop)
                     }

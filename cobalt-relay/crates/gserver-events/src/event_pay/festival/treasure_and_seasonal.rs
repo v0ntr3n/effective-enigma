@@ -137,6 +137,7 @@ pub(super) fn try_handle(
                 _ => "gift_recv_reward",
             };
             ctx.mutate_sync_ok(|p| {
+                let mut delta = gserver_player::BagDelta::new();
                 let mut st = get_sub_obj(p, "act_secret_edict");
                 let mut sub = obj_nested(&st, bucket);
                 let k = rid.to_string();
@@ -160,8 +161,14 @@ pub(super) fn try_handle(
                         sub.insert(k, PlayerJson::Object(cell));
                     }
                     "activitySecretEdict.recvEdictReward" => {
+                        let gi = obj_nested(&st, "gift_info");
+                        let has_rare = obj_u64(&gi, "2", 0) > 0;
+                        let has_super = obj_u64(&gi, "3", 0) > 0;
                         let mut cell = obj_nested(&sub, &k);
                         let tier = match arg1 { 2 => "rare", 3 => "super", _ => "normal" };
+                        if (tier == "rare" && !has_rare) || (tier == "super" && !has_super) {
+                            return Err(PlayerError::InvalidParameter("edict_not_unlocked".into()));
+                        }
                         if obj_bool(&cell, tier, false) {
                             return Err(PlayerError::InvalidParameter("already_claimed".into()));
                         }
@@ -212,6 +219,11 @@ pub(super) fn try_handle(
                         if obj_u64(&sub, &k, 0) > 0 {
                             return Err(PlayerError::InvalidParameter("already_claimed".into()));
                         }
+                        delta.merge(try_consume_any_voucher_ticket(
+                            p,
+                            &[19_901, 19_902],
+                            now_ts,
+                        )?);
                         sub.insert(k, PlayerJson::from(1u32));
                         st.insert("gift_buy_count".into(), PlayerJson::from(obj_u64(&st, "gift_buy_count", 0).saturating_add(1)));
                     }
@@ -225,7 +237,8 @@ pub(super) fn try_handle(
                 st.insert(bucket.into(), PlayerJson::Object(sub));
                 st.insert("score".into(), PlayerJson::from(obj_u64(&st, "score", 0).saturating_add(20)));
                 set_sub_obj(p, "act_secret_edict", st);
-                Ok(grant_triplets(p, &[(2, 0, 150), (1, 0, 100_000)], now_ts)?.0)
+                delta.merge(grant_triplets(p, &[(2, 0, 150), (1, 0, 100_000)], now_ts)?.0);
+                Ok(delta)
             })
         }
 
