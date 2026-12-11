@@ -49,6 +49,7 @@ extern "C" {
 #include <cstdint>
 #include <cstdlib>
 #include <ctime>
+#include <deque>
 #include <filesystem>
 #include <memory>
 #include <mutex>
@@ -863,11 +864,21 @@ public:
         {
             std::lock_guard<std::mutex> lock(sharedState_->workerMutex);
             snap.cookieFile = cookieFile_;
+            if (snap.cookieFile.empty()) snap.cookieFile = resolveSharedSdkCookieJarFallback();
+            sharedState_->pendingJobs.push_back(QueuedJob{std::move(cancelToken), std::move(snap)});
+            const size_t desiredWorkers = (std::min)(
+                SharedQueueState::kMaxWorkerThreads,
+                sharedState_->activeJobs.load(std::memory_order_relaxed) + sharedState_->pendingJobs.size());
+            while (sharedState_->workers.size() < desiredWorkers) {
+                auto exitedFlag = std::make_shared<std::atomic<bool>>(false);
+                sharedState_->liveThreads.fetch_add(1u, std::memory_order_acq_rel);
+                sharedState_->workers.push_back(WorkerSlot{
+                    std::thread(&WinHttpClient::workerLoop, sharedState_, exitedFlag),
+                    exitedFlag
+                });
+            }
         }
-        if (snap.cookieFile.empty()) snap.cookieFile = resolveSharedSdkCookieJarFallback();
-
-        sharedState_->activeWorkers.fetch_add(1u, std::memory_order_acq_rel);
-        std::thread(&WinHttpClient::runWorker, sharedState_, std::move(cancelToken), std::move(snap)).detach();
+        sharedState_->jobCv.notify_one();
     }
 
     void dispatchCallbacks(float /*dt*/) {
@@ -961,17 +972,61 @@ private:
         std::string headers;
     };
 
+    struct QueuedJob {
+        std::shared_ptr<std::atomic<bool>> cancelToken;
+        RequestSnapshot snap;
+    };
+
+    struct WorkerSlot {
+        std::thread thread;
+        std::shared_ptr<std::atomic<bool>> exited;
+    };
+
     struct SharedQueueState {
+        static constexpr size_t kMaxWorkerThreads = 4u;
+
         gclient::http::MainThreadEventQueue<PendingEvent> events;
         std::mutex workerMutex;
+        std::condition_variable jobCv;
         std::condition_variable workersCv;
+        std::deque<QueuedJob> pendingJobs;
+        std::vector<WorkerSlot> workers;
         std::atomic<bool> shuttingDown{false};
-        std::atomic<size_t> activeWorkers{0};
+        std::atomic<size_t> activeJobs{0};
+        std::atomic<size_t> liveThreads{0};
 
         void pushIfAlive(PendingEvent&& ev) {
             if (!shuttingDown.load(std::memory_order_acquire)) events.push(std::move(ev));
         }
     };
+
+    static void workerLoop(std::shared_ptr<SharedQueueState> state, std::shared_ptr<std::atomic<bool>> exitedFlag) {
+        struct ThreadExitGuard {
+            std::shared_ptr<SharedQueueState> s;
+            std::shared_ptr<std::atomic<bool>> flag;
+            ~ThreadExitGuard() {
+                flag->store(true, std::memory_order_release);
+                s->liveThreads.fetch_sub(1u, std::memory_order_acq_rel);
+                std::lock_guard<std::mutex> lk(s->workerMutex);
+                s->workersCv.notify_all();
+            }
+        } exitGuard{state, std::move(exitedFlag)};
+
+        for (;;) {
+            QueuedJob job;
+            {
+                std::unique_lock<std::mutex> lk(state->workerMutex);
+                state->jobCv.wait(lk, [&]() {
+                    return state->shuttingDown.load(std::memory_order_acquire) || !state->pendingJobs.empty();
+                });
+                if (state->shuttingDown.load(std::memory_order_acquire)) break;
+                job = std::move(state->pendingJobs.front());
+                state->pendingJobs.pop_front();
+            }
+            if (job.cancelToken && job.cancelToken->load(std::memory_order_acquire)) continue;
+            runWorker(state, std::move(job.cancelToken), std::move(job.snap));
+        }
+    }
 
     static void emitSyntheticChunksIfNeeded(
         SharedQueueState& state,
@@ -996,15 +1051,11 @@ private:
         std::shared_ptr<std::atomic<bool>> cancelToken,
         RequestSnapshot snap)
     {
-        struct WorkerScopeGuard {
+        state->activeJobs.fetch_add(1u, std::memory_order_acq_rel);
+        struct JobScopeGuard {
             SharedQueueState* s;
-            ~WorkerScopeGuard() {
-                if (s->activeWorkers.fetch_sub(1u, std::memory_order_acq_rel) == 1u) {
-                    std::lock_guard<std::mutex> lk(s->workerMutex);
-                    s->workersCv.notify_all();
-                }
-            }
-        } workerGuard{state.get()};
+            ~JobScopeGuard() { s->activeJobs.fetch_sub(1u, std::memory_order_acq_rel); }
+        } jobGuard{state.get()};
 
         auto isAborted = [&]() noexcept {
             return state->shuttingDown.load(std::memory_order_acquire) ||
@@ -1174,11 +1225,28 @@ private:
             if (kv.second.cancelToken) kv.second.cancelToken->store(true, std::memory_order_release);
         }
 
-        if (waitForWorkersBriefly) {
+        std::vector<WorkerSlot> workersToJoin;
+        {
+            std::lock_guard<std::mutex> lock(sharedState_->workerMutex);
+            sharedState_->pendingJobs.clear();
+            workersToJoin.swap(sharedState_->workers);
+        }
+        sharedState_->jobCv.notify_all();
+
+        if (waitForWorkersBriefly && !workersToJoin.empty()) {
             std::unique_lock<std::mutex> lock(sharedState_->workerMutex);
             sharedState_->workersCv.wait_for(lock, std::chrono::milliseconds(250), [this]() {
-                return sharedState_->activeWorkers.load(std::memory_order_acquire) == 0u;
+                return sharedState_->liveThreads.load(std::memory_order_acquire) == 0u;
             });
+        }
+
+        for (auto& slot : workersToJoin) {
+            if (!slot.thread.joinable()) continue;
+            if (slot.exited && slot.exited->load(std::memory_order_acquire)) {
+                slot.thread.join();
+            } else {
+                slot.thread.detach();
+            }
         }
 
         std::unordered_map<uint64_t, ActiveRequestSlot> remaining;

@@ -279,12 +279,12 @@ void invokeSpineEventLuaHandler(
     if (!stack || !L) return;
 
     stack->pushInt(trackIndex);
-    lua_newtable(L);
+    lua_createtable(L, 0, 5);
     lua_pushstring(L, "event");                    lua_setfield(L, -2, "type");
     lua_pushinteger(L, trackIndex);                lua_setfield(L, -2, "trackIndex");
     lua_pushstring(L, animName ? animName : "");   lua_setfield(L, -2, "animation");
     lua_pushinteger(L, 0);                         lua_setfield(L, -2, "loopCount");
-    lua_newtable(L);
+    lua_createtable(L, 0, 4);
     lua_pushstring(L, eventName ? eventName : ""); lua_setfield(L, -2, "name");
     lua_pushinteger(L, intVal);                    lua_setfield(L, -2, "intValue");
     lua_pushnumber(L, floatVal);                   lua_setfield(L, -2, "floatValue");
@@ -417,7 +417,7 @@ private:
 };
 
 int pushSpineTrackTable(lua_State* L, const char* animName, int track, bool loop) {
-    lua_newtable(L);
+    lua_createtable(L, 0, 3);
     lua_pushstring(L, animName ? animName : ""); lua_setfield(L, -2, "animationName");
     lua_pushinteger(L, track);                   lua_setfield(L, -2, "trackIndex");
     lua_pushboolean(L, loop ? 1 : 0);            lua_setfield(L, -2, "loop");
@@ -583,7 +583,7 @@ int lua_Spine_findBone(lua_State* L) {
     const char* boneName = lua_tostring(L, 2);
     if (self && self->getSkeleton() && boneName && *boneName) {
         if (spine::Bone* b = self->findBone(boneName)) {
-            lua_newtable(L);
+            lua_createtable(L, 0, 7);
             auto setNum = [&](const char* k, float v) { lua_pushnumber(L, v); lua_setfield(L, -2, k); };
             setNum("x", b->getX());
             setNum("y", b->getY());
@@ -619,16 +619,16 @@ int lua_Spine_boundingBox(lua_State* L) {
         if (lua_pcall(L, 4, 1, 0) == 0 && lua_istable(L, -1)) return 1;
     }
     lua_pop(L, 1);
-    lua_newtable(L);
+    lua_createtable(L, 0, 6);
     lua_pushnumber(L, box.origin.x);    lua_setfield(L, -2, "x");
     lua_pushnumber(L, box.origin.y);    lua_setfield(L, -2, "y");
     lua_pushnumber(L, box.size.width);  lua_setfield(L, -2, "width");
     lua_pushnumber(L, box.size.height); lua_setfield(L, -2, "height");
-    lua_newtable(L);
+    lua_createtable(L, 0, 2);
     lua_pushnumber(L, box.origin.x);    lua_setfield(L, -2, "x");
     lua_pushnumber(L, box.origin.y);    lua_setfield(L, -2, "y");
     lua_setfield(L, -2, "origin");
-    lua_newtable(L);
+    lua_createtable(L, 0, 2);
     lua_pushnumber(L, box.size.width);  lua_setfield(L, -2, "width");
     lua_pushnumber(L, box.size.height); lua_setfield(L, -2, "height");
     lua_setfield(L, -2, "size");

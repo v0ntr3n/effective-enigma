@@ -602,7 +602,6 @@ if(GCLIENT_BUILD_TESTS)
             src/diagnostics/CrashAndTelemetry.cpp
             src/diagnostics/UiDevToolsServer.cpp
             src/bindings/NetworkResilienceHook.cpp
-            src/bindings/NetworkResilienceHook_Chunks.cpp
         DEFINITIONS
             GCLIENT_STANDALONE_BUILD=1
             GCLIENT_STANDALONE_LUA_CALLBACKS=1
