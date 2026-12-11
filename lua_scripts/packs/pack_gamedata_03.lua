@@ -975,13 +975,12 @@ end _B(_M,"_doBack",1266)end)_R("game/gamedata/DarkGoldCopyData",function(...)mo
 function(...)module(...,_SC"BindableData",_PS)TaskDto=_RS"task.TaskDto"TaskConsts=_RM"task.TaskConsts"TaskNote=_RC
 "TaskNote"AdRpNode=_RS"redPoint.AdRpNode"taskList=nil _allTaskIds=nil isTaskDataChange=nil score=nil super_checkin_score
 =nil function ctor(a)a.taskRedP=AdRpNode:new()a.taskRedP:setChangeCallback(function(a)sendNotification(g.menuConst.
-NOTE_MAIN_MENU_SHOW_RED_POINT,{key=g.menuConst.MAIN_MENU_RENWU,isShow=a,isAct=true})end)end function addScore(a,b)a.
-score=a.score+b a:_checkRedPoint()sendNotification(g.act4YearConst.ADD_SCORE,{diff_score=b})end _B(_M,"setBoxRewardGot",
+NOTE_MAIN_MENU_SHOW_RED_POINT,{key=g.menuConst.MAIN_MENU_RENWU,isShow=a,isAct=true})end)end function addScore(a,b)local c=tonumber(b)or 0 a.score=(tonumber(a.score)or 0)+c a:_checkRedPoint()sendNotification(g.act4YearConst.ADD_SCORE,{diff_score=c})end _B(_M,"setBoxRewardGot",
 1591)function isBoxGotReward(a,b)return a._boxInfo[b]or false end function parseBoxInfo(a,b)if b==nil then return end
 for c in pairs(b)do local d=g.databaseManager.dayTaskPointReader:getIdByScore(c)a._boxInfo[d]=true end end function
 methodName(a)return g.netConst.CS_DAYTASK_LIST end function getRefreshUserLevel(a)return a._userLevel end function
-parseData(a,b)a.taskList={}a._boxInfo={}if b==nil then return end a:_initRedPoint()a.super_checkin_score=b[
-"super_checkin_score"]a.score=b["active_point"]a._userLevel=b["level"]a:parseBoxInfo(b["va_receive_point"])a._allTaskIds
+parseData(a,b)a.taskList={}a._boxInfo={}if b==nil then return end a:_initRedPoint()a.super_checkin_score=tonumber(b[
+"super_checkin_score"])or 0 a.score=tonumber(b["active_point"]or b["point"])or 0 a._userLevel=b["level"]a:parseBoxInfo(b["va_receive_point"])a._allTaskIds
 =g.databaseManager.dayTaskReader:getAllIds()a:taskUpdate(b["dailytask"])a:_regNotBeginDayTask()a.isTaskDataChange=false
 local function c(b)a:taskUpdate(b)sendNotification(TaskNote.TASK_UPDATE_NOTE)end if not a._isInited then g.network:
 regPushCallback(g.netConst.SC_DAYTASK_UPDATE,c)end a._isInited=true a:push2FixedTimeRefreshData()a:
@@ -1000,8 +999,8 @@ then g.timerManager:addTimer(f,nil,b,1,nil,d)end end a.taskList[d]=e end end end
 return end for c,d in pairs(b)do local e=tonumber(c)local f=a.taskList[e]if f==nil then f=TaskDto:new(e,TaskDto.
 DAILY_TASK)a.taskList[e]=f end f:updateStatusByServerObj(d)end a:_checkRedPoint()end function getScore(a)return a.score
 or 0 end function getSuperCheckInScore(a)return a.super_checkin_score or 0 end function addSuperCheckInScore(a,b)a.
-super_checkin_score=a.super_checkin_score+b end function delSuperCheckInScore(a,b)a.super_checkin_score=a.
-super_checkin_score-b end function fixedTimeRefreshNoDelay(a)a.super_checkin_score=0 sendNotification(g.noteConst.
+super_checkin_score=(tonumber(a.super_checkin_score)or 0)+(tonumber(b)or 0)end function delSuperCheckInScore(a,b)a.super_checkin_score=(tonumber(a.
+super_checkin_score)or 0)-(tonumber(b)or 0)end function fixedTimeRefreshNoDelay(a)a.super_checkin_score=0 sendNotification(g.noteConst.
 NOTE_SUPER_CHECK_IN_REFRESH_PANEL)end function getOpenSwitchEnums(a)return{g.openSwitchConst.NODE_18}end end)_R(
 "game/gamedata/DestinyData",function(...)module(...,_SC"BindableData",_PS)DestinyConst=_RM
 "destiny.destinyConst.DestinyConst"DestinyItem=_RM"destiny.components.DestinyItem"destinyPageMap=nil destinyAttrMap=nil activityMap=nil function ctor(a)super.ctor(a)a.destinyPageMap={}a.destinyAttrMap={}a.activityMap={}end function methodName(a)return g.netConst.CE_DESTINY_GET_INFO end _B(_M,"methodArgs",196)function
@@ -2834,8 +2833,8 @@ handlerFightEnd(b)end g.network:regPushCallback(g.netConst.CS_LEGION_BATTLE_FIGH
 pushAllTeamInfo(b)end g.network:regPushCallback(g.netConst.CS_LEGION_BATTLE_PUSH_QUEUE,f)end function parseData(a,b)a:
 push2FixedTimeRefreshData()a:updateBaseInfo(b)a:updateTimeState()a:updateRedState()end function fixedTimeRefreshData(a)a
 :updateTimeState()end function updateBaseInfo(a,b)a._box_reward_data={}if type(b)~="table"then return end for c,d in
-pairs(b)do c=tonumber(c)if not a._box_reward_data[c]then a._box_reward_data[c]={}end for e,f in pairs(d)do a.
-_box_reward_data[c][f]=true end end end _B(_M,"setCityId",552,"setRound",564)function pushAllTeamInfo(a,b)if not b or
+pairs(b)do c=tonumber(c)if c and type(d)=="table"then if not a._box_reward_data[c]then a._box_reward_data[c]={}end for e,f in pairs(d)do if f~=nil then a.
+_box_reward_data[c][f]=true end end end end end _B(_M,"setCityId",552,"setRound",564)function pushAllTeamInfo(a,b)if not b or
 not a._city_id or not a._round then return end local c=b["attack_queue"]local d=b["defend_queue"]if c and d then a:
 clearTeamListByCity(a._city_id,a._round)a:initTeamByCityAndRound(a._city_id,a._round,c,d)a._is_lock=true
 sendNotification(g.noteConst.NOTE_LEGION_BATTLE_RESET_TEAM)end end function addAttackInfo(a,b)if not b or not a._city_id
@@ -3129,8 +3128,8 @@ regPushCallback(g.netConst.CS_LEGION_COPY_PASS,h)end function parseData(a,b)a:up
 push2FixedTimeRefreshData()end function fixedTimeRefreshData(a)a:refreshLegionCopyBaseData()end function
 refreshLegionCopyBaseData(a)g.network:sendMsg(a:methodName(),function(b,c)a:updateBaseData(b)end,a:methodArgs())end
 function resetChapterData(a)a._chapter_info=nil a._pass_chapters=nil a._all_hp_info=nil a:updateRedState()end function
-updateBaseData(a,b)if not b then return end if"not_In_Guild"==b then return end a._finished_max_id=b["farthestCopy"]a.
-_reset_count=b["resetCopyCount"]a._have_attack_num=b["atkNum"]or 0 a._buy_attack_times=b["atkbuyNum"]or 0 a.
+updateBaseData(a,b)if not b then return end if"not_In_Guild"==b then return end a._finished_max_id=tonumber(b["farthestCopy"])or 0 a.
+_reset_count=tonumber(b["resetCopyCount"])or 0 a._have_attack_num=tonumber(b["atkNum"])or 0 a._buy_attack_times=tonumber(b["atkbuyNum"])or 0 a.
 _copy_is_tuji=b["isAllFight"]a._rewards_chapters={}local c=b["userBoxReward"]or{}for d,e in pairs(c)do if e and e>0 then
 local f=d if"string"==type(d)then f=tonumber(d)end a._rewards_chapters[f]=true end end a._pass_chapters={}local g=b[
 "passInfo"]or{}for h,i in pairs(g)do if i and i>0 then local j=h if"string"==type(h)then j=tonumber(h)end a.
@@ -3245,8 +3244,8 @@ NOTE_LEGION_COPY_FRESH)end function updateRedState(a)local b=a:checkCanGetReward
 b or c sendNotification(g.noteConst.NOTE_LEGION_LEGION_COPY_RED,{key=LegionConst.LEGION_BUILD_COPY_ID,isShow=d})end
 function checkCanGetBoxRewardById(a,b)if not b then return end if a:checkCanGetLstRewardById(b)then return true else
 return a:checkCanGetTodayBoxRewardById(b)end end function checkCanGetTodayBoxRewardById(a,b)if not b then return end
-local c=g.databaseManager.clanCopyReader:getChapterById(b)if not c then return end local d=c["clan_level_limit"]local e=g.mainData.legionData:
-getGuildLevel()if e<d then return end local f=a:getCopyIsPassed(b)local h=a:getCopyIsGetReward(b)if f and not h then
+local c=g.databaseManager.clanCopyReader:getChapterById(b)if not c then return end local d=tonumber(c["clan_level_limit"])or 0 local e=tonumber(g.mainData.legionData:
+getGuildLevel())or 0 if e<d then return end local f=a:getCopyIsPassed(b)local h=a:getCopyIsGetReward(b)if f and not h then
 local i=a:getTodayBoxRewardInfo(b)if i then local j=i["max_num"]local k=i["get_num"]if k and j and k<j then return true
 end else if not a._left_box_info then a._left_box_info={}end local l=a._left_box_info[b]if l then if l>0 then return
 true end else return true end end end end function checkCanGetLstRewardById(a,b,c)if not b then return end if not g.
@@ -3259,10 +3258,10 @@ _lst_left_box_info[b]if c and d and d>0 then return true end end end function ch
 .legionData:getGuildID()then return end if not a._pass_chapters then return end for b,c in pairs(a._pass_chapters)do if
 a:checkCanGetBoxRewardById(b)then return true end end end function checkCanGetReward(a)if a:checkCanGetYesterdayReward()
 then return true end return a:checkCanGetTodayReward()end function checkCanAttackCopy(a)if g.mainData.legionData:
-getGuildID()then local b=a:getAttackNum()if b and b>0 then local c=a._finished_max_id local d=false while(c and c~=0 and not d)do
-local e=g.databaseManager.clanCopyReader:getChapterById(c)if not e then break end if a._pass_chapters and a._pass_chapters[c]then c=e[
-"preposition_copy_id"]else local f=e["clan_level_limit"]local h=g.mainData.legionData:getGuildLevel()if h>=f then d=true
-else c=e["preposition_copy_id"]end end end return d end end end function onRpNodeRootChange(a,b)sendNotification(g.
+getGuildID()then local b=a:getAttackNum()if b and b>0 then local c=tonumber(a._finished_max_id)or 0 local d=false while(c and c>0 and not d)do
+local e=g.databaseManager.clanCopyReader:getChapterById(c)if not e then break end if a._pass_chapters and a._pass_chapters[c]then c=tonumber(e[
+"preposition_copy_id"])or 0 else local f=tonumber(e["clan_level_limit"])or 0 local h=tonumber(g.mainData.legionData:getGuildLevel())or 0 if h>=f then d=true
+else c=tonumber(e["preposition_copy_id"])or 0 end end end return d end end end function onRpNodeRootChange(a,b)sendNotification(g.
 menuConst.NOTE_MAIN_MENU_SHOW_RED_POINT,{key=g.menuConst.MAIN_MENU_GONGHUI,isShow=b})end function creatRpNode(a)a.
 rpNode_root=RpNode:new()a.rpNode_root:setRootChangeCallback(function(b)a:onRpNodeRootChange(b)end)a.rpNode_reward=RpNode
 :new()a.rpNode_reward:setLeafCheckCallback(function()return a:checkCanGetReward()end)a.rpNode_root:addChild(a.

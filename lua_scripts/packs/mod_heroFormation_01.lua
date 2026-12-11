@@ -2347,8 +2347,8 @@ onTransferSpirit(a,b)a:onAddYanWu(b)end _B(_M,"ctor",3021,"dispose",1288,"regSlo
 "game/modules/heroFormation/component/attr/AttrItemAttr",function(...)module(...,_SU"BaseUI",_PS)AttrCalculateUtil=_RM
 "heroFormation.AttrCalculateUtil"_B(_M,"ctor",152,"initLayout",3889)function setHtid(a,b)local c=g.databaseManager.heroReader:getRowById(
 b)for d,e in ipairs(c.show_base_attr)do local f=g.databaseManager.affixReader:getName(e)local h=c.base_attrs_map[e]a:setLabel(
-d,f,h)end local i=g.databaseManager.heroInterfaceReader:getRowById(1)["tri_attr_base"]for j=1,3 do local k=i[j]local l=g.databaseManager.affixReader:getName(
-k)local m=c.base_attrs_map[k]or 0 a:setLabel(j+4,l,m)end end _B(_M,"setHeroInfo",7384,"setLabel",5490,"update",2,
+d,f,h)end local mx1=0 for d=1,4 do local lb=a.panel:getUIByName("Label_attr"..d)if lb then local x=lb:getPositionX()if x>mx1 then mx1=x end end end for d=1,4 do local lb=a.panel:getUIByName("Label_attr"..d)if lb then lb:setPositionX(mx1)end end local i=g.databaseManager.heroInterfaceReader:getRowById(1)["tri_attr_base"]for j=1,3 do local k=i[j]local l=g.databaseManager.affixReader:getName(
+k)local m=c.base_attrs_map[k]or 0 a:setLabel(j+4,l,m)end local mx2=0 for j=5,7 do local lb=a.panel:getUIByName("Label_attr"..j)if lb then local x=lb:getPositionX()if x>mx2 then mx2=x end end end for j=5,7 do local lb=a.panel:getUIByName("Label_attr"..j)if lb then lb:setPositionX(mx2)end end end _B(_M,"setHeroInfo",7384,"setLabel",5490,"update",2,
 "createInstance",239)end)_R("game/modules/heroFormation/component/attr/AttrItemAura",function(...)module(...,_SU"BaseUI",
 _PS)AttrItemUnionItem=_RM"heroFormation.component.attr.AttrItemUnionItem"HeroUtil=_RM"hero.HeroUtil"_B(_M,"ctor",152)
 function initLayout(a)a.panel=g.baseJsonUI:new("UI_heroDetail_skill")a:addChild(a.panel)a.titlePanel=a.panel:getUIByName(

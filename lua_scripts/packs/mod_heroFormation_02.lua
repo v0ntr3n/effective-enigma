@@ -156,7 +156,7 @@ record["des_replace2"][1]local s="local data2;%s;return data2"if perStr then s=s
 "des_replace"])do local value=self:getSkillValue(str,record["id"])local pattern="%[data"..index.."%]"des=string.gsub(des,
 pattern,value)end return des else return self:getSkillDes(record)end end function _initSkill(self,data)self._container:
 removeAllChildrenWithCleanup(true)local lastY=self.lastY_init local DESCX=105 local NAMEX=50 local FONT_SIZE=22 local
-gap_right=15 local common_skill=data["com_atk"]local angry_skill=data["angry_atk"]if(self.heroInfo)then common_skill=self.
+gap_right=4 local common_skill=data["com_atk"]local angry_skill=data["angry_atk"]if(self.heroInfo)then common_skill=self.
 heroInfo:getCommonSkill()angry_skill=self.heroInfo:getAngrySkill()end local img=ImageView:create()img:loadTexture(string.
 format("%s%s.png",g.resPathConst.PublicSourceIcon,"public_icon_nu"))self._container:addChild(img)img:setAnchorPoint(ccp(0,0.5
 ))local dbMgr=(type(self.getDbManager)=="function"and self:getDbManager())or g.databaseManager local record=dbMgr.skillReader

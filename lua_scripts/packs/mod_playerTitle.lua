@@ -82,7 +82,7 @@ mainData.playerTitleData UIEffectUtil=_RU"UIEffectUtil"_B(_M,"ctor",152,"initLay
 "TabButtonList"ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"PlayerTitleItem=_RM"playerTitle.PlayerTitleItem"
 HeroTitleItem=_RM"playerTitle.HeroTitleItem"playerTitleData=g.mainData.playerTitleData heroTitleData=g.mainData.heroTitleData
 HeadIcon=_RU"headIcon.headIcon"BaseHeroIcon=require("game.struct.heroIcon.BaseHeroIcon")heroTitleProxy=_RM(
-"playerTitle.HeroTitleProxy"):ins()function ctor(a,b,c)super.ctor(a,b) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.data=c heroTitleProxy:refreshFormationCache()a:
+"playerTitle.HeroTitleProxy"):ins()function ctor(a,b,c)super.ctor(a,b)a.data=c heroTitleProxy:refreshFormationCache()a:
 loadRes()a:initPanel()a:regNote()a:panelReady()end function initPanel(a)a.typeMap={}a.panel=g.baseJsonUI:new(
 "UI_playerTitle_main")a:addWidget(a.panel)a.profilePnl=a.panel:getUIByName("Panel_profile")a.showName=a.panel:getUIByName(
 "Label_name_show")a.attrName=a.panel:getUIByName("Label_name_attr")a.equipAttrLab=a.panel:getUIByName("Label_equipAttr")a.

@@ -1086,8 +1086,8 @@ b)end end S[7135]=function(a)a._layout=g.baseJsonUI:new("UI_cuplicate_pop_starRe
 =a._layout:getUIByName("Panel_starReward")a._bgImg=a._layout:getUIByName("Image_bg")a._titleMask=a._layout:getUIByName(
 "Panel_star")local b=a._layout:getUIByName("Button_sure")b:enableTitleStroke(ccc3(0x82,0x3d,0x0f),1,true)a._layout:addEvent(
 a:createTabEvent())a._layout:addTouchBeginSoundMap(a:createTabSound())end S[7136]=function(a)a.infoImg:stopAllActions()a.arrowBtn:stopAllActions()
-if a.extendInfo then a.infoImg:setScaleX(0)a.arrowBtn:setPosition(ccp(19,-154))a.arrowBtn:setScaleY(-1)a.arrowBtn:setTouchEnabled(
-true)a.extendInfo=false else a.infoImg:setScaleX(1)a.arrowBtn:setPosition(ccp(285,-154))a.arrowBtn:setScaleY(1)a.arrowBtn:setTouchEnabled(
+if a.extendInfo then a.infoImg:setScaleX(0)a.arrowBtn:setPosition(ccp(19,a.arrowBtn:getPositionY()))a.arrowBtn:setScaleY(-1)a.arrowBtn:setTouchEnabled(
+true)a.extendInfo=false else a.infoImg:setScaleX(1)a.arrowBtn:setPosition(ccp((a._infoPanelW or 290)-1,a.arrowBtn:getPositionY()))a.arrowBtn:setScaleY(1)a.arrowBtn:setTouchEnabled(
 true)a.extendInfo=true end end S[7137]=function(a)super.ctor(a)a:setPosition(ccp(0,-10))a.isShowItem=true a.chatTime=0 a:initLayout()
 local b=ChatProxy._guildCrossServerData or{}local c=nil for d=#b,1,-1 do if b[d]and b[d].message.type~=g.chatConst.CS_FREIGHT_MSG
 then c=b[d]break else end end a:setChatInfo(c)regNotification(g.noteConst.CHAT_GUILD_CROSS_SERVER_MSG,a.onReceiveMainMSG,
@@ -1892,9 +1892,9 @@ d)return d end S[7382]=function(a,b)local c,d=b:getPosition()local e=b:getSize()
 ccp(c,d))f=g.util:adapterPosition(f,false)if a._guideDto.isLock then g.guideUIManager:lockScreen(f,e.width/2,e.height/2)
 if a._guideDto.isBlackBg then g.guideUIManager:setBlack(f,e.width/2,e.height/2)end end g.guideUIManager:showGuideFrame(f,
 e.width/2,e.height/2)end S[7384]=function(a,b)local c=b:getShowBaseAttr()for d=1,4 do local e=c[d]local f=g.databaseManager.affixReader:getName(
-e)local h=AttrCalculateUtil:getAttr(b,e)a:setLabel(d,f,h)end local i=g.databaseManager.heroInterfaceReader:getRowById(1)[
+e)local h=AttrCalculateUtil:getAttr(b,e)a:setLabel(d,f,h)end local mx1=0 for d=1,4 do local lb=a.panel:getUIByName("Label_attr"..d)if lb then local x=lb:getPositionX()if x>mx1 then mx1=x end end end for d=1,4 do local lb=a.panel:getUIByName("Label_attr"..d)if lb then lb:setPositionX(mx1)end end local i=g.databaseManager.heroInterfaceReader:getRowById(1)[
 "tri_attr_base"]for j=1,3 do local k=i[j]local l=g.databaseManager.affixReader:getName(k)local m=AttrCalculateUtil:getAttr(
-b,k)a:setLabel(j+4,l,m)end end S[7385]=function(a,b)local c=function()if b then g.rewardManager:addRewardsByFixTb({a.reward[
+b,k)a:setLabel(j+4,l,m)end local mx2=0 for j=5,7 do local lb=a.panel:getUIByName("Label_attr"..j)if lb then local x=lb:getPositionX()if x>mx2 then mx2=x end end end for j=5,7 do local lb=a.panel:getUIByName("Label_attr"..j)if lb then lb:setPositionX(mx2)end end end S[7385]=function(a,b)local c=function()if b then g.rewardManager:addRewardsByFixTb({a.reward[
 b]},false)g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,{a.reward[b]})else g.rewardManager:addRewardsByFixTb(
 a.reward,false)g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,a.reward)end if a.cbFn then a.cbFn()end end
 if b then a.proxy:getReward(a.charge_require,b-1,c)else a.proxy:getReward(a.charge_require,nil,c)end end S[7386]=

@@ -472,7 +472,7 @@ a.Label_time:setText(g.timeUtil:getTimeStringLongTime(b,true))end S[4866]=functi
 a.dbItem["id"],b,a)a:resetDataByTid(b)a.to_red_tid=nil a:_calculateAttr()end S[4867]=function(a)local b=a.item:_getDb()a.Label_cityInfo:setText(
 b.build_name)a.Label_cityInfo:setColor(ccc3(255,255,255))a.Label_cityInfo:setVisible(true)end S[4868]=function(a)local b
 =a.pillItem.dbItem.id local c=a.pillItem.dbItem a:checkCopyHeroPillData(c,function()if a.panel then a:setItemInfo(a.pillItem)
-end end)end S[4869]=function(a)local b=clone(playerTitleData.attrMap,true)g.attrUtil:combineAttrs(b,heroTitleData.attrMap)
+end end)end S[4869]=function(a)local b=clone((playerTitleData and playerTitleData.attrMap)or{},true)g.attrUtil:combineAttrs(b,(heroTitleData and heroTitleData.attrMap)or{})
 a.openAttrLab:setText(a:getStrByAttrList(g.attrUtil:getAttrList(b)))end S[4870]=function(a)local b=g.databaseManager.clanContendReader:getRowById(
 1)local c=g.timeManager:getServerTime()local d=a.MarchNeedSec-(c-a.MarchStartTime)return d<=b.minTime_walk end S[4871]=
 function(a)local b=g.mainData.userdata.execution local c=g.mainData.userdata:excuLimit()local d=string.format("%s/%s",b,

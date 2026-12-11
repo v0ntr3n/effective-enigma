@@ -175,7 +175,7 @@ tab={}tab["kill_uid"]=g.mainData.userdata.uid tab["is_send"]=0 tab["bossId"]=fie
 tab)sendNotification(g.noteConst.NOTE_BOSS_SEND_ENVELOPE_BTN_STATE)end atker["attack_time"]=data["attack_time"]g.mainData.bossData:startTime(
 self.dbConfigData["challenge_cd"])if isAuto then self:addFrindReward(data,fiend,atker,data["ret"],isAuto)else data[
 "battle_bg"]=self.dbConfigData["battle_background"]data["addRewardCbFun"]=function()self:addFrindReward(data,fiend,atker,
-data["ret"])end end atker["attack_num"]=atker["attack_num"]+1 if cbfn then cbfn(data,fiend,atker)end end function
+data["ret"])end end atker["attack_num"]=(tonumber(atker["attack_num"])or 0)+1 if cbfn then cbfn(data,fiend,atker)end end function
 addFrindReward(self,data,fiend,atker,kill,isAuto)self.coef={}if next(self.dbConfigData["attack_grow_reward"])then for k,
 v in pairs(self.dbConfigData["attack_grow_reward"])do self.coef[v[1]]=self.coef["level"]*v[3]end end local num1=0 if
 self.coef[self.dbConfigData["attack_reward"][1][1]]then num1=self.coef[self.dbConfigData["attack_reward"][1][1]]end data[
@@ -187,20 +187,19 @@ in ipairs(self.dbConfigData["kill_reward"])do table.insert(itemreward,v)end end 
 data["drop"])for k,v in pairs(petDrop)do table.insert(itemreward,v)if isAuto and v[1]==g.priceTypeConst.ITEM then if g.itemFactory:getItemTypeByTid(
 v[2])==g.itemConsts.ITEM_TYPE_PET then local data={}data["type"]=g.priceTypeConst.ITEM data["id"]=v[2]data["call_back"]=
 function()end g.moduleManager.open(g.panelNameConst.gainSignalItemShowPanel,data)end end end end data["drop"]=itemreward
-data["atk_hp"]=tonumber(data["atk_hp"])atker["total_atk_hp"]=tonumber(atker["total_atk_hp"])atker["total_atk_hp"]=atker[
-"total_atk_hp"]+data["atk_hp"]if fiend and fiend["hp"]then fiend["hp"]=fiend["hp"]-data["atk_hp"]end atker["rank"]=data[
+data["atk_hp"]=tonumber(data["atk_hp"])or 0 atker["total_atk_hp"]=(tonumber(atker["total_atk_hp"])or 0)+data["atk_hp"]if fiend and fiend["hp"]then fiend["hp"]=(tonumber(fiend["hp"])or 0)-data["atk_hp"]end atker["rank"]=data[
 "rank"]g.mainData.bossData:updateMaxDamage(data["atk_hp"])end function resetCdTime(self,fn)local callBackFun=function(
 ret,args)self:onResetCdTime(ret,args,fn)end g.network:sendMsg(g.netConst.CS_BOSS_RESETCDTIME,callBackFun)end function
-onResetCdTime(self,ret,args,fn)if ret=="ok"then local atker=self:get_atker()atker["cd_num"]=atker["cd_num"]+1 g.mainData.bossData:stopTime()
+onResetCdTime(self,ret,args,fn)if ret=="ok"then local atker=self:get_atker()atker["cd_num"]=(tonumber(atker["cd_num"])or 0)+1 g.mainData.bossData:stopTime()
 g.mainData.bossData.isAtkCd=false g.mainData.bossData.atker["attack_time"]=0 if fn then fn()end end end function
 resetCdAndAttack(self,fn)local callBackFun=function(ret,args)self:onResetCdAndAttack(ret,args,fn)end g.network:sendMsg(g.netConst.CS_BOSS_ATTACK_AND_RESETCD,
 callBackFun)end function onResetCdAndAttack(self,ret,args,fn)local data=ret if data["ret"]==0 then g.tipsManager:showAlertSuspend(
 lang("boss_8"))if fn then fn(0)end return end if data["ret"]==3 then g.tipsManager:showAlertSuspend(lang("boss_9"))if fn
 then fn(3)end return end local atker=self:get_atker()local fiend=self:get_fiend()if data["ret"]==2 then local tab={}tab[
 "kill_uid"]=g.mainData.userdata.uid tab["is_send"]=0 tab["bossId"]=fiend["boss_id"]table.insert(self:get_kid(),tab)
-sendNotification(g.noteConst.NOTE_BOSS_SEND_ENVELOPE_BTN_STATE)end atker["cd_num"]=atker["cd_num"]+1 atker["attack_time"]
+sendNotification(g.noteConst.NOTE_BOSS_SEND_ENVELOPE_BTN_STATE)end atker["cd_num"]=(tonumber(atker["cd_num"])or 0)+1 atker["attack_time"]
 =data["attack_time"]g.mainData.bossData:startTime(self.dbConfigData["challenge_cd"])self:addFrindReward(data,fiend,atker,
-data["ret"],true)atker["attack_num"]=atker["attack_num"]+1 if fn then fn(data,fiend,atker)end end function
+data["ret"],true)atker["attack_num"]=(tonumber(atker["attack_num"])or 0)+1 if fn then fn(data,fiend,atker)end end function
 sendKillEnvelope(self,fn)local callBackFun=function(ret,args)self:onSendKillEnvelope(ret,args,fn)end g.network:sendMsg(g.netConst.CS_BOSS_SEND_KILL_ENVELOPE,
 callBackFun)end function onSendKillEnvelope(self,ret,args,fn)if ret=="auto"then g.tipsManager:showAlertSuspend(lang(
 "boss_10"))return end self:sendEnvelopeByBossId()sendNotification(g.noteConst.NOTE_BOSS_SEND_ENVELOPE_BTN_STATE)if fn

@@ -1680,7 +1680,7 @@ function initBuildBoxReward(self,info)if info then local data={}for k,type in pa
 data end end function checkBuildBoxIsGeted(self,type)if self._member_info and type then local reward_data=self._member_info[
 "va_reward_type"]if reward_data and reward_data[type]then return true end end end function setGuildId(self,id)self._guild_id
 =id end function getGuildID(self)if self._guild_id and tonumber(self._guild_id)>0 then return self._guild_id end end
-function setGuildLevel(self,level)self._guild_level=level end function getGuildLevel(self)return self._guild_level or 0
+function setGuildLevel(self,level)self._guild_level=tonumber(level)or 0 end function getGuildLevel(self)return tonumber(self._guild_level)or 0
 end function setGuildMemberType(self,type)self._guild_member_type=type end function getGuildMemberType(self)return
 tonumber(self._guild_member_type or 0)end function setGuildNumber(self,number)self._guild_number=number end function
 getGuildNumber(self)return tonumber(self._guild_number or 0)end function setGuildJoinCD(self,cd)self._guild_rejoin_cd=cd
@@ -2261,7 +2261,7 @@ false end local b=g.databaseManager.openSwitchReader:getInfoById(g.openSwitchCon
 or b=="close"then Logger.showWarning("活跃庆典活动未开启！")return end a.info_changed=false a:dealData(b)a:_bindGoldRecharge(true)
 if not hasNotification(g.act4YearConst.ADD_SCORE,a)then regNotification(g.act4YearConst.ADD_SCORE,a.addScore,a)end a:checkActiveCelebrationRP()
 end function addScore(a,b)if not a:actActiveCelebrationIsOpen()then Logger.showWarning("活跃庆典活动未开启！")return end local c=a.info
-c.activePoint=c.activePoint+b.data.diff_score local d=g.actActiveCelebrationConst.ACT_ACTIVE_CELEBRATION_TASK_UNFINISH
+if type(c)~="table"or type(b)~="table"or type(b.data)~="table"then return end c.activePoint=(tonumber(c.activePoint)or 0)+(tonumber(b.data.diff_score)or 0) local d=g.actActiveCelebrationConst.ACT_ACTIVE_CELEBRATION_TASK_UNFINISH
 local e=g.actActiveCelebrationConst.ACT_ACTIVE_CELEBRATION_TASK_CAN_RECEIVE for f,h in ipairs(a:getDbData())do if c.activePoint
 >=h.activity_exp and c.freeReward[f]==d then c.freeReward[f]=e end if c.recharge and c.activePoint>=h.activity_exp and c.rechargeReward[
 f]==d then c.rechargeReward[f]=e end end a:setInfo(c)end function dealData(a,b)if type(b)~="table"then b={}end a.info=
@@ -2349,8 +2349,8 @@ end a.delay_timer=g.timerManager:addTimer(1,nil,c,1)end function methodName(a)re
 end function parseData(a,b)if b=="not open"then a.notOpen=true return end if b=="cfg error"then a.cfgError=true return
 end if type(b)~="table"then return end a.passId=tonumber(b["pass_id"])a.passScore=b["pass_score"]a.passInfo=b[
 "pass_info"]if not hasNotification(g.act4YearConst.ADD_SCORE,a)then regNotification(g.act4YearConst.ADD_SCORE,a.addScore,
-a)end a:updateRedPoint()end function addScore(a,b)if not a:isFunctionOpen()then return end local c=b.data.diff_score a.passScore
-=a.passScore+c a:updateRedPoint()end function updateRedPoint(a)sendNotification(g.menuConst.NOTE_MAIN_MENU_SHOW_RED_POINT,{
+a)end a:updateRedPoint()end function addScore(a,b)if not a:isFunctionOpen()then return end local c=tonumber(b and b.data and b.data.diff_score)or 0 a.passScore
+=(tonumber(a.passScore)or 0)+c a.passInfo=a.passInfo or{}a.passId=tonumber(a.passId)or 0 a:updateRedPoint()end function updateRedPoint(a)sendNotification(g.menuConst.NOTE_MAIN_MENU_SHOW_RED_POINT,{
 key=g.menuConst.MAIN_MENU_BATTLEPASS_OPTIONAL,isShow=a:checkRedState(),isAct=true})end function checkRedState(a)if not a:isFunctionOpen()
 then return false end local b=a:getFDBData()for c,d in ipairs(b)do if a.passScore>=d["integral"]then local e=a.passInfo[
 tostring(d.id)]if not e or not e["normal"]then return true end if a.passId>0 and not e["high"]then return true end end
@@ -2859,7 +2859,7 @@ getActStageForTime(a)local b=g.timeManager:getServerTime()local c=a:getDbData().
 onTaskStateChange(a,b)if not g.util:tableIsNil(b)then for c,d in pairs(a._taskData)do if d.id==b.id then d.achNum=b.num
 d.taskState=b.progress end end end a:refreshRedpoint()end function receiveTaskReward(a,b)for c,d in pairs(a._taskData)do
 if d.id==b.id then d.achNum=b.require d.taskState=3 end end end function integrationChange(a,b)if not a:isOpen()then
-return end local c=g.mainData.dayTaskData.score-a._cur_daily_score a._achieveNum=a._achieveNum+c end function
+return end local d=tonumber(g.mainData.dayTaskData.score)or 0 local c=d-(tonumber(a._cur_daily_score)or 0)a._cur_daily_score=d a._achieveNum=(tonumber(a._achieveNum)or 0)+c end function
 resetTaskData(a)if not a:isOpen()then return end for b,c in pairs(a._taskData)do if c.period==1 then c.taskState=
 TASK_STATE.NOT_ACH end end end function onRecharge(a,b)if not a:isOpen()then return end if not g.util:tableIsNil(b)and
 not g.util:tableIsNil(b.recharge_ids)then for c,d in pairs(b.recharge_ids)do for e,f in pairs(a._rechargeData)do if d==f.id

@@ -108,9 +108,9 @@ if(self.fc>self.fight_force_max)then self.fight_force_max=self.fc end end
 function updateFc(self)self:setFc(self:_mainData().heroFormationData:getFc())end
 function setExp(self,exp)self.exp=exp end
 function getVipExp(self)return self.vip_exp end
-function addVipExp(self,value)self.vip_exp=self.vip_exp+value self:calculateVip()end
-function delVipExp(self,value)self.vip_exp=self.vip_exp-value self:calculateVip()end
-function calculateVip(self)self.vip=g.databaseManager.vipReader:getVipLevelByExp(self.vip_exp)end
+function addVipExp(self,value)self.vip_exp=(tonumber(self.vip_exp)or 0)+(tonumber(value)or 0)self:calculateVip()end
+function delVipExp(self,value)self.vip_exp=math.max(0,(tonumber(self.vip_exp)or 0)-(tonumber(value)or 0))self:calculateVip()end
+function calculateVip(self)local cur=tonumber(self.vip)or 0 local calc=tonumber(g.databaseManager.vipReader:getVipLevelByExp(self.vip_exp))or 0 if calc>cur then self.vip=calc end end
 function getNextVipLevel(self)return math.min(self.vip+1,g.databaseManager.vipReader:getMaxVipLevel())end
 function initConfig(self)local db=self:_db()if not db or not db.currentConfigReader then return end self.heroWashConfig=db.heroWashConfigReader and db.heroWashConfigReader:getRowById(1)or{}self.levelMax=db.currentConfigReader:currentVersionlvLimit()
 local config=db.currentConfigReader:getConfig()self.currentConfig=config self.hero_partner_map={}

@@ -61,9 +61,9 @@ a._taskDto.linkId)if b then return true end return false end function _initTempl
 =a._template:getUIByName("Label_score")a._btnLink=a._template:getUIByName("Button_link")a._btnGain=a._template:getUIByName(
 "Button_gain")a._listViewAdapter=ListViewWithBaseCellAdapter:new()a._listViewAdapter:regUI(a._template:getUIByName(
 "ListView_reward"),ListItem,60,27)a._template:addEvent(a:createTabEvent())a._template:addTouchBeginSoundMap(a:createTabSound())
-a:addChild(a._template)end _B(_M,"_dialogCb",218)function _taskComplete(a)a._proxy:completeTask(a._taskDto,function()a:_completeCb()
-end)end function _completeCb(a)g.rewardListInfoManager:showInfo(a.rewards)if a._taskDto.openCopyChapters~=nil then g.mainData.copyData:openChapters(
-a._taskDto.openCopyChapters)end if a._taskDto.openDialogId~=nil then Dialog:showDialog(a._taskDto.openDialogId,function()
+a:addChild(a._template)end _B(_M,"_dialogCb",218)function _taskComplete(a)local b=a._taskDto local c=a.rewards a._proxy:completeTask(b,function()a:_completeCb(b,c)
+end)end function _completeCb(a,b,c)local d=b or a._taskDto local e=c or a.rewards g.rewardListInfoManager:showInfo(e)if d and d.openCopyChapters~=nil then g.mainData.copyData:openChapters(
+d.openCopyChapters)end if d and d.openDialogId~=nil then Dialog:showDialog(d.openDialogId,function()
 a:_dialogCb()end)else a:_dialogCb()end end function dispose(a)a._proxy=nil a._template=nil a._taskDto=nil a._removeItemCb
 =nil a._imgBg=nil a._imgIcon=nil a._lblTitle=nil a._lblDesc=nil a._lblProgress=nil a._btnLink=nil super.dispose(a)end
 function createTabEvent(a)local b={}b["Button_link"]=function(...)TaskLinkManager.link(a._taskDto.linkId,a._taskDto.linkData)
@@ -95,8 +95,8 @@ ListViewWithBaseCellAdapter:new()a._listViewAdapter:regUI(a._listView,nil,115,10
 "Panel_position"g.util.addLabelStroke(a._scoreLbl)a:setBlackBg()a:panelReady()end function _initRedPoint(a)local b=g.resPathConst.PublicSource
 .."icon/public_icon_redPoint.png"local c=a._tab1:getSize()local d=ccp(c.width/2-5,c.height/2-20)a._redPoint1=ImageView:create()
 a._redPoint1:loadTexture(b)a._redPoint1:setPosition(d)a._tab1:addChild(a._redPoint1)a._redPoint2=ImageView:create()a._redPoint2:loadTexture(
-b)a._redPoint2:setPosition(d)a._tab2:addChild(a._redPoint2)end function reOpen(a,b)if b and b.page==2 then a:_achievementHandler()
-a._tabButtons:setDefaultSelect(a._tab2)else a:_taskTabsHandler(TaskConsts.DAILY_TASK_TYPE)a._tabButtons:setDefaultSelect(
+b)a._redPoint2:setPosition(d)a._tab2:addChild(a._redPoint2)end function reOpen(a,b)if b and b.page==2 then if a._selectedType==TaskConsts.ACHIEVEMENT_TYPE then a:_achievementChange()else a:_achievementHandler()end
+a._tabButtons:setDefaultSelect(a._tab2)else if a._selectedType==TaskConsts.DAILY_TASK_TYPE then a:_taskChange()else a:_taskTabsHandler(TaskConsts.DAILY_TASK_TYPE)end a._tabButtons:setDefaultSelect(
 a._tab1)end end function _dataReady(a)a:_initRedPoint()a:_resetRedPoint()end function _resetRedPoint(a)if a._redPoint1
 then a._redPoint1:setVisible(g.mainData.dayTaskData.dayTaskRedP:getState())a._redPoint2:setVisible(g.mainData.achievementData.achievementRedP:getState())
 if g.mainData.superCheckInData:getIsOk()then a.superRedPImg:setVisible(g.mainData.superCheckInData.superCheckInRedP:getState())
@@ -165,9 +165,9 @@ false)end if a._gotImg then a._gotImg:setVisible(false)end if a._taskDto.status=
 false)a._btnLink:setTouchEnabled(false)a._btnGain:setVisible(false)a._btnGain:setTouchEnabled(false)if a._gotImg then a._gotImg:setVisible(
 true)else a._gotImg=ImageView:create()a._gotImg:loadTexture(string.format("%s%s.png",g.resPathConst.PublicSourceIcon,
 "public_icon_lingqu"))a._gotImg:setScale(.75)__gclientPlaceSiblingAt(a._btnGain,a._gotImg)end g.util:shader(a._template,1,true)else g.util:shader(a._template,0,true)end end function
-ListItem._completeCb(a)pcall(function()g.rewardListInfoManager:showInfo(a.rewards)end)if a._taskDto.openCopyChapters~=
-nil then g.mainData.copyData:openChapters(a._taskDto.openCopyChapters)end if a._taskDto.openDialogId~=nil and ListItem.Dialog
-then ListItem.Dialog:showDialog(a._taskDto.openDialogId,function()a:_dialogCb()end)else a:_dialogCb()end end end if
+ListItem._completeCb(a,b,c)local d=b or a._taskDto local e=c or a.rewards if e then pcall(function()g.rewardListInfoManager:showInfo(e)end)end if d and d.openCopyChapters~=
+nil then g.mainData.copyData:openChapters(d.openCopyChapters)end if d and d.openDialogId~=nil and ListItem.Dialog
+then ListItem.Dialog:showDialog(d.openDialogId,function()a:_dialogCb()end)else a:_dialogCb()end end end if
 AchievementListItem then function AchievementListItem.dataChange(a)local b=g.mainData.achievementData:getCompleteNum(a._dto.id)
 if a._dto.targetNum~=0 and a._dto.targetNum~=nil then if b>a._dto.targetNum then b=a._dto.targetNum end a._lblProgress_num:setText(
 string.format("(%d/",tonumber(b)or 0))a._lblProgress:setText(string.format("%d)",tonumber(a._dto.targetNum)or 0))else a._lblProgress:setText
@@ -214,13 +214,13 @@ TaskConsts.MAIN_TASK_TYPE,b)end local function c(b)a:_taskUpdate(TaskConsts.DAIL
 b)d:taskUpdate(c)sendNotification(TaskNote.TASK_UPDATE_NOTE)end function _getTaskDataByType(a,b)if b==TaskConsts.MAIN_TASK_TYPE
 then return g.mainData.taskData end return g.mainData.dayTaskData end function selectedTaskTypeChange(a,b)a._selectedType
 =b a._taskData=a:_getTaskDataByType(b)end function getScore(a)local b=a._taskData or g.mainData.dayTaskData return(b and
-b.score)or 0 end function essentialData(a)return{g.mainData.userdata,g.mainData.dayTaskData}end function _completeCb(a,b,
-c,d)local e=a._taskData or g.mainData.dayTaskData c:updateStatus(TaskConsts.STATUS_COMPLETE)if e and e.addScore then e:addScore(
-c.score)end g.mainData.heroFormationData:addExp2MajorHero(c:getExpRewardByLevel(g.mainData.userdata.level))g.rewardManager:addRewardsByFixTb(
+b.score)or 0 end function essentialData(a)return{g.mainData.userdata,g.mainData.dayTaskData}end function _syncScore(a,b,c,d)local e=c or a._taskData or g.mainData.dayTaskData if not e then return end local f=type(b)=="table"and tonumber(b.active_point)or nil if f~=nil then local h=tonumber(e.score)or 0 local i=f-h if i>0 and e.addScore then e:addScore(i)elseif i~=0 then e.score=f if e._checkRedPoint then e:_checkRedPoint()end end else local j=tonumber(d)or 0 if j>0 and e.addScore then e:addScore(j)end end end function _completeCb(a,b,
+c,d)local e=a._taskData or g.mainData.dayTaskData c:updateStatus(TaskConsts.STATUS_COMPLETE)a:_syncScore(b,e,
+c.score)g.mainData.heroFormationData:addExp2MajorHero(c:getExpRewardByLevel(g.mainData.userdata.level))g.rewardManager:addRewardsByFixTb(
 c.rewards,false)local f=c.superCheckInScore if f then g.rewardManager:addRewardsByFixTb({{g.priceTypeConst.SUPER_CHECK_IN_SCORE,
 0,c.superCheckInScore}},false)end AudioEngine.playEffectByID(428)if g.mainData and g.mainData.superCheckInData and g.mainData.superCheckInData:getIsOk()
-and g.mainData.superCheckInData.superCheckInRedP then g.mainData.superCheckInData.superCheckInRedP:refreshState()end if
-d~=nil then d()end sendNotification(TaskNote.TASK_UPDATE_NOTE)end function quickFetch(a)if not a._taskData then a._selectedType
+and g.mainData.superCheckInData.superCheckInRedP then g.mainData.superCheckInData.superCheckInRedP:refreshState()end sendNotification(TaskNote.TASK_UPDATE_NOTE)if
+d~=nil then pcall(d)end end function quickFetch(a)if not a._taskData then a._selectedType
 =TaskConsts.DAILY_TASK_TYPE a._taskData=g.mainData.dayTaskData end local b=os.time()if a._quickFetchLockUntil and b<a._quickFetchLockUntil
 then return end local c={}local d={}local e=0 local f=a:getTaskIds()for h,i in ipairs(f)do local j=a:getTaskDto(i)if j
 and j.completeNum>=j.targetNum and j.status~=TaskConsts.STATUS_COMPLETE then table.insert(d,j)local k={}table.insert(k,{
@@ -271,17 +271,14 @@ sendNotification(TaskNote.TASK_UPDATE_NOTE)end local function n()if j>#d then m(
 b,f)if not c or g.mainData.dayTaskData:isBoxGotReward(c.id)or a:getScore()<c.score then n()return end g.network:sendMsg(
 g.netConst.CS_DAYTASK_RECEIVE_ACTIVE_POINT,function(a)if a~="fail"and a~="err"and a~=false and not(type(a)=="table"and(a.err
 =="fail"or a.err=="err"))then g.mainData.dayTaskData:setBoxRewardGot(c.id)l=g.util:mergeTable(l,c.reward or{})end n()end,{
-c.score})end local function o()if i>#b then n()return end local a=b[i]i=i+1 if not a or a.status==TaskConsts.STATUS_COMPLETE
+c.score})end local function o()if i>#b then n()return end local t=b[i]i=i+1 if not t or t.status==TaskConsts.STATUS_COMPLETE
 then o()return end g.network:sendMsg(g.netConst.CS_DAYTASK_COMPLETE,function(b)if b~="fail"and b~="err"and b~=false and
-not(type(b)=="table"and(b.err=="fail"or b.err=="err"))then a:updateStatus(TaskConsts.STATUS_COMPLETE)if k and k.addScore
-then k:addScore(a.score)end local c=a:getExpRewardByLevel(h)g.mainData.heroFormationData:addExp2MajorHero(c)if a.openCopyChapters
-~=nil then g.mainData.copyData:openChapters(a.openCopyChapters)end table.insert(l,{24,0,a.score})for d,e in ipairs(a.rewards
-or{})do table.insert(l,e)end table.insert(l,{g.priceTypeConst.EXP,0,c})if a.superCheckInScore then table.insert(l,{g.priceTypeConst.SUPER_CHECK_IN_SCORE,
-0,a.superCheckInScore})end end o()end,{a.id})end o()end function onQuickFetch(a,b,c,d,e)a._quickFetchLockUntil=nil local
-f=a._taskData or g.mainData.dayTaskData local h=g.mainData.userdata.level for i,j in ipairs(c or{})do if j.status~=
-TaskConsts.STATUS_COMPLETE then j:updateStatus(TaskConsts.STATUS_COMPLETE)if f and f.addScore then f:addScore(j.score)
-end g.mainData.heroFormationData:addExp2MajorHero(j:getExpRewardByLevel(h))if j.openCopyChapters~=nil then g.mainData.copyData:openChapters(
-j.openCopyChapters)end end end for k,l in ipairs(e or{})do g.mainData.dayTaskData:setBoxRewardGot(l)end g.rewardManager:addRewardsByFixTb(
+not(type(b)=="table"and(b.err=="fail"or b.err=="err"))then t:updateStatus(TaskConsts.STATUS_COMPLETE)a:_syncScore(b,k,t.score)local c=t:getExpRewardByLevel(h)g.mainData.heroFormationData:addExp2MajorHero(c)if t.openCopyChapters
+~=nil then g.mainData.copyData:openChapters(t.openCopyChapters)end table.insert(l,{24,0,t.score})for d,e in ipairs(t.rewards
+or{})do table.insert(l,e)end table.insert(l,{g.priceTypeConst.EXP,0,c})if t.superCheckInScore then table.insert(l,{g.priceTypeConst.SUPER_CHECK_IN_SCORE,
+0,t.superCheckInScore})end end o()end,{t.id})end o()end function onQuickFetch(a,b,c,d,e)a._quickFetchLockUntil=nil local
+f=a._taskData or g.mainData.dayTaskData local h=g.mainData.userdata.level local q=0 for i,j in ipairs(c or{})do j:updateStatus(TaskConsts.STATUS_COMPLETE)q=q+(tonumber(j.score)or 0)g.mainData.heroFormationData:addExp2MajorHero(j:getExpRewardByLevel(h))if j.openCopyChapters~=nil then g.mainData.copyData:openChapters(
+j.openCopyChapters)end end a:_syncScore(b,f,q)for k,l in ipairs(e or{})do g.mainData.dayTaskData:setBoxRewardGot(l)end g.rewardManager:addRewardsByFixTb(
 d,false)g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,{items=d,noTouch=true})AudioEngine.playEffectByID(
 428)if g.mainData and g.mainData.superCheckInData and g.mainData.superCheckInData:getIsOk()and g.mainData.superCheckInData.superCheckInRedP
 then g.mainData.superCheckInData.superCheckInRedP:refreshState()end sendNotification(TaskNote.TASK_UPDATE_NOTE)end end)
@@ -334,8 +331,8 @@ a._reader:getInfoById(f,g.mainData.dayTaskData:getRefreshUserLevel())if(#h["rewa
 +1 end end local i=d/(#a._data+1-a.hide_box_num)for j,k in ipairs(a._items)do k:setVisible(false)end for l,m in ipairs(a._data)
 do local n=nil if a._items[l]then n=a._items[l]n:setVisible(true)else n=TaskScorePointRewardBoxItem:new()a._boxContainer:addChild(
 n)a._items[l]=n end n:setData(a._reader:getInfoById(m,g.mainData.dayTaskData:getRefreshUserLevel()),a._type,l)local o=i*
-l-350 n:setPosition(ccp(o,0))end end function resetTotalScore(a,b)local c=a._reader:getIndexByScore(b)local d if c>#a._data
+l-350 n:setPosition(ccp(o,0))end end function resetTotalScore(a,b)b=tonumber(b)or 0 local c=a._reader:getIndexByScore(b)local d if c>#a._data
 and a._maxScore then d=a._maxScore else d=a._reader:getScoreById(a._data[c])end local e=#a._data-a.hide_box_num if a._maxScore
 and a._maxScore~=a._reader:getScoreById(a._data[#a._data])then e=e+1 end local f=0 if c~=1 then f=a._reader:getScoreById(
-a._data[c-1])end local g=d-f local h=b-f local i=(h/g+c-1)/e*100 if i>100 then i=100 end a._bar:setPercent(i)a:updata()
+a._data[c-1])end local g=(tonumber(d)or 0)-(tonumber(f)or 0)local h=b-(tonumber(f)or 0)local i=(g<=0 or e<=0)and 100 or((h/g+c-1)/e*100)if i<0 then i=0 elseif i>100 then i=100 end a._bar:setPercent(i)a:updata()
 end function updata(a)for b in ipairs(a._data)do local c=a._items[b]if c then c:update()end end end end)

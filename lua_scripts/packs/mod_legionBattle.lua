@@ -1508,9 +1508,9 @@ herosMap[c]then local d=function()a.herosMap[c]:dispose()a.herosMap[c]:removeFro
 a.herosMap[c]:setNPCTouchEnabled(false)a.herosMap[c]._action:setSpeed(3)a.herosMap[c]:runAction(CCFadeOut:create(.05))g.util:
 performWithDelay(a.herosMap[c],d,.05)end end sendNotification(g.noteConst.NOTE_LEGION_MAN_SUCCESS)end _B(_M,"createMapBg",
 6999)function createMapCell(a)local b=g.mainData.legionBattleData:getAllCityMapInfo()for c,d in pairs(b)do local e=
-LegionBattleMapCell:new{data=d}e:setCellPosition(ccp(d.dbItem.loaction[1]-e:getContentSize().width/2,d.dbItem.loaction[2]-e:
-getContentSize().height/2))if e.yan_down_armature then a._townLayer._bathDown:addChild(e.yan_down_armature)end a._townLayer.
-_bathSprite:addChild(e.touchSprite)a._townLayer._bathSprite:addChild(e.spriteCityNameBg)a._townLayer._layer:addChild(e)if e.
+LegionBattleMapCell:new{data=d}e._townLayer=a._townLayer e:setCellPosition(ccp(d.dbItem.loaction[1]-e:getContentSize().width/2,d.dbItem.loaction[2]-e:
+getContentSize().height/2))if e.yan_down_armature then a._townLayer._bathDown:addChild(e.yan_down_armature)end if e.touchSprite then a._townLayer.
+_bathSprite:addChild(e.touchSprite)end if e.spriteCityNameBg then a._townLayer._bathSprite:addChild(e.spriteCityNameBg)end a._townLayer._layer:addChild(e)if e.
 yan_up_armature then a._townLayer._bath:addChild(e.yan_up_armature)end e:setMapArmatureParent(a._townLayer._effectLayer)e:
 regUpYanEffectPanel(a._townLayer._bath)e:regDownYanEffectPanel(a._townLayer._bathDown)table.insert(a._mapCells,e)end end
 function clearMapCells(a)for b,c in ipairs(a._mapCells)do c:dispose()c:removeFromParentAndCleanup(true)c=nil end a._mapCells=
@@ -1529,9 +1529,9 @@ end function dispose(a)a:removeNoter()a:clearHerosMap()a:clearMapCells()super.di
 "legionBattle.LegionBattleProxy"LegionConst=_RC"LegionConst"TouchSprite=require"ui.touchSprite.TouchSprite"UIEffectUtil=
 require"ui.UIEffectUtil"SMALL_CITY_DIS=30 _B(_M,"createInstance",198)function dispose(a)a:removeNoter()a:removeSwordArmature(
 )a:removeMapArmature()a:removeRewardBoxArmature()a:removeYanArmature()a._box_sprite=nil a._proxy=nil a._data=nil a._panel=nil
-a._isSending=false a._parent=nil super.dispose(a)end function ctor(a,b,c)super.ctor(a,b)a._data=b.data a._proxy=
-LegionBattleProxy:ins()a._proxy:checkDataAvialable(function()a:dataReady()end)end function dataReady(a)a:addNoter()a:
-initLayout()a:setData(a._data)end function removeNoter(a)if hasNotification(g.noteConst.NOTE_LEGION_BATTLE_SIGN_SUCCESS,a)
+a._isSending=false a._parent=nil a._townLayer=nil super.dispose(a)end function ctor(a,b,c)super.ctor(a,b)a._data=b.data a._proxy=
+LegionBattleProxy:ins()a._proxy:checkDataAvialable(function()a:dataReady()end)end function dataReady(a)if tolua.isnull(a)or not a._data then return end a:addNoter()a:
+initLayout()a:setData(a._data)if a._townLayer and not tolua.isnull(a._townLayer)then if a.yan_down_armature and not a.yan_down_armature:getParent()and a._townLayer._bathDown and not tolua.isnull(a._townLayer._bathDown)then a._townLayer._bathDown:addChild(a.yan_down_armature)end if a.touchSprite and not a.touchSprite:getParent()and a._townLayer._bathSprite and not tolua.isnull(a._townLayer._bathSprite)then a._townLayer._bathSprite:addChild(a.touchSprite)end if a.spriteCityNameBg and not a.spriteCityNameBg:getParent()and a._townLayer._bathSprite and not tolua.isnull(a._townLayer._bathSprite)then a._townLayer._bathSprite:addChild(a.spriteCityNameBg)end if a.yan_up_armature and not a.yan_up_armature:getParent()and a._townLayer._bath and not tolua.isnull(a._townLayer._bath)then a._townLayer._bath:addChild(a.yan_up_armature)end if a._cellPos then a:setCellPosition(ccp(a._data.dbItem.loaction[1]-a:getContentSize().width/2,a._data.dbItem.loaction[2]-a:getContentSize().height/2))end end end function removeNoter(a)if hasNotification(g.noteConst.NOTE_LEGION_BATTLE_SIGN_SUCCESS,a)
 then removeNotification(g.noteConst.NOTE_LEGION_BATTLE_SIGN_SUCCESS,a)end if hasNotification(g.noteConst.
 NOTE_LEGION_BATTLE_STATE_CHANGE,a)then removeNotification(g.noteConst.NOTE_LEGION_BATTLE_STATE_CHANGE,a)end if
 hasNotification(g.noteConst.NOTE_LEGION_BATTLE_PUSH_MAP,a)then removeNotification(g.noteConst.NOTE_LEGION_BATTLE_PUSH_MAP,a)
@@ -1605,12 +1605,12 @@ getAnimation()d:playWithIndex(0)c:setAnchorPoint(ccp(.5,.5))return c end functio
 and not tolua.isnull(a.yan_up_armature)then a.yan_up_armature:removeFromParentAndCleanup(true)end a.yan_up_armature=nil if a.
 yan_down_armature and not tolua.isnull(a.yan_down_armature)then a.yan_down_armature:removeFromParentAndCleanup(true)end a.
 yan_down_armature=nil end function regUpYanEffectPanel(a,b)a._panel_up_panel=b end function regDownYanEffectPanel(a,b)a.
-_panel_down_panel=b end function setCellPosition(a,b)a._cellPos=b a:setPosition(b)a.touchSprite:setPosition(ccp(b.x+a.
-panel_location:getPositionX(),b.y+a.panel_location:getPositionY()))if a._data.dbItem.is_big and a._data.dbItem.is_big==1 then
-a.spriteCityNameBg:setPosition(ccp(b.x+a.panel_cityName:getPositionX(),b.y+a.panel_cityName:getPositionY()))if a.mapArmature
-then a.mapArmature:setPosition(ccp(b.x+a.panel_texiao:getPositionX(),b.y+a.panel_texiao:getPositionY()))end else a.
-spriteCityNameBg:setPosition(ccp(b.x+a.panel_cityName:getPositionX(),b.y+a.panel_cityName:getPositionY()+SMALL_CITY_DIS))if a
-.mapArmature then a.mapArmature:setPosition(ccp(b.x+a.panel_texiao:getPositionX(),b.y+a.panel_texiao:getPositionY()+20))end
+_panel_down_panel=b end function setCellPosition(a,b)a._cellPos=b a:setPosition(b)if a.touchSprite and a.panel_location then a.touchSprite:setPosition(ccp(b.x+a.
+panel_location:getPositionX(),b.y+a.panel_location:getPositionY()))end if a._data.dbItem.is_big and a._data.dbItem.is_big==1 then
+if a.spriteCityNameBg and a.panel_cityName then a.spriteCityNameBg:setPosition(ccp(b.x+a.panel_cityName:getPositionX(),b.y+a.panel_cityName:getPositionY()))end if a.mapArmature
+and a.panel_texiao then a.mapArmature:setPosition(ccp(b.x+a.panel_texiao:getPositionX(),b.y+a.panel_texiao:getPositionY()))end else if a.spriteCityNameBg and a.panel_cityName then a.
+spriteCityNameBg:setPosition(ccp(b.x+a.panel_cityName:getPositionX(),b.y+a.panel_cityName:getPositionY()+SMALL_CITY_DIS))end if a
+.mapArmature and a.panel_texiao then a.mapArmature:setPosition(ccp(b.x+a.panel_texiao:getPositionX(),b.y+a.panel_texiao:getPositionY()+20))end
 end a:updateYanPos()end function updateYanPos(a)local b=a._cellPos if not b then return end if a.yan_up_armature and not
 tolua.isnull(a.yan_up_armature)then local c=ccp(b.x+a.panel_location:getPositionX(),b.y+a.panel_location:getPositionY()-30)a.
 yan_up_armature:setPosition(c)end if a.yan_down_armature and not tolua.isnull(a.yan_down_armature)then local d=ccp(b.x+a.

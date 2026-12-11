@@ -303,7 +303,7 @@ g.panelNameConst_TM.gainSignalItemShowPanel,g.util:parseDropsToTable(b))if e the
 g.util:parseDropsToTable(b),true)if e then e()end return elseif"recharge_count"==i then AudioEngine.playEffectByID(g.soundConst.SOUND_GAIN)
 sendNotification(g.noteConst_TM.NOTE_RECHARGE_ACCUM,{num=j})g.alertSuspend:showAlert(lang("zyl_bag_15")..j..g.databaseManager.priceIconReader:getName(
 g.priceTypeConst.RECHARGE_ACCUM))if e then e()end return else if"newYearGift"==i then g.rewardManager_TM:addRewardsByFixTb(
-j,false)h=j g.mainData_TM.activityData:getNewYearData()["recive_info"][tostring(f)]=true local k=ActNewYearProxy:ins()k:initCurNum()
+j,false)h=j local ny=g.mainData_TM.activityData:getNewYearData()if type(ny)=="table"then ny["recive_info"]=ny["recive_info"]or{}ny["recive_info"][tostring(f)]=true end local k=ActNewYearProxy:ins()k:initCurNum()
 k:getRpState()end end end local l=a:itemShow(g.util:parseDropsToTable(b))if#h>0 then for m,n in ipairs(h)do table.insert(
 l,n)end g.moduleManager.open(g.panelNameConst_TM.gainItemListInfoPanel,l)else g.moduleManager.open(g.panelNameConst_TM.gainItemListInfoSpecialPanel,{
 id=4,items=l})end g.rewardManager_TM:addRewardsByFixTb(g.util:parseDropsToTable(b),false)AudioEngine.playEffectByID(g.soundConst.SOUND_GAIN)

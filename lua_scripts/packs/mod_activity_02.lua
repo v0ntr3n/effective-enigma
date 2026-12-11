@@ -362,15 +362,14 @@ a:setBlackBg()a:addNoter()end function initLayout(a)a.panel=g.baseJsonUI:new("UI
 a.panel_show=a.panel:getUIByName("Panel_show")a.Panel_zhezhao=a.panel:getUIByName("Panel_zhezhao")a.Panel_zhezhao:setTouchEnabled(
 false)a.ListView_list=a.panel:getUIByName("ListView_show")a._listViewAdapter=ListViewWithBaseCellAdapter:new()a._listViewAdapter:regUI(
 a.ListView_list,ActEightYearsPageCell,90,0,1,90,0)a._resourcesUI=ResourcesFreeCombineUI:new()a.panel:addChild(a._resourcesUI)
-a._resourcesUI:setZOrder(50)local b=a._resourceTypeInfo[a.curActivityId]a._resourcesUI:regInfo(b[1],nil,b[2])a.panel:addEvent(
+a._resourcesUI:setZOrder(50)local b=a._resourceTypeInfo[a.curActivityId]if b then a._resourcesUI:regInfo(b[1],nil,b[2])else a._resourcesUI:regInfo({g.priceTypeConst.GOLD},nil,true)end local sysName=a.panel:getUIByName("Image_systemName")local introBtn=a.panel:getUIByName("Button_introduction")if sysName and introBtn and sysName:getParent()and introBtn:getParent()then local sw=(sysName:getContentSize()and sysName:getContentSize().width)or(sysName:getSize()and sysName:getSize().width)or 0 local sax=(sysName:getAnchorPoint()and sysName:getAnchorPoint().x)or 0.5 local iw=(introBtn:getContentSize()and introBtn:getContentSize().width)or(introBtn:getSize()and introBtn:getSize().width)or 0 local iax=(introBtn:getAnchorPoint()and introBtn:getAnchorPoint().x)or 0.5 local worldRight=sysName:getParent():convertToWorldSpace(ccp((sysName:getPositionX()or 0)+sw*(1-sax),sysName:getPositionY()or 0))local localRight=introBtn:getParent():convertToNodeSpace(worldRight)local minIntroX=localRight.x+8+iw*iax if(introBtn:getPositionX()or 0)<minIntroX then introBtn:setPositionX(minIntroX)end end a.panel:addEvent(
 a:createTabEvent())a.panel:addTouchBeginSoundMap(a:createTabSound())end function addNoter(a)regNotification(g.noteConst.NOTE_EIGHT_YERAS_PAGE_CHANGE,
 a.refreshPage,a)regNotification(g.noteConst.NOTE_EIGHT_YERAS_LUCKYEGG_LOTTERY,a.refreshItem,a)regNotification(g.noteConst.NOTE_EIGHT_YERAS_ZERO_REFRESH,
 a.refreshItem,a)regNotification(g.noteConst.NOTE_EIGHT_YERAS_WHEEL_REFRESH,a.refreshItem,a)end function removeNoter(a)
 removeNotification(g.noteConst.NOTE_EIGHT_YERAS_PAGE_CHANGE,a)removeNotification(g.noteConst.NOTE_EIGHT_YERAS_LUCKYEGG_LOTTERY,
 a)removeNotification(g.noteConst.NOTE_EIGHT_YERAS_ZERO_REFRESH,a)removeNotification(g.noteConst.NOTE_EIGHT_YERAS_WHEEL_REFRESH,
 a)end function backPanel(a)a:panelReady()super.backPanel(a)if a.curActivityId==g.actEightYearsConst.ACTIVITY_EIGHT_GIFTTASK
-then sendNotification(g.noteConst.NOTE_EIGHT_YERAS_ZERO_REFRESH)end end function close(a)g.moduleManager.close(a:getName())
-end function createTabEvent(a)local b={}b["Button_exit"]=function(...)a:close()end b["Button_introduction"]=function(...)
+then sendNotification(g.noteConst.NOTE_EIGHT_YERAS_ZERO_REFRESH)end end function createTabEvent(a)local b={}b["Button_exit"]=function(...)a:close()end b["Button_introduction"]=function(...)
 g.moduleManager.open(g.panelNameConst.introductionPanel,129)end return b end _B(_M,"createTabSound",3352,"setItem",7283)
 function refreshPage(a,b)if b and b.data then a.curPage=b.data.index a.curActivityId=b.data.id end if a._resourceTypeInfo[
 a.curActivityId]then local c=a._resourceTypeInfo[a.curActivityId]a._resourcesUI:regInfo(c[1],nil,c[2])else a._resourcesUI:regInfo({
@@ -379,8 +378,8 @@ function()a:refreshItem()end)else a:refreshItem()end end function refreshItem(a)
 =a.proxy:getCurPageID()a.curActivityId=a.proxy:getActivityID()if a.curActivity then a.curActivity:setVisible(false)end a._listViewAdapter:resetData(
 a.openBtns)a._listViewAdapter:selectedIndex(a.curPage)a:setItem()end function getName(a)return g.panelNameConst.actEightYearsPanel
 end function close(a)a.proxy:setCurPageID(1)a.proxy:setActivityID()g.moduleManager.close(a:getName())end function
-dispose(a)g.assetManager:removeSpriteFrameByName("UI_activity")a:removeNoter()a._resourcesUI:dispose()for b,c in pairs(a.activityPanels)
-do if c then c:dispose()c:removeFromParentAndCleanup(true)c=nil end end a._listViewAdapter:dispose()end end)_R(
+dispose(a)g.assetManager:removeSpriteFrameByName("UI_activity")a:removeNoter()if a.proxy then a.proxy:setCurPageID(1)a.proxy:setActivityID()end if a._resourcesUI then a._resourcesUI:dispose()a._resourcesUI=nil end if type(a.activityPanels)=="table"then for b,c in pairs(a.activityPanels)
+do if c then c:dispose()c:removeFromParentAndCleanup(true)c=nil end end a.activityPanels={}end if a._listViewAdapter then a._listViewAdapter:dispose()a._listViewAdapter=nil end super.dispose(a)end end)_R(
 "game/modules/activity/actEightYears/ActEightYearsProxy",function(...)module(...,_SC"BaseProxy",_PS)_B(_M,"ins",951)
 function essentialData(a)return{g.mainData.actEightYearsData}end function toString(a)return"actEightYearsProxy"end
 function ctor(a)super.ctor(a)a.allActivity={}a.actTab={}a.allActivity[g.actEightYearsConst.ACTIVITY_EIGHT_WARWAND]=

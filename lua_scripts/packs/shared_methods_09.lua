@@ -198,8 +198,8 @@ end S[6100]=function(a)a.proxy.currentSelectedCellId=nil a.proxy.currentSelected
 a)g.util:reload_scripts_dir(g.scriptPath,"/game/modules/bag/bagAwake")end S[6101]=function(a)if a.currentItem.item_type
 ==g.priceTypeConst.ITEM then a.label_ownNum:setText(a:hasItemNum())a.label_name:setText(a.currentItem.itemData.dbItem.name)
 a.label_name:setColor(ccc3(g.qualityColourConst.getColourByQualityId(a.currentItem.itemData.dbItem.quality)))end end S[
-6102]=function(a)if a.extendInfo then a.arrowBtn:setPosition(ccp(285,-154))a.infoImg:setScaleX(1)a.arrowBtn:setScaleY(1)
-else a.arrowBtn:setPosition(ccp(19,-154))a.infoImg:setScaleX(0)a.arrowBtn:setScaleY(-1)end end S[6103]=function(a)if a.gradeReaderData
+6102]=function(a)local openX=a._infoPanelW and(a._infoPanelW-1)or 285 local ay=a._infoPanelW and a.arrowBtn:getPositionY()or -154 if a.extendInfo then a.arrowBtn:setPosition(ccp(openX,ay))a.infoImg:setScaleX(1)a.arrowBtn:setScaleY(1)
+else a.arrowBtn:setPosition(ccp(19,ay))a.infoImg:setScaleX(0)a.arrowBtn:setScaleY(-1)end end S[6103]=function(a)if a.gradeReaderData
 then return a.gradeReaderData end local b=g.databaseManager.worldChampionGradeReader:getAllIds()local c={}for d,e in
 ipairs(b)do local f=g.databaseManager.worldChampionGradeReader:getRowById(e)table.insert(c,f)end a.gradeReaderData=c
 return a.gradeReaderData end S[6104]=function(a)if a.tip==nil then a.tip=a:newTip()a:addNode(a.tip)a.tip:setPosition(ccp(

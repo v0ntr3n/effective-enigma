@@ -609,7 +609,7 @@ end d=true elseif c==TOUCH_EVENT_CANCELED then d=true end if d and a.btn then a.
 end end)a.btn:setAnchorPoint(CCPoint(0.5,0))local d=a:_creatFront(a.data["front"],a.data["frontPosition"])a.btn:addChild(d)a:
 _creatAssist()a:_creatEffect()end function _creatFront(a,b,c)local d=ImageView:create()d:loadTexture(g.resPathConst.
 PublicSource.."bg/"..b..".png")d:setAnchorPoint(CCPoint(0.5,1))d:setPosition(ccp(c[1],c[2]))return d end function
-_creatAssist(a)if not a.data.frontBuildtips_pic then return end a.frontBuildtips_pic=ImageView:create()a.frontBuildtips_pic:
+_creatAssist(a)if not a.data.frontBuildtips_pic or a.data.frontBuildtips_pic==0 or a.data.frontBuildtips_pic=="0"or a.data.frontBuildtips_pic==""then return end a.frontBuildtips_pic=ImageView:create()a.frontBuildtips_pic:
 loadTexture(g.resPathConst.PublicSource.."icon/"..a.data.frontBuildtips_pic..".png")a.frontBuildtips_pic:setAnchorPoint(
 CCPoint(0.5,0.5))a.frontBuildtips_pic:setPosition(ccp(a.data.frontBuildtips_position[1],a.data.frontBuildtips_position[2]))a.
 frontBuildtips_pic:setVisible(false)a.btn:addChild(a.frontBuildtips_pic)g.uiEffectUtil:playFloat(a.frontBuildtips_pic,ccp(-10

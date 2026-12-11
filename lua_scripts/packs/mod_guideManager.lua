@@ -150,7 +150,7 @@ setScale(1/g.layerManager.selfAdaptation_scaleX)end if d==true then a._guideDial
 _guideDialogUI)if f.sound~=nil then a._effectSoundId=AudioEngine.playEffectByID(f.sound)end end function closeGuideDialog(a)
 if a._guideDialogUI then a._guideDialogUI:dispose()if a._guideDialogUI:getParent()then a._guideDialogUI:
 removeFromParentAndCleanup(true)end a._guideDialogUI=nil end if a._effectSoundId~=nil then AudioEngine.stopEffect(a.
-_effectSoundId)end end function showFirstFightUI(a)a._guideFirstFightUI=TouchGroup:create()g.layerManager.guideLayer:
+_effectSoundId)end end function showFirstFightUI(a)a:hideFirstFightUI()a._guideFirstFightUI=TouchGroup:create()g.layerManager.guideLayer:
 addChild(a._guideFirstFightUI,9999)a._guideFirstFightUI:setTouchPriority(-9999)local b=require("ui.Button")local c=g.
 resPathConst.PublicSource.."button/public_button_tiaoguo.png"local d={c,c,c}local e=b:new{title="",onClick=function()a:
 unlockScreen()a:closeGuideFrame()a:closeGuideDialog()require("game.modules.copy.CopyProxy"):ins():setJumpGuideFight()if g.

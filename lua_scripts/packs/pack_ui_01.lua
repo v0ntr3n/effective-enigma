@@ -41,7 +41,7 @@ end function _playBubbleScale(a,b)if b then local c=a.label:getSize()if c.width+
 CCSizeMake(c.width+120,59))end a.panel:setScale(0.1)a.panel:runAction(CCSequence:create(a:actonScaleArray()))end
 function _autoRemoveNodeAfter(a,b)if b~=0 then local c=CCCallFunc:create(function()a:removeFromParentAndCleanup(true)end)
 local d=CCArray:create()d:addObject(CCDelayTime:create(b))d:addObject(c)a:runAction(CCSequence:create(d))end end
-function showAlert(a,b,c,d)if not a:_openSuspendPanel("UI_alertSuspend",c,d)then return end a.label=Label:create()a.label:setAnchorPoint(
+function showAlert(a,b,c,d)if b==nil or b==""then return end if not a:_openSuspendPanel("UI_alertSuspend",c,d)then return end a.label=Label:create()a.label:setAnchorPoint(
 CCPoint(0.5,0.5))a.label:setFontSize(24)a.bg:addChild(a.label)a.label:setText(b)g.util.addLabelStroke(a.label,ccc3(0x5c,
 0x33,0x20))a:_playBubbleScale(true)end function showRichTextAlert(a,b,c,d)if not a:_openSuspendPanel("UI_alertSuspend",c,
 d)then return end local e,f=g.richTextUtil:hypertextToTable(b)a.label=g.richTextUtil:createRichTextFromTable(e,nil,f)a.label:setAnchorPoint(

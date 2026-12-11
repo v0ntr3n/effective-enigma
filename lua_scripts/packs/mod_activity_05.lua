@@ -1741,7 +1741,7 @@ end return b end _B(_M,"dispose",2062)end)_R("game/modules/activity/actWeekly/Ac
 "activity.actWeekly.ActWeeklyCell"ActWeeklyRewardCell=_RM"activity.actWeekly.ActWeeklyRewardCell"function ctor(a)super.ctor(a
 )a:resetState()a.proxy=a:getProxy()a.proxy:checkDataAvialable(function()a:dataReady()end)end function resetState(a)g.mainData
 .actWeeklyData:resetState()end _B(_M,"getProxy",235,"dataReady",3041)function getJosnName(a)return
-"UI_activity_weekly_and_monthly_main"end function initlayout(a)a.layout=g.baseJsonUI:new(a:getJosnName())a:addChild(a.layout)
+"UI_activity_weekly_and_monthly_main"end function initlayout(a)a.layout=g.baseJsonUI:new(a:getJosnName())a:addChild(a.layout)local bg0=a.layout:getUIByName("Image_bg")if bg0 and bg0.setScale9Enabled then local sz=bg0:getSize()bg0:setScale9Enabled(true)if sz and sz.width>0 and sz.height>0 then bg0:setSize(sz)end end
 a.Ima_bigBg=a.layout:getUIByName("Image_bg_1")a.Ima_bigBg:loadTexture("jsonUI/uiSource/weekly_and_monthly/big_bg_weekly.png")
 a.Ima_bg=a.layout:getUIByName("Image_7")a.Ima_bg:loadTexture("jsonUI/uiSource/weekly_and_monthly/public_icon_weekly.png")a.
 Ima_title=a.layout:getUIByName("Image_2")a.Ima_title:loadTexture("jsonUI/uiSource/weekly_and_monthly/public_word_weekly.png")

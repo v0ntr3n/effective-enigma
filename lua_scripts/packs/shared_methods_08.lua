@@ -371,7 +371,7 @@ ShopItemUI:new()d:setCellType("ShopItemUI")d:setCallBack(function(b)a:_shopSelec
 b,c,d)if b then local e={}e["type"]=g.priceTypeConst.HERO e["id"]=d e["number"]=c[2]g.moduleManager.open(g.panelNameConst.gainSignalItemShowPanel,
 e)end end S[5489]=function(a,b,c,d)local e=HeroFormationInfo:new()e:init(b)FormationProxy:ins().heroFormationInfo=e g.moduleManager.open(
 g.sceneNameConst.formationSceneOther,nil,true)if(d)then d()end end S[5490]=function(a,b,c,d)local e=a.panel:getUIByName(
-string.format("Label_attr%s",b))e:setText(d)local f=a.panel:getUIByName(string.format("Label_name%s",b))f:setText(c)end
+string.format("Label_attr%s",b))e:setText(d)local f=a.panel:getUIByName(string.format("Label_name%s",b))f:setText(c)if f and e then if not e._baseAttrX then e._baseAttrX=e:getPositionX()end local fx=f:getPositionX()or 0 local fa=f:getAnchorPoint()local fax=fa and fa.x or 0 local fs=f:getContentSize()local fw=(fs and fs.width)or(f:getSize()and f:getSize().width)or 0 local ea=e:getAnchorPoint()local eax=ea and ea.x or 0 local es=e:getContentSize()local ew=(es and es.width)or(e:getSize()and e:getSize().width)or 0 local minX=fx+fw*(1-fax)+10+ew*eax e:setPositionX(math.max(e._baseAttrX,minX))end end
 S[5491]=function(a,b,c,d,e)for f=1,#b do local g=b[f]g:setOpacity(0)end local h=19/60 local i=1 a:_moveRewardMotion(e,h,
 i,b,c)end S[5492]=function(a,b,c,d,e,f,h)g.network:sendMsg(a:useGoodsmethodName(),function(b,c)a:onUseGoods(b,c,e,f,h)
 end,{b,c,d})end S[5493]=function(a,b,c,d,e,f,h)local i=g.timeManager:getServerTime()if not c or not c.MarchRateStartTime

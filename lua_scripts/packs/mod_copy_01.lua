@@ -82,9 +82,7 @@ _fragmentResMap)do g.assetManager:removeRes(url)end self._fragmentResMap=nil end
 "CopyEndGetStarPanel"end function guideProcess(self,guideDto)self._guideDto=guideDto end function guideClear(self)self.
 _guideDto=nil end end end,true)_R("game/modules/copy/CopyEnterPanel",function(...)module(...,_SU"BasePanel",_PS)CopyConsts=
 _RM"copy.CopyConsts"function ctor(a,b,c)AudioEngine.playEffectByID(448)g.assetManager:addSpriteFrameByName("UI_cuplicate")
-super.ctor(a,b)a:_initLayout()a._timerId=g.timerManager:addTimer(0.5,a._motion2End,nil,1,a)c=type(c)=="table"and c or{}a.cb=c
-["cb"]a:_freshLayout(c.kind or CopyConsts.COPY_KIND_NORMAL)a._layout:setOpacity(128)g.uiEffectUtil:playFadeInAndMoveTo(a.
-_layout,1,5,147,0)end function _motion2End(a)local b=CCFadeOut:create(15/60)local c=CCArray:create()c:addObject(b)local d=
+super.ctor(a,b)a:setTouchEnabled(false)if a._basePanelLayoutBg then a._basePanelLayoutBg:setTouchEnabled(false)end a:_initLayout()a:_startBanner(c)end function _clearCloseTimer(a)if a._closeTimerId then g.timerManager:removeTimer(a._closeTimerId)a._closeTimerId=nil end end function _forceClose(a)a._closeTimerId=nil a:close()end function _startBanner(a,c)a:_clearTimer()a:_clearCloseTimer()c=type(c)=="table"and c or{}a.cb=c["cb"]a:_freshLayout(c.kind or CopyConsts.COPY_KIND_NORMAL)if a._layout and not(tolua and tolua.isnull and tolua.isnull(a._layout))then a._layout:stopAllActions()a._layout:setVisible(true)a._layout:setOpacity(128)g.uiEffectUtil:playFadeInAndMoveTo(a._layout,1,5,147,0)end a._timerId=g.timerManager:addTimer(0.5,a._motion2End,nil,1,a)a._closeTimerId=g.timerManager:addTimer(0.78,a._forceClose,nil,1,a)end function reOpen(a,c)local oldCb=a.cb a.cb=nil if oldCb~=nil then oldCb()end a._isBasePanelClosed=false a:_startBanner(c)end function hidePanel(a)a:close()end function _motion2End(a)a._timerId=nil local b=CCFadeOut:create(15/60)local c=CCArray:create()c:addObject(b)local d=
 function()a:close()end c:addObject(CCCallFunc:create(d))if a._layout and not(tolua and tolua.isnull and tolua.isnull(a.
 _layout))then a._layout:runAction(CCSequence:create(c))else a:close()end end function _freshLayout(a,b)local c=string.format(
 "%s%s.png",g.resPathConst.PublicWordSource,a:_getNameImgByKind(b))a._nameImg:loadTexture(c)end function _initLayout(a)a.
@@ -94,7 +92,7 @@ function _getNameImgByKind(a,b)local c={}c[CopyConsts.COPY_KIND_NORMAL]="public_
 "public_word_clancopy"c[CopyConsts.COPY_KIND_DISCOVER]="public_word_jiaofei"c[CopyConsts.COPY_KIND_PILL]=
 "public_word_lianyufuben"c[CopyConsts.COPY_KIND_JOINTSKILL]="public_word_emengfuben"c[CopyConsts.COPY_KIND_DARK_GOLD]=
 "public_word_lianyufuben"return c[b]end _B(_M,"_clearTimer",2570)function clear(a)g.assetManager:removeSpriteFrameByName(
-"UI_cuplicate")a:_clearTimer()if a.cb~=nil then a.cb()end end function getName(a)return g.panelNameConst.copyEnterPanel end
+"UI_cuplicate")a:_clearTimer()a:_clearCloseTimer()if a._layout and not(tolua and tolua.isnull and tolua.isnull(a._layout))then a._layout:stopAllActions()end local cb=a.cb a.cb=nil if cb~=nil then cb()end end function getName(a)return g.panelNameConst.copyEnterPanel end
 end)_R("game/modules/copy/CopyFightProxy",function(...)module(...,_SC"BaseProxy",_PS)GuideConst=_RC"GuideConst"_B(_M,"ins",
 951)_type=0 _B(_M,"essentialData",1492,"copyfightDataByType",2328)_B(_M,"checkFightData",2318,"prepareFightData",3198)
 function getAttackDataFromServer(a,b,c,d)if d==nil or type(d)~="function"then return end if c==GuideConst.FIRST_COPY_ID then

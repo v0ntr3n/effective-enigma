@@ -863,9 +863,9 @@ print(c)end return d end function getTaskInfo(a,b,c)local d=a:getTaskDBData(b,c)
 state=STATE_UNDONE else d.state=STATE_DONE if a:hasTaskReceived(b,c)then d.state=STATE_RECEIVED end end return d end
 function getAllTaskInfo(a,b)local c=a:getAllTaskIdByType(b)local d={}local e={}for f,g in ipairs(c)do local h=a:
 getTaskInfo(b,g)if h.state==STATE_RECEIVED then table.insert(e,h)else table.insert(d,h)end end for i,j in ipairs(e)do
-table.insert(d,j)end e=nil return d end function refreshCurPointByType(a,b)local c=a.curPoint[b]or 0 local d=c local e=0
-if b==TASK_DAILY then d=g.mainData.userdata:getExecution()if d<c then e=c-d end else d=g.mainData.dayTaskData.score if d
->c then e=d-c end end Logger.showTrace("乐赏锦城任务数据：体力/积分变化 - "..b,{c,e,d})a.taskPoint[b]=a.taskPoint[b]+e a.curPoint[b]=d
+table.insert(d,j)end e=nil return d end function refreshCurPointByType(a,b)local c=tonumber(a.curPoint and a.curPoint[b])or 0 local d=c local e=0
+if b==TASK_DAILY then d=tonumber(g.mainData.userdata:getExecution())or 0 if d<c then e=c-d end else d=tonumber(g.mainData.dayTaskData.score)or 0 if d
+>c then e=d-c end end Logger.showTrace("乐赏锦城任务数据：体力/积分变化 - "..b,{c,e,d})a.taskPoint=a.taskPoint or{}a.curPoint=a.curPoint or{}a.taskPoint[b]=(tonumber(a.taskPoint[b])or 0)+e a.curPoint[b]=d
 sendNotification(g.noteConst.NOTE_ACTIVE_TASK_SHOP_REFRESH_MAIN)a:refreshRedpoint()end function executionChange(a,b)a:
 refreshCurPointByType(TASK_DAILY)end function taskPointChange(a,b)a:refreshCurPointByType(TASK_ACT)end function
 getCurPointByType(a,b)return a.taskPoint[b]or 0 end function hasTaskFinished(a,b,c)local d=a:getTaskDBData(b,c).num or 0
@@ -1398,7 +1398,7 @@ mainData.userdata.gold_recharge_accum_all-a.old_recharge_gold)a:setCurRechargeGo
 gold_recharge_accum_all)a.recharge_gold=a.recharge_gold+b a:updateRedState()end function goldChange(a)if not a:
 checkIsOpen()then return end if a.cur_gold>g.mainData.userdata.gold then a:addScore((a.cur_gold-g.mainData.userdata.gold
 )*a.config.gold_experience)end a:setCurGoldNum(g.mainData.userdata.gold)end function integrationChange(a)if not a:
-checkIsOpen()then return end if g.mainData.dayTaskData.score>=a.config.integration then if a.taskAddScoreTime==0 then a:
+checkIsOpen()or not a.config or not a.config.integration or not a.data then return end if(tonumber(g.mainData.dayTaskData.score)or 0)>=a.config.integration then if a.taskAddScoreTime==0 then a:
 addScore(a.config.experience)a.taskAddScoreTime=g.timeManager:getServerTime()else local b=g.timeUtil:
 getToday0AmTimeStamp(a.taskAddScoreTime)local c=g.timeUtil:getToday0AmTimeStamp(g.timeManager:getServerTime())if c~=b
 then a:addScore(a.config.experience)a.taskAddScoreTime=g.timeManager:getServerTime()end end end end function
@@ -1830,8 +1830,8 @@ function getAddUpSignNum(a)return a._addUpSignNum end function getActLevel(a)ret
 checkIsSigned(a,b)return a._signMap[b]end function checkIsAddUpDay(a,b)local c=a:getCurentDay()if c<=b then return false
 end local d=1 for e=1,b-1 do local f=a:checkIsSigned(e)if not f then return false end end return not(a:checkIsSigned(b))
 end function checkIsSignDay(a,b)return b==a:getCurentDay()end function getCurentDay(a)if not a._curDay then a:
-refreshCurrentDay()end return a._curDay end function refreshCurrentDay(a)local b=g.festivalManager:getDb(g.festivalConst
-.ACTIVITY_SIGN_IN_JOY).startTime local c=g.timeUtil:getToday0AmTimeStamp(b)local d=g.timeManager:getServerTime()local e=
+refreshCurrentDay()end return a._curDay end function refreshCurrentDay(a)local db=g.festivalManager and g.festivalManager:getDb(g.festivalConst
+.ACTIVITY_SIGN_IN_JOY)if not db or not db.startTime then a._curDay=a._curDay or 1 return end local b=db.startTime local c=g.timeUtil:getToday0AmTimeStamp(b)local d=g.timeManager:getServerTime()local e=
 d-c+1 local f=math.ceil(e/(86400))a._curDay=f end function getAddUpSignInPrice(a)local b=a:getAddUpSignNum()+1 local c=0
 local d=g.databaseManager.currentConfigReader:getAddUpSignInJoyPrice()for e,f in ipairs(d)do if b<=f[1]then return f[2]
 end c=f[2]end return c end end)_R("game/gamedata/ActivityTKCeremonyData",function(...)module(...,seeall(
@@ -1850,8 +1850,8 @@ _timeFestivalConst="ACTIVITY_TOPANIMAL_RECRUIT"_hasSpineId=true _hasBoxNumLimit=
 "NOTE_TOPANIMAL_RAFFLE_TIME_REFRESH"_noteTaskRedpoint="NOTE_TOPANIMAL_RAFFLE_TASK_REDPOINT"_noteTaskRecharge=
 "NOTE_TOPANIMAL_RAFFLE_TASK_RECHARGE"_noteTaskDaily="NOTE_TOPANIMAL_RAFFLE_TASK_DAILY"function checkIsOpen(a)return g.
 festivalManager:isOpen(g.festivalConst.ACTIVITY_TOPANIMAL_RECRUIT)end _B(_M,"actTopAnimalRaffIsOpen",1480)function
-addScore(a,b)if not a:getInsideRewardIsOpen()then return end local c=b.data.diff_score a._raffle_info["todayActivePoint"
-]=a._raffle_info["todayActivePoint"]+c a._raffle_info["totalActivePoint"]=a._raffle_info["totalActivePoint"]+c a:
+addScore(a,b)if not a:getInsideRewardIsOpen()or type(a._raffle_info)~="table"then return end local c=tonumber(b and b.data and b.data.diff_score)or 0 a._raffle_info["todayActivePoint"
+]=(tonumber(a._raffle_info["todayActivePoint"])or 0)+c a._raffle_info["totalActivePoint"]=(tonumber(a._raffle_info["totalActivePoint"])or 0)+c a:
 updateAllTaskDataByType(1)sendNotification(g.noteConst.NOTE_TOPANIMAL_RAFFLE_TASK_DAILY,{updataType=1})sendNotification(
 g.noteConst.NOTE_TOPANIMAL_RAFFLE_TASK_REDPOINT)a:refreshRedpoint()end end)_R("game/gamedata/ActivityYuanxiaoData",
 function(...)module(...,_SC"BindableData",_PS)function methodName(a)return g.netConst.CS_YUANXIAO_GETINFO end function

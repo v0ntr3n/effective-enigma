@@ -278,16 +278,16 @@ for l=#k,1,-1 do table.insert(b,1,k[l])end end end a._serverList=b a._returnServ
 _normalServerListAll=nil a._normalServerListRe=nil g.noticeData=type(c)=="table"and c or BootstrapConfig.
 buildFallbackNoticeData()end function getServerList(a,b)if g.isSDK then local c=function(c)local d=type(c)=="table"and type(c
 .root)=="table"and type(c.root.item)=="table"and c.root.item or nil if type(c)=="table"and tostring(c.errornu)=="0"and d and#
-d>0 then local e={}local f=#d for h=1,f do e[h]=d[f+1-h]end a:_applyServerListState(e,c.root.notice)b()elseif BootstrapConfig
+d>0 then local e={}local f=#d for h=1,f do e[h]=d[f+1-h]end a:_applyServerListState(e,c.root.notice)if b then b()end elseif BootstrapConfig
 .isDevFallbackEnabled()then Logger.showTrace(
 "[Bootstrap] Remote /phone/serverlist unavailable or empty; injecting local cobalt-relay (127.0.0.1) fallback")local i=
 BootstrapConfig.buildCobaltServerEntries()local j=(type(c)=="table"and type(c.root)=="table"and c.root.notice)or
-BootstrapConfig.buildFallbackNoticeData()a:_applyServerListState(i,j)b()else local k=function()a:getServerList(b)end g.
+BootstrapConfig.buildFallbackNoticeData()a:_applyServerListState(i,j)if b then b()end else local k=function()a:getServerList(b)end g.
 alertManager:showConfirmAlert(nil,c and c.errordesc or"",lang("login_7"),k)end end g.SDKUtil.getServerList(c)else local d=
 BootstrapConfig.buildCobaltServerEntries()local e={{name="越南版本更新服",host="61.28.240.20",port=8001,hot=1,groupid=
 "2900001",isRecall=0},{name="越南测试服",host="61.28.240.19",port=8001,hot=1,groupid="2909991",isRecall=0},{name=
 "绿色服",host="61.28.240.41",port=8001,hot=1,groupid="2910001",isRecall=0},}for f,h in ipairs(e)do d[#d+1]=h end a:
-_applyServerListState(d,BootstrapConfig.buildFallbackNoticeData())b()end end function getLoginedServerInfo(a,b)local c=
+_applyServerListState(d,BootstrapConfig.buildFallbackNoticeData())if b then b()end end end function getLoginedServerInfo(a,b)local c=
 function(c)if type(c)=="table"and tostring(c.errornu)=="0"then local d={}local e=type(c.root)=="table"and type(c.root.role)==
 "table"and c.root.role or{}for f,h in ipairs(e)do if a:getServerDataById(h.groupid)then table.insert(d,h)end end table.sort(d
 ,function(a,b)return(tonumber(a.level)or 0)>(tonumber(b.level)or 0)end)a._loginedServerList=d if b then b()end elseif

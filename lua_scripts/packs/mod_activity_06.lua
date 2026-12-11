@@ -933,8 +933,8 @@ setText(d.."/"..e)else a.label_exp:setText("max")a.progress_score:setPercent(100
 ..b.config["title"]..".png")a.label_level:setText("LV."..b.level)a.label_taskToScore:setText(string.format(lang(
 "translate_2079"),b.config["integration"],b.config["experience"]))a.label_goldToScore:setText(string.format(lang(
 "translate_2080"),b.config["gold_experience"]))local f=a.proxy:getNextRechargeNum()if f then a.label_needGold:setText(f)a.
-label_rechargeGold:setText(string.format("(%d/%d)",b["recharge_gold"],f))a.label_reward:setText(lang("translate_2081"))if a._origRechargeX==nil then a._origRechargeX=a.label_recharge:getPositionX()end a.
-label_recharge:setPositionX(a._origRechargeX-37)a.image_goldIcon:setPositionX(a.label_recharge:getPositionX()+
+label_rechargeGold:setText(string.format("(%d/%d)",b["recharge_gold"],f))a.label_reward:setText(lang("translate_2081"))if a._origRechargeX==nil then a._origRechargeX=a.label_recharge:getPositionX()end local minRx=a._origRechargeX-20 local des5=a.panel:getUIByName("Label_des5")if des5 then local d5x=des5:getPositionX()or 0 local d5a=des5:getAnchorPoint()local d5ax=d5a and d5a.x or 0 local d5s=des5:getContentSize()local d5w=(d5s and d5s.width)or(des5:getSize()and des5:getSize().width)or 0 minRx=math.max(minRx,d5x+d5w*(1-d5ax)+10)end a.
+label_recharge:setPositionX(minRx)a.image_goldIcon:setPositionX(a.label_recharge:getPositionX()+
 a.label_recharge:getSize().width+a.image_goldIcon:getSize().width/2+2)a.label_needGold:setPositionX(a.image_goldIcon:
 getPositionX()+a.image_goldIcon:getSize().width/2+a.label_needGold:getSize().width/2+2)a.label_reward:setPositionX(a.
 label_needGold:getPositionX()+a.label_needGold:getSize().width/2+2)a.label_rechargeGold:setPositionX(a.label_reward:
@@ -944,8 +944,8 @@ checkCanGetReward()then g.util:shader(a.button_recieve,0)a.button_recieve:setTou
 button_recieve,1)a.button_recieve:setTouchEnabled(false)end a:changePageButton()a:updateReward()a:updateBg()end function
 updateReward(a)local b=a.proxy:getRewardInfoList(a.nowLevel)for c=1,a.proxy.ONE_PAGE_NUM do a.panel_levelReward[c]:setData(b[
 c],a.proxy.REWARD_TYPE_TASK)end for d=1,a.proxy.ONE_PAGE_NUM do a.panel_rechargeReward[d]:setData(b[d],a.proxy.
-REWARD_TYPE_GOLD)end end function updateBg(a)local b=a.proxy:getNowLevelImage(a.nowLevel)if b and b~=""then a.image_pic:
-loadTexture(BG_RES_PATH..b..".jpg")end end function initTimer(a)a.actTimer=LessTimeLabelAdapter:new()a.actTimer:regInfo(a.
+REWARD_TYPE_GOLD)end end function updateBg(a)local b=a.proxy:getNowLevelImage(a.nowLevel)if b and b~=""then local p=BG_RES_PATH..b..".jpg"local fu=CCFileUtils and CCFileUtils:sharedFileUtils()if fu and not fu:isFileExist(p)then local alt=BG_RES_PATH..string.gsub(b,"^public_bg_","")..".jpg"if fu:isFileExist(alt)then p=alt end end a.image_pic:
+loadTexture(p)end end function initTimer(a)a.actTimer=LessTimeLabelAdapter:new()a.actTimer:regInfo(a.
 label_actTime_num,a._lessTimerChangeFunc,a,a._lessTimerComplete,a)a.actTimer:setLessTime(a.db.endTime-g.timeManager:
 getServerTime())end _B(_M,"_lessTimerChangeFunc",1858)function _lessTimerComplete(a)if a.actTimer then a.actTimer:dispose()a.
 actTimer=nil end end function changePageButton(a)if a.nowLevel<=a.proxy.ONE_PAGE_NUM then a.button_lastPage:setVisible(false)

@@ -71,7 +71,7 @@ then a._member_info["guild_level"]=a._guild_level or 1 end a._guild_fight_force=
 _backFromGuildScenes(a,b)local c=1 while b[c]do if g.moduleManager.getCurrentSceneName()==b[c]then g.moduleManager.
 backScene()g.alertSuspend:showAlert(lang("legion_have_quit_legion"))end c=c+1 end end _B(_M,"initBuildBoxReward",3739,
 "checkBuildBoxIsGeted",3738)function setGuildId(a,b)a._guild_id=b end _B(_M,"getGuildID",2227)function setGuildLevel(a,b
-)a._guild_level=b end function getGuildLevel(a)return a._guild_level or 0 end function setGuildMemberType(a,b)a.
+)a._guild_level=tonumber(b)or 0 end function getGuildLevel(a)return tonumber(a._guild_level)or 0 end function setGuildMemberType(a,b)a.
 _guild_member_type=b end _B(_M,"getGuildMemberType",741)function setGuildNumber(a,b)a._guild_number=b end _B(_M,
 "getGuildNumber",742)function setGuildJoinCD(a,b)a._guild_rejoin_cd=b end _B(_M,"getGuildJoinCD",743)function
 setGuildName(a,b)a._guild_name=b end function getGuildName(a)return a._guild_name end function setGuildRemoveNumber(a,b)

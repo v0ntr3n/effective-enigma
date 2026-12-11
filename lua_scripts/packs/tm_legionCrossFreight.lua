@@ -14,26 +14,26 @@ return{a._dataClass}end function _moduleRequestMethodName(a)Logger.showTrace("\n
 CS_LEGIONCROSS_FREIGHT_GETINFO end _B(_M,"getInfo",5327)function clearCartInfo(a,b,c,d)local e={b,c}a:funcTip(
 "清理目标镖车数据",e)g.network:sendMsg(g.netConst_TM.CS_LEGIONCROSS_FREIGHT_CLEAR_CART_INFO,function(c,e)if c=="ok"
 then a._dataClass._curTempNewCartType=0 a._dataClass:clearTempNewCartInfo(b)if d then d()end end end,e)end function
-refreshRandomCartRequest(a,b,c)local d=1 if b then d=2 end local e={d}local f=function(d)if d.ret=="ok"then local e=27 a.
-_dataClass._cartInMap={}for f,h in ipairs(d.data.self_cart)do if#a._dataClass._cartInMap>=e then break end table.insert(a.
-_dataClass._cartInMap,h)end table.sort(a._dataClass._cartInMap,function(a,b)return a.end_time>b.end_time end)local i={}for j,
-k in ipairs(d.data.group_cart)do table.insert(i,k)end for l,m in ipairs(d.data.fast_cart)do table.insert(i,m)end for n,o in
-ipairs(d.data.treasure_cart)do table.insert(i,o)end table.sort(i,function(a,b)return a.end_time>b.end_time end)for p,q in
+refreshRandomCartRequest(a,b,c)local d=1 if b then d=2 end local e={d}local f=function(d)if type(d)=="table"and(d.ret=="ok"or(d.ret==nil and type(d.data)=="table"))then local e=27 a.
+_dataClass._cartInMap={}local dd=type(d.data)=="table"and d.data or{}for f,h in ipairs(dd.self_cart or{})do if#a._dataClass._cartInMap>=e then break end table.insert(a.
+_dataClass._cartInMap,h)end table.sort(a._dataClass._cartInMap,function(a,b)return(tonumber(a and a.end_time)or 0)>(tonumber(b and b.end_time)or 0)end)local i={}for j,
+k in ipairs(dd.group_cart or{})do table.insert(i,k)end for l,m in ipairs(dd.fast_cart or{})do table.insert(i,m)end for n,o in
+ipairs(dd.treasure_cart or{})do table.insert(i,o)end table.sort(i,function(a,b)return(tonumber(a and a.end_time)or 0)>(tonumber(b and b.end_time)or 0)end)for p,q in
 ipairs(i)do if#a._dataClass._cartInMap>=e then break end table.insert(a._dataClass._cartInMap,q)end a._dataClass.
-_lastRefreshTime=d.data.last_refresh_time or 0 a._dataClass._refreshMapNum=a._dataClass._refreshMapNum+1 a._dataClass.
-otherMultiCartNum=#d.data.group_cart+#d.data.fast_cart+#d.data.treasure_cart if c then c()end else a:funcTip(
+_lastRefreshTime=dd.last_refresh_time or 0 a._dataClass._refreshMapNum=a._dataClass._refreshMapNum+1 a._dataClass.
+otherMultiCartNum=#(dd.group_cart or{})+#(dd.fast_cart or{})+#(dd.treasure_cart or{})if c then c()end else a:funcTip(
 "刷新地图错误",d)local r={}r["close"]=lang("translate_3373")r["over refresh num"]=lang("translate_3982")r["in cd"]=
-lang("translate_3953")r["not in guild"]=lang("translate_3924")g.alertSuspend:showAlert(r[d.ret]or d.ret)if b==false and c
+lang("translate_3953")r["not in guild"]=lang("translate_3924")local retKey=type(d)=="table"and d.ret or nil local msg=retKey and(r[retKey]or retKey)or nil if type(msg)=="string"and msg~=""then g.alertSuspend:showAlert(msg)end if b==false and c
 then c()end end end g.network:sendMsg(g.netConst_TM.CS_LEGIONCROSS_FREIGHT_REFRESH_ALL_CART,f,e)end function
 getEnemyCartsRequest(a,b)local c if(not g.mainData_TM.cleanBattleData:isFunctionOpen())or not g.mainData_TM.cleanBattleData:
 isMatch()then g.alertSuspend:showAlert(lang("translate_4079"))return else c=g.mainData_TM.cleanBattleData:getCleanInfo().
-matchGuildId Logger.showTrace("对手军团id = "..c)end local d={c}local e=function(c)if c.ret=="ok"then a._dataClass.
-_enemyCarts={}for d,e in ipairs(c.data.self_cart)do table.insert(a._dataClass._enemyCarts,e)end for f,h in ipairs(c.data.
-group_cart)do table.insert(a._dataClass._enemyCarts,h)end for i,j in ipairs(c.data.fast_cart)do table.insert(a._dataClass.
-_enemyCarts,j)end table.sort(a._dataClass._enemyCarts,function(a,b)return a.end_time>b.end_time end)a._dataClass.
-enemyMultiCartNum=#c.data.group_cart+#c.data.fast_cart if b then b()end else local k=c.ret local l={}l["close"]=lang(
-"translate_3373")l["cart empty"]=lang("translate_4080")a:funcTip("获取敌对军团镖车错误 "..k)g.alertSuspend:
-showAlert(l[k]or k)end end g.network:sendMsg(g.netConst_TM.CS_LEGIONCROSS_FREIGHT_GET_ENEMY_CART,e,d)end function
+matchGuildId Logger.showTrace("对手军团id = "..c)end local d={c}local e=function(c)if type(c)=="table"and(c.ret=="ok"or(c.ret==nil and type(c.data)=="table"))then a._dataClass.
+_enemyCarts={}local cd=type(c.data)=="table"and c.data or{}for d,e in ipairs(cd.self_cart or{})do table.insert(a._dataClass._enemyCarts,e)end for f,h in ipairs(cd.
+group_cart or{})do table.insert(a._dataClass._enemyCarts,h)end for i,j in ipairs(cd.fast_cart or{})do table.insert(a._dataClass.
+_enemyCarts,j)end table.sort(a._dataClass._enemyCarts,function(a,b)return(tonumber(a and a.end_time)or 0)>(tonumber(b and b.end_time)or 0)end)a._dataClass.
+enemyMultiCartNum=#(cd.group_cart or{})+#(cd.fast_cart or{})if b then b()end else local k=type(c)=="table"and c.ret or nil local l={}l["close"]=lang(
+"translate_3373")l["cart empty"]=lang("translate_4080")a:funcTip("获取敌对军团镖车错误 "..tostring(k))local msg=k and(l[k]or k)or nil if type(msg)=="string"and msg~=""then g.alertSuspend:
+showAlert(msg)end end end g.network:sendMsg(g.netConst_TM.CS_LEGIONCROSS_FREIGHT_GET_ENEMY_CART,e,d)end function
 getCartDataRequest(a,b,c,d,e)local f={b,c}local h=function(c)if c and type(c)=="table"then c.isMine=e or false local f=a.
 _dataClass:saveTempCartInfo(c)if f then if d then d(c)end g.moduleManager.open(g.panelNameConst_TM.
 legionCrossFreightCartDetailPanel)end else if c=="not in guild"then g.alertSuspend:showAlert(lang("translate_3924"))elseif c
@@ -269,24 +269,17 @@ function(...)module(...,_SM"legionCrossFreight.LegionCrossFreightScene",_PS)supe
 360,250,120}_BT(_M,"ctor",8147)function initUI(a)a.panel=g.baseJsonUI:new("UI_crossServer_robGrain_main")a:addWidget(a.panel)
 a.btn_refresh=a.panel:getUIByName("Button_refresh")a.refreshCDLab=a.panel:getUIByName("Label_refresh_cd")a.btn_switch=a.panel
 :getUIByName("Button_my")a.arrowBtn=a.panel:getUIByName("Button_arrow")a.infoImg=a.panel:getUIByName("Image_info")a.
-lb_aloneFreightnNum=a.panel:getUIByName("Label_aloneGrainNum")a.lb_legionFreightNum=a.panel:getUIByName("Label_groupNum")a.
-lb_legionFreightNum:setPositionY(-101)a.lb_specialFreightPersonalNum=a.panel:getUIByName("Label_specialGrainNum")a.
+lb_aloneFreightnNum=a.panel:getUIByName("Label_aloneGrainNum")a.lb_legionFreightNum=a.panel:getUIByName("Label_groupNum")a.lb_specialFreightPersonalNum=a.panel:getUIByName("Label_specialGrainNum")a.
 lb_specialFreightLegionNum=a.panel:getUIByName("Label_goonNum_limit")a.Label_treasureGrainNum=a.panel:getUIByName(
 "Label_treasureGrainNum")a.Label_treasureGrainNum_limit=a.panel:getUIByName("Label_treasureGrainNum_limit")a.img_zhoukaRed=a.
 panel:getUIByName("Image_zhoukaRed")a.img_zhoukaRed:setVisible(g.mainData_TM.legionCrossFreightData:checkWeekCardRed())a.
 lb_passengerNum=a.panel:getUIByName("Label_passengerNum")a.lb_robNum=a.panel:getUIByName("Label_robNum")a.lb_helpRobNum=a.
-panel:getUIByName("Label_helpRobNum")a.lb_helpRobNum:setPositionX(a.lb_helpRobNum:getPositionX()+80)a.lb_helpDefNum=a.panel:
+panel:getUIByName("Label_helpRobNum")a.lb_helpDefNum=a.panel:
 getUIByName("Label_goonNum")a.lb_helpRobDes=a.panel:getUIByName("Label_helpRob_des")a.lb_helpRobDes:setText(lang(
 "translate_4477"))a.panel:getUIByName("Image_14"):setTouchEnabled(true)a.img_showEnemyCarts=a.panel:getUIByName(
 "Image_choose")a.img_showEnemyCarts:setVisible(false)a.lab_des1=a.panel:getUIByName("Label_des1")a.lab_des1:setVisible(false)
-a._Image_14=a.panel:getUIByName("Image_14")a._Image_14:setVisible(false)a._Image_bg1=a.panel:getUIByName("Image_bg1")a.
-_Image_bg1:setSize(CCSizeMake(a._Image_bg1:getSize().width,46))a._Label_groupDes=a.panel:getUIByName("Label_groupDes")a.
-_Label_groupDes:setPositionY(-101)a._Label_specialNum_des=a.panel:getUIByName("Label_specialNum_des")a._Label_specialNum_des:
-setPositionY(-101)a._Label_treasureGrain_des=a.panel:getUIByName("Label_treasureGrain_des")a._Label_treasureGrain_des:
-setPositionY(-47)a._Label_treasureGrainNum=a.panel:getUIByName("Label_treasureGrainNum")a._Label_treasureGrainNum:
-setPositionY(-47)a._Label_treasureGrain_des_limit=a.panel:getUIByName("Label_treasureGrain_des_limit")a.
-_Label_treasureGrain_des_limit:setPositionY(-74)a._Label_treasureGrainNum_limit=a.panel:getUIByName(
-"Label_treasureGrainNum_limit")a._Label_treasureGrainNum_limit:setPositionY(-74)a.panel:getUIByName("Label_specialNum_des"):
+a._Image_14=a.panel:getUIByName("Image_14")a._Image_14:setVisible(false)a._Image_bg1=a.panel:getUIByName("Image_bg1")a._Label_groupDes=a.panel:getUIByName("Label_groupDes")a._Label_specialNum_des=a.panel:getUIByName("Label_specialNum_des")a._Label_treasureGrain_des=a.panel:getUIByName("Label_treasureGrain_des")a._Label_treasureGrainNum=a.panel:getUIByName("Label_treasureGrainNum")a._Label_treasureGrain_des_limit=a.panel:getUIByName("Label_treasureGrain_des_limit")a._Label_treasureGrainNum_limit=a.panel:getUIByName(
+"Label_treasureGrainNum_limit")a.panel:getUIByName("Label_specialNum_des"):
 setVisible(false)a.lb_specialFreightPersonalNum:setVisible(false)a.lb_specialFreightLegionNum:setVisible(false)g.util.
 addLabelStrokeHex(a.panel:getUIByName("Label_aloneGrainNum"),"000000",1)g.util.addLabelStrokeHex(a.panel:getUIByName(
 "Label_groupNum"),"000000",1)g.util.addLabelStrokeHex(a.panel:getUIByName("Label_specialGrainNum"),"000000",1)g.util.
@@ -300,7 +293,7 @@ initRollBg()local d=Layout:create()d:setSize(CCSize(2272,768))a.layer_othersCart
 create()e:setSize(CCSize(2272,768))a.layer_enemyCarts=e a.mapView:addChild(e,0,2)a.layer_othersCarts:setVisible(not a.
 _showEnemyCart)a.layer_enemyCarts:setVisible(a._showEnemyCart)local f=function(...)a.refreshCDLab:setVisible(false)a.
 _isRefreshCd=false end a.refreshTimerLab=LessTimeLabelAdapter:new()a.refreshTimerLab:regInfo(a.refreshCDLab,nil,nil,f)g.util.
-addLabelStrokeHex(a.refreshCDLab,"82240f",1)a:initExtendComp()end function initRollBg(a)a.sceneBg=g.baseJsonUI:new(
+addLabelStrokeHex(a.refreshCDLab,"82240f",1)a:_layoutInfoPanel(true)a:initExtendComp()end function initRollBg(a)a.sceneBg=g.baseJsonUI:new(
 "UI_crossServer_robGrain_main_bg")a.mapView:addChild(a.sceneBg)a.sceneBg:setPosition(ccp(0,0))local b=CCArray:create()local c
 =function()a.sceneBg:setPosition(ccp(0,0))end b:addObject(CCMoveBy:create(10,ccp(-1136,0)))b:addObject(CCCallFunc:create(c))a
 .sceneBg:runAction(CCRepeatForever:create(CCSequence:create(b)))end function addEventAndSound(a)a:regBtnTouchEvent(
@@ -338,11 +331,11 @@ _widgetTable=nil a._dataClass:leaveScene()super:dispose()end function onCartOutO
 "newLegionCartCallback",4784,"newSpecialCartCallback",4785,"addNewRelativeCartCallback",1507)function _onMyCartTimerComplete(
 a)a._proxy:funcTip("个人镖车完成押镖，后端会推送奖励")end function refreshCartFilter(a)for b,c in pairs(a.
 othersCarts)do local d=c:setFilter()if not d then Logger.showTrace("\n隐藏镖车："..b)else Logger.showTrace(
-"\n显示镖车："..b)end end for e,f in pairs(a.enemyCarts)do local g=f:setFilter()end end function extendInfoHandler(a)if
+"\n显示镖车："..b)end end for e,f in pairs(a.enemyCarts)do local g=f:setFilter()end end function extendInfoHandler(a)local dx=(a._infoPanelW or 290)-24 if
 a.extendInfo then a.infoImg:runAction(CCScaleTo:create(20/FrameRate,0,1))a.arrowBtn:runAction(CCMoveBy:create(20/FrameRate,
-ccp(-266,0)))a.arrowBtn:setTouchEnabled(false)a.arrowBtn:setScaleY(-1)local b=function(...)a.arrowBtn:setTouchEnabled(true)
+ccp(-dx,0)))a.arrowBtn:setTouchEnabled(false)a.arrowBtn:setScaleY(-1)local b=function(...)a.arrowBtn:setTouchEnabled(true)
 end UIEffectUtil:delayDoCallback(a.arrowBtn,20,b)a.extendInfo=false else a.infoImg:runAction(CCScaleTo:create(20/FrameRate,1,
-1))a.arrowBtn:runAction(CCMoveBy:create(20/FrameRate,ccp(266,0)))a.arrowBtn:setTouchEnabled(false)a.arrowBtn:setScaleY(1)
+1))a.arrowBtn:runAction(CCMoveBy:create(20/FrameRate,ccp(dx,0)))a.arrowBtn:setTouchEnabled(false)a.arrowBtn:setScaleY(1)
 local c=function(...)a.arrowBtn:setTouchEnabled(true)end UIEffectUtil:delayDoCallback(a.arrowBtn,20,c)a.extendInfo=true end
 end function addMyCart(a,b,c,d)if type(c)~="table"or(a.myCarts[b]~=nil and not d)then return end local e=g.timeManager:getServerTime()local f=0
 if((c.status and c.status>1)or b==1 or b==4)and c.cart_tid~=nil then f=(c.end_time-e)*1 if f>0 then if b==a._dataClass.

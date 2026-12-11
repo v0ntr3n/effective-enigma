@@ -197,7 +197,7 @@ new()self:addWidget(self.plus18)self.plus18:setPosition(ccp(120,420))g.util:adap
 setVisible(not g.SDKUtil.getAppleReviewState())self:initNewMoreBtn()self:initOpenFuncTipsBtn()self:initActivityNotifyTipsBtn(
 )self:initActivityMenu()self:initMenu()self:initFuncMenu()self:initForwardPurchase()self:initKuafuSecondaryPage()self:
 initMainTipsMoreItem()self:initLimitActivitySecondaryPage()self:activityNotifyRefresh()self._isInitEnd=true self:sceneReady()
-g.guideManager:removeTouchLayer()self:isGuideFirstFight()self:regGuide()g.mainData.worldSoloData:sendGetTopUser()if g.
+g.guideManager:removeTouchLayer()if g.guideUIManager and g.guideUIManager.hideFirstFightUI then g.guideUIManager:hideFirstFightUI()end self:isGuideFirstFight()self:regGuide()g.mainData.worldSoloData:sendGetTopUser()if g.
 mainData.worldMainBattleData:checkCanOpenAds()then local panel=require(g.panelNameConst.worldSoloAdsPanel):new()panel:
 setTouchPriorityForSelf(g.touchPriorityManager:getPriorityByType(g.touchPriorityManager.ADSLAYER))g.layerManager.adsLayer:
 addChild(panel)end if g.mainData.topKingData:getIsShowAds()then local panel=require(g.panelNameConst.topKingAdsTopPanel):new(
@@ -1806,7 +1806,7 @@ button_change:loadTextureNormal("jsonUI/publicSource/button/public_button_lihui.
 b={}b["Panel_touch"]=g.soundConst.SOUND_TX_HEROINFO_BTN b["Button_change"]=g.soundConst.SOUND_TX_HEROINFO_BTN return b end
 function _unameChange(a,b)a.label_name:setText(b)end function _prestigeChange(a)a.label_num:setText(g.mainData.userdata.
 prestige)end function _levelChange(a)a.label_level:setText(string.format(lang("boss_14"),g.mainData.userdata.level))a:
-_expChange()end function _vipChange(a)a.vipNumber:setText(g.mainData.userdata.vip)end function _expChange(a)local b=g.
+_expChange()end function _vipChange(a)local u=a:_getMainUserdata()if u then a.vipNumber:setText(u.vip)end end function _expChange(a)local b=g.
 mainData.herosData:getMajorHeroInfo()local c,d,e=b:getExpInfo()local f=d/e*100 a.label_exp:setText(math.floor(f).."%")a.
 _scorePro:setPercent(f)end function upData(a)a.label_name:setText(g.mainData.userdata.uname)a.vipNumber:setText(g.mainData.
 userdata.vip)a.label_level:setText(string.format(lang("boss_14"),g.mainData.userdata.level))a:_expChange()a:_fcChange()end

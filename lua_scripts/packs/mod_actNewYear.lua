@@ -90,8 +90,8 @@ function ctor(a)super.ctor(a)a.curNum=nil a.tipsTab={}a.tipsTab["0"]=lang("activ
 "activity_actCode_7")a.tipsTab["5"]=lang("activity_actCode_8")end function getNewYearData(a)return g.mainData.activityData:
 getNewYearData()end function initCurNum(a)a.curNum=0 for b,c in pairs(a:getReciveInfo())do a.curNum=a.curNum+1 end return a.
 curNum end function getCurNum(a)if a.curNum then return a.curNum end a.curNum=0 for b,c in pairs(a:getReciveInfo())do a.
-curNum=a.curNum+1 end return a.curNum end function getBoxInfo(a)return a:getNewYearData()["box_info"]end function
-getReciveInfo(a)return a:getNewYearData()["recive_info"]end function checkReciveRewardById(a,b)return a:getReciveInfo()[
+curNum=a.curNum+1 end return a.curNum end function getBoxInfo(a)local b=a:getNewYearData()if type(b)~="table"then return{}end if type(b["box_info"])~="table"then b["box_info"]={}end return b["box_info"]end function
+getReciveInfo(a)local b=a:getNewYearData()if type(b)~="table"then return{}end if type(b["recive_info"])~="table"then b["recive_info"]={}end return b["recive_info"]end function checkReciveRewardById(a,b)return a:getReciveInfo()[
 tostring(b)]end function giftByCode(a,b,c)local d=function(d,e)a:onGiftByCode(d,e,b,c)end g.network:sendMsg(g.netConst.
 CS_NEWYEAR_NEWYEARGIFTCODE,d,{b})end function onGiftByCode(a,b,c,d,e)local f=a.tipsTab[tostring(b["ret"])]if f then g.
 alertSuspend:showAlert(f)end if b["ret"]=="ok"then a:getReciveInfo()[tostring(d)]=true a.curNum=a.curNum+1 g.rewardManager:
@@ -100,8 +100,8 @@ e then e()end end end function getBoxReward(a,b,c)local d=function(d,e)a:onGetBo
 "newYearGift.getBoxReward",d,{b})end function onGetBoxReward(a,b,c,d,e)a:getBoxInfo()[tostring(d)]=true a:getRpState()if e
 then e()end end function getRpState(a)sendNotification(g.menuConst.NOTE_MAIN_MENU_SHOW_RED_POINT,{key=g.menuConst.
 MAIN_MENU_NEWYEAR,isShow=a:_checkRpShow(),isAct=true})end function _checkRpShow(a)if not g.festivalManager:isOpen(g.
-festivalConst.ACTIVITY_NEWYEAR)then return false end a.db=g.festivalManager:getDb(g.festivalConst.ACTIVITY_NEWYEAR)local b=a.
-db:getRowById(1)for c,d in ipairs(b["number"])do if d<=a:getCurNum()then if not a:getBoxInfo()[tostring(c)]then return true
+festivalConst.ACTIVITY_NEWYEAR)then return false end a.db=g.festivalManager:getDb(g.festivalConst.ACTIVITY_NEWYEAR)if not a.db then return false end local b=a.
+db:getRowById(1)if type(b)~="table"or type(b["number"])~="table"then return false end for c,d in ipairs(b["number"])do if d<=a:getCurNum()then if not a:getBoxInfo()[tostring(c)]then return true
 end end end return false end end)_R("game/modules/actNewYear/ActNewYearRewardPanel",function(...)module(...,_SU"BasePanel",
 _PS)ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"ActCheckNewYearItemCell=_RM
 "actNewYear.ActCheckNewYearItemCell"ActNewYearProxy=_RM"actNewYear.ActNewYearProxy"function ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.

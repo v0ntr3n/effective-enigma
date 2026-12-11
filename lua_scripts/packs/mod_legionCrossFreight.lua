@@ -76,26 +76,26 @@ inviteCartTid=0 robCartId=-1 robCartRobTime=1 _B(_M,"ins",951,"ctor",3289)functi
 _B(_M,"_moduleRequestMethodName",312,"getInfo",5327)function clearCartInfo(a,b,c,d)local e={b,c}a:funcTip(
 "清理目标镖车数据",e)g.network:sendMsg(g.netConst.CS_LEGIONCROSS_FREIGHT_CLEAR_CART_INFO,function(c,e)if c=="ok"then
 a._dataClass._curTempNewCartType=0 a._dataClass:clearTempNewCartInfo(b)if d then d()end end end,e)end function
-refreshRandomCartRequest(a,b,c)local d=1 if b then d=2 end local e={d}local f=function(d)if d.ret=="ok"then local e=27 a.
-_dataClass._cartInMap={}for f,h in ipairs(d.data.self_cart)do if#a._dataClass._cartInMap>=e then break end table.insert(a.
+refreshRandomCartRequest(a,b,c)local d=1 if b then d=2 end local e={d}local f=function(d)if type(d)=="table"and(d.ret=="ok"or(d.ret==nil and type(d.data)=="table"))then local e=27 a.
+_dataClass._cartInMap={}local dd=type(d.data)=="table"and d.data or{}for f,h in ipairs(dd.self_cart or{})do if#a._dataClass._cartInMap>=e then break end table.insert(a.
 _dataClass._cartInMap,h)end table.sort(a._dataClass._cartInMap,function(a,b)return(tonumber(a and a.end_time)or 0)>(tonumber(
-b and b.end_time)or 0)end)local i={}for j,k in ipairs(d.data.group_cart)do table.insert(i,k)end for l,m in ipairs(d.data.
-fast_cart)do table.insert(i,m)end for n,o in ipairs(d.data.treasure_cart)do table.insert(i,o)end table.sort(i,function(a,b)
+b and b.end_time)or 0)end)local i={}for j,k in ipairs(dd.group_cart or{})do table.insert(i,k)end for l,m in ipairs(dd.
+fast_cart or{})do table.insert(i,m)end for n,o in ipairs(dd.treasure_cart or{})do table.insert(i,o)end table.sort(i,function(a,b)
 return(tonumber(a and a.end_time)or 0)>(tonumber(b and b.end_time)or 0)end)for p,q in ipairs(i)do if#a._dataClass._cartInMap
->=e then break end table.insert(a._dataClass._cartInMap,q)end a._dataClass._lastRefreshTime=d.data.last_refresh_time or 0 a.
-_dataClass._refreshMapNum=a._dataClass._refreshMapNum+1 a._dataClass.otherMultiCartNum=#d.data.group_cart+#d.data.fast_cart+#
-d.data.treasure_cart if c then c()end else a:funcTip("刷新地图错误",d)local r={}r.close=lang"translate_3373"r[
-"over refresh num"]=lang"translate_3982"r["in cd"]=lang"translate_3953"r["not in guild"]=lang"translate_3924"g.alertSuspend:
-showAlert(r[d.ret]or d.ret)if b==false and c then c()end end end g.network:sendMsg(g.netConst.
+>=e then break end table.insert(a._dataClass._cartInMap,q)end a._dataClass._lastRefreshTime=dd.last_refresh_time or 0 a.
+_dataClass._refreshMapNum=a._dataClass._refreshMapNum+1 a._dataClass.otherMultiCartNum=#(dd.group_cart or{})+#(dd.fast_cart or{})+#(
+dd.treasure_cart or{})if c then c()end else a:funcTip("刷新地图错误",d)local r={}r.close=lang"translate_3373"r[
+"over refresh num"]=lang"translate_3982"r["in cd"]=lang"translate_3953"r["not in guild"]=lang"translate_3924"local retKey=type(d)=="table"and d.ret or nil local msg=retKey and(r[retKey]or retKey)or nil if type(msg)=="string"and msg~=""then g.alertSuspend:
+showAlert(msg)end if b==false and c then c()end end end g.network:sendMsg(g.netConst.
 CS_LEGIONCROSS_FREIGHT_REFRESH_ALL_CART,f,e)end function getEnemyCartsRequest(a,b)local c if(not g.mainData.cleanBattleData:
 isFunctionOpen())or not g.mainData.cleanBattleData:isMatch()then g.alertSuspend:showAlert(lang"translate_4079")return else c=
-g.mainData.cleanBattleData:getCleanInfo().matchGuildId end local d={c}local e=function(c)if c.ret=="ok"then a._dataClass.
-_enemyCarts={}for d,e in ipairs(c.data.self_cart)do table.insert(a._dataClass._enemyCarts,e)end for f,h in ipairs(c.data.
-group_cart)do table.insert(a._dataClass._enemyCarts,h)end for i,j in ipairs(c.data.fast_cart)do table.insert(a._dataClass.
+g.mainData.cleanBattleData:getCleanInfo().matchGuildId end local d={c}local e=function(c)if type(c)=="table"and(c.ret=="ok"or(c.ret==nil and type(c.data)=="table"))then a._dataClass.
+_enemyCarts={}local cd=type(c.data)=="table"and c.data or{}for d,e in ipairs(cd.self_cart or{})do table.insert(a._dataClass._enemyCarts,e)end for f,h in ipairs(cd.
+group_cart or{})do table.insert(a._dataClass._enemyCarts,h)end for i,j in ipairs(cd.fast_cart or{})do table.insert(a._dataClass.
 _enemyCarts,j)end table.sort(a._dataClass._enemyCarts,function(a,b)return(tonumber(a and a.end_time)or 0)>(tonumber(b and b.
-end_time)or 0)end)a._dataClass.enemyMultiCartNum=#c.data.group_cart+#c.data.fast_cart if b then b()end else local k=c.ret
-local l={}l.close=lang"translate_3373"l["cart empty"]=lang"translate_4080"a:funcTip("获取敌对军团镖车错误 "..k)g.
-alertSuspend:showAlert(l[k]or k)end end g.network:sendMsg(g.netConst.CS_LEGIONCROSS_FREIGHT_GET_ENEMY_CART,e,d)end function
+end_time)or 0)end)a._dataClass.enemyMultiCartNum=#(cd.group_cart or{})+#(cd.fast_cart or{})if b then b()end else local k=type(c)=="table"and c.ret or nil
+local l={}l.close=lang"translate_3373"l["cart empty"]=lang"translate_4080"a:funcTip("获取敌对军团镖车错误 "..tostring(k))local msg=k and(l[k]or k)or nil if type(msg)=="string"and msg~=""then g.
+alertSuspend:showAlert(msg)end end end g.network:sendMsg(g.netConst.CS_LEGIONCROSS_FREIGHT_GET_ENEMY_CART,e,d)end function
 getCartDataRequest(a,b,c,d,e)local f={b,c}local h=function(c)if c and type(c)=="table"then c.isMine=e or false local f=a.
 _dataClass:saveTempCartInfo(c)if f then if d then d(c)end g.moduleManager.open(g.panelNameConst.
 legionCrossFreightCartDetailPanel)end else if c=="not in guild"then g.alertSuspend:showAlert(lang"translate_3924")elseif c==
@@ -359,7 +359,7 @@ getSize().height))end a:initRollBg()local d=Layout:create()d:setSize(CCSize(2272
 addChild(d,0,1)local e=Layout:create()e:setSize(CCSize(2272,768))a.layer_enemyCarts=e a.mapView:addChild(e,0,2)a.
 layer_othersCarts:setVisible(not a._showEnemyCart)a.layer_enemyCarts:setVisible(a._showEnemyCart)local f=function(...)a.
 refreshCDLab:setVisible(false)a._isRefreshCd=false end a.refreshTimerLab=LessTimeLabelAdapter:new()a.refreshTimerLab:regInfo(
-a.refreshCDLab,nil,nil,f)g.util.addLabelStrokeHex(a.refreshCDLab,"82240f",1)a:initExtendComp()end function initRollBg(a)a.
+a.refreshCDLab,nil,nil,f)g.util.addLabelStrokeHex(a.refreshCDLab,"82240f",1)a:_layoutInfoPanel(false)a:initExtendComp()end function _layoutInfoPanel(a,isTM)if not a.infoImg then return end local infoSz=a.infoImg:getSize()local infoH=(infoSz and infoSz.height)or 234 local infoW=(infoSz and infoSz.width)or 290 if isTM then local rows={{a._Label_treasureGrain_des,a._Label_treasureGrainNum,47},{a._Label_treasureGrain_des_limit,a._Label_treasureGrainNum_limit,74},{a._Label_groupDes,a.lb_legionFreightNum,101}}for i=1,#rows do local r=rows[i]local ty=infoH-r[3]if r[1]then r[1]:setPositionY(ty)end if r[2]then r[2]:setPositionY(ty)end end end local pairsList={{"Label_aloneGrainDes","Label_aloneGrainNum"},{"Label_groupDes","Label_groupNum"},{"Label_treasureGrain_des","Label_treasureGrainNum"},{"Label_treasureGrain_des_limit","Label_treasureGrainNum_limit"},{"Label_goon_des","Label_goonNum"},{"Label_passenger_des","Label_passengerNum"},{"Label_rob_des","Label_robNum"},{"Label_helpRob_des","Label_helpRobNum"}}local maxW=infoW for i=1,#pairsList do local p=pairsList[i]local des=a.panel:getUIByName(p[1])local num=a.panel:getUIByName(p[2])if des and num then local ds=des:getContentSize()local dw=(ds and ds.width)or(des:getSize()and des:getSize().width)or 0 if dw>270 and des.setFontSize then des:setFontSize(18)ds=des:getContentSize()dw=(ds and ds.width)or(des:getSize()and des:getSize().width)or 0 end local dx=des:getPositionX()or 32 local nx=dx+dw+8 if not num._origPosX then num._origPosX=num:getPositionX()or 0 end local fx=math.max(num._origPosX,nx)num:setPositionX(fx)local ns=num:getContentSize()local nw=math.max(24,(ns and ns.width)or(num:getSize()and num:getSize().width)or 24)if fx+nw+20>maxW then maxW=fx+nw+20 end end end local bg1=a.panel:getUIByName("Image_bg1")if bg1 then local bgSz=bg1:getSize()local oldH=(bgSz and bgSz.height)or 103 local newH=isTM and 46 or oldH if isTM and oldH~=newH then local dy=oldH-newH local topKids={"Image_11","Label_filterDes","Button_filtrate","Label_filterDes_0","Image_17"}for i=1,#topKids do local k=bg1:getChildByName(topKids[i])if k then k:setPositionY((k:getPositionY()or 0)-dy)end end end local fDes=bg1:getChildByName("Label_filterDes")local fVal=bg1:getChildByName("Label_filterDes_0")local fArr=bg1:getChildByName("Image_17")local fImg=bg1:getChildByName("Image_11")local fBtn=bg1:getChildByName("Button_filtrate")if fDes and fVal then fDes:setAnchorPoint(ccp(0,0.5))fDes:setPositionX(12)local fds=fDes:getContentSize()local fdw=(fds and fds.width)or(fDes:getSize()and fDes:getSize().width)or 0 fVal:setAnchorPoint(ccp(0,0.5))local valX=12+fdw+12 fVal:setPositionX(valX)local fvs=fVal:getContentSize()local fvw=(fvs and fvs.width)or(fVal:getSize()and fVal:getSize().width)or 0 if valX+fvw+36>maxW then maxW=valX+fvw+36 end end bg1:setSize(CCSizeMake(maxW,newH))if fImg then local isz=fImg:getSize()if fImg.setScale9Enabled then fImg:setScale9Enabled(true)end fImg:setSize(CCSizeMake(maxW-4,(isz and isz.height)or 44))fImg:setPositionX(maxW*0.5)end if fBtn then local bsz=fBtn:getSize()fBtn:setSize(CCSizeMake(maxW-6,(bsz and bsz.height)or 40))fBtn:setPositionX(3)end if fArr then fArr:setPositionX(maxW-22)end if not isTM then local c14=bg1:getChildByName("Image_14")local cCh=bg1:getChildByName("Image_choose")if c14 then c14:setPositionX(maxW-25)end if cCh then cCh:setPositionX(maxW-23)end end end a.infoImg:setSize(CCSizeMake(maxW,infoH))if a.arrowBtn then a.arrowBtn:setPositionX(maxW-1)end a._infoPanelW=maxW end function initRollBg(a)a.
 sceneBg=g.baseJsonUI:new"UI_crossServer_robGrain_main_bg"a.mapView:addChild(a.sceneBg)a.sceneBg:setPosition(ccp(0,0))local b=
 CCArray:create()local c=function()a.sceneBg:setPosition(ccp(0,0))end b:addObject(CCMoveBy:create(10,ccp(-1136,0)))b:
 addObject(CCCallFunc:create(c))a.sceneBg:runAction(CCRepeatForever:create(CCSequence:create(b)))end _B(_M,"initExtendComp",

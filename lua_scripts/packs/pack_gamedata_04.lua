@@ -2306,9 +2306,9 @@ _raffle_info.todayRechargeNum+b a:updateAllTaskDataByType(2)a:updateAllTaskDataB
 _noteTaskRecharge])sendNotification(g.noteConst[a._noteTaskRedpoint])a:refreshRedpoint()end function _switchNodeOpen(a,b
 )local c=b.data local d=g.openSwitchConst[a._openSwitchNode]for e,f in pairs(c)do if f==d then sendNotification(g.
 menuConst.NOTE_MAIN_MENU_SHOW_RED_POINT,{key=g.menuConst[a._mainMenuRedKey],isShow=true,isAct=true,})end end end
-function integrationChange(a)if not a:_isTaskSubOpen()then return end local b=g.mainData.dayTaskData.score-a.
-_cur_daily_score a._cur_daily_score=g.mainData.dayTaskData.score a._raffle_info["todayActivePoint"]=a._raffle_info[
-"todayActivePoint"]+b a._raffle_info["totalActivePoint"]=a._raffle_info["totalActivePoint"]+b a:updateAllTaskDataByType(
+function integrationChange(a)if not a:_isTaskSubOpen()or type(a._raffle_info)~="table"then return end local s=tonumber(g.mainData.dayTaskData.score)or 0 local b=s-(tonumber(a.
+_cur_daily_score)or 0)a._cur_daily_score=s a._raffle_info["todayActivePoint"]=(tonumber(a._raffle_info[
+"todayActivePoint"])or 0)+b a._raffle_info["totalActivePoint"]=(tonumber(a._raffle_info["totalActivePoint"])or 0)+b a:updateAllTaskDataByType(
 1)sendNotification(g.noteConst[a._noteTaskDaily],{updataType=1})sendNotification(g.noteConst[a._noteTaskRedpoint])a:
 refreshRedpoint()end function setOneRechargeData(a,b)a._oneRecharge[b]=(a._oneRecharge[b]or 0)+1 end function
 resetOneRechargeDataByData(a,b)a._oneRecharge[b]=0 end function setRaffleInfo(a,b)a:initRaffleData(b)end _B(_M,

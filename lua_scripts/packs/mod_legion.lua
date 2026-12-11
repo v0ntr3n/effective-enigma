@@ -316,7 +316,7 @@ a._img_name:loadTexture(d)end local e=a._data.build_cost local f=e[1]local h=e[2
 f)a._img_icon:loadTexture(i)local j=a._tag_paths[a._type]if j then local k=g.resPathConst.PublicSourceIcon..j a._img_tag:loadTexture(
 k)end a._lb_cost:setText(tostring(h))local l=a._data.build_num local m=a._data.build_contribute[2]local n=a._data.build_schedule
 a._lb_add_build_1:setText("+"..l)a._lb_add_build_2:setText("+"..m)a._lb_add_build_3:setText("+"..n)local o=a._panel:getUIByName
-"Panel_3"local p,q=a._lb_cost:getPosition()local r=p+a._lb_cost:getContentSize().width o:setPosition(ccp(-r*.5,-15))
+"Panel_3"local p,q=a._lb_cost:getPosition()local r=p+a._lb_cost:getContentSize().width local par=o:getParent()local ox,oy=0,0 if par and par.getSize and par.getAnchorPoint then local ps=par:getSize()local pa=par:getAnchorPoint()if ps and pa then ox=(tonumber(ps.width)or 0)*(tonumber(pa.x)or 0)oy=(tonumber(ps.height)or 0)*(tonumber(pa.y)or 0)end end o:setPosition(ccp(ox-r*.5,oy-15))
 local s=false if a._contri_type>0 then a._btn_build:setTouchEnabled(false)g.util:shader(a._btn_build,1,true)if a._type==
 a._contri_type then s=true end else a._btn_build:setTouchEnabled(true)g.util:shader(a._btn_build,0,true)end if s then if
 a._lst_contri_type and a._lst_contri_type~=a._contri_type then a:playBuildSucessEffect()else a._img_have_build:setVisible(
