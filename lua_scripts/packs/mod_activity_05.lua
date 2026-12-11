@@ -1194,12 +1194,12 @@ getListData()a._listViewAdapter:resetData(b)end function getListData(a)local b=g
 getAllIds()local c=g.mainData.userdata.vip local d={}local e=a.proxy:vipBenefitData()for f,h in ipairs(b)do local i=g.
 databaseManager.activityVipBenefitReader:getRowById(h)local j=i["vip_level"]if c+5>=j then local k=false for l,m in pairs(e)
 do if j==tonumber(m)then k=true end end if not k then table.insert(d,i)end if c==j and k then table.insert(d,i)end end end
-return d end _B(_M,"createInstance",239,"dispose",224)end)_R("game/modules/activity/actVip/ActivityVipBenefitProxy",function(
+return d end function refreshList(a)if a._listViewAdapter then a._listViewAdapter:resetData(a:getListData())end end _B(_M,"createInstance",239,"dispose",224)end)_R("game/modules/activity/actVip/ActivityVipBenefitProxy",function(
 ...)module(...,_SC"BaseProxy",_PS)_B(_M,"ins",951,"ctor",223)function vipBenefitData(a)return g.mainData.actVipBenefitData.
 vipBenefitData end function makeDailyBenefit(a,b,c)local d=function(d,e)a:onMakeDailyBenefit(d,e,b,c)end g.network:sendMsg(g.
 netConst.CS_ACTIVITY_VIP_MAKE_DAILY_BENEFIT,d,{b})end function onMakeDailyBenefit(a,b,c,d,e)table.insert(a:vipBenefitData(),d
 )g.actRedPointManager.rpNode_vip1:clearState()g.actRedPointManager:setActBtnRp(g.activityConst.ACTIVITY_8)sendNotification(g.
-noteConst.ACTIVITY_VIP_RED_POINT_SHOW_1)if e then e()end end function buy(a,b,c)local d=function(d,e)a:onBuy(d,e,b,c)end g.
+noteConst.ACTIVITY_VIP_RED_POINT_SHOW_1)if e then e()end end function makeAllDailyBenefit(a,b)local c=function(c,d)a:onMakeAllDailyBenefit(c,d,b)end g.network:sendMsg("vipBenefit.makeAllDailyBenefit",c,{})end function onMakeAllDailyBenefit(a,b,c,d)local list=(type(b)=="table"and type(b.claimed)=="table")and b.claimed or nil local vd=a:vipBenefitData()if type(vd)~="table"then vd={}g.mainData.actVipBenefitData.vipBenefitData=vd end local seen={}for _,v in pairs(vd)do seen[tonumber(v)]=true end if list then for _,lv in ipairs(list)do local n=tonumber(lv)if n~=nil and not seen[n]then seen[n]=true table.insert(vd,n)end end else local mv=tonumber(g.mainData.userdata.vip)or 0 for lv=0,mv do if not seen[lv]then seen[lv]=true table.insert(vd,lv)end end end g.actRedPointManager.rpNode_vip1:clearState()g.actRedPointManager:setActBtnRp(g.activityConst.ACTIVITY_8)sendNotification(g.noteConst.ACTIVITY_VIP_RED_POINT_SHOW_1)if d then d(list)end end function buy(a,b,c)local d=function(d,e)a:onBuy(d,e,b,c)end g.
 network:sendMsg(g.netConst.CS_ACTIVITY_VIP_WEEKGIFT_BUY,d,{b})end function onBuy(a,b,c,d,e)local f=g.mainData.
 actVipBenefitData.weekGiftData["buyInfo"]local h=f[tostring(d)]or 0 f[tostring(d)]=h+1 if e then e()end end _B(_M,
 "getChargeRequire",1359)function getRechargeAccumAll(a)return g.mainData.userdata.vip_exp or 0 end end)_R(
@@ -1266,7 +1266,7 @@ getServerTime()local c=os.date("%w",b)local d=a:futureDays(c)local e=24*60*60 lo
 "game/modules/activity/actBinding/components/ActtivityRewardtemCell")_R("game/modules/activity/actVip/ActivityVipWelfareItem"
 ,function(...)module(...,_SM"activity.item.ActivityCommonItem",_PS)TabButtonList=_RU"TabButtonList"ActivityVipGoodsItem=_RM
 "activity.actVip.ActivityVipGoodsItem"ActivityVipBenefitItem=_RM"activity.actVip.ActivityVipBenefitItem"
-ActivityWeeklyGiftItem=_RM"activity.actVip.ActivityWeeklyGiftItem"ActivityVipGoodsProxy=_RM
+ActivityVipBenefitProxy=_RM"activity.actVip.ActivityVipBenefitProxy"ActivityWeeklyGiftItem=_RM"activity.actVip.ActivityWeeklyGiftItem"ActivityVipGoodsProxy=_RM
 "activity.actVip.ActivityVipGoodsProxy"LessTimeLabelAdapter=_RU"LessTimeLabelAdapter"TYPE_WELF=1 TYPE_GOODS=2 function ctor(a
 ,b)super.ctor(a,b)a.proxy=ActivityVipGoodsProxy:ins()a.proxy:checkDataAvialable(function(...)a:dataReady()end)end function
 dataReady(a)a:initlayout()a:addNoter()end function addNoter(a)regNotification(g.noteConst.ACTIVITY_VIP_RED_POINT_SHOW_1,a.
@@ -1282,21 +1282,21 @@ setButtons(b)a.tabButtons:setDefaultSelect(a.button_welf)local c={a.button_welf,
 local d={}a.tabButtons:resetBtnVisible()if g.mainData.actVipBenefitData:getOpenServerDay()<=7 then d[2]=true end if a.
 tabButtons and next(d)then a.tabButtons:setBtnVisible(d)end local e={}e[a.button_welf]=g.soundConst.SOUND_UI_NORMAL_TABBUTTON
 e[a.button_goods]=g.soundConst.SOUND_UI_NORMAL_TABBUTTON a.tabButtons:setTouchBeginSoundMap(e)a.button_welf:
-setTitleOffsetPosition(ccp(0,-2))a.button_goods:setTitleOffsetPosition(ccp(0,-2))a:tabsHandler(TYPE_WELF)local f=g.mainData.
+setTitleOffsetPosition(ccp(0,-2))a.button_goods:setTitleOffsetPosition(ccp(0,-2))a.btn_claim_all=Button:create()a.btn_claim_all:loadTextures("jsonUI/publicSource/button/public_button_anniu5.png","jsonUI/publicSource/button/public_button_anniu5.png","jsonUI/publicSource/button/public_button_anniu5.png")a.btn_claim_all:setName("Button_claimAll")a.btn_claim_all:setScale(0.88)a.btn_claim_all:setPosition(ccp(825,455))a.btn_claim_all:setTitleText("Nhận hết")a.btn_claim_all:setTitleFontSize(22)a.btn_claim_all:setTitleColor(ccc3(255,255,255))if a.btn_claim_all.enableTitleStroke then a.btn_claim_all:enableTitleStroke(ccc3(0x5c,0x26,0x0a),2,true)end a.btn_claim_all:addTouchEventListener(function(_,ev)if ev==TOUCH_EVENT_ENDED then if AudioEngine and g.soundConst and g.soundConst.SOUND_UI_NORMAL_CLICK then pcall(AudioEngine.playEffectByID,g.soundConst.SOUND_UI_NORMAL_CLICK)end a:claimAllDailyBenefits()end end)a.panel:addChild(a.btn_claim_all,60)a:tabsHandler(TYPE_WELF)local f=g.mainData.
 actVipBenefitData:checkShowRedPoint1()a.image_red1:setVisible(f)f=g.mainData.actVipBenefitData:checkShowRedPoint2()a.
 image_red2:setVisible(f)local h=a.proxy:getWeeklyRefreshTime()a.label_time:setText(g.timeUtil:getDayTimeStringBySecond(h,true
 ))a._timeLblAdapter=LessTimeLabelAdapter:new()a._timeLblAdapter:regInfo(a.label_time,a._lessTimerChangeFunc,a,a.
-_lessTimerComplete,a)a._timeLblAdapter:setLessTime(h)end function resetItem(a)a.tabButtons:setDefaultSelect(a.button_welf)a:
+_lessTimerComplete,a)a._timeLblAdapter:setLessTime(h)end function _getUnclaimedVipBenefitRows(a)local out={}local rdr=g.databaseManager and g.databaseManager.activityVipBenefitReader local vd=g.mainData and g.mainData.actVipBenefitData local mv=tonumber(g.mainData and g.mainData.userdata and g.mainData.userdata.vip)or 0 if not rdr or not vd then return out end for _,id in ipairs(rdr:getAllIds())do local row=rdr:getRowById(id)local lv=row and tonumber(row["vip_level"])if lv~=nil and lv<=mv and not vd:checkIsGetRewardByVip(lv)then table.insert(out,row)end end return out end function _updateClaimAllBtn(a)if not a.btn_claim_all or tolua.isnull(a.btn_claim_all)then return end local show=(a._curTab==TYPE_WELF)a.btn_claim_all:setVisible(show)if show then local has=#a:_getUnclaimedVipBenefitRows()>0 a.btn_claim_all:setTouchEnabled(has)g.util:shader(a.btn_claim_all,has and 0 or 1,true)end end function claimAllDailyBenefits(a)if a._claimingAll then return end local rows=a:_getUnclaimedVipBenefitRows()if#rows==0 then a:_updateClaimAllBtn()return end local allRw={}local byLv={}for _,r in ipairs(rows)do byLv[tonumber(r["vip_level"])]=r["vip_benefit"]for _,it in ipairs(r["vip_benefit"]or{})do table.insert(allRw,it)end end if g.util:checkBagsFullByRewards(allRw)then return end a._claimingAll=true ActivityVipBenefitProxy:ins():makeAllDailyBenefit(function(claimed)a._claimingAll=false local rw={}if type(claimed)=="table"and#claimed>0 then for _,lv in ipairs(claimed)do local tb=byLv[tonumber(lv)]if tb then for _,it in ipairs(tb)do table.insert(rw,it)end end end else rw=allRw end local merged=(#rw>0 and g.util:mergeRewards(rw))or rw if#merged>0 then g.rewardManager:addRewardsByFixTb(merged,false)g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,merged)end if a.item and not tolua.isnull(a.item)and a.item.refreshList then a.item:refreshList()end a:_updateClaimAllBtn()end)end function resetItem(a)a.tabButtons:setDefaultSelect(a.button_welf)a:
 tabsHandler(TYPE_WELF)end function _lessTimerChangeFunc(a,b)return string.format(lang("activity_actVIP_2"),g.timeUtil:
 getTimeString(b,true))end _B(_M,"_lessTimerComplete",2120)function showRedPoint1(a)local b=g.actRedPointManager.rpNode_vip1:
-getState()a.image_red1:setVisible(b)end function showRedPoint2(a)local b=g.actRedPointManager.rpNode_vip2:getState()a.
-image_red2:setVisible(b)end function tabsHandler(a,b)a:closeItem()if b==TYPE_WELF then a.item=ActivityVipBenefitItem:new()a.
-label_time:setVisible(false)else a.item=ActivityWeeklyGiftItem:new()if g.mainData.actVipBenefitData.showRedPoint2 then g.
+getState()a.image_red1:setVisible(b)a:_updateClaimAllBtn()end function showRedPoint2(a)local b=g.actRedPointManager.rpNode_vip2:getState()a.
+image_red2:setVisible(b)end function tabsHandler(a,b)a._curTab=b a:closeItem()if b==TYPE_WELF then a.item=ActivityVipBenefitItem:new()a.
+label_time:setVisible(false)else a.item=ActivityWeeklyGiftItem:new()a.label_time:setVisible(true)if g.mainData.actVipBenefitData.showRedPoint2 then g.
 mainData.actVipBenefitData.showRedPoint2=false g.actRedPointManager.rpNode_vip2:clearState()a.image_red2:setVisible(g.
 actRedPointManager.rpNode_vip2:getState())g.actRedPointManager:setActBtnRp(g.activityConst.ACTIVITY_8)end end a.panel_show:
-addChild(a.item)end function closeItem(a)if a.item then if tolua.isnull(a.item)then return end a.item:dispose()a.item:
+addChild(a.item)a:_updateClaimAllBtn()end function closeItem(a)if a.item then if tolua.isnull(a.item)then return end a.item:dispose()a.item:
 removeFromParentAndCleanup(true)a.item=nil end end function dispose(a)if a._timeLblAdapter then a._timeLblAdapter:dispose()a.
-_timeLblAdapter=nil end a.proxy=nil a:removeNoter()a:closeItem()super.dispose(a)end end)_R(
+_timeLblAdapter=nil end a.proxy=nil a.btn_claim_all=nil a._claimingAll=nil a:removeNoter()a:closeItem()super.dispose(a)end end)_R(
 "game/modules/activity/actVip/ActivityWeeklyGiftCell",function(...)module(...,_SM"activity.cell.ActivityRewardCell",_PS)
 ActivityVipBenefitProxy=_RM"activity.actVip.ActivityVipBenefitProxy"ListViewWithBaseCellAdapter=_RU
 "ListViewWithBaseCellAdapter"ActivityVipItem=_RM"activity.actVip.ActivityVipItem"_B(_M,"ctor",1572)function initlayout(a)a.

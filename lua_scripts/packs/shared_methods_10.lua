@@ -953,9 +953,7 @@ c,d)local g,h={},{}for i,j in pairs(e)do local k={buildInfo=b,user=j}table.inser
 buildInfo=b,user=m}table.insert(h,n)end return g,h end S[7091]=function(a,b)local c={}if b.link then for d,e in ipairs(b.link)
 do local f=LinkDto:new({linkType=g.linkGuideConst.LINK_TYPE1,id=e})table.insert(c,f)end end if b.hero_pill_link then for
 h,i in ipairs(b.hero_pill_link)do local j=LinkDto:new({linkType=g.linkGuideConst.LINK_TYPE4,id=i})table.insert(c,j)end
-end return c end S[7092]=function(a,b,c)local d=a:getNetData()local e=a:getDbData()local f=a._curDay%#e:getAllIds()local
-g=e:getRowById(f+1)local h=d["level"]local i=d[tostring(b)]if i then if i["max_num"]>i["now_num"]and i["max_num"]<=c
-then return false elseif i["max_num"]>=c and i["now_num"]==c then return true end end return nil end S[7093]=function(a,
+end return c end S[7092]=function(a,b,c)local d=a:getNetData()local i=type(d)=="table"and(d[tostring(b)]or d[tonumber(b)])or nil if type(i)=="table"then local mx=tonumber(i["max_num"])or 0 local nw=tonumber(i["now_num"])or 0 local cap=tonumber(c)or 0 if cap>0 and nw>=cap then return true elseif mx>nw and(cap<=0 or nw<cap)then return false end end return nil end S[7093]=function(a,
 b,c)local d={}local e=g.mainData.heroFormationData:getBrochureInfo(b)local f=e:getItem(c)for h,i in pairs(g.mainData.bagData.bagBrochureMap)
 do if(i["dbItem"]["if_exp"]~=1)then table.insert(d,i)end end if(f==nil)then return#d>0 else if(#d>0)then return a:_compareOldBrochureWithNewBrochures(
 f,d)else return false end end end S[7094]=function(a,b,c)local d={}local e=g.mainData.heroFormationData:getSoulJadeInfo(
