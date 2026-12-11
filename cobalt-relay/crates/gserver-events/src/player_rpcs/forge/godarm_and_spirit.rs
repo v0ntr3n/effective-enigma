@@ -495,7 +495,14 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
 
         "mine.getSelfInfo" | "worldMine.getMyInfo" => {
             let (state_key, is_cs) = mine_state_key(m);
-            settle_expired_mine_captures_if_needed(ctx.store, uid, state_key, now_ts);
+            let settle_pushes = settle_expired_mine_captures_if_needed(
+                ctx.store,
+                ctx.gameplay,
+                uid,
+                is_tm,
+                state_key,
+                now_ts,
+            );
             let Some(caller_snapshot) = ctx.store.get_player(uid) else {
                 return rpc_err("player_missing");
             };
@@ -516,7 +523,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
             } else {
                 vmap!("selfInfo" => Value::dense_array(self_arr))
             };
-            rpc_ok(ret)
+            rpc_ok_with_pushes(ret, settle_pushes)
         }
         _ => None,
     }

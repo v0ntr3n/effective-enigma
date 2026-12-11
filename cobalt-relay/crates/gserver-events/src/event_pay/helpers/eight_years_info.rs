@@ -1,0 +1,83 @@
+use gserver_gameplay::state_sync::player_json_to_amf3;
+use gserver_player::{JsonValue as PlayerJson, PlayerProfile};
+use gserver_protocol::Value;
+
+use super::state_ops::{
+    empty_json_map, nested_amf_ref, nested_ref, obj_bool, obj_nested, obj_u64, sub_obj_ref,
+};
+use crate::rpc_ctx::vmap;
+
+pub(crate) fn build_eight_years_info(profile: &PlayerProfile, now_ts: u64) -> Value {
+    let today = gserver_player::utc7_day_index(now_ts);
+    let m = sub_obj_ref(profile, "eight_years");
+    let act_day = if let Some(start_day) = m.get("cycle_start_day").and_then(PlayerJson::as_u64) {
+        (today.saturating_sub(start_day) % 7 + 1) as i32
+    } else {
+        ((today % 7) + 1) as i32
+    };
+    let mut sign_info_map = obj_nested(m, "sign_info");
+    for day in 1..=7u32 {
+        let dk = day.to_string();
+        let mut cell = obj_nested(&sign_info_map, &dk);
+        cell.entry("sign".into()).or_insert(PlayerJson::from(false));
+        cell.entry("rare".into()).or_insert(PlayerJson::from(false));
+        sign_info_map.insert(dk, PlayerJson::Object(cell));
+    }
+    let mut edict_info_map = obj_nested(m, "edict_info");
+    for pid in 1..=15u32 {
+        let pk = pid.to_string();
+        let mut cell = obj_nested(&edict_info_map, &pk);
+        cell.entry("normal".into())
+            .or_insert(PlayerJson::from(false));
+        cell.entry("rare".into()).or_insert(PlayerJson::from(false));
+        cell.entry("super".into())
+            .or_insert(PlayerJson::from(false));
+        edict_info_map.insert(pk, PlayerJson::Object(cell));
+    }
+    let mut gift_map = obj_nested(m, "gift_info");
+    if obj_u64(m, "free_gift_day", u64::MAX) != today {
+        gift_map.insert("4".into(), PlayerJson::from(0u32));
+    }
+    for gid in 1..=12u32 {
+        gift_map
+            .entry(gid.to_string())
+            .or_insert_with(|| PlayerJson::from(0u32));
+    }
+    let task_claimed = if obj_u64(m, "task_day_bucket", u64::MAX) == today {
+        nested_ref(m, "task_claimed")
+    } else {
+        empty_json_map()
+    };
+    let task_entries: Vec<(String, Value)> = (1..=15u32)
+        .map(|tid| {
+            let tk = tid.to_string();
+            let st = if obj_bool(task_claimed, &tk, false) {
+                3
+            } else {
+                1
+            };
+            (tk, vmap!("rate" => 0, "status" => st))
+        })
+        .collect();
+    let lucky_daily_claimed = obj_u64(m, "lucky_daily_day", u64::MAX) == today
+        && obj_bool(m, "lucky_daily_reward", false);
+    let dinner_score = obj_u64(m, "dinner_score", 50) as i32;
+    vmap!(
+        "act_day" => act_day,
+        "sign" => vmap!("act_day" => act_day, "sign_info" => player_json_to_amf3(&PlayerJson::Object(sign_info_map))),
+        "edict" => vmap!("edict_score" => obj_u64(m, "edict_score", 200) as i32, "edict_info" => player_json_to_amf3(&PlayerJson::Object(edict_info_map))),
+        "lucky" => vmap!(
+            "lucky_draw_times" => 1,
+            "lucky_ticket" => obj_u64(m, "lucky_ticket", 5) as i32,
+            "lucky_ticket_buy" => obj_u64(m, "lucky_ticket_buy", 0) as i32,
+            "lucky_num" => obj_u64(m, "lucky_num", 3) as i32,
+            "lucky_daily_reward" => lucky_daily_claimed,
+        ),
+        "lucky_reward" => vmap!("lucky_ticket_total" => obj_u64(m, "lucky_ticket_total", 5) as i32, "lucky_reward" => nested_amf_ref(m, "lucky_reward")),
+        "year" => vmap!("year_score" => obj_u64(m, "year_score", 100) as i32, "year_exchange_info" => nested_amf_ref(m, "year_exchange_info")),
+        "dinner" => vmap!("dinner_score" => dinner_score, "world_score" => 10_000 + dinner_score, "dinner_info" => nested_amf_ref(m, "dinner_info")),
+        "wheel" => vmap!("wheel_ticket" => obj_u64(m, "wheel_ticket", 2) as i32, "wheel_num" => obj_u64(m, "wheel_num", 0) as i32, "wheel_reward" => nested_amf_ref(m, "wheel_reward")),
+        "gift_info" => player_json_to_amf3(&PlayerJson::Object(gift_map)),
+        "task_info" => Value::map(task_entries),
+    )
+}

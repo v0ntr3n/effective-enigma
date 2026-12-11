@@ -7426,8 +7426,8 @@ fn strict_mine_world_mine_and_assistant_dota_sweep_e2e() {
         let slot = &dense_slots[0];
         assert_eq!(slot.i64("uid"), Some(uid));
         assert!(
-            slot.i64("pid").is_some(),
-            "numeric pid required by Lua format"
+            slot.str_f("pid").is_some_and(|s| !s.is_empty()),
+            "string pid matching user.getUser required by Lua Util.isMeBySidAndPid"
         );
         assert!(slot.i64("guild_id").is_some(), "guild_id required by Lua");
         assert!(

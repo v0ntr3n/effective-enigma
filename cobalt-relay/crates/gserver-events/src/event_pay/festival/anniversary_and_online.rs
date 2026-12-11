@@ -226,27 +226,87 @@ pub(super) fn try_handle(
 
         "activity9Years.makeCake" | "activity9Years.openCakeBag" => {
             let count = req.args.first().and_then(Value::as_i64).unwrap_or(1).clamp(1, 50) as u64;
+            let gold_drop = 100 * count;
+            let silver_drop = 50_000 * count;
+            ctx.mutate_sync(
+                |p| {
+                    let mut st = get_sub_obj(p, "act_nine_years");
+                    if m == "activity9Years.makeCake" {
+                        for k in ["personal_score", "cross_guild_score"] {
+                            st.insert(k.into(), PlayerJson::from(obj_u64(&st, k, 0).saturating_add(10 * count)));
+                        }
+                    } else {
+                        for k in ["cake_bag_get_num", "cake_bag_day_num"] {
+                            st.insert(k.into(), PlayerJson::from(obj_u64(&st, k, 0).saturating_add(count)));
+                        }
+                    }
+                    set_sub_obj(p, "act_nine_years", st);
+                    Ok((grant_triplets(p, &[(2, 0, gold_drop), (1, 0, silver_drop)], now_ts)?.0, ()))
+                },
+                |_, ()| {
+                    if m == "activity9Years.openCakeBag" {
+                        vmap!(
+                            "gold" => u64_to_amf3(gold_drop),
+                            "silver" => u64_to_amf3(silver_drop),
+                        )
+                    } else {
+                        Value::String("ok".into())
+                    }
+                },
+            )
+        }
+
+        "activity9Years.exchangeShop" | "activity9Years.cakeExchange" => {
+            let item_id = req.args.first().and_then(Value::as_i64).unwrap_or(1).max(1) as u32;
+            let count = req.args.get(1).and_then(Value::as_i64).unwrap_or(1).clamp(1, 50) as u64;
+            let bucket = if m == "activity9Years.cakeExchange" {
+                "cake_exchange_info"
+            } else {
+                "exchange"
+            };
             ctx.mutate_sync_ok(|p| {
                 let mut st = get_sub_obj(p, "act_nine_years");
-                if m == "activity9Years.makeCake" {
-                    for k in ["personal_score", "cross_guild_score"] {
-                        st.insert(k.into(), PlayerJson::from(obj_u64(&st, k, 0).saturating_add(10 * count)));
-                    }
-                } else {
-                    for k in ["cake_bag_get_num", "cake_bag_day_num"] {
-                        st.insert(k.into(), PlayerJson::from(obj_u64(&st, k, 0).saturating_add(count)));
-                    }
-                }
+                let mut sub = obj_nested(&st, bucket);
+                let k = item_id.to_string();
+                sub.insert(
+                    k.clone(),
+                    PlayerJson::from(obj_u64(&sub, &k, 0).saturating_add(count)),
+                );
+                st.insert(bucket.into(), PlayerJson::Object(sub));
                 set_sub_obj(p, "act_nine_years", st);
-                Ok(grant_triplets(p, &[(2, 0, 100), (1, 0, 50_000)], now_ts)?.0)
+                Ok(grant_triplets(p, &[(4, 16_012, count), (2, 0, 50 * count)], now_ts)?.0)
             })
         }
+
+        "activity9Years.recvTargetReward" => ctx.mutate_sync(
+            |p| {
+                let mut st = get_sub_obj(p, "act_nine_years");
+                let mut sub = obj_nested(&st, "target_reward");
+                let mut claimed = Vec::new();
+                for tid in 1..=5u32 {
+                    let k = tid.to_string();
+                    if !obj_bool(&sub, &k, false) {
+                        sub.insert(k, PlayerJson::Bool(true));
+                        claimed.push(Value::Int(tid as i32));
+                    }
+                }
+                if claimed.is_empty() {
+                    return Err(PlayerError::InvalidParameter("already_claimed".into()));
+                }
+                st.insert("target_reward".into(), PlayerJson::Object(sub));
+                set_sub_obj(p, "act_nine_years", st);
+                Ok((
+                    grant_triplets(p, &[(2, 0, 150), (1, 0, 100_000)], now_ts)?.0,
+                    claimed,
+                ))
+            },
+            |_, claimed| Value::dense_array(claimed),
+        ),
 
         "activity9Years.recvLoginReward"
         | "activity9Years.recvEdictReward"
         | "activity9Years.recvTaskReward"
         | "activity9Years.recvTotalRechargeReward"
-        | "activity9Years.recvTargetReward"
         | "activity9Years.recvBook"
         | "activity9Years.recvCardBoxReward"
         | "activity9Years.recvLuckyScoreReward"

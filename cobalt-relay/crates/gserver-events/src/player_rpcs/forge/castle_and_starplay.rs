@@ -12,7 +12,14 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
             let page = arg_i64(req, 0).unwrap_or(1001).max(1) as u32;
             let position = arg_i64(req, 1).unwrap_or(1).clamp(1, 9) as u32;
             let key = format!("{page}_{position}");
-            settle_expired_mine_captures_if_needed(ctx.store, uid, state_key, now_ts);
+            let mut extra = settle_expired_mine_captures_if_needed(
+                ctx.store,
+                ctx.gameplay,
+                uid,
+                is_tm,
+                state_key,
+                now_ts,
+            );
 
             let mut shared_pits = {
                 let Some(caller_ref) = ctx.store.get_player(uid) else {
@@ -25,17 +32,30 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 .filter(|pit| pit.get("occupant_uid").and_then(PlayerJson::as_u64) == Some(uid))
                 .cloned()
             else {
-                return rpc_ok_ret("not_owner");
+                return rpc_ok_with_pushes(vmap!("ret" => "not_owner"), extra);
             };
             let cur_ext = pit.get("extend_num").and_then(PlayerJson::as_u64).unwrap_or(0) as u32;
-            if cur_ext >= 3 {
-                return rpc_ok_ret("extend_limit");
+            let max_ext = if is_cs {
+                mine_cs_prop_spec(mine_cs_template_id(page, position)).3
+            } else {
+                3
+            };
+            if cur_ext >= max_ext {
+                return rpc_ok_with_pushes(vmap!("ret" => "extend_limit"), extra);
             }
             let bt_out = pit.get("begin_time").and_then(PlayerJson::as_u64).unwrap_or(now_ts);
             let next_ext = cur_ext + 1;
 
             if let Err(e) = ctx.store.mutate_player(uid, now_ts, |p| {
-                p.consume_currency(CurrencyType::Gold, 20, now_ts)?;
+                let gold_cost = if is_cs {
+                    if cur_ext == 0 { 10 } else { 20 }
+                } else {
+                    20
+                };
+                p.consume_currency(CurrencyType::Gold, gold_cost, now_ts)?;
+                if is_cs && p.currency(CurrencyType::Execution) >= 5 {
+                    p.consume_currency(CurrencyType::Execution, 5, now_ts)?;
+                }
                 let mut st = p.va_config.get(state_key).and_then(PlayerJson::as_object).cloned().unwrap_or_default();
                 let caps = st
                     .entry("captures".into())
@@ -77,7 +97,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 0,
                 next_ext as i32,
             );
-            let extra = vec![mine_refresh_push(is_cs, is_tm, dto, now_i64)];
+            extra.push(mine_refresh_push(is_cs, is_tm, dto, now_i64));
             ctx.finish_sync(None, &[], true, extra, Vec::new(), false, |_| vmap!("ret" => "ok"))
         }
 
@@ -87,14 +107,15 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
             let Some(caller_snapshot) = ctx.store.get_player(uid) else {
                 return rpc_err("player_missing");
             };
+            let eff_guild = caller_snapshot.guild_id.max(caller_snapshot.cross_guild_id);
             let shared_pits =
                 load_shared_mine_pits(ctx.store, is_cs, is_tm, now_ts, Some((caller_snapshot, state_key)));
             let mut counts: BTreeMap<i64, i32> = BTreeMap::new();
-            if caller_snapshot.guild_id > 0 {
+            if eff_guild > 0 {
                 for pit in shared_pits.values() {
-                    if pit.get("guild_id").and_then(PlayerJson::as_u64) == Some(caller_snapshot.guild_id) {
+                    if pit.get("guild_id").and_then(PlayerJson::as_u64) == Some(eff_guild) {
                         if let Some(page) = pit.get("page").and_then(PlayerJson::as_i64) {
-                            if (req_field == 2 && page >= 2000) || (req_field != 2 && page < 2000) {
+                            if is_cs || (req_field == 2 && page >= 2000) || (req_field != 2 && page < 2000) {
                                 *counts.entry(page).or_insert(0) += 1;
                             }
                         }
@@ -109,10 +130,18 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
 
         "mine.getMineByUid" | "worldMine.getMineByServerIdAndPid" => {
             let (state_key, is_cs) = mine_state_key(m);
-            let target_id = arg_i64(req, usize::from(is_cs))
+            let target_arg = req.args.get(usize::from(is_cs));
+            let target_pid_str = target_arg.and_then(|v| match v {
+                Value::String(s) if !s.is_empty() && s != "0" => Some(s.clone()),
+                _ => val_as_i64_loose(v).filter(|&n| n > 0).map(|n| n.to_string()),
+            });
+            let target_uid = target_arg
+                .and_then(val_as_i64_loose)
                 .filter(|&v| v > 0)
-                .map_or(uid, |v| v as u64);
-            let seed = ctx.store.get_player(target_id).or_else(|| ctx.store.get_player(uid));
+                .map(|v| v as u64)
+                .or_else(|| target_pid_str.as_deref().and_then(|p| ctx.store.find_uid_by_pid(p)))
+                .unwrap_or(uid);
+            let seed = ctx.store.get_player(target_uid).or_else(|| ctx.store.get_player(uid));
             let shared_pits = load_shared_mine_pits(
                 ctx.store,
                 is_cs,
@@ -123,8 +152,17 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
             let mut arr = Vec::new();
             for pit in shared_pits.values() {
                 let occ_uid = pit.get("occupant_uid").and_then(PlayerJson::as_u64).unwrap_or(0);
-                let occ_pid = pit.get("pid").and_then(PlayerJson::as_u64).unwrap_or(0);
-                if occ_uid == target_id || (is_cs && occ_pid == target_id) {
+                let occ_pid = pit
+                    .get("pid")
+                    .and_then(PlayerJson::as_str)
+                    .map(str::to_owned)
+                    .or_else(|| pit.get("pid").and_then(PlayerJson::as_u64).map(|n| n.to_string()))
+                    .unwrap_or_default();
+                let pid_match = is_cs
+                    && target_pid_str
+                        .as_deref()
+                        .is_some_and(|want| !occ_pid.is_empty() && occ_pid == want);
+                if occ_uid == target_uid || pid_match {
                     arr.push(vmap!(
                         "page" => pit.get("page").and_then(PlayerJson::as_i64).unwrap_or(1001) as i32,
                         "position" => pit.get("position").and_then(PlayerJson::as_i64).unwrap_or(1) as i32,

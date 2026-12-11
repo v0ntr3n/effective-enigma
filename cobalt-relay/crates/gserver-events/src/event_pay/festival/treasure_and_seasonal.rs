@@ -279,7 +279,19 @@ pub(super) fn try_handle(
                     set_sub_obj(p, "act_festival_valentine", st);
                     Ok((grant_triplets(p, &[(2, 0, 100 * draws)], now_ts)?.0, new_pt))
                 },
-                |_, pt| vmap!("reward_id" => 1, "point" => pt as i32, "reward" => triplets_to_amf3(&[(2, 0, 100 * draws)])),
+                |_, pt| {
+                    let reward_ids: Vec<Value> = (0..draws)
+                        .map(|i| Value::Int(((pt + i) % 8) as i32))
+                        .collect();
+                    vmap!(
+                        "love_num" => u64_to_amf3(pt),
+                        "love_num_total" => u64_to_amf3(pt),
+                        "crit_num" => 1,
+                        "reward_id" => Value::dense_array(reward_ids),
+                        "point" => u64_to_amf3(pt),
+                        "reward" => triplets_to_amf3(&[(2, 0, 100 * draws)]),
+                    )
+                },
             )
         }
 
@@ -357,6 +369,23 @@ pub(super) fn try_handle(
                 },
             )
         }
+
+        "activityRareTreasure.exchangeByDailyScore" => ctx.mutate_sync_ok(|p| {
+            let today = gserver_player::utc7_day_index(now_ts);
+            let mut st = get_sub_obj(p, "act_rare_treasure");
+            let prev_pos = if obj_u64(&st, "daily_score_day", u64::MAX) == today {
+                obj_u64(&st, "daily_score_pos", 0)
+            } else {
+                0
+            };
+            let pos = prev_pos.saturating_add(1);
+            let coin = obj_u64(&st, "coin", 0).saturating_add(1);
+            st.insert("daily_score_day".into(), PlayerJson::from(today));
+            st.insert("daily_score_pos".into(), PlayerJson::from(pos));
+            st.insert("coin".into(), PlayerJson::from(coin));
+            set_sub_obj(p, "act_rare_treasure", st);
+            Ok(grant_triplets(p, &[(2, 0, 100)], now_ts)?.0)
+        }),
 
         "activityRareTreasure.generatePool" | "activityRareTreasure.reset" => ctx.mutate_quiet(|p| {
             let mut st = get_sub_obj(p, "act_rare_treasure");

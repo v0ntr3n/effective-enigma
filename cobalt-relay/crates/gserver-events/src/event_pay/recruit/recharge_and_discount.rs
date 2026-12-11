@@ -77,7 +77,17 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
             mutate_grant(
                 ctx,
                 |p| {
-                    let mut dc = get_sub_obj(p, "festival_discount");
+                    let today = gserver_player::utc7_day_index(now_ts);
+                    let saved_day = p
+                        .event_state
+                        .get("festival_discount_day")
+                        .and_then(PlayerJson::as_u64)
+                        .unwrap_or(u64::MAX);
+                    let mut dc = if saved_day == today {
+                        get_sub_obj(p, "festival_discount")
+                    } else {
+                        BTreeMap::new()
+                    };
                     let k = id.to_string();
                     let bought = obj_u64(&dc, &k, 0) as u32;
                     if bought.saturating_add(num) > offer.buy_limit {
@@ -101,6 +111,8 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                     )?;
                     dc.insert(k, PlayerJson::from(bought + num));
                     set_sub_obj(p, "festival_discount", dc);
+                    p.event_state
+                        .insert("festival_discount_day".into(), PlayerJson::from(today));
                     Ok((d, hids, ()))
                 },
                 |_, ()| Value::String("ok".into()),
@@ -145,7 +157,17 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
             mutate_grant(
                 ctx,
                 |p| {
-                    let mut dc = get_sub_obj(p, "festival_discount");
+                    let today = gserver_player::utc7_day_index(now_ts);
+                    let saved_day = p
+                        .event_state
+                        .get("festival_discount_day")
+                        .and_then(PlayerJson::as_u64)
+                        .unwrap_or(u64::MAX);
+                    let mut dc = if saved_day == today {
+                        get_sub_obj(p, "festival_discount")
+                    } else {
+                        BTreeMap::new()
+                    };
                     let mut rem_gold = p.currency(CurrencyType::Gold);
                     let mut total_gold = 0u64;
                     let mut bought_map: BTreeMap<u32, u32> = BTreeMap::new();
@@ -206,6 +228,8 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                     };
                     if !bought_map.is_empty() {
                         set_sub_obj(p, "festival_discount", dc);
+                        p.event_state
+                            .insert("festival_discount_day".into(), PlayerJson::from(today));
                     }
                     Ok((d, hids, (bought_map, total_gold, merged_triplets)))
                 },

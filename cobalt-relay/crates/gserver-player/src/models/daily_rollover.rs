@@ -111,6 +111,27 @@ fn reset_daily_player_rpc_states(profile: &mut PlayerProfile) {
                 .insert(field.into(), JsonValue::from(0u32));
         }
     }
+    // Reset strictly daily event-state counters while preserving all permanent cycle progression.
+    profile.event_state.remove("festival_discount");
+    profile.event_state.remove("festival_discount_day");
+    if let Some(JsonValue::Object(st)) = profile.event_state.get_mut("act_rare_treasure") {
+        st.insert("daily_score_pos".into(), JsonValue::from(0u32));
+        st.remove("daily_score_day");
+    }
+    if let Some(JsonValue::Object(st)) = profile.event_state.get_mut("act_quarter") {
+        st.remove("reward_rec");
+        st.remove("rec_day_bucket");
+    }
+    if let Some(JsonValue::Object(ey)) = profile.event_state.get_mut("eight_years") {
+        if let Some(JsonValue::Object(gi)) = ey.get_mut("gift_info") {
+            gi.insert("4".into(), JsonValue::from(0u32));
+        }
+        ey.remove("free_gift_day");
+        ey.insert("lucky_daily_reward".into(), JsonValue::Bool(false));
+        ey.remove("lucky_daily_day");
+        ey.remove("task_claimed");
+        ey.remove("task_day_bucket");
+    }
 }
 
 impl PlayerProfile {

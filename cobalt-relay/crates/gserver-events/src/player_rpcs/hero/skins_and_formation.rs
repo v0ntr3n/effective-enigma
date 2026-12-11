@@ -356,7 +356,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
             let is_extra = m == "formation.getExtra";
             ctx.read_profile(|p| {
                 let (max_slot, map) = if is_extra {
-                    (8u8, &p.formation.partner)
+                    (12u8, &p.formation.partner)
                 } else {
                     (6u8, &p.formation.position)
                 };
@@ -487,14 +487,36 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
             if !(1..=max_s).contains(&slot) {
                 return rpc_err("invalid_formation_slot");
             }
-            ctx.mutate_quiet(|p| {
-                if is_partner {
-                    p.open_partner(slot as u8, 0, now_ts)?;
-                } else {
-                    p.open_buddy(slot as u8, 0, now_ts)?;
+            // Authentic `current_config.db` (`union_open_gold = 500|7~1000|8~1500|9~2000|10~0|11~0|12`)
+            // and `buddy.db` (`open_cost` gold column for slots 1..=4).
+            let gold_cost: u64 = if is_partner {
+                match slot {
+                    7 => 500,
+                    8 => 1_000,
+                    9 => 1_500,
+                    10 => 2_000,
+                    _ => 0,
                 }
-                Ok(Value::String("ok".into()))
-            })
+            } else {
+                match slot {
+                    1 => 2_000,
+                    2 => 2_500,
+                    3 => 3_000,
+                    4 => 4_000,
+                    _ => 0,
+                }
+            };
+            ctx.mutate_sync_user(
+                |p| {
+                    if is_partner {
+                        p.open_partner(slot as u8, gold_cost, now_ts)?;
+                    } else {
+                        p.open_buddy(slot as u8, gold_cost, now_ts)?;
+                    }
+                    Ok(())
+                },
+                |_, ()| Value::String("ok".into()),
+            )
         }
 
         "formation.setPartner" | "formation.setBuddy" => {

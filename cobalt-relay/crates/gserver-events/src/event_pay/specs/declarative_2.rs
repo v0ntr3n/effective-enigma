@@ -165,19 +165,71 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, m: &str) -> RpcResult {
         "activityRechargeRebate.getInfo" => ctx.read_profile(|p| {
             let st = sub_obj_ref(p, "act_day_rebate");
             let rec_days = nested_ref(st, "received_days");
-            let day1_rec = i32::from(obj_u64(rec_days, "1", 0) > 0);
             let rech_sum = obj_u64(st, "recharge_gold_sum", p.gold_recharge_accum_all);
-            let achieved = i32::from(rech_sum > 0);
             let raffle_left = obj_u64(st, "raffle", 3) as i32;
+            let gift = i32::from(obj_u64(st, "gift", 0) > 0);
+            let mut achieved_days = 0u32;
+            let mut va_reward = Vec::with_capacity(6);
+            for day in 1..=6u32 {
+                let dk = day.to_string();
+                let rec = i32::from(obj_u64(rec_days, &dk, 0) > 0);
+                let ach = i32::from(rec > 0 || (day == 1 && rech_sum > 0));
+                if ach > 0 {
+                    achieved_days += 1;
+                }
+                let day_sum = if day == 1 { rech_sum } else { 0 };
+                va_reward.push((
+                    dk,
+                    vmap!(
+                        "achieved" => ach,
+                        "received" => rec,
+                        "recharge_gold_sum" => u64_to_amf3(day_sum),
+                    ),
+                ));
+            }
+            let reached = i32::from(obj_u64(st, "reached", 0) > 0 || achieved_days >= 5);
             vmap!(
-                "1" => vmap!(
-                    "achieved" => achieved,
-                    "received" => day1_rec,
-                    "recharge_gold_sum" => u64_to_amf3(rech_sum),
-                ),
+                "gift" => gift,
+                "reached" => reached,
                 "raffle" => raffle_left,
-                "va_reward" => Value::empty_array(),
+                "va_reward" => Value::map(va_reward),
             )
+        }),
+
+        "activityFestivalCeremony.getInfo" => ctx.read_profile(|p| {
+            let st = sub_obj_ref(p, "act_festival_ceremony");
+            let score_num = obj_u64(st, "score_num", 0);
+            let rech_num = obj_u64(st, "recharge_num", p.gold_recharge_accum_all);
+            let dt_time = obj_u64(st, "dt_score_time", 0);
+            vmap!(
+                "score_num" => u64_to_amf3(score_num),
+                "recharge_num" => u64_to_amf3(rech_num),
+                "dt_score_time" => u64_to_amf3(dt_time),
+                "va_score" => nested_amf_ref(st, "va_score"),
+                "va_recharge" => nested_amf_ref(st, "va_recharge"),
+            )
+        }),
+
+        "activitySaveGoldExchange.getInfo" => ctx.read_profile(|p| {
+            let st = sub_obj_ref(p, "act_save_gold_exchange");
+            let gold_num = obj_u64(st, "gold_num", p.gold_recharge_accum_all / 10);
+            let score = obj_u64(st, "score", 0);
+            let ticket = obj_u64(st, "ticket", 0);
+            vmap!(
+                "gold_num" => u64_to_amf3(gold_num),
+                "score" => u64_to_amf3(score),
+                "ticket" => u64_to_amf3(ticket),
+                "va_data" => vmap!(
+                    "task" => nested_amf_ref(st, "task"),
+                    "goods" => nested_amf_ref(st, "goods"),
+                    "reward" => nested_amf_ref(st, "reward"),
+                ),
+            )
+        }),
+
+        "activityAnniversary6Shop.getInfo" => ctx.read_profile(|p| {
+            let st = sub_obj_ref(p, "act_six_year_shop");
+            vmap!("buyInfo" => nested_amf_ref(st, "buyInfo"))
         }),
         _ => None,
     }

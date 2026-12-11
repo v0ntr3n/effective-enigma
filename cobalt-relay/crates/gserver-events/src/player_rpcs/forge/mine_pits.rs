@@ -13,7 +13,14 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
         | "worldMine.getPageInfo" => {
             let (state_key, is_cs) = mine_state_key(m);
             let is_my = m.ends_with(".getMyPageInfo");
-            settle_expired_mine_captures_if_needed(ctx.store, uid, state_key, now_ts);
+            let settle_pushes = settle_expired_mine_captures_if_needed(
+                ctx.store,
+                ctx.gameplay,
+                uid,
+                is_tm,
+                state_key,
+                now_ts,
+            );
             let Some(caller_snapshot) = ctx.store.get_player(uid) else {
                 return rpc_err("player_missing");
             };
@@ -75,39 +82,60 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                     (pid.to_string(), Value::dense_array(pos_dense))
                 })
                 .collect();
-            rpc_ok(Value::Array {
-                dense: Vec::new(),
-                assoc: out_pages,
-            })
+            rpc_ok_with_pushes(
+                Value::Array {
+                    dense: Vec::new(),
+                    assoc: out_pages,
+                },
+                settle_pushes,
+            )
         }
 
         "mine.getTechInfo" | "worldMine.getTechInfo" => {
             let (state_key, _) = mine_state_key(m);
-            settle_expired_mine_captures_if_needed(ctx.store, uid, state_key, now_ts);
-            ctx.read_profile(|p| {
-                let st = p.va_config.get(state_key);
-                let cap_time = st
-                    .and_then(|v| v.get("capture_time"))
-                    .and_then(PlayerJson::as_u64)
-                    .unwrap_or(0);
-                let opened: Vec<Value> = st
-                    .and_then(|v| v.get("opened_tech"))
-                    .and_then(PlayerJson::as_array)
-                    .map(|arr| {
-                        arr.iter()
-                            .filter_map(PlayerJson::as_i64)
-                            .map(|id| Value::Int(id as i32))
-                            .collect()
-                    })
-                    .unwrap_or_default();
-                vmap!("capture_time" => cap_time, "opened_tech" => Value::dense_array(opened))
-            })
+            let settle_pushes = settle_expired_mine_captures_if_needed(
+                ctx.store,
+                ctx.gameplay,
+                uid,
+                is_tm,
+                state_key,
+                now_ts,
+            );
+            let Some(p) = ctx.store.get_player(uid) else {
+                return rpc_err("player_missing");
+            };
+            let st = p.va_config.get(state_key);
+            let cap_time = st
+                .and_then(|v| v.get("capture_time"))
+                .and_then(PlayerJson::as_u64)
+                .unwrap_or(0);
+            let opened: Vec<Value> = st
+                .and_then(|v| v.get("opened_tech"))
+                .and_then(PlayerJson::as_array)
+                .map(|arr| {
+                    arr.iter()
+                        .filter_map(PlayerJson::as_i64)
+                        .map(|id| Value::Int(id as i32))
+                        .collect()
+                })
+                .unwrap_or_default();
+            rpc_ok_with_pushes(
+                vmap!("capture_time" => cap_time, "opened_tech" => Value::dense_array(opened)),
+                settle_pushes,
+            )
         }
 
         "mine.openTech" | "worldMine.openTech" => {
             let (state_key, _) = mine_state_key(m);
             let tech_id = arg_i64(req, 0).unwrap_or(1).clamp(1, 6) as u32;
-            settle_expired_mine_captures_if_needed(ctx.store, uid, state_key, now_ts);
+            let _ = settle_expired_mine_captures_if_needed(
+                ctx.store,
+                ctx.gameplay,
+                uid,
+                is_tm,
+                state_key,
+                now_ts,
+            );
             ctx.mutate_sync_user(
                 |p| {
                     let mut st = p
@@ -142,56 +170,6 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
             )
         }
 
-        "mine.quickSearch" | "worldMine.quickSearch" => {
-            let (state_key, is_cs) = mine_state_key(m);
-            let page_id: i64 = if arg_i64(req, 0).unwrap_or(1) == 2 {
-                2001
-            } else {
-                1001
-            };
-            let Some(caller_snapshot) = ctx.store.get_player(uid) else {
-                return rpc_err("player_missing");
-            };
-            let shared_pits = load_shared_mine_pits(
-                ctx.store,
-                is_cs,
-                is_tm,
-                now_ts,
-                Some((caller_snapshot, state_key)),
-            );
-            let pos_dense: Vec<Value> = shared_pits
-                .values()
-                .filter(|pit| pit.get("page").and_then(PlayerJson::as_i64).unwrap_or(0) == page_id)
-                .map(|pit| build_shared_mine_pit_dto(ctx.store, pit, is_cs, state_key))
-                .collect();
-            rpc_ok(vmap!(
-                "ret" => "ok",
-                "pageInfo" => Value::map([(page_id.to_string(), Value::dense_array(pos_dense))])
-            ))
-        }
-
-        "mine.getEnemyInfo" | "worldMine.getEnemyInfo" => {
-            let (state_key, _) = mine_state_key(m);
-            ctx.read_profile(|p| {
-                p.va_config
-                    .get(state_key)
-                    .and_then(|v| v.get("enemies"))
-                    .map(player_json_to_amf3)
-                    .unwrap_or_else(Value::empty_array)
-            })
-        }
-
-        "mine.getAllReport" | "worldMine.getAllReport" => {
-            let (state_key, _) = mine_state_key(m);
-            ctx.read_profile(|p| {
-                p.va_config
-                    .get(state_key)
-                    .and_then(|v| v.get("reports"))
-                    .map(player_json_to_amf3)
-                    .unwrap_or_else(Value::empty_array)
-            })
-        }
-
         "mine.attack"
         | "worldMine.attack"
         | "mine.grabPit"
@@ -205,7 +183,14 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
             let position = arg_i64(req, 1).unwrap_or(1).clamp(1, 9) as u32;
             let max_caps = if is_cs { 1usize } else { 2usize };
             let key = format!("{page}_{position}");
-            settle_expired_mine_captures_if_needed(ctx.store, uid, state_key, now_ts);
+            let settle_pushes = settle_expired_mine_captures_if_needed(
+                ctx.store,
+                ctx.gameplay,
+                uid,
+                is_tm,
+                state_key,
+                now_ts,
+            );
 
             let (
                 mut shared_pits,
@@ -353,15 +338,32 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
             );
             ctx.gameplay.copy.record_battle(sim.clone());
 
+            let capture_gold = if is_cs {
+                mine_cs_prop_spec(mine_cs_template_id(page, position)).2
+            } else {
+                0
+            };
+            let def_name_for_rep = existing_pit
+                .as_ref()
+                .and_then(|pit| pit.get("uname").and_then(PlayerJson::as_str))
+                .unwrap_or("Thủ Vệ Thành")
+                .to_owned();
+            let def_sid_for_rep = existing_pit
+                .as_ref()
+                .and_then(|pit| pit.get("server_id").and_then(PlayerJson::as_u64))
+                .unwrap_or(u64::from(attacker_sid)) as u32;
             if let Err(e) = ctx.store.mutate_player(uid, now_ts, |p| {
                 p.consume_currency(CurrencyType::Execution, 5, now_ts)?;
+                if capture_gold > 0 && p.currency(CurrencyType::Gold) >= capture_gold {
+                    p.consume_currency(CurrencyType::Gold, capture_gold, now_ts)?;
+                }
+                let mut st = p
+                    .va_config
+                    .get(state_key)
+                    .and_then(PlayerJson::as_object)
+                    .cloned()
+                    .unwrap_or_default();
                 if sim.is_win {
-                    let mut st = p
-                        .va_config
-                        .get(state_key)
-                        .and_then(PlayerJson::as_object)
-                        .cloned()
-                        .unwrap_or_default();
                     let caps = st
                         .entry("captures".into())
                         .or_insert_with(PlayerJson::empty_object)
@@ -376,80 +378,128 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                             ("extend_num".into(), PlayerJson::from(0u32)),
                         ])),
                     );
-                    p.va_config.insert(state_key.into(), PlayerJson::Object(st));
                 }
+                push_mine_report(
+                    &mut st,
+                    sim.is_win,
+                    &def_name_for_rep,
+                    def_sid_for_rep,
+                    page,
+                    position,
+                    now_ts,
+                );
+                p.va_config.insert(state_key.into(), PlayerJson::Object(st));
                 Ok(())
             }) {
                 return rpc_err(map_player_err(e));
             }
 
             let mut peer_pushes = Vec::new();
-            let extra = if sim.is_win {
+            let mut extra = settle_pushes;
+            if sim.is_win {
                 if prev_owner_uid > 0
                     && prev_owner_uid != uid
                     && ctx.store.get_player(prev_owner_uid).is_some()
                 {
-                    let _ = ctx.store.mutate_player(prev_owner_uid, now_ts, |prev_p| {
-                        settle_expired_mine_captures_in_profile(prev_p, state_key, now_ts);
-                        let bonus_bps = mine_tech_bonus(prev_p.va_config.get(state_key));
-                        let mut pst = prev_p
-                            .va_config
-                            .get(state_key)
-                            .and_then(PlayerJson::as_object)
-                            .cloned()
-                            .unwrap_or_default();
-                        if let Some(old_cap) = pst
-                            .get_mut("captures")
-                            .and_then(PlayerJson::as_object_mut)
-                            .and_then(|c| c.remove(&key))
-                        {
-                            let bt = old_cap
-                                .get("begin_time")
-                                .and_then(PlayerJson::as_u64)
-                                .unwrap_or(now_ts);
-                            let ext = old_cap
-                                .get("extend_num")
-                                .and_then(PlayerJson::as_u64)
-                                .unwrap_or(0);
-                            let elapsed = now_ts.saturating_sub(bt).min(pit_max_duration_secs(ext));
-                            let prev_ct = pst
-                                .get("capture_time")
-                                .and_then(PlayerJson::as_u64)
-                                .unwrap_or(0);
-                            pst.insert(
-                                "capture_time".into(),
-                                PlayerJson::from(prev_ct.saturating_add(elapsed)),
+                    let prev_settled = ctx
+                        .store
+                        .mutate_player(prev_owner_uid, now_ts, |prev_p| {
+                            let mut settled =
+                                settle_expired_mine_captures_in_profile(prev_p, state_key, now_ts);
+                            let bonus_bps = mine_tech_bonus(prev_p.va_config.get(state_key));
+                            let mut pst = prev_p
+                                .va_config
+                                .get(state_key)
+                                .and_then(PlayerJson::as_object)
+                                .cloned()
+                                .unwrap_or_default();
+                            if let Some(old_cap) = pst
+                                .get_mut("captures")
+                                .and_then(PlayerJson::as_object_mut)
+                                .and_then(|c| c.remove(&key))
+                            {
+                                let bt = old_cap
+                                    .get("begin_time")
+                                    .and_then(PlayerJson::as_u64)
+                                    .unwrap_or(now_ts);
+                                let ext = old_cap
+                                    .get("extend_num")
+                                    .and_then(PlayerJson::as_u64)
+                                    .unwrap_or(0);
+                                let elapsed =
+                                    now_ts.saturating_sub(bt).min(pit_max_duration_secs(ext));
+                                let prev_ct = pst
+                                    .get("capture_time")
+                                    .and_then(PlayerJson::as_u64)
+                                    .unwrap_or(0);
+                                pst.insert(
+                                    "capture_time".into(),
+                                    PlayerJson::from(prev_ct.saturating_add(elapsed)),
+                                );
+                                if !is_cs {
+                                    prev_p.grant_currency(
+                                        CurrencyType::Copper,
+                                        mine_settle_copper_reward(
+                                            elapsed.max(30),
+                                            25_000,
+                                            50,
+                                            bonus_bps,
+                                        ),
+                                        now_ts,
+                                    );
+                                }
+                                settled.push(SettledMineCapture {
+                                    is_cs,
+                                    page,
+                                    pos: position,
+                                    elapsed: elapsed.max(30),
+                                    bonus_bps,
+                                });
+                            }
+                            let mut enemies = pst
+                                .get("enemies")
+                                .and_then(PlayerJson::as_array)
+                                .map(<[PlayerJson]>::to_vec)
+                                .unwrap_or_default();
+                            push_capped_history(
+                                &mut enemies,
+                                PlayerJson::Object(BTreeMap::from([
+                                    ("uid".into(), PlayerJson::from(uid)),
+                                    ("pid".into(), PlayerJson::from(attacker_pid)),
+                                    ("server_id".into(), PlayerJson::from(attacker_sid)),
+                                    ("uname".into(), PlayerJson::from(attacker_name.clone())),
+                                    ("page".into(), PlayerJson::from(page)),
+                                    ("position".into(), PlayerJson::from(position)),
+                                    ("attack_num".into(), PlayerJson::from(1u32)),
+                                    ("update_time".into(), PlayerJson::from(now_ts)),
+                                ])),
                             );
-                            prev_p.grant_currency(
-                                CurrencyType::Copper,
-                                mine_settle_copper_reward(elapsed.max(30), 25_000, 50, bonus_bps),
+                            pst.insert("enemies".into(), PlayerJson::Array(enemies));
+                            push_mine_report(
+                                &mut pst,
+                                false,
+                                &attacker_name,
+                                attacker_sid,
+                                page,
+                                position,
                                 now_ts,
                             );
-                        }
-                        let mut enemies = pst
-                            .get("enemies")
-                            .and_then(PlayerJson::as_array)
-                            .map(<[PlayerJson]>::to_vec)
-                            .unwrap_or_default();
-                        push_capped_history(
-                            &mut enemies,
-                            PlayerJson::Object(BTreeMap::from([
-                                ("uid".into(), PlayerJson::from(uid)),
-                                ("pid".into(), PlayerJson::from(attacker_pid)),
-                                ("server_id".into(), PlayerJson::from(attacker_sid)),
-                                ("uname".into(), PlayerJson::from(attacker_name)),
-                                ("page".into(), PlayerJson::from(page)),
-                                ("position".into(), PlayerJson::from(position)),
-                                ("attack_num".into(), PlayerJson::from(1u32)),
-                                ("update_time".into(), PlayerJson::from(now_ts)),
-                            ])),
-                        );
-                        pst.insert("enemies".into(), PlayerJson::Array(enemies));
-                        prev_p
-                            .va_config
-                            .insert(state_key.into(), PlayerJson::Object(pst));
-                        Ok(())
-                    });
+                            prev_p
+                                .va_config
+                                .insert(state_key.into(), PlayerJson::Object(pst));
+                            Ok(settled)
+                        })
+                        .unwrap_or_default();
+                    for env in deliver_mine_settlements_to_reward_center(
+                        ctx.store,
+                        ctx.gameplay,
+                        prev_owner_uid,
+                        is_tm,
+                        &prev_settled,
+                        now_ts,
+                    ) {
+                        peer_pushes.push((prev_owner_uid, env));
+                    }
                 }
 
                 let dto = {
@@ -479,10 +529,8 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                         mine_refresh_push(is_cs, is_tm, dto.clone(), now_i64),
                     ));
                 }
-                vec![mine_refresh_push(is_cs, is_tm, dto, now_i64)]
-            } else {
-                Vec::new()
-            };
+                extra.push(mine_refresh_push(is_cs, is_tm, dto, now_i64));
+            }
 
             let (fight_ret_bytes, battle_bytes) = sim.to_both_report_bytes();
             let is_win = sim.is_win;
@@ -497,91 +545,6 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                     "fightRet" => Value::ByteArray(fight_ret_bytes),
                 )
             })
-        }
-
-        "mine.endCapture" | "worldMine.endCapture" => {
-            let (state_key, is_cs) = mine_state_key(m);
-            let page = arg_i64(req, 0).unwrap_or(1001).max(1) as u32;
-            let position = arg_i64(req, 1).unwrap_or(1).clamp(1, 9) as u32;
-            let key = format!("{page}_{position}");
-            settle_expired_mine_captures_if_needed(ctx.store, uid, state_key, now_ts);
-
-            let mut shared_pits = {
-                let Some(caller_ref) = ctx.store.get_player(uid) else {
-                    return rpc_err("player_missing");
-                };
-                load_shared_mine_pits(
-                    ctx.store,
-                    is_cs,
-                    is_tm,
-                    now_ts,
-                    Some((caller_ref, state_key)),
-                )
-            };
-            let owned_pit = shared_pits
-                .get(&key)
-                .filter(|pit| pit.get("occupant_uid").and_then(PlayerJson::as_u64) == Some(uid))
-                .cloned();
-            let Some(pit) = owned_pit else {
-                return rpc_ok_ret("not_owner");
-            };
-
-            shared_pits.remove(&key);
-            save_shared_mine_pits(ctx.store, is_cs, is_tm, &shared_pits, now_ts);
-
-            let bt = pit
-                .get("begin_time")
-                .and_then(PlayerJson::as_u64)
-                .unwrap_or(now_ts);
-            let ext = pit
-                .get("extend_num")
-                .and_then(PlayerJson::as_u64)
-                .unwrap_or(0);
-            if let Err(e) = ctx.store.mutate_player(uid, now_ts, |p| {
-                let bonus_bps = mine_tech_bonus(p.va_config.get(state_key));
-                let mut st = p
-                    .va_config
-                    .get(state_key)
-                    .and_then(PlayerJson::as_object)
-                    .cloned()
-                    .unwrap_or_default();
-                if let Some(caps) = st.get_mut("captures").and_then(PlayerJson::as_object_mut) {
-                    caps.remove(&key);
-                }
-                let elapsed = now_ts.saturating_sub(bt).min(pit_max_duration_secs(ext));
-                let prev_ct = st
-                    .get("capture_time")
-                    .and_then(PlayerJson::as_u64)
-                    .unwrap_or(0);
-                st.insert(
-                    "capture_time".into(),
-                    PlayerJson::from(prev_ct.saturating_add(elapsed)),
-                );
-                p.va_config.insert(state_key.into(), PlayerJson::Object(st));
-                p.grant_currency(
-                    CurrencyType::Copper,
-                    mine_settle_copper_reward(elapsed.max(60), 50_000, 100, bonus_bps),
-                    now_ts,
-                );
-                Ok(())
-            }) {
-                return rpc_err(map_player_err(e));
-            }
-            let extra = vec![mine_refresh_push(
-                is_cs,
-                is_tm,
-                build_mine_clear_dto(is_cs, page as i32, position as i32),
-                now_i64,
-            )];
-            ctx.finish_sync(
-                None,
-                &[],
-                true,
-                extra,
-                Vec::new(),
-                false,
-                |_| vmap!("ret" => "ok"),
-            )
         }
         _ => None,
     }

@@ -5,7 +5,19 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, m: &str) -> RpcResult {
     let _ = now_ts;
     match m {
         "discount.getInfo" | "mergeDiscount.getInfo" => {
-            ctx.read_profile(|p| json_map_to_amf(sub_obj_ref(p, "festival_discount")))
+            let today = gserver_player::utc7_day_index(now_ts);
+            ctx.read_profile(|p| {
+                let saved_day = p
+                    .event_state
+                    .get("festival_discount_day")
+                    .and_then(PlayerJson::as_u64)
+                    .unwrap_or(u64::MAX);
+                if saved_day == today {
+                    json_map_to_amf(sub_obj_ref(p, "festival_discount"))
+                } else {
+                    Value::empty_array()
+                }
+            })
         }
 
         "activityDoubleGift.getInfo" => ctx.read_profile(build_double_gift_info_value),
@@ -202,7 +214,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, m: &str) -> RpcResult {
             vmap!(
                 "cross_guild_uid" => 0,
                 "cross_guild_position" => 0,
-                "new_cart_quality" => 1,
+                "new_cart_quality" => vmap!("1" => 1, "2" => 1, "3" => 1),
                 "self_cart" => Value::empty_array(),
                 "group_cart" => Value::empty_array(),
                 "fast_cart" => Value::empty_array(),

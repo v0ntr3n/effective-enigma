@@ -11,7 +11,8 @@ pub mod world_rpcs;
 
 pub use event_pay::{grant_triplets, try_handle_event_or_pay_rpc};
 pub use player_rpcs::{
-    load_praise_counts, normalize_player_method, try_handle_player_rpc, vip_gift_gold_cost,
-    vip_gift_reward_triplets, PlayerRpcSuccess,
+    load_praise_counts, normalize_player_method, settle_all_expired_mines_for_rollover,
+    try_handle_player_rpc, vip_gift_gold_cost, vip_gift_reward_triplets, PlayerRpcSuccess,
+    REWARD_SOURCE_MINE_CAPTURE, REWARD_SOURCE_WORLD_MINE_CAPTURE,
 };
 pub use rpc_ctx::{build_user_update_env, parse_optional_nonneg_u32, parse_optional_positive_u32};

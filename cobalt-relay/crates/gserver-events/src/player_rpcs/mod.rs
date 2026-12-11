@@ -4,6 +4,7 @@ mod forge;
 mod gear;
 mod hero;
 pub(crate) mod mine;
+pub(crate) mod mine_settle;
 mod pvp;
 mod quality_tier;
 #[cfg(test)]
@@ -22,6 +23,10 @@ use economy::{handle_refinery_decompose_or_reborn, try_handle_economy_bag_rpc};
 use forge::try_handle_forge_mine_progression_rpc;
 use gear::try_handle_gear_subsystem_rpc;
 use hero::try_handle_hero_formation_rpc;
+pub use mine::{
+    settle_all_expired_mines_for_rollover, REWARD_SOURCE_MINE_CAPTURE,
+    REWARD_SOURCE_WORLD_MINE_CAPTURE,
+};
 use pvp::try_handle_pvp_cross_modes_rpc;
 use quality_tier::handle_quality_promotion;
 

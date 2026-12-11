@@ -11,7 +11,7 @@ use crate::rpc_ctx::{
     arg_val, parse_optional_nonneg_u32, parse_optional_positive_u32, parse_optional_positive_u64,
     rpc_err, rpc_ok, vmap, RpcCtx, RpcResult,
 };
-use gserver_gameplay::state_sync::dto_to_amf3;
+use gserver_gameplay::state_sync::{dto_to_amf3, u64_to_amf3};
 
 use crate::event_pay::helpers::{
     add_eight_years_currency, build_quarter_info_value, build_week_gift_info_value,

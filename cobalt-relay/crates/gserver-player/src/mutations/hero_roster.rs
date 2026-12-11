@@ -377,10 +377,13 @@ impl PlayerProfile {
                 "partner slot must be in 1..=12, got {slot}"
             )));
         }
+        if self.formation.partner.contains_key(&slot) {
+            return Ok(());
+        }
         if gold_cost > 0 {
             self.consume_currency(CurrencyType::Gold, gold_cost, now_ts)?;
         }
-        self.formation.partner.entry(slot).or_insert(0);
+        self.formation.partner.insert(slot, 0);
         self.bump_revision();
         Ok(())
     }
@@ -419,10 +422,13 @@ impl PlayerProfile {
                 "buddy slot must be in 1..=8, got {slot}"
             )));
         }
+        if self.formation.buddy.contains_key(&slot) {
+            return Ok(());
+        }
         if gold_cost > 0 {
             self.consume_currency(CurrencyType::Gold, gold_cost, now_ts)?;
         }
-        self.formation.buddy.entry(slot).or_insert(0);
+        self.formation.buddy.insert(slot, 0);
         self.formation.buddy_level_info.entry(slot).or_insert(1);
         self.bump_revision();
         Ok(())

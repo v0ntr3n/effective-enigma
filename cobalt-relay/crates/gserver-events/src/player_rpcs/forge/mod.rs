@@ -12,6 +12,7 @@ mod castle_and_starplay;
 mod equipment_reinforce;
 mod godarm_and_spirit;
 mod halidom_and_beauty;
+mod mine_end_capture;
 mod mine_pits;
 
 pub(super) fn try_handle_forge_mine_progression_rpc(
@@ -22,6 +23,7 @@ pub(super) fn try_handle_forge_mine_progression_rpc(
     equipment_reinforce::try_handle(ctx, req, m)
         .or_else(|| godarm_and_spirit::try_handle(ctx, req, m))
         .or_else(|| mine_pits::try_handle(ctx, req, m))
+        .or_else(|| mine_end_capture::try_handle(ctx, req, m))
         .or_else(|| castle_and_starplay::try_handle(ctx, req, m))
         .or_else(|| halidom_and_beauty::try_handle(ctx, req, m))
 }

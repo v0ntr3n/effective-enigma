@@ -8,6 +8,7 @@ pub mod cross_guild;
 pub mod engine;
 pub mod festival_conf;
 pub mod mail;
+pub mod mail_types;
 pub mod player;
 pub mod protocol;
 pub mod shop_pub;

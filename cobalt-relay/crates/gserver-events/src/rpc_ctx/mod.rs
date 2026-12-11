@@ -62,9 +62,14 @@ pub(crate) use vmap;
 
 #[inline]
 pub(crate) fn rpc_ok(ret: Value) -> RpcResult {
+    rpc_ok_with_pushes(ret, Vec::new())
+}
+
+#[inline]
+pub(crate) fn rpc_ok_with_pushes(ret: Value, caller_pushes: Vec<S2cEnvelope>) -> RpcResult {
     Some(Ok(PlayerRpcSuccess {
         ret,
-        caller_pushes: Vec::new(),
+        caller_pushes,
         peer_pushes: Vec::new(),
         refresh_roles_pid: None,
     }))

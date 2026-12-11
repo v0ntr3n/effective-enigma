@@ -29,6 +29,7 @@ mod battle_pass_and_social;
 mod growth_and_vip_funds;
 mod rebate_and_clan_events;
 mod recharge_and_discount;
+mod rotating_claims;
 
 pub(crate) fn try_handle_recruit_exchange_rpc(
     ctx: &mut RpcCtx<'_>,
@@ -39,4 +40,5 @@ pub(crate) fn try_handle_recruit_exchange_rpc(
         .or_else(|| recharge_and_discount::try_handle(ctx, req, m))
         .or_else(|| battle_pass_and_social::try_handle(ctx, req, m))
         .or_else(|| rebate_and_clan_events::try_handle(ctx, req, m))
+        .or_else(|| rotating_claims::try_handle(ctx, req, m))
 }

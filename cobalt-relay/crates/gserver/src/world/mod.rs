@@ -28,6 +28,7 @@ use crate::peer_tx::PeerTx;
 
 mod auth_login;
 mod auth_stage_a;
+mod daily_rollover;
 mod dispatch;
 mod peers;
 
@@ -35,6 +36,10 @@ mod peers;
 mod tests;
 #[cfg(test)]
 mod tests_daily_rollover;
+#[cfg(test)]
+mod tests_events_partner_tower;
+#[cfg(test)]
+mod tests_world_mine_and_events;
 
 use self::auth_login::ReconnectTicketState;
 

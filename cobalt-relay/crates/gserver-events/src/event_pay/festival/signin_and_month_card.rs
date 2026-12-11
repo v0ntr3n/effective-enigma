@@ -370,9 +370,13 @@ pub(super) fn try_handle(
                         ey.insert("edict_info".into(), PlayerJson::Object(ei));
                     }
                     "activity8Years.recvLuckyDailyReward" => {
-                        if obj_bool(&ey, "lucky_daily_reward", false) {
+                        let day_bucket = gserver_player::utc7_day_index(now_ts);
+                        if obj_u64(&ey, "lucky_daily_day", u64::MAX) == day_bucket
+                            && obj_bool(&ey, "lucky_daily_reward", false)
+                        {
                             return Err(PlayerError::InvalidParameter("have received".into()));
                         }
+                        ey.insert("lucky_daily_day".into(), PlayerJson::from(day_bucket));
                         ey.insert("lucky_daily_reward".into(), PlayerJson::Bool(true));
                         rewards.extend_from_slice(&[(2, 0, 100), (4, 22_102, 2)]);
                     }
@@ -423,11 +427,17 @@ pub(super) fn try_handle(
                         rewards.extend_from_slice(&[(2, 0, 100), (4, 22_102, 2)]);
                     }
                     "activity8Years.recvTaskReward" => {
-                        let mut tc = obj_nested(&ey, "task_claimed");
+                        let day_bucket = gserver_player::utc7_day_index(now_ts);
+                        let mut tc = if obj_u64(&ey, "task_day_bucket", u64::MAX) == day_bucket {
+                            obj_nested(&ey, "task_claimed")
+                        } else {
+                            BTreeMap::new()
+                        };
                         if obj_bool(&tc, &k, false) {
                             return Err(PlayerError::InvalidParameter("have received".into()));
                         }
                         tc.insert(k, PlayerJson::Bool(true));
+                        ey.insert("task_day_bucket".into(), PlayerJson::from(day_bucket));
                         ey.insert("task_claimed".into(), PlayerJson::Object(tc));
                         rewards.extend_from_slice(&[(94, 0, 30), (95, 0, 1), (2, 0, 88)]);
                     }

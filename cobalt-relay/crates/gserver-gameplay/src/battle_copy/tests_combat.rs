@@ -743,13 +743,22 @@ mod unit_tests_combat {
             "fight_force_not_enough"
         );
 
-        // Weak Lv.1 attacking Purgatory floor 1 (`50_000_001..50_000_006`, ~2M HP) loses simulation -> spoofing `pass(..., is_win=true)` MUST fail!
+        // Client-authoritative defeat (`is_win = false`) returns clean `"fail"` without advancing
+        // Purgatory progress, while client-authoritative victory (`is_win = true`) with a valid
+        // pending battle settles cleanly (`"ok"`) instead of rejecting with `battle_lost` and
+        // freezing `DotaEliteFightScene` / `DotaPurgatoryFightScene`.
         dota.attack_mode(&weak, 2, 1, false, &mut copy).unwrap();
         assert_eq!(
-            dota.pass(&mut weak, 2, 1, true, TS).unwrap_err(),
-            "battle_lost"
+            dota.pass(&mut weak, 2, 1, false, TS).unwrap().0.as_str(),
+            Some("fail")
         );
         assert_eq!(dota.players[&weak.uid].purgatory_max_layer, 0);
+        dota.attack_mode(&weak, 2, 1, false, &mut copy).unwrap();
+        assert_eq!(
+            dota.pass(&mut weak, 2, 1, true, TS).unwrap().0.as_str(),
+            Some("ok")
+        );
+        assert_eq!(dota.players[&weak.uid].purgatory_max_layer, 1);
 
         // Strong geared player climbs floors 1..=5 sequentially and opens box once at floor 5
         for fl in 1..=5u32 {

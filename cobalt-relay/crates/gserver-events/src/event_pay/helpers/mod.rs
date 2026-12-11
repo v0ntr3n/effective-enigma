@@ -1,12 +1,14 @@
 pub type Triplet = (u32, u32, u64);
 
 mod builders;
+mod eight_years_info;
 mod state_ops;
 mod tables_daily;
 mod tables_recharge;
 mod tables_week_gift;
 
 pub(crate) use builders::*;
+pub(crate) use eight_years_info::build_eight_years_info;
 pub(crate) use state_ops::*;
 pub(crate) use tables_daily::*;
 pub(crate) use tables_recharge::*;

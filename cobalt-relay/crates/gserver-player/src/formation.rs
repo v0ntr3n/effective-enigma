@@ -403,7 +403,7 @@ impl FormationState {
             }
         }
         let (partner_val, arr_little_friend) =
-            Self::serialize_support_map(&self.partner, 6, heroes);
+            Self::serialize_support_map(&self.partner, 12, heroes);
         let (buddy_val, _) = Self::serialize_support_map(&self.buddy, 8, heroes);
 
         let mut buddy_lv_obj = BTreeMap::new();
@@ -581,7 +581,7 @@ impl FormationState {
             }
         }
         let (partner_val, arr_little_friend) =
-            Self::serialize_support_map(&self.partner, 6, &profile.heroes);
+            Self::serialize_support_map(&self.partner, 12, &profile.heroes);
         let (buddy_val, _) = Self::serialize_support_map(&self.buddy, 8, &profile.heroes);
 
         let squad_stats = profile.compute_squad_combat_stats();

@@ -84,6 +84,11 @@ impl ArenaEngine {
             self.claimed_num_rewards.remove(&uid);
         }
     }
+
+    /// Returns the player's current registered Arena rank (defaulting to `16` if not yet ranked).
+    pub fn current_rank_for_rollover(&self, uid: u64) -> u32 {
+        self.uid_to_pos.get(&uid).copied().unwrap_or(16).max(1)
+    }
 }
 
 impl WorldBossAndRebelEngine {

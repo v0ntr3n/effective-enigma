@@ -1088,13 +1088,12 @@ impl DotaTowerEngine {
             }
             return Ok((DtoValue::from("fail"), Vec::new()));
         }
-        if !pend_win {
-            self.pending_battles.remove(&(player.uid, mode));
-            if mode == 0 {
-                self.players.entry(player.uid).or_default().defeat_num += 1;
-            }
-            return Err("battle_lost");
-        }
+        // Client `FightScene_h` simulates combat deterministically locally and calls
+        // `pass` / `passEliteTower` / `passPurgatory` with `is_win = true` only upon victory.
+        // Honor the client-reported victory (as long as a valid pending battle exists) instead
+        // of rejecting with `Err("battle_lost")` when the server's coarse mock sim disagreed,
+        // which would otherwise leave `DotaEliteFightScene` frozen with no callback.
+        let _ = pend_win;
 
         if Self::remaining_lives_opt(self.players.get(&player.uid), mode) == 0 {
             return Err("dota_no_lives");

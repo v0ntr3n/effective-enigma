@@ -1,9 +1,19 @@
 use crate::rpc_ctx::vmap;
 use gserver_gameplay::engine::GameplayEngine;
 use gserver_gameplay::state_sync::dto_to_amf3;
-use gserver_player::{CurrencyType, JsonValue as PlayerJson, PlayerProfile, PlayerStore};
+use gserver_player::{JsonValue as PlayerJson, PlayerProfile, PlayerStore};
 use gserver_protocol::{S2cEnvelope, Value};
 use std::collections::BTreeMap;
+
+pub(super) use super::mine_settle::{
+    deliver_mine_settlements_to_reward_center, mine_cs_prop_spec, mine_cs_quick_search_page,
+    mine_cs_template_id, push_mine_report, settle_expired_mine_captures_if_needed,
+    settle_expired_mine_captures_in_profile, SettledMineCapture,
+};
+pub use super::mine_settle::{
+    settle_all_expired_mines_for_rollover, REWARD_SOURCE_MINE_CAPTURE,
+    REWARD_SOURCE_WORLD_MINE_CAPTURE,
+};
 
 pub(super) fn mine_state_key(m: &str) -> (&'static str, bool) {
     let is_cs = m.starts_with("worldMine.");
@@ -56,119 +66,6 @@ pub(super) fn mine_settle_copper_reward(
     apply_mine_tech_bonus(base, bonus_bps)
 }
 
-fn has_expired_mine_capture(p: &PlayerProfile, state_key: &str, now_ts: u64) -> bool {
-    let Some(caps) = p
-        .va_config
-        .get(state_key)
-        .and_then(|v| v.get("captures"))
-        .and_then(PlayerJson::as_object)
-    else {
-        return false;
-    };
-    caps.values().any(|cap| {
-        let bt = cap
-            .get("begin_time")
-            .and_then(PlayerJson::as_u64)
-            .unwrap_or(0);
-        let ext = cap
-            .get("extend_num")
-            .and_then(PlayerJson::as_u64)
-            .unwrap_or(0);
-        bt > 0 && now_ts >= bt.saturating_add(pit_max_duration_secs(ext))
-    })
-}
-
-/// Settles all expired mine captures in `p.va_config[state_key]["captures"]` strictly once:
-/// credits each pit's full earned occupation duration into `capture_time`, grants Copper with
-/// `mine_tech_bonus` (`+5%` per unlocked Thuật Đốn Gỗ tier), and removes the expired entry.
-pub(super) fn settle_expired_mine_captures_in_profile(
-    p: &mut PlayerProfile,
-    state_key: &str,
-    now_ts: u64,
-) -> u64 {
-    if !has_expired_mine_capture(p, state_key, now_ts) {
-        return 0;
-    }
-    let Some(mut st) = p
-        .va_config
-        .get(state_key)
-        .and_then(PlayerJson::as_object)
-        .cloned()
-    else {
-        return 0;
-    };
-    let bonus_bps = mine_tech_bonus(p.va_config.get(state_key));
-    let mut expired_entries: Vec<(String, u64)> = Vec::new();
-    if let Some(caps) = st.get("captures").and_then(PlayerJson::as_object) {
-        for (k, cap) in caps {
-            let bt = cap
-                .get("begin_time")
-                .and_then(PlayerJson::as_u64)
-                .unwrap_or(0);
-            let ext = cap
-                .get("extend_num")
-                .and_then(PlayerJson::as_u64)
-                .unwrap_or(0);
-            let dur = pit_max_duration_secs(ext);
-            if bt > 0 && now_ts >= bt.saturating_add(dur) {
-                expired_entries.push((k.clone(), dur));
-            }
-        }
-    }
-    if expired_entries.is_empty() {
-        return 0;
-    }
-    let mut settled_secs = 0u64;
-    let mut total_copper = 0u64;
-    if let Some(caps) = st.get_mut("captures").and_then(PlayerJson::as_object_mut) {
-        for (k, dur) in expired_entries {
-            if caps.remove(&k).is_some() {
-                settled_secs = settled_secs.saturating_add(dur);
-                total_copper = total_copper
-                    .saturating_add(mine_settle_copper_reward(dur, 50_000, 100, bonus_bps));
-            }
-        }
-    }
-    if settled_secs > 0 {
-        let prev_ct = st
-            .get("capture_time")
-            .and_then(PlayerJson::as_u64)
-            .unwrap_or(0);
-        st.insert(
-            "capture_time".into(),
-            PlayerJson::from(prev_ct.saturating_add(settled_secs)),
-        );
-        p.va_config.insert(state_key.into(), PlayerJson::Object(st));
-        if total_copper > 0 {
-            p.grant_currency(CurrencyType::Copper, total_copper, now_ts);
-        }
-    }
-    settled_secs
-}
-
-/// Settles any expired mine captures for `uid` into persisted `capture_time` & Copper.
-/// Zero-write fast path when no pit has expired.
-pub(super) fn settle_expired_mine_captures_if_needed(
-    store: &mut PlayerStore,
-    uid: u64,
-    state_key: &str,
-    now_ts: u64,
-) -> u64 {
-    let needs_settle = store
-        .get_player(uid)
-        .is_some_and(|p| has_expired_mine_capture(p, state_key, now_ts));
-    if !needs_settle {
-        return 0;
-    }
-    store
-        .mutate_player(uid, now_ts, |p| {
-            Ok(settle_expired_mine_captures_in_profile(
-                p, state_key, now_ts,
-            ))
-        })
-        .unwrap_or(0)
-}
-
 pub(super) fn is_shared_pit_active(pit: &BTreeMap<String, PlayerJson>, now_ts: u64) -> bool {
     let occ_uid = pit
         .get("occupant_uid")
@@ -202,7 +99,7 @@ pub(super) fn build_shared_pit_record(
     extend_num: u32,
     bonus: i32,
 ) -> PlayerJson {
-    let num_pid = p.pid.parse::<i64>().unwrap_or(uid as i64).max(0) as u64;
+    let eff_guild = p.guild_id.max(p.cross_guild_id);
     PlayerJson::Object(BTreeMap::from([
         ("domain_id".into(), PlayerJson::from(page)),
         ("page".into(), PlayerJson::from(page)),
@@ -210,14 +107,14 @@ pub(super) fn build_shared_pit_record(
         ("position".into(), PlayerJson::from(position)),
         ("occupant_uid".into(), PlayerJson::from(uid)),
         ("uid".into(), PlayerJson::from(uid)),
-        ("pid".into(), PlayerJson::from(num_pid)),
+        ("pid".into(), PlayerJson::from(p.pid.clone())),
         ("server_id".into(), PlayerJson::from(p.server_id.max(1))),
         ("uname".into(), PlayerJson::from(p.uname.clone())),
         ("level".into(), PlayerJson::from(p.level.max(1))),
         ("fight_force".into(), PlayerJson::from(p.fc)),
         ("utid".into(), PlayerJson::from(p.utid.max(1))),
         ("dress_id".into(), PlayerJson::from(p.dress_id)),
-        ("guild_id".into(), PlayerJson::from(p.guild_id)),
+        ("guild_id".into(), PlayerJson::from(eff_guild)),
         ("occupy_time".into(), PlayerJson::from(begin_time)),
         ("begin_time".into(), PlayerJson::from(begin_time)),
         ("protect_time".into(), PlayerJson::from(protect_time)),
@@ -350,10 +247,16 @@ pub(super) fn build_shared_mine_pit_dto(
         );
     }
 
-    let num_pid = pit
+    let wire_pid = pit
         .get("pid")
-        .and_then(PlayerJson::as_u64)
-        .unwrap_or(occ_uid);
+        .and_then(PlayerJson::as_str)
+        .map(str::to_owned)
+        .or_else(|| {
+            pit.get("pid")
+                .and_then(PlayerJson::as_u64)
+                .map(|n| n.to_string())
+        })
+        .unwrap_or_else(|| occ_uid.to_string());
     let uname = pit
         .get("uname")
         .and_then(PlayerJson::as_str)
@@ -399,7 +302,7 @@ pub(super) fn build_shared_mine_pit_dto(
             "page" => page,
             "position" => position,
             "server_id" => server_id,
-            "pid" => num_pid,
+            "pid" => wire_pid,
             "occupy_time" => begin_time,
             "begin_time" => begin_time,
             "protect_time" => protect_time,
@@ -414,7 +317,7 @@ pub(super) fn build_shared_mine_pit_dto(
             "pit_id" => position,
             "occupant_uid" => occ_uid as i32,
             "uid" => occ_uid as i32,
-            "pid" => num_pid,
+            "pid" => wire_pid,
             "uname" => uname,
             "utid" => utid,
             "level" => level,
@@ -447,7 +350,8 @@ pub(super) fn build_mine_capture_dto_ext(
     protect_time: u64,
     extend_num: i32,
 ) -> Value {
-    let num_pid = p.pid.parse::<i64>().unwrap_or(uid as i64).max(0) as u64;
+    let wire_pid = p.pid.clone();
+    let eff_guild = p.guild_id.max(p.cross_guild_id);
     if is_cs {
         let va_extra = vmap!(
             "uname" => p.uname.clone(),
@@ -468,12 +372,12 @@ pub(super) fn build_mine_capture_dto_ext(
             "page" => page,
             "position" => position,
             "server_id" => p.server_id.max(1) as i32,
-            "pid" => num_pid,
+            "pid" => wire_pid,
             "occupy_time" => begin_time,
             "begin_time" => begin_time,
             "protect_time" => protect_time,
             "extend_num" => extend_num,
-            "guild_id" => p.guild_id,
+            "guild_id" => eff_guild,
             "group_id" => 1,
             "va_extra" => va_extra,
         )
@@ -483,7 +387,7 @@ pub(super) fn build_mine_capture_dto_ext(
             "pit_id" => position,
             "occupant_uid" => uid as i32,
             "uid" => uid as i32,
-            "pid" => num_pid,
+            "pid" => wire_pid,
             "uname" => p.uname.clone(),
             "utid" => p.utid as i32,
             "level" => p.level as i32,
@@ -494,7 +398,7 @@ pub(super) fn build_mine_capture_dto_ext(
             "begin_time" => begin_time,
             "protect_time" => protect_time,
             "extend_num" => extend_num,
-            "guild_id" => p.guild_id,
+            "guild_id" => eff_guild,
             "guild" => "",
             "guild_icon" => 0,
             "bonus" => bonus,
@@ -509,6 +413,7 @@ pub(super) fn build_mine_clear_dto(is_cs: bool, page: i32, position: i32) -> Val
         vmap!(
             "page" => page, "position" => position, "server_id" => 0, "pid" => 0,
             "begin_time" => 0, "extend_num" => 0, "guild_id" => 0, "group_id" => 0,
+            "va_extra" => Value::empty_array(),
         )
     } else {
         vmap!(
