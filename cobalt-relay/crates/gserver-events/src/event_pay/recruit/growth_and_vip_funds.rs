@@ -164,8 +164,8 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 if p.vip < vip_req {
                     return Err(PlayerError::InvalidParameter("vip_too_low".into()));
                 }
-                let day_bucket = now_ts / 86_400;
-                let week_bucket = (day_bucket + 3) / 7;
+                let day_bucket = gserver_player::utc7_day_index(now_ts);
+                let week_bucket = gserver_player::utc7_week_index(now_ts);
                 let mut vb = get_sub_obj(p, "vip_benefit");
                 let arr_key = if is_daily { "daily" } else { "weekly" };
                 let same_period = if is_daily {
@@ -218,7 +218,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
             ctx.mutate_sync_ok(|p| {
                 p.consume_currency(CurrencyType::Gold, cost_gold, now_ts)?;
                 let (d, _) = grant_triplets(p, rw, now_ts)?;
-                let week_bucket = (now_ts / 86_400 + 3) / 7;
+                let week_bucket = gserver_player::utc7_week_index(now_ts);
                 let mut vb = get_sub_obj(p, "vip_benefit");
                 let mut bi = if obj_u64(&vb, "week_gift_bucket", u64::MAX) == week_bucket {
                     obj_nested(&vb, "week_gift_buy")

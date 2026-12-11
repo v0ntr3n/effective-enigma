@@ -6,6 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::protocol::{push, DtoValue, PushPacket};
 
+mod daily_reset;
 mod quick_buy;
 mod secondary_raffle;
 mod shops;
@@ -87,7 +88,7 @@ pub(super) fn item_drop_dto(tid: u32, qty: u32) -> DtoValue {
 }
 
 pub(super) fn next_midnight_ts(now_ts: u64) -> u64 {
-    ((now_ts / 86_400) + 1) * 86_400
+    gserver_player::next_utc7_midnight_ts(now_ts)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -313,6 +314,7 @@ impl ShopOffer {
 pub struct PlayerShopSheet {
     pub shop_type: u32,
     pub is_time_machine: bool,
+    pub day_bucket: u64,
     pub goods_key_int: u32,
     pub goods_key: String,
     pub refresh_epoch: u64,

@@ -33,6 +33,8 @@ mod peers;
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_daily_rollover;
 
 use self::auth_login::ReconnectTicketState;
 

@@ -30,9 +30,9 @@ pub(crate) struct NormalizedDailyState {
 impl NormalizedDailyState {
     pub(crate) fn load(profile: &PlayerProfile, now_ts: u64) -> Self {
         let (day_bucket, week_bucket, month_bucket) = (
-            now_ts / 86_400,
-            now_ts / (7 * 86_400),
-            now_ts / (30 * 86_400),
+            gserver_player::utc7_day_index(now_ts),
+            gserver_player::utc7_week_index(now_ts),
+            gserver_player::utc7_month_index(now_ts),
         );
         let raw = sub_obj_ref(profile, "daily_discount");
         let same_day = obj_u64(raw, "day_bucket", u64::MAX) == day_bucket;
@@ -220,7 +220,7 @@ pub(crate) fn is_card_pass_recharged(profile: &PlayerProfile, state_key: &str) -
 }
 
 pub(crate) fn build_quarter_info_value(profile: &PlayerProfile, now_ts: u64) -> Value {
-    let day_bucket = now_ts / 86_400;
+    let day_bucket = gserver_player::utc7_day_index(now_ts);
     let q = sub_obj_ref(profile, "act_quarter");
     let (buy_time, end_time) = (obj_u64(q, "buy_time", 0), obj_u64(q, "end_time", 0));
     let is_active = end_time > now_ts;
@@ -286,13 +286,19 @@ pub(crate) fn is_week_gift_state_ready(profile: &PlayerProfile, now_ts: u64) -> 
     };
     let fallback_lv = u64::from(profile.level.max(1));
     for (tab, bkey, lkey, gkey, bucket) in [
-        (1u8, "day_bucket", "day_level", "day_gift", now_ts / 86_400),
+        (
+            1u8,
+            "day_bucket",
+            "day_level",
+            "day_gift",
+            gserver_player::utc7_day_index(now_ts),
+        ),
         (
             2u8,
             "week_bucket",
             "week_level",
             "week_gift",
-            now_ts / (7 * 86_400),
+            gserver_player::utc7_week_index(now_ts),
         ),
     ] {
         if obj_u64(wg, bkey, u64::MAX) != bucket {
@@ -320,13 +326,19 @@ pub(crate) fn ensure_week_gift_state(
     let lv = profile.level.max(1);
     with_sub_obj_mut(profile, "act_week_gift", |wg| {
         for (tab, bkey, lkey, gkey, bucket) in [
-            (1u8, "day_bucket", "day_level", "day_gift", now_ts / 86_400),
+            (
+                1u8,
+                "day_bucket",
+                "day_level",
+                "day_gift",
+                gserver_player::utc7_day_index(now_ts),
+            ),
             (
                 2u8,
                 "week_bucket",
                 "week_level",
                 "week_gift",
-                now_ts / (7 * 86_400),
+                gserver_player::utc7_week_index(now_ts),
             ),
         ] {
             if obj_u64(wg, bkey, u64::MAX) != bucket {
@@ -516,12 +528,13 @@ pub(crate) fn build_single_recharge_value(profile: &PlayerProfile) -> Value {
 }
 
 pub(crate) fn build_sign_info_value(profile: &PlayerProfile, now_ts: u64) -> Value {
-    let day_bucket = now_ts / 86_400;
+    let day_bucket = gserver_player::utc7_day_index(now_ts);
     let sign = sub_obj_ref(profile, "sign");
     let sign_num = obj_u64(sign, "sign_num", 0) as i32;
     let last_sign_time = obj_u64(sign, "last_sign_time", 0);
     let vip_sign_time = obj_u64(sign, "vip_sign_time", 0);
-    let same_vip_day = vip_sign_time > 0 && (vip_sign_time / 86_400) == day_bucket;
+    let same_vip_day =
+        vip_sign_time > 0 && gserver_player::utc7_day_index(vip_sign_time) == day_bucket;
     let last_vip_multi = if same_vip_day || vip_sign_time == 0 {
         obj_u64(sign, "last_sign_vip_multi", 0) as i32
     } else {
@@ -617,7 +630,7 @@ pub(crate) fn build_eight_years_info(profile: &PlayerProfile, now_ts: u64) -> Va
         edict_info_map.insert(pk, PlayerJson::Object(cell));
     }
     let mut gift_map = obj_nested(m, "gift_info");
-    if obj_u64(m, "free_gift_day", u64::MAX) != now_ts / 86_400 {
+    if obj_u64(m, "free_gift_day", u64::MAX) != gserver_player::utc7_day_index(now_ts) {
         gift_map.insert("4".into(), PlayerJson::from(0u32));
     }
     for gid in 1..=12u32 {

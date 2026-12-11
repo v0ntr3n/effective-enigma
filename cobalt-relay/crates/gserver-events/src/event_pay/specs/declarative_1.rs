@@ -225,7 +225,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, m: &str) -> RpcResult {
                 "treasure_cart" => Value::empty_array(),
                 "passenger_treasure_cart" => Value::empty_array(),
                 "card_end_time" => u64_to_amf3(obj_u64(st, "card_end_time", 0)),
-                "card_daily_reward" => obj_u64(st, "card_daily_day_bucket", 0) == (now_ts / 86_400),
+                "card_daily_reward" => obj_u64(st, "card_daily_day_bucket", 0) == gserver_player::utc7_day_index(now_ts),
             )
         }),
 
@@ -335,7 +335,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, m: &str) -> RpcResult {
                 "halidom_list" => nested_amf_ref(st, "halidom_list"),
                 "fast_recv" => obj_u64(st, "fast_recv", 1) as i32,
                 "card_end_time" => u64_to_amf3(obj_u64(st, "card_end_time", 0)),
-                "card_daily_reward" => obj_u64(st, "card_daily_day_bucket", 0) == (now_ts / 86_400),
+                "card_daily_reward" => obj_u64(st, "card_daily_day_bucket", 0) == gserver_player::utc7_day_index(now_ts),
                 "last_recv_time" => u64_to_amf3(obj_u64(st, "last_recv_time", now_ts.saturating_sub(3_600))),
                 "cur_reward" => Value::empty_array(),
                 "last_calcu_time" => u64_to_amf3(obj_u64(st, "last_calcu_time", now_ts)),
@@ -376,7 +376,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, m: &str) -> RpcResult {
 
         "activityDailyRecharge2.getInfo" => ctx.read_profile(|p| {
             let m2 = sub_obj_ref(p, "daily_recharge2");
-            let buy_info = if obj_u64(m2, "day_bucket", u64::MAX) == now_ts / 86_400 {
+            let buy_info = if obj_u64(m2, "day_bucket", u64::MAX) == gserver_player::utc7_day_index(now_ts) {
                 nested_amf_ref(m2, "buy_info")
             } else {
                 Value::empty_array()
@@ -386,15 +386,27 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, m: &str) -> RpcResult {
 
         "vipBenefit.getBenefitInfo" => ctx.read_profile(|p| {
             let vb = sub_obj_ref(p, "vip_benefit");
-            let daily = if obj_u64(vb, "day_bucket", u64::MAX) == now_ts / 86_400 {
+            let cur_day = gserver_player::utc7_day_index(now_ts);
+            let cur_week = gserver_player::utc7_week_index(now_ts);
+            let daily = if obj_u64(vb, "day_bucket", u64::MAX) == cur_day {
                 json_u32_array_to_amf(vb.get("daily"))
+            } else {
+                Value::empty_array()
+            };
+            let weekly = if obj_u64(vb, "week_bucket", u64::MAX) == cur_week {
+                json_u32_array_to_amf(vb.get("weekly"))
+            } else {
+                Value::empty_array()
+            };
+            let week_buy = if obj_u64(vb, "week_gift_bucket", u64::MAX) == cur_week {
+                nested_amf_ref(vb, "week_gift_buy")
             } else {
                 Value::empty_array()
             };
             vmap!(
                 "daily" => daily,
-                "weekly" => json_u32_array_to_amf(vb.get("weekly")),
-                "weekGift" => vmap!("time" => now_ts, "buyInfo" => nested_amf_ref(vb, "week_gift_buy")),
+                "weekly" => weekly,
+                "weekGift" => vmap!("time" => now_ts, "buyInfo" => week_buy),
             )
         }),
 

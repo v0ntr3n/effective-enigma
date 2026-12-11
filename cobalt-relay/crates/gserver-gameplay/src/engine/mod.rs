@@ -3,6 +3,7 @@
 //! Arena (`arena.*` & `timeMachineArena.*`), and Sign/Online/DailyTask/Achievement/EatChicken modules.
 
 mod daily_credit;
+mod daily_rollover;
 mod pve_pvp;
 mod shop_welfare;
 mod social_town;

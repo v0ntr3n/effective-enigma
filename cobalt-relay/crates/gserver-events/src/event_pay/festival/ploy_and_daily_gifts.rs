@@ -223,7 +223,7 @@ pub(super) fn try_handle(
             let Some(row) = lookup_daily_recharge2_row(id) else {
                 return rpc_err("invalid_daily_id");
             };
-            let day_bucket = now_ts / 86_400;
+            let day_bucket = gserver_player::utc7_day_index(now_ts);
             if let Some(p) = ctx.store.get_player(uid) {
                 let m2 = sub_obj_ref(p, "daily_recharge2");
                 if obj_u64(m2, "day_bucket", u64::MAX) == day_bucket
@@ -305,7 +305,7 @@ pub(super) fn try_handle(
             }
             ctx.mutate_sync(
                 |p| {
-                    let day_bucket = now_ts / 86_400;
+                    let day_bucket = gserver_player::utc7_day_index(now_ts);
                     let mut q = get_sub_obj(p, "act_quarter");
                     let is_active = obj_u64(&q, "end_time", 0) > now_ts;
                     let (weekly_active, monthly_active) = (
@@ -400,10 +400,10 @@ pub(super) fn try_handle(
 
         "sign.signToday" | "sign.gainNormalSignReward" => ctx.mutate_sync(
             |p| {
-                let day_bucket = now_ts / 86_400;
+                let day_bucket = gserver_player::utc7_day_index(now_ts);
                 let mut sign = get_sub_obj(p, "sign");
                 let last_ts = obj_u64(&sign, "last_sign_time", 0);
-                if last_ts > 0 && (last_ts / 86_400) == day_bucket {
+                if last_ts > 0 && gserver_player::utc7_day_index(last_ts) == day_bucket {
                     return Err(PlayerError::InvalidParameter("already_signed_today".into()));
                 }
                 let day_num = obj_u64(&sign, "sign_num", 0) + 1;
@@ -427,10 +427,11 @@ pub(super) fn try_handle(
                     if p.vip < req_vip {
                         return Err(PlayerError::InvalidParameter("vip_too_low".into()));
                     }
-                    let day_bucket = now_ts / 86_400;
+                    let day_bucket = gserver_player::utc7_day_index(now_ts);
                     let mut sign = get_sub_obj(p, "sign");
                     let vip_ts = obj_u64(&sign, "vip_sign_time", 0);
-                    let same_vip_day = vip_ts > 0 && (vip_ts / 86_400) == day_bucket;
+                    let same_vip_day =
+                        vip_ts > 0 && gserver_player::utc7_day_index(vip_ts) == day_bucket;
                     if same_vip_day || (vip_ts == 0 && obj_u64(&sign, "last_sign_vip_multi", 0) > 0)
                     {
                         return Err(PlayerError::InvalidParameter("already_claimed".into()));

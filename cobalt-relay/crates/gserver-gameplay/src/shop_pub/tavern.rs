@@ -192,7 +192,7 @@ impl Default for PlayerRaffleState {
 
 impl PlayerRaffleState {
     pub fn sync_timers(&mut self, now_ts: u64) {
-        let cur_day = now_ts / 86_400;
+        let cur_day = gserver_player::utc7_day_index(now_ts);
         if self.day_bucket == 0 {
             self.day_bucket = cur_day;
             if self.warrior_get_free_time == 0 {
@@ -205,10 +205,16 @@ impl PlayerRaffleState {
             self.day_bucket = cur_day;
             self.warrior_free_left_today = 5;
             self.warrior_free_ready_at = 0;
-            self.warrior_get_free_time = now_ts;
+            self.warrior_get_free_time = 0;
             self.divine_free_used_today = 0;
             self.divine_free_ready_at = 0;
-            self.divine_get_free_time = now_ts;
+            self.divine_get_free_time = 0;
+            self.hot_free_used = 0;
+            self.hot_free_ready_at = 0;
+            self.hot_get_free_time = 0;
+            self.red_free_used = 0;
+            self.red_free_ready_at = 0;
+            self.red_get_free_time = 0;
             self.hot_num_today = 0;
             self.red_num_today = 0;
             self.hot_refresh_count = 0;
@@ -269,6 +275,9 @@ impl TavernRaffleEngine {
     }
     pub fn state_mut(&mut self, uid: u64) -> &mut PlayerRaffleState {
         self.states.entry(uid).or_default()
+    }
+    pub(super) fn state_opt_mut(&mut self, uid: u64) -> Option<&mut PlayerRaffleState> {
+        self.states.get_mut(&uid)
     }
     pub fn export_state(&self, uid: u64) -> Option<PlayerRaffleState> {
         self.states.get(&uid).cloned()

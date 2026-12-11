@@ -9,19 +9,16 @@
 //! Online Rewards (`ActOnlineData.lua`, `OnlineOpenProxy.lua`), Daily Quests & Tasks (`DayTaskData.lua`, `TaskData.lua`),
 //! Achievements (`AchievementData.lua`), and Stamina Supply Banquet (`ActChickenData.lua`, `ActivityChickenProxy.lua`).
 
-pub const UTC7_OFFSET_SECS: u64 = 7 * 3_600;
-
-/// Unified UTC+7 (`Asia/Ho_Chi_Minh`) calendar day index used across all daily gameplay rollovers.
-#[inline]
-pub const fn utc7_day_index(now_ts: u64) -> u64 {
-    now_ts.saturating_add(UTC7_OFFSET_SECS) / 86_400
-}
+pub use gserver_player::{
+    next_utc7_midnight_ts, prev_utc7_midnight_ts, utc7_day_index, UTC7_OFFSET_SECS,
+};
 
 mod arena;
 mod boss_rank;
 mod campaign;
 mod combat;
 mod combat_snapshot;
+mod daily_reset;
 mod star_eval;
 mod tm_systems;
 mod towers;

@@ -424,7 +424,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 });
             }
             ctx.mutate_sync_ok(|p| {
-                let day_bucket = now_ts / 86_400;
+                let day_bucket = gserver_player::utc7_day_index(now_ts);
                 let mut st = get_sub_obj(p, "cross_rob_grain");
                 if obj_u64(&st, "card_daily_day_bucket", u64::MAX) == day_bucket {
                     return Err(PlayerError::InvalidParameter("already_claimed".into()));

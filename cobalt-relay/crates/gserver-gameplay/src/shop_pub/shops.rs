@@ -251,6 +251,7 @@ impl ShopEngine {
             PlayerShopSheet {
                 shop_type,
                 is_time_machine,
+                day_bucket: gserver_player::utc7_day_index(now_ts),
                 goods_key_int: 0,
                 goods_key: "0".into(),
                 refresh_epoch: 0,
@@ -270,6 +271,7 @@ impl ShopEngine {
                 offers: Self::generate_offers(rng, shop_type, is_time_machine),
             }
         });
+        Self::rollover_sheet_if_new_day(sheet, cfg, now_ts);
         Self::normalize_free_timer(sheet, cfg, now_ts);
         sheet
     }
@@ -1025,6 +1027,7 @@ impl ShopEngine {
                 DtoValue::map([
                     ("shop_type", DtoValue::from(s.shop_type)),
                     ("is_tm", DtoValue::Bool(s.is_time_machine)),
+                    ("day_bucket", DtoValue::from(s.day_bucket)),
                     ("goods_key_int", DtoValue::from(s.goods_key_int)),
                     ("goods_key", DtoValue::from(s.goods_key.as_str())),
                     ("refresh_epoch", DtoValue::from(s.refresh_epoch)),
@@ -1208,6 +1211,7 @@ impl ShopEngine {
                 PlayerShopSheet {
                     shop_type,
                     is_time_machine: is_tm,
+                    day_bucket: m.get("day_bucket").and_then(DtoValue::as_u64).unwrap_or(0),
                     goods_key_int: u32_f("goods_key_int", 0),
                     goods_key: m
                         .get("goods_key")
@@ -1342,7 +1346,7 @@ impl TimeMachineTraderEngine {
 
     fn sync_day(&mut self, uid: u64, now_ts: u64) -> &mut PlayerTraderShopState {
         let st = self.states.entry(uid).or_default();
-        let day = now_ts / 86_400;
+        let day = gserver_player::utc7_day_index(now_ts);
         if st.day_bucket == 0 {
             (st.day_bucket, st.fund_exp) = (day, 100);
         } else if day > st.day_bucket {
@@ -1516,7 +1520,7 @@ impl TimeMachineTraderEngine {
 
 #[derive(Debug, Clone, Default)]
 pub struct BabelTowerShopEngine {
-    bought: BTreeMap<u64, BTreeMap<u32, u32>>,
+    pub(super) bought: BTreeMap<u64, BTreeMap<u32, u32>>,
     scores: BTreeMap<u64, u64>,
 }
 
@@ -1672,7 +1676,7 @@ impl BabelTowerShopEngine {
 
 #[derive(Debug, Clone, Default)]
 pub struct ActivityDiscountShopEngine {
-    purchases: BTreeMap<(u64, &'static str, u32), u32>,
+    pub(super) purchases: BTreeMap<(u64, &'static str, u32), u32>,
 }
 
 pub type ActivityShopEngine = ActivityDiscountShopEngine;

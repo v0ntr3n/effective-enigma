@@ -1,6 +1,11 @@
+mod daily_rollover;
 mod storage_serde;
 mod wire_vnsg2;
 
+pub use daily_rollover::{
+    next_utc7_midnight_ts, prev_utc7_midnight_ts, utc7_day_index, utc7_month_index,
+    utc7_week_index, LAST_DAILY_RESET_DAY_KEY, UTC7_OFFSET_SECS,
+};
 pub use storage_serde::StorageProfileRef;
 
 use std::collections::BTreeMap;
@@ -829,7 +834,10 @@ impl PlayerProfile {
             online_accum_time: 0,
             ban_chat_time: 0,
             server_open_time,
-            va_config: BTreeMap::new(),
+            va_config: BTreeMap::from([(
+                LAST_DAILY_RESET_DAY_KEY.to_owned(),
+                JsonValue::from(utc7_day_index(now_ts)),
+            )]),
             copy_progress: BTreeMap::new(),
             raffle_state: BTreeMap::new(),
             va_recharge: BTreeMap::new(),
@@ -1334,7 +1342,7 @@ impl PlayerProfile {
         self.vip = self.vip.max(vip_level_from_exp(self.vip_exp));
         self.is_recharge = 1;
 
-        let day_bucket = now_ts / 86_400;
+        let day_bucket = utc7_day_index(now_ts);
         let mut sign_map = self
             .event_state
             .get("sign")

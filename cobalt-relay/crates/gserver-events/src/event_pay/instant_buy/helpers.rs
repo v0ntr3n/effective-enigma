@@ -374,7 +374,7 @@ pub(crate) fn fulfill_daily_recharge2_charge(
     now_ts: u64,
     enforce_limit: bool,
 ) -> Result<(BagDelta, Vec<u64>, S2cEnvelope), PlayerError> {
-    let day_bucket = now_ts / 86_400;
+    let day_bucket = gserver_player::utc7_day_index(now_ts);
     let k = row.id.to_string();
     if enforce_limit {
         let m2 = sub_obj_ref(p, "daily_recharge2");

@@ -403,7 +403,7 @@ pub(crate) fn record_full_recharge_with_festivals(
 
     refresh_month_fund_recharge_state(profile, gold_equiv, now_ts);
 
-    let day_bucket = now_ts / 86_400;
+    let day_bucket = gserver_player::utc7_day_index(now_ts);
     let mut sign = get_sub_obj(profile, "sign");
     let prev_today = if obj_u64(&sign, "recharge_day_bucket", u64::MAX) == day_bucket {
         obj_u64(&sign, "today_recharge_nb", 0)

@@ -26,7 +26,7 @@ pub(super) fn try_handle(
             };
             ctx.mutate_sync(
                 |p| {
-                    let day_bucket = now_ts / 86_400;
+                    let day_bucket = gserver_player::utc7_day_index(now_ts);
                     let mut sign = get_sub_obj(p, "sign");
                     let same_day = obj_u64(&sign, "recharge_day_bucket", u64::MAX) == day_bucket;
                     let today_nb = if same_day {
@@ -76,7 +76,7 @@ pub(super) fn try_handle(
         }
 
         "superSign.sign" | "superCheckin.sign" => {
-            let default_day = (((now_ts / 86_400) % 30) + 1) as u32;
+            let default_day = ((gserver_player::utc7_day_index(now_ts) % 30) + 1) as u32;
             let day = match parse_optional_positive_u32(arg_val(req, 0), "invalid_day") {
                 Ok(opt) => opt.unwrap_or(default_day),
                 Err(code) => return rpc_err(code),
@@ -85,7 +85,7 @@ pub(super) fn try_handle(
                 return rpc_err("invalid_day");
             }
             ctx.mutate_sync_ok(|p| {
-                let cycle = (now_ts / 86_400) / 30;
+                let cycle = gserver_player::utc7_month_index(now_ts);
                 let mut ss = get_sub_obj(p, "super_sign");
                 if obj_u64(&ss, "cycle", cycle) != cycle {
                     ss.insert("signed".into(), PlayerJson::empty_object());
@@ -116,7 +116,7 @@ pub(super) fn try_handle(
                 .filter(|&v| v > 0)
                 .map(|v| v as u32);
             ctx.mutate_sync_ok(|p| {
-                let cycle = (now_ts / 86_400) / 30;
+                let cycle = gserver_player::utc7_month_index(now_ts);
                 let mut ss = get_sub_obj(p, "super_sign");
                 if obj_u64(&ss, "cycle", cycle) != cycle {
                     ss.insert("signed".into(), PlayerJson::empty_object());
@@ -153,7 +153,7 @@ pub(super) fn try_handle(
             };
             ctx.mutate_sync_user(
                 |p| {
-                    let day_bucket = now_ts / 86_400;
+                    let day_bucket = gserver_player::utc7_day_index(now_ts);
                     let mut mc = get_sub_obj(p, "month_cards");
                     let slot_k = ["1", "2"]
                         .into_iter()
@@ -174,7 +174,7 @@ pub(super) fn try_handle(
                         return Err(PlayerError::InvalidParameter("month_card_expired".into()));
                     }
                     let prev_rec = obj_u64(&card, "receive_time", 0);
-                    if prev_rec > 0 && (prev_rec / 86_400) == day_bucket {
+                    if prev_rec > 0 && gserver_player::utc7_day_index(prev_rec) == day_bucket {
                         return Err(PlayerError::InvalidParameter(
                             "already_claimed_today".into(),
                         ));
@@ -227,7 +227,7 @@ pub(super) fn try_handle(
         }
 
         "activity8Years.buyFreeGift" => ctx.mutate_sync_ok(|p| {
-            let day_bucket = now_ts / 86_400;
+            let day_bucket = gserver_player::utc7_day_index(now_ts);
             let ey = get_sub_obj(p, "eight_years");
             let mut gi = obj_nested(&ey, "gift_info");
             if obj_u64(&ey, "free_gift_day", u64::MAX) == day_bucket && obj_u64(&gi, "4", 0) > 0 {

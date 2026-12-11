@@ -279,11 +279,11 @@ impl GodArmRaffleEngine {
 
     fn sync(&mut self, uid: u64, now_ts: u64) -> &mut SecondaryRaffleState {
         let st = self.0.entry_mut(uid, 0, 0, 0);
-        let day = now_ts / 86_400;
+        let day = gserver_player::utc7_day_index(now_ts);
         if st.day_bucket == 0 {
             (st.day_bucket, st.free_ts) = (day, now_ts);
         } else if day > st.day_bucket {
-            (st.day_bucket, st.aux_u32) = (day, 0);
+            (st.day_bucket, st.free_val, st.free_ts, st.aux_u32) = (day, 0, 0, 0);
         }
         if st.free_val > 0 && now_ts >= st.free_ts + 172_800 {
             (st.free_val, st.free_ts) = (0, now_ts);
@@ -467,7 +467,7 @@ impl HeroLegendRaffleEngine {
 
     fn sync(&mut self, uid: u64, now_ts: u64) -> &mut SecondaryRaffleState {
         let st = self.0.entry_mut(uid, 0, 1, 9);
-        let day = now_ts / 86_400;
+        let day = gserver_player::utc7_day_index(now_ts);
         if st.day_bucket == 0 {
             st.day_bucket = day;
         } else if day > st.day_bucket {

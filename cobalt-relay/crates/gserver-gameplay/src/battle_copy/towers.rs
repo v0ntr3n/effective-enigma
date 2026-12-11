@@ -878,7 +878,7 @@ impl DotaTowerEngine {
         let purgatory_lives = (Self::PURGATORY_DAILY_FREE_LIMIT + st.purgatory_buy_time)
             .saturating_sub(st.purgatory_attack_time);
         let has_rank_reward = if now_ts > 0 {
-            let yesterday_ts = (now_ts / 86_400).saturating_sub(1) * 86_400;
+            let yesterday_ts = super::prev_utc7_midnight_ts(now_ts);
             st.normal_max_layer > 0 && !st.top_claimed_rank_days.contains(&yesterday_ts)
         } else {
             st.normal_max_layer > 0 && st.top_claimed_rank_days.is_empty()
@@ -1575,7 +1575,7 @@ impl DotaTowerEngine {
 
     pub fn top_get_rank_history(&mut self, uid: u64, now_ts: u64) -> DtoValue {
         let st = self.players.entry(uid).or_default();
-        let yesterday_ts = (now_ts / 86_400).saturating_sub(1) * 86_400;
+        let yesterday_ts = super::prev_utc7_midnight_ts(now_ts);
         let history = if st.normal_max_layer > 0 || !st.top_claimed_rank_days.is_empty() {
             vec![DtoValue::map([
                 ("activityDay", DtoValue::from(yesterday_ts)),
@@ -1621,7 +1621,7 @@ impl DotaTowerEngine {
         now_ts: u64,
     ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
         let day = if activity_day == 0 {
-            (now_ts / 86_400).saturating_sub(1) * 86_400
+            super::prev_utc7_midnight_ts(now_ts)
         } else {
             activity_day
         };

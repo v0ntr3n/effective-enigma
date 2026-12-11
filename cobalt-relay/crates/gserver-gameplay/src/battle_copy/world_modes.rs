@@ -568,7 +568,7 @@ impl WorldBossAndRebelEngine {
         player: &mut PlayerState,
         now_ts: u64,
     ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        let day = now_ts / 86_400;
+        let day = super::utc7_day_index(now_ts);
         let same_day = self.boss_open_box_day.get(&player.uid).copied() == Some(day);
         let opened = if same_day {
             self.boss_open_box_num
@@ -602,7 +602,7 @@ impl WorldBossAndRebelEngine {
         player: &mut PlayerState,
         now_ts: u64,
     ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        let day = now_ts / 86_400;
+        let day = super::utc7_day_index(now_ts);
         if self.fiend_open_box_day.get(&player.uid).copied() == Some(day) {
             return Err("already_claimed");
         }
@@ -733,7 +733,7 @@ impl WorldBossAndRebelEngine {
 
     pub fn get_boss_fiend_info(&self, player: &PlayerState, now_ts: u64) -> DtoValue {
         let atk_hp = self.boss_damage.get(&player.uid).copied().unwrap_or(0);
-        let day = now_ts / 86_400;
+        let day = super::utc7_day_index(now_ts);
         let open_box_num = if self.boss_open_box_day.get(&player.uid).copied() == Some(day) {
             self.boss_open_box_num
                 .get(&player.uid)
@@ -798,7 +798,7 @@ impl WorldBossAndRebelEngine {
     }
 
     pub fn get_fiend_info_for_uid(&self, uid: u64, now_ts: u64) -> DtoValue {
-        let day = now_ts / 86_400;
+        let day = super::utc7_day_index(now_ts);
         let is_open_box = uid > 0 && self.fiend_open_box_day.get(&uid).copied() == Some(day);
         DtoValue::map([
             ("is_open_box", DtoValue::from(is_open_box)),

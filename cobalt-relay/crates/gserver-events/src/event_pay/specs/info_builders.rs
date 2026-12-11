@@ -327,7 +327,9 @@ impl FieldSpec {
             ),
             Self::RechargeAll => u64_to_amf3(profile.gold_recharge_accum_all),
             Self::RechargeDiv10 => u64_to_amf3(profile.gold_recharge_accum_all / 10),
-            Self::CurMonthDay => Value::Int((((now_ts / 86_400) % 30) + 1) as i32),
+            Self::CurMonthDay => {
+                Value::Int(((gserver_player::utc7_day_index(now_ts) % 30) + 1) as i32)
+            }
             Self::SubMap(fields) => eval_field_map(profile, st, now_ts, fields),
         }
     }

@@ -313,6 +313,19 @@ impl ServerWorld {
                         .unwrap_or(0)
                 };
 
+                // Run UTC+7 daily rollover BEFORE `record_user_login` overwrites `last_login_time`
+                // so pre-patch legacy profiles (without `last_daily_reset_day`) still detect that
+                // their previous login/creation belonged to an earlier UTC+7 day.
+                if resolved_uid > 0
+                    && guard.store.get_main_player(resolved_uid).is_some()
+                    && !guard
+                        .store
+                        .get_account(&pid)
+                        .is_some_and(|a| a.is_banned(now_ts))
+                {
+                    self.ensure_player_daily_rollover_all_realms(&mut guard, resolved_uid, now_ts);
+                }
+
                 match guard.store.record_user_login(resolved_uid, now_ts) {
                     Ok(status_str) => {
                         if status_str == "ok" {

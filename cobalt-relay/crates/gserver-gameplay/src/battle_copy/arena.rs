@@ -782,7 +782,7 @@ impl ArenaEngine {
         let atk = self.tm_atk_num.get(&uid).copied().unwrap_or(0);
         let defend = self.tm_defend_num.get(&uid).copied().unwrap_or(0);
         let claimed_days = self.tm_claimed_rank_days.get(&uid);
-        let yesterday_ts = (now_ts / 86_400).saturating_sub(1) * 86_400;
+        let yesterday_ts = super::prev_utc7_midnight_ts(now_ts);
         if atk > 0 || defend > 0 || claimed_days.is_some_and(|s| !s.is_empty()) {
             vec![DtoValue::map([
                 ("activityDay", DtoValue::from(yesterday_ts)),
@@ -1231,7 +1231,7 @@ impl ArenaEngine {
         now_ts: u64,
     ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
         let day = if activity_day == 0 {
-            (now_ts / 86_400).saturating_sub(1) * 86_400
+            super::prev_utc7_midnight_ts(now_ts)
         } else {
             activity_day
         };
