@@ -98,17 +98,15 @@ _RC"RaffleConst"GainItemCell=_RM"uiModule.GainItemCell"ListViewWithBaseCellAdapt
 UIEffectUtil=_RU"UIEffectUtil"wupinhuode_guangxian_1="gainItem/wupinhuode_guangxian_1"wupinhuode_huodejiangli_down=
 "gainItem/wupinhuode_huodejiangli_down"wupinhuode_huodejiangli_down1="gainItem/wupinhuode_huodejiangli_down1"
 wupinhuode_ziguang_1="gainItem/wupinhuode_ziguang_1"wupinhuode_huodejiangli_up="gainItem/wupinhuode_huodejiangli_up"
-wupinhuode_uibao_1="gainItem/wupinhuode_uibao_1"dangewupinhuode="gainItem/dangewupinhuode"dangewupinhuode_baoguang_1=
-"gainItem/dangewupinhuode_baoguang_1"local BASE_RES_LIST={wupinhuode_guangxian_1,wupinhuode_huodejiangli_down,
-wupinhuode_huodejiangli_down1,wupinhuode_ziguang_1,wupinhuode_huodejiangli_up,wupinhuode_uibao_1,dangewupinhuode,
-dangewupinhuode_baoguang_1,}function _initBaseLayers(a)a.bgLayer=a:createLayer()a.mainLayer=a:createLayer()a.topLayer=a:createLayer()
+wupinhuode_uibao_1="gainItem/wupinhuode_uibao_1"dangewupinhuode="gainItem/dangewupinhuode"dangewupinhuode_baoguang_1="gainItem/dangewupinhuode_baoguang_1"local BASE_RES_LIST={wupinhuode_guangxian_1,dangewupinhuode,
+dangewupinhuode_baoguang_1,}local _baseResLoaded=false function _initBaseLayers(a)a.bgLayer=a:createLayer()a.mainLayer=a:createLayer()a.topLayer=a:createLayer()
 a:addWidget(a.bgLayer)a:addWidget(a.mainLayer)a:addWidget(a.topLayer)end function _assertItemDataIds(a)for b,c in ipairs(
 a.items)do if c[1]==4 then LuaAssert(c[2],"*****获得的物品没id******"..c[1])end end end function mergeRewards(a,b,c)local d={}
 local function e(a)for b,c in ipairs(d)do if c[1]==a[1]then c[3]=c[3]+a[3]return end end table.insert(d,{a[1],a[2],a[3]})
 end for f,h in ipairs(b)do local i=g.databaseManager.priceIconReader:getRowById(h[1])if i and i["merge"]==1 and not c
-then e(h)else table.insert(d,h)end end return d end function loadRes(a)for b,c in ipairs(BASE_RES_LIST)do g.assetManager:loadRes(
-c)end if a._extraResList then for d,e in ipairs(a._extraResList)do g.assetManager:loadRes(e)end end end function
-removeRes(a)for b,c in ipairs(BASE_RES_LIST)do g.assetManager:removeRes(c)end if a._extraResList then for d,e in ipairs(
+then e(h)else table.insert(d,h)end end return d end function loadRes(a)if not _baseResLoaded then for b,c in ipairs(BASE_RES_LIST)do g.assetManager:loadRes(
+c)end _baseResLoaded=true end if a._extraResList then for d,e in ipairs(a._extraResList)do g.assetManager:loadRes(e)end end end function
+removeRes(a)if a._extraResList then for d,e in ipairs(
 a._extraResList)do g.assetManager:removeRes(e)end end end _B(_M,"createLayer",1857)function _initBaseRewardUI(a,b)a._ui=
 g.baseJsonUI:new("UI_current_reward3")a.mainLayer:addChild(a._ui)a.panel_7=a._ui:getUIByName("Panel_7")a._img_title=a._ui:getUIByName(
 "Image_gongxihuode")a.img_bg=a._ui:getUIByName("Image_bg1")a._itemContainerParent=a._ui:getUIByName("Panel_icon")a._itemContainer

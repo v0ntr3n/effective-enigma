@@ -306,26 +306,25 @@ CS_COLLECTION_UNLOCK,function(f,h)if f=="type error"then g.alertSuspend:showAler
 "can not unlock"then g.alertSuspend:showAlert(lang("translate_2890"))return end if f=="already unlocked"then g.alertSuspend:
 showAlert(lang("translate_2891"))return end if f=="ok"then if d then d()end local i,j=AttrCalculateUtil:getTotalFc()local k=a
 :getInfo()local l={}for m,n in pairs(k[tostring(b)])do l[m]=n end l[tostring(c)]=true k[tostring(b)]=l k.flag_for_client=(not
-k.flag_for_client)and true or false a:setInfo(k)if e then e()end local o,p=AttrCalculateUtil:getTotalFc()local q=
-AttrCalculateUtil:getAttrMapDis(j,p,{1,9,4,5})g.tipsManager:showAttributeChangeTips({["attr"]=q,["gap"]=-50})g.mainData.
-heroFormationData:updateState()FormationTipUtil:showFcTip()end end,{b,c})end function csGetScoreReward(a,b,c,d)g.network:
+k.flag_for_client)and true or false a:setInfo(k)if e then e()end g.mainData.
+heroFormationData:updateState()local o,p=AttrCalculateUtil:getTotalFc()local q=
+AttrCalculateUtil:getAttrMapDis(j,p,{1,9,4,5})g.tipsManager:showAttributeChangeTips({["attr"]=q,["gap"]=-50})FormationTipUtil:showFcTip()end end,{b,c})end function csGetScoreReward(a,b,c,d)g.network:
 sendMsg(g.netConst.CS_COLLECTION_GET_SCORE_REWARD,function(e,f)if e=="index error"then g.alertSuspend:showAlert(lang(
 "translate_2892"))return end if e=="already got"then g.alertSuspend:showAlert(lang("translate_2893"))return end if e=="ok"
 then if d then d()end local h,i=AttrCalculateUtil:getTotalFc()local j=a:getInfo()local k=j.scoreRewardStatus["page_"..b]k[
 tostring(c)]=true j.flag_for_client=(not j.flag_for_client)and true or false a:setInfo(j)local l=g.mainData.collectionData:
 getCollectionConfigStaticData()[b or 1]local m=l.main_prograss_reward local n={}table.insert(n,m[c])g.rewardManager:
-addRewardsByFixTb(n,false)g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,n)local o,p=AttrCalculateUtil:
+addRewardsByFixTb(n,false)g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,n)g.mainData.heroFormationData:updateState()local o,p=AttrCalculateUtil:
 getTotalFc()local q=AttrCalculateUtil:getAttrMapDis(i,p,{1,9,4,5})g.tipsManager:showAttributeChangeTips({["attr"]=q,["gap"]=-
-50})g.mainData.heroFormationData:updateState()FormationTipUtil:showFcTip()end end,{b,c})end function csReciveLikeReward(a,b,c
+50})FormationTipUtil:showFcTip()end end,{b,c})end function csReciveLikeReward(a,b,c
 )g.network:sendMsg(g.netConst.CS_COLLECTION_GET_LIKE_REWARD,function(d,e)if d=="already got"then g.alertSuspend:showAlert(
 lang("translate_2893"))return end if d=="ok"then if c then c()end local f,h=AttrCalculateUtil:getTotalFc()local i=a:getInfo()
 local j=i.likedRewardStatus local k=g.mainData.collectionData:getLikeNum()local l=g.mainData.collectionData:
 getCollectionConfigStaticData()[b or 1]local m=l.likes_reward_score local n=l.likes_reward local o={}for p,q in ipairs(m)do
 local r=a:getInfo().likedRewardStatus if k>=q and(not r[tostring(p)])then j[tostring(p)]=true table.insert(o,n[p])end end i.
 flag_for_client=(not i.flag_for_client)and true or false a:setInfo(i)g.rewardManager:addRewardsByFixTb(o,false)g.
-moduleManager.open(g.panelNameConst.gainItemListInfoPanel,o)local s,t=AttrCalculateUtil:getTotalFc()local u=AttrCalculateUtil
-:getAttrMapDis(h,t,{1,9,4,5})g.tipsManager:showAttributeChangeTips({["attr"]=u,["gap"]=-50})g.mainData.heroFormationData:
-updateState()FormationTipUtil:showFcTip()end end,{b,index})end function csLike(a,b,c)g.network:sendMsg(g.netConst.
+moduleManager.open(g.panelNameConst.gainItemListInfoPanel,o)g.mainData.heroFormationData:updateState()local s,t=AttrCalculateUtil:getTotalFc()local u=AttrCalculateUtil
+:getAttrMapDis(h,t,{1,9,4,5})g.tipsManager:showAttributeChangeTips({["attr"]=u,["gap"]=-50})FormationTipUtil:showFcTip()end end,{b,index})end function csLike(a,b,c)g.network:sendMsg(g.netConst.
 CS_COLLECTION_LIKE,function(b,d)if b=="uid error"then g.alertSuspend:showAlert(lang("translate_2894"))return end if b==
 "times limit"then g.alertSuspend:showAlert(lang("translate_2895"))return end if b=="ok"then if c then c()end local e=a:
 getInfo()e.todayLikeNum=e.todayLikeNum+1 e.flag_for_client=(not e.flag_for_client)and true or false a:setInfo(e)g.

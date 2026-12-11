@@ -983,11 +983,11 @@ end if(e)then e()end end end S[7740]=function(a,b,c,d,e)if(b=="ok")then if ArmCo
 or ArmConst.isTreasure(d.type)or ArmConst.isPet(d.type)then local f=d["dbItem"]["trayGold_cost_coin"]g.mainData.userdata:delCopper(
 f)d:trayGoldLevelUp()end if(d:isTrayGoldMax())then if d.formationPos then local h=g.mainData.heroFormationData:updateArmUnionState(
 d.formationPos)g.tipsManager:showAttributeChangeTips({["union"]=h,["gap"]=-50})end sendNotification(g.noteConst.ARM_TO_GOLD_OK,
-d)d:initSuit()d:setTrayGoldGifts(d.trayGoldGifts)end if(e)then e()end end end S[7741]=function(a)a._curState=2 a._button_moredown:setVisible(
+d)d:initSuit()d:setTrayGoldGifts(d.trayGoldGifts)end if(e)then e()end end end S[7741]=function(a)a._curState=2 if a._dirtyAllCollection or not(a.historicalListTab and a.historicalListTab[a._curIndex])then a._dirtyAllCollection=false a:initAllCollection(true)end a._button_moredown:setVisible(
 false)local b=CCArray:create()for c=1,10 do local d=CCCallFunc:create(function()local b=a._panel_cut:getSize()a._panel_cut:setSize(
 CCSize(b.width,b.height+47))a._panel_cut:setPositionY(a._panel_cut:getPositionY()-47)end)b:addObject(d)b:addObject(
 CCDelayTime:create(2/60))end local e=CCCallFunc:create(function()a._button_moreup:setVisible(true)end)b:addObject(e)a._panel_cut:runAction(
-CCSequence:create(b))local f=a._curSizeHeight/a._totalSizeHeight*100 a._listView_morecontent:jumpToPercentVertical(f)end
+CCSequence:create(b))local f=(a._totalSizeHeight and a._totalSizeHeight>0)and(a._curSizeHeight/a._totalSizeHeight*100)or 0 a._listView_morecontent:jumpToPercentVertical(f)end
 S[7742]=function(a)a.panel=g.baseJsonUI:new("UI_clanContend_click_build_cell2_2")a:addChild(a.panel)a.Image_tishi=a.panel:getUIByName(
 "Image_tishi")a.Image_tx=a.panel:getUIByName("Image_tx")a.Label_geren_name=a.panel:getUIByName("Label_geren_name")a.Label_juntuan_name
 =a.panel:getUIByName("Label_juntuan_name")a.Label_zhanli_num=a.panel:getUIByName("Label_zhanli_num")a.Label_tili_num=a.panel:getUIByName(
@@ -3883,11 +3883,10 @@ b=g.mainData.collectionData:getAllScore(a._curIndex or 1)a._label_collection_sco
 a:getNextIndex()or 1,a._curIndex)local d=b%c/c*100 if g.mainData.collectionData:canGetBoxReward(a._curIndex)then d=100
 end if math.floor(b/c)>a:getNextIndex()then d=100 end if d>0 then a._progress:setVisible(true)local e=""if d<=50 then e=
 PROGRESS_BG[a._curIndex][1]elseif d<100 and d>50 then e=PROGRESS_BG[a._curIndex][2]else e=PROGRESS_BG[a._curIndex][3]end
-local f=g.resPathConst.PublicSource.."bg/"..e a._progress:loadTexture(f)else a._progress:setVisible(false)end if a._rece_effectSprite
-then a._rece_effectSprite:removeFromParentAndCleanup(true)a._rece_effectSprite=nil end if d>=100 then local h={}h.type=g.modelConst.MT_NORMALEFFECT
+local f=g.resPathConst.PublicSource.."bg/"..e a._progress:loadTexture(f)else a._progress:setVisible(false)end if d>=100 then if not a._rece_effectSprite or(tolua and tolua.isnull and tolua.isnull(a._rece_effectSprite))then local h={}h.type=g.modelConst.MT_NORMALEFFECT
 h.motion_id="collection_TX_receive"h.path="MagicEffect/"a._rece_effectSprite=g.actionDisplayManager:getActionSprite(h)a._rece_effectSprite:play()
 a._rece_effectSprite:setPosition(ccp(a._panel_receive:getContentSize().width/2,a._panel_receive:getContentSize().height/
-2))a._panel_receive:addNode(a._rece_effectSprite)end end S[8247]=function(a)a.panel=g.baseJsonUI:new
+2))a._panel_receive:addNode(a._rece_effectSprite)end else if a._rece_effectSprite then if not(tolua and tolua.isnull and tolua.isnull(a._rece_effectSprite))then if a._rece_effectSprite.dispose then pcall(a._rece_effectSprite.dispose,a._rece_effectSprite)end a._rece_effectSprite:removeFromParentAndCleanup(true)end a._rece_effectSprite=nil end end end S[8247]=function(a)a.panel=g.baseJsonUI:new
 "UI_heroDetail_levelUpBg"a.panel:addEvent(a:createEventTable())a.panel:addTouchBeginSoundMap(a:createTabSound())a:initItem()
 a.label_level=a.panel:getUIByName"Label_level"a.label_exp=a.panel:getUIByName"Label_exp"a.bar=a.panel:getUIByName
 "ProgressBar_7"for b=1,4 do a[string.format("label_attrName%s",b)]=a.panel:getUIByName(string.format("Label_attrName%s",

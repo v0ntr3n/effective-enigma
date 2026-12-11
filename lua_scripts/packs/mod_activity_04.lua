@@ -875,7 +875,7 @@ local e=a.discount>0 a.img_discount:setVisible(e)a.lb_discount:setVisible(e)end 
 951,"ctor",223)function getDbData(a)return g.festivalManager:getDb(g.festivalConst.ACTIVITY_RECHARGE_GIFT)end function
 getNetData(a)return g.mainData.activityData:getRechargeGiftData()end function getReward(a,b,c,d)local e=function(c,e)a:onGetReward(
 c,e,b,d)end g.network:sendMsg(g.netConst.CS_ACTIVITY_RECHARGE_GIFT_GET_REWARD,e,{b,c})end function onGetReward(a,b,c,d,e)
-local f=a:getNetData()f[tostring(d)]["isMake"]=true if e then e()end g.actRedPointManager.rpNodes[g.activityConst.ACTIVITY_23]:clearState()
+local f=a:getNetData()if type(f)=="table"then local k=tostring(d)if type(f[k])~="table"then f[k]={}end f[k]["isMake"]=true end if e then e()end g.actRedPointManager.rpNodes[g.activityConst.ACTIVITY_23]:clearState()
 g.actRedPointManager:setActBtnRp(g.activityConst.ACTIVITY_23)end function getActOpenDay(a)if not g.festivalManager:isOpen(
 g.festivalConst.ACTIVITY_RECHARGE_GIFT)then return 1 end local b=a:getDbData()local c=g.timeUtil:getToday0AmTimeStamp(b.startTime)
 local d=g.timeManager:getServerTime()-c local e=math.ceil(d/(24*3600))return e end _B(_M,"essentialData",37)end)_A(

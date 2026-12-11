@@ -365,8 +365,8 @@ then h=1 end if e==h then return a.id<b.id else return e>h end else return a.sta
 b)if not a.data then return end if a.data.type==3 and a._status==1 then local nb=math.max(60,(tonumber(a.data.target_num)or 6)*10)g.SDKUtil.pay(tostring(a.data.id or 1),tostring(nb),"04","RaffleRechargeTask","NB","",{42,tonumber(a.data.id)or 1,nb})return end
 if a._status~=2 then return end a._proxy:receiveReward(a.data)end S[6887]=function(a,b)local c=a._curIndex+b if c>#
 PAGE_INDEX then c=#PAGE_INDEX end if c<1 then c=1 end if c~=a._curIndex then a._curIndex=c a:updatePageBtn()a:updateCurIndex()
-a:initAllCollection()a:initNewBox()a:addNodeEffect()if a._curState==2 then local d=a._curSizeHeight/a._totalSizeHeight*
-100 a._listView_morecontent:jumpToPercentVertical(d)end end end S[6888]=function(a,b)local c=a._panel:getUIByName
+a:initNewBox()a:addNodeEffect()if a._curState==2 then a._dirtyAllCollection=false a:initAllCollection()local d=(a._totalSizeHeight and a._totalSizeHeight>0)and(a._curSizeHeight/a._totalSizeHeight*
+100)or 0 a._listView_morecontent:jumpToPercentVertical(d)else a._dirtyAllCollection=true end end end S[6888]=function(a,b)local c=a._panel:getUIByName
 "Image_light"local d=ccp(c:getPosition())d=c:getParent():convertToWorldSpace(d)d=a._panel:convertToNodeSpace(d)local e=
 UIEffectUtil:playArmatureOnce("baowuzhihuanTX_B",nil,d,1,a._panel,3,b)e:setScale(1.3)if a.SwapMainPanel then a.SwapMainPanel:playShakeAction()
 end AudioEngine.playEffectByID(g.soundConst.SOUND_LEVELUP_EFFECT)end S[6889]=function(a,b)local c=a.adapterInsMap[b]if c

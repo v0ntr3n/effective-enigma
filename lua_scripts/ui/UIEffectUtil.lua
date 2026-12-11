@@ -72,6 +72,7 @@ return CCSequence:create(g)
 end
 function playScaleToAndFadeIn(a,b,c,d,e,f,g)
 b:setScale(e or 1)
+if b.setOpacity then b:setOpacity(0)end
 local h=(d-c)/FrameRate
 local i=_runDelayedVisibleSeq(b,c,true,false,function()
 if g then g()end
@@ -81,6 +82,7 @@ b:runAction(i)
 end
 function playScaleToAndFadeInThenScaleTo(a,b,c,d,e,f,g,h,i)
 b:setScale(e or 1)
+if b.setOpacity then b:setOpacity(0)end
 local j=(d-c)/FrameRate
 local k=(g-d)/FrameRate
 local l=_runDelayedVisibleSeq(b,c,true,false,function()
@@ -109,6 +111,7 @@ end),
 })))
 end
 function playFadeIn(a,b,c,d,e,f)
+if b.setOpacity then b:setOpacity(0)end
 local g=(d-c)/FrameRate
 b:runAction(_runDelayedVisibleSeq(b,c,true,false,function()
 if f then f()end

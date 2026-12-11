@@ -49,8 +49,8 @@ is_card_recv=b end function fixedTimeRefreshData(a)a:resetState()sendNotificatio
 NOTE_NINE_YERAS_ZERO_REFRESH)end function getTaskRedPoint(a)if not a.taskData then return false end for b,c in pairs(a.
 taskData)do if c["status"]==2 then return true end end return false end function getEdictRewardRedPoint(a)if not a.
 edict_score then return false end for b,c in ipairs(a:getEdictRewardReader())do if c["score"]<=a.edict_score then local
-d=a.edict_info[tostring(c.id)]if d.normal==false then return true end if d.high==false and a.edict_high_status then
-return true end if d.rare==false and a.edict_rare_status then return true end end end if not a.fdb then return false end
+d=type(a.edict_info)=="table"and a.edict_info[tostring(c.id)]or nil if type(d)=="table"then if d.normal==false then return true end if d.high==false and a.edict_high_status then
+return true end if d.rare==false and a.edict_rare_status then return true end end end end if not a.fdb then return false end
 local e=a.edict_score-a.fdb["battlePass_condition"]if e>0 then local f=math.floor(e/a.fdb["battlePass_score"])return f-a
 .box_open_num>0 end return false end function getLoginRedPoint(a)if not a.act_day then return false end for b,c in
 ipairs(a:getLoginReader())do if c["days"]<=a.act_day then local d=type(a.login_info)=="table"and a.login_info[tostring(c

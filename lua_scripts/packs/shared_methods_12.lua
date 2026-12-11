@@ -863,14 +863,12 @@ a.panel:getUIByName("Button_reduce"),a.panel:getUIByName("Button_add"),nil,true,
 local b=function(b)a:setPriceStatus(a.currentItem,b)end a._pageNavigator:addPageChangeCb(b)a:setOutSideClose(true)a:addWidget(
 a.panel)a.panel:addEvent(a:createTabEvent())a.panel:addTouchBeginSoundMap(a:createTabSound())a.img_gou:setVisible(false)
 end S[8343]=function(a)if type(a.datas)~="table"or type(a.listData)~="table"then return end for b,c in pairs(a.datas)do
-local dayNum=tonumber(b)if dayNum and type(c)=="table"and type(a.listData[dayNum])=="table"then local d=type(c.active_one)
-=="table"and c.active_one or{}for e,f in ipairs(d)do if type(f)=="table"then f.day=dayNum f.index=a:getActiveIndexByDayAndAid(
-f.day,2,f.achieveId)end end local row3=a.listData[dayNum][3]local g=(type(row3)=="table"and type(row3.active_ids)==
+local dayNum=tonumber(b)if dayNum and type(c)=="table"and type(a.listData[dayNum])=="table"then local d=type(c.active_one)=="table"and c.active_one or{}local dOk={}for e,f in ipairs(d)do if type(f)=="table"then local idx=a:getActiveIndexByDayAndAid(dayNum,2,f.achieveId)if idx>0 then f.day=dayNum f.index=idx table.insert(dOk,f)end end end c.active_one=dOk local row3=a.listData[dayNum][3]local g=(type(row3)=="table"and type(row3.active_ids)==
 "table")and row3.active_ids or{}local h=type(c.active_two)=="table"and c.active_two or{}c.active_two_data={}for i,j in
 ipairs(g)do local k={day=dayNum,disId=j,buyNum=h[tostring(j)]or 0,index=i}table.insert(c.active_two_data,k)end local l=c.active_three
-local m=a.listData[dayNum][1]if type(m)=="table"then local rechList=type(m.recharge)=="table"and m.recharge or{}if type(
-l)=="table"then for n,o in ipairs(l)do if type(o)=="table"then o.day=dayNum o.index=a:getActiveIndexByDayAndAid(o.day,1,
-o.achieveId)+#rechList+1 end end else c.active_three={}end if type(m.dayReward)=="table"then m.dayReward.isReceive=c.daily_reward
+local m=a.listData[dayNum][1]if type(m)=="table"then local rechList=type(m.recharge)=="table"and m.recharge or{}local lOk={}if type(
+l)=="table"then for n,o in ipairs(l)do if type(o)=="table"then local idx=a:getActiveIndexByDayAndAid(dayNum,1,
+o.achieveId)if idx>0 then o.day=dayNum o.index=idx+#rechList+1 table.insert(lOk,o)end end end end c.active_three=lOk if type(m.dayReward)=="table"then m.dayReward.isReceive=c.daily_reward
 or 0 m.dayReward.isGet=1 m.dayReward.index=1 m.dayReward.cbfn=1 m.dayReward.daily=true table.insert(c.active_three,1,m.dayReward)
 end local rechInfo=type(c.recharge)=="table"and c.recharge or{reward={},recharge_num=0}for p=1,#rechList do rechList[p].index
 =p+1 rechList[p].type="recharge"rechList[p].isReceive=a:checkRechargeIsReceive(rechInfo.reward or{},rechList[p][1])

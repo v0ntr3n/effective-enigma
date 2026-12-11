@@ -316,9 +316,9 @@ nil self.activityNotifyTipsBtn=nil self.openFuncTipsBtn=nil g.assetManager:remov
 self)end function regGuide(self)if not self._isShowEnd then return end if not self._isInitEnd then return end if self.
 funcMenu~=nil and self.menu~=nil and self.activityMenu~=nil and not tolua.isnull(self.funcMenu)and not tolua.isnull(self.menu
 )and not tolua.isnull(self.activityMenu)then self.funcMenu:regGuide()self.menu:regGuide()self.activityMenu:regGuide()end end
-function initTimeScale(self)local ud=CCUserDefault:sharedUserDefault()local init_key=tostring(g.pid or"")..
-"_default_speed10_init"if not ud:getBoolForKey(init_key)then g.localDataManager:setNumber(g.pid..g.noteConst.NOTE_TIME_SCALE,
-10)ud:setBoolForKey(g.pid..g.noteConst.NOTE_QUICK_OPEN,true)ud:setBoolForKey(init_key,true)ud:flush()end local time_scale=g.
+function initTimeScale(self)local ud=CCUserDefault:sharedUserDefault()local mig_key=tostring(g.pid or"")..
+"_smooth_ui_speed_v1"if not ud:getBoolForKey(mig_key)then ud:setBoolForKey(g.pid..g.noteConst.NOTE_QUICK_OPEN,false)ud:
+setBoolForKey(mig_key,true)ud:flush()end local time_scale=g.
 localDataManager:getNumber(g.pid..g.noteConst.NOTE_TIME_SCALE)or 0 local speed_open=ud:getBoolForKey(g.pid..g.noteConst.
 NOTE_QUICK_OPEN)if speed_open then CCDirector:sharedDirector():getScheduler():setTimeScale(time_scale<=0 and 10 or time_scale
 )else CCDirector:sharedDirector():getScheduler():setTimeScale(1)end g.util:performWithDelay(self,function(...)if not g.

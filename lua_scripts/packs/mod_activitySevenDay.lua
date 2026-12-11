@@ -150,11 +150,9 @@ d,{b},true)end _B(_M,"onReceiveDiscountReward",3535)function _moduleRequestMetho
 end _B(_M,"_isModuleRequestRepeat",88)function parseData(a,b)if type(b)~="table"then return end a.isModuleRequestRepeat=
 false a.datas=b a:initAchievementList()a:initDatas()end function initDatas(a)if type(a.datas)~="table"then return end
 for b,c in pairs(a.datas)do local d=tonumber(b)local e=d and a.listData and a.listData[d]and a.listData[d][1]if type(c)
-=="table"and e then local f=type(c.active_one)=="table"and c.active_one or{}c.active_one=f for g,h in ipairs(f)do h.day=
-d h.index=a:getActiveIndexByDayAndAid(h.day,2,h.achieveId)end local i=type(c.active_two)=="table"and c.active_two or{}c.active_two
-=i for j,k in ipairs(i)do k.day=d k.index=a:getActiveIndexByDayAndAid(k.day,3,k.achieveId)end local l=e local m=type(c.active_three)
-=="table"and c.active_three or nil if m then for n,o in ipairs(m)do o.day=d o.index=a:getActiveIndexByDayAndAid(o.day,1,
-o.achieveId)+#(l.recharge or{})+1 end else c.active_three={}end local p=a.datas[tostring(l.dayReward.day)]l.dayReward.isReceive
+=="table"and e then local f=type(c.active_one)=="table"and c.active_one or{}local fOk={}for g,h in ipairs(f)do if type(h)=="table"then local idx=a:getActiveIndexByDayAndAid(d,2,h.achieveId)if idx>0 then h.day=d h.index=idx table.insert(fOk,h)end end end c.active_one=fOk local i=type(c.active_two)=="table"and c.active_two or{}local iOk={}for j,k in ipairs(i)do if type(k)=="table"then local idx=a:getActiveIndexByDayAndAid(d,3,k.achieveId)if idx>0 then k.day=d k.index=idx table.insert(iOk,k)end end end c.active_two=iOk local l=e local m=type(c.active_three)
+=="table"and c.active_three or nil local mOk={}if m then for n,o in ipairs(m)do if type(o)=="table"then local idx=a:getActiveIndexByDayAndAid(d,1,
+o.achieveId)if idx>0 then o.day=d o.index=idx+#(l.recharge or{})+1 table.insert(mOk,o)end end end end c.active_three=mOk local p=a.datas[tostring(l.dayReward.day)]l.dayReward.isReceive
 =p and p.daily_reward or 0 l.dayReward.isGet=1 l.dayReward.index=1 l.dayReward.cbfn=1 l.dayReward.daily=true table.insert(
 c.active_three,1,l.dayReward)local q=type(c.recharge)=="table"and c.recharge or{reward={},recharge_num=0}c.recharge=q q.reward
 =type(q.reward)=="table"and q.reward or{}q.recharge_num=tonumber(q.recharge_num)or 0 for r=1,#(l.recharge or{})do l.recharge[

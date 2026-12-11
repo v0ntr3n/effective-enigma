@@ -635,7 +635,7 @@ ccc3(g.qualityColourConst.getColourByQualityId(b.dbItem.quality)))a:addItemIcon(
 a.headImage=HeadIcon:new()local c={utid=b.UtID,size=66,quality=b.Quality,fashionId=b.DressID,frameId=b.AvatarID or 0,
 title_id=0,}a.headImage:setData(c)a.Image_tx:addChild(a.headImage)end S[6313]=function(a,b)a:updatePageBtn()a:updateRdAll()
 a._progressBar_main:setPercent(g.mainData.collectionData:getAllCollectionProgress(a._curIndex))a:initNewBox()a:addNodeEffect()
-a:refreshLike()local c=function()a:initAllCollection(b)end g.util:performWithDelay(a,c,1/60)end S[6314]=function(a,b)for
+a:refreshLike()if a._curState==2 then local c=function()a._dirtyAllCollection=false a:initAllCollection(b)end g.util:performWithDelay(a,c,1/60)else a._dirtyAllCollection=true end end S[6314]=function(a,b)for
 c,d in ipairs(b)do local e=d[1]local f=d[2]if e==g.priceTypeConst.ITEM then if a:checkBagIsFullByTid(f)then return true
 end elseif e==g.priceTypeConst.HERO then if a:bagIsFullByBagType(BagConsts.BAG_SOUL)then return true end else end end
 return false end S[6315]=function(a,b)if#b["attr"]>0 then return g.databaseManager.affixReader:getShowValue(b["attr"][1][

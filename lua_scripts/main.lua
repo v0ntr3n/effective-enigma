@@ -23,8 +23,8 @@ mode="client",
 entry="scripts/main",
 })
 local function main()
-collectgarbage("setpause",100)
-collectgarbage("setstepmul",5000)
+collectgarbage("setpause",180)
+collectgarbage("setstepmul",300)
 g.isRefresh=not Bootstrap.isDesktopPlatform()
 Bootstrap.setupSearchPaths()
 local a=require("initer")
