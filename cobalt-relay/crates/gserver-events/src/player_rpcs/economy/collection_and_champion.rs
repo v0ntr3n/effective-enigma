@@ -281,6 +281,19 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
             res
         }
 
+        "worldChampion.getPromotionInfo" | "worldChampion.getTempleInfo" => {
+            let snap_key = if m == "worldChampion.getPromotionInfo" {
+                "worldChampion.getPromotionInfo(1)"
+            } else {
+                "worldChampion.getTempleInfo"
+            };
+            let val = crate::tivo_world_snapshot::TivoWorldSnapshot::global()
+                .rpc_rebased(snap_key, now_ts)
+                .map(|j| gserver_gameplay::state_sync::player_json_to_amf3(&j))
+                .unwrap_or_else(Value::empty_array);
+            rpc_ok(val)
+        }
+
         "worldChampion.getInfo" | "worldChampion.getPageInfo" => {
             let today = (now_ts + 7 * 3600) / 86_400;
             ctx.read_profile(|p| {

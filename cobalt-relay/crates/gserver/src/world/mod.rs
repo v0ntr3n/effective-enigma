@@ -49,6 +49,8 @@ mod tests_events_partner_tower;
 #[cfg(test)]
 mod tests_napon_and_vip_batch;
 #[cfg(test)]
+mod tests_tivo_world_vng;
+#[cfg(test)]
 mod tests_world_mine_and_events;
 
 use self::auth_login::ReconnectTicketState;

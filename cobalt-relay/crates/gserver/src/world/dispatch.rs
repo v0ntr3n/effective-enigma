@@ -246,25 +246,44 @@ impl ServerWorld {
             ) {
                 if let Err(ref code) = player_res {
                     if code == "target_player_not_found" {
-                        if let Some(target_uid) = req.args.first().and_then(Value::as_i64) {
-                            if target_uid > 0 {
-                                let tuid = target_uid as u64;
+                        let is_other_srv =
+                            norm_world_method == "formation.getOtherServerPositionInfo";
+                        let arg0 = req.args.first().and_then(Value::as_i64).filter(|&n| n > 0);
+                        let arg1 = req.args.get(1).and_then(|v| {
+                            v.as_i64()
+                                .filter(|&n| n > 0)
+                                .map(|n| n as u64)
+                                .or_else(|| v.as_str().and_then(|s| s.parse::<u64>().ok()))
+                        });
+                        if let Some(target_uid) = arg0 {
+                            let tuid = target_uid as u64;
+                            if !is_other_srv {
                                 if let Some(snap_form) =
                                     self.bxh_snapshot.load().get_other_formation(tuid)
                                 {
                                     return Self::ok_reply(req, session, snap_form, now_i64);
                                 }
-                                // Pillar 3.1: Fallback for NPC Arena Guards (`ArenaGuard_1..15`, UIDs 1..=15)
-                                if let Some(guard_dto) =
-                                    gameplay.arena.build_other_formation_dto(tuid, is_tm_realm)
-                                {
-                                    return Self::ok_reply(
-                                        req,
-                                        session,
-                                        dto_to_amf3(&guard_dto, true),
-                                        now_i64,
+                            }
+                            let tivo_form =
+                                gserver_events::tivo_world_snapshot::TivoWorldSnapshot::global()
+                                    .get_world_formation(
+                                        is_other_srv.then_some(tuid as u32),
+                                        if is_other_srv { arg1 } else { None },
+                                        if is_other_srv { None } else { Some(tuid) },
                                     );
-                                }
+                            if let Some(wf) = tivo_form {
+                                return Self::ok_reply(req, session, wf, now_i64);
+                            }
+                            // Pillar 3.1: Fallback for NPC Arena Guards (`ArenaGuard_1..15`, UIDs 1..=15)
+                            if let Some(guard_dto) =
+                                gameplay.arena.build_other_formation_dto(tuid, is_tm_realm)
+                            {
+                                return Self::ok_reply(
+                                    req,
+                                    session,
+                                    dto_to_amf3(&guard_dto, true),
+                                    now_i64,
+                                );
                             }
                         }
                     }

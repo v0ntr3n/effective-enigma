@@ -264,3 +264,177 @@ pub(super) fn ensure_guild_boss_entry(
     root.insert(guild_key.to_string(), PlayerJson::Object(fresh.clone()));
     (fresh, true)
 }
+
+pub(super) struct TivoBattleResult {
+    pub(super) brid: u64,
+    pub(super) is_win: bool,
+    pub(super) fight_amf: Value,
+    pub(super) appraisal: String,
+}
+
+/// Runs a deterministic authentic battle against a local/cross-server/NPC opponent
+/// and records the battle replay on `ctx.gameplay.copy`.
+pub(super) fn run_tivo_battle(
+    ctx: &mut RpcCtx<'_>,
+    target_uid_or_pid: u64,
+    strongh_id: u32,
+    label: &str,
+    default_lv: u32,
+    default_fc: u64,
+) -> Option<TivoBattleResult> {
+    let (crate::player_rpcs::combat::PreparedAttacker { team1, u1, .. }, _) =
+        crate::player_rpcs::combat::p13_prepare_attacker(ctx, "tivo_tmp")?;
+    let hid_base = 96_000_000u64.saturating_add(u64::from(strongh_id % 100_000) * 10);
+    let dto_uid = if target_uid_or_pid > 0 && target_uid_or_pid != ctx.uid {
+        target_uid_or_pid
+    } else {
+        950_000 + u64::from(strongh_id % 10_000)
+    };
+    let opp = build_pvp_combat_opponent(
+        ctx,
+        dto_uid,
+        hid_base,
+        PvpGuardFallback {
+            dto_uid,
+            stronghold_id: strongh_id,
+            hid_base,
+            uname: label,
+            utid: None,
+            level: default_lv.max(1),
+            fight_force: default_fc.max(50_000),
+            dress_id: 1,
+        },
+    );
+    let brid = ctx.gameplay.copy.alloc_brid();
+    let sim = gserver_gameplay::battle_copy::simulate_battle_with_extra(
+        brid,
+        true,
+        &team1,
+        &opp.team,
+        u1,
+        opp.user_dto,
+        &[],
+        BTreeMap::new(),
+    );
+    let is_win = sim.is_win;
+    let appraisal = if is_win { "S" } else { "F" }.to_owned();
+    let (_fight_ret, battle_zlib) = sim.to_both_report_bytes();
+    let fight_amf = Value::ByteArray(battle_zlib);
+    ctx.gameplay.copy.record_battle(sim);
+    Some(TivoBattleResult {
+        brid,
+        is_win,
+        fight_amf,
+        appraisal,
+    })
+}
+
+pub(super) fn get_mode_state(p: &PlayerProfile, key: &str) -> BTreeMap<String, PlayerJson> {
+    p.event_state
+        .get(key)
+        .and_then(PlayerJson::as_object)
+        .cloned()
+        .unwrap_or_default()
+}
+
+pub(super) fn save_mode_state(p: &mut PlayerProfile, key: &str, st: BTreeMap<String, PlayerJson>) {
+    p.event_state.insert(key.to_owned(), PlayerJson::Object(st));
+}
+
+pub(super) fn st_u64(st: &BTreeMap<String, PlayerJson>, k: &str, def: u64) -> u64 {
+    st.get(k)
+        .and_then(|v| {
+            v.as_u64()
+                .or_else(|| v.as_i64().and_then(|n| u64::try_from(n).ok()))
+        })
+        .unwrap_or(def)
+}
+
+pub(super) fn st_obj(st: &BTreeMap<String, PlayerJson>, k: &str) -> BTreeMap<String, PlayerJson> {
+    st.get(k)
+        .and_then(PlayerJson::as_object)
+        .cloned()
+        .unwrap_or_default()
+}
+
+pub(super) fn arg_u64_loose(req: &gserver_protocol::RpcRequest, idx: usize) -> Option<u64> {
+    let v = req.args.get(idx)?;
+    v.as_i64().filter(|&n| n > 0).map(|n| n as u64).or_else(|| {
+        v.as_str()
+            .and_then(|s| s.trim().parse::<u64>().ok())
+            .filter(|&n| n > 0)
+    })
+}
+
+pub(super) fn snap_amf(key: &str, now_ts: u64) -> Value {
+    crate::tivo_world_snapshot::TivoWorldSnapshot::global()
+        .rpc_rebased(key, now_ts)
+        .map(|j| player_json_to_amf3(&j))
+        .unwrap_or_else(Value::empty_array)
+}
+
+pub(super) fn snap_with_self(key: &str, p: &PlayerProfile, now_ts: u64) -> Value {
+    let Some(mut j) =
+        crate::tivo_world_snapshot::TivoWorldSnapshot::global().rpc_rebased(key, now_ts)
+    else {
+        return Value::empty_array();
+    };
+    if let PlayerJson::Object(ref mut m) = j {
+        crate::tivo_world_snapshot::overlay_player_fields(m, p);
+        for sub_k in [
+            "self",
+            "self_rank",
+            "my_rank",
+            "myRank",
+            "user",
+            "myInfo",
+            "user_self_rank",
+        ] {
+            if let Some(PlayerJson::Object(ref mut sub)) = m.get_mut(sub_k) {
+                crate::tivo_world_snapshot::overlay_player_fields(sub, p);
+            }
+        }
+    }
+    player_json_to_amf3(&j)
+}
+
+pub(super) fn formation_for_args(ctx: &RpcCtx<'_>, req: &gserver_protocol::RpcRequest) -> Value {
+    let a0 = arg_u64_loose(req, 0);
+    let a1 = arg_u64_loose(req, 1);
+    let a2 = arg_u64_loose(req, 2);
+    let (sid, pid, tuid) = if req.args.len() >= 3 {
+        (a0.map(|v| v as u32), a1, a2)
+    } else if req.args.len() == 2 {
+        (a0.map(|v| v as u32), a1, None)
+    } else {
+        (None, None, a0)
+    };
+    if let Some(u) = tuid.and_then(|id| ctx.store.get_player(id)) {
+        return player_json_to_amf3(&u.to_vnsg2_other_position_info());
+    }
+    crate::tivo_world_snapshot::TivoWorldSnapshot::global()
+        .get_world_formation(sid, pid, tuid)
+        .or_else(|| {
+            ctx.store
+                .get_player(ctx.uid)
+                .map(|p| player_json_to_amf3(&p.to_vnsg2_other_position_info()))
+        })
+        .unwrap_or_else(Value::empty_array)
+}
+
+pub(super) fn claim_mode_id(
+    st: &mut BTreeMap<String, PlayerJson>,
+    bucket: &str,
+    id: u32,
+) -> Result<(), gserver_player::PlayerError> {
+    let mut map = st_obj(st, bucket);
+    let k = id.to_string();
+    if st_u64(&map, &k, 0) > 0 {
+        return Err(gserver_player::PlayerError::InvalidParameter(
+            "already_claimed".into(),
+        ));
+    }
+    map.insert(k, PlayerJson::from(1u32));
+    st.insert(bucket.to_owned(), PlayerJson::Object(map));
+    Ok(())
+}

@@ -10,7 +10,11 @@ use std::collections::BTreeMap;
 mod clan_boss;
 mod fragseize_rob;
 mod helpers;
+mod tivo_solo_modes;
+mod tivo_team_modes;
 mod trial_road;
+mod world_territory_modes;
+mod world_war_and_rob;
 
 pub(crate) use helpers::*;
 
@@ -30,4 +34,8 @@ pub(super) fn try_handle_pvp_cross_modes_rpc(
     trial_road::try_handle(ctx, req, m)
         .or_else(|| fragseize_rob::try_handle(ctx, req, m))
         .or_else(|| clan_boss::try_handle(ctx, req, m))
+        .or_else(|| tivo_solo_modes::try_handle(ctx, req, m))
+        .or_else(|| tivo_team_modes::try_handle(ctx, req, m))
+        .or_else(|| world_territory_modes::try_handle(ctx, req, m))
+        .or_else(|| world_war_and_rob::try_handle(ctx, req, m))
 }

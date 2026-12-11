@@ -349,10 +349,23 @@ pub(super) fn try_handle(env: &mut WorldRpcEnv<'_>) -> Option<WorldRpcOutput> {
         }
 
         "top.getWorldFightForceRank" => {
-            let self_profile = env.store.get_player(uid);
-            let mut ret_val = env
-                .bxh_snapshot
-                .build_world_fight_force_reply_with(self_profile, || env.store.all_players());
+            let offset = req.args.first().and_then(Value::as_i64).unwrap_or(0).max(0) as usize;
+            let limit = req
+                .args
+                .get(1)
+                .and_then(Value::as_i64)
+                .unwrap_or(50)
+                .clamp(1, 100) as usize;
+            let tivo = crate::tivo_world_snapshot::TivoWorldSnapshot::global();
+            let mut ret_val = if !tivo.world_rank_rows().is_empty() {
+                let locals = collect_all_persisted_profiles(env.store);
+                let json = tivo.build_world_fight_force_rank(&locals, uid, offset, limit);
+                player_json_to_amf3(&json)
+            } else {
+                let self_profile = env.store.get_player(uid);
+                env.bxh_snapshot
+                    .build_world_fight_force_reply_with(self_profile, || env.store.all_players())
+            };
             let praise_counts = crate::load_praise_counts(&(*env.store));
             apply_praise_counts_to_rank_amf3(&mut ret_val, &praise_counts);
             ok_reply(req, env.session_token, ret_val, now_i64)

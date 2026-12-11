@@ -27,9 +27,21 @@ pub mod templates;
 pub mod tm_hero_progress;
 
 const SNAPSHOT_ZLIB: &[u8] = include_bytes!("data/gserver_tables.bin.z");
+const OFFICIAL_TIVO_WORLD_ZLIB: &[u8] = include_bytes!("data/official_tivo_world.json.zlib");
 const COMBAT_STATS_SECTION: &str = "authentic_combat_stats.tsv";
 const HERO_SKILLS_SECTION: &str = "hero_skills.tsv";
 const CURATED_TEMPLATES_SECTION: &str = "curated_templates.json";
+
+/// Decompress the sanitized official VNG Tỉ Võ & Thế Giới snapshot JSON.
+#[must_use]
+pub fn decode_official_tivo_world_json() -> String {
+    let mut decoder = flate2::read::ZlibDecoder::new(OFFICIAL_TIVO_WORLD_ZLIB);
+    let mut out = String::new();
+    decoder
+        .read_to_string(&mut out)
+        .expect("valid official_tivo_world.json.zlib");
+    out
+}
 
 #[derive(Clone, Debug)]
 struct TocEntry {

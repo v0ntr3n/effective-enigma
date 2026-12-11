@@ -3239,7 +3239,7 @@ fn issue_10_and_issue_3_login_init_rpcs_db_ids_and_authentic_skills_e2e() {
         .ret;
     assert_eq!(lw_prom.i64("round"), Some(0));
     let lw_lord = client.call_rpc("lordwar.getLordInfo", vargs![], false).ret;
-    assert_eq!(lw_lord.str_f("ret"), Some("no"));
+    assert_eq!(lw_lord.str_f("ret"), Some("ok"));
     assert_eq!(lw_lord.i64("round"), Some(0));
 
     let cc_info = client
@@ -3251,7 +3251,7 @@ fn issue_10_and_issue_3_login_init_rpcs_db_ids_and_authentic_skills_e2e() {
         .call_rpc("crossClanBattle.getPromotionInfo", vargs![], false)
         .ret;
     assert!(cc_prom.get_field("arrProGuild").is_some());
-    assert_eq!(cc_prom.i64("round"), Some(0));
+    assert_eq!(cc_prom.i64("round"), Some(8));
 
     let awake_cp = client
         .call_rpc("awakeCopy.getAwakeCopyInfo", vargs![], false)
@@ -8318,7 +8318,7 @@ fn live_bot_6_reports_all_5_critical_deliverables_strict_e2e() {
     }
 
     let wp = client.ok("worldperson.getInfo", vargs![]);
-    assert_eq!(wp.str_f("stage"), Some("battle"));
+    assert_eq!(wp.str_f("stage"), Some("attack"));
     assert!(wp.get_field("enemies").is_some());
     assert!(wp.get_field("fetch_win_reward_info").is_some());
 

@@ -67,8 +67,30 @@ pub fn try_handle_player_rpc(
                 try_handle_pve_combat_modes_rpc(&mut ctx, req, m)
             }
 
-            "trialRoad" | "fragseize" | "robtreasure" | "rob" | "clanBattleBoss" | "CGCBBoss"
-            | "cGCBBoss" => try_handle_pvp_cross_modes_rpc(&mut ctx, req, m),
+            "trialRoad"
+            | "fragseize"
+            | "robtreasure"
+            | "rob"
+            | "clanBattleBoss"
+            | "CGCBBoss"
+            | "cGCBBoss"
+            | "worldarena"
+            | "contest"
+            | "lordwar"
+            | "worldRank"
+            | "survival"
+            | "worldperson"
+            | "twinsBattle"
+            | "worldTrinity"
+            | "worldteam"
+            | "seperateTeam"
+            | "guildarmy"
+            | "huntDeer"
+            | "guildWar"
+            | "clanRobGrain"
+            | "crossServerRobGrain"
+            | "crossClanBattle"
+            | "countryWar" => try_handle_pvp_cross_modes_rpc(&mut ctx, req, m),
 
             "refinery"
             | "user"

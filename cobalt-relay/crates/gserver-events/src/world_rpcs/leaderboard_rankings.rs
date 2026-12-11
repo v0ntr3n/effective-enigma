@@ -280,6 +280,22 @@ pub(super) fn try_handle(env: &mut WorldRpcEnv<'_>) -> Option<WorldRpcOutput> {
                 }
             }
 
+            let tivo_pid = resolved_pid
+                .as_deref()
+                .and_then(|s| s.trim().parse::<u64>().ok())
+                .or_else(|| {
+                    req.args
+                        .get(1)
+                        .and_then(Value::as_i64)
+                        .filter(|&n| n > 0)
+                        .map(|n| n as u64)
+                });
+            if let Some(world_form) = crate::tivo_world_snapshot::TivoWorldSnapshot::global()
+                .get_world_formation(target_sid, tivo_pid, resolved_uid)
+            {
+                return Some(ok_reply(req, env.session_token, world_form, now_i64));
+            }
+
             let parsed_guard_uid = resolved_uid.or_else(|| {
                 resolved_pid
                     .as_deref()
