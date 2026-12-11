@@ -25,7 +25,7 @@ c.list_player elseif b==g.mailConst.MAIL_BTN_SYSTEM then return c.list_sys elsei
 c.list_battle end end function getMailDetail(a,b)if a.mailMap[b]then sendNotification(g.noteConst.MAIL_CONTENT_LOADED,a.
 mailMap[b])return end local c=function(c)a:mailDetailLoaded(c,b)end g.network:sendMsg(g.netConst.CS_GET_MAIL_DETAIL,c,{b})end
 function mailDetailLoaded(a,b,c)local d=g.mainData.mailData local e=a:getMailTypeById(c)local f=MailContent:new(c,e,b)local h
-=d:getMailElement(c)f:fillContent(h)a.mailMap[c]=f d:openMail(c,b.readTime)sendNotification(g.noteConst.MAIL_CONTENT_LOADED,f
+=d:getMailElement(c)f:fillContent(h)a.mailMap[c]=f d:openMail(c,b.readTime or b.read_time)sendNotification(g.noteConst.MAIL_CONTENT_LOADED,f
 )end function sendMail(a,b,c,d,e)local f=function(b,c)a:onSendMail(b,c,e)end g.network:sendMsg(g.netConst.CS_SEND_MAIL,f,{b,c
 ,d})end function onSendMail(a,b,c,d)if b=="ok"or(type(b)=="table"and b["ret"]=="ok")then if d then d()end end end function
 readAllMail(a)local b=function(b,c)a:onReadAllMail(b,c)end g.network:sendMsg(g.netConst.CS_MAIL_READALLMAIL,b,nil,false)end

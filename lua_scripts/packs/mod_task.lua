@@ -319,11 +319,10 @@ a._maxScore=g.databaseManager.currentConfigReader:getMaxDailyTaskScore()a:_init(
 =a._reader:getAllIds()local b=g.mainData.userdata.level local c=a._reader:getInfoById(a._data[#a._data],b)local d=560
 local e=d/2+12 for f,h in ipairs(a._items)do h:setVisible(false)h:setPositionX(10000)end for i,j in ipairs(a._data)do if
 i==#a._data or(not AchievementProxy:ins():isBoxGotRewards(j))then local k=nil if a._items[1]then k=a._items[1]k:setVisible(
-true)else k=TaskScorePointRewardBoxItem:new()a._boxContainer:addChild(k)a._items[i]=k end k:setData(a._reader:getInfoById(
+true)else k=TaskScorePointRewardBoxItem:new()a._boxContainer:addChild(k)a._items[1]=k end k:setData(a._reader:getInfoById(
 j,g.mainData.dayTaskData:getRefreshUserLevel()),a._type,i)k:setPosition(ccp(d/2,0))break end end end function
 resetAchievement(a,b)local c=0 local d=0 for e,f in ipairs(a._data)do local h=a._reader:getInfoById(f,g.mainData.userdata.level)
-if e==#a._data or(not AchievementProxy:ins():isBoxGotRewards(f))then d=h.score local i=nil i=a._items[1]i:setData(h,a._type)
-i:update()break else c=h.score end end local j=0 if b>=d then j=100 else j=(b-c)/(d-c)*100 end a._bar:setPercent(j)if a._progressLbl
+if e==#a._data or(not AchievementProxy:ins():isBoxGotRewards(f))then d=h.score local i=a._items[1]if i then i:setData(h,a._type)i:update()end break else c=h.score end end local j=0 if b>=d then j=100 else j=(b-c)/(d-c)*100 end a._bar:setPercent(j)if a._progressLbl
 then a._progressLbl:setText(string.format("%d/%d",b,d))end end function getWidth(a)return 731 end function _init(a)a._data
 =a._reader:getAllIds()local b=g.mainData.userdata.level if a._type==TaskConsts.DAILY_TASK_TYPE then b=g.mainData.dayTaskData:getRefreshUserLevel()
 end local c=a._reader:getInfoById(a._data[#a._data],b)local d=700 a.hide_box_num=0 for e,f in ipairs(a._data)do local h=

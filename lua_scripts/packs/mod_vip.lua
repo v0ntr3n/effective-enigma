@@ -112,7 +112,7 @@ mainData.userdata.gold_recharge_accum_all or 0)if c<=0 and b>0 then return a:get
 getFirstPayReward(a)return g.databaseManager.currentConfigReader:getFirstPayReward()end function getGoodsInfo(a)return a.
 _goodsInfo end _B(_M,"getVipGiftBuyDataByLevel",36)function getVipDesTabs(a,b)if not a._vipDesTab[b]then a._vipDesTab[b]={}
 local c,d=g.databaseManager.vipReader:getVipDes(b)if c and"table"==type(c)then for e,f in pairs(c)do local h={}h["str"]=f h[
-"des"]="des"table.insert(a._vipDesTab[b],h)end end if d and"table"==type(d)then for i,j in pairs(c)do local k={}k["str"]=j k[
+"des"]="des"table.insert(a._vipDesTab[b],h)end end if d and"table"==type(d)then for i,j in pairs(d)do local k={}k["str"]=j k[
 "des"]="des_add"table.insert(a._vipDesTab[b],k)end end end return a._vipDesTab[b]end _B(_M,"getChargeRequire",1359)function
 getMaxVip(a)if not a._vipMaxLv then a._vipMaxLv=g.databaseManager.vipReader:getMaxVipLevel()end return a._vipMaxLv end
 function getVipGift(a,b)return g.databaseManager.vipReader:getVipGif(b)end function getVipData(a)if not a._vip_data then a.
@@ -124,9 +124,9 @@ _isOpen)if not c then return{}end local d={1007,1008,1207,1208}if g.SDKUtil.getA
 end if f then table.insert(e,i)end end return e end function getBuyLimitById(a,b)return g.databaseManager.payReader:
 getBuyLimitById(b)end function getGiftOriginPrice(a,b)return g.databaseManager.vipReader:getGiftOriginPrice(b)end function
 getGiftCurrentPrice(a,b)return g.databaseManager.vipReader:getGiftCurrentPrice(b)end function checkCanBuyVipGift(a,b)local c=
-a:getGiftCurrentPrice(b)local d=g.spendManager:checkIsEnoughByFixSingleData({g.priceTypeConst.GOLD,c},true)if d then return
-true end local e=g.mainData.bagData:bagIsFullByBagType(BagConsts.BAG_TREASURE)if e then return end local f=g.mainData.bagData
-:bagIsFullByBagType(BagConsts.BAG_ARM)if f then return end end function sendGetVipGift(a,b)if a:checkCanBuyVipGift(b)then g.
+a:getGiftCurrentPrice(b)local d=g.spendManager:checkIsEnoughByFixSingleData({g.priceTypeConst.GOLD,c},true)if not d then return
+false end local e=g.mainData.bagData:bagIsFullByBagType(BagConsts.BAG_TREASURE)if e then return false end local f=g.mainData.bagData
+:bagIsFullByBagType(BagConsts.BAG_ARM)if f then return false end return true end function sendGetVipGift(a,b)if a:checkCanBuyVipGift(b)then g.
 network:sendMsg(g.netConst.CS_USER_BUYVIPGIFT,function(b,c)a:vipGiftResponse(b,c)end,{b})end end function vipGiftResponse(a,b
 ,c)local d=c[1]g.mainData.vipData:updateVipGiftDataByVipLv(d,true)local e=a:getGiftCurrentPrice(d)g.mainData.userdata:
 delGoldRecharge(e)local f=a:getVipGift(d)local h=true local i={}if f then for j,k in pairs(f)do h=false table.insert(i,k)
