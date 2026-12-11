@@ -8,20 +8,20 @@ use gserver_player::{
 use gserver_protocol::{RpcRequest, Value};
 use std::collections::BTreeMap;
 
-mod part_1;
-mod part_2;
-mod part_3;
-mod part_4;
-mod part_5;
+mod castle_and_starplay;
+mod equipment_reinforce;
+mod godarm_and_spirit;
+mod halidom_and_beauty;
+mod mine_pits;
 
 pub(super) fn try_handle_forge_mine_progression_rpc(
     ctx: &mut RpcCtx<'_>,
     req: &RpcRequest,
     m: &str,
 ) -> RpcResult {
-    part_1::try_handle(ctx, req, m)
-        .or_else(|| part_2::try_handle(ctx, req, m))
-        .or_else(|| part_3::try_handle(ctx, req, m))
-        .or_else(|| part_4::try_handle(ctx, req, m))
-        .or_else(|| part_5::try_handle(ctx, req, m))
+    equipment_reinforce::try_handle(ctx, req, m)
+        .or_else(|| godarm_and_spirit::try_handle(ctx, req, m))
+        .or_else(|| mine_pits::try_handle(ctx, req, m))
+        .or_else(|| castle_and_starplay::try_handle(ctx, req, m))
+        .or_else(|| halidom_and_beauty::try_handle(ctx, req, m))
 }

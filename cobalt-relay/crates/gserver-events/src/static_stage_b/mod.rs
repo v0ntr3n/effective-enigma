@@ -33,26 +33,28 @@ impl StageBVal for &str {
 mod tables;
 use tables::STAGE_B_EMPTY_ARRAY_METHODS;
 
-use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, LazyLock};
 
 use arc_swap::ArcSwap;
-use gserver_protocol::Value;
+use bytes::Bytes;
+use gserver_protocol::{amf3, Value};
 use gserver_rpc_catalog::bootstrap::{BarrageState, EnterViewSnapshot};
+use rustc_hash::{FxHashMap, FxHashSet};
 
 use gserver_gameplay::state_sync::u64_to_amf3;
 
 struct StageBStaticSnapshot {
-    empty_array_methods: HashSet<&'static str>,
-    static_replies: HashMap<&'static str, Value>,
+    empty_array_methods: FxHashSet<&'static str>,
+    static_replies: FxHashMap<&'static str, Value>,
+    static_replies_amf3_bytes: FxHashMap<&'static str, Bytes>,
 }
 
 impl StageBStaticSnapshot {
     fn build_default() -> Self {
-        let empty_array_methods: HashSet<&'static str> =
+        let empty_array_methods: FxHashSet<&'static str> =
             STAGE_B_EMPTY_ARRAY_METHODS.iter().copied().collect();
         let ea = Value::empty_array;
-        let mut static_replies: HashMap<&'static str, Value> = HashMap::new();
+        let mut static_replies: FxHashMap<&'static str, Value> = FxHashMap::default();
         static_replies.insert("assistant.getInfo", build_assistant_info());
         static_replies.insert("collection.getInfo", build_collection_info());
         static_replies.insert("collection.getOtherInfo", build_collection_info());
@@ -71,9 +73,16 @@ impl StageBStaticSnapshot {
             "crossServerRobGrain.getInfo",
             build_cross_server_rob_grain_info(),
         );
+        let static_replies_amf3_bytes: FxHashMap<&'static str, Bytes> = static_replies
+            .iter()
+            .filter_map(|(&method, val)| {
+                amf3::encode(val).ok().map(|raw| (method, Bytes::from(raw)))
+            })
+            .collect();
         Self {
             empty_array_methods,
             static_replies,
+            static_replies_amf3_bytes,
         }
     }
 }
@@ -163,6 +172,15 @@ static STAGE_B_STATIC_SNAPSHOT: LazyLock<ArcSwap<StageBStaticSnapshot>> =
 
 pub fn refresh_stage_b_static_snapshot() {
     STAGE_B_STATIC_SNAPSHOT.store(Arc::new(StageBStaticSnapshot::build_default()));
+}
+
+/// Returns a zero-copy pre-encoded AMF3 `Bytes` payload for cached static Stage B replies.
+pub fn stage_b_static_reply_amf3_bytes(method: &str) -> Option<Bytes> {
+    STAGE_B_STATIC_SNAPSHOT
+        .load()
+        .static_replies_amf3_bytes
+        .get(method)
+        .cloned()
 }
 
 pub fn stage_b_static_reply(method: &str, now_ts: u64, now_i64: i64) -> Option<Value> {

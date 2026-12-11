@@ -1,9 +1,9 @@
 use gserver_player::{
     classify_template_id, crc32_ieee, to_vnsg2_other_position_info, Account, BagType, CurrencyType,
     EquipSlotType, GodArmAction, ItemClass, JsonValue, PlayerError, PlayerProfile, PlayerStore,
-    RefineryDecomposeKind, RefineryRebornKind, RefinerySellKind, SellBagEntry, StarterHeroSeed,
-    StarterItemSeed, StarterPackConfig, UseItemEffect, WalOp, WriteAheadLog, MAX_LUA_SAFE_INT,
-    VALID_BATTLE_GRID_CELLS,
+    Realm, RefineryDecomposeKind, RefineryRebornKind, RefinerySellKind, SellBagEntry,
+    StarterHeroSeed, StarterItemSeed, StarterPackConfig, UseItemEffect, WalOp, WriteAheadLog,
+    MAX_LUA_SAFE_INT, VALID_BATTLE_GRID_CELLS,
 };
 use std::collections::BTreeMap;
 use std::fs::{self, OpenOptions};
@@ -3955,4 +3955,202 @@ fn test_gate4_concurrent_wal_group_commit_zero_sqlite_busy_and_under_32mb() {
         );
     }
     let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn test_phase1_direct_storage_serde_matches_json_ast_and_roundtrips() {
+    let now_ts = 1_796_200_000u64;
+    let starter = StarterPackConfig::default();
+    let mut profile = PlayerProfile::new_character(
+        77_001,
+        "pid_direct",
+        "game2900161",
+        1,
+        "DirectSerde",
+        now_ts,
+        &starter,
+    )
+    .expect("create starter profile");
+    profile.grant_currency(CurrencyType::Gold, 12_345, now_ts);
+    profile.grant_currency(CurrencyType::Copper, 999_888, now_ts);
+    let _ = profile.set_user_config("custom_flag", JsonValue::Bool(true));
+    profile
+        .raffle_state
+        .insert("shop_custom".into(), JsonValue::UInt(42));
+    profile
+        .copy_progress
+        .insert("elite".into(), JsonValue::UInt(7));
+    profile.va_recharge.insert(
+        "bought_pay_ids".into(),
+        JsonValue::Object(Default::default()),
+    );
+    profile
+        .event_state
+        .insert("ev_test".into(), JsonValue::Str("active".into()));
+
+    let mut tm = PlayerProfile::new_tm_character(&profile, 10002, now_ts).expect("create tm");
+    tm.grant_currency(CurrencyType::Gold, 555, now_ts);
+    profile.tm_profile = Some(Box::new(tm));
+
+    let direct_str = profile.to_storage_json_string();
+    let legacy_ast = profile.to_storage_json();
+    let parsed_direct = JsonValue::parse(&direct_str).expect("parse direct serde output");
+    assert_eq!(
+        parsed_direct, legacy_ast,
+        "direct serde storage JSON must match legacy JsonValue AST identically"
+    );
+
+    let reloaded =
+        PlayerProfile::from_storage_json(&parsed_direct).expect("roundtrip from direct serde JSON");
+    assert_eq!(reloaded, profile);
+}
+
+#[test]
+fn test_phase1_async_write_behind_coalesces_burst_and_flushes_durably() {
+    let dir = TempTestDir::new("phase1_write_behind");
+    let now_ts = 1_796_210_000u64;
+    let uid;
+    {
+        let mut store = PlayerStore::open_turso_only(&dir.path, StarterPackConfig::default())
+            .expect("open turso");
+        store
+            .register_account("pid_wb", "qid_wb", "wb_user", "tok_wb", now_ts)
+            .expect("register");
+        let prof = store
+            .create_character("pid_wb", "game2900161", 1, "BurstHero", now_ts)
+            .expect("create char");
+        uid = prof.uid;
+
+        let stats_before = store.db_group_commit_stats();
+        for i in 0..100u64 {
+            if i % 2 == 0 {
+                store
+                    .mutate_player(uid, now_ts + i, |p| {
+                        p.grant_currency(CurrencyType::Gold, 10, now_ts + i);
+                        Ok(())
+                    })
+                    .expect("mutate_player");
+            } else {
+                store
+                    .mutate_player_in_place(uid, now_ts + i, |p| {
+                        p.grant_currency(CurrencyType::Copper, 25, now_ts + i);
+                        let _ = p.set_user_config("last_burst_step", JsonValue::UInt(i));
+                    })
+                    .expect("mutate_player_in_place");
+            }
+        }
+        store.flush_sync().expect("flush_sync");
+        let stats_after = store.db_group_commit_stats();
+        let added_batches = stats_after
+            .total_commit_batches
+            .saturating_sub(stats_before.total_commit_batches);
+        assert!(
+            stats_after.total_coalesced_writes > 0,
+            "100 burst mutations on same UID must coalesce writes (stats={stats_after:?})"
+        );
+        assert!(
+            added_batches < 100,
+            "100 burst mutations must commit in far fewer than 100 SQLite batches (got {added_batches})"
+        );
+    }
+
+    // Cold reopen must observe the final coalesced state.
+    let reopened = PlayerStore::open_turso_only(&dir.path, StarterPackConfig::default())
+        .expect("reopen turso");
+    let loaded = reopened.get_main_player(uid).expect("persisted profile");
+    assert_eq!(
+        loaded.va_config.get("last_burst_step"),
+        Some(&JsonValue::UInt(99))
+    );
+    assert!(
+        loaded.revision >= 100,
+        "revision must advance across all 100 mutations (got {})",
+        loaded.revision
+    );
+}
+
+#[test]
+fn test_phase1_realm_scoped_mutate_preserves_opposite_realm_and_rollback() {
+    let dir = TempTestDir::new("phase1_realm_scoped");
+    let now_ts = 1_796_220_000u64;
+    let mut store =
+        PlayerStore::open_turso_only(&dir.path, StarterPackConfig::default()).expect("open turso");
+    store
+        .register_account("pid_rs", "qid_rs", "rs_user", "tok_rs", now_ts)
+        .expect("register");
+    let prof = store
+        .create_character("pid_rs", "game2900161", 1, "RealmHero", now_ts)
+        .expect("create char");
+    let uid = prof.uid;
+    store
+        .create_tm_character(uid, 10002, now_ts)
+        .expect("create tm");
+
+    let initial_tm_gold = store
+        .get_player_in_realm(uid, Realm::TimeMachine)
+        .expect("tm")
+        .currency(CurrencyType::Gold);
+    let initial_main_gold = store
+        .get_player_in_realm(uid, Realm::Main)
+        .expect("main")
+        .currency(CurrencyType::Gold);
+
+    // Mainline rollback must preserve both Mainline state AND attached `tm_profile`.
+    let err = store.mutate_player_in_realm(uid, Realm::Main, now_ts + 1, |p| {
+        p.grant_currency(CurrencyType::Gold, 777, now_ts + 1);
+        Err::<(), _>(PlayerError::InvalidParameter("forced rollback".into()))
+    });
+    assert!(err.is_err());
+    assert_eq!(
+        store
+            .get_player_in_realm(uid, Realm::Main)
+            .unwrap()
+            .currency(CurrencyType::Gold),
+        initial_main_gold
+    );
+    assert_eq!(
+        store
+            .get_player_in_realm(uid, Realm::TimeMachine)
+            .expect("tm_profile must remain intact after Mainline rollback")
+            .currency(CurrencyType::Gold),
+        initial_tm_gold
+    );
+
+    // TM no-op must not bump revision; TM mutation must not touch Mainline gold.
+    let tm_rev_before = store
+        .get_player_in_realm(uid, Realm::TimeMachine)
+        .unwrap()
+        .revision;
+    store
+        .mutate_player_in_realm(uid, Realm::TimeMachine, now_ts + 2, |_| Ok(()))
+        .expect("tm noop");
+    assert_eq!(
+        store
+            .get_player_in_realm(uid, Realm::TimeMachine)
+            .unwrap()
+            .revision,
+        tm_rev_before
+    );
+    store
+        .mutate_player_in_realm(uid, Realm::TimeMachine, now_ts + 3, |tm| {
+            tm.grant_currency(CurrencyType::Gold, 333, now_ts + 3);
+            Ok(())
+        })
+        .expect("tm gold grant");
+    assert_eq!(
+        store
+            .get_player_in_realm(uid, Realm::TimeMachine)
+            .unwrap()
+            .currency(CurrencyType::Gold),
+        initial_tm_gold + 333
+    );
+    assert_eq!(
+        store
+            .get_player_in_realm(uid, Realm::Main)
+            .unwrap()
+            .currency(CurrencyType::Gold),
+        initial_main_gold
+    );
+
+    store.flush_sync().expect("flush");
 }

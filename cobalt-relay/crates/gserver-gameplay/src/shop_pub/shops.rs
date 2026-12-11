@@ -1,8 +1,10 @@
 //! Unified `BaseShopData` Shop Subsystem (`shop.*` & `tmShop.*`, `shop_type` 1..=35)
 //! and Companion Non-`BaseShopData` Shops (`timeMachineTrader.*`, `babeltowerShop.*`, Activity Shops).
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::OnceLock;
+
+use rustc_hash::FxHashMap;
 
 use crate::mail::{grant_rewards_to_player, RewardEntry};
 use crate::player::{BagDelta, BagState, PlayerState};
@@ -18,8 +20,8 @@ use super::{
 };
 
 struct ShopStaticData {
-    wares: HashMap<(u32, bool, u32), StaticWareRow>,
-    catalogs: HashMap<u32, Vec<StaticWareRow>>,
+    wares: FxHashMap<(u32, bool, u32), StaticWareRow>,
+    catalogs: FxHashMap<u32, Vec<StaticWareRow>>,
 }
 
 fn shop_static_data() -> &'static ShopStaticData {
@@ -29,7 +31,7 @@ fn shop_static_data() -> &'static ShopStaticData {
         let (wares_part, cat_part) = raw
             .split_once("\n---CATALOG---\n")
             .expect("catalog section in shop_wares.tsv.zlib");
-        let mut wares = HashMap::with_capacity(4096);
+        let mut wares = FxHashMap::with_capacity_and_hasher(4096, Default::default());
         for line in wares_part.lines() {
             let mut it = line.split('\t');
             let (
@@ -58,7 +60,8 @@ fn shop_static_data() -> &'static ShopStaticData {
             };
             wares.insert((st, tm != 0, id), (id, rt, tid, qty, pt, pr, lim, 0, 0, 0));
         }
-        let mut catalogs: HashMap<u32, Vec<StaticWareRow>> = HashMap::with_capacity(32);
+        let mut catalogs: FxHashMap<u32, Vec<StaticWareRow>> =
+            FxHashMap::with_capacity_and_hasher(32, Default::default());
         for line in cat_part.lines() {
             let mut it = line.split('\t');
             let (

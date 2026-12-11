@@ -20,10 +20,10 @@ mod buy_type_high;
 mod buy_type_low;
 mod helpers;
 pub(crate) use helpers::*;
-use part_1::InstantBuyOutcome;
+use pay_checkout::InstantBuyOutcome;
 
-mod part_1;
-mod part_2;
+mod pay_checkout;
+mod periodic_card_claims;
 
 pub(crate) fn try_handle_instant_buy_rpc(
     ctx: &mut RpcCtx<'_>,
@@ -31,6 +31,6 @@ pub(crate) fn try_handle_instant_buy_rpc(
     m: &str,
     prev_tm_scope: bool,
 ) -> RpcResult {
-    part_1::try_handle(ctx, req, m, prev_tm_scope)
-        .or_else(|| part_2::try_handle(ctx, req, m, prev_tm_scope))
+    pay_checkout::try_handle(ctx, req, m, prev_tm_scope)
+        .or_else(|| periodic_card_claims::try_handle(ctx, req, m, prev_tm_scope))
 }

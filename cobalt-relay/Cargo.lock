@@ -251,8 +251,8 @@ dependencies = [
  "gserver-rpc-catalog",
  "mimalloc",
  "parking_lot",
+ "rustc-hash",
  "serde",
- "tokio",
  "toml",
  "tracing",
  "tracing-subscriber",
@@ -273,12 +273,15 @@ name = "gserver-events"
 version = "0.1.0"
 dependencies = [
  "arc-swap",
+ "bytes",
  "gserver-data",
  "gserver-gameplay",
  "gserver-http",
  "gserver-player",
  "gserver-protocol",
  "gserver-rpc-catalog",
+ "rustc-hash",
+ "tracing",
 ]
 
 [[package]]
@@ -290,6 +293,7 @@ dependencies = [
  "gserver-data",
  "gserver-player",
  "gserver-protocol",
+ "rustc-hash",
  "serde_json",
 ]
 
@@ -325,6 +329,7 @@ version = "0.1.0"
 dependencies = [
  "flate2",
  "md-5",
+ "rustc-hash",
 ]
 
 [[package]]
@@ -690,6 +695,12 @@ dependencies = [
  "smallvec",
  "sqlite-wasm-rs",
 ]
+
+[[package]]
+name = "rustc-hash"
+version = "2.1.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ca420ddf5554e546a707e0ecb8bd311d505ee00b40982a7064b8bdc48aa59336"
 
 [[package]]
 name = "rustversion"

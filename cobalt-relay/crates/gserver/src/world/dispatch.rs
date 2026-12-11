@@ -1,9 +1,9 @@
 //! Top-level RPC dispatcher coordinating Stage A auth, Stage B static cache, player RPCs,
-//! world RPCs, GameplayEngine dispatch, and Sharded Actor replay deduplication.
+//! world RPCs, and GameplayEngine dispatch.
 
 use gserver_events::gameplay_dispatch::{DailyTaskCreditCtx, HydratedProfileSig};
 use gserver_events::{normalize_player_method, try_handle_player_rpc};
-use gserver_gameplay::state_sync::{dto_to_amf3, PlayerRealmKey};
+use gserver_gameplay::state_sync::dto_to_amf3;
 use gserver_protocol::{RpcRequest, S2cEnvelope, Value};
 
 use super::{
@@ -471,18 +471,5 @@ impl ServerWorld {
             caller_envelopes: gp_out.output.caller_envelopes,
             peer_envelopes: gp_out.output.peer_envelopes,
         }
-    }
-
-    /// Routes a player-scoped closure through the Sharded Actor-per-Player mailbox for
-    /// `(uid, is_tm)` with optional `(session_epoch, seq_id)` replay deduplication.
-    pub fn dispatch_via_player_actor(
-        &self,
-        uid: u64,
-        is_tm: bool,
-        epoch_seq: Option<(u64, u64)>,
-        work: impl FnOnce() -> HandledRpc + Send + 'static,
-    ) -> HandledRpc {
-        self.actors
-            .dispatch_sync(PlayerRealmKey::new(uid, is_tm), epoch_seq, work)
     }
 }

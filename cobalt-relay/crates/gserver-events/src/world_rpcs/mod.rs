@@ -1,7 +1,9 @@
 //! World-level RPC handlers (`copy.getCopy`, `top.*`, `evaluate.*`, `heroLegend.*`, Stage B bootstrap).
 
 use crate::gameplay_dispatch::HydratedProfileSig;
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet};
+
+use rustc_hash::FxHashMap;
 
 use gserver_data::GameDataStore;
 use gserver_gameplay::engine::GameplayEngine;
@@ -16,12 +18,12 @@ use crate::bxh_snapshot::{build_self_rank_entry, BxhSnapshot};
 use crate::rpc_ctx::vmap;
 
 mod bootstrap;
+mod copy_and_social;
+mod cross_server_wars;
+mod daily_tasks;
 mod helpers;
-mod part_1;
-mod part_2;
-mod part_3;
-mod part_4;
-mod part_5;
+mod hero_legend;
+mod leaderboard_rankings;
 
 pub use bootstrap::try_handle_logged_in_bootstrap_rpc;
 use helpers::*;
@@ -38,7 +40,7 @@ pub struct WorldRpcEnv<'a> {
     pub evaluates: &'a mut BTreeMap<u32, Vec<HeroEvalEntry>>,
     pub eval_seq: &'a mut u32,
     pub secondary_grants: &'a mut Vec<SecondaryGatewayGrant>,
-    pub hydrated_revisions: &'a mut HashMap<(u64, bool), HydratedProfileSig>,
+    pub hydrated_revisions: &'a mut FxHashMap<(u64, bool), HydratedProfileSig>,
     pub online_peer_uids: &'a [u64],
     pub bound_tcp_port: u16,
     pub public_host: &'a str,
@@ -60,9 +62,9 @@ pub struct WorldRpcEnv<'a> {
 }
 
 pub fn try_handle_world_rpc(env: &mut WorldRpcEnv<'_>) -> Option<WorldRpcOutput> {
-    part_1::try_handle(env)
-        .or_else(|| part_2::try_handle(env))
-        .or_else(|| part_3::try_handle(env))
-        .or_else(|| part_4::try_handle(env))
-        .or_else(|| part_5::try_handle(env))
+    copy_and_social::try_handle(env)
+        .or_else(|| leaderboard_rankings::try_handle(env))
+        .or_else(|| cross_server_wars::try_handle(env))
+        .or_else(|| hero_legend::try_handle(env))
+        .or_else(|| daily_tasks::try_handle(env))
 }

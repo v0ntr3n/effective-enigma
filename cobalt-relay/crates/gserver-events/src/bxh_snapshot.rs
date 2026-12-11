@@ -9,9 +9,11 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs;
 use std::path::Path;
 
+use bytes::Bytes;
 use gserver_player::json::JsonValue as PlayerJson;
 use gserver_player::PlayerProfile;
-use gserver_protocol::amf3::{Amf3Object, Value};
+use gserver_protocol::amf3::{self, Amf3Object, Value};
+use rustc_hash::FxHashMap;
 
 use gserver_gameplay::state_sync::player_json_to_amf3;
 
@@ -20,11 +22,13 @@ const DEFAULT_SNAPSHOT_SERVER_ID: u32 = 2_900_161;
 /// Pre-indexed, pre-converted snapshot of official leaderboard & top player formations.
 #[derive(Clone, Debug, Default)]
 pub struct BxhSnapshot {
-    top_tab_ranks_amf3: HashMap<String, Value>,
+    top_tab_ranks_amf3: FxHashMap<String, Value>,
+    top_tab_ranks_bytes: FxHashMap<String, Bytes>,
     world_fight_force_rank_amf3: Option<Value>,
-    formations_amf3: HashMap<u64, Value>,
-    players_amf3_by_uid: HashMap<u64, Value>,
-    uid_by_pid: HashMap<String, u64>,
+    formations_amf3: FxHashMap<u64, Value>,
+    formations_bytes: FxHashMap<u64, Bytes>,
+    players_amf3_by_uid: FxHashMap<u64, Value>,
+    uid_by_pid: FxHashMap<String, u64>,
     arena_players: Vec<SnapshotArenaPlayer>,
 }
 
@@ -95,6 +99,10 @@ impl BxhSnapshot {
                     )),
                     None => Value::empty_array(),
                 };
+                if let Ok(raw) = amf3::encode(&rank_amf3) {
+                    snap.top_tab_ranks_bytes
+                        .insert(tab.clone(), Bytes::from(raw));
+                }
                 snap.top_tab_ranks_amf3.insert(tab.clone(), rank_amf3);
             }
         }
@@ -116,8 +124,11 @@ impl BxhSnapshot {
             for (uid_str, fval) in fmap {
                 if let Ok(uid) = uid_str.parse::<u64>() {
                     let sanitized = sanitize_snapshot_formation(fval);
-                    snap.formations_amf3
-                        .insert(uid, player_json_to_amf3(&sanitized));
+                    let amf_val = player_json_to_amf3(&sanitized);
+                    if let Ok(raw) = amf3::encode(&amf_val) {
+                        snap.formations_bytes.insert(uid, Bytes::from(raw));
+                    }
+                    snap.formations_amf3.insert(uid, amf_val);
                 }
             }
         }
@@ -136,6 +147,18 @@ impl BxhSnapshot {
     #[inline]
     pub fn has_top_tab(&self, tab: &str) -> bool {
         self.top_tab_ranks_amf3.contains_key(tab)
+    }
+
+    /// Returns a zero-copy pre-encoded AMF3 `Bytes` buffer for a cached leaderboard tab.
+    #[inline]
+    pub fn top_tab_rank_bytes(&self, tab: &str) -> Option<Bytes> {
+        self.top_tab_ranks_bytes.get(tab).cloned()
+    }
+
+    /// Returns a zero-copy pre-encoded AMF3 `Bytes` buffer for a cached player formation.
+    #[inline]
+    pub fn formation_bytes(&self, uid: u64) -> Option<Bytes> {
+        self.formations_bytes.get(&uid).cloned()
     }
 
     #[inline]

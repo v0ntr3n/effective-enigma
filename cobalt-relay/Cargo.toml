@@ -30,6 +30,7 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 parking_lot = "0.13"
 arc-swap = "1.9"
 bytes = "1.12"
+rustc-hash = "2"
 mimalloc = { version = "0.1", default-features = false }
 
 [profile.release]

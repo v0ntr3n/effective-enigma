@@ -9128,3 +9128,87 @@ fn wave5_shop_batch_1000_mua_nhanh_persist_and_tm_isolation_e2e() {
     drop(client2);
     server2.shutdown();
 }
+
+#[test]
+fn test_phase1_phase2_payment_sync_flush_disconnect_durability_and_static_bytes_cache() {
+    // 1. Verify Phase 2 pre-encoded Stage B static AMF3 Bytes cache decodes identically.
+    let cached_bytes =
+        gserver_events::static_stage_b::stage_b_static_reply_amf3_bytes("assistant.getInfo")
+            .expect("assistant.getInfo must be cached as pre-encoded AMF3 Bytes");
+    let (decoded_val, consumed) =
+        gserver_protocol::amf3::decode(&cached_bytes).expect("decode cached AMF3 Bytes");
+    assert_eq!(consumed, cached_bytes.len());
+    assert!(
+        decoded_val.get_field("AssistInfo").is_some(),
+        "cached assistant.getInfo AMF3 Bytes must contain AssistInfo"
+    );
+
+    // 2. Boot strict server, run burst gameplay + payment RPC (`pay.instantBuy`),
+    //    verify immediate sync-flush durability on disk and clean disconnect + cold restart.
+    let tmp = TempDirGuard::new("phase1_phase2_e2e");
+    let cfg = DaemonConfig::strict_all(tmp.path.clone());
+    let server = RunningServer::start(cfg.clone()).expect("start strict server");
+    let dev = "dev_phase1_phase2_opt";
+    let (mut client, uid, _) = wave2_login_and_enter(
+        server.http_addr,
+        server.tcp_addr,
+        dev,
+        1,
+        "PhaseOptHero",
+        None,
+    );
+    assert!(uid > 0);
+    let _ = client.drain_pushes();
+
+    // Burst of gameplay mutations (async write-behind path)
+    for _ in 0..10 {
+        client.gm("/gold 100");
+    }
+
+    // Payment RPC must execute `flush_sync()` immediately before returning `ok`.
+    let pay_ret = client.ok("pay.instantBuy", vargs!["00", 1, 0, 0]);
+    assert_eq!(pay_ret.get_field("ret").and_then(Value::as_str), Some("ok"));
+    let expected_gold = client.ok("user.getUser", vargs![]).i64("gold_num").unwrap();
+    let expected_vip_exp = client.ok("user.getUser", vargs![]).i64("vip_exp").unwrap();
+    assert!(expected_vip_exp > 0, "pay.instantBuy must grant VIP exp");
+
+    // Verify immediate durability in SQLite even BEFORE client disconnect / shutdown!
+    {
+        let reader_db =
+            gserver_player::SqliteDb::open(tmp.path.join("gserver.db")).expect("open reader db");
+        let persisted = reader_db
+            .load_all_players()
+            .expect("load persisted players");
+        let saved = persisted
+            .get(&uid)
+            .expect("player row must be durable on disk");
+        assert_eq!(
+            saved.currency(gserver_player::CurrencyType::Gold) as i64,
+            expected_gold,
+            "payment sync-flush must make latest gold immediately durable in SQLite"
+        );
+        assert_eq!(saved.vip_exp as i64, expected_vip_exp);
+    }
+
+    // Additional gameplay mutation after payment, then disconnect + cold restart.
+    client.gm("/silver 50000");
+    let final_silver = client
+        .ok("user.getUser", vargs![])
+        .i64("silver_num")
+        .unwrap();
+    drop(client);
+    server.shutdown();
+
+    let server2 = RunningServer::start(cfg).expect("cold restart server");
+    let ticket2 = strict_auth_guest(server2.http_addr, dev);
+    let mut client2 = StrictWireClient::connect(server2.tcp_addr);
+    client2.ok("user.login", vargs![ticket2.login_map()]);
+    client2.ok_str("user.userLogin", vargs![uid as i32], "ok");
+    let cold_user = client2.ok("user.getUser", vargs![]);
+    assert_eq!(cold_user.i64("gold_num"), Some(expected_gold));
+    assert_eq!(cold_user.i64("silver_num"), Some(final_silver));
+    assert_eq!(cold_user.i64("vip_exp"), Some(expected_vip_exp));
+
+    drop(client2);
+    server2.shutdown();
+}

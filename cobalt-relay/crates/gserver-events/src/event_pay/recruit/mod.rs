@@ -25,18 +25,18 @@ use crate::event_pay::instant_buy::{
     fulfill_multiple_funds_charge,
 };
 
-mod part_1;
-mod part_2;
-mod part_3;
-mod part_4;
+mod battle_pass_and_social;
+mod growth_and_vip_funds;
+mod rebate_and_clan_events;
+mod recharge_and_discount;
 
 pub(crate) fn try_handle_recruit_exchange_rpc(
     ctx: &mut RpcCtx<'_>,
     req: &RpcRequest,
     m: &str,
 ) -> RpcResult {
-    part_1::try_handle(ctx, req, m)
-        .or_else(|| part_2::try_handle(ctx, req, m))
-        .or_else(|| part_3::try_handle(ctx, req, m))
-        .or_else(|| part_4::try_handle(ctx, req, m))
+    growth_and_vip_funds::try_handle(ctx, req, m)
+        .or_else(|| recharge_and_discount::try_handle(ctx, req, m))
+        .or_else(|| battle_pass_and_social::try_handle(ctx, req, m))
+        .or_else(|| rebate_and_clan_events::try_handle(ctx, req, m))
 }

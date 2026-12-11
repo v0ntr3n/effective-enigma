@@ -1,6 +1,8 @@
 //! GameplayEngine realm hydration, dispatch, writeback & ordered envelope assembly.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet};
+
+use rustc_hash::FxHashMap;
 
 use gserver_data::GameDataStore;
 use gserver_gameplay::engine::GameplayEngine;
@@ -29,7 +31,7 @@ pub type HydratedProfileSig = (u64, u64, u64, u64, u64);
 pub struct GameplayDispatchEnv<'a> {
     pub store: &'a mut PlayerStore,
     pub gameplay: &'a mut GameplayEngine,
-    pub hydrated_revisions: &'a mut HashMap<(u64, bool), HydratedProfileSig>,
+    pub hydrated_revisions: &'a mut FxHashMap<(u64, bool), HydratedProfileSig>,
     pub data_store: &'a GameDataStore,
     pub strict_rpc: bool,
     pub req: &'a RpcRequest,
@@ -362,7 +364,7 @@ pub fn dispatch_gameplay_rpc(env: &mut GameplayDispatchEnv<'_>) -> GameplayDispa
                 gameplay.raffle.export_state(dirty_uid)
             };
             let pid_opt = store.get_main_player(dirty_uid).map(|p| p.pid.clone());
-            let _ = store.mutate_player(dirty_uid, now_ts, |profile| {
+            let _ = store.mutate_player_in_place(dirty_uid, now_ts, |profile| {
                 sync_gameplay_back_to_profile(&gp_state, profile, now_ts);
                 if let PlayerJson::Object(mut cp_map) = copy_prog {
                     if dirty_is_tm {
@@ -382,7 +384,6 @@ pub fn dispatch_gameplay_rpc(env: &mut GameplayDispatchEnv<'_>) -> GameplayDispa
                     export_raffle_state_to_profile(rst, profile);
                 }
                 export_gameplay_engines_to_profile(gameplay, dirty_uid, profile);
-                Ok(())
             });
             let refreshed_squad = env.store.get_player(dirty_uid).map(|updated_prof| {
                 let new_sig: HydratedProfileSig = (
@@ -442,7 +443,7 @@ pub fn dispatch_gameplay_rpc(env: &mut GameplayDispatchEnv<'_>) -> GameplayDispa
                 let _ = (&store, &gameplay, &hydrated_revisions);
                 let arena_opt = gameplay.arena.export_player_state(suid);
                 let mail_opt = gameplay.mail_center.export_player_state(suid);
-                let _ = store.mutate_player(suid, now_ts, |main_prof| {
+                let _ = store.mutate_player_in_place(suid, now_ts, |main_prof| {
                     for (k, opt) in [("gp_arena", arena_opt), ("gp_mail", mail_opt)] {
                         if let Some(v) = opt {
                             main_prof
@@ -452,7 +453,6 @@ pub fn dispatch_gameplay_rpc(env: &mut GameplayDispatchEnv<'_>) -> GameplayDispa
                             main_prof.raffle_state.remove(k);
                         }
                     }
-                    Ok(())
                 });
             }
         }

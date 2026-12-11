@@ -1559,8 +1559,13 @@ impl PlayerProfile {
             ));
         }
 
+        let first_need_stone = gserver_data::equip_progression::TREASURE_ADVANCE_TABLE
+            .get(cur_lv as usize)
+            .map_or(10u64, |row| u64::from(row.1));
         let avail_12 = self.inventory.count_by_template(10_012);
-        let stone_tid = if avail_12 == 0 && self.inventory.count_by_template(10_014) > 0 {
+        let stone_tid = if avail_12 < first_need_stone
+            && self.inventory.count_by_template(10_014) >= first_need_stone
+        {
             10_014u32
         } else {
             10_012u32

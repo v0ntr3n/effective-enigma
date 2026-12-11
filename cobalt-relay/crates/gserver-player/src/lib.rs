@@ -11,6 +11,7 @@ pub mod mutations;
 pub mod sqlite_db;
 pub use sqlite_db as turso_db;
 pub mod store;
+mod store_mutations;
 pub mod treasure_exp;
 pub mod wal;
 
@@ -39,7 +40,9 @@ pub use mutations::{
     TreasureReinforceOutcome, TreasureUpgradeOutcome, UseBagItemOutcome, UseItemEffect,
     UseItemOutcome,
 };
-pub use sqlite_db::{EventCatalogRow, GroupCommitStats, PlayerRankRow, SqliteDb, TursoDb};
+pub use sqlite_db::{
+    EventCatalogRow, GroupCommitStats, PlayerRankRow, SqliteDb, SqliteFlushHandle, TursoDb,
+};
 pub use store::{atomic_write_bytes, PlayerStore, Realm, RecoveryReport};
 pub use treasure_exp::{
     treasure_exp_curve, treasure_level_for_total_exp, treasure_provide_exp_and_copper,

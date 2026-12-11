@@ -8,7 +8,9 @@ use std::sync::Mutex;
 use crate::error::{PlayerError, Result};
 use crate::json::{jobj, JsonObjReader, JsonValue};
 use crate::models::{Account, PlayerProfile, StarterPackConfig};
-use crate::sqlite_db::{EventCatalogRow, GroupCommitStats, PlayerRankRow, SqliteDb};
+use crate::sqlite_db::{
+    EventCatalogRow, GroupCommitStats, PlayerRankRow, SqliteDb, SqliteFlushHandle,
+};
 use crate::wal::{WalOp, WriteAheadLog};
 
 static TMP_FILE_SEQ: AtomicU64 = AtomicU64::new(1);
@@ -88,52 +90,19 @@ pub struct PlayerStore {
     accounts_path: PathBuf,
     cross_guild_path: PathBuf,
     starter_config: StarterPackConfig,
-    turso: SqliteDb,
+    pub(crate) turso: SqliteDb,
     accounts: BTreeMap<String, Account>,
     username_ci_index: HashMap<String, String>,
-    players: BTreeMap<u64, PlayerProfile>,
+    pub(crate) players: BTreeMap<u64, PlayerProfile>,
     pid_to_uid: HashMap<String, u64>,
     kv_cache: Mutex<HashMap<String, Option<String>>>,
     cross_guild_state: Option<JsonValue>,
     next_uid: u64,
-    wal: Option<WriteAheadLog>,
-    turso_only: bool,
+    pub(crate) wal: Option<WriteAheadLog>,
+    pub(crate) turso_only: bool,
     ops_since_checkpoint: u64,
     last_recovery: RecoveryReport,
-    tm_scope: bool,
-}
-
-fn project_realm_mut(working: &mut PlayerProfile, realm: Realm) -> Result<&mut PlayerProfile> {
-    match realm {
-        Realm::Main => Ok(working),
-        Realm::TimeMachine => {
-            if working.uid >= 1_000_000_000 {
-                Ok(working)
-            } else if let Some(ref mut tm) = working.tm_profile {
-                Ok(tm.as_mut())
-            } else {
-                Err(PlayerError::TmUserNotCreated(working.uid))
-            }
-        }
-    }
-}
-
-fn finalize_realm_revision(
-    working: &mut PlayerProfile,
-    realm: Realm,
-    prev_rev: u64,
-    prev_tm_rev: Option<u64>,
-) {
-    if realm == Realm::TimeMachine && working.uid < 1_000_000_000 {
-        if let (Some(ref mut tm), Some(prev_tr)) = (&mut working.tm_profile, prev_tm_rev) {
-            if tm.revision <= prev_tr {
-                tm.revision = prev_tr + 1;
-            }
-        }
-    }
-    if working.revision <= prev_rev {
-        working.revision = prev_rev + 1;
-    }
+    pub(crate) tm_scope: bool,
 }
 
 impl PlayerStore {
@@ -641,7 +610,39 @@ impl PlayerStore {
         self.accounts.insert(acc.pid.clone(), acc);
     }
 
-    fn put_player_in_memory(&mut self, profile: PlayerProfile) {
+    pub(crate) fn reconcile_pid_index_after_change(
+        &mut self,
+        uid: u64,
+        old_pid: &str,
+        new_pid: &str,
+    ) {
+        if self.pid_to_uid.get(old_pid) == Some(&uid) {
+            self.pid_to_uid.remove(old_pid);
+            if let Some((&fallback_uid, _)) = self
+                .players
+                .iter()
+                .find(|(&u, p)| u != uid && u < 1_000_000_000 && p.pid == old_pid)
+                .or_else(|| {
+                    self.players
+                        .iter()
+                        .find(|(&u, p)| u != uid && p.pid == old_pid)
+                })
+            {
+                self.pid_to_uid.insert(old_pid.to_owned(), fallback_uid);
+            }
+        }
+        match self.pid_to_uid.get(new_pid).copied() {
+            None => {
+                self.pid_to_uid.insert(new_pid.to_owned(), uid);
+            }
+            Some(existing_uid) if uid < 1_000_000_000 && existing_uid >= 1_000_000_000 => {
+                self.pid_to_uid.insert(new_pid.to_owned(), uid);
+            }
+            _ => {}
+        }
+    }
+
+    pub(crate) fn put_player_in_memory(&mut self, profile: PlayerProfile) {
         let uid = profile.uid;
         if let Some(prev) = self.players.get(&uid) {
             if prev.pid != profile.pid && self.pid_to_uid.get(&prev.pid) == Some(&uid) {
@@ -930,227 +931,16 @@ impl PlayerStore {
         Ok("ok".into())
     }
 
-    pub fn mutate_player_in_realm<R, F>(
-        &mut self,
-        uid: u64,
-        realm: Realm,
-        now_ts: u64,
-        f: F,
-    ) -> Result<R>
-    where
-        F: FnOnce(&mut PlayerProfile) -> Result<R>,
-    {
-        let mut working = self
-            .players
-            .get(&uid)
-            .cloned()
-            .ok_or(PlayerError::CharacterNotFound(uid))?;
-        let prev_rev = working.revision;
-        let prev_tm_rev = working.tm_profile.as_ref().map(|tm| tm.revision);
-        let out = {
-            let target = project_realm_mut(&mut working, realm)?;
-            f(target)?
-        };
-
-        if self
-            .players
-            .get(&uid)
-            .is_some_and(|existing| &working == existing)
-        {
-            return Ok(out);
-        }
-
-        finalize_realm_revision(&mut working, realm, prev_rev, prev_tm_rev);
-
-        self.turso.upsert_player(&working, now_ts)?;
-        if let Some(ref mut wal) = self.wal {
-            wal.append(now_ts, WalOp::UpsertPlayer(Box::new(working.clone())))?;
-        }
-        if !self.turso_only {
-            self.write_player_snapshot(&working)?;
-        }
-        self.put_player_in_memory(working);
-        self.maybe_auto_compact_wal(now_ts)?;
-        Ok(out)
+    /// Flushes all pending async write-behind player mutations to SQLite synchronously.
+    /// Call on payment RPCs, player disconnect, and graceful shutdown.
+    pub fn flush_sync(&self) -> Result<()> {
+        self.turso.flush_sync()
     }
 
-    pub fn mutate_player<F, R>(&mut self, uid: u64, now_ts: u64, f: F) -> Result<R>
-    where
-        F: FnOnce(&mut PlayerProfile) -> Result<R>,
-    {
-        self.mutate_player_in_realm(uid, Realm::from_is_tm(self.tm_scope), now_ts, f)
-    }
-
-    pub fn mutate_two_players_in_realm<R, F>(
-        &mut self,
-        uid_a: u64,
-        uid_b: u64,
-        realm: Realm,
-        now_ts: u64,
-        f: F,
-    ) -> Result<R>
-    where
-        F: FnOnce(&mut PlayerProfile, &mut PlayerProfile) -> Result<R>,
-    {
-        if uid_a == uid_b {
-            return Err(PlayerError::InvalidParameter(format!(
-                "mutate_two_players_in_realm requires distinct uids (got {uid_a})"
-            )));
-        }
-        let mut working_a = self
-            .players
-            .get(&uid_a)
-            .cloned()
-            .ok_or(PlayerError::CharacterNotFound(uid_a))?;
-        let mut working_b = self
-            .players
-            .get(&uid_b)
-            .cloned()
-            .ok_or(PlayerError::CharacterNotFound(uid_b))?;
-        let prev_rev_a = working_a.revision;
-        let prev_tm_rev_a = working_a.tm_profile.as_ref().map(|tm| tm.revision);
-        let prev_rev_b = working_b.revision;
-        let prev_tm_rev_b = working_b.tm_profile.as_ref().map(|tm| tm.revision);
-
-        let out = {
-            let target_a = project_realm_mut(&mut working_a, realm)?;
-            let target_b = project_realm_mut(&mut working_b, realm)?;
-            f(target_a, target_b)?
-        };
-
-        let dirty_a = !self.players.get(&uid_a).is_some_and(|ex| &working_a == ex);
-        let dirty_b = !self.players.get(&uid_b).is_some_and(|ex| &working_b == ex);
-        if !dirty_a && !dirty_b {
-            return Ok(out);
-        }
-
-        if dirty_a {
-            finalize_realm_revision(&mut working_a, realm, prev_rev_a, prev_tm_rev_a);
-        }
-        if dirty_b {
-            finalize_realm_revision(&mut working_b, realm, prev_rev_b, prev_tm_rev_b);
-        }
-
-        let mut batch_refs = Vec::with_capacity(2);
-        if dirty_a {
-            batch_refs.push(&working_a);
-        }
-        if dirty_b {
-            batch_refs.push(&working_b);
-        }
-        self.turso.upsert_players_batch(batch_refs, now_ts)?;
-
-        let mut wal_ops = 0u64;
-        if let Some(ref mut wal) = self.wal {
-            if dirty_a {
-                wal.append(now_ts, WalOp::UpsertPlayer(Box::new(working_a.clone())))?;
-                wal_ops += 1;
-            }
-            if dirty_b {
-                wal.append(now_ts, WalOp::UpsertPlayer(Box::new(working_b.clone())))?;
-                wal_ops += 1;
-            }
-        }
-        if !self.turso_only {
-            if dirty_a {
-                self.write_player_snapshot(&working_a)?;
-            }
-            if dirty_b {
-                self.write_player_snapshot(&working_b)?;
-            }
-        }
-        if dirty_a {
-            self.put_player_in_memory(working_a);
-        }
-        if dirty_b {
-            self.put_player_in_memory(working_b);
-        }
-        self.maybe_auto_compact_wal_ops(now_ts, wal_ops.max(1))?;
-        Ok(out)
-    }
-
-    pub fn mutate_players_batch_in_realm<R, F>(
-        &mut self,
-        uids: &[u64],
-        realm: Realm,
-        now_ts: u64,
-        f: F,
-    ) -> Result<R>
-    where
-        F: FnOnce(&mut [&mut PlayerProfile]) -> Result<R>,
-    {
-        let mut seen = BTreeSet::new();
-        let mut working_list = Vec::with_capacity(uids.len());
-        let mut prev_revs = Vec::with_capacity(uids.len());
-        for &uid in uids {
-            if !seen.insert(uid) {
-                return Err(PlayerError::InvalidParameter(format!(
-                    "mutate_players_batch_in_realm requires distinct uids (duplicate {uid})"
-                )));
-            }
-            let w = self
-                .players
-                .get(&uid)
-                .cloned()
-                .ok_or(PlayerError::CharacterNotFound(uid))?;
-            prev_revs.push((w.revision, w.tm_profile.as_ref().map(|tm| tm.revision)));
-            working_list.push(w);
-        }
-
-        let out = {
-            let mut targets = Vec::with_capacity(working_list.len());
-            for w in &mut working_list {
-                targets.push(project_realm_mut(w, realm)?);
-            }
-            f(&mut targets)?
-        };
-
-        let mut dirty_indices = Vec::new();
-        for (idx, w) in working_list.iter_mut().enumerate() {
-            let uid = w.uid;
-            if !self.players.get(&uid).is_some_and(|ex| w == ex) {
-                let (prev_rev, prev_tm_rev) = prev_revs[idx];
-                finalize_realm_revision(w, realm, prev_rev, prev_tm_rev);
-                dirty_indices.push(idx);
-            }
-        }
-        if dirty_indices.is_empty() {
-            return Ok(out);
-        }
-
-        self.turso
-            .upsert_players_batch(dirty_indices.iter().map(|&idx| &working_list[idx]), now_ts)?;
-
-        let mut wal_ops = 0u64;
-        if let Some(ref mut wal) = self.wal {
-            for &idx in &dirty_indices {
-                wal.append(
-                    now_ts,
-                    WalOp::UpsertPlayer(Box::new(working_list[idx].clone())),
-                )?;
-                wal_ops += 1;
-            }
-        }
-        if !self.turso_only {
-            for &idx in &dirty_indices {
-                self.write_player_snapshot(&working_list[idx])?;
-            }
-        }
-        let dirty_mask: BTreeSet<usize> = dirty_indices.into_iter().collect();
-        for (idx, w) in working_list.into_iter().enumerate() {
-            if dirty_mask.contains(&idx) {
-                self.put_player_in_memory(w);
-            }
-        }
-        self.maybe_auto_compact_wal_ops(now_ts, wal_ops.max(1))?;
-        Ok(out)
-    }
-
-    pub fn mutate_players_batch<R, F>(&mut self, uids: &[u64], now_ts: u64, f: F) -> Result<R>
-    where
-        F: FnOnce(&mut [&mut PlayerProfile]) -> Result<R>,
-    {
-        self.mutate_players_batch_in_realm(uids, Realm::from_is_tm(self.tm_scope), now_ts, f)
+    /// Returns a cloneable flush handle that can flush pending write-behind mutations
+    /// without holding a lock on `PlayerStore`.
+    pub fn flush_handle(&self) -> SqliteFlushHandle {
+        self.turso.flush_handle()
     }
 
     pub fn cross_guild_state(&self) -> Option<&JsonValue> {
@@ -1201,11 +991,11 @@ impl PlayerStore {
         self.turso.group_commit_stats()
     }
 
-    fn maybe_auto_compact_wal(&mut self, now_ts: u64) -> Result<()> {
+    pub(crate) fn maybe_auto_compact_wal(&mut self, now_ts: u64) -> Result<()> {
         self.maybe_auto_compact_wal_ops(now_ts, 1)
     }
 
-    fn maybe_auto_compact_wal_ops(&mut self, now_ts: u64, ops: u64) -> Result<()> {
+    pub(crate) fn maybe_auto_compact_wal_ops(&mut self, now_ts: u64, ops: u64) -> Result<()> {
         let Some(ref mut wal) = self.wal else {
             return Ok(());
         };
@@ -1236,7 +1026,7 @@ impl PlayerStore {
         atomic_write_bytes(&self.accounts_path, pretty.as_bytes())
     }
 
-    fn write_player_snapshot(&self, player: &PlayerProfile) -> Result<()> {
+    pub(crate) fn write_player_snapshot(&self, player: &PlayerProfile) -> Result<()> {
         atomic_write_bytes(
             &self.player_path(player.uid),
             player.to_storage_json().to_json_pretty().as_bytes(),

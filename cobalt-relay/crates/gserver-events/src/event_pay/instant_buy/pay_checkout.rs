@@ -205,11 +205,15 @@ pub(super) fn try_handle(
                 }
                 if let Some(ts_dto) = ctx.gameplay.trader_shop.export_player_state(uid) {
                     let ts_json = gserver_gameplay::state_sync::dto_to_player_json(&ts_dto);
-                    let _ = ctx.store.mutate_player(uid, now_ts, |p| {
+                    let _ = ctx.store.mutate_player_in_place(uid, now_ts, |p| {
                         p.raffle_state.insert("gp_trader_shop".into(), ts_json);
-                        Ok(())
                     });
                 }
+            }
+
+            // Payment RPCs must be immediately durable on disk before returning `ok`.
+            if let Err(err) = ctx.store.flush_sync() {
+                tracing::warn!(uid, error = %err, "payment flush_sync failed");
             }
 
             resync_gameplay_with_store(ctx.store, ctx.gameplay, ctx.data_store, uid);

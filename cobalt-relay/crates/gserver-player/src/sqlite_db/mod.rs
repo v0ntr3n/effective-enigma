@@ -9,12 +9,10 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::mpsc::{self, Receiver, RecvTimeoutError, SyncSender, TryRecvError};
+use std::sync::mpsc::{self, SyncSender};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
-use std::time::{Duration, Instant};
-
-use rusqlite::Connection;
+use std::time::Duration;
 
 use crate::error::Result;
 use crate::json::JsonValue;
@@ -23,19 +21,18 @@ use crate::models::{Account, PlayerProfile};
 mod sql_ops;
 #[cfg(test)]
 mod tests;
+mod writer;
 
-use sql_ops::{
-    db_err, exec_set_kv, exec_upsert_account, exec_upsert_event_catalog, exec_upsert_player,
-    exec_wal_checkpoint_truncate, open_and_init_connection, query_all_accounts,
-    query_all_events_catalog, query_all_players, query_count, query_kv, query_top_players,
-};
+use sql_ops::{db_err, open_and_init_connection};
+use writer::run_writer_loop;
 
 const WRITE_QUEUE_CAPACITY: usize = 2_048;
-const GROUP_COMMIT_MAX_BATCH: usize = 128;
-const GROUP_COMMIT_WINDOW: Duration = Duration::from_millis(5);
-const WAL_CHECKPOINT_INTERVAL_OPS: u64 = 1_000;
-const WAL_SIZE_CHECK_INTERVAL_OPS: u64 = 128;
-const WAL_PROACTIVE_TRUNCATE_BYTES: u64 = 8 * 1024 * 1024;
+pub(super) const GROUP_COMMIT_MAX_BATCH: usize = 128;
+pub(super) const GROUP_COMMIT_WINDOW: Duration = Duration::from_millis(5);
+pub(super) const WRITE_BEHIND_FLUSH_WINDOW: Duration = Duration::from_millis(250);
+pub(super) const WAL_CHECKPOINT_INTERVAL_OPS: u64 = 1_000;
+pub(super) const WAL_SIZE_CHECK_INTERVAL_OPS: u64 = 128;
+pub(super) const WAL_PROACTIVE_TRUNCATE_BYTES: u64 = 8 * 1024 * 1024;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PlayerRankRow {
@@ -63,13 +60,15 @@ pub struct GroupCommitStats {
     pub total_write_ops: u64,
     pub total_commit_batches: u64,
     pub total_wal_checkpoints: u64,
+    pub total_coalesced_writes: u64,
 }
 
 #[derive(Default)]
-struct SharedStats {
-    total_write_ops: AtomicU64,
-    total_commit_batches: AtomicU64,
-    total_wal_checkpoints: AtomicU64,
+pub(super) struct SharedStats {
+    pub(super) total_write_ops: AtomicU64,
+    pub(super) total_commit_batches: AtomicU64,
+    pub(super) total_wal_checkpoints: AtomicU64,
+    pub(super) total_coalesced_writes: AtomicU64,
 }
 
 pub(super) struct AccountRow {
@@ -92,7 +91,7 @@ pub(super) struct PlayerRow {
     pub(super) now_ts: u64,
 }
 
-enum WriteOp {
+pub(super) enum WriteOp {
     UpsertAccount(AccountRow),
     UpsertPlayer(PlayerRow),
     UpsertPlayersBatch(Vec<PlayerRow>),
@@ -125,7 +124,7 @@ enum WriteOp {
 }
 
 impl WriteOp {
-    fn op_weight(&self) -> u64 {
+    pub(super) fn op_weight(&self) -> u64 {
         match self {
             Self::UpsertAccount(_)
             | Self::UpsertPlayer(_)
@@ -141,13 +140,15 @@ impl WriteOp {
     }
 }
 
-struct WriteJob {
-    op: WriteOp,
-    reply: SyncSender<Result<()>>,
+pub(super) struct WriteJob {
+    pub(super) op: WriteOp,
+    pub(super) reply: SyncSender<Result<()>>,
 }
 
-enum DbRequest {
+pub(super) enum DbRequest {
     Write(Box<WriteJob>),
+    WritePlayerAsync(Box<PlayerRow>),
+    FlushSync(SyncSender<Result<()>>),
     CountRows(SyncSender<Result<(usize, usize)>>),
     LoadAllAccounts(SyncSender<Result<BTreeMap<String, Account>>>),
     LoadAllPlayers(SyncSender<Result<BTreeMap<u64, PlayerProfile>>>),
@@ -163,6 +164,23 @@ enum DbRequest {
     },
     CheckpointTruncate(SyncSender<Result<(i64, i64, i64)>>),
     Shutdown,
+}
+
+/// Lightweight cloneable handle that flushes pending write-behind mutations without
+/// holding a lock on `PlayerStore` or `World`.
+#[derive(Clone)]
+pub struct SqliteFlushHandle {
+    tx: SyncSender<DbRequest>,
+}
+
+impl SqliteFlushHandle {
+    pub fn flush_sync(&self) -> Result<()> {
+        let (reply_tx, reply_rx) = mpsc::sync_channel(1);
+        self.tx
+            .send(DbRequest::FlushSync(reply_tx))
+            .map_err(|e| db_err("enqueue flush_sync", e))?;
+        reply_rx.recv().map_err(|e| db_err("await flush_sync", e))?
+    }
 }
 
 pub struct SqliteDb {
@@ -195,7 +213,7 @@ fn player_to_row(p: &PlayerProfile, now_ts: u64) -> PlayerRow {
         vip: p.vip,
         fc: p.fc,
         revision: p.revision,
-        payload: p.to_storage_json().to_json_string(),
+        payload: p.to_storage_json_string(),
         now_ts,
     }
 }
@@ -265,7 +283,30 @@ impl SqliteDb {
             total_write_ops: self.stats.total_write_ops.load(Ordering::Relaxed),
             total_commit_batches: self.stats.total_commit_batches.load(Ordering::Relaxed),
             total_wal_checkpoints: self.stats.total_wal_checkpoints.load(Ordering::Relaxed),
+            total_coalesced_writes: self.stats.total_coalesced_writes.load(Ordering::Relaxed),
         }
+    }
+
+    pub fn enqueue_player_write_behind(&self, player: &PlayerProfile, now_ts: u64) -> Result<()> {
+        self.tx
+            .send(DbRequest::WritePlayerAsync(Box::new(player_to_row(
+                player, now_ts,
+            ))))
+            .map_err(|e| db_err("enqueue async player write", e))
+    }
+
+    pub fn flush_handle(&self) -> SqliteFlushHandle {
+        SqliteFlushHandle {
+            tx: self.tx.clone(),
+        }
+    }
+
+    pub fn flush_sync(&self) -> Result<()> {
+        let (reply_tx, reply_rx) = mpsc::sync_channel(1);
+        self.tx
+            .send(DbRequest::FlushSync(reply_tx))
+            .map_err(|e| db_err("enqueue flush_sync", e))?;
+        reply_rx.recv().map_err(|e| db_err("await flush_sync", e))?
     }
 
     fn send_write(&self, op: WriteOp) -> Result<()> {
@@ -423,257 +464,5 @@ impl Drop for SqliteDb {
                 let _ = handle.join();
             }
         }
-    }
-}
-
-fn run_writer_loop(
-    conn: Connection,
-    rx: Receiver<DbRequest>,
-    wal_path: &Path,
-    stats: &SharedStats,
-) {
-    let mut pending_non_write: Option<DbRequest> = None;
-    let mut ops_since_checkpoint = 0u64;
-    let mut ops_since_size_check = 0u64;
-
-    loop {
-        let first = match pending_non_write.take() {
-            Some(req) => req,
-            None => match rx.recv() {
-                Ok(req) => req,
-                Err(_) => break,
-            },
-        };
-
-        match first {
-            DbRequest::Write(first_job) => {
-                let mut batch = Vec::with_capacity(16);
-                batch.push(*first_job);
-
-                while batch.len() < GROUP_COMMIT_MAX_BATCH {
-                    match rx.try_recv() {
-                        Ok(DbRequest::Write(job)) => batch.push(*job),
-                        Ok(other) => {
-                            pending_non_write = Some(other);
-                            break;
-                        }
-                        Err(TryRecvError::Empty | TryRecvError::Disconnected) => break,
-                    }
-                }
-
-                if batch.len() > 1
-                    && batch.len() < GROUP_COMMIT_MAX_BATCH
-                    && pending_non_write.is_none()
-                {
-                    let deadline = Instant::now() + GROUP_COMMIT_WINDOW;
-                    while batch.len() < GROUP_COMMIT_MAX_BATCH {
-                        let Some(rem) = deadline.checked_duration_since(Instant::now()) else {
-                            break;
-                        };
-                        match rx.recv_timeout(rem) {
-                            Ok(DbRequest::Write(job)) => batch.push(*job),
-                            Ok(other) => {
-                                pending_non_write = Some(other);
-                                break;
-                            }
-                            Err(RecvTimeoutError::Timeout | RecvTimeoutError::Disconnected) => {
-                                break;
-                            }
-                        }
-                    }
-                }
-
-                let batch_weight: u64 = batch.iter().map(|j| j.op.op_weight()).sum();
-                commit_write_batch(&conn, batch);
-                stats
-                    .total_write_ops
-                    .fetch_add(batch_weight, Ordering::Relaxed);
-                stats.total_commit_batches.fetch_add(1, Ordering::Relaxed);
-
-                ops_since_checkpoint = ops_since_checkpoint.saturating_add(batch_weight);
-                ops_since_size_check = ops_since_size_check.saturating_add(batch_weight);
-                let size_exceeded = if ops_since_size_check >= WAL_SIZE_CHECK_INTERVAL_OPS {
-                    ops_since_size_check = 0;
-                    fs::metadata(wal_path).is_ok_and(|m| m.len() >= WAL_PROACTIVE_TRUNCATE_BYTES)
-                } else {
-                    false
-                };
-                if ops_since_checkpoint >= WAL_CHECKPOINT_INTERVAL_OPS || size_exceeded {
-                    if let Err(err) = exec_wal_checkpoint_truncate(&conn) {
-                        tracing::warn!(error = %err, "proactive SQLite wal_checkpoint(TRUNCATE) failed");
-                    } else {
-                        stats.total_wal_checkpoints.fetch_add(1, Ordering::Relaxed);
-                        ops_since_checkpoint = 0;
-                        ops_since_size_check = 0;
-                    }
-                }
-            }
-            DbRequest::Shutdown => {
-                if exec_wal_checkpoint_truncate(&conn).is_ok() {
-                    stats.total_wal_checkpoints.fetch_add(1, Ordering::Relaxed);
-                }
-                break;
-            }
-            other => {
-                handle_non_write_request(&conn, other, stats, &mut ops_since_checkpoint);
-            }
-        }
-    }
-}
-
-fn commit_write_batch(conn: &Connection, batch: Vec<WriteJob>) {
-    if let Err(err) = conn.execute_batch("BEGIN IMMEDIATE") {
-        let msg = err.to_string();
-        for job in batch {
-            let _ = job.reply.send(Err(db_err("begin group commit", &msg)));
-        }
-        return;
-    }
-
-    let mut iter = batch.into_iter();
-    let mut per_job_results: Vec<(SyncSender<Result<()>>, Result<()>)> = Vec::new();
-    let mut any_failed = false;
-
-    for job in iter.by_ref() {
-        let res = apply_write_op(conn, &job.op);
-        if res.is_err() {
-            any_failed = true;
-            per_job_results.push((job.reply, res));
-            break;
-        }
-        per_job_results.push((job.reply, Ok(())));
-    }
-
-    if any_failed {
-        let _ = conn.execute_batch("ROLLBACK");
-        for (reply, res) in per_job_results {
-            let out = match res {
-                Ok(()) => Err(db_err("group commit rolled back", "sibling op failed")),
-                Err(e) => Err(e),
-            };
-            let _ = reply.send(out);
-        }
-        for job in iter {
-            let _ = job
-                .reply
-                .send(Err(db_err("group commit rolled back", "sibling op failed")));
-        }
-        return;
-    }
-
-    match conn.execute_batch("COMMIT") {
-        Ok(()) => {
-            for (reply, _) in per_job_results {
-                let _ = reply.send(Ok(()));
-            }
-        }
-        Err(err) => {
-            let _ = conn.execute_batch("ROLLBACK");
-            let msg = err.to_string();
-            for (reply, _) in per_job_results {
-                let _ = reply.send(Err(db_err("commit group batch", &msg)));
-            }
-        }
-    }
-}
-
-fn apply_write_op(conn: &Connection, op: &WriteOp) -> Result<()> {
-    match op {
-        WriteOp::UpsertAccount(acc) => exec_upsert_account(conn, acc),
-        WriteOp::UpsertPlayer(p) => exec_upsert_player(conn, p),
-        WriteOp::UpsertPlayersBatch(rows) => {
-            for row in rows {
-                exec_upsert_player(conn, row)?;
-            }
-            Ok(())
-        }
-        WriteOp::UpsertCharacterAndAccount {
-            player,
-            account,
-            next_uid,
-            now_ts,
-        } => {
-            exec_upsert_player(conn, player)?;
-            exec_upsert_account(conn, account)?;
-            exec_set_kv(conn, "meta:next_uid", next_uid, *now_ts)
-        }
-        WriteOp::BulkMigrate {
-            accounts,
-            players,
-            cross_guild,
-            next_uid,
-            now_ts,
-        } => {
-            for acc in accounts {
-                exec_upsert_account(conn, acc)?;
-            }
-            for p in players {
-                exec_upsert_player(conn, p)?;
-            }
-            if let Some(ref cg) = cross_guild {
-                exec_set_kv(conn, "cross_guilds", cg, *now_ts)?;
-            }
-            exec_set_kv(conn, "meta:next_uid", next_uid, *now_ts)
-        }
-        WriteOp::SetKv {
-            key,
-            payload,
-            now_ts,
-        } => exec_set_kv(conn, key, payload, *now_ts),
-        WriteOp::UpsertEventCatalog { row, now_ts } => {
-            exec_upsert_event_catalog(conn, row, *now_ts)
-        }
-        WriteOp::BulkUpsertEventsCatalog { rows, now_ts } => {
-            for row in rows {
-                exec_upsert_event_catalog(conn, row, *now_ts)?;
-            }
-            Ok(())
-        }
-    }
-}
-
-fn handle_non_write_request(
-    conn: &Connection,
-    req: DbRequest,
-    stats: &SharedStats,
-    ops_since_checkpoint: &mut u64,
-) {
-    match req {
-        DbRequest::CountRows(reply) => {
-            let res = (|| {
-                Ok((
-                    query_count(conn, "SELECT COUNT(*) FROM accounts")?,
-                    query_count(conn, "SELECT COUNT(*) FROM players")?,
-                ))
-            })();
-            let _ = reply.send(res);
-        }
-        DbRequest::LoadAllAccounts(reply) => {
-            let _ = reply.send(query_all_accounts(conn));
-        }
-        DbRequest::LoadAllPlayers(reply) => {
-            let _ = reply.send(query_all_players(conn));
-        }
-        DbRequest::GetKv { key, reply } => {
-            let _ = reply.send(query_kv(conn, &key));
-        }
-        DbRequest::CountEventsCatalog(reply) => {
-            let _ = reply.send(query_count(conn, "SELECT COUNT(*) FROM events_catalog"));
-        }
-        DbRequest::LoadAllEventsCatalog(reply) => {
-            let _ = reply.send(query_all_events_catalog(conn));
-        }
-        DbRequest::QueryTopPlayers { limit, reply } => {
-            let _ = reply.send(query_top_players(conn, limit));
-        }
-        DbRequest::CheckpointTruncate(reply) => {
-            let res = exec_wal_checkpoint_truncate(conn);
-            if res.is_ok() {
-                stats.total_wal_checkpoints.fetch_add(1, Ordering::Relaxed);
-                *ops_since_checkpoint = 0;
-            }
-            let _ = reply.send(res);
-        }
-        DbRequest::Write(_) | DbRequest::Shutdown => {}
     }
 }

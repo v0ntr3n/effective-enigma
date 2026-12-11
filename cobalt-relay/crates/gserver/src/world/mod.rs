@@ -1,5 +1,5 @@
 //! Thread-safe `ServerWorld` coordinating `MapiService` (HTTP SDK), `PlayerStore` (SQLite WAL
-//! Group-Commit), `GameplayEngine`, `ShardedActorRouter` (#12), lock-free `ArcSwap` snapshots,
+//! Async Write-Behind + Group-Commit), `GameplayEngine`, lock-free `ArcSwap` snapshots,
 //! and live TCP peer pushes.
 
 use std::collections::{BTreeMap, HashMap};
@@ -9,6 +9,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use arc_swap::ArcSwap;
 use parking_lot::{Mutex as FastMutex, RwLock as FastRwLock};
+use rustc_hash::FxHashMap;
 
 use gserver_data::GameDataStore;
 use gserver_events::bxh_snapshot::BxhSnapshot;
@@ -19,13 +20,12 @@ use gserver_events::world_rpcs::{HeroEvalEntry, SecondaryGatewayGrant};
 use gserver_gameplay::engine::GameplayEngine;
 use gserver_gameplay::state_sync::player_json_to_dto;
 use gserver_http::{AccountPersistence, MapiService, PersistedAccount, RoleSummary};
-use gserver_player::{Account, PlayerProfile, PlayerStore};
+use gserver_player::{Account, PlayerProfile, PlayerStore, SqliteFlushHandle};
 use gserver_protocol::{RpcRequest, S2cEnvelope, ServerTxEncoder, Value};
 
 use crate::config::DaemonConfig;
 use crate::peer_tx::PeerTx;
 
-mod actor;
 mod auth_login;
 mod auth_stage_a;
 mod dispatch;
@@ -34,7 +34,6 @@ mod peers;
 #[cfg(test)]
 mod tests;
 
-use self::actor::ShardedActorRouter;
 use self::auth_login::ReconnectTicketState;
 
 /// Per-TCP-connection session state tracked across RPCs.
@@ -63,7 +62,7 @@ pub struct HandledRpc {
 pub(super) struct WorldInner {
     pub(super) store: PlayerStore,
     pub(super) gameplay: GameplayEngine,
-    pub(super) hydrated_revisions: HashMap<(u64, bool), HydratedProfileSig>,
+    pub(super) hydrated_revisions: FxHashMap<(u64, bool), HydratedProfileSig>,
     pub(super) token_seq: u64,
     pub(super) evaluates: BTreeMap<u32, Vec<HeroEvalEntry>>,
     pub(super) eval_seq: u32,
@@ -149,8 +148,8 @@ pub struct ServerWorld {
     bxh_snapshot: ArcSwap<BxhSnapshot>,
     tx_encoder: ServerTxEncoder,
     bound_tcp_port: AtomicU16,
-    peers: FastRwLock<HashMap<u64, Vec<Arc<PeerTx>>>>,
-    actors: ShardedActorRouter,
+    peers: FastRwLock<FxHashMap<u64, Vec<Arc<PeerTx>>>>,
+    db_flush: SqliteFlushHandle,
     inner: FastMutex<WorldInner>,
 }
 
@@ -247,6 +246,7 @@ impl ServerWorld {
             });
         }
 
+        let db_flush = store.flush_handle();
         let world = Arc::new(Self {
             config,
             mapi: Arc::clone(&mapi),
@@ -254,12 +254,12 @@ impl ServerWorld {
             bxh_snapshot: ArcSwap::from_pointee(bxh_snapshot),
             tx_encoder: ServerTxEncoder::new(),
             bound_tcp_port: AtomicU16::new(9001),
-            peers: FastRwLock::new(HashMap::new()),
-            actors: ShardedActorRouter::new()?,
+            peers: FastRwLock::new(FxHashMap::default()),
+            db_flush,
             inner: FastMutex::new(WorldInner {
                 store,
                 gameplay,
-                hydrated_revisions: HashMap::new(),
+                hydrated_revisions: FxHashMap::default(),
                 token_seq: 1000,
                 evaluates: BTreeMap::new(),
                 eval_seq: 0,
@@ -291,6 +291,12 @@ impl ServerWorld {
     /// Lock-free atomic read of the current BXH leaderboard snapshot (`ArcSwap`).
     pub fn bxh_snapshot(&self) -> arc_swap::Guard<Arc<BxhSnapshot>> {
         self.bxh_snapshot.load()
+    }
+
+    /// Synchronously flushes all pending async write-behind mutations to SQLite without
+    /// acquiring `world.inner.lock()`.
+    pub fn flush_persistence(&self) -> Result<(), String> {
+        self.db_flush.flush_sync().map_err(|e| e.to_string())
     }
 
     /// Atomically publishes a refreshed BXH leaderboard snapshot without blocking RPC readers.

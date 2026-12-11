@@ -14,16 +14,16 @@ use gserver_gameplay::state_sync::player_json_to_amf3;
 mod helpers;
 use helpers::*;
 
-mod part_1;
-mod part_2;
-mod part_3;
+mod beast_temple_and_book;
+mod brochure_and_soul_jade;
+mod tactics_and_arm_house;
 
 pub(super) fn try_handle_gear_subsystem_rpc(
     ctx: &mut RpcCtx<'_>,
     req: &RpcRequest,
     m: &str,
 ) -> RpcResult {
-    part_1::try_handle(ctx, req, m)
-        .or_else(|| part_2::try_handle(ctx, req, m))
-        .or_else(|| part_3::try_handle(ctx, req, m))
+    brochure_and_soul_jade::try_handle(ctx, req, m)
+        .or_else(|| tactics_and_arm_house::try_handle(ctx, req, m))
+        .or_else(|| beast_temple_and_book::try_handle(ctx, req, m))
 }

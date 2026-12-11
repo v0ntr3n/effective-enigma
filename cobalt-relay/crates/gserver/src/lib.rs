@@ -103,5 +103,6 @@ impl RunningServer {
     pub fn shutdown(mut self) {
         self.tcp_handle.stop();
         self.http_handle.shutdown();
+        let _ = self.world.flush_persistence();
     }
 }

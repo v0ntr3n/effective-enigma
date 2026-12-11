@@ -608,6 +608,7 @@ fn gate1_module_size_ratchet_no_new_duplicate_utilities_and_gserver_budget() {
 
     let mut size_violations = Vec::new();
     let mut dup_utility_violations = Vec::new();
+    let mut numbered_part_violations = Vec::new();
     let mut gserver_prod_bytes = 0usize;
 
     for rs in &all_src_rs {
@@ -618,6 +619,14 @@ fn gate1_module_size_ratchet_no_new_duplicate_utilities_and_gserver_budget() {
             .to_string()
             .replace('\\', "/");
         let fname = rs.file_name().and_then(|n| n.to_str()).unwrap_or("");
+        if let Some(rest) = fname
+            .strip_prefix("part_")
+            .and_then(|s| s.strip_suffix(".rs"))
+        {
+            if !rest.is_empty() && rest.bytes().all(|b| b.is_ascii_digit()) {
+                numbered_part_violations.push(rel.clone());
+            }
+        }
         if matches!(
             fname,
             "json.rs" | "md5.rs" | "zlib.rs" | "bt_decrypt.rs" | "framing.rs"
@@ -642,6 +651,12 @@ fn gate1_module_size_ratchet_no_new_duplicate_utilities_and_gserver_budget() {
             size_violations.push(format!("{rel} ({bytes} B > ceiling {ceiling} B)"));
         }
     }
+
+    assert!(
+        numbered_part_violations.is_empty(),
+        "Gate 1 violation — anonymous numbered `part_<N>.rs` module(s) forbidden (use semantic domain names):\n  {}",
+        numbered_part_violations.join("\n  ")
+    );
 
     assert!(
         size_violations.is_empty(),

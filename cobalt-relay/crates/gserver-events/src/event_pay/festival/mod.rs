@@ -45,11 +45,11 @@ pub(super) fn eight_years_war_reward(pid: u32, tier: u32) -> &'static [Triplet] 
     }
 }
 
-mod part_1;
-mod part_2;
-mod part_3;
-mod part_4;
-mod part_5;
+mod anniversary_and_online;
+mod open_carnival;
+mod ploy_and_daily_gifts;
+mod signin_and_month_card;
+mod treasure_and_seasonal;
 
 pub(crate) fn try_handle_festival_activities_rpc(
     ctx: &mut RpcCtx<'_>,
@@ -57,9 +57,9 @@ pub(crate) fn try_handle_festival_activities_rpc(
     m: &str,
     prev_tm_scope: bool,
 ) -> RpcResult {
-    part_1::try_handle(ctx, req, m, prev_tm_scope)
-        .or_else(|| part_2::try_handle(ctx, req, m, prev_tm_scope))
-        .or_else(|| part_3::try_handle(ctx, req, m, prev_tm_scope))
-        .or_else(|| part_4::try_handle(ctx, req, m, prev_tm_scope))
-        .or_else(|| part_5::try_handle(ctx, req, m, prev_tm_scope))
+    ploy_and_daily_gifts::try_handle(ctx, req, m, prev_tm_scope)
+        .or_else(|| signin_and_month_card::try_handle(ctx, req, m, prev_tm_scope))
+        .or_else(|| anniversary_and_online::try_handle(ctx, req, m, prev_tm_scope))
+        .or_else(|| treasure_and_seasonal::try_handle(ctx, req, m, prev_tm_scope))
+        .or_else(|| open_carnival::try_handle(ctx, req, m, prev_tm_scope))
 }

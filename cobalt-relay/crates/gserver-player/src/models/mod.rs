@@ -1,4 +1,7 @@
+mod storage_serde;
 mod wire_vnsg2;
+
+pub use storage_serde::StorageProfileRef;
 
 use std::collections::BTreeMap;
 

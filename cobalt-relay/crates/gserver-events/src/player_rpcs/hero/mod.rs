@@ -9,16 +9,16 @@ use std::collections::BTreeMap;
 mod helpers;
 use helpers::*;
 
-mod part_1;
-mod part_2;
-mod part_3;
+mod companions_and_pets;
+mod hero_progression;
+mod skins_and_formation;
 
 pub(super) fn try_handle_hero_formation_rpc(
     ctx: &mut RpcCtx<'_>,
     req: &RpcRequest,
     m: &str,
 ) -> RpcResult {
-    part_1::try_handle(ctx, req, m)
-        .or_else(|| part_2::try_handle(ctx, req, m))
-        .or_else(|| part_3::try_handle(ctx, req, m))
+    hero_progression::try_handle(ctx, req, m)
+        .or_else(|| skins_and_formation::try_handle(ctx, req, m))
+        .or_else(|| companions_and_pets::try_handle(ctx, req, m))
 }

@@ -1,6 +1,6 @@
-use std::collections::hash_map::DefaultHasher;
-use std::collections::HashMap;
 use std::hash::Hasher;
+
+use rustc_hash::{FxHashMap, FxHasher};
 
 use crate::error::Amf3Error;
 
@@ -276,7 +276,7 @@ pub fn decode_from(
 
 #[inline]
 fn hash_bytes(bytes: &[u8]) -> u64 {
-    let mut hasher = DefaultHasher::new();
+    let mut hasher = FxHasher::default();
     hasher.write(bytes);
     hasher.finish()
 }
@@ -292,7 +292,7 @@ pub struct Amf3Encoder {
     out: Vec<u8>,
     string_spans: Vec<StringRefSpan>,
     string_buckets: Vec<u32>,
-    trait_refs: HashMap<TraitInfo, u32>,
+    trait_refs: FxHashMap<TraitInfo, u32>,
     next_trait_idx: u32,
     max_depth: usize,
 }
@@ -309,7 +309,7 @@ impl Amf3Encoder {
             out: Vec::with_capacity(128),
             string_spans: Vec::new(),
             string_buckets: Vec::new(),
-            trait_refs: HashMap::new(),
+            trait_refs: FxHashMap::default(),
             next_trait_idx: 0,
             max_depth: DEFAULT_MAX_DEPTH,
         }

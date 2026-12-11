@@ -45,7 +45,6 @@ impl ServerWorld {
         if !removed || remaining > 0 {
             return;
         }
-        self.actors.evict_player(uid);
         let now_ts = Self::now_unix_secs();
         let bcasts = {
             let mut guard = self.inner.lock();
@@ -64,6 +63,7 @@ impl ServerWorld {
                 .collect()
         };
         self.deliver_push_packets(pending_bcasts);
+        let _ = self.db_flush.flush_sync();
     }
 
     /// Removes only the disconnected sender from `peers`, leaving other active sockets (such as
@@ -111,6 +111,9 @@ impl ServerWorld {
                 .collect()
         };
         self.deliver_push_packets(pending_bcasts);
+        if let Some((_, (_, 0))) = peer_detached {
+            let _ = self.db_flush.flush_sync();
+        }
     }
 
     /// Serializes an [`S2cEnvelope`] into AMF3 once and frames it into an 8-byte S2C wire packet.
@@ -189,10 +192,25 @@ impl ServerWorld {
     ) -> io::Result<Bytes> {
         scratch.clear();
         for env in envs {
-            let frame = self
-                .encode_framed_envelope(env)
-                .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
-            scratch.extend_from_slice(&frame);
+            let raw = env
+                .to_amf3_bytes()
+                .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e.to_string()))?;
+            let compress = raw.len() >= self.config.compress_s2c_threshold;
+            if !compress {
+                let len_u32 = u32::try_from(raw.len()).map_err(|_| {
+                    io::Error::new(io::ErrorKind::InvalidData, "S2C payload length overflow")
+                })?;
+                scratch.reserve(8 + raw.len());
+                scratch.extend_from_slice(&len_u32.to_be_bytes());
+                scratch.extend_from_slice(&[0u8, 0u8, 0u8, 0u8]);
+                scratch.extend_from_slice(&raw);
+            } else {
+                let frame = self
+                    .tx_encoder
+                    .encode_single(&raw, true)
+                    .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e.to_string()))?;
+                scratch.extend_from_slice(&frame);
+            }
         }
         Ok(scratch.split().freeze())
     }

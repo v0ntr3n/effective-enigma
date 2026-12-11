@@ -13,10 +13,10 @@ pub use helpers::load_praise_counts;
 pub(super) use helpers::*;
 pub(crate) use refinery::handle_refinery_decompose_or_reborn;
 
-mod part_1;
-mod part_2;
-mod part_3;
-mod part_4;
+mod bag_and_refinery;
+mod collection_and_champion;
+mod exchange_and_compose;
+mod ploy_and_great_seal;
 
 pub(super) fn try_handle_economy_bag_rpc(
     ctx: &mut RpcCtx<'_>,
@@ -26,8 +26,8 @@ pub(super) fn try_handle_economy_bag_rpc(
     if let Some(res) = handle_refinery_decompose_or_reborn(ctx, req, m) {
         return Some(res);
     }
-    part_1::try_handle(ctx, req, m)
-        .or_else(|| part_2::try_handle(ctx, req, m))
-        .or_else(|| part_3::try_handle(ctx, req, m))
-        .or_else(|| part_4::try_handle(ctx, req, m))
+    bag_and_refinery::try_handle(ctx, req, m)
+        .or_else(|| exchange_and_compose::try_handle(ctx, req, m))
+        .or_else(|| collection_and_champion::try_handle(ctx, req, m))
+        .or_else(|| ploy_and_great_seal::try_handle(ctx, req, m))
 }
