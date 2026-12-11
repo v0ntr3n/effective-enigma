@@ -517,3 +517,97 @@ fn vip_benefit_make_all_daily_and_user_buy_all_vip_gift_e2e_cold_restart() {
 
     let _ = std::fs::remove_dir_all(&tmp_dir);
 }
+
+#[test]
+fn player_exp_persists_across_dailytask_discover_mine_and_cold_restart() {
+    let ts = 1_796_980_000u64;
+    let (tmp_dir, cfg) = make_cfg("gserver_exp_persist", 12, 200_000);
+    let mapi = Arc::new(MapiService::new(HttpMapiConfig::default()));
+    let base_lv80 = gserver_data::exp_curve_by_id(1)
+        .expect("curve 1")
+        .total_exp_for_level(80);
+    assert_eq!(base_lv80, 15_013_610);
+
+    let read_exp_pair = |c: &mut TestClient, t: u64| -> (u64, u64, u64) {
+        let u = c.call("user.getUser", vec![], t);
+        let u_exp = u.get_field("exp").and_then(Value::as_i64).unwrap_or(0) as u64;
+        let u_exp_num = u.get_field("exp_num").and_then(Value::as_i64).unwrap_or(0) as u64;
+        let heroes = c.call("hero.getAllHeroes", vec![], t);
+        let hero_exp = match &heroes {
+            Value::Object(obj) => obj
+                .dynamic_members
+                .iter()
+                .find_map(|(_, h)| {
+                    let htid = h.get_field("htid").and_then(Value::as_i64).unwrap_or(0) as u32;
+                    gserver_data::is_protagonist_htid(htid)
+                        .then(|| h.get_field("exp").and_then(Value::as_i64).unwrap_or(0) as u64)
+                })
+                .unwrap_or(0),
+            _ => 0,
+        };
+        (u_exp, u_exp_num, hero_exp)
+    };
+
+    let expected_exp = {
+        let mut c = TestClient::open(cfg.clone(), Arc::clone(&mapi));
+        let uid = login_new_char(&mut c, "pid_exp_e2e", "ExpHero", ts);
+        assert_eq!(read_exp_pair(&mut c, ts), (base_lv80, base_lv80, base_lv80));
+
+        // Seed 3 completed daily tasks: #12 (30*80=2400), #2 (40*80=3200), #14 (50*80=4000).
+        {
+            let mut inner = c.world.inner.lock();
+            inner.gameplay.daily_task.ensure_day(uid, ts);
+            inner
+                .gameplay
+                .daily_task
+                .ensure_min_progress(uid, 12, 1, ts);
+            inner.gameplay.daily_task.ensure_min_progress(uid, 2, 5, ts);
+            inner
+                .gameplay
+                .daily_task
+                .ensure_min_progress(uid, 14, 3, ts);
+        }
+
+        // 1. Single daily task claim -> +2,400 EXP
+        c.call("dailytask.receiveTask", vec![Value::Int(12)], ts);
+        let exp1 = base_lv80 + 30 * 80;
+        assert_eq!(read_exp_pair(&mut c, ts), (exp1, exp1, exp1));
+
+        // 2. Claim-all daily tasks (#2 + #14) -> +7,200 EXP
+        c.call("dailytask.receiveAllTask", vec![], ts);
+        let exp2 = exp1 + (40 + 50) * 80;
+        assert_eq!(read_exp_pair(&mut c, ts), (exp2, exp2, exp2));
+
+        // 3. Mine attack (`mine.db:mine_prop` 20*80 = +1,600 EXP)
+        c.call("mine.attack", vec![Value::Int(1001), Value::Int(1)], ts);
+        let exp3 = exp2 + 20 * 80;
+        assert_eq!(read_exp_pair(&mut c, ts), (exp3, exp3, exp3));
+
+        // 4. Discover attack (`discover.db` tap_exp_level=1 * 80 * damage)
+        let dret = c.call("discover.attack", vec![Value::Int(1)], ts);
+        let dmg = dret
+            .get_field("damage")
+            .and_then(Value::as_i64)
+            .unwrap_or(0) as u64;
+        assert!(dmg > 0);
+        let exp4 = exp3 + 80 * dmg;
+        assert_eq!(read_exp_pair(&mut c, ts), (exp4, exp4, exp4));
+
+        // Ensure HUD % (`(exp - base_lv80) * 100 / 840_000`) is strictly positive (> 0%)!
+        assert!((exp4 - base_lv80) * 100 / 840_000 >= 1);
+        exp4
+    };
+
+    // Cold SQLite restart -> `user.getUser` & `hero.getAllHeroes` MUST preserve exact EXP (never 0%!).
+    {
+        let mut c = TestClient::open(cfg, mapi);
+        relogin(&mut c, "pid_exp_e2e", ts + 15);
+        assert_eq!(
+            read_exp_pair(&mut c, ts + 15),
+            (expected_exp, expected_exp, expected_exp),
+            "EXP must persist across cold SQLite restart on both user.getUser and hero.getAllHeroes"
+        );
+    }
+
+    let _ = std::fs::remove_dir_all(&tmp_dir);
+}

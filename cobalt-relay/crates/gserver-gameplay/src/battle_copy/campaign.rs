@@ -878,34 +878,7 @@ impl CopyCampaignEngine {
     }
 
     fn add_player_exp_with_level_up(player: &mut PlayerState, exp_gain: u64) {
-        player.level = player.level.clamp(1, 200);
-        if let Some(curve) = gserver_data::exp_curve_by_id(1) {
-            let max_exp = curve.total_exp_for_level(200);
-            player.exp = player
-                .exp
-                .max(curve.total_exp_for_level(player.level))
-                .saturating_add(exp_gain)
-                .min(max_exp);
-            player.level = curve
-                .level_from_total_exp(player.exp, player.level)
-                .min(200);
-            if player.level >= 200 {
-                player.exp = max_exp;
-            }
-        } else {
-            player.exp = player.exp.saturating_add(exp_gain);
-            while player.level < 200 && player.exp >= u64::from(player.level.max(1)) * 200 {
-                player.level = (player.level + 1).min(200);
-            }
-        }
-        if let Some(mh) = player.roster.heroes.get_mut(&player.roster.formation[0]) {
-            let changed = mh.level != player.level;
-            mh.level = player.level;
-            mh.exp = player.exp;
-            if changed {
-                mh.recalculate_stats();
-            }
-        }
+        crate::mail_types::add_player_exp_with_level_up(player, exp_gain);
     }
 
     pub fn sweep_stage(

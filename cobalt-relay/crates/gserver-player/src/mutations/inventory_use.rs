@@ -937,7 +937,7 @@ impl PlayerProfile {
                         .or_insert(0) += amount;
                 }
                 11 | 999 => {
-                    self.apply_player_exp_no_recalc(amount);
+                    self.grant_authentic_exp_no_recalc(amount);
                     needs_fc_recalc = true;
                     add_scalar(&mut drop_map, "master_exp", amount);
                 }

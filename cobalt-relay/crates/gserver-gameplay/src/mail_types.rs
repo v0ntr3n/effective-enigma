@@ -17,6 +17,7 @@ pub enum RewardEntry {
     Hero { htid: u32, count: u32 },
     TmTreasureCoin(u64),
     LordwarCoin(u64),
+    Exp(u64),
 }
 
 impl RewardEntry {
@@ -51,6 +52,9 @@ impl RewardEntry {
             Self::LordwarCoin(amt) => {
                 DtoValue::array([DtoValue::from(32), DtoValue::from(0), DtoValue::from(amt)])
             }
+            Self::Exp(amt) => {
+                DtoValue::array([DtoValue::from(999), DtoValue::from(0), DtoValue::from(amt)])
+            }
         }
     }
 
@@ -83,6 +87,7 @@ impl RewardEntry {
             }),
             32 => Some(Self::LordwarCoin(u64_amt)),
             201 => Some(Self::TmTreasureCoin(u64_amt)),
+            999 => Some(Self::Exp(u64_amt)),
             _ => None,
         }
     }
@@ -112,7 +117,10 @@ pub fn grant_rewards_to_player(
         mut tower_ch,
         mut tm_ch,
         mut lordwar_ch,
-    ) = (false, false, false, false, false, false, false, false);
+        mut exp_ch,
+    ) = (
+        false, false, false, false, false, false, false, false, false,
+    );
     let (mut bag_deltas, mut pushes) = (Vec::new(), Vec::new());
 
     for &entry in rewards {
@@ -155,6 +163,12 @@ pub fn grant_rewards_to_player(
                     pushes.push(player.roster.recruit_hero(htid, 1, now_ts).1);
                 }
             }
+            RewardEntry::Exp(amt) => {
+                if amt > 0 {
+                    add_player_exp_with_level_up(player, amt);
+                    exp_ch = true;
+                }
+            }
         }
     }
 
@@ -175,6 +189,9 @@ pub fn grant_rewards_to_player(
             "lordwar_coin",
             DtoValue::from(player.lordwar_coin),
         ),
+        (exp_ch, "level", DtoValue::from(player.level)),
+        (exp_ch, "exp", DtoValue::from(player.exp)),
+        (exp_ch, "exp_num", DtoValue::from(player.exp)),
     ] {
         if flag {
             user_fields.push((k, v));
@@ -194,6 +211,52 @@ pub fn grant_rewards_to_player(
         pushes.push(bag_push);
     }
     Ok(pushes)
+}
+
+/// Applies cumulative protagonist EXP using authentic `level_up_exp.db` curve `id = 1`
+/// and keeps the protagonist hero instance (`formation[0]`) synchronized.
+pub fn add_player_exp_with_level_up(player: &mut PlayerState, exp_gain: u64) {
+    if exp_gain == 0 {
+        return;
+    }
+    player.level = player.level.clamp(1, 200);
+    if let Some(curve) = gserver_data::exp_curve_by_id(1) {
+        let max_exp = curve.total_exp_for_level(200);
+        player.exp = player
+            .exp
+            .max(curve.total_exp_for_level(player.level))
+            .saturating_add(exp_gain)
+            .min(max_exp);
+        player.level = curve
+            .level_from_total_exp(player.exp, player.level)
+            .min(200);
+        if player.level >= 200 {
+            player.exp = max_exp;
+        }
+    } else {
+        player.exp = player.exp.saturating_add(exp_gain);
+        while player.level < 200 && player.exp >= u64::from(player.level.max(1)) * 200 {
+            player.level = (player.level + 1).min(200);
+        }
+    }
+    let main_hid = player.roster.formation[0];
+    let target_hid = if player.roster.heroes.contains_key(&main_hid) {
+        Some(main_hid)
+    } else {
+        player
+            .roster
+            .heroes
+            .iter()
+            .find_map(|(&hid, h)| gserver_data::is_protagonist_htid(h.htid).then_some(hid))
+    };
+    if let Some(mh) = target_hid.and_then(|hid| player.roster.heroes.get_mut(&hid)) {
+        let changed = mh.level != player.level;
+        mh.level = player.level;
+        mh.exp = player.exp;
+        if changed {
+            mh.recalculate_stats();
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

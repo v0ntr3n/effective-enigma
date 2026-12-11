@@ -288,6 +288,9 @@ pub fn grant_triplets(
             103 => add_sub_currency(profile, "act_nine_years", "lucky_ticket", qty),
             104 => add_sub_currency(profile, "act_nine_years", "lucky_item", qty),
             105 => add_sub_currency(profile, "battle_pass", "pass_score", qty),
+            999 => {
+                profile.grant_authentic_exp_no_recalc(qty);
+            }
             _ => grant(CurrencyType::Gold),
         }
     }

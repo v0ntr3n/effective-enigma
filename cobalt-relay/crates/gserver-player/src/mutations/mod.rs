@@ -388,6 +388,46 @@ impl PlayerProfile {
         res
     }
 
+    /// Adds cumulative protagonist EXP using authentic `level_up_exp.db` curve `id = 1`
+    /// (`exp_curve_by_id(1)`), matching `PlayerState::add_exp_with_level_up` and Lua
+    /// `HeroInfo:getExpInfo()` (`packs/pack_struct_02.lua`), without recalculating fight force.
+    pub fn grant_authentic_exp_no_recalc(&mut self, exp_gain: u64) -> (u32, u32) {
+        let old_lv = self.level.clamp(1, 200);
+        self.level = old_lv;
+        if let Some(curve) = gserver_data::exp_curve_by_id(1) {
+            let max_exp = curve.total_exp_for_level(200);
+            self.exp = self
+                .exp
+                .max(curve.total_exp_for_level(self.level))
+                .saturating_add(exp_gain)
+                .min(max_exp);
+            self.level = curve.level_from_total_exp(self.exp, self.level).min(200);
+            if self.level >= 200 {
+                self.exp = max_exp;
+            }
+        } else {
+            self.exp = self.exp.saturating_add(exp_gain);
+        }
+        if let Some(protag) = self.heroes.get_mut(&self.protagonist_hid) {
+            protag.level = self.level;
+            protag.exp = self.exp;
+        }
+        (old_lv, self.level)
+    }
+
+    /// Adds cumulative protagonist EXP using authentic `level_up_exp.db` curve `id = 1`,
+    /// recalculates fight force on level-up, and bumps profile revision for SQLite persistence.
+    pub fn grant_authentic_exp(&mut self, exp_gain: u64) -> (u32, u32) {
+        let (old_lv, new_lv) = self.grant_authentic_exp_no_recalc(exp_gain);
+        if new_lv != old_lv {
+            self.recalculate_fight_force();
+        }
+        if exp_gain > 0 || new_lv != old_lv {
+            self.bump_revision();
+        }
+        (old_lv, new_lv)
+    }
+
     pub(super) fn bag_grid_usage(&self, bag_type: BagType) -> (u32, u32) {
         let max_grids = self
             .inventory

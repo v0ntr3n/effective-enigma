@@ -357,6 +357,9 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 if capture_gold > 0 && p.currency(CurrencyType::Gold) >= capture_gold {
                     p.consume_currency(CurrencyType::Gold, capture_gold, now_ts)?;
                 }
+                // Authentic `mine.db:mine_prop.exp_reward = 0\~20` (`20 * level`), matching `mod_mine.lua:193`.
+                let mine_exp = 20u64.saturating_mul(u64::from(p.level.max(1)));
+                p.grant_authentic_exp(mine_exp);
                 let mut st = p
                     .va_config
                     .get(state_key)

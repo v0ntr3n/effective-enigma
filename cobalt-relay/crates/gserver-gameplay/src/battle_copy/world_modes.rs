@@ -1174,9 +1174,12 @@ impl DiscoverEngine {
         st.cur_hp = st.cur_hp.saturating_sub(dmg);
         st.attack_times = st.attack_times.saturating_add(taps);
 
-        let mut rewards = Vec::with_capacity(3);
+        let mut rewards = Vec::with_capacity(4);
         rewards.push(RewardEntry::Copper(
             (95 + i64::from(player.level.max(1)) * 15) * i64::from(taps),
+        ));
+        rewards.push(RewardEntry::Exp(
+            u64::from(player.level.max(1)).saturating_mul(dmg.max(0) as u64),
         ));
         let mut resp_map = BTreeMap::from([
             ("damage".to_owned(), DtoValue::from(dmg)),

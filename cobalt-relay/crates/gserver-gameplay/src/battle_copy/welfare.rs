@@ -1,6 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::*;
+use crate::festival_rewards::lookup_daily_task_exp_per_level as task_exp_lv;
 use crate::mail::{grant_rewards_to_player, RewardEntry};
 use crate::player::{BagCategory, BagDelta, BagState, PlayerState};
 use crate::protocol::{DtoValue, PushPacket};
@@ -815,6 +816,9 @@ impl DailyTaskEngine {
         if task_rewards.is_empty() {
             task_rewards = vec![RewardEntry::Gold(20), RewardEntry::Copper(20_000)];
         }
+        task_rewards.push(RewardEntry::Exp(
+            task_exp_lv(task_id) * u64::from(player.level.max(1)),
+        ));
         let mut pushes = grant_rewards_to_player(player, &task_rewards, now_ts)?;
         if let Some(prog) = self
             .tasks
@@ -883,12 +887,14 @@ impl DailyTaskEngine {
         const ACTIVE_BOX_SCORES: [u32; 5] = [30, 60, 90, 120, 185];
         self.ensure_day(player.uid, now_ts);
         self.ensure_seeded(player.uid);
-        let (mut claimed_tasks, mut added_score) = (0u32, 0u32);
+        let (mut claimed_tasks, mut added_score, mut total_exp) = (0u32, 0u32, 0u64);
+        let lv = u64::from(player.level.max(1));
         if let Some(task_map) = self.tasks.get(&player.uid) {
-            for prog in task_map.values() {
+            for (&tid, prog) in task_map {
                 if prog.status < 2 && prog.num >= prog.target {
                     claimed_tasks += 1;
                     added_score += prog.score.max(5);
+                    total_exp += task_exp_lv(tid) * lv;
                 }
             }
         }
@@ -899,12 +905,13 @@ impl DailyTaskEngine {
             .filter(|&s| total_pts >= s && !existing_boxes.is_some_and(|b| b.contains(&s)))
             .count() as u32;
         let total_gold = i64::from(claimed_tasks * 20 + claimed_boxes * 50);
-        let mut pushes = if total_gold > 0 {
+        let mut pushes = if total_gold > 0 || total_exp > 0 {
             grant_rewards_to_player(
                 player,
                 &[
                     RewardEntry::Gold(total_gold),
                     RewardEntry::Copper(i64::from(claimed_tasks) * 20_000),
+                    RewardEntry::Exp(total_exp),
                 ],
                 now_ts,
             )?

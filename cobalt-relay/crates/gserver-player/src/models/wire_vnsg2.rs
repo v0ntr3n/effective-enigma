@@ -482,12 +482,20 @@ impl PlayerProfile {
             .get("_ext_tm_treasure_shop_coin")
             .and_then(JsonValue::as_u64)
             .unwrap_or(0);
+        let min_exp = gserver_data::exp_curve_by_id(1)
+            .map_or(0, |c| c.total_exp_for_level(self.level.max(1)));
+        let exp = if self.level >= 200 {
+            min_exp
+        } else {
+            self.exp.max(min_exp)
+        };
         let mut val = jobj! {
             "uname" => self.uname.clone(),
             "utid" => self.utid,
             "htid" => self.utid,
             "level" => self.level,
-            "exp" => self.exp,
+            "exp" => exp,
+            "exp_num" => exp,
             "vip" => self.vip,
             "vip_exp" => self.vip_exp.max(vip_exp_for_level(self.vip)),
             "is_recharge" => self.is_recharge,

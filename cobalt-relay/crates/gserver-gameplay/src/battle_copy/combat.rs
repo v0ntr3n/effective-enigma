@@ -227,6 +227,7 @@ pub fn authentic_triples_to_rewards(
                 count: q32,
             }),
             201 => out.push(RewardEntry::TmTreasureCoin(t.qty)),
+            999 => out.push(RewardEntry::Exp(t.qty)),
             _ => {}
         }
     }

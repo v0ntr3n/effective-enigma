@@ -510,6 +510,18 @@ pub fn lookup_vip_weekly_package(vip_lv: u32) -> (u64, &'static [RewardTriplet])
     TABLE.get(vip_lv as usize).copied().unwrap_or(TABLE[16])
 }
 
+/// Authentic `mission.db:mission_daily` `exp_reward[2]` per-level protagonist EXP multiplier
+/// (`exp = exp_reward[1] + level * exp_reward[2]`, `exp_reward[1] == 0` for all 46 rows).
+pub fn lookup_daily_task_exp_per_level(task_id: u32) -> u64 {
+    match task_id {
+        1 | 3 | 14 | 17 | 19 => 50,
+        4 | 7 | 12 | 16 | 21 | 22 | 26..=32 | 34 | 35 => 30,
+        20 => 10,
+        2 | 5 | 6 | 8..=11 | 13 | 15 | 18 | 23..=25 | 33 | 36..=46 => 40,
+        _ => 30,
+    }
+}
+
 /// Authentic `activity.db:vip_weeklyGift` `(gold_cost, rewards)` for IDs `1..=13`.
 pub fn lookup_vip_weekly_gift(id: u32) -> Option<(u64, &'static [RewardTriplet])> {
     const TABLE: [(u64, &[RewardTriplet]); 13] = [

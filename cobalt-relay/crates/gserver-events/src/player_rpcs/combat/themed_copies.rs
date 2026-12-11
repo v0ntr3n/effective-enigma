@@ -418,6 +418,12 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                             ch_obj.insert("star".into(), PlayerJson::from(total_stars));
                             ch_obj.insert("is_pass".into(), PlayerJson::from(u32::from(all_passed)));
                             p.grant_currency(CurrencyType::Copper, copper_gain, now_ts);
+                            let stage_exp = u64::from(
+                                gserver_data::authentic_stage(sid, is_tm)
+                                    .map_or(20, |s| s.exp_lv.max(1)),
+                            )
+                            .saturating_mul(u64::from(p.level.max(1)));
+                            p.grant_authentic_exp(stage_exp);
                             delta = p.add_item_with_delta(reward_tid, item_qty, now_ts)?.1;
                         }
                         p.va_config.insert(state_key.clone(), PlayerJson::Object(pst));
@@ -494,6 +500,13 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                             copper_each * u64::from(actual),
                             now_ts,
                         );
+                        let stage_exp = u64::from(
+                            gserver_data::authentic_stage(sid, is_tm)
+                                .map_or(20, |s| s.exp_lv.max(1)),
+                        )
+                        .saturating_mul(u64::from(p.level.max(1)))
+                        .saturating_mul(u64::from(actual));
+                        p.grant_authentic_exp(stage_exp);
                         let (_, d) = p.add_item_with_delta(reward_tid, actual, now_ts)?;
                         Ok((d, ()))
                     },
