@@ -99,7 +99,11 @@ pub fn dispatch_gameplay_rpc(env: &mut GameplayDispatchEnv<'_>) -> GameplayDispa
         } else {
             format!("crossGuild.{rest}")
         };
-        if rest == "getMemberInfo" && req.args.len() == 1 {
+        if matches!(
+            rest,
+            "getMemberInfo" | "kickMember" | "setMemberType" | "transPresident"
+        ) && !req.args.is_empty()
+        {
             if let Some(target_uid) = req
                 .args
                 .first()
@@ -107,11 +111,21 @@ pub fn dispatch_gameplay_rpc(env: &mut GameplayDispatchEnv<'_>) -> GameplayDispa
                 .filter(|&n| n > 0)
                 .map(|n| n as u64)
             {
-                if target_uid == uid {
+                if rest == "getMemberInfo" && req.args.len() == 1 && target_uid == uid {
                     gp_req.args.clear();
-                } else if let Some(tp) = env.store.get_main_player(target_uid) {
-                    gp_req.args =
-                        vec![DtoValue::from(tp.server_id), DtoValue::from(tp.pid.clone())];
+                } else if (rest != "setMemberType" && req.args.len() == 1)
+                    || (rest == "setMemberType" && req.args.len() == 2)
+                {
+                    if let Some(tp) = env.store.get_main_player(target_uid) {
+                        let mut mapped =
+                            vec![DtoValue::from(tp.server_id), DtoValue::from(tp.pid.clone())];
+                        if rest == "setMemberType" {
+                            if let Some(nt) = gp_req.args.get(1).cloned() {
+                                mapped.push(nt);
+                            }
+                        }
+                        gp_req.args = mapped;
+                    }
                 }
             }
         }

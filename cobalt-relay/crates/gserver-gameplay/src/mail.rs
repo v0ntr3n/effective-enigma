@@ -52,6 +52,7 @@ impl MailMessage {
             ("content", DtoValue::from(self.content.as_str())),
             ("recv_time", DtoValue::from(self.recv_time)),
             ("read_time", DtoValue::from(read_time)),
+            ("readTime", DtoValue::from(read_time)),
             ("status", DtoValue::from(u32::from(self.is_read))),
             ("vip", DtoValue::from(0u32)),
             ("va_extra", va_extra_dto.clone()),
@@ -247,6 +248,13 @@ impl RealmMailbox {
                 .map(|v| v.iter().map(MailMessage::to_dto).collect())
                 .unwrap_or_default(),
         )
+    }
+
+    fn read_mail_detail(&mut self, uid: u64, mid: u64) -> Option<DtoValue> {
+        let list = self.mails.get_mut(&uid)?;
+        let mail = list.iter_mut().find(|m| m.mid == mid)?;
+        mail.is_read = true;
+        Some(mail.to_dto())
     }
 
     fn read_all(&mut self, uid: u64) -> DtoValue {
@@ -940,6 +948,13 @@ impl MailAndRewardCenter {
     }
     pub fn get_tm_mail_list(&self, uid: u64) -> DtoValue {
         self.tm.get_mail_list(uid)
+    }
+    pub fn read_mail_detail(&mut self, uid: u64, mid: u64, is_tm: bool) -> Option<DtoValue> {
+        if is_tm {
+            self.tm.read_mail_detail(uid, mid)
+        } else {
+            self.main.read_mail_detail(uid, mid)
+        }
     }
     pub fn read_all_mail(&mut self, uid: u64) -> DtoValue {
         self.main.read_all(uid)

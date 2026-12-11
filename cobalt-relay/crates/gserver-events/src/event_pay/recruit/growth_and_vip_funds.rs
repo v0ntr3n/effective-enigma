@@ -189,7 +189,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 } else {
                     let (sale_gold, pkg_rw) =
                         gserver_gameplay::festival_rewards::lookup_vip_weekly_package(vip_req);
-                    if sale_gold > 0 && p.currency(CurrencyType::Gold) >= sale_gold {
+                    if sale_gold > 0 {
                         p.consume_currency(CurrencyType::Gold, sale_gold, now_ts)?;
                     }
                     pkg_rw
@@ -259,8 +259,6 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 return rpc_err("invalid_gift_id");
             };
             ctx.mutate_sync_ok(|p| {
-                p.consume_currency(CurrencyType::Gold, cost_gold, now_ts)?;
-                let (d, _) = grant_triplets(p, rw, now_ts)?;
                 let week_bucket = gserver_player::utc7_week_index(now_ts);
                 let mut vb = get_sub_obj(p, "vip_benefit");
                 let mut bi = if obj_u64(&vb, "week_gift_bucket", u64::MAX) == week_bucket {
@@ -269,7 +267,13 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                     BTreeMap::new()
                 };
                 let k = id.to_string();
-                bi.insert(k.clone(), PlayerJson::from(obj_u64(&bi, &k, 0) + 1));
+                let bought = obj_u64(&bi, &k, 0);
+                if bought >= 1 {
+                    return Err(PlayerError::InvalidParameter("already_claimed".into()));
+                }
+                p.consume_currency(CurrencyType::Gold, cost_gold, now_ts)?;
+                let (d, _) = grant_triplets(p, rw, now_ts)?;
+                bi.insert(k, PlayerJson::from(bought + 1));
                 vb.insert("week_gift_bucket".into(), PlayerJson::from(week_bucket));
                 vb.insert("week_gift_buy".into(), PlayerJson::Object(bi));
                 set_sub_obj(p, "vip_benefit", vb);

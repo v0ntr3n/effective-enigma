@@ -1892,11 +1892,35 @@ fn mine_tech_capture_time_settles_expired_evicted_extended_bonus_and_persists() 
         vec![Value::Int(1001), Value::Int(4)],
     )
     .unwrap();
-    let copper_gain_no_tech = store
-        .get_player(uid_a)
+    assert_eq!(
+        store
+            .get_player(uid_a)
+            .unwrap()
+            .currency(CurrencyType::Copper),
+        copper_before_end_no_tech,
+        "mine.endCapture must deliver Copper solely via Reward Center (source=40) without 2x direct payout"
+    );
+    let rc_no_tech = gameplay
+        .mail_center
+        .get_reward_list(uid_a, 0, 50, t2 + 72_000);
+    let rid_no_tech = rc_no_tech
+        .as_array()
         .unwrap()
-        .currency(CurrencyType::Copper)
-        - copper_before_end_no_tech;
+        .iter()
+        .filter(|b| b.get("source").and_then(|v| v.as_u32()) == Some(40))
+        .filter_map(|b| b.get("rid").and_then(|v| v.as_u64()))
+        .max()
+        .expect("source=40 reward bundle");
+    let mut gp_a = gserver_gameplay::state_sync::profile_to_gameplay_state_with_store(
+        store.get_player(uid_a).unwrap(),
+        Some(&data_store),
+    );
+    let copper_before_rc_no_tech = gp_a.copper;
+    gameplay
+        .mail_center
+        .receive_reward(&mut gp_a, rid_no_tech, t2 + 72_001)
+        .unwrap();
+    let copper_gain_no_tech = (gp_a.copper - copper_before_rc_no_tech) as u64;
     assert_eq!(copper_gain_no_tech, 50_000 + 72_000 * 100);
     let tech_after_end = call(
         &mut store,
@@ -2016,11 +2040,35 @@ fn mine_tech_capture_time_settles_expired_evicted_extended_bonus_and_persists() 
         vec![Value::Int(1001), Value::Int(6)],
     )
     .unwrap();
-    let copper_gain_with_tech = store
-        .get_player(uid_a)
+    assert_eq!(
+        store
+            .get_player(uid_a)
+            .unwrap()
+            .currency(CurrencyType::Copper),
+        copper_before_bonus,
+        "mine.endCapture with tech must also pay via Reward Center only (no 2x Copper)"
+    );
+    let rc_with_tech = gameplay
+        .mail_center
+        .get_reward_list(uid_a, 0, 50, t5 + 72_000);
+    let rid_with_tech = rc_with_tech
+        .as_array()
         .unwrap()
-        .currency(CurrencyType::Copper)
-        - copper_before_bonus;
+        .iter()
+        .filter(|b| b.get("source").and_then(|v| v.as_u32()) == Some(40))
+        .filter_map(|b| b.get("rid").and_then(|v| v.as_u64()))
+        .max()
+        .expect("source=40 tech reward bundle");
+    let mut gp_a2 = gserver_gameplay::state_sync::profile_to_gameplay_state_with_store(
+        store.get_player(uid_a).unwrap(),
+        Some(&data_store),
+    );
+    let copper_before_rc_tech = gp_a2.copper;
+    gameplay
+        .mail_center
+        .receive_reward(&mut gp_a2, rid_with_tech, t5 + 72_001)
+        .unwrap();
+    let copper_gain_with_tech = (gp_a2.copper - copper_before_rc_tech) as u64;
     assert_eq!(
         copper_gain_with_tech,
         copper_gain_no_tech * 10_500 / 10_000,

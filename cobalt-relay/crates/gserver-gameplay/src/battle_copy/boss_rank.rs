@@ -51,14 +51,14 @@ impl WorldBossAndRebelEngine {
         player: &mut PlayerState,
         now_ts: u64,
     ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        let mut pushes = Vec::new();
-        if player.gold >= 100 {
-            player.gold -= 100;
-            pushes.push(PlayerState::build_user_update_push(
-                [("gold", DtoValue::from(player.gold))],
-                now_ts,
-            ));
+        if player.gold < 100 {
+            return Err("not_enough_gold");
         }
+        player.gold -= 100;
+        let pushes = vec![PlayerState::build_user_update_push(
+            [("gold", DtoValue::from(player.gold))],
+            now_ts,
+        )];
         self.boss_last_attack_time.remove(&player.uid);
         Ok((DtoValue::from("ok"), pushes))
     }

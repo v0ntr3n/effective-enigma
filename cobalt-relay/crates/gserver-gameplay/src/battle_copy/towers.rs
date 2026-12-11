@@ -1368,7 +1368,7 @@ impl DotaTowerEngine {
         rewards.push(RewardEntry::Copper(total_copper));
         if keys > 0 {
             rewards.push(RewardEntry::Item {
-                tid: 19_178,
+                tid: if is_tm { 19_178 } else { 10_012 },
                 qty: keys,
             });
         }
@@ -1427,11 +1427,12 @@ impl DotaTowerEngine {
             RewardEntry::TowerCoin(total_tower_coin),
             RewardEntry::Copper(total_copper),
         ];
+        let box_tid = if is_tm { 19_178 } else { 10_012 };
         let mut all_grants = Vec::with_capacity(3);
         all_grants.extend_from_slice(&dota_entries);
         if box_key_qty > 0 {
             all_grants.push(RewardEntry::Item {
-                tid: 19_178,
+                tid: box_tid,
                 qty: box_key_qty,
             });
         }
@@ -1450,7 +1451,7 @@ impl DotaTowerEngine {
         );
         let box_dto = if box_key_qty > 0 {
             DtoValue::Array(vec![RewardEntry::Item {
-                tid: 19_178,
+                tid: box_tid,
                 qty: box_key_qty,
             }
             .to_triplet_dto()])
@@ -1645,8 +1646,12 @@ impl DotaTowerEngine {
         if st.normal_layer == 0
             && st.normal_max_layer == 0
             && st.normal_reset_num == 0
+            && st.normal_buy_attack_num == 0
             && st.elite_max_layer == 0
+            && st.elite_buy_attack_num == 0
             && st.purgatory_max_layer == 0
+            && st.purgatory_buy_time == 0
+            && st.defeat_num == 0
             && st.top_is_rec_day == 0
             && st.top_claimed_rank_days.is_empty()
         {

@@ -506,10 +506,9 @@ impl GameplayEngine {
                         num,
                         now_ts,
                     );
-                    if out.is_ok() {
-                        if let Some(tp) = active_daily_task.record_progress_push(uid, 17, num) {
-                            client_pushes.push(tp);
-                        }
+                    if let Ok((ref ret, _)) = out {
+                        let actual = ret.as_array().map_or(num, |a| a.len() as u32).max(1);
+                        dt(active_daily_task, uid, &[17], actual, client_pushes);
                     }
                     push_res(out, client_pushes)
                 }

@@ -10,8 +10,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
             ctx.mutate_sync_ok(|p| {
                 let mut delta = BagDelta::new();
                 if let Some(Some(old_it)) = p.formation.protection.insert(slot, None) {
-                    let (_, add_d) = p.add_item_with_delta(old_it.item_template_id, 1, now_ts)?;
-                    delta.merge(add_d);
+                    delta.merge(return_item_instance_to_bag(p, old_it)?);
                 }
                 p.recalculate_fight_force();
                 Ok(delta)

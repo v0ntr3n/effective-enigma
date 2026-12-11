@@ -1,5 +1,34 @@
 use super::*;
 
+fn ensure_ch_mut(
+    st: &mut BTreeMap<String, PlayerJson>,
+    ch: u32,
+) -> &mut BTreeMap<String, PlayerJson> {
+    st.entry("chapters".into())
+        .or_insert_with(PlayerJson::empty_object)
+        .as_object_mut()
+        .expect("obj")
+        .entry(ch.to_string())
+        .or_insert_with(PlayerJson::empty_object)
+        .as_object_mut()
+        .expect("obj")
+}
+
+fn ensure_sh_mut(
+    ch_obj: &mut BTreeMap<String, PlayerJson>,
+    sid: u32,
+) -> &mut BTreeMap<String, PlayerJson> {
+    ch_obj
+        .entry("strongholds".into())
+        .or_insert_with(PlayerJson::empty_object)
+        .as_object_mut()
+        .expect("obj")
+        .entry(sid.to_string())
+        .or_insert_with(PlayerJson::empty_object)
+        .as_object_mut()
+        .expect("obj")
+}
+
 pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> RpcResult {
     let uid = ctx.uid;
     let is_tm = ctx.is_tm;
@@ -87,24 +116,17 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                         .map(|idx| {
                             let sid = ch * 100 + idx;
                             let node = sh_map.and_then(|m| m.get(&sid.to_string()));
-                            let is_pass = node
-                                .and_then(|n| n.get("va_is_pass"))
-                                .and_then(PlayerJson::as_i64)
-                                .unwrap_or(0) as i32;
-                            let star_status = node
-                                .and_then(|n| n.get("va_star_status"))
-                                .and_then(PlayerJson::as_i64)
-                                .unwrap_or(0) as i32;
-                            let box_rw = node
-                                .and_then(|n| n.get("va_strongh_box_reward"))
-                                .and_then(PlayerJson::as_i64)
-                                .unwrap_or(0) as i32;
+                            let jf = |k: &str| {
+                                node.and_then(|n| n.get(k))
+                                    .and_then(PlayerJson::as_i64)
+                                    .unwrap_or(0) as i32
+                            };
                             (
                                 sid.to_string(),
                                 vmap!(
-                                    "va_is_pass" => is_pass,
-                                    "va_star_status" => star_status,
-                                    "va_strongh_box_reward" => box_rw,
+                                    "va_is_pass" => jf("va_is_pass"),
+                                    "va_star_status" => jf("va_star_status"),
+                                    "va_strongh_box_reward" => jf("va_strongh_box_reward"),
                                 ),
                             )
                         })
@@ -137,16 +159,15 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 ctx.mutate_sync(
                     |p| {
                         let mut st = p13_load_state(p, &state_key);
-                        let chapters = st
-                            .entry("chapters".into())
-                            .or_insert_with(PlayerJson::empty_object)
-                            .as_object_mut()
-                            .expect("obj");
-                        let ch_obj = chapters
-                            .entry(ch.to_string())
-                            .or_insert_with(PlayerJson::empty_object)
-                            .as_object_mut()
-                            .expect("obj");
+                        let ch_obj = ensure_ch_mut(&mut st, ch);
+                        let cur_star =
+                            ch_obj.get("star").and_then(PlayerJson::as_u64).unwrap_or(0) as u32;
+                        let req_stars = (box_idx + 1) * 4;
+                        if cur_star < req_stars {
+                            return Err(gserver_player::PlayerError::InvalidParameter(
+                                "not_enough_stars".into(),
+                            ));
+                        }
                         let prev_mask = ch_obj
                             .get("prize")
                             .and_then(PlayerJson::as_u64)
@@ -172,26 +193,18 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 ctx.mutate_sync(
                     |p| {
                         let mut st = p13_load_state(p, &state_key);
-                        let chapters = st
-                            .entry("chapters".into())
-                            .or_insert_with(PlayerJson::empty_object)
-                            .as_object_mut()
-                            .expect("obj");
-                        let ch_obj = chapters
-                            .entry(ch.to_string())
-                            .or_insert_with(PlayerJson::empty_object)
-                            .as_object_mut()
-                            .expect("obj");
-                        let shs = ch_obj
-                            .entry("strongholds".into())
-                            .or_insert_with(PlayerJson::empty_object)
-                            .as_object_mut()
-                            .expect("obj");
-                        let sh = shs
-                            .entry(sid.to_string())
-                            .or_insert_with(PlayerJson::empty_object)
-                            .as_object_mut()
-                            .expect("obj");
+                        let ch_obj = ensure_ch_mut(&mut st, ch);
+                        let sh = ensure_sh_mut(ch_obj, sid);
+                        if sh
+                            .get("va_is_pass")
+                            .and_then(PlayerJson::as_u64)
+                            .unwrap_or(0)
+                            == 0
+                        {
+                            return Err(gserver_player::PlayerError::InvalidParameter(
+                                "stronghold_not_passed".into(),
+                            ));
+                        }
                         if sh
                             .get("va_strongh_box_reward")
                             .and_then(PlayerJson::as_u64)
@@ -369,18 +382,10 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                         pst.remove("last_sim_mask");
                         let mut delta = BagDelta::new();
                         if is_win {
+                            p.consume_currency(CurrencyType::Execution, 5, now_ts)?;
                             let cur_left = pst.get("left_num").and_then(PlayerJson::as_u64).unwrap_or(3);
                             pst.insert("left_num".into(), PlayerJson::from(cur_left.saturating_sub(1)));
-                            let chapters = pst
-                                .entry("chapters".into())
-                                .or_insert_with(PlayerJson::empty_object)
-                                .as_object_mut()
-                                .expect("obj");
-                            let ch_obj = chapters
-                                .entry(ch.to_string())
-                                .or_insert_with(PlayerJson::empty_object)
-                                .as_object_mut()
-                                .expect("obj");
+                            let ch_obj = ensure_ch_mut(&mut pst, ch);
                             let shs = ch_obj
                                 .entry("strongholds".into())
                                 .or_insert_with(PlayerJson::empty_object)
@@ -486,8 +491,11 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 }
                 let actual = cnt.min(left).max(1);
                 let copper_each = 3_000u64 + u64::from(ch - ch_base) * 1_000;
+                let total_copper = copper_each * u64::from(actual);
+                let is_assistant = sub == "sweepByAssistant";
                 ctx.mutate_sync(
                     |p| {
+                        p.consume_currency(CurrencyType::Execution, 5 * u64::from(actual), now_ts)?;
                         let mut pst = p13_load_state(p, &state_key);
                         pst.insert(
                             "left_num".into(),
@@ -495,11 +503,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                         );
                         p.va_config
                             .insert(state_key.clone(), PlayerJson::Object(pst));
-                        p.grant_currency(
-                            CurrencyType::Copper,
-                            copper_each * u64::from(actual),
-                            now_ts,
-                        );
+                        p.grant_currency(CurrencyType::Copper, total_copper, now_ts);
                         let stage_exp = u64::from(
                             gserver_data::authentic_stage(sid, is_tm)
                                 .map_or(20, |s| s.exp_lv.max(1)),
@@ -511,15 +515,20 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                         Ok((d, ()))
                     },
                     |_, ()| {
-                        let drops: Vec<Value> = (0..actual)
-                            .map(|_| {
-                                vmap!(
-                                    "copper" => copper_each,
-                                    "item" => Value::map([(reward_tid.to_string(), Value::Int(1))]),
-                                )
-                            })
-                            .collect();
-                        Value::dense_array(drops)
+                        let combined_drop = vmap!(
+                            "copper" => total_copper,
+                            "item" => Value::map([(reward_tid.to_string(), Value::Int(actual as i32))]),
+                        );
+                        if is_assistant {
+                            vmap!(
+                                "sweep_num" => actual as i32,
+                                "drop" => combined_drop,
+                                "use_item" => 0,
+                                "buy_num" => 0,
+                            )
+                        } else {
+                            Value::dense_array(vec![combined_drop])
+                        }
                     },
                 )
             }

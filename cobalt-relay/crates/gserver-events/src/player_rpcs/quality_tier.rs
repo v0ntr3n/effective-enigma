@@ -481,7 +481,7 @@ pub(super) fn handle_quality_promotion(
                         h.gold_status = 1;
                     } else if m == "heroGold.receiveTask" {
                         h.gold_status = 2;
-                        h.gold_rank = h.gold_rank.max(1);
+                        spec.hero_field.roll(h);
                     } else if is_gift_add || is_gift_reset {
                         let tier_key = spec.gift_key.unwrap_or("color_gold_gift");
                         let cfg_key = format!("hero_gift_{tid_u64}_{tier_key}");
@@ -524,6 +524,8 @@ pub(super) fn handle_quality_promotion(
                 let h = updated.heroes.get(&tid_u64);
                 let cgr = h.map_or(1, |x| x.color_gold_rank as i32);
                 let cgl = h.map_or(0, |x| x.color_gold_level as i32);
+                let ngr = h.map_or(1, |x| x.nirvana_gold_rank as i32);
+                let ngl = h.map_or(0, |x| x.nirvana_gold_level as i32);
                 vmap!(
                     "ret" => "ok",
                     "hero_gold_rank" => h.map_or(1, |x| x.gold_rank as i32),
@@ -536,6 +538,10 @@ pub(super) fn handle_quality_promotion(
                     "hero_color_gold_level" => cgl,
                     "color_gold_rank" => cgr,
                     "color_gold_level" => cgl,
+                    "nirvana_gold_rank" => ngr,
+                    "nirvana_gold_level" => ngl,
+                    "tray_gold_rank" => ngr,
+                    "tray_gold_level" => ngl,
                 )
             } else if m.starts_with("forge.oneKeyTo") {
                 let it = updated.peek_item_anywhere(tid_u64).ok();

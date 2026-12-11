@@ -135,6 +135,7 @@ pub struct OpenBoxOutcome {
     pub drops: Vec<JsonValue>,
     pub gold_spent: u64,
     pub bag_deltas: BagDelta,
+    pub summoned_hids: Vec<u64>,
     pub open_box_info: JsonValue,
 }
 
@@ -742,27 +743,21 @@ impl PlayerProfile {
                         self.level
                     )));
                 }
-                if let Some(gserver_data::JsonValue::Array(req_arr)) = row.get("require_ids") {
-                    for pair in req_arr {
-                        if let gserver_data::JsonValue::Array(p) = pair {
-                            let (req_tid, req_cnt) = (
-                                parse_db_u64(p.first()).unwrap_or(0) as u32,
-                                parse_db_u64(p.get(1)).unwrap_or(0) as u32,
+                if let Some(req_val) = row.get("require_ids") {
+                    for (req_tid, req_cnt) in super::bag_expand::parse_db_require_ids(req_val) {
+                        if req_tid > 0 && req_cnt > 0 {
+                            let (need, have) = (
+                                req_cnt.saturating_mul(count),
+                                self.inventory.count_by_template(req_tid),
                             );
-                            if req_tid > 0 && req_cnt > 0 {
-                                let (need, have) = (
-                                    req_cnt.saturating_mul(count),
-                                    self.inventory.count_by_template(req_tid),
-                                );
-                                if have < u64::from(need) {
-                                    return Err(PlayerError::InsufficientItemCount {
-                                        template_id: req_tid,
-                                        available: have,
-                                        required: u64::from(need),
-                                    });
-                                }
-                                required_extra_items.push((req_tid, need));
+                            if have < u64::from(need) {
+                                return Err(PlayerError::InsufficientItemCount {
+                                    template_id: req_tid,
+                                    available: have,
+                                    required: u64::from(need),
+                                });
                             }
+                            required_extra_items.push((req_tid, need));
                         }
                     }
                 }
@@ -797,6 +792,26 @@ impl PlayerProfile {
                     };
                     return Ok((trips, required_extra_items));
                 }
+            }
+        }
+
+        if required_extra_items.is_empty() && !is_tm {
+            let paired_key = match tid {
+                30_001 => Some(30_004u32),
+                30_002 => Some(30_005u32),
+                30_003 => Some(30_006u32),
+                _ => None,
+            };
+            if let Some(key_tid) = paired_key {
+                let have = self.inventory.count_by_template(key_tid);
+                if have < u64::from(count) {
+                    return Err(PlayerError::InsufficientItemCount {
+                        template_id: key_tid,
+                        available: have,
+                        required: u64::from(count),
+                    });
+                }
+                required_extra_items.push((key_tid, count));
             }
         }
 
@@ -981,6 +996,15 @@ impl PlayerProfile {
                         .or_insert(0) += amount;
                 }
                 37 => {
+                    let prev_ss = self
+                        .va_config
+                        .get("_ext_star_soul")
+                        .and_then(JsonValue::as_u64)
+                        .unwrap_or(0);
+                    self.va_config.insert(
+                        "_ext_star_soul".into(),
+                        JsonValue::from(prev_ss.saturating_add(amount)),
+                    );
                     add_scalar(&mut drop_map, "star_soul", amount);
                 }
                 52 if tpl_id > 0 => {
@@ -1097,6 +1121,7 @@ impl PlayerProfile {
                         .or_insert(0) += amount;
                 }
                 99 => {
+                    self.grant_currency(CurrencyType::TimeMachineVoucherCoin, amount, now_ts);
                     drop_map.insert("time_machine_voucher_coin".into(), jobj! { "0" => amount });
                 }
                 _ => {
@@ -1217,7 +1242,9 @@ impl PlayerProfile {
                 self.inventory.count_by_template(chest_tid) >= u64::from(num),
                 self.inventory.count_by_template(paired_key) >= u64::from(num),
             );
-            if have_chest && have_key && paired_key != chest_tid {
+            if (30_001..=30_003).contains(&chest_tid)
+                || (have_chest && have_key && paired_key != chest_tid)
+            {
                 bag_deltas.merge(self.remove_item_by_template_with_delta(chest_tid, num)?.1);
                 bag_deltas.merge(self.remove_item_by_template_with_delta(paired_key, num)?.1);
             } else if have_key {
@@ -1241,6 +1268,7 @@ impl PlayerProfile {
         let rolled =
             gserver_data::drop_tables::roll_drop_table_per_open(&spec, num, open_times, &mut rng);
         let mut drops = Vec::with_capacity(num as usize);
+        let mut summoned_hids = Vec::new();
         for single in rolled {
             let mut drop_obj: BTreeMap<String, JsonValue> = BTreeMap::new();
             let mut item_map: BTreeMap<String, JsonValue> = BTreeMap::new();
@@ -1259,7 +1287,7 @@ impl PlayerProfile {
                     }
                     5 | 6 if reward_tid > 0 => {
                         for _ in 0..qty {
-                            let _ = self.summon_hero(reward_tid, 1)?;
+                            summoned_hids.push(self.summon_hero(reward_tid, 1)?);
                         }
                         let key = reward_tid.to_string();
                         let prev = hero_map.get(&key).and_then(JsonValue::as_u64).unwrap_or(0);
@@ -1311,120 +1339,9 @@ impl PlayerProfile {
             drops,
             gold_spent,
             bag_deltas,
+            summoned_hids,
             open_box_info,
         })
-    }
-
-    fn validate_bag_expand(
-        &self,
-        bag_type: BagType,
-        steps: u32,
-        fn_name: &str,
-    ) -> Result<(u32, u32)> {
-        if steps == 0 {
-            return Err(PlayerError::InvalidParameter(format!(
-                "{fn_name} steps must be > 0"
-            )));
-        }
-        let step_size = bag_type.buy_storage_step().ok_or_else(|| {
-            PlayerError::InvalidParameter(format!(
-                "sub-bag '{}' is an uncapped stack bag and cannot be expanded",
-                bag_type.vnsg2_key()
-            ))
-        })?;
-        let limit = bag_type.buy_storage_limit().unwrap_or(40);
-        let cur_times = self
-            .inventory
-            .grid_open_times
-            .get(&bag_type)
-            .copied()
-            .unwrap_or(0);
-        if cur_times.saturating_add(steps) > limit {
-            return Err(PlayerError::BagExpandLimitReached {
-                bag_type: bag_type.vnsg2_key(),
-                max_open_times: limit,
-            });
-        }
-        Ok((step_size, cur_times))
-    }
-
-    fn finish_bag_expand(
-        &mut self,
-        bag_type: BagType,
-        step_size: u32,
-        steps: u32,
-        gold_spent: u64,
-        bag_deltas: BagDelta,
-    ) -> BagExpandOutcome {
-        let added_grids = step_size.saturating_mul(steps);
-        self.inventory
-            .expand_bag_grids(bag_type, added_grids, steps);
-        self.bump_revision();
-        BagExpandOutcome {
-            bag_type,
-            added_grids,
-            new_max_grids: self.inventory.grid_max_num[&bag_type],
-            new_open_times: self.inventory.grid_open_times[&bag_type],
-            gold_spent,
-            bag_deltas,
-        }
-    }
-
-    pub fn open_bag_grid_by_gold(
-        &mut self,
-        bag_type: BagType,
-        steps: u32,
-        now_ts: u64,
-    ) -> Result<BagExpandOutcome> {
-        let (step_size, cur_times) =
-            self.validate_bag_expand(bag_type, steps, "open_bag_grid_by_gold")?;
-        let gold_cost: u64 = (1..=steps)
-            .map(|i| BagType::buy_storage_gold_cost(cur_times + i))
-            .sum();
-        self.consume_currency(CurrencyType::Gold, gold_cost, now_ts)?;
-        Ok(self.finish_bag_expand(bag_type, step_size, steps, gold_cost, BagDelta::new()))
-    }
-
-    pub fn open_bag_grid_by_item(
-        &mut self,
-        bag_type: BagType,
-        expand_item_tid: Option<u32>,
-        steps: u32,
-        _now_ts: u64,
-    ) -> Result<BagExpandOutcome> {
-        let (step_size, _) = self.validate_bag_expand(bag_type, steps, "open_bag_grid_by_item")?;
-        let token_tid = expand_item_tid.unwrap_or_else(|| {
-            if self.inventory.count_by_template(10_028) < u64::from(steps)
-                && self.inventory.count_by_template(10_029) >= u64::from(steps)
-            {
-                10_029
-            } else {
-                10_028
-            }
-        });
-        let (_, bag_deltas) = self.remove_item_by_template_with_delta(token_tid, steps)?;
-        Ok(self.finish_bag_expand(bag_type, step_size, steps, 0, bag_deltas))
-    }
-
-    pub fn open_hero_bag_by_gold(&mut self, steps: u32, now_ts: u64) -> Result<(u32, u64)> {
-        if steps == 0 {
-            return Err(PlayerError::InvalidParameter(
-                "open_hero_bag_by_gold steps must be > 0".into(),
-            ));
-        }
-        if self.hero_bag_buy_times.saturating_add(steps) > 40 {
-            return Err(PlayerError::BagExpandLimitReached {
-                bag_type: "hero",
-                max_open_times: 40,
-            });
-        }
-        let gold_cost: u64 = (1..=steps)
-            .map(|i| BagType::buy_storage_gold_cost(self.hero_bag_buy_times + i))
-            .sum();
-        self.consume_currency(CurrencyType::Gold, gold_cost, now_ts)?;
-        self.hero_bag_buy_times += steps;
-        self.bump_revision();
-        Ok((self.max_hero_capacity(), gold_cost))
     }
 
     pub fn compose_hero_from_frag(
@@ -1566,7 +1483,6 @@ impl PlayerProfile {
             ItemClass::SoulSkillFragment => (1_400_000 + (frag_tid - 1_900_000), 40),
             ItemClass::Gem if frag_tid < 1_100_000 => (frag_tid + 1, 3),
             ItemClass::GodArmGem if frag_tid < 1_200_000 => (frag_tid + 1, 2),
-            ItemClass::Normal if frag_tid < 20_000 => (frag_tid + 1, 5),
             _ => {
                 return Err(PlayerError::InvalidParameter(format!(
                     "tid={frag_tid} ({class:?}) is not a synthesizable item fragment"

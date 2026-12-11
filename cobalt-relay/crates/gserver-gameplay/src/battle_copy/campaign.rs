@@ -1016,7 +1016,6 @@ impl CopyCampaignEngine {
             .stages
             .entry(copy_id)
             .or_default();
-        rec.attacks_today = 0;
         rec.resets_today += 1;
         let resets_today = rec.resets_today;
         let pushes = vec![PlayerState::build_user_update_push(

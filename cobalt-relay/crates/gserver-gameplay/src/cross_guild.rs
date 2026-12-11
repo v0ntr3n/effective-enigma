@@ -1186,10 +1186,14 @@ impl CrossGuildEngine {
         if !(2..=4).contains(&new_type) {
             return DtoValue::from("wrongId");
         }
+        let caller_type = guild.members.get(&caller_uid).map_or(3, |m| m.member_type);
         let Some(t_uid) = Self::find_target_uid(guild, target_sid, target_pid) else {
             return DtoValue::from("other_not_In_Guild");
         };
         let tm = guild.members.get_mut(&t_uid).expect("checked");
+        if tm.member_type == 1 || (caller_type != 1 && tm.member_type <= caller_type) {
+            return DtoValue::from("no_right");
+        }
         if tm.member_type == new_type {
             return DtoValue::from("type_same");
         }

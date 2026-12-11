@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use gserver_gameplay::engine::GameplayEngine;
 use gserver_gameplay::mail::RewardEntry;
 use gserver_gameplay::state_sync::{dto_to_amf3, export_gameplay_engines_to_profile};
-use gserver_player::{CurrencyType, JsonValue as PlayerJson, PlayerProfile, PlayerStore};
+use gserver_player::{JsonValue as PlayerJson, PlayerProfile, PlayerStore};
 use gserver_protocol::S2cEnvelope;
 
 use super::mine::{
@@ -242,16 +242,11 @@ pub(super) fn settle_expired_mine_captures_in_profile(
         return Vec::new();
     }
     let mut settled_secs = 0u64;
-    let mut total_copper = 0u64;
     let mut settled = Vec::with_capacity(expired_entries.len());
     if let Some(caps) = st.get_mut("captures").and_then(PlayerJson::as_object_mut) {
         for (k, page, pos, dur) in expired_entries {
             if caps.remove(&k).is_some() {
                 settled_secs = settled_secs.saturating_add(dur);
-                if !is_cs {
-                    total_copper = total_copper
-                        .saturating_add(mine_settle_copper_reward(dur, 50_000, 100, bonus_bps));
-                }
                 settled.push(SettledMineCapture {
                     is_cs,
                     page,
@@ -272,9 +267,6 @@ pub(super) fn settle_expired_mine_captures_in_profile(
             PlayerJson::from(prev_ct.saturating_add(settled_secs)),
         );
         p.va_config.insert(state_key.into(), PlayerJson::Object(st));
-        if total_copper > 0 {
-            p.grant_currency(CurrencyType::Copper, total_copper, now_ts);
-        }
     }
     settled
 }
@@ -294,6 +286,9 @@ pub(super) fn deliver_mine_settlements_to_reward_center(
     let now_i64 = now_ts as i64;
     let mut out_pushes = Vec::new();
     for s in settled {
+        if s.elapsed == 0 {
+            continue;
+        }
         let (source, title, content, mut entries) = if s.is_cs {
             let ba_lenh = world_mine_ba_lenh_reward(s.page, s.pos, s.elapsed, s.bonus_bps);
             (
@@ -306,7 +301,7 @@ pub(super) fn deliver_mine_settlements_to_reward_center(
                 vec![RewardEntry::LordwarCoin(ba_lenh)],
             )
         } else {
-            let copper = mine_settle_copper_reward(s.elapsed.max(60), 50_000, 100, s.bonus_bps);
+            let copper = mine_settle_copper_reward(s.elapsed, 50_000, 100, s.bonus_bps);
             (
                 REWARD_SOURCE_MINE_CAPTURE,
                 "Thưởng Mỏ Tài Nguyên".to_owned(),

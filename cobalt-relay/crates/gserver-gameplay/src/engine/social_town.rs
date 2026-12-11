@@ -409,19 +409,9 @@ impl GameplayEngine {
                 rpc::MAIL_GET_LIST | "mail.getMailList" => Ok(mail_center.get_mail_list(uid)),
                 "mail.getMailDetail" | "tmMail.getMailDetail" => {
                     let mid = req.args.first().and_then(DtoValue::as_u64).unwrap_or(0);
-                    let list = if m.starts_with("tm") {
-                        mail_center.get_tm_mail_list(uid)
-                    } else {
-                        mail_center.get_mail_list(uid)
-                    };
-                    let found = list
-                        .as_array()
-                        .or_else(|| list.get("list").and_then(DtoValue::as_array))
-                        .and_then(|arr| {
-                            arr.iter()
-                                .find(|it| it.get("mid").and_then(DtoValue::as_u64) == Some(mid))
-                                .cloned()
-                        })
+                    let is_tm_mail = m.starts_with("tm");
+                    let found = mail_center
+                        .read_mail_detail(uid, mid, is_tm_mail)
                         .unwrap_or_else(|| {
                             DtoValue::map([
                                 ("mid", DtoValue::from(mid)),

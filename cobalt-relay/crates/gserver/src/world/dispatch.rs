@@ -148,6 +148,7 @@ impl ServerWorld {
                     || norm_world_method.starts_with("activityRecharge")
                     || norm_world_method.starts_with("activityConsume")
                     || norm_world_method.starts_with("activityTask.")
+                    || norm_world_method.starts_with("activitytask.")
                     || norm_world_method.starts_with("activityActiveTaskShop.")
                     || norm_world_method.starts_with("activityDaily")
                     || norm_world_method.starts_with("activityQuarter.")
@@ -165,6 +166,7 @@ impl ServerWorld {
                     || norm_world_method.starts_with("weekGift.")
                     || norm_world_method.starts_with("growUp.")
                     || norm_world_method.starts_with("growthFund.")
+                    || norm_world_method.starts_with("growth.")
                     || norm_world_method.starts_with("firstWeek.")
                     || norm_world_method.starts_with("loginGiveGold.")
                     || norm_world_method.starts_with("loginReward.")
@@ -175,6 +177,7 @@ impl ServerWorld {
                     || norm_world_method.starts_with("consume.")
                     || norm_world_method.starts_with("juBaoPen.")
                     || norm_world_method.starts_with("openCarnival")
+                    || norm_world_method.starts_with("opencarnival")
                     || norm_world_method.starts_with("vipBenefit.")
                     || norm_world_method.starts_with("discount.")
                     || norm_world_method.starts_with("mergeDiscount.")));

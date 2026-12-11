@@ -1606,6 +1606,7 @@ impl ArenaEngine {
         let wins = self.wins_today.get(&uid).copied().unwrap_or(0);
         let hist_min = self.history_min_pos.get(&uid).copied().unwrap_or(pos);
         let reward_time = self.last_reward_time.get(&uid).copied().unwrap_or(0);
+        let rank_claimed_day = self.rank_reward_claimed_day.get(&uid).copied().unwrap_or(0);
         let tm_atk = self.tm_atk_num.get(&uid).copied().unwrap_or(0);
         let tm_day = self.tm_rec_day.get(&uid).copied().unwrap_or(0);
         let tm_chal = self.tm_rec_challenge.get(&uid).copied().unwrap_or(0);
@@ -1627,6 +1628,7 @@ impl ArenaEngine {
             && bought == 0
             && wins == 0
             && claimed.is_empty()
+            && rank_claimed_day == 0
             && tm_atk == 0
             && tm_day == 0
             && tm_chal == 0
@@ -1655,6 +1657,7 @@ impl ArenaEngine {
             ("bought", DtoValue::from(bought)),
             ("wins", DtoValue::from(wins)),
             ("reward_time", DtoValue::from(reward_time)),
+            ("rank_reward_claimed_day", DtoValue::from(rank_claimed_day)),
             ("claimed_num", DtoValue::Array(claimed)),
             ("tm_atk", DtoValue::from(tm_atk)),
             ("tm_day", DtoValue::from(tm_day)),
@@ -1732,6 +1735,13 @@ impl ArenaEngine {
             .filter(|&v| v > 0)
         {
             self.last_reward_time.insert(uid, v);
+        }
+        if let Some(v) = m
+            .get("rank_reward_claimed_day")
+            .and_then(DtoValue::as_u64)
+            .filter(|&v| v > 0)
+        {
+            self.rank_reward_claimed_day.insert(uid, v);
         }
         if let Some(v) = m
             .get("tm_day_bucket")

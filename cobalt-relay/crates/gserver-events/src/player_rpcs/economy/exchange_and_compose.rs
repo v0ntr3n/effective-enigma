@@ -371,19 +371,49 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
 
         "exchange.quickComposeItemNormal" => {
             let ds = ctx.data_store;
+            let requested_tids: Vec<u32> = match arg_val(req, 0) {
+                Some(Value::Array { dense, assoc }) => dense
+                    .iter()
+                    .chain(assoc.iter().map(|(_, v)| v))
+                    .filter_map(val_as_i64_loose)
+                    .filter(|&v| v > 0)
+                    .filter_map(|v| u32::try_from(v).ok())
+                    .collect(),
+                Some(Value::Object(obj)) => obj
+                    .dynamic_members
+                    .iter()
+                    .filter_map(|(_, v)| val_as_i64_loose(v))
+                    .filter(|&v| v > 0)
+                    .filter_map(|v| u32::try_from(v).ok())
+                    .collect(),
+                Some(v) => val_as_i64_loose(v)
+                    .filter(|&n| n > 0)
+                    .and_then(|n| u32::try_from(n).ok())
+                    .into_iter()
+                    .collect(),
+                None => Vec::new(),
+            };
             ctx.mutate_sync_bag_only(
                 |p| {
                     let mut total_delta = BagDelta::new();
                     let mut composed: Vec<(u32, u32)> = Vec::new();
-                    let candidate_tids: Vec<u32> = p
-                        .inventory
-                        .bags
-                        .values()
-                        .flat_map(|m| m.values())
-                        .map(|it| it.item_template_id)
-                        .collect::<std::collections::BTreeSet<_>>()
-                        .into_iter()
-                        .collect();
+                    let candidate_tids: Vec<u32> = if !requested_tids.is_empty() {
+                        requested_tids
+                            .iter()
+                            .copied()
+                            .collect::<std::collections::BTreeSet<_>>()
+                            .into_iter()
+                            .collect()
+                    } else {
+                        p.inventory
+                            .bags
+                            .values()
+                            .flat_map(|m| m.values())
+                            .map(|it| it.item_template_id)
+                            .collect::<std::collections::BTreeSet<_>>()
+                            .into_iter()
+                            .collect()
+                    };
                     for tid in candidate_tids {
                         if let Ok((aim_tid, need)) =
                             PlayerProfile::resolve_item_frag_recipe(tid, Some(ds))

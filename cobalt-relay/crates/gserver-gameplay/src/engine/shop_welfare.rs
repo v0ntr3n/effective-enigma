@@ -160,10 +160,11 @@ impl GameplayEngine {
                         "shop.getShopInfo" => 8,
                         _ => 1,
                     };
-                    Ok(shop.get_info_ext(
+                    Ok(shop.get_info_for_vip(
                         uid,
                         req_pos_u32(req, 0, def, "invalid_shop_type")?,
                         is_tm,
+                        active_players.get(&uid).map_or(0, |p| p.vip),
                         now_ts,
                     ))
                 }

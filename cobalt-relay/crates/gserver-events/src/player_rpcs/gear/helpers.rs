@@ -47,25 +47,38 @@ pub(super) fn va_u32_p(it: &BagItem, key: &str, default: u32) -> u32 {
         .map_or(default, |v| v as u32)
 }
 
+pub(super) fn return_item_instance_to_bag(
+    p: &mut PlayerProfile,
+    mut old_it: BagItem,
+) -> Result<BagDelta, PlayerError> {
+    old_it.gid = 0;
+    old_it.item_num = old_it.item_num.max(1);
+    let inserted = p.inventory.insert_instance(old_it)?;
+    let mut delta = BagDelta::new();
+    delta.record_item(inserted);
+    Ok(delta)
+}
+
 pub(super) fn equip_nested_slot(
     p: &mut PlayerProfile,
     target_map: fn(&mut PlayerProfile) -> &mut BTreeMap<u8, BTreeMap<u8, BagItem>>,
     pos: u8,
     slot: u8,
     item_id: u64,
-    now_ts: u64,
+    _now_ts: u64,
 ) -> Result<BagDelta, PlayerError> {
     let gid = resolve_bag_gid(p, item_id)
         .ok_or_else(|| PlayerError::ItemNotFound(item_id.to_string()))?;
     let (taken, mut delta) = p.remove_item_by_gid_with_delta(gid, 1)?;
     let mut equipped_item = taken;
+    equipped_item.gid = 0;
     equipped_item.item_num = 1;
     let prev = target_map(p)
         .entry(pos)
         .or_default()
         .insert(slot, equipped_item);
     if let Some(old_it) = prev {
-        if let Ok((_, add_d)) = p.add_item_with_delta(old_it.item_template_id, 1, now_ts) {
+        if let Ok(add_d) = return_item_instance_to_bag(p, old_it) {
             delta.merge(add_d);
         }
     }
@@ -78,13 +91,12 @@ pub(super) fn unequip_nested_slot(
     target_map: fn(&mut PlayerProfile) -> &mut BTreeMap<u8, BTreeMap<u8, BagItem>>,
     pos: u8,
     slot: u8,
-    now_ts: u64,
+    _now_ts: u64,
 ) -> Result<BagDelta, PlayerError> {
     let removed = target_map(p).get_mut(&pos).and_then(|m| m.remove(&slot));
     let mut delta = BagDelta::new();
     if let Some(old_it) = removed {
-        let (_, add_d) = p.add_item_with_delta(old_it.item_template_id, 1, now_ts)?;
-        delta.merge(add_d);
+        delta.merge(return_item_instance_to_bag(p, old_it)?);
     }
     p.recalculate_fight_force();
     Ok(delta)
@@ -115,14 +127,15 @@ pub(super) fn equip_flat_slot(
     target_map: fn(&mut PlayerProfile) -> &mut BTreeMap<u8, BagItem>,
     pos: u8,
     item_id: u64,
-    now_ts: u64,
+    _now_ts: u64,
 ) -> Result<BagDelta, PlayerError> {
     let gid = resolve_bag_gid(p, item_id)
         .ok_or_else(|| PlayerError::ItemNotFound(item_id.to_string()))?;
     let (mut taken, mut delta) = p.remove_item_by_gid_with_delta(gid, 1)?;
+    taken.gid = 0;
     taken.item_num = 1;
     if let Some(old_it) = target_map(p).insert(pos, taken) {
-        if let Ok((_, add_d)) = p.add_item_with_delta(old_it.item_template_id, 1, now_ts) {
+        if let Ok(add_d) = return_item_instance_to_bag(p, old_it) {
             delta.merge(add_d);
         }
     }
@@ -134,12 +147,11 @@ pub(super) fn unequip_flat_slot(
     p: &mut PlayerProfile,
     target_map: fn(&mut PlayerProfile) -> &mut BTreeMap<u8, BagItem>,
     pos: u8,
-    now_ts: u64,
+    _now_ts: u64,
 ) -> Result<BagDelta, PlayerError> {
     let mut delta = BagDelta::new();
     if let Some(old_it) = target_map(p).remove(&pos) {
-        let (_, add_d) = p.add_item_with_delta(old_it.item_template_id, 1, now_ts)?;
-        delta.merge(add_d);
+        delta.merge(return_item_instance_to_bag(p, old_it)?);
     }
     p.recalculate_fight_force();
     Ok(delta)
@@ -253,6 +265,15 @@ pub(super) fn handle_bing_collection_rpc(
                         }
                     }
                     entry.insert("pos".into(), PlayerJson::from(arg1));
+                    if (1..=6).contains(&arg1) {
+                        let f_map = if va_key == "bingshu_state" {
+                            &mut p.formation.bingshu
+                        } else {
+                            &mut p.formation.bingfu
+                        };
+                        f_map.retain(|_, &mut v| v != id_or_pos);
+                        f_map.insert(arg1 as u8, id_or_pos);
+                    }
                 }
                 "unload" => {
                     let mut unloaded = false;
@@ -265,6 +286,16 @@ pub(super) fn handle_bing_collection_rpc(
                                 unloaded = true;
                             }
                         }
+                    }
+                    let f_map = if va_key == "bingshu_state" {
+                        &mut p.formation.bingshu
+                    } else {
+                        &mut p.formation.bingfu
+                    };
+                    if (1..=6).contains(&id_or_pos) {
+                        f_map.remove(&(id_or_pos as u8));
+                    } else {
+                        f_map.retain(|_, &mut v| v != id_or_pos);
                     }
                     if unloaded {
                         p.va_config
@@ -283,6 +314,21 @@ pub(super) fn handle_bing_collection_rpc(
                             } else if cur == arg1 {
                                 o.insert("pos".into(), PlayerJson::from(id_or_pos));
                             }
+                        }
+                    }
+                    if (1..=6).contains(&id_or_pos) && (1..=6).contains(&arg1) {
+                        let f_map = if va_key == "bingshu_state" {
+                            &mut p.formation.bingshu
+                        } else {
+                            &mut p.formation.bingfu
+                        };
+                        let a = f_map.remove(&(id_or_pos as u8));
+                        let b = f_map.remove(&(arg1 as u8));
+                        if let Some(v) = a {
+                            f_map.insert(arg1 as u8, v);
+                        }
+                        if let Some(v) = b {
+                            f_map.insert(id_or_pos as u8, v);
                         }
                     }
                     p.va_config

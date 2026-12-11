@@ -467,18 +467,26 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 Err(code) => return rpc_err(code),
             };
             let by_gold = m == "exchange.openRandgiftBoxByGold";
-            ctx.mutate_sync(
-                |p| {
-                    let out = if by_gold {
-                        p.open_randgift_box_by_gold(chest_tid, num, now_ts)?
-                    } else {
-                        p.open_randgift_box_by_key(chest_tid, num, now_ts)?
-                    };
-                    let drops: Vec<Value> = out.drops.iter().map(player_json_to_amf3).collect();
-                    Ok((out.bag_deltas, drops))
-                },
-                |_, drops| Value::dense_array(drops),
-            )
+            match ctx.store.mutate_player(uid, now_ts, |p| {
+                let out = if by_gold {
+                    p.open_randgift_box_by_gold(chest_tid, num, now_ts)?
+                } else {
+                    p.open_randgift_box_by_key(chest_tid, num, now_ts)?
+                };
+                let drops: Vec<Value> = out.drops.iter().map(player_json_to_amf3).collect();
+                Ok((out.bag_deltas, out.summoned_hids, drops))
+            }) {
+                Ok((delta, hids, drops)) => ctx.finish_sync(
+                    Some(&delta),
+                    &hids,
+                    true,
+                    Vec::new(),
+                    Vec::new(),
+                    false,
+                    |_| Value::dense_array(drops),
+                ),
+                Err(e) => rpc_err(map_player_err(e)),
+            }
         }
 
         "exchange.composeHero" => {

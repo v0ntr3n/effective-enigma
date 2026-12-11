@@ -1762,8 +1762,13 @@ fn wave2_bag_sell_use_openbox_furnace_compose_squad_hero_forge_tm_e2e() {
         ("tmExchange.composeTopAnimal", vargs![5_500_001, 1]),
         ("tmExchange.composeGem", vargs![1_000_101, 1]),
         ("tmExchange.quickComposeGem", vargs![]),
-        ("tmExchange.composeNormal", vargs![10_001, 1]),
     ]);
+    // Non-composable normal consumables (e.g. 10_001 Đá Tẩy Luyện) must be rejected instead of destroyed
+    let bad_compose = client.call_rpc("tmExchange.composeNormal", vargs![10_001, 1], false);
+    assert_ne!(
+        bad_compose.err, "ok",
+        "non-composable normal item 10_001 must not synthesize into 10_002"
+    );
 
     // 4. Squad, Battle Grid (`{"2","3","5","6","8","9"}`), Slot Gear & Spirit (`tmFormation.*`)
     let f_get = client.ok("tmFormation.get", vargs![]);
@@ -1913,6 +1918,7 @@ fn wave2_bag_sell_use_openbox_furnace_compose_squad_hero_forge_tm_e2e() {
         ("heroPill.addPill", vargs![main_406]),
         ("tmHeroPill.reborn", vargs![main_406]),
         ("tmDress.wear", vargs![1]),
+        ("tmDress.reinforce", vargs![1]),
         ("tmDress.rebornDress", vargs![1]),
     ]);
     for gold_rpc in [

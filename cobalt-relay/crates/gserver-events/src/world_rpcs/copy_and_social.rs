@@ -48,12 +48,19 @@ pub(super) fn try_handle(env: &mut WorldRpcEnv<'_>) -> Option<WorldRpcOutput> {
                         0
                     };
                     let box_status = rec.get("box_status").and_then(|b| b.as_i64()).unwrap_or(0);
+                    let star_status = gp_dto
+                        .get("va_copy")
+                        .and_then(|m| m.get(stage_k))
+                        .and_then(|s| s.get("star_status"))
+                        .and_then(|v| v.as_i64())
+                        .or_else(|| rec.get("star_status").and_then(|v| v.as_i64()))
+                        .unwrap_or(0);
                     va_copy_entries.push((
                         stage_k.clone(),
                         Value::map([
                             ("reset", Value::Int(reset_num as i32)),
                             ("normal_star", Value::Int(stars as i32)),
-                            ("star_status", Value::Int(0)),
+                            ("star_status", Value::Int(star_status as i32)),
                             ("pass", Value::Int(effective_pass as i32)),
                             (
                                 "box_reward",

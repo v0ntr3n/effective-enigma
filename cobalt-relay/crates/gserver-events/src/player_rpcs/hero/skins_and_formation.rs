@@ -139,6 +139,10 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                         ensure_skin_entry_defaults(&mut entry, skin_id);
                         if mode == 1 {
                             entry.insert("pos".into(), PlayerJson::from(form_pos));
+                            p.formation.attr_skins.retain(|_, &mut sid| sid != skin_id);
+                            if (1..=6).contains(&form_pos) {
+                                p.formation.attr_skins.insert(form_pos as u8, skin_id);
+                            }
                         }
                         skins.insert(key, PlayerJson::Object(entry));
                         p.va_config
@@ -526,14 +530,17 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                     Ok(pair) => pair,
                     Err(code) => return rpc_err(code),
                 };
-            ctx.mutate_quiet(|p| {
-                if is_partner {
-                    p.set_partner(slot, hid)?;
-                } else {
-                    p.set_buddy(slot, hid)?;
-                }
-                Ok(Value::Bool(true))
-            })
+            ctx.mutate_sync_user(
+                |p| {
+                    if is_partner {
+                        p.set_partner(slot, hid)?;
+                    } else {
+                        p.set_buddy(slot, hid)?;
+                    }
+                    Ok(())
+                },
+                |_, ()| Value::Bool(true),
+            )
         }
 
         "formation.unsetMultiPartner" => {
@@ -548,10 +555,13 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                     }
                 }
             }
-            ctx.mutate_quiet(|p| {
-                p.unset_multi_partner((!slots.is_empty()).then_some(slots.as_slice()))?;
-                Ok(Value::Bool(true))
-            })
+            ctx.mutate_sync_user(
+                |p| {
+                    p.unset_multi_partner((!slots.is_empty()).then_some(slots.as_slice()))?;
+                    Ok(())
+                },
+                |_, ()| Value::Bool(true),
+            )
         }
 
         "formation.buddyLvUp" => {

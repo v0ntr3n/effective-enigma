@@ -293,6 +293,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                             p.va_config.insert(state_key.into(), PlayerJson::Object(pst));
                         }
                         p.grant_currency(CurrencyType::Copper, copper_gain, now_ts);
+                        p.grant_authentic_exp(exp_gain);
                         let mut delta = BagDelta::new();
                         if is_win {
                             delta = p.add_item_with_delta(frag_tid, 1, now_ts)?.1;

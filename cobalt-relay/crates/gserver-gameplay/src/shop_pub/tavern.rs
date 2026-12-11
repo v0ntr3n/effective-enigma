@@ -872,7 +872,12 @@ impl TavernRaffleEngine {
         } else {
             Self::TOKEN_RECRUIT_SEAL
         };
-        let cost = i64::from(qty);
+        let unit_cost = if target_tid == Self::TOKEN_DIVINE {
+            280i64
+        } else {
+            1i64
+        };
+        let cost = i64::from(qty).saturating_mul(unit_cost);
         if player.gold < cost {
             return Err("not_enough_gold");
         }
@@ -990,7 +995,11 @@ impl TavernRaffleEngine {
         player: &mut PlayerState,
         now_ts: u64,
     ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        let next_n = self.states.entry(player.uid).or_default().hot_refresh_count + 1;
+        let next_n = {
+            let st = self.states.entry(player.uid).or_default();
+            st.sync_timers(now_ts);
+            st.hot_refresh_count + 1
+        };
         let cost: i64 = match next_n {
             1 => 100,
             2 => 200,
@@ -1002,7 +1011,6 @@ impl TavernRaffleEngine {
         player.gold -= cost;
         {
             let st = self.states.entry(player.uid).or_default();
-            st.sync_timers(now_ts);
             st.hot_refresh_count = next_n;
             let (p0, p1) = (st.hot_next_pos[0] % 12, st.hot_next_pos[1] % 12);
             st.hot_va_hots = [

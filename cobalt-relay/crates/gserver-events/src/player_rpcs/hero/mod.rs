@@ -12,13 +12,15 @@ use helpers::*;
 mod companions_and_pets;
 mod hero_progression;
 mod skins_and_formation;
+mod wash;
 
 pub(super) fn try_handle_hero_formation_rpc(
     ctx: &mut RpcCtx<'_>,
     req: &RpcRequest,
     m: &str,
 ) -> RpcResult {
-    hero_progression::try_handle(ctx, req, m)
+    wash::try_handle(ctx, req, m)
+        .or_else(|| hero_progression::try_handle(ctx, req, m))
         .or_else(|| skins_and_formation::try_handle(ctx, req, m))
         .or_else(|| companions_and_pets::try_handle(ctx, req, m))
 }

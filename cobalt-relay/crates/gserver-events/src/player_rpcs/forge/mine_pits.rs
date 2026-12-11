@@ -354,7 +354,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 .unwrap_or(u64::from(attacker_sid)) as u32;
             if let Err(e) = ctx.store.mutate_player(uid, now_ts, |p| {
                 p.consume_currency(CurrencyType::Execution, 5, now_ts)?;
-                if capture_gold > 0 && p.currency(CurrencyType::Gold) >= capture_gold {
+                if capture_gold > 0 {
                     p.consume_currency(CurrencyType::Gold, capture_gold, now_ts)?;
                 }
                 // Authentic `mine.db:mine_prop.exp_reward = 0\~20` (`20 * level`), matching `mod_mine.lua:193`.
@@ -439,23 +439,11 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                                     "capture_time".into(),
                                     PlayerJson::from(prev_ct.saturating_add(elapsed)),
                                 );
-                                if !is_cs {
-                                    prev_p.grant_currency(
-                                        CurrencyType::Copper,
-                                        mine_settle_copper_reward(
-                                            elapsed.max(30),
-                                            25_000,
-                                            50,
-                                            bonus_bps,
-                                        ),
-                                        now_ts,
-                                    );
-                                }
                                 settled.push(SettledMineCapture {
                                     is_cs,
                                     page,
                                     pos: position,
-                                    elapsed: elapsed.max(30),
+                                    elapsed,
                                     bonus_bps,
                                 });
                             }

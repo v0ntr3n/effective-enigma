@@ -292,11 +292,12 @@ impl ShopOffer {
     }
 
     pub fn to_dto(&self) -> DtoValue {
-        let wire_max = if self.max_buy == u32::MAX {
-            -1
-        } else {
-            i64::from(self.max_buy)
-        };
+        self.to_dto_for_vip(0, false)
+    }
+
+    pub fn to_dto_for_vip(&self, vip: u32, is_multi: bool) -> DtoValue {
+        let eff = self.effective_max_buy(vip, is_multi);
+        let wire_max = if eff == u32::MAX { -1 } else { i64::from(eff) };
         DtoValue::map([
             ("idx", DtoValue::from(self.idx)),
             ("id", DtoValue::from(self.id)),

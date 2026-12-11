@@ -5,7 +5,13 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
     let now_ts = ctx.now_ts;
     let _ = (uid, now_ts);
     match m {
-        "wash.getInfo" | "dress.getInfo" => rpc_ok(Value::empty_array()),
+        "dress.getInfo" => ctx.read_profile(|p| {
+            Value::map(
+                p.dress_info
+                    .iter()
+                    .map(|(id, &lv)| (id.to_string(), Value::Int(lv as i32))),
+            )
+        }),
 
         "hero.getAllHeroes" => ctx.read_profile(|p| {
             if p.heroes.is_empty() {
@@ -198,70 +204,6 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
             )
         }
 
-        "wash.doWash" | "wash.wash" | "wash.oneKeyWash" | "wash.save" | "wash.replaceWash"
-        | "wash.cancel" | "wash.transferWash" | "wash.getBox" => {
-            if matches!(m, "wash.cancel" | "wash.getBox") {
-                return rpc_ok_str();
-            }
-            let hid = arg_i64(req, 0).unwrap_or(0);
-            if hid <= 0 {
-                return rpc_err("invalid_hid");
-            }
-            if m == "wash.transferWash" {
-                let to_hid = arg_i64(req, 1).unwrap_or(0);
-                return ctx.mutate_sync_user(
-                    |p| {
-                        let from_wash = p
-                            .heroes
-                            .get(&(hid as u64))
-                            .ok_or(PlayerError::HeroNotFound(hid as u64))?
-                            .va_use_wash
-                            .clone();
-                        let target_hid = if to_hid > 0 && to_hid != hid {
-                            p.heroes.get_mut(&(to_hid as u64)).map(|dst| {
-                                dst.va_use_wash.extend(from_wash);
-                                to_hid as u64
-                            })
-                        } else {
-                            Some(hid as u64)
-                        };
-                        let wj = target_hid
-                            .and_then(|id| p.heroes.get(&id))
-                            .and_then(|h| {
-                                h.to_vnsg2_hero_info().get("va_hero")?.get("wash").cloned()
-                            })
-                            .unwrap_or_else(PlayerJson::empty_object);
-                        p.recalculate_fight_force();
-                        Ok(wj)
-                    },
-                    |_, wj| player_json_to_amf3(&wj),
-                );
-            }
-            let apply_replace = matches!(m, "wash.save" | "wash.replaceWash");
-            let times = if m == "wash.oneKeyWash" {
-                5
-            } else {
-                match arg_val(req, 1) {
-                    Some(Value::Array { .. } | Value::Object(_)) => 1,
-                    Some(v) if val_as_i64_loose(v) == Some(0) => 1,
-                    other => match parse_optional_positive_u32(other, "invalid_wash_times") {
-                        Ok(Some(n)) => n.min(10),
-                        Ok(None) => 1,
-                        Err(code) => return rpc_err(code),
-                    },
-                }
-            };
-            let use_gold = arg_i64(req, 2).unwrap_or(0) != 0;
-            ctx.mutate_sync(
-                |p| {
-                    let (wj, d) =
-                        p.wash_hero(hid as u64, times, apply_replace, use_gold, now_ts)?;
-                    Ok((d, wj))
-                },
-                |_, wj| player_json_to_amf3(&wj),
-            )
-        }
-
         "heroPill.addPill"
         | "heroPill.oneKeyAddPill"
         | "heroPill.levelUp"
@@ -378,7 +320,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                             p.consume_currency(CurrencyType::Copper, cost, now_ts)?;
                             let lv = p.dress_info.entry(dress_id).or_insert(0);
                             *lv = (*lv).saturating_add(step).min(100);
-                            out = (*lv, cost);
+                            out = (step, cost);
                         }
                         "dress.set" => {
                             p.dress_id = dress_id;
@@ -389,10 +331,6 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                         _ => {
                             p.dress_id = dress_id;
                             p.attr_dress_id = dress_id;
-                            if dress_id > 0 {
-                                let lv = p.dress_info.entry(dress_id).or_insert(1);
-                                *lv = (*lv).saturating_add(1).min(100);
-                            }
                         }
                     }
                     p.recalculate_fight_force();
@@ -457,12 +395,12 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                     let ss_cost = 50 + u64::from(cur_lv) * 50;
                     if let Some(cur_ss) = p
                         .va_config
-                        .get("star_soul")
+                        .get("_ext_star_soul")
                         .and_then(PlayerJson::as_u64)
                         .filter(|&s| s >= ss_cost)
                     {
                         p.va_config
-                            .insert("star_soul".into(), PlayerJson::from(cur_ss - ss_cost));
+                            .insert("_ext_star_soul".into(), PlayerJson::from(cur_ss - ss_cost));
                     }
                     pts.insert(
                         point_id.to_string(),
@@ -513,6 +451,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 st.insert("reset_num".into(), PlayerJson::from(rn));
                 p.va_config
                     .insert("star_soul_state".into(), PlayerJson::Object(st));
+                p.recalculate_fight_force();
                 Ok(())
             },
             |_, ()| Value::String("ok".into()),

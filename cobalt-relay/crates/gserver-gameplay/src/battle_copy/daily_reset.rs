@@ -58,11 +58,13 @@ impl BabelTowerEngine {
 }
 
 impl AwakeCopyEngine {
-    /// Resets daily awake copy attack quota back to 3 while preserving cleared progress.
+    /// Resets daily awake copy attack quota, buy counter, and help quota while preserving cleared progress.
     pub fn rollover_daily(&mut self, uid: u64) {
         if let Some(left) = self.left_attack_num.get_mut(&uid) {
             *left = 3;
         }
+        self.buy_num.insert(uid, 0);
+        self.left_help_num.insert(uid, 3);
     }
 }
 

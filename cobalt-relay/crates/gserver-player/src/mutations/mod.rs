@@ -1,3 +1,4 @@
+mod bag_expand;
 mod forge_furnace;
 mod forge_godarm;
 mod hero_roster;

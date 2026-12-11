@@ -289,10 +289,19 @@ impl ShopEngine {
         offers: &[ShopOffer],
         goods_key_int: u32,
     ) -> (DtoValue, DtoValue) {
+        Self::encode_va_shop_and_goods_list_for_vip(offers, goods_key_int, 0, false)
+    }
+
+    fn encode_va_shop_and_goods_list_for_vip(
+        offers: &[ShopOffer],
+        goods_key_int: u32,
+        vip: u32,
+        is_multi: bool,
+    ) -> (DtoValue, DtoValue) {
         let mut group_offers = Vec::with_capacity(offers.len());
         let mut goods_map = BTreeMap::new();
         for offer in offers {
-            let dto = offer.to_dto();
+            let dto = offer.to_dto_for_vip(vip, is_multi);
             goods_map.insert(offer.idx.to_string(), dto.clone());
             group_offers.push(dto);
         }
@@ -312,6 +321,17 @@ impl ShopEngine {
         is_time_machine: bool,
         now_ts: u64,
     ) -> DtoValue {
+        self.get_info_for_vip(uid, shop_type, is_time_machine, 0, now_ts)
+    }
+
+    pub fn get_info_for_vip(
+        &mut self,
+        uid: u64,
+        shop_type: u32,
+        is_time_machine: bool,
+        vip: u32,
+        now_ts: u64,
+    ) -> DtoValue {
         let cfg = config_for_shop_type(shop_type);
         let sheet = self.ensure_sheet_ext(uid, shop_type, is_time_machine, now_ts);
         let wire_goods_key = if shop_type == 1 && sheet.refresh_epoch == 0 {
@@ -320,8 +340,12 @@ impl ShopEngine {
             DtoValue::from(sheet.goods_key_int)
         };
         let refresh_cd = now_ts + cfg.free_cd_secs;
-        let (va_shop, goods_list) =
-            Self::encode_va_shop_and_goods_list(&sheet.offers, sheet.goods_key_int);
+        let (va_shop, goods_list) = Self::encode_va_shop_and_goods_list_for_vip(
+            &sheet.offers,
+            sheet.goods_key_int,
+            vip,
+            sheet.is_multi,
+        );
         DtoValue::map([
             ("open", DtoValue::from(true)),
             ("open_time", DtoValue::from(now_ts)),
@@ -920,9 +944,21 @@ impl ShopEngine {
                                 .item_qty
                                 .checked_mul(mid)
                                 .is_some_and(|tq| offer.reward_type != 5 || tq <= 1_000)
-                            && offer
-                                .need_item
-                                .is_none_or(|n| n.qty.checked_mul(mid).is_some())
+                            && offer.need_item.is_none_or(|n| {
+                                n.qty.checked_mul(mid).is_some_and(|need_tot| {
+                                    if n.kind == 5 {
+                                        player
+                                            .roster
+                                            .heroes
+                                            .values()
+                                            .filter(|h| h.htid == n.tid)
+                                            .count()
+                                            >= need_tot as usize
+                                    } else {
+                                        player.bag.count_by_tid(n.tid) >= need_tot
+                                    }
+                                })
+                            })
                     });
                     if fits {
                         allowed = mid;

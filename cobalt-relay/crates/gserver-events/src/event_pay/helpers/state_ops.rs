@@ -366,12 +366,26 @@ fn try_consume_any_voucher_ticket(
             return Ok(delta);
         }
     }
-    if profile.currency(CurrencyType::VoucherCoin) >= 1 {
-        profile.consume_currency(CurrencyType::VoucherCoin, 1, now_ts)?;
+    let primary = if profile.is_tm_profile() {
+        CurrencyType::TimeMachineVoucherCoin
+    } else {
+        CurrencyType::VoucherCoin
+    };
+    let secondary = if profile.is_tm_profile() {
+        CurrencyType::VoucherCoin
+    } else {
+        CurrencyType::TimeMachineVoucherCoin
+    };
+    if profile.currency(primary) >= 1 {
+        profile.consume_currency(primary, 1, now_ts)?;
+        return Ok(delta);
+    }
+    if profile.currency(secondary) >= 1 {
+        profile.consume_currency(secondary, 1, now_ts)?;
         return Ok(delta);
     }
     Err(PlayerError::InsufficientCurrency {
-        currency: CurrencyType::VoucherCoin.vnsg2_key(),
+        currency: primary.vnsg2_key(),
         available: 0,
         required: 1,
     })

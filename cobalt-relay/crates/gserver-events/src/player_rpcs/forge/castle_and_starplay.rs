@@ -53,7 +53,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                     20
                 };
                 p.consume_currency(CurrencyType::Gold, gold_cost, now_ts)?;
-                if is_cs && p.currency(CurrencyType::Execution) >= 5 {
+                if is_cs {
                     p.consume_currency(CurrencyType::Execution, 5, now_ts)?;
                 }
                 let mut st = p.va_config.get(state_key).and_then(PlayerJson::as_object).cloned().unwrap_or_default();

@@ -222,13 +222,19 @@ impl ShopEngine {
             if refresh_done >= cap {
                 break;
             }
+            let cfg = super::config_for_shop_type(shop_type);
             let has_free = self
                 .ensure_sheet_ext(player.uid, shop_type, is_time_machine, now_ts)
                 .free_num
                 > 0;
+            let has_token = cfg.refresh_token_qty > 0
+                && player.bag.count_by_tid(SHOP_REFRESH_TOKEN_TID) >= cfg.refresh_token_qty;
+            let ref_gold = cfg.refresh_price.max(1);
             if !has_free
-                && player.bag.count_by_tid(SHOP_REFRESH_TOKEN_TID) < 1
-                && (refresh_mode == 2 || gold_spent_refresh + 20 > gold_limit || player.gold < 20)
+                && !has_token
+                && (refresh_mode == 2
+                    || gold_spent_refresh + ref_gold > gold_limit
+                    || player.gold < ref_gold as i64)
             {
                 break;
             }

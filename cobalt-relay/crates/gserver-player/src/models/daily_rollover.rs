@@ -101,6 +101,12 @@ fn reset_daily_player_rpc_states(profile: &mut PlayerProfile) {
             st.insert("repel_pay_num".into(), JsonValue::from(0u32));
         }
     }
+    for key in ["fragseize_state_main", "fragseize_state_tm"] {
+        if let Some(JsonValue::Object(st)) = profile.va_config.get_mut(key) {
+            st.insert("rob_used".into(), JsonValue::from(0u32));
+            st.insert("buy_rob_times".into(), JsonValue::from(0u32));
+        }
+    }
     if let Some(JsonValue::Object(st)) = profile.va_config.get_mut("arm_house") {
         st.insert("todayExp".into(), JsonValue::from(0u32));
     }

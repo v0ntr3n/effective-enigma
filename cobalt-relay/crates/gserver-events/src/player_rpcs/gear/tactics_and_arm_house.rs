@@ -423,9 +423,10 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 let gid = resolve_bag_gid(p, item_id)
                     .ok_or_else(|| PlayerError::ItemNotFound(item_id.to_string()))?;
                 let (mut taken, mut delta) = p.remove_item_by_gid_with_delta(gid, 1)?;
+                taken.gid = 0;
                 taken.item_num = 1;
                 if let Some(Some(old_it)) = p.formation.protection.insert(slot, Some(taken)) {
-                    if let Ok((_, add_d)) = p.add_item_with_delta(old_it.item_template_id, 1, now_ts) {
+                    if let Ok(add_d) = return_item_instance_to_bag(p, old_it) {
                         delta.merge(add_d);
                     }
                 }

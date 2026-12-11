@@ -197,8 +197,8 @@ pub fn stage_b_static_reply(method: &str, now_ts: u64, now_i64: i64) -> Option<V
             Value::Bool(true)
         }
         "envelopRain.getInfo" => {
-            // `starPlay.db` `activity_red_packet` windows: 12:00..12:30 (43200..45000) & 18:00..18:30 (64800..66600)
-            let sec_of_day = now_ts % 86_400;
+            // `starPlay.db` `activity_red_packet` windows: 12:00..12:30 (43200..45000) & 18:00..18:30 (64800..66600) UTC+7
+            let sec_of_day = now_ts.saturating_add(7 * 3_600) % 86_400;
             let in_window =
                 (43_200..45_000).contains(&sec_of_day) || (64_800..66_600).contains(&sec_of_day);
             Value::Bool(in_window)

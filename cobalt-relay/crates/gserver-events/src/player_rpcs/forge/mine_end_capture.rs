@@ -125,13 +125,6 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                     PlayerJson::from(prev_ct.saturating_add(elapsed)),
                 );
                 p.va_config.insert(state_key.into(), PlayerJson::Object(st));
-                if !is_cs {
-                    p.grant_currency(
-                        CurrencyType::Copper,
-                        mine_settle_copper_reward(elapsed.max(60), 50_000, 100, bonus_bps),
-                        now_ts,
-                    );
-                }
                 Ok(SettledMineCapture {
                     is_cs,
                     page,
