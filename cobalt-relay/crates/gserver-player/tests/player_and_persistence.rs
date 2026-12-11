@@ -1957,7 +1957,9 @@ fn test_44_furnace_refinery_reborn_hero_arm_treasure_awake_spirit_pet_godarm_pil
         .refinery_reborn(RefineryRebornKind::HeroPill, hid, None, false, 120)
         .unwrap();
     assert_eq!(p.heroes[&hid].hero_pill_rank, 0);
-    assert_eq!(rb_pill.reward_items.get(&1_200_101), Some(&10));
+    assert!(rb_pill.reward_items.get(&1_200_101).copied().unwrap_or(0) >= 2);
+    assert!(rb_pill.reward_items.get(&1_200_202).copied().unwrap_or(0) >= 2);
+    assert!(rb_pill.reward_items.get(&10_029).copied().unwrap_or(0) >= 1_000);
     p.dress_info.insert(1, 4);
     let rb_dress = p
         .refinery_reborn(RefineryRebornKind::Dress, 1, None, false, 125)
@@ -3045,6 +3047,7 @@ fn test_wave1_rune_upgrade_syncs_keys_and_increases_combat_stats_and_fc() {
     .unwrap();
 
     let wep = p.add_item(112_001, 1, 1_700_000_001).unwrap()[0].clone();
+    p.add_item(19_030, 500, 1_700_000_002).unwrap();
     assert_eq!(
         wep.va_item_text.get("rune_id").and_then(JsonValue::as_u64),
         Some(0)
@@ -3062,10 +3065,8 @@ fn test_wave1_rune_upgrade_syncs_keys_and_increases_combat_stats_and_fc() {
 
     let (r1, d1) = p.upgrade_rune_vnsg2(wep.item_id, 1_700_000_010).unwrap();
     assert_eq!(r1, 1);
-    assert!(
-        d1.is_empty(),
-        "equipped item upgrade must not emit bag delta"
-    );
+    assert_eq!(p.inventory.count_by_template(19_030), 450);
+    assert!(!d1.is_empty(), "rune consumption must emit bag delta");
     let eq1 = &p.formation.arming[&1][&(EquipSlotType::Weapon as u8)];
     assert_eq!(
         eq1.va_item_text.get("rune_id").and_then(JsonValue::as_u64),

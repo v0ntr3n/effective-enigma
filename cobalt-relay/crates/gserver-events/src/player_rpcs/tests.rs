@@ -572,17 +572,17 @@ fn lua_rpc_payload_compat_all_15_fixes() {
         .mutate_player(uid, now_ts, |p| {
             for tid in [
                 1_200_301, 1_200_302, 1_200_303, 1_200_304, 1_200_305, 1_200_306, 1_200_101,
-                1_200_102, 1_200_103, 1_200_104, 1_200_201, 1_200_202,
+                1_200_102, 1_200_103, 1_200_104, 1_200_201, 1_200_202, 1_200_401, 10_029,
             ] {
-                let _ = p.add_item(tid, 20, now_ts);
+                let _ = p.add_item(tid, 500, now_ts);
             }
             Ok(())
         })
         .expect("grant pills");
     for m in [
-        "heroPill.promote",
         "heroPill.inlay",
         "heroPill.inlayOnekey",
+        "heroPill.promote",
         "heroPill.compose",
         "heroPill.composeOnekey",
     ] {
@@ -671,6 +671,7 @@ fn pillar31_other_formation_hydration_zero_push_and_authentic_hero_pill() {
                     let _ = p.add_item(1_200_000 + pt * 100 + g, 10, now_ts);
                 }
             }
+            let _ = p.add_item(10_029, 500, now_ts);
             Ok(())
         })
         .expect("grant pills");
@@ -681,10 +682,10 @@ fn pillar31_other_formation_hydration_zero_push_and_authentic_hero_pill() {
         uid_a,
         now_ts,
         3,
-        "heroPill.inlay",
-        vec![u64_to_amf3(hid_a), Value::Int(1), Value::Int(1_200_101)],
+        "heroPill.inlayOnekey",
+        vec![u64_to_amf3(hid_a)],
     )
-    .expect("heroPill.inlay");
+    .expect("heroPill.inlayOnekey");
     let _ = call(
         &mut store,
         &mut gameplay,

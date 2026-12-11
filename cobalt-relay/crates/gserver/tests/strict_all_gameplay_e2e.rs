@@ -3591,6 +3591,7 @@ fn m3_core_gameplay_hardening_all_rpcs_dual_socket_and_wal_restart_e2e() {
         "/item 600001 1",
         "/item 3700001 30",
         "/item 4100001 3",
+        "/item 19030 100",
     ]);
     let bag_now = client.call_rpc("bag.bagInfo", vargs![], false).ret;
     let (_arm1_gid, arm1_raw) = find_bag_entry_by_tid(&bag_now, "arm", 100_001).expect("arm1");

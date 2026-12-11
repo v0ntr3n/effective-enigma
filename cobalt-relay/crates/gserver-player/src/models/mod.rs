@@ -1,4 +1,5 @@
 mod daily_rollover;
+mod squad_calc;
 mod storage_serde;
 mod wire_vnsg2;
 
@@ -395,6 +396,10 @@ pub struct HeroInstance {
     pub va_last_wash: BTreeMap<String, JsonValue>,
     pub va_wash_count: BTreeMap<String, JsonValue>,
     pub va_inlay: BTreeMap<String, JsonValue>,
+    pub va_color_gold_gift: BTreeMap<String, JsonValue>,
+    pub va_nirvana_gold_gift: BTreeMap<String, JsonValue>,
+    pub va_gild_gold_gift: BTreeMap<String, JsonValue>,
+    pub va_iron_gold_gift: BTreeMap<String, JsonValue>,
 }
 
 pub type HeroModel = HeroInstance;
@@ -651,6 +656,10 @@ impl HeroInstance {
             va_last_wash: BTreeMap::new(),
             va_wash_count: BTreeMap::new(),
             va_inlay: BTreeMap::new(),
+            va_color_gold_gift: BTreeMap::new(),
+            va_nirvana_gold_gift: BTreeMap::new(),
+            va_gild_gold_gift: BTreeMap::new(),
+            va_iron_gold_gift: BTreeMap::new(),
         }
     }
 
@@ -1012,7 +1021,10 @@ impl PlayerProfile {
                 == Some(true)
     }
 
-    fn bag_item_to_calc_input(item: &EquippedItem, subslot: u8) -> gserver_data::EquippedItemInput {
+    pub(super) fn bag_item_to_calc_input(
+        item: &EquippedItem,
+        subslot: u8,
+    ) -> gserver_data::EquippedItemInput {
         let u32_of = |key: &str, def: u32| -> u32 {
             item.va_item_text
                 .get(key)
@@ -1148,176 +1160,6 @@ impl PlayerProfile {
             gem_tids,
             wash_attrs,
         }
-    }
-
-    fn hero_to_calc_input(
-        &self,
-        hero: &HeroInstance,
-        slot_opt: Option<u8>,
-    ) -> gserver_data::HeroCalcInput {
-        let is_protag = hero.is_protagonist() || hero.hid == self.protagonist_hid;
-        let (country, sex) = gserver_data::hero_by_htid(hero.htid)
-            .map(|h| (h.kingdom as u8, h.sex))
-            .or_else(|| gserver_data::authentic_hero(hero.htid).map(|h| (h.country, 1)))
-            .unwrap_or((
-                self.country.max(1),
-                if self.utid.is_multiple_of(2) { 2 } else { 1 },
-            ));
-        let mut wash_attrs = Vec::new();
-        for (ak, av) in &hero.va_use_wash {
-            if let (Ok(affix), Some(val)) = (ak.parse::<u16>(), av.as_i64()) {
-                wash_attrs.push((affix, val));
-            }
-        }
-        let mut arms = Vec::new();
-        let mut spirits = Vec::new();
-        let mut extra_equips = Vec::new();
-        if let Some(slot) = slot_opt {
-            if let Some(eq_map) = self.formation.arming.get(&slot) {
-                for (&sub, it) in eq_map {
-                    arms.push(Self::bag_item_to_calc_input(it, sub));
-                }
-            }
-            if let Some(sp_map) = self.formation.spirit.get(&slot) {
-                for (&sub, it) in sp_map {
-                    spirits.push(Self::bag_item_to_calc_input(it, sub));
-                }
-            }
-            for sub_outer in [
-                &self.formation.yan_wu,
-                &self.formation.brochure,
-                &self.formation.soul_skill,
-            ] {
-                if let Some(m) = sub_outer.get(&slot) {
-                    for (&sub, it) in m {
-                        extra_equips.push(Self::bag_item_to_calc_input(it, sub));
-                    }
-                }
-            }
-            if let Some(ss) = self.formation.soul_stone.get(&slot) {
-                extra_equips.push(Self::bag_item_to_calc_input(ss, 1));
-            }
-            if let Some(sj) = self.formation.soul_jade.get(&slot) {
-                extra_equips.push(Self::bag_item_to_calc_input(sj, 2));
-            }
-        }
-        gserver_data::HeroCalcInput {
-            hid: hero.hid,
-            htid: hero.htid,
-            is_protagonist: is_protag,
-            country,
-            sex,
-            level: hero.level.max(1),
-            evolve_level: hero.evolve_level,
-            upgrade_level: hero.upgrade_level,
-            hero_star_level: hero.hero_star_level.max(1),
-            hero_star_pos: hero.hero_star_pos,
-            awake_rank: hero.awake_rank,
-            awake_level: hero.awake_level,
-            gold_rank: hero.gold_rank,
-            gold_level: hero.gold_level,
-            dark_gold_rank: hero.dark_gold_rank,
-            purple_gold_rank: hero.purple_gold_rank,
-            color_gold_rank: hero.color_gold_rank,
-            nirvana_gold_rank: hero.nirvana_gold_rank,
-            gild_gold_rank: hero.gild_gold_rank,
-            iron_gold_rank: hero.iron_gold_rank,
-            dress_id: hero.dress_id,
-            wash_attrs,
-            arms,
-            spirits,
-            extra_equips,
-        }
-    }
-
-    pub fn build_squad_calc_input(&self) -> gserver_data::SquadCalcInput {
-        let is_tm = self.is_tm_profile();
-        let mut slots: [Option<gserver_data::HeroCalcInput>; 6] =
-            [None, None, None, None, None, None];
-        for slot in 1..=6u8 {
-            if let Some(&hid) = self.formation.position.get(&slot).filter(|&&h| h > 0) {
-                if let Some(hero) = self.heroes.get(&hid) {
-                    slots[(slot - 1) as usize] = Some(self.hero_to_calc_input(hero, Some(slot)));
-                }
-            }
-        }
-        let partner_htids: Vec<u32> = self
-            .formation
-            .partner
-            .values()
-            .filter(|&&hid| hid > 0)
-            .filter_map(|hid| self.heroes.get(hid).map(|h| h.htid))
-            .collect();
-        let mut buddies = Vec::new();
-        for (&bslot, &bhid) in &self.formation.buddy {
-            if bhid > 0 {
-                if let Some(bhero) = self.heroes.get(&bhid) {
-                    let blv = self
-                        .formation
-                        .buddy_level_info
-                        .get(&bslot)
-                        .copied()
-                        .unwrap_or(1);
-                    buddies.push((bslot, self.hero_to_calc_input(bhero, None), blv));
-                }
-            }
-        }
-        let god_animals: Vec<gserver_data::EquippedItemInput> = self
-            .formation
-            .godanimal
-            .iter()
-            .filter_map(|(&s, opt)| opt.as_ref().map(|it| Self::bag_item_to_calc_input(it, s)))
-            .collect();
-        let top_animals: Vec<gserver_data::EquippedItemInput> = self
-            .formation
-            .topanimal
-            .iter()
-            .filter_map(|(&s, opt)| opt.as_ref().map(|it| Self::bag_item_to_calc_input(it, s)))
-            .collect();
-        let fashions: Vec<(u32, u32)> = self
-            .dress_info
-            .iter()
-            .map(|(&fid, &lv)| (fid, lv))
-            .collect();
-        let astrolabe_max_node = u32::try_from(self.destiny).unwrap_or(0);
-
-        gserver_data::SquadCalcInput {
-            is_tm,
-            slots,
-            partner_htids,
-            buddies,
-            god_animals,
-            top_animals,
-            fashions,
-            astrolabe_max_node,
-        }
-    }
-
-    pub fn compute_squad_combat_stats(&self) -> gserver_data::SquadCalcOutput {
-        let input = self.build_squad_calc_input();
-        gserver_data::AuthenticGameDb::global().compute_squad(&input)
-    }
-
-    pub(crate) fn compute_undeployed_hero_combat_stats(
-        &self,
-        hero: &HeroInstance,
-    ) -> gserver_data::HeroCombatStats {
-        let h_in = self.hero_to_calc_input(hero, None);
-        gserver_data::AuthenticGameDb::global().compute_single_hero(&h_in, self.is_tm_profile())
-    }
-
-    pub fn compute_single_hero_combat_stats(
-        &self,
-        hero: &HeroInstance,
-    ) -> gserver_data::HeroCombatStats {
-        let slot_opt = self.formation.squad_slot_of(hero.hid);
-        if let Some(slot) = slot_opt {
-            let squad_out = self.compute_squad_combat_stats();
-            if let Some(st) = &squad_out.slot_stats[(slot - 1) as usize] {
-                return st.clone();
-            }
-        }
-        self.compute_undeployed_hero_combat_stats(hero)
     }
 
     pub fn recalculate_fight_force(&mut self) {

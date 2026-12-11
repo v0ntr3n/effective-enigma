@@ -39,6 +39,8 @@ mod tests_audit_wave1;
 #[cfg(test)]
 mod tests_audit_wave2;
 #[cfg(test)]
+mod tests_audit_wave3;
+#[cfg(test)]
 mod tests_daily_rollover;
 #[cfg(test)]
 mod tests_events_partner_tower;

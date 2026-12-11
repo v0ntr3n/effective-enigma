@@ -1073,20 +1073,17 @@ impl PlayerProfile {
         if let Some((cost_tid, cost_num)) = gserver_data::equip_progression::rune_arm_cost(next) {
             if cost_tid > 0 && cost_num > 0 {
                 let avail = self.inventory.count_by_template(cost_tid);
-                if avail >= u64::from(cost_num) {
-                    bag_deltas.merge(
-                        self.remove_item_by_template_with_delta(cost_tid, cost_num)?
-                            .1,
-                    );
-                } else if avail > 0 {
+                if avail < u64::from(cost_num) {
                     return Err(PlayerError::InsufficientItemCount {
                         template_id: cost_tid,
                         available: avail,
                         required: u64::from(cost_num),
                     });
-                } else {
-                    self.consume_currency(CurrencyType::Copper, 5_000, now_ts)?;
                 }
+                bag_deltas.merge(
+                    self.remove_item_by_template_with_delta(cost_tid, cost_num)?
+                        .1,
+                );
             }
         } else {
             self.consume_currency(CurrencyType::Copper, 5_000, now_ts)?;
@@ -1106,15 +1103,17 @@ impl PlayerProfile {
         now_ts: u64,
     ) -> Result<(u32, u64, BagDelta)> {
         let snap = self.require_item_class(item_id, ItemClass::Pet, "reinforce_pet_vnsg2")?;
-        if va_u32(&snap, "reinforce_level", 1) >= 200 {
+        let cur_lv = va_u32(&snap, "reinforce_level", 1);
+        if cur_lv >= 200 {
             return Err(PlayerError::InvalidParameter("pet_max_level".into()));
         }
+        let cost = 1_000u64.saturating_mul(u64::from(cur_lv));
         self.step_item_exp_with_copper(
             item_id,
             ItemClass::Pet,
             "reinforce_pet_vnsg2",
             num,
-            1_000,
+            cost,
             "exp",
             "reinforce_level",
             1,
@@ -1123,16 +1122,18 @@ impl PlayerProfile {
     }
     pub fn upgrade_pet_vnsg2(&mut self, item_id: u64, now_ts: u64) -> Result<(u32, BagDelta)> {
         let snap = self.require_item_class(item_id, ItemClass::Pet, "upgrade_pet_vnsg2")?;
-        if va_u32(&snap, "progress_level", 0) >= 50 {
+        let cur_prog = va_u32(&snap, "progress_level", 0);
+        if cur_prog >= 50 {
             return Err(PlayerError::InvalidParameter("pet_progress_max".into()));
         }
+        let cost = 5_000u64.saturating_mul(u64::from(cur_prog + 1));
         self.step_item_field_with_copper(
             item_id,
             ItemClass::Pet,
             "upgrade_pet_vnsg2",
             "progress_level",
             0,
-            5_000,
+            cost,
             now_ts,
         )
     }
@@ -1148,7 +1149,11 @@ impl PlayerProfile {
         if cur_break >= max_break && after_id.is_none() {
             return Err(PlayerError::InvalidParameter("pet_break_max".into()));
         }
-        self.consume_currency(CurrencyType::Copper, 10_000, now_ts)?;
+        self.consume_currency(
+            CurrencyType::Copper,
+            10_000u64.saturating_mul(u64::from(cur_break + 1)),
+            now_ts,
+        )?;
         let mut bag_deltas = BagDelta::new();
         let next = self.mutate_item_and_finish(item_id, &mut bag_deltas, |it| {
             let next_break = cur_break.saturating_add(1);
@@ -1273,7 +1278,8 @@ impl PlayerProfile {
             ItemClass::GodAnimal,
             "upgrade_star_god_animal_vnsg2",
         )?;
-        if va_u32(&snap, "star_level", 0) >= 10 {
+        let cur_star = va_u32(&snap, "star_level", 0);
+        if cur_star >= 10 {
             return Err(PlayerError::InvalidParameter("god_animal_star_max".into()));
         }
         self.step_item_field_with_copper(
@@ -1282,7 +1288,7 @@ impl PlayerProfile {
             "upgrade_star_god_animal_vnsg2",
             "star_level",
             0,
-            5_000,
+            5_000u64.saturating_mul(u64::from(cur_star + 1)),
             now_ts,
         )
     }

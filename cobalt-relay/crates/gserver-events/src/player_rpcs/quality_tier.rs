@@ -79,6 +79,27 @@ enum HeroTierField {
 }
 
 impl HeroTierField {
+    fn rank_of(self, h: &HeroInstance) -> u32 {
+        match self {
+            Self::Red => h.upgrade_level,
+            Self::Gold => h.gold_rank,
+            Self::DarkGold => h.dark_gold_rank,
+            Self::PurpleGold => h.purple_gold_rank,
+            Self::ColorGold => h.color_gold_rank,
+            Self::NirvanaGold => h.nirvana_gold_rank,
+            Self::GildGold => h.gild_gold_rank,
+            Self::IronGold => h.iron_gold_rank,
+        }
+    }
+
+    fn steps_per_rank(self) -> u32 {
+        match self {
+            Self::Red => 5,
+            Self::Gold | Self::DarkGold | Self::PurpleGold => 8,
+            Self::ColorGold | Self::NirvanaGold | Self::GildGold | Self::IronGold => 12,
+        }
+    }
+
     fn roll(self, h: &mut HeroInstance) {
         if matches!(self, Self::Red) {
             h.upgrade_level = h.upgrade_level.saturating_add(1).min(5);
@@ -122,88 +143,108 @@ struct QualityTierSpec {
     gift_key: Option<&'static str>,
 }
 
+const fn spec(
+    prefix: &'static str,
+    forge_tag: &'static str,
+    hero_field: HeroTierField,
+    equip_rank_key: &'static str,
+    equip_level_key: &'static str,
+    route_key: Option<&'static str>,
+    gift_key: Option<&'static str>,
+) -> QualityTierSpec {
+    QualityTierSpec {
+        prefix,
+        forge_tag,
+        hero_field,
+        equip_rank_key,
+        equip_level_key,
+        route_key,
+        gift_key,
+    }
+}
+
 const QUALITY_TIER_SPECS: &[QualityTierSpec] = &[
-    QualityTierSpec {
-        prefix: "ironGold.",
-        forge_tag: "IronGold",
-        hero_field: HeroTierField::IronGold,
-        equip_rank_key: "iron_gold_rank",
-        equip_level_key: "iron_gold_level",
-        route_key: Some("iron_gold_route"),
-        gift_key: Some("iron_gold_gift"),
-    },
-    QualityTierSpec {
-        prefix: "gildGold.",
-        forge_tag: "GildGold",
-        hero_field: HeroTierField::GildGold,
-        equip_rank_key: "gild_gold_rank",
-        equip_level_key: "gild_gold_level",
-        route_key: Some("gild_gold_route"),
-        gift_key: Some("gild_gold_gift"),
-    },
-    QualityTierSpec {
-        prefix: "nirvanaGold.",
-        forge_tag: "NirvanaGold",
-        hero_field: HeroTierField::NirvanaGold,
-        equip_rank_key: "nirvana_gold_rank",
-        equip_level_key: "nirvana_gold_level",
-        route_key: Some("nirvana_gold_route"),
-        gift_key: Some("nirvana_gold_gift"),
-    },
-    QualityTierSpec {
-        prefix: "trayGold.",
-        forge_tag: "TrayGold",
-        hero_field: HeroTierField::NirvanaGold,
-        equip_rank_key: "nirvana_gold_rank",
-        equip_level_key: "nirvana_gold_level",
-        route_key: Some("nirvana_gold_route"),
-        gift_key: Some("nirvana_gold_gift"),
-    },
-    QualityTierSpec {
-        prefix: "colorGold.",
-        forge_tag: "ColorGold",
-        hero_field: HeroTierField::ColorGold,
-        equip_rank_key: "color_gold_rank",
-        equip_level_key: "color_gold_level",
-        route_key: Some("color_gold_route"),
-        gift_key: Some("color_gold_gift"),
-    },
-    QualityTierSpec {
-        prefix: "purpleGold.",
-        forge_tag: "PurpleGold",
-        hero_field: HeroTierField::PurpleGold,
-        equip_rank_key: "purple_gold_rank",
-        equip_level_key: "purple_gold_level",
-        route_key: Some("purple_gold_route"),
-        gift_key: None,
-    },
-    QualityTierSpec {
-        prefix: "darkGold.",
-        forge_tag: "DarkGold",
-        hero_field: HeroTierField::DarkGold,
-        equip_rank_key: "dark_gold_rank",
-        equip_level_key: "dark_gold_level",
-        route_key: None,
-        gift_key: None,
-    },
-    QualityTierSpec {
-        prefix: "heroRed.",
-        forge_tag: "Red",
-        hero_field: HeroTierField::Red,
-        equip_rank_key: "red_rank",
-        equip_level_key: "red_level",
-        route_key: None,
-        gift_key: None,
-    },
-    QualityTierSpec {
-        prefix: "heroGold.",
-        forge_tag: "Gold",
-        hero_field: HeroTierField::Gold,
-        equip_rank_key: "gold_rank",
-        equip_level_key: "gold_level",
-        route_key: None,
-        gift_key: None,
-    },
+    spec(
+        "ironGold.",
+        "IronGold",
+        HeroTierField::IronGold,
+        "iron_gold_rank",
+        "iron_gold_level",
+        Some("iron_gold_route"),
+        Some("iron_gold_gift"),
+    ),
+    spec(
+        "gildGold.",
+        "GildGold",
+        HeroTierField::GildGold,
+        "gild_gold_rank",
+        "gild_gold_level",
+        Some("gild_gold_route"),
+        Some("gild_gold_gift"),
+    ),
+    spec(
+        "nirvanaGold.",
+        "NirvanaGold",
+        HeroTierField::NirvanaGold,
+        "nirvana_gold_rank",
+        "nirvana_gold_level",
+        Some("nirvana_gold_route"),
+        Some("nirvana_gold_gift"),
+    ),
+    spec(
+        "trayGold.",
+        "TrayGold",
+        HeroTierField::NirvanaGold,
+        "nirvana_gold_rank",
+        "nirvana_gold_level",
+        Some("nirvana_gold_route"),
+        Some("nirvana_gold_gift"),
+    ),
+    spec(
+        "colorGold.",
+        "ColorGold",
+        HeroTierField::ColorGold,
+        "color_gold_rank",
+        "color_gold_level",
+        Some("color_gold_route"),
+        Some("color_gold_gift"),
+    ),
+    spec(
+        "purpleGold.",
+        "PurpleGold",
+        HeroTierField::PurpleGold,
+        "purple_gold_rank",
+        "purple_gold_level",
+        Some("purple_gold_route"),
+        None,
+    ),
+    spec(
+        "darkGold.",
+        "DarkGold",
+        HeroTierField::DarkGold,
+        "dark_gold_rank",
+        "dark_gold_level",
+        None,
+        None,
+    ),
+    spec(
+        "heroRed.",
+        "Red",
+        HeroTierField::Red,
+        "red_rank",
+        "red_level",
+        None,
+        None,
+    ),
+    spec(
+        "heroGold.",
+        "Gold",
+        HeroTierField::Gold,
+        "gold_rank",
+        "gold_level",
+        None,
+        None,
+    ),
 ];
 
 fn match_quality_tier(m: &str) -> Option<(&'static QualityTierSpec, bool)> {
@@ -451,8 +492,9 @@ pub(super) fn handle_quality_promotion(
         return rpc_err("invalid_promotion_target");
     }
     let tid_u64 = target as u64;
-    let is_gift_add = m.contains("addHero") && m.ends_with("Gift");
-    let is_gift_reset = m.contains("resetHero") && m.ends_with("Gift");
+    let is_gift_add = !is_forge_to && m.contains("add") && m.ends_with("Gift");
+    let is_gift_reset = !is_forge_to && m.contains("reset") && m.ends_with("Gift");
+    let is_hero_one_key = !is_forge_to && m.contains(".oneKey");
     let is_item_aux = is_forge_to
         && (m.starts_with("forge.choose")
             || m.starts_with("forge.change")
@@ -472,55 +514,64 @@ pub(super) fn handle_quality_promotion(
             if !has_hero && !has_item {
                 return Err(PlayerError::HeroNotFound(tid_u64));
             }
-            if !is_gift_add && !is_gift_reset && !is_item_aux && m != "heroGold.activateTask" {
+            if is_gift_reset {
+                p.consume_currency(CurrencyType::Gold, 200, now_ts)?;
+            } else if !is_gift_add && !is_item_aux && m != "heroGold.activateTask" {
                 p.consume_currency(CurrencyType::Copper, 10_000, now_ts)?;
             }
-            if !is_forge_to {
-                if let Some(h) = p.heroes.get_mut(&tid_u64) {
-                    if m == "heroGold.activateTask" {
-                        h.gold_status = 1;
-                    } else if m == "heroGold.receiveTask" {
-                        h.gold_status = 2;
-                        spec.hero_field.roll(h);
-                    } else if is_gift_add || is_gift_reset {
-                        let tier_key = spec.gift_key.unwrap_or("color_gold_gift");
-                        let cfg_key = format!("hero_gift_{tid_u64}_{tier_key}");
-                        if is_gift_reset {
-                            p.va_config.insert(cfg_key, PlayerJson::empty_object());
-                        } else {
-                            let mut gmap = p
-                                .va_config
-                                .get(&cfg_key)
-                                .and_then(PlayerJson::as_object)
-                                .cloned()
-                                .unwrap_or_default();
-                            let cur = gmap
-                                .get(&gift_id_arg)
-                                .and_then(PlayerJson::as_i64)
-                                .unwrap_or(0) as u32;
-                            gmap.insert(gift_id_arg, PlayerJson::from(cur.saturating_add(1)));
-                            p.va_config.insert(cfg_key, PlayerJson::Object(gmap));
-                        }
+            if !is_forge_to && p.heroes.contains_key(&tid_u64) {
+                let h = p.heroes.get_mut(&tid_u64).unwrap();
+                if m == "heroGold.activateTask" {
+                    h.gold_status = 1;
+                } else if m == "heroGold.receiveTask" {
+                    h.gold_status = 2;
+                    spec.hero_field.roll(h);
+                } else if is_gift_add || is_gift_reset {
+                    let tk = spec.gift_key.unwrap_or("color_gold_gift");
+                    let ck = format!("hero_gift_{tid_u64}_{tk}");
+                    let gm = match tk {
+                        "nirvana_gold_gift" | "tray_gold_gift" => &mut h.va_nirvana_gold_gift,
+                        "gild_gold_gift" => &mut h.va_gild_gold_gift,
+                        "iron_gold_gift" => &mut h.va_iron_gold_gift,
+                        _ => &mut h.va_color_gold_gift,
+                    };
+                    if is_gift_reset {
+                        gm.clear();
+                        p.va_config.insert(ck, PlayerJson::empty_object());
                     } else {
-                        spec.hero_field.roll(h);
+                        let c = gm
+                            .get(&gift_id_arg)
+                            .and_then(PlayerJson::as_i64)
+                            .unwrap_or(0) as u32;
+                        gm.insert(gift_id_arg, PlayerJson::from(c + 1));
+                        let m2 = gm.clone();
+                        p.va_config.insert(ck, PlayerJson::Object(m2));
                     }
-                    p.recalculate_fight_force();
-                    return Ok((BagDelta::new(), ()));
+                } else {
+                    let start_rank = spec.hero_field.rank_of(h);
+                    spec.hero_field.roll(h);
+                    if is_hero_one_key {
+                        for _ in 1..spec.hero_field.steps_per_rank() {
+                            if spec.hero_field.rank_of(&p.heroes[&tid_u64]) > start_rank {
+                                break;
+                            }
+                            if p.consume_currency(CurrencyType::Copper, 10_000, now_ts)
+                                .is_err()
+                            {
+                                break;
+                            }
+                            spec.hero_field.roll(p.heroes.get_mut(&tid_u64).unwrap());
+                        }
+                    }
                 }
+                p.recalculate_fight_force();
+                return Ok((BagDelta::new(), ()));
             }
             let upserted = promote_item_quality_tier_anywhere(p, tid_u64, spec, m, arg1_u32)?;
             Ok((bag_delta_from_upserted(upserted), ()))
         },
         |updated, ()| {
-            if matches!(
-                m,
-                "heroGold.oneKeyGold"
-                    | "darkGold.oneKeyDarkGold"
-                    | "purpleGold.oneKeyPurpleGold"
-                    | "colorGold.oneKeyPromote"
-                    | "trayGold.oneKeyTrayGold"
-                    | "trayGold.oneKeyPromote"
-            ) {
+            if is_hero_one_key {
                 let h = updated.heroes.get(&tid_u64);
                 let cgr = h.map_or(1, |x| x.color_gold_rank as i32);
                 let cgl = h.map_or(0, |x| x.color_gold_level as i32);
@@ -542,54 +593,60 @@ pub(super) fn handle_quality_promotion(
                     "nirvana_gold_level" => ngl,
                     "tray_gold_rank" => ngr,
                     "tray_gold_level" => ngl,
+                    "gild_gold_rank" => h.map_or(0, |x| x.gild_gold_rank as i32),
+                    "gild_gold_level" => h.map_or(0, |x| x.gild_gold_level as i32),
+                    "iron_gold_rank" => h.map_or(0, |x| x.iron_gold_rank as i32),
+                    "iron_gold_level" => h.map_or(0, |x| x.iron_gold_level as i32),
                 )
             } else if m.starts_with("forge.oneKeyTo") {
                 let it = updated.peek_item_anywhere(tid_u64).ok();
-                let va_i = |k: &str, d: i32| {
+                let va_i = |k: &str| {
                     it.as_ref()
                         .and_then(|x| x.0.va_item_text.get(k))
                         .and_then(PlayerJson::as_u64)
-                        .map_or(d, |v| v as i32)
+                        .map_or(0, |v| v as i32)
                 };
-                let gr = va_i("gold_rank", 0);
-                let gl = va_i("gold_level", 0);
-                let dgr = va_i("dark_gold_rank", 0);
-                let dgl = va_i("dark_gold_level", 0);
-                let pgr = va_i("purple_gold_rank", 0);
-                let pgl = va_i("purple_gold_level", 0);
-                let cgr = va_i("color_gold_rank", 0);
-                let cgl = va_i("color_gold_level", 0);
-                let ngr = va_i("nirvana_gold_rank", 0);
-                let ngl = va_i("nirvana_gold_level", 0);
-                let ggr = va_i("gild_gold_rank", 0);
-                let ggl = va_i("gild_gold_level", 0);
-                let igr = va_i("iron_gold_rank", 0);
-                let igl = va_i("iron_gold_level", 0);
-                let rr = va_i("red_rank", 0);
-                let rl = va_i("red_level", 0);
-                vmap!(
-                    "ret" => "ok",
-                    "red_rank" => rr, "red_level" => rl,
-                    "arm_gold_rank" => gr, "arm_gold_level" => gl,
-                    "treasure_gold_rank" => gr, "treasure_gold_level" => gl,
-                    "pet_gold_rank" => gr, "pet_gold_level" => gl,
-                    "awake_gold_rank" => gr, "awake_gold_level" => gl,
-                    "arm_dark_gold_rank" => dgr, "arm_dark_gold_level" => dgl,
-                    "treasure_dark_gold_rank" => dgr, "treasure_dark_gold_level" => dgl,
-                    "pet_dark_gold_rank" => dgr, "pet_dark_gold_level" => dgl,
-                    "awake_dark_gold_rank" => dgr, "awake_dark_gold_level" => dgl,
-                    "god_arm_dark_gold_rank" => dgr, "god_arm_dark_gold_level" => dgl,
-                    "arm_purple_gold_rank" => pgr, "arm_purple_gold_level" => pgl,
-                    "treasure_purple_gold_rank" => pgr, "treasure_purple_gold_level" => pgl,
-                    "pet_purple_gold_rank" => pgr, "pet_purple_gold_level" => pgl,
-                    "awake_purple_gold_rank" => pgr, "awake_purple_gold_level" => pgl,
-                    "god_arm_purple_gold_rank" => pgr, "god_arm_purple_gold_level" => pgl,
-                    "color_gold_rank" => cgr, "color_gold_level" => cgl,
-                    "nirvana_gold_rank" => ngr, "nirvana_gold_level" => ngl,
-                    "tray_gold_rank" => ngr, "tray_gold_level" => ngl,
-                    "gild_gold_rank" => ggr, "gild_gold_level" => ggl,
-                    "iron_gold_rank" => igr, "iron_gold_level" => igl,
-                )
+                let mut out = vec![("ret".to_owned(), Value::String("ok".into()))];
+                for k in [
+                    "red",
+                    "color_gold",
+                    "nirvana_gold",
+                    "gild_gold",
+                    "iron_gold",
+                ] {
+                    let (rk, lk) = (format!("{k}_rank"), format!("{k}_level"));
+                    out.push((rk.clone(), Value::Int(va_i(&rk))));
+                    out.push((lk.clone(), Value::Int(va_i(&lk))));
+                }
+                out.push((
+                    "tray_gold_rank".into(),
+                    Value::Int(va_i("nirvana_gold_rank")),
+                ));
+                out.push((
+                    "tray_gold_level".into(),
+                    Value::Int(va_i("nirvana_gold_level")),
+                ));
+                for (tier, kinds) in [
+                    ("gold", &["arm", "treasure", "pet", "awake"][..]),
+                    (
+                        "dark_gold",
+                        &["arm", "treasure", "pet", "awake", "god_arm"][..],
+                    ),
+                    (
+                        "purple_gold",
+                        &["arm", "treasure", "pet", "awake", "god_arm"][..],
+                    ),
+                ] {
+                    let (r, l) = (
+                        va_i(&format!("{tier}_rank")),
+                        va_i(&format!("{tier}_level")),
+                    );
+                    for kind in kinds {
+                        out.push((format!("{kind}_{tier}_rank"), Value::Int(r)));
+                        out.push((format!("{kind}_{tier}_level"), Value::Int(l)));
+                    }
+                }
+                Value::map(out)
             } else {
                 Value::String("ok".into())
             }

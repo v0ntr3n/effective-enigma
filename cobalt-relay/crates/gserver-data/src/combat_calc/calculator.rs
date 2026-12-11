@@ -747,6 +747,9 @@ impl AuthenticGameDb {
                 }
             }
         }
+        if !squad.extra_team_attrs.is_empty() {
+            add_pairs_scaled(&mut team_attrs, &squad.extra_team_attrs, 1.0);
+        }
 
         for &(fid, dress_lv) in &squad.fashions {
             if let Some(f) = self.fashions.get(&fid) {

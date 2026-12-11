@@ -913,6 +913,7 @@ fn tm_evolve_uses_soul_fragments_instead_of_duplicate_heroes() {
             }
             p.add_item(10_010, 10_000, now_ts)?;
             p.add_item(50_302, 342, now_ts)?;
+            p.grant_currency(gserver_player::CurrencyType::Copper, 1_000_000, now_ts);
             Ok(hid)
         })
         .expect("seed tm hero + soul frags");

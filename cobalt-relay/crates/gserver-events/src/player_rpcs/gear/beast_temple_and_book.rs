@@ -53,10 +53,17 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                             ])
                         });
                     match m {
-                        "beastTemple.active" => {}
+                        "beastTemple.active" => {
+                            p.consume_currency(CurrencyType::Copper, 10_000, now_ts)?;
+                        }
                         "beastTemple.levelUp" => {
                             let lv =
                                 row.get("level").and_then(PlayerJson::as_u64).unwrap_or(1) as u32;
+                            p.consume_currency(
+                                CurrencyType::Copper,
+                                u64::from(lv).saturating_mul(5_000),
+                                now_ts,
+                            )?;
                             row.insert(
                                 "level".into(),
                                 PlayerJson::from(lv.saturating_add(1).min(100)),
@@ -65,6 +72,11 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                         "beastTemple.starUp" => {
                             let st_lv =
                                 row.get("star").and_then(PlayerJson::as_u64).unwrap_or(0) as u32;
+                            p.consume_currency(
+                                CurrencyType::Copper,
+                                u64::from(st_lv + 1).saturating_mul(20_000),
+                                now_ts,
+                            )?;
                             row.insert(
                                 "star".into(),
                                 PlayerJson::from(st_lv.saturating_add(1).min(10)),
@@ -80,6 +92,11 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                                 .get(&gift_id.to_string())
                                 .and_then(PlayerJson::as_u64)
                                 .unwrap_or(0) as u32;
+                            p.consume_currency(
+                                CurrencyType::Copper,
+                                u64::from(cur + 1).saturating_mul(10_000),
+                                now_ts,
+                            )?;
                             gm.insert(
                                 gift_id.to_string(),
                                 PlayerJson::from(cur.saturating_add(1).min(20)),
@@ -148,9 +165,18 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                     if m == "book.promoteBook" {
                         let cur =
                             cat.get(&suit_id).and_then(PlayerJson::as_u64).unwrap_or(0) as u32;
+                        p.consume_currency(
+                            CurrencyType::Copper,
+                            u64::from(cur + 1).saturating_mul(15_000),
+                            now_ts,
+                        )?;
                         cat.insert(suit_id, PlayerJson::from(cur.saturating_add(1).min(10)));
                     } else {
-                        cat.remove(&suit_id);
+                        let old = cat.remove(&suit_id).and_then(|v| v.as_u64()).unwrap_or(0);
+                        if old > 0 {
+                            p.consume_currency(CurrencyType::Gold, 50, now_ts)?;
+                            p.grant_currency(CurrencyType::Copper, old * 10_000, now_ts);
+                        }
                         let rc = st
                             .get("reset_count")
                             .and_then(PlayerJson::as_u64)

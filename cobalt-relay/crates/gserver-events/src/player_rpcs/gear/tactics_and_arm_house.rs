@@ -207,9 +207,15 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                     let mut rank = st.get("rank").and_then(PlayerJson::as_u64).unwrap_or(0) as u32;
                     let mut today = st.get("todayExp").and_then(PlayerJson::as_u64).unwrap_or(0);
                     if m == "armHouse.rankUp" {
+                        p.consume_currency(
+                            CurrencyType::Copper,
+                            u64::from(rank + 1).saturating_mul(25_000),
+                            now_ts,
+                        )?;
                         rank = rank.saturating_add(1).min(50);
                     } else {
                         let gain = if m == "armHouse.onekeyLvUp" { 1000 } else { 200 };
+                        p.consume_currency(CurrencyType::Copper, (gain / 200) * 10_000, now_ts)?;
                         exp = exp.saturating_add(gain);
                         today = today.saturating_add(gain);
                     }
@@ -257,13 +263,16 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                     match m {
                         "halidom.reinforceHaildom" => {
                             let lv = entry.get("level").and_then(PlayerJson::as_u64).unwrap_or(1) as u32;
+                            p.consume_currency(CurrencyType::Copper, u64::from(lv).saturating_mul(5_000), now_ts)?;
                             entry.insert("level".into(), PlayerJson::from(lv.saturating_add(1).min(100)));
                         }
                         "halidom.progressHaildom" => {
                             let pr = entry.get("progress").and_then(PlayerJson::as_u64).unwrap_or(0) as u32;
+                            p.consume_currency(CurrencyType::Copper, u64::from(pr + 1).saturating_mul(15_000), now_ts)?;
                             entry.insert("progress".into(), PlayerJson::from(pr.saturating_add(1).min(50)));
                         }
                         "halidom.washHalidom" => {
+                            p.consume_currency(CurrencyType::Copper, 10_000, now_ts)?;
                             let mut w = entry.get("wash_attr").and_then(PlayerJson::as_object).cloned().unwrap_or_default();
                             w.insert("1".into(), PlayerJson::from(1500u32));
                             w.insert("9".into(), PlayerJson::from(250u32));
@@ -279,6 +288,14 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                             entry.insert("wash_lock".into(), PlayerJson::Object(lk));
                         }
                         "halidom.rebornHalidom" => {
+                            let old_lv = entry.get("level").and_then(PlayerJson::as_u64).unwrap_or(1);
+                            let old_pr = entry.get("progress").and_then(PlayerJson::as_u64).unwrap_or(0);
+                            let refund = old_lv.saturating_sub(1).saturating_mul(5_000)
+                                .saturating_add(old_pr.saturating_mul(15_000));
+                            if refund > 0 {
+                                p.consume_currency(CurrencyType::Gold, 50, now_ts)?;
+                                p.grant_currency(CurrencyType::Copper, refund, now_ts);
+                            }
                             entry.insert("level".into(), PlayerJson::from(1u32));
                             entry.insert("progress".into(), PlayerJson::from(0u32));
                         }

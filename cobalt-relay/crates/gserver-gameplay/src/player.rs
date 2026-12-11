@@ -1078,24 +1078,7 @@ fn squad_calc_inputs_eq(
     a: &gserver_data::SquadCalcInput,
     b: &gserver_data::SquadCalcInput,
 ) -> bool {
-    let gserver_data::SquadCalcInput {
-        is_tm,
-        slots,
-        partner_htids,
-        buddies,
-        god_animals,
-        top_animals,
-        fashions,
-        astrolabe_max_node,
-    } = a;
-    *is_tm == b.is_tm
-        && *astrolabe_max_node == b.astrolabe_max_node
-        && slots == &b.slots
-        && partner_htids == &b.partner_htids
-        && buddies == &b.buddies
-        && god_animals == &b.god_animals
-        && top_animals == &b.top_animals
-        && fashions == &b.fashions
+    a == b
 }
 
 #[derive(Default)]

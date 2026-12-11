@@ -136,8 +136,10 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
             ctx.mutate_sync_user(
                 |p| p.upgrade_hero(hid as u64, 5_000, now_ts),
                 |updated, new_up| {
+                    let htid = updated.heroes.get(&(hid as u64)).map_or(0, |h| h.htid);
                     vmap!(
-                        "ret" => "ok", "hid" => hid as u64, "upgrade_level" => new_up as i32,
+                        "ret" => "ok", "hid" => hid as u64, "htid" => htid as i32,
+                        "upgrade_level" => new_up as i32,
                         "delHeroHids" => Value::empty_array(), "fight_force" => updated.fc,
                     )
                 },
@@ -439,16 +441,44 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
         "starSoul.resetStarSoul" => ctx.mutate_sync_user(
             |p| {
                 let mut st = load_json_map(p, "star_soul_state");
-                let rn = st
+                let prev_rn = st
                     .get("reset_num")
                     .and_then(PlayerJson::as_u64)
-                    .unwrap_or(0)
-                    .saturating_add(1);
-                p.consume_currency(CurrencyType::Gold, 200, now_ts)?;
+                    .unwrap_or(0);
+                let reset_cost = ((prev_rn + 1) * 50).min(200);
+                p.consume_currency(CurrencyType::Gold, reset_cost, now_ts)?;
+                let mut refund_ss = 0u64;
+                if let Some(pages) = st.get("pages").and_then(PlayerJson::as_object) {
+                    for pv in pages.values() {
+                        if let Some(pm) = pv.as_object() {
+                            for v in pm.values() {
+                                refund_ss = refund_ss
+                                    .saturating_add(v.as_u64().unwrap_or(0).saturating_mul(500));
+                            }
+                        } else {
+                            refund_ss = refund_ss
+                                .saturating_add(pv.as_u64().unwrap_or(0).saturating_mul(500));
+                        }
+                    }
+                }
+                if refund_ss > 0 {
+                    let cur_ss = p
+                        .va_config
+                        .get("_ext_star_soul")
+                        .and_then(PlayerJson::as_u64)
+                        .unwrap_or(0);
+                    p.va_config.insert(
+                        "_ext_star_soul".into(),
+                        PlayerJson::from(cur_ss.saturating_add(refund_ss)),
+                    );
+                }
                 st.insert("pages".into(), PlayerJson::empty_object());
                 st.insert("angry_skill".into(), PlayerJson::from(0));
                 st.insert("gift_skill".into(), PlayerJson::from(0));
-                st.insert("reset_num".into(), PlayerJson::from(rn));
+                st.insert(
+                    "reset_num".into(),
+                    PlayerJson::from(prev_rn.saturating_add(1)),
+                );
                 p.va_config
                     .insert("star_soul_state".into(), PlayerJson::Object(st));
                 p.recalculate_fight_force();
@@ -471,24 +501,78 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
 
         "destiny.addNode" | "destiny.oneKeyAddNode" | "newDestiny.addNode" => {
             let req_node = arg_i64(req, 0).unwrap_or(0).max(0) as i32;
-            let step = if m == "destiny.oneKeyAddNode" {
-                5u32
-            } else {
-                1u32
-            };
-            ctx.mutate_sync_user(
+            let is_one_key = m == "destiny.oneKeyAddNode";
+            ctx.mutate_sync(
                 |p| {
-                    p.destiny = if req_node > 0 {
-                        p.destiny.max(req_node)
+                    let cur = p.destiny.max(0);
+                    let target = if is_one_key {
+                        if req_node > cur {
+                            req_node.min(cur.saturating_add(10))
+                        } else {
+                            cur.saturating_add(5)
+                        }
+                    } else if req_node > cur {
+                        req_node
                     } else {
-                        p.destiny.saturating_add(step as i32)
+                        cur.saturating_add(1)
                     };
-                    p.destiny_star = p.destiny_star.saturating_add(step);
+                    let want_steps = (target - cur).max(1) as u32;
+                    let mut lit = 0u32;
+                    let mut delta = BagDelta::new();
+                    for _ in 0..want_steps {
+                        if p.destiny_star >= 1 {
+                            p.destiny_star -= 1;
+                            lit += 1;
+                        } else if p.inventory.count_by_template(10_015) >= 1 {
+                            delta.merge(p.remove_item_by_template_with_delta(10_015, 1)?.1);
+                            lit += 1;
+                        } else {
+                            break;
+                        }
+                    }
+                    if lit == 0 {
+                        return Err(PlayerError::InvalidParameter(
+                            "not_enough_destiny_star".into(),
+                        ));
+                    }
+                    p.destiny = cur.saturating_add(lit as i32);
+                    p.grant_currency(CurrencyType::Copper, u64::from(lit) * 10_000, now_ts);
+                    p.grant_currency(CurrencyType::Gold, u64::from(lit) * 10, now_ts);
+                    // Upgrade protagonist `utid`/`htid` at astrolabe quality milestones (12 / 24 / 48).
+                    let tier_idx = if p.destiny >= 48 {
+                        3usize
+                    } else if p.destiny >= 24 {
+                        2
+                    } else if p.destiny >= 12 {
+                        1
+                    } else {
+                        0
+                    };
+                    if tier_idx > 0 {
+                        if let Some(proto) = gserver_data::PROTAGONISTS
+                            .iter()
+                            .find(|pr| pr.quality_htids.contains(&p.utid))
+                        {
+                            let cur_idx = proto
+                                .quality_htids
+                                .iter()
+                                .position(|&id| id == p.utid)
+                                .unwrap_or(0);
+                            if tier_idx > cur_idx {
+                                if let Some(&new_htid) = proto.quality_htids.get(tier_idx) {
+                                    p.utid = new_htid;
+                                    if let Some(ph) = p.heroes.get_mut(&p.protagonist_hid) {
+                                        ph.htid = new_htid;
+                                    }
+                                }
+                            }
+                        }
+                    }
                     p.recalculate_fight_force();
-                    Ok((p.destiny, p.destiny_star))
+                    Ok((delta, (p.destiny, p.destiny_star)))
                 },
                 |_, (dest, star)| {
-                    if m == "destiny.oneKeyAddNode" {
+                    if is_one_key {
                         Value::Int(dest)
                     } else {
                         vmap!("ret" => "ok", "destiny" => dest, "destiny_star" => star as i32)

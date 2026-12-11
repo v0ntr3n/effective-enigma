@@ -100,9 +100,10 @@ impl PlayerProfile {
                 *reward_currencies.entry(CurrencyType::HeroSoul).or_insert(0) +=
                     base_soul + u64::from(hero.evolve_level) * (base_soul / 2);
                 if hero.level > 1 || hero.exp > 0 {
-                    let invested_exp = u64::from(hero.level - 1) * 1_000 + hero.exp;
-                    *reward_currencies.entry(CurrencyType::Copper).or_insert(0) +=
-                        u64::from(hero.level - 1) * 1_000;
+                    let invested_exp = hero
+                        .exp
+                        .max(u64::from(hero.level.saturating_sub(1)) * 1_000);
+                    *reward_currencies.entry(CurrencyType::Copper).or_insert(0) += invested_exp;
                     for (pill_tid, cnt) in split_exp_into_pills(invested_exp) {
                         *reward_items.entry(pill_tid).or_insert(0) += cnt;
                     }
@@ -250,9 +251,10 @@ impl PlayerProfile {
                     )));
                 }
                 if hero.level > 1 || hero.exp > 0 {
-                    let invested_exp = u64::from(hero.level - 1) * 1_000 + hero.exp;
-                    *reward_currencies.entry(CurrencyType::Copper).or_insert(0) +=
-                        u64::from(hero.level - 1) * 1_000;
+                    let invested_exp = hero
+                        .exp
+                        .max(u64::from(hero.level.saturating_sub(1)) * 1_000);
+                    *reward_currencies.entry(CurrencyType::Copper).or_insert(0) += invested_exp;
                     for (pill_tid, cnt) in split_exp_into_pills(invested_exp) {
                         *reward_items.entry(pill_tid).or_insert(0) += cnt;
                     }
@@ -350,7 +352,15 @@ impl PlayerProfile {
                     ));
                 }
                 if level_steps > 0 {
-                    *reward_items.entry(1_200_101).or_insert(0) += level_steps;
+                    for cfg_id in 1..=level_steps.min(35) {
+                        for &(ptid, qty) in pill_config_cost_items(cfg_id) {
+                            *reward_items.entry(ptid).or_insert(0) += qty;
+                        }
+                        let stones = crate::models::pill_config_level_stone_cost(cfg_id);
+                        if stones > 0 {
+                            *reward_items.entry(10_029).or_insert(0) += stones;
+                        }
+                    }
                 }
                 let cur_costs = pill_config_cost_items(cur_cfg_id);
                 for (pos_str, val) in &cur_pill_map {
@@ -625,7 +635,7 @@ impl PlayerProfile {
                     add_cur(CurrencyType::Copper, 15_000);
                 }
                 let reinf_exp = va_u64(item, "reinforce_exp", 0);
-                if reinf_lv > 1 || reinf_exp > 0 {
+                if reinf_cost == 0 && (reinf_lv > 1 || reinf_exp > 0) {
                     add_cur(
                         CurrencyType::Copper,
                         u64::from(reinf_lv.saturating_sub(1)) * 5_000 + reinf_exp * 10,

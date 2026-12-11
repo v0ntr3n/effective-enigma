@@ -107,13 +107,23 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                     |_, ()| Value::String("ok".into()),
                 );
             }
+            if mat_ids.is_empty() {
+                return rpc_err("missing_compose_materials");
+            }
             ctx.mutate_sync_bag_only(
                 |p| {
                     let mut delta = BagDelta::new();
+                    let mut consumed = 0u32;
                     for &mid in &mat_ids {
                         if let Some(gid) = resolve_bag_gid(p, mid) {
                             delta.merge(p.remove_item_by_gid_with_delta(gid, 1)?.1);
+                            consumed += 1;
                         }
+                    }
+                    if consumed == 0 {
+                        return Err(PlayerError::InvalidParameter(
+                            "missing_compose_materials".into(),
+                        ));
                     }
                     let (_, add_d) = p.add_item_with_delta(target_tid, 1, now_ts)?;
                     delta.merge(add_d);

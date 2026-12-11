@@ -31,6 +31,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                         .unwrap_or_default();
                     match m {
                         "ploy.getPloy" => {
+                            p.consume_currency(CurrencyType::Copper, 20_000, now_ts)?;
                             ploys
                                 .entry(a0.to_string())
                                 .or_insert_with(|| PlayerJson::from(0u32));
@@ -40,6 +41,11 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                                 .get(&a0.to_string())
                                 .and_then(PlayerJson::as_i64)
                                 .unwrap_or(0) as u32;
+                            p.consume_currency(
+                                CurrencyType::Copper,
+                                u64::from(cur + 1).saturating_mul(10_000),
+                                now_ts,
+                            )?;
                             ploys.insert(
                                 a0.to_string(),
                                 PlayerJson::from(cur.saturating_add(1).min(50)),
@@ -137,9 +143,16 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                         entry.get("exp").and_then(PlayerJson::as_i64).unwrap_or(0) as u32,
                     );
                     match m {
-                        "greatSeal.compose" => {}
+                        "greatSeal.compose" => {
+                            p.consume_currency(CurrencyType::Copper, 20_000, now_ts)?;
+                        }
                         "greatSeal.levelUp" => {
                             let step = pos_or_cnt.clamp(1, 50);
+                            p.consume_currency(
+                                CurrencyType::Copper,
+                                u64::from(step).saturating_mul(5_000),
+                                now_ts,
+                            )?;
                             let lv = out_lv_exp.0.saturating_add(step).min(100);
                             let exp = out_lv_exp.1.saturating_add(step.saturating_mul(100));
                             entry.insert("level".into(), PlayerJson::from(lv));
@@ -149,6 +162,11 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                         "greatSeal.addStar" => {
                             let st =
                                 entry.get("star").and_then(PlayerJson::as_i64).unwrap_or(0) as u32;
+                            p.consume_currency(
+                                CurrencyType::Copper,
+                                u64::from(st + 1).saturating_mul(15_000),
+                                now_ts,
+                            )?;
                             entry.insert(
                                 "star".into(),
                                 PlayerJson::from(st.saturating_add(1).min(10)),
@@ -202,6 +220,15 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                             entry.insert("pos".into(), PlayerJson::from(0u32));
                         }
                         _ => {
+                            let old_st =
+                                entry.get("star").and_then(PlayerJson::as_u64).unwrap_or(0);
+                            let refund = u64::from(out_lv_exp.0.saturating_sub(1))
+                                .saturating_mul(5_000)
+                                .saturating_add(old_st.saturating_mul(15_000));
+                            if refund > 0 {
+                                p.consume_currency(CurrencyType::Gold, 50, now_ts)?;
+                                p.grant_currency(CurrencyType::Copper, refund, now_ts);
+                            }
                             entry.insert("level".into(), PlayerJson::from(1u32));
                             entry.insert("exp".into(), PlayerJson::from(0u32));
                             entry.insert("star".into(), PlayerJson::from(0u32));

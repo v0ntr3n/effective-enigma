@@ -1,6 +1,7 @@
 mod bag_expand;
 mod forge_furnace;
 mod forge_godarm;
+mod hero_pill;
 mod hero_roster;
 mod inventory_use;
 mod refinery;

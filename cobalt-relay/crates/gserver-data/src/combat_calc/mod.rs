@@ -260,6 +260,7 @@ pub struct SquadCalcInput {
     pub top_animals: Vec<EquippedItemInput>,
     pub fashions: Vec<(u32, u32)>,
     pub astrolabe_max_node: u32,
+    pub extra_team_attrs: Vec<(u16, i64)>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]

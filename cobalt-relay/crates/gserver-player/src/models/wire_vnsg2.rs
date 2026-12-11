@@ -205,16 +205,16 @@ impl HeroInstance {
             "purple_gold_level" => self.purple_gold_level,
             "color_gold_rank" => self.color_gold_rank,
             "color_gold_level" => self.color_gold_level,
-            "va_color_gold_gift" => JsonValue::empty_object(),
+            "va_color_gold_gift" => JsonValue::Object(self.va_color_gold_gift.clone()),
             "nirvana_gold_rank" => self.nirvana_gold_rank,
             "nirvana_gold_level" => self.nirvana_gold_level,
-            "va_nirvana_gold_gift" => JsonValue::empty_object(),
+            "va_nirvana_gold_gift" => JsonValue::Object(self.va_nirvana_gold_gift.clone()),
             "gild_gold_rank" => self.gild_gold_rank,
             "gild_gold_level" => self.gild_gold_level,
-            "va_gild_gold_gift" => JsonValue::empty_object(),
+            "va_gild_gold_gift" => JsonValue::Object(self.va_gild_gold_gift.clone()),
             "iron_gold_rank" => self.iron_gold_rank,
             "iron_gold_level" => self.iron_gold_level,
-            "va_iron_gold_gift" => JsonValue::empty_object(),
+            "va_iron_gold_gift" => JsonValue::Object(self.va_iron_gold_gift.clone()),
             "hero_pill_rank" => norm_pill_rank,
             "hero_pill_level" => norm_pill_level,
             "pill_config_id" => pill_cfg_id,
@@ -309,6 +309,7 @@ impl HeroInstance {
                 wash_times = u32::try_from(t).unwrap_or(0);
             }
         }
+        let opt_m = |k: &str| -> Result<_> { Ok(r.opt_obj(k)?.cloned().unwrap_or_default()) };
         Ok(Self {
             hid: r.req_u64("hid")?,
             htid: r.req_u32("htid")?,
@@ -343,11 +344,15 @@ impl HeroInstance {
             hero_pill_level: norm_pill_level,
             wash_times,
             talent,
-            va_fail_reward: r.opt_obj("va_fail_reward")?.cloned().unwrap_or_default(),
-            va_use_wash: r.opt_obj("va_use_wash")?.cloned().unwrap_or_default(),
-            va_last_wash: r.opt_obj("va_last_wash")?.cloned().unwrap_or_default(),
-            va_wash_count: r.opt_obj("va_wash_count")?.cloned().unwrap_or_default(),
+            va_fail_reward: opt_m("va_fail_reward")?,
+            va_use_wash: opt_m("va_use_wash")?,
+            va_last_wash: opt_m("va_last_wash")?,
+            va_wash_count: opt_m("va_wash_count")?,
             va_inlay,
+            va_color_gold_gift: opt_m("va_color_gold_gift")?,
+            va_nirvana_gold_gift: opt_m("va_nirvana_gold_gift")?,
+            va_gild_gold_gift: opt_m("va_gild_gold_gift")?,
+            va_iron_gold_gift: opt_m("va_iron_gold_gift")?,
         })
     }
 }

@@ -11,6 +11,7 @@ use helpers::*;
 
 mod companions_and_pets;
 mod hero_progression;
+mod hero_skins;
 mod skins_and_formation;
 mod wash;
 
@@ -21,6 +22,7 @@ pub(super) fn try_handle_hero_formation_rpc(
 ) -> RpcResult {
     wash::try_handle(ctx, req, m)
         .or_else(|| hero_progression::try_handle(ctx, req, m))
+        .or_else(|| hero_skins::try_handle(ctx, req, m))
         .or_else(|| skins_and_formation::try_handle(ctx, req, m))
         .or_else(|| companions_and_pets::try_handle(ctx, req, m))
 }

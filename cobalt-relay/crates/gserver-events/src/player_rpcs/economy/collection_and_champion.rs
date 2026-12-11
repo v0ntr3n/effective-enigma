@@ -368,6 +368,21 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 Err(code) => return rpc_err(code),
             };
             ctx.mutate_sync_ok(|p| {
+                let cur_ev = p.peek_item_anywhere(item_id).map(|(it, _)| {
+                    it.va_item_text
+                        .get("evolve_level")
+                        .and_then(PlayerJson::as_u64)
+                        .unwrap_or(0) as u32
+                })?;
+                p.consume_currency(
+                    CurrencyType::Copper,
+                    20_000u64.saturating_mul(u64::from(cur_ev + 1)),
+                    now_ts,
+                )?;
+                let mut delta = BagDelta::new();
+                if p.inventory.count_by_template(10_012) >= 5 {
+                    delta.merge(p.remove_item_by_template_with_delta(10_012, 5)?.1);
+                }
                 let mut ups = Vec::new();
                 let evolve_it = |it: &mut BagItem| {
                     let old_tid = it.item_template_id;
@@ -408,7 +423,8 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                     return Err(PlayerError::ItemNotFound(item_id.to_string()));
                 }
                 p.recalculate_fight_force();
-                Ok(bag_delta_from_upserted(ups))
+                delta.merge(bag_delta_from_upserted(ups));
+                Ok(delta)
             })
         }
 
@@ -427,11 +443,22 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 if cur_lv >= 30 {
                     return Err(PlayerError::InvalidParameter("already_max_star".into()));
                 }
-                Ok(bag_delta_from_upserted(bump_item_va_u32_anywhere(
+                p.consume_currency(
+                    CurrencyType::Copper,
+                    10_000u64.saturating_mul(u64::from(cur_lv + 1)),
+                    now_ts,
+                )?;
+                let mut delta = BagDelta::new();
+                if p.inventory.count_by_template(10_012) >= 2 {
+                    delta.merge(p.remove_item_by_template_with_delta(10_012, 2)?.1);
+                }
+                delta.merge(bag_delta_from_upserted(bump_item_va_u32_anywhere(
                     p,
                     item_id,
                     "star_level",
-                )?))
+                )?));
+                p.recalculate_fight_force();
+                Ok(delta)
             })
         }
 

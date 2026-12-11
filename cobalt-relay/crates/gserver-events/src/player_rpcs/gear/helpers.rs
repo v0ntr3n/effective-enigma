@@ -6,7 +6,7 @@
 use std::collections::BTreeMap;
 
 use gserver_player::{
-    BagDelta, BagItem, BagType, JsonValue as PlayerJson, PlayerError, PlayerProfile,
+    BagDelta, BagItem, BagType, CurrencyType, JsonValue as PlayerJson, PlayerError, PlayerProfile,
 };
 use gserver_protocol::{RpcRequest, Value};
 
@@ -213,6 +213,7 @@ pub(super) fn handle_bing_collection_rpc(
             Value::dense_array(arr)
         });
     }
+    let now_ts = ctx.now_ts;
     let id_or_pos = arg_i64(req, 0).unwrap_or(1).max(1) as u32;
     let arg1 = arg_i64(req, 1).unwrap_or(1).max(1) as u32;
     ctx.mutate_sync_user(
@@ -241,9 +242,16 @@ pub(super) fn handle_bing_collection_rpc(
             let mut lv = entry.get("level").and_then(PlayerJson::as_u64).unwrap_or(1) as u32;
             let mut exp = entry.get("exp").and_then(PlayerJson::as_u64).unwrap_or(0) as u32;
             match action {
-                "compose" => {}
+                "compose" => {
+                    p.consume_currency(CurrencyType::Copper, 20_000, now_ts)?;
+                }
                 "levelUp" => {
                     let steps = arg1.clamp(1, 50);
+                    p.consume_currency(
+                        CurrencyType::Copper,
+                        u64::from(steps).saturating_mul(5_000),
+                        now_ts,
+                    )?;
                     lv = lv.saturating_add(steps).min(100);
                     exp = exp.saturating_add(steps.saturating_mul(100));
                     entry.insert("level".into(), PlayerJson::from(lv));
@@ -251,6 +259,11 @@ pub(super) fn handle_bing_collection_rpc(
                 }
                 "addStar" | "upgrade" => {
                     let st = entry.get("star").and_then(PlayerJson::as_u64).unwrap_or(0) as u32;
+                    p.consume_currency(
+                        CurrencyType::Copper,
+                        u64::from(st + 1).saturating_mul(15_000),
+                        now_ts,
+                    )?;
                     entry.insert(
                         "star".into(),
                         PlayerJson::from(st.saturating_add(1).min(10)),
@@ -337,6 +350,14 @@ pub(super) fn handle_bing_collection_rpc(
                     return Ok((lv, exp));
                 }
                 "reborn" => {
+                    let old_star = entry.get("star").and_then(PlayerJson::as_u64).unwrap_or(0);
+                    let refund = u64::from(lv.saturating_sub(1))
+                        .saturating_mul(5_000)
+                        .saturating_add(old_star.saturating_mul(15_000));
+                    if refund > 0 {
+                        p.consume_currency(CurrencyType::Gold, 50, now_ts)?;
+                        p.grant_currency(CurrencyType::Copper, refund, now_ts);
+                    }
                     lv = 1;
                     exp = 0;
                     entry.insert("level".into(), PlayerJson::from(1u32));

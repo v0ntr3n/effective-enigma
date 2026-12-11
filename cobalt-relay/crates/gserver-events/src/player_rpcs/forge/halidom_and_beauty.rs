@@ -280,11 +280,17 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                             .and_then(PlayerJson::as_i64)
                             .unwrap_or(0)
                             .max(0) as u32;
+                        p.consume_currency(
+                            CurrencyType::Copper,
+                            u64::from(star + 1).saturating_mul(15_000),
+                            now_ts,
+                        )?;
                         row.insert(
                             "star".into(),
                             PlayerJson::from(star.saturating_add(1).min(10)),
                         );
                     } else if m == "statue.light" {
+                        p.consume_currency(CurrencyType::Copper, 10_000, now_ts)?;
                         let lv = row
                             .get("level")
                             .and_then(PlayerJson::as_i64)
@@ -307,6 +313,11 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                             .and_then(PlayerJson::as_i64)
                             .unwrap_or(0)
                             .max(0) as u32;
+                        p.consume_currency(
+                            CurrencyType::Copper,
+                            u64::from(lv + 1).saturating_mul(20_000),
+                            now_ts,
+                        )?;
                         row.insert(
                             "level".into(),
                             PlayerJson::from(lv.saturating_add(1).min(3)),
@@ -367,80 +378,104 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
         | "beauty.star"
         | "beauty.quality" => {
             let id_arg = arg_i64(req, 0).unwrap_or(1).max(1) as u32;
-            ctx.mutate_quiet(|p| {
-                let mut st = p
-                    .va_config
-                    .get("beauty_state")
-                    .and_then(PlayerJson::as_object)
-                    .cloned()
-                    .unwrap_or_default();
-                let k = id_arg.to_string();
-                match m {
-                    "beauty.upgradeReel" => {
-                        let mut sub = st
-                            .get("va_reel")
-                            .and_then(PlayerJson::as_object)
-                            .cloned()
-                            .unwrap_or_default();
-                        let cur =
-                            sub.get(&k).and_then(PlayerJson::as_i64).unwrap_or(0).max(0) as u32;
-                        sub.insert(k, PlayerJson::from(cur + 1));
-                        st.insert("va_reel".into(), PlayerJson::Object(sub));
+            ctx.mutate_sync_user(
+                |p| {
+                    let mut st = p
+                        .va_config
+                        .get("beauty_state")
+                        .and_then(PlayerJson::as_object)
+                        .cloned()
+                        .unwrap_or_default();
+                    let k = id_arg.to_string();
+                    match m {
+                        "beauty.upgradeReel" => {
+                            let mut sub = st
+                                .get("va_reel")
+                                .and_then(PlayerJson::as_object)
+                                .cloned()
+                                .unwrap_or_default();
+                            let cur =
+                                sub.get(&k).and_then(PlayerJson::as_i64).unwrap_or(0).max(0) as u32;
+                            p.consume_currency(
+                                CurrencyType::Copper,
+                                u64::from(cur + 1).saturating_mul(10_000),
+                                now_ts,
+                            )?;
+                            sub.insert(k, PlayerJson::from(cur + 1));
+                            st.insert("va_reel".into(), PlayerJson::Object(sub));
+                        }
+                        "beauty.upgradeSkill" => {
+                            let mut sub = st
+                                .get("va_skill")
+                                .and_then(PlayerJson::as_object)
+                                .cloned()
+                                .unwrap_or_default();
+                            let cur =
+                                sub.get(&k).and_then(PlayerJson::as_i64).unwrap_or(0).max(0) as u32;
+                            p.consume_currency(
+                                CurrencyType::Copper,
+                                u64::from(cur + 1).saturating_mul(10_000),
+                                now_ts,
+                            )?;
+                            sub.insert(k, PlayerJson::from(cur + 1));
+                            st.insert("va_skill".into(), PlayerJson::Object(sub));
+                        }
+                        "beauty.setBackgroud" => {
+                            st.insert("red_background_pic".into(), PlayerJson::from(id_arg));
+                        }
+                        "beauty.resetSkill" => {
+                            let mut sub = st
+                                .get("va_skill")
+                                .and_then(PlayerJson::as_object)
+                                .cloned()
+                                .unwrap_or_default();
+                            let old = sub.get(&k).and_then(PlayerJson::as_u64).unwrap_or(0);
+                            if old > 0 {
+                                p.consume_currency(CurrencyType::Gold, 50, now_ts)?;
+                                p.grant_currency(CurrencyType::Copper, old * 5_000, now_ts);
+                            }
+                            sub.insert(k, PlayerJson::from(0u32));
+                            st.insert("va_skill".into(), PlayerJson::Object(sub));
+                        }
+                        _ => {
+                            let mut ks = st
+                                .get("keepsake_info")
+                                .and_then(PlayerJson::as_object)
+                                .cloned()
+                                .unwrap_or_default();
+                            let mut item = ks
+                                .get(&k)
+                                .and_then(PlayerJson::as_object)
+                                .cloned()
+                                .unwrap_or_default();
+                            let field = match m {
+                                "beauty.forge" => "forge",
+                                "beauty.upgrade" => "upgrade",
+                                "beauty.star" => "star",
+                                _ => "up_quality_num",
+                            };
+                            let cur = item
+                                .get(field)
+                                .and_then(PlayerJson::as_i64)
+                                .unwrap_or(0)
+                                .max(0) as u32;
+                            p.consume_currency(
+                                CurrencyType::Copper,
+                                u64::from(cur + 1).saturating_mul(10_000),
+                                now_ts,
+                            )?;
+                            item.insert(field.into(), PlayerJson::from(cur + 1));
+                            ks.insert(k, PlayerJson::Object(item));
+                            st.insert("keepsake_info".into(), PlayerJson::Object(ks));
+                        }
                     }
-                    "beauty.upgradeSkill" => {
-                        let mut sub = st
-                            .get("va_skill")
-                            .and_then(PlayerJson::as_object)
-                            .cloned()
-                            .unwrap_or_default();
-                        let cur =
-                            sub.get(&k).and_then(PlayerJson::as_i64).unwrap_or(0).max(0) as u32;
-                        sub.insert(k, PlayerJson::from(cur + 1));
-                        st.insert("va_skill".into(), PlayerJson::Object(sub));
-                    }
-                    "beauty.setBackgroud" => {
-                        st.insert("red_background_pic".into(), PlayerJson::from(id_arg));
-                    }
-                    "beauty.resetSkill" => {
-                        let mut sub = st
-                            .get("va_skill")
-                            .and_then(PlayerJson::as_object)
-                            .cloned()
-                            .unwrap_or_default();
-                        sub.insert(k, PlayerJson::from(0u32));
-                        st.insert("va_skill".into(), PlayerJson::Object(sub));
-                    }
-                    _ => {
-                        let mut ks = st
-                            .get("keepsake_info")
-                            .and_then(PlayerJson::as_object)
-                            .cloned()
-                            .unwrap_or_default();
-                        let mut item = ks
-                            .get(&k)
-                            .and_then(PlayerJson::as_object)
-                            .cloned()
-                            .unwrap_or_default();
-                        let field = match m {
-                            "beauty.forge" => "forge",
-                            "beauty.upgrade" => "upgrade",
-                            "beauty.star" => "star",
-                            _ => "up_quality_num",
-                        };
-                        let cur = item
-                            .get(field)
-                            .and_then(PlayerJson::as_i64)
-                            .unwrap_or(0)
-                            .max(0) as u32;
-                        item.insert(field.into(), PlayerJson::from(cur + 1));
-                        ks.insert(k, PlayerJson::Object(item));
-                        st.insert("keepsake_info".into(), PlayerJson::Object(ks));
-                    }
-                }
-                p.va_config
-                    .insert("beauty_state".into(), PlayerJson::Object(st));
-                Ok(Value::String("ok".into()))
-            })
+                    p.va_config
+                        .insert("beauty_state".into(), PlayerJson::Object(st));
+                    p.recalculate_fight_force();
+                    Ok(())
+                },
+                |_, ()| Value::String("ok".into()),
+            )
         }
 
         "newswap.getSwapCountryNum" => ctx.read_profile(|p| {

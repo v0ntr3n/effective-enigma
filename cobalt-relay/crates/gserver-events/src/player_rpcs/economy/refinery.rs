@@ -1,7 +1,7 @@
 use crate::player_rpcs::quality_tier::{decompose_kind_for_method, reborn_kind_for_method};
 use crate::rpc_ctx::*;
 use gserver_gameplay::state_sync::player_json_to_amf3;
-use gserver_player::RefineryOutcome;
+use gserver_player::{JsonValue as PlayerJson, RefineryOutcome};
 use gserver_protocol::{RpcRequest, Value};
 
 pub(crate) fn handle_refinery_decompose_or_reborn(
@@ -129,6 +129,42 @@ pub(crate) fn handle_refinery_decompose_or_reborn(
                     let next =
                         p.refinery_reborn(reborn_kind, extra_id, keep_destiny, false, now_ts)?;
                     first_out.bag_deltas.merge(next.bag_deltas);
+                    for (ct, amt) in next.reward_currencies {
+                        *first_out.reward_currencies.entry(ct).or_insert(0) += amt;
+                    }
+                    for (tid, cnt) in next.reward_items {
+                        *first_out.reward_items.entry(tid).or_insert(0) += cnt;
+                    }
+                    if let (PlayerJson::Array(ref mut dst), PlayerJson::Array(src)) =
+                        (&mut first_out.reward_triplets, next.reward_triplets)
+                    {
+                        dst.extend(src);
+                    }
+                    if let (PlayerJson::Object(ref mut dst), PlayerJson::Object(src)) =
+                        (&mut first_out.reward_dict, next.reward_dict)
+                    {
+                        for (k, v) in src {
+                            match (dst.get_mut(&k), v) {
+                                (Some(PlayerJson::Int(a)), PlayerJson::Int(b)) => {
+                                    *a = a.saturating_add(b);
+                                }
+                                (Some(PlayerJson::Object(am)), PlayerJson::Object(bm)) => {
+                                    for (ik, iv) in bm {
+                                        if let (Some(PlayerJson::Int(a)), PlayerJson::Int(b)) =
+                                            (am.get_mut(&ik), iv.clone())
+                                        {
+                                            *a = a.saturating_add(b);
+                                        } else {
+                                            am.insert(ik, iv);
+                                        }
+                                    }
+                                }
+                                (_, other) => {
+                                    dst.insert(k, other);
+                                }
+                            }
+                        }
+                    }
                 }
                 let ret = make_ret(&first_out);
                 Ok((first_out.bag_deltas, ret))
