@@ -314,7 +314,7 @@ setShopBind()a:push2FixedTimeRefreshData()a.shopConfig=a:_shopMgr()and a:_shopMg
 )or nil if a.shopConfig and not(a.shopConfig.refresh_time==-1)then a:addAutoRefreshTimer()end if a._isTM then
 sendNotification(a:_noteConst().NOYR_CLEAR_CHECK_DATA)end if a.shopConfig and a.shopConfig.freeNum_upper_limit then if(
 tonumber(a.free_num)or 0)<(tonumber(a.shopConfig.freeNum_upper_limit)or 0)then a:addFreeTimer()end end end _B(_M,
-"regPushback",2)function fixedTimeRefreshData(a)a.refresh_num=0 a.refresh_item_num=0 a.refresh_free_num=0 end function
+"regPushback",2)function fixedTimeRefreshData(a)a.refresh_num=0 a.refresh_item_num=0 a.refresh_free_num=0 a:resetState()pcall(a.checkRedPoint,a)end function
 getRewardInfo(a)local b={}local c=a:_shopMgr()and a:_shopMgr():getDBShopItems(a:getShopType())or nil if not c then
 return b end for d,e in ipairs(c:getAllIds())do local f=c:getRowById(e)if f and f.ware_type==0 then local g=a.ShopItem:
 new()if g:initShopData(a:getShopType(),f)~=false and g.dbShopItem then b[f.id]=g end end end return b end function

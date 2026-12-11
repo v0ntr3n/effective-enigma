@@ -2267,7 +2267,7 @@ a._fixedTimeRefreshDataNoDelay,a)end function regNeedRefreshData(a,b,c)if b==nil
 if b==nil then Logger.showFatal("往FixedTimeRefreshDataManager中unregNeedRefreshData注册的instance是nil")return end a._refreshMap[
 b]=nil end function _fixedTimeRefreshData(a,b)Logger.showTrace(
 "----------------FixedTimeRefreshDataManager._fixedTimeRefreshData")local c={}for d,e in pairs(a._refreshMap)do c[d]=e
-end local f=b["data"]for g,h in pairs(c)do h(g,f)end end function regNeedRefreshDataNoDelay(a,b,c)if b==nil then Logger.showFatal(
+end local f=type(b)=="table"and b["data"]or nil for g,h in pairs(c)do if type(h)=="function"then local ok,err=pcall(h,g,f)if not ok then Logger.showWarning("fixedTimeRefreshData err: "..tostring(err))end end end end function regNeedRefreshDataNoDelay(a,b,c)if b==nil then Logger.showFatal(
 "往FixedTimeRefreshDataManager中注册的noDelay的instance是nil")return end if c==nil then Logger.showFatal(
 "往FixedTimeRefreshDataManager中注册的noDelay的refreshFunc是nil")return end if type(c)~="function"then Logger.showFatal(
 "往FixedTimeRefreshDataManager中注册的noDelay的refreshFunc不是方法")return end if a._refreshNoDelayMap[b]then print(
@@ -2276,7 +2276,7 @@ unregNeedRefreshDataNoDelay(a,b)if b==nil then Logger.showFatal(
 "往FixedTimeRefreshDataManager中unregNeedRefreshDataNoDelay注册的instance是nil")return end a._refreshNoDelayMap[b]=nil end
 function _fixedTimeRefreshDataNoDelay(a,b)Logger.showTrace(
 "----------------FixedTimeRefreshDataManager._fixedTimeRefreshDataNoDelay")local c={}for d,e in pairs(a._refreshNoDelayMap)
-do c[d]=e end local f=b["data"]for g,h in pairs(c)do h(g,f)end end end)_R("game/manager/FloatTipsManager",function(...)
+do c[d]=e end local f=type(b)=="table"and b["data"]or nil for g,h in pairs(c)do if type(h)=="function"then local ok,err=pcall(h,g,f)if not ok then Logger.showWarning("fixedTimeRefreshDataNoDelay err: "..tostring(err))end end end end end)_R("game/manager/FloatTipsManager",function(...)
 module(...,seeall("lib.Class"),_PS)_B(_M,"new",2892,"ctor",3145)_ins=nil _B(_M,"ins",951,"regNode",7592,"hide",3325)
 function initData(a)a.tb={}a.tb[g.floatTipsTypeConst.GEM_TYPE]=require("ui.floatTips.TemplateGemFloatTip")a.tb[g.floatTipsTypeConst.NORMAL_TYPE]
 =require("ui.floatTips.NormalFloatTip")a.tb[g.floatTipsTypeConst.ITEM_TYPE]=require("ui.floatTips.TemplateItemFloatTip")
@@ -4449,8 +4449,8 @@ key=g.menuConst.MAIN_MENU_HUANGCHENG,isShow=d})end function clearState(a)sendNot
 key=g.menuConst.MAIN_MENU_HUANGCHENG,isShow=false})end end)_R("game/manager/SceneManager",function(...)module(...,seeall(
 "lib.Class"),_PS)currentScene=nil sceneMap=nil currentSceneName=nil function new(a)local b=super.new(a)b.sceneMap={}
 return b end function getAllPriorityInfo(a)local b={}for c,d in ipairs(a.sceneMap)do local e=d.scene b[#b+1]=string.format(
-"----%s====%d",d.path,e:getTouchPriority())end return b end function fixedTimeRefreshView(a)for b,c in ipairs(a.sceneMap)
-do c.scene:fixedTimeRefreshView()end end function open(a,b,c,d,e,f)if _isMainlineRootScene(b)then _exitTMBeforeMain()end
+"----%s====%d",d.path,e:getTouchPriority())end return b end function fixedTimeRefreshView(a)for b,c in ipairs(a.sceneMap or{})
+do if c and c.scene and not tolua.isnull(c.scene)and c.scene.fixedTimeRefreshView then pcall(c.scene.fixedTimeRefreshView,c.scene)end end end function open(a,b,c,d,e,f)if _isMainlineRootScene(b)then _exitTMBeforeMain()end
 if a.currentSceneName==b then return false end if a:_checkIsOpened(b)then while true do local h=a.sceneMap[#a.sceneMap]
 local i=h.scene if h.path~=b then table.remove(a.sceneMap,#a.sceneMap)if i~=nil and not(tolua and tolua.isnull and tolua.isnull(
 i))then i:dispose()i=tolua.cast(i,"CCLayer")if i~=nil and not(tolua and tolua.isnull and tolua.isnull(i))then i:removeFromParentAndCleanup(
@@ -4740,16 +4740,13 @@ ctor(a)a.offset=0 a._fixedTimeRefreshTimerId=-1 a._fixedTimeRefreshTimerNoDelayI
 setOffsetMSTime(a,b)a.msOffset=b end function setTimeZone(a,b)b=b or"GMT-8"GameUtil:setTimeZone(b)end function
 getTimeZone(a)return tonumber(os.date("%z",0))/100 end function getTimeZoneOffset(a)return tonumber(os.date("%z",0))/100
 -8 end function getTimeZoneOffsetSecond(a)return a:getTimeZoneOffset()*3600 end function getServerTime(a)return os.time()
-+a.offset end function getLocalTime(a)return os.time()end function getNextRefreshTime(a)local b=a:getServerTime()local c
-=g.timeUtil:getToday0AmTimeStamp(b)+g.config.startSecondPerDay local d=0 if b<c then d=c-b else d=c-b+24*3600 end return
-d end _timerId=nil function _initFixedTimeRefresh(a)if a._fixedTimeRefreshTimerId~=-1 then return end local b=a:getServerTime()
-local c=g.timeUtil:getDateByTime(b)local d=g.timeUtil:getToday0AmTimeStamp(b)+g.config.startSecondPerDay if b>=d then d=
-d+24*60*60 end local e=math.ceil(math.random()*30)d=d+e local f=d-b local h=a.offset local function i()f=f-1 f=f+h-a.offset
++a.offset end function getLocalTime(a)return os.time()end function getNextRefreshTime(a)local b=a:getServerTime()local s=(g.config and g.config.startSecondPerDay)or 0 local c=math.floor((b+25200-s)/86400)*86400-25200+s+86400 return math.max(1,c-b)end _timerId=nil function _initFixedTimeRefresh(a)if a._fixedTimeRefreshTimerId~=-1 then return end local b=a:getServerTime()
+local c=g.timeUtil:getDateByTime(b)local s=(g.config and g.config.startSecondPerDay)or 0 local d=math.floor((b+25200-s)/86400)*86400-25200+s+86400 local e=math.ceil(math.random()*30)d=d+e local f=d-b local h=a.offset local function i()f=f-1 f=f+h-a.offset
 h=a.offset if f<=0 then a:_fixedTimeReach(c)end end a._fixedTimeRefreshTimerId=g.timerManager:addTimer(1,i,nil,0)end
 function _fixedTimeReach(a,b)g.timerManager:removeTimer(a._fixedTimeRefreshTimerId)a._fixedTimeRefreshTimerId=-1
 sendNotification(g.noteConst.FIXED_TIME_REACH,b)a:_initFixedTimeRefresh()end function _initFixedTimeRefreshNoDelay(a)if
-a._fixedTimeRefreshTimerNoDelayId~=-1 then return end local b=a:getServerTime()local c=g.timeUtil:getDateByTime(b)local
-d=g.timeUtil:getToday0AmTimeStamp(b)+g.config.startSecondPerDay if b>=d then d=d+24*60*60 end local e=d-b local f=a.offset
+a._fixedTimeRefreshTimerNoDelayId~=-1 then return end local b=a:getServerTime()local c=g.timeUtil:getDateByTime(b)
+local s=(g.config and g.config.startSecondPerDay)or 0 local d=math.floor((b+25200-s)/86400)*86400-25200+s+86400 local e=d-b local f=a.offset
 local function h()e=e-1 e=e+f-a.offset f=a.offset if e<=0 then a:_fixedTimeNoDelayReach(c)end end a._fixedTimeRefreshTimerNoDelayId
 =g.timerManager:addTimer(1,h,nil,0)end function _fixedTimeNoDelayReach(a,b)g.timerManager:removeTimer(a._fixedTimeRefreshTimerNoDelayId)
 a._fixedTimeRefreshTimerNoDelayId=-1 sendNotification(g.noteConst.FIXED_TIME_REACH_NO_DELAY,b)a:_initFixedTimeRefreshNoDelay()

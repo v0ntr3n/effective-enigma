@@ -877,7 +877,7 @@ openSwitchConst.NODE_69}end end)_R("game/gamedata/RaffleData",function(...)modul
 _RC"RaffleConst"RpNode=_RS"redPoint.RpNode"_raffle_info=nil _cd_timer=nil _recovery_timer=nil _is_have_ten_god=nil
 _is_have_ten_trooper=nil _hot_id=nil _show_buy_flag=nil function ctor(a)super.ctor(a)a._raffle_info={primary_free_num=0,primary_free_time=0,primary_get_free_time=0,senior_free_num=0,senior_free_time=0,senior_get_free_time=0,primary_raffle_num=0,senior_raffle_num=0,va_senior_luck_hero={},senior_luck_num=0,senior_luck_boom=0,hot_free_num=0,hot_free_time=0,hot_get_free_time=0,red_free_num=0,red_free_time=0,red_get_free_time=0,va_hot_luck_hero={},va_red_luck_hero={},isHotOpen=0,isRedOpen=0}end function methodName(a)return g.netConst.CS_RAFFLE_GET_INFO end
 _B(_M,"methodArgs",37)function toString(a)return"RaffleData"end function parseData(a,b)a:setRaffleInfo(b)a:creatRpNode()
-a:addBindable()a:push2FixedTimeRefreshData()end _B(_M,"fixedTimeRefreshData",175,"addBindable",1711)function
+a:addBindable()a:push2FixedTimeRefreshData()end _B(_M,"addBindable",1711)function fixedTimeRefreshData(a)a:resetState()if type(a._raffle_info)=="table"then a._raffle_info["primary_free_num"]=tonumber(a:getFreeLimitTimesById(RaffleConst.RAFFLE_TROOPERS_ID))or 0 a._raffle_info["primary_free_time"]=0 a._raffle_info["senior_free_num"]=tonumber(a:getFreeLimitTimesById(RaffleConst.RAFFLE_GOD_ID))or 0 a._raffle_info["senior_free_time"]=0 a._raffle_info["hot_num_today"]=0 a._raffle_info["red_num_today"]=0 end pcall(a.updateRedState,a)pcall(a.initdata,a)end function
 setRaffleInfo(a,b)a._raffle_info={}if type(b)=="table"then local c=type(b["raffle"])=="table"and b["raffle"]or b local d
 =tonumber(a:getFreeLimitTimesById(RaffleConst.RAFFLE_TROOPERS_ID))or 0 local e=tonumber(a:getFreeLimitTimesById(
 RaffleConst.RAFFLE_GOD_ID))or 0 local f=d-(tonumber(c["primary_free_num"])or 0)local h=e-(tonumber(c["senior_free_num"])
@@ -1249,7 +1249,7 @@ item[1],price=item_num,priceId=item[2],})end return allCostItem end function par
 or data=="not open"or not self:isOpen(true)then return end self.shopConfig=self:getWebDbData()self.open_time=self.
 shopConfig.startTime self.end_time=self.shopConfig.endTime self.data=data self.buyInfo=data.buyInfo self.itemData={}self
 :initShopItems()if not self.rpNode_root then self:creatRpNode()end self:push2FixedTimeRefreshData()end function
-fixedTimeRefreshData(self)self:resetState()g.network:sendMsg(self:methodName(),function(ret)if data=="not open"then
+fixedTimeRefreshData(self)self:resetState()g.network:sendMsg(self:methodName(),function(ret)if ret=="not open"then
 return end self:parseData(ret)sendNotification(g.noteConst.ACT_SIX_YEAR_SHOP_REFRESH)end,{})end function initShopItems(
 self)for _,v in ipairs(self:getAllDbData())do local itemDto=self.ShopItemDto:new()itemDto:initData({item_id=v.id,buy_num
 =(type(self.buyInfo)=="table"and self.buyInfo[tostring(v.id)])or 0,itemDb=v,})table.insert(self.itemData,itemDto)end end
@@ -1554,7 +1554,7 @@ _match_red_arr={}a:addMatchTimer()a:updateRedState()end function parseData(a,b)i
 score or 0 a._lst_score=a._score a._max_score=b.max_score or 0 a._reward_time=b.reward_time or 0 a._inner_rank=b.
 inner_rank or 0 a._cross_rank=b.cross_rank or 0 a._point=b.point or 0 if b.is_skip and b.is_skip>0 then a._is_skip=true
 end if b.ret=="ok"then a._is_in_fight=true g.mainData.topKingTaskData:taskUpdate(b.task_info)a:updateRedState()elseif b.
-ret=="no"then a._is_in_fight=false end if not a:checkCurIsOpen()then a:addTimer()end a:addMatchTimer()end _B(_M,
+ret=="no"then a._is_in_fight=false end if not a:checkCurIsOpen()then a:addTimer()end a:addMatchTimer()a:push2FixedTimeRefreshData()end _B(_M,
 "removeTimer",2561)function addTimer(a)a:removeTimer()local b=g.databaseManager.topkingConfigReader:getOpenTime()local c
 =g.timeManager:getServerTime()if b>c then local d=function()a:removeTimer()g.mainData.topKingTaskData:resetData()end if
 b-c<=12*3600 then a._cd_timer=g.timerManager:addTimer(b-c,nil,d,1)end end end function removeMatchTimer(a)if a.

@@ -984,7 +984,7 @@ parseData(a,b)a.taskList={}a._boxInfo={}if b==nil then return end a:_initRedPoin
 =g.databaseManager.dayTaskReader:getAllIds()a:taskUpdate(b["dailytask"])a:_regNotBeginDayTask()a.isTaskDataChange=false
 local function c(b)a:taskUpdate(b)sendNotification(TaskNote.TASK_UPDATE_NOTE)end if not a._isInited then g.network:
 regPushCallback(g.netConst.SC_DAYTASK_UPDATE,c)end a._isInited=true a:push2FixedTimeRefreshData()a:
-push2FixedTimeRefreshNoDelay()end function fixedTimeRefreshData(a)a:initdata()end function _initRedPoint(a)local b b=
+push2FixedTimeRefreshNoDelay()end function fixedTimeRefreshData(a)a:resetState()a:initdata(function()sendNotification(TaskNote.TASK_UPDATE_NOTE)end)end function _initRedPoint(a)local b b=
 AdRpNode:new()b:setLeafCheckCallback(function()for b,c in pairs(a.taskList)do if a:isTaskCanShow(c)and c.status==
 TaskConsts.STATUS_CAN_SUBMIT then return true end end local d=g.databaseManager.dayTaskPointReader:getAllIds()for e,f in
 pairs(d)do if not a:isBoxGotReward(f)then local h=g.databaseManager.dayTaskPointReader:getInfoById(f,a:
@@ -1843,9 +1843,9 @@ mainData.activityBackData:getBackPrivilegeById(g.activityBackConst.ACTIVITY_BACK
 getTotalAttackCount(a)return a._totalAttackCount end end)_R("game/gamedata/GodArmRaffleData",function(...)module(...,_SC
 "BindableData",_PS)GodArmRaffleConst=_RC"GodArmRaffleConst"RpNode=_RS"redPoint.RpNode"_raffle_info=nil _have_ten_raffle=
 nil raffle_num_change=nil _is_called=nil _B(_M,"methodName",309,"methodArgs",37)function toString(a)return
-"GodArmRaffleData"end function parseData(a,b)a:setRaffleInfo(b)if not a._is_called then a:addBindable()a._is_called=true
+"GodArmRaffleData"end function parseData(a,b)a:setRaffleInfo(b)if not a._is_called then a:addBindable()a._is_called=true a:push2FixedTimeRefreshData()
 end end _B(_M,"addBindable",1711)function fixedTimeRefreshData(a)if a._raffle_info then local b={GodArmRaffleConst.
-RAFFLE_GOD_ID}for c,d in pairs(b)do if a._raffle_info[d]then a._raffle_info[d]["gold_num_today"]=0 end end end end
+RAFFLE_GOD_ID}for c,d in pairs(b)do if a._raffle_info[d]then a._raffle_info[d]["gold_num_today"]=0 a._raffle_info[d]["free_num"]=0 end end end a:resetState()if a._is_called then pcall(a.updateRedState,a)end end
 function setRaffleInfo(a,b)a._have_ten_raffle={}a._raffle_info={}a._luck_info={}if type(b)=="table"and b[
 "godarm_raffle_num"]then local c=g.databaseManager.godArmReader:getRowById(GodArmRaffleConst.RAFFLE_GOD_ID)local d={}d[
 "raffle_num"]=b["godarm_raffle_num"]+c["base_count"]d["free_num"]=b["godarm_free_num"]d["luck_num"]=b["godarm_luck_num"]

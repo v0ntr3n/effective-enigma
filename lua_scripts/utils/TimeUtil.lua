@@ -257,17 +257,9 @@ function checkTimeIsToday(a,b)
 local n=tonumber(b)
 if not n or n<=0 then return false end
 local startSec=(g and g.config and g.config.startSecondPerDay)or 0
-local c=n-startSec
 local refreshTs=a:_getServerRefreshTime()
 if refreshTs<0 then refreshTs=0 end
-local d=os.date("*t",refreshTs)
-if type(d)~="table"then return false end
-local e=os.time({day=d.day,month=d.month,year=d.year,hour=0,min=0,sec=0})or 0
-if c>=e and c<e+24*60*60 then
-return true
-else
-return false
-end
+return math.floor((n+25200-startSec)/86400)==math.floor((refreshTs+25200)/86400)
 end
 function _getServerRefreshTime(a)
 return g.timeManager:getServerTime()-g.config.startSecondPerDay
