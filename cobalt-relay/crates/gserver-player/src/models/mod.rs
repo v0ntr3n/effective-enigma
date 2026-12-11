@@ -674,6 +674,11 @@ pub fn parse_server_id_from_group(group_id: &str, fallback: u32) -> u32 {
         .unwrap_or(fallback)
 }
 
+pub fn vip_exp_for_level(vip_lv: u32) -> u64 {
+    let idx = (vip_lv as usize).min(VIP_RECHARGE_REQUIRE.len() - 1);
+    VIP_RECHARGE_REQUIRE[idx]
+}
+
 pub fn vip_level_from_exp(vip_exp: u64) -> u32 {
     VIP_RECHARGE_REQUIRE
         .iter()
@@ -784,7 +789,7 @@ impl PlayerProfile {
             level,
             exp,
             vip,
-            vip_exp,
+            vip_exp: vip_exp.max(vip_exp_for_level(vip)),
             fc: 0,
             fight_force_max: 0,
             is_recharge,
@@ -1319,7 +1324,10 @@ impl PlayerProfile {
             return;
         }
         self.gold_recharge_accum_all = self.gold_recharge_accum_all.saturating_add(nb_equiv);
-        self.vip_exp = self.vip_exp.saturating_add(nb_equiv);
+        self.vip_exp = self
+            .vip_exp
+            .max(vip_exp_for_level(self.vip))
+            .saturating_add(nb_equiv);
         self.vip = self.vip.max(vip_level_from_exp(self.vip_exp));
         self.is_recharge = 1;
 

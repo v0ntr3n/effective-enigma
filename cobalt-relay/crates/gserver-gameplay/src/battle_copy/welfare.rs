@@ -833,7 +833,9 @@ impl DailyTaskEngine {
         Ok((
             DtoValue::map([
                 ("ret", DtoValue::from("ok")),
+                ("point", DtoValue::from(*p)),
                 ("active_point", DtoValue::from(*p)),
+                ("super_checkin_score", DtoValue::from(*p)),
             ]),
             pushes,
         ))
@@ -935,7 +937,9 @@ impl DailyTaskEngine {
         Ok((
             DtoValue::map([
                 ("ret", DtoValue::from("ok")),
+                ("point", DtoValue::from(total_pts)),
                 ("active_point", DtoValue::from(total_pts)),
+                ("super_checkin_score", DtoValue::from(total_pts)),
             ]),
             pushes,
         ))

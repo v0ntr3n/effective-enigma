@@ -265,6 +265,23 @@ mod unit_tests_combat {
                 && daily_task.receive_active_point(&mut p, 20, TS).is_ok()
                 && ach.receive_achievement_point_prize(&mut p, 1, TS).is_ok()
         );
+        // Daily rollover regression: calling `ensure_day` on Day N+1 resets prior-day claimed task #7
+        // so new progress is recorded and claiming increments `active_point` from 0 -> 5 cleanly.
+        let next_day_ts = TS + 86_400;
+        daily_task.ensure_day(p.uid, next_day_ts);
+        assert!(daily_task.record_progress_push(p.uid, 7, 1).is_some());
+        let (dt_claim, _) = daily_task.receive_task(&mut p, 7, next_day_ts).unwrap();
+        assert_eq!(
+            dt_claim.get("active_point").and_then(DtoValue::as_u32),
+            Some(5)
+        );
+        assert_eq!(dt_claim.get("point").and_then(DtoValue::as_u32), Some(5));
+        assert_eq!(
+            dt_claim
+                .get("super_checkin_score")
+                .and_then(DtoValue::as_u32),
+            Some(5)
+        );
     }
 
     #[test]
@@ -860,7 +877,55 @@ mod unit_tests_combat {
             .unwrap()
             .is_empty());
         daily.attack(&strong, 1, 1001, &mut copy).unwrap();
-        daily.pass(&mut strong, 1, 1001, TS).unwrap();
+        let (d_pass, _) = daily.pass(&mut strong, 1, 1001, TS).unwrap();
+        assert_eq!(d_pass.get("is_pass").and_then(DtoValue::as_u32), Some(1));
+        assert_eq!(
+            d_pass.get("reward").and_then(DtoValue::as_u32),
+            Some(1 << 9),
+            "100% kill on damage-based Daily Copy must set bit 10 (reward=512)"
+        );
+        // Partial damage (e.g. 50% -> tier 5) awards tiered bitmask `1 << 4 = 16`, sets `is_pass = 0`,
+        // decrements `last_num`, and keeps next difficulty `1002` locked.
+        let mut partial_daily = DailyCopyEngine::default();
+        partial_daily.pending.insert(
+            weak.uid,
+            PendingDailyBattle {
+                copy_type_id: 1,
+                point_id: 1001,
+                brid: 777,
+                reward_tier: 5,
+            },
+        );
+        let pre_partial_copper = weak.copper;
+        let (d_part, d_part_pushes) = partial_daily.pass(&mut weak, 1, 1001, TS).unwrap();
+        assert_eq!(d_part.get("is_pass").and_then(DtoValue::as_u32), Some(0));
+        assert_eq!(
+            d_part.get("reward").and_then(DtoValue::as_u32),
+            Some(1 << 4)
+        );
+        assert_eq!(d_part.get("last_num").and_then(DtoValue::as_u32), Some(1));
+        assert!(!d_part_pushes.is_empty());
+        assert_eq!(weak.copper, pre_partial_copper + 30_000);
+        assert_eq!(
+            partial_daily.attack(&weak, 1, 1002, &mut copy).unwrap_err(),
+            "point_locked"
+        );
+        // Round-based copy type 4: winning in 4 rounds (`reward_tier = 3` < 5) still sets `is_pass = 1`,
+        // awards bit 3 (`1 << 2 = 4`), preserves first-clear `last_num = 2`, and unlocks `4002`.
+        partial_daily.pending.insert(
+            weak.uid,
+            PendingDailyBattle {
+                copy_type_id: 4,
+                point_id: 4001,
+                brid: 778,
+                reward_tier: 3,
+            },
+        );
+        let (d_c4, _) = partial_daily.pass(&mut weak, 4, 4001, TS).unwrap();
+        assert_eq!(d_c4.get("is_pass").and_then(DtoValue::as_u32), Some(1));
+        assert_eq!(d_c4.get("reward").and_then(DtoValue::as_u32), Some(1 << 2));
+        assert_eq!(d_c4.get("last_num").and_then(DtoValue::as_u32), Some(2));
+        assert!(partial_daily.attack(&weak, 4, 4002, &mut copy).is_ok());
         let (d_sweep, _) = daily.one_key_sweep(&mut strong, false, TS).unwrap();
         let pairs = d_sweep.as_array().unwrap();
         assert_eq!(pairs.len(), 1);

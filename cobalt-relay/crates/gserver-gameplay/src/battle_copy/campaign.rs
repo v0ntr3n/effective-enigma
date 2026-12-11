@@ -1669,12 +1669,12 @@ impl Default for DailyCopySlot {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Copy)]
 pub struct PendingDailyBattle {
     pub copy_type_id: u32,
     pub point_id: u32,
     pub brid: u64,
-    pub is_win: bool,
+    pub reward_tier: u8,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -1838,38 +1838,27 @@ impl DailyCopyEngine {
             ),
             &drops,
         );
-        let enemy_total_hp: i64 = team2.iter().map(|u| u.max_hp.max(1)).sum::<i64>().max(1);
-        let dealt: i64 = sim
-            .steps
-            .iter()
-            .filter(|s| {
-                team1.iter().any(|u| u.hid == s.attacker_hid)
-                    && team2.iter().any(|e| e.hid == s.defender_hid)
-            })
-            .map(|s| s.damage.max(0))
-            .sum();
-        if !sim.is_win && dealt > 0 && dealt.saturating_mul(10) >= enemy_total_hp {
-            sim.is_win = true;
-            sim.appraisal = if dealt.saturating_mul(2) >= enemy_total_hp {
-                40
-            } else if dealt.saturating_mul(4) >= enemy_total_hp {
-                30
+        let reward_tier: u8 = if copy_type_id == 4 {
+            if sim.is_win {
+                7u32.saturating_sub(sim.rounds).clamp(1, 5) as u8
             } else {
-                20
-            };
-            sim.stars = sim.stars.max(1);
-            if let DtoValue::Map(ref mut m) = sim.server_attack_dto {
-                m.insert("appraisal".to_owned(), DtoValue::from(sim.appraisal));
-                m.insert("result".to_owned(), DtoValue::from(1u32));
-                m.insert("isWin".to_owned(), DtoValue::from(true));
+                0
             }
-            if let DtoValue::Map(ref mut m) = sim.fight_report_dto {
-                m.insert("appraisal".to_owned(), DtoValue::from(sim.appraisal));
-                m.insert("result".to_owned(), DtoValue::from(1u32));
-                m.insert("isWin".to_owned(), DtoValue::from(true));
-            }
-        }
-        let is_win = sim.is_win;
+        } else if sim.is_win {
+            10
+        } else {
+            let hp: i64 = team2.iter().map(|u| u.max_hp.max(1)).sum::<i64>().max(1);
+            let dmg: i64 = sim
+                .steps
+                .iter()
+                .filter(|s| {
+                    team1.iter().any(|u| u.hid == s.attacker_hid)
+                        && team2.iter().any(|e| e.hid == s.defender_hid)
+                })
+                .map(|s| s.damage.max(0))
+                .sum();
+            (dmg.saturating_mul(10) / hp).clamp(0, 9) as u8
+        };
         let server_dto = std::mem::replace(&mut sim.server_attack_dto, DtoValue::Null);
         copy_engine.record_battle(sim);
         self.pending.insert(
@@ -1878,7 +1867,7 @@ impl DailyCopyEngine {
                 copy_type_id,
                 point_id,
                 brid,
-                is_win,
+                reward_tier,
             },
         );
         Ok(server_dto)
@@ -1894,27 +1883,30 @@ impl DailyCopyEngine {
         if !Self::is_valid_point(copy_type_id, point_id) {
             return Err("invalid_daily_copy_point");
         }
-        let (pend_ctype, pend_pid, pend_win) = {
-            let Some(pending) = self.pending.get(&player.uid) else {
-                return Err("no_pending_battle");
-            };
-            (pending.copy_type_id, pending.point_id, pending.is_win)
+        let Some(pend) = self.pending.get(&player.uid).copied() else {
+            return Err("no_pending_battle");
         };
-        if pend_ctype != copy_type_id || pend_pid != point_id {
+        if pend.copy_type_id != copy_type_id || pend.point_id != point_id {
             return Err("no_pending_battle");
         }
-        if !pend_win {
+        let max_tiers: u8 = if copy_type_id == 4 { 5 } else { 10 };
+        let is_pass = if copy_type_id == 4 {
+            pend.reward_tier > 0
+        } else {
+            pend.reward_tier >= max_tiers
+        };
+        let cur_last = self
+            .slots
+            .get(&(player.uid, copy_type_id))
+            .map_or(2, |s| s.last_num);
+        if pend.reward_tier == 0 || (!is_pass && cur_last == 0) {
             self.pending.remove(&player.uid);
-            let last_num = self
-                .slots
-                .get(&(player.uid, copy_type_id))
-                .map_or(2, |s| s.last_num);
             return Ok((
                 DtoValue::map([
                     ("ret", DtoValue::from("ok")),
                     ("is_pass", DtoValue::from(0u32)),
                     ("reward", DtoValue::from(0u32)),
-                    ("last_num", DtoValue::from(last_num)),
+                    ("last_num", DtoValue::from(cur_last)),
                     ("drop", DtoValue::Map(BTreeMap::new())),
                 ]),
                 Vec::new(),
@@ -1927,26 +1919,37 @@ impl DailyCopyEngine {
                 return Err("point_locked");
             }
             let passed = cur_slot.is_some_and(|s| s.passed_points.contains(&point_id));
-            if passed && cur_slot.is_some_and(|s| s.last_num == 0) {
+            if passed && cur_last == 0 {
                 return Err("daily_copy_no_attempts");
             }
             passed
         };
-        let rewards = Self::point_rewards(copy_type_id, point_id);
+        let mut rewards = Self::point_rewards(copy_type_id, point_id);
+        if pend.reward_tier < max_tiers {
+            let (n, d) = (i64::from(pend.reward_tier), i64::from(max_tiers));
+            for r in &mut rewards {
+                match r {
+                    RewardEntry::Copper(v) => *v = (*v * n / d).max(1),
+                    RewardEntry::HeroSoul(v) => *v = (*v * n as u64 / d as u64).max(1),
+                    RewardEntry::Item { qty, .. } => *qty = ((*qty as i64 * n / d).max(1)) as u32,
+                    _ => {}
+                }
+            }
+        }
         let pushes = grant_rewards_to_player(player, &rewards, now_ts)?;
         self.pending.remove(&player.uid);
         let slot = self.slots.entry((player.uid, copy_type_id)).or_default();
-        if already_passed {
-            slot.last_num -= 1;
-        } else {
+        if is_pass && !already_passed {
             slot.passed_points.insert(point_id);
+        } else {
+            slot.last_num = slot.last_num.saturating_sub(1);
         }
         let last_num = slot.last_num;
         Ok((
             DtoValue::map([
                 ("ret", DtoValue::from("ok")),
-                ("is_pass", DtoValue::from(1u32)),
-                ("reward", DtoValue::from(1u32)),
+                ("is_pass", DtoValue::from(u32::from(is_pass))),
+                ("reward", DtoValue::from(1u32 << (pend.reward_tier - 1))),
                 ("last_num", DtoValue::from(last_num)),
                 ("drop", build_copy_drop_dto(&rewards)),
             ]),

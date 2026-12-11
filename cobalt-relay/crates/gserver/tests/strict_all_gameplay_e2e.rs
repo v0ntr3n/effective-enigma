@@ -980,24 +980,25 @@ fn issue_3_flow_a_copy_battle_and_flow_b_act_star_gift_claim_live_e2e() {
             "invalid_gift_id",
         );
     }
-    client_b.err(
-        "activityStarPlayOpen.receiveGift",
-        vargs![3],
-        "level_not_enough",
-    );
-    for locked_id in [5, 6] {
-        client_a.err(
+    // Starter Lv.10 player (`client_b`) can claim Lv.1 (id 1..4) and Lv.10 (id 5..7)
+    // authentic `starPlay_gift` tiers, while Lv.15 tiers (id 8..10) require Lv.15.
+    for locked_id in [8, 9, 10] {
+        client_b.err(
             "activityStarPlayOpen.receiveGift",
             vargs![locked_id],
             "level_not_enough",
         );
     }
+    let gb5 = client_b.ok_env("activityStarPlayOpen.receiveGift", vargs![5]);
+    assert_catalog_valid("activityStarPlayOpen.receiveGift", &[Value::Int(5)], &gb5);
+    assert_eq!(gb5.ret.i64("id"), Some(5));
 
     let pre_star_gold = mid_user.i64("gold").unwrap();
     let pre_star_copper = parse_copper(&mid_user) as i64;
-    let pre_10010 = sum_bag_template_count(&mid_bag, "item", 10_010);
-    let pre_22202 = sum_bag_template_count(&mid_bag, "item", 22_202);
-    let pre_50406 = sum_bag_template_count(&mid_bag, "soul", 50_406);
+    let pre_29011 = sum_bag_template_count(&mid_bag, "item", 29_011);
+    let pre_29014 = sum_bag_template_count(&mid_bag, "item", 29_014);
+    let pre_27725 = sum_bag_template_count(&mid_bag, "item", 27_725);
+    let pre_33301 = sum_bag_template_count(&mid_bag, "item", 33_301);
 
     let _ = client_a.drain_pushes();
     let g1 = client_a.ok_env("activityStarPlayOpen.receiveGift", vargs![1]);
@@ -1006,7 +1007,7 @@ fn issue_3_flow_a_copy_battle_and_flow_b_act_star_gift_claim_live_e2e() {
     let Value::Array { dense: g1_rw, .. } = g1.ret.get_field("reward").unwrap() else {
         panic!("reward")
     };
-    assert_eq!(g1_rw.len(), 4);
+    assert_eq!(g1_rw.len(), 1);
     let star_pushes = client_a.drain_pushes();
     assert!(star_pushes
         .iter()
@@ -1017,8 +1018,10 @@ fn issue_3_flow_a_copy_battle_and_flow_b_act_star_gift_claim_live_e2e() {
 
     let g4 = client_a.ok_env("activityStarPlayOpen.receiveGift", vargs![4]);
     assert_catalog_valid("activityStarPlayOpen.receiveGift", &[Value::Int(4)], &g4);
+    let g10 = client_a.ok_env("activityStarPlayOpen.receiveGift", vargs![10]);
+    assert_catalog_valid("activityStarPlayOpen.receiveGift", &[Value::Int(10)], &g10);
 
-    for dup_id in [1, 4] {
+    for dup_id in [1, 4, 10] {
         client_a.err(
             "activityStarPlayOpen.receiveGift",
             vargs![dup_id],
@@ -1026,24 +1029,33 @@ fn issue_3_flow_a_copy_battle_and_flow_b_act_star_gift_claim_live_e2e() {
         );
     }
 
-    let post_star_user = client_a.call_rpc("user.getUser", vargs![], false).ret;
-    assert_eq!(post_star_user.i64("gold"), Some(pre_star_gold + 188 + 588));
-    assert_eq!(
-        parse_copper(&post_star_user) as i64,
-        pre_star_copper + 50_000 + 200_000
+    // Authentic `starPlay_sign` level rewards: Lv.20/30 grant 33301/33302; Lv.40/50 locked for Lv.35
+    client_a.ok("activityStarPlaySignOpen.receiveReward", vargs![20]);
+    client_a.err(
+        "activityStarPlaySignOpen.receiveReward",
+        vargs![40],
+        "level_not_enough",
     );
+
+    let post_star_user = client_a.call_rpc("user.getUser", vargs![], false).ret;
+    assert_eq!(post_star_user.i64("gold"), Some(pre_star_gold));
+    assert_eq!(parse_copper(&post_star_user) as i64, pre_star_copper);
     let post_star_bag = client_a.call_rpc("bag.bagInfo", vargs![], false).ret;
     assert_eq!(
-        sum_bag_template_count(&post_star_bag, "item", 10_010),
-        pre_10010 + 20
+        sum_bag_template_count(&post_star_bag, "item", 29_011),
+        pre_29011 + 1
     );
     assert_eq!(
-        sum_bag_template_count(&post_star_bag, "item", 22_202),
-        pre_22202 + 3
+        sum_bag_template_count(&post_star_bag, "item", 29_014),
+        pre_29014 + 1
     );
     assert_eq!(
-        sum_bag_template_count(&post_star_bag, "soul", 50_406),
-        pre_50406 + 35
+        sum_bag_template_count(&post_star_bag, "item", 27_725),
+        pre_27725 + 1
+    );
+    assert_eq!(
+        sum_bag_template_count(&post_star_bag, "item", 33_301),
+        pre_33301 + 1
     );
 
     // === Fresh TCP Reconnect + Cold WAL Server Restart Verification ===
@@ -1081,7 +1093,7 @@ fn issue_3_flow_a_copy_battle_and_flow_b_act_star_gift_claim_live_e2e() {
     );
     assert_eq!(cold_user.i64("level"), Some(i64::from(expected_lv)));
     assert_eq!(cold_user.i64("exp"), Some(expected_exp as i64));
-    assert_eq!(cold_user.i64("gold"), Some(pre_star_gold + 188 + 588));
+    assert_eq!(cold_user.i64("gold"), Some(pre_star_gold));
 
     let cold_copy_list = cold_client.call_rpc("copy.getList", vargs![1], false).ret;
     let cold_c1001 = cold_copy_list
@@ -1110,6 +1122,7 @@ fn issue_3_flow_a_copy_battle_and_flow_b_act_star_gift_claim_live_e2e() {
     let cold_star = cold_client.ok("activityStarPlayOpen.getInfo", vargs![]);
     assert_eq!(cold_star.get_field("1"), Some(&Value::Bool(true)));
     assert_eq!(cold_star.get_field("4"), Some(&Value::Bool(true)));
+    assert_eq!(cold_star.get_field("10"), Some(&Value::Bool(true)));
     cold_client.err_all(&[
         (
             "activityStarPlayOpen.receiveGift",
@@ -1117,8 +1130,13 @@ fn issue_3_flow_a_copy_battle_and_flow_b_act_star_gift_claim_live_e2e() {
             "already_claimed",
         ),
         (
-            "activityStarPlayOpen.receiveGift",
-            vargs![5],
+            "activityStarPlaySignOpen.receiveReward",
+            vargs![20],
+            "already_claimed",
+        ),
+        (
+            "activityStarPlaySignOpen.receiveReward",
+            vargs![50],
             "level_not_enough",
         ),
     ]);
@@ -1128,12 +1146,16 @@ fn issue_3_flow_a_copy_battle_and_flow_b_act_star_gift_claim_live_e2e() {
         sum_bag_template_count(&mid_bag, "item", 17_002)
     );
     assert_eq!(
-        sum_bag_template_count(&cold_bag, "item", 10_010),
-        pre_10010 + 20
+        sum_bag_template_count(&cold_bag, "item", 29_011),
+        pre_29011 + 1
     );
     assert_eq!(
-        sum_bag_template_count(&cold_bag, "soul", 50_406),
-        pre_50406 + 35
+        sum_bag_template_count(&cold_bag, "item", 27_725),
+        pre_27725 + 1
+    );
+    assert_eq!(
+        sum_bag_template_count(&cold_bag, "item", 33_301),
+        pre_33301 + 1
     );
 
     drop(cold_client);
@@ -2258,10 +2280,51 @@ fn wave2_all_playable_modes_pipelined_resilience_and_b08_b19_restart_e2e() {
         ("copy.sweep", vargs![1001, 100101, 10]),
         ("arena.sweep", vargs![1, 5]),
         ("dailytask.getInfo", vargs![]),
-        ("dailytask.receiveTask", vargs![1]),
-        ("dailytask.receiveTask", vargs![2]),
+    ]);
+    // Regression (#39): `dailytask.updateTask` push MUST arrive AFTER the `dailytask.receiveTask` /
+    // `dailytask.receiveAllTask` reply so Lua `TaskProxy:onQuickFetch` never sees `STATUS_COMPLETE`
+    // before calling `dayTaskData:addScore(j.score)`.
+    let (rt_envs, rt_midx, rt_main) = client.call_rpc_with_raw_ordered(
+        "dailytask.receiveTask",
+        vargs![1],
+        None,
+        Some("dailytask.updateTask"),
+    );
+    assert_eq!(rt_main.err, "ok");
+    let rt_pts = rt_main.ret.i64("active_point").unwrap_or(0);
+    assert!(rt_pts >= 15);
+    assert_eq!(rt_main.ret.i64("point"), Some(rt_pts));
+    assert_eq!(rt_main.ret.i64("super_checkin_score"), Some(rt_pts));
+    assert!(
+        rt_envs
+            .iter()
+            .position(|e| e.callback_name.as_deref() == Some("dailytask.updateTask"))
+            .expect("dailytask.updateTask push")
+            > rt_midx,
+        "dailytask.updateTask must arrive after dailytask.receiveTask reply"
+    );
+    let (all_envs, all_midx, all_main) = client.call_rpc_with_raw_ordered(
+        "dailytask.receiveAllTask",
+        vargs![],
+        None,
+        Some("dailytask.updateTask"),
+    );
+    assert_eq!(all_main.err, "ok");
+    let all_pts = all_main.ret.i64("active_point").unwrap_or(0);
+    assert!(all_pts >= rt_pts + 10);
+    assert_eq!(all_main.ret.i64("point"), Some(all_pts));
+    assert!(
+        all_envs
+            .iter()
+            .position(|e| e.callback_name.as_deref() == Some("dailytask.updateTask"))
+            .expect("dailytask.updateTask push on receiveAllTask")
+            > all_midx,
+        "dailytask.updateTask must arrive after dailytask.receiveAllTask reply"
+    );
+    let dt_after = client.ok("dailytask.getInfo", vargs![]);
+    assert_eq!(dt_after.i64("active_point"), Some(all_pts));
+    client.ok_all(&[
         ("dailytask.receiveActivePoint", vargs![20]),
-        ("dailytask.receiveAllTask", vargs![]),
         ("achievements.getShowAchievements", vargs![]),
         ("achievements.fetchPrize", vargs![1]),
         ("eatChicken.getInfo", vargs![]),
@@ -2805,6 +2868,29 @@ fn active_events_instant_buy_welfare_passes_vip_and_wal_restart_e2e() {
         );
     }
     client.ok("activityWeekly.oneKeyRec", vargs![]);
+    let wk_after = client.ok("activityWeekly.getInfo", vargs![]);
+    assert_eq!(
+        wk_after.i64("score"),
+        Some(150),
+        "3 weekly tasks * 50 pts = 150 score"
+    );
+    assert_eq!(
+        wk_after.get_field("vaScore").and_then(|v| v.bool_f("1")),
+        Some(true),
+        "100-pt chest 1 must be claimed at 150 score"
+    );
+    assert!(
+        wk_after
+            .get_field("vaScore")
+            .and_then(|v| v.get_field("2"))
+            .is_none(),
+        "200-pt chest 2 must remain unclaimed at 150 score"
+    );
+    client.err(
+        "activityWeekly.recScoreReward",
+        vargs![2],
+        "invalid_parameter:score_not_enough",
+    );
 
     // VIP Benefits, Growth, Funds & `Hoạt động`
     client.ok_all(&[
@@ -6777,7 +6863,14 @@ fn m4_t5_tier5_iter4_rem5_copy_daily_bag_full_atomicity_strict_all() {
         .i64("uid")
         .unwrap();
     client.ok_str("user.userLogin", vargs![uid as i32], "ok");
-    for gm in ["/level 100", "/gold 50000000", "/vip 10"] {
+    for gm in [
+        "/level 100",
+        "/gold 50000000",
+        "/vip 10",
+        "/hero 102",
+        "/hero 201",
+        "/hero 301",
+    ] {
         client.ok("chat.sendWorld", vargs![1, gm]);
     }
 
@@ -6845,6 +6938,8 @@ fn m4_t5_tier5_iter4_rem5_copy_daily_bag_full_atomicity_strict_all() {
     };
     client.ok("bag.sellItems", vargs![tdense![tdense![sell_gid1, 1]]]);
     let pass_ok = client.ok("copy_daily.pass", vargs![3, 301, Value::empty_array()]);
+    assert_eq!(pass_ok.i64("is_pass"), Some(1));
+    assert_eq!(pass_ok.i64("reward"), Some(1 << 9));
     assert_eq!(pass_ok.i64("last_num"), Some(2));
 
     // Replace the newly created `181_001` stack slot with a non-stackable `182_001` so `treas` is
@@ -8543,6 +8638,27 @@ fn all_event_activity_auto_purchase_matrix_mainline_and_tm_e2e() {
         "crossServerRobGrain.pushNormalPay",
     );
     let rg_info = client.ok("crossServerRobGrain.getInfo", vargs![]);
+    let rg_refresh = client.ok("crossServerRobGrain.refreshMapInfo", vargs![1]);
+    assert_eq!(rg_refresh.str_f("ret"), Some("ok"));
+    let rg_data = rg_refresh.get_field("data").expect("refreshMapInfo.data");
+    assert!(rg_data.get_field("self_cart").is_some());
+    assert!(rg_data.get_field("group_cart").is_some());
+    assert!(rg_data.get_field("fast_cart").is_some());
+    assert!(rg_data.get_field("treasure_cart").is_some());
+    assert!(rg_data.i64("last_refresh_time").unwrap_or(0) > 0);
+
+    // Wave 3/4 regression: GM `/vip 16` must set authentic `vip_exp == 1_000_000` so subsequent
+    // `pay.instantBuy` -> `addVipExp` -> `calculateVip()` never downgrades HUD from VIP 16 to VIP 12.
+    client.ok("chat.sendWorld", vargs![1, "/vip 16"]);
+    let u_v16 = client.ok("user.getUser", vargs![]);
+    assert_eq!(u_v16.i64("vip"), Some(16));
+    assert_eq!(u_v16.i64("vip_exp"), Some(1_000_000));
+    let pay_v16 = client.ok(
+        "pay.instantBuy",
+        vargs![tmap! { "pay_id" => 1004, "pay_price" => 25_000, "pay_type" => "00", "pay_row" => tmap! { "vip_exp" => 60, "base_reward" => 60 } }],
+    );
+    assert_eq!(pay_v16.i64("vip"), Some(16));
+    assert!(pay_v16.i64("vip_exp").unwrap_or(0) >= 1_000_060);
     assert_eq!(
         rg_info.get_field("recharge_info").and_then(|m| m.i64("1")),
         Some(1)

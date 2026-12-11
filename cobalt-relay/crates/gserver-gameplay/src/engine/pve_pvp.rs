@@ -560,7 +560,7 @@ impl GameplayEngine {
                     let dc = if is_tm { tm_daily_copy } else { daily_copy };
                     let out = dc.pass(active_players.get_mut(&uid).unwrap(), cid, pid, now_ts);
                     if out.as_ref().is_ok_and(|(dto, _)| {
-                        dto.get("is_pass").and_then(DtoValue::as_u32) == Some(1)
+                        dto.get("reward").and_then(DtoValue::as_u32).unwrap_or(0) > 0
                     }) {
                         dt(active_daily_task, uid, &[18], 1, client_pushes);
                     }

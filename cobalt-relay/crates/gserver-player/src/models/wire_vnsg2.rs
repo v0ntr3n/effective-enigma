@@ -7,8 +7,8 @@ use crate::json::{jobj, JsonObjReader, JsonValue};
 
 use super::{
     is_authentic_item_pill_tid, normalize_pill_rank_and_level, parse_server_id_from_group,
-    pill_config_cost_items, pill_config_id_for_rank_level, Account, CurrencyType, CurrencyWallet,
-    HeroInstance, PlayerProfile, MAX_LUA_SAFE_INT,
+    pill_config_cost_items, pill_config_id_for_rank_level, vip_exp_for_level, Account,
+    CurrencyType, CurrencyWallet, HeroInstance, PlayerProfile, MAX_LUA_SAFE_INT,
 };
 
 const CLOSE_SWITCHES: [&str; 26] = [
@@ -489,7 +489,7 @@ impl PlayerProfile {
             "level" => self.level,
             "exp" => self.exp,
             "vip" => self.vip,
-            "vip_exp" => self.vip_exp,
+            "vip_exp" => self.vip_exp.max(vip_exp_for_level(self.vip)),
             "is_recharge" => self.is_recharge,
             "gold_recharge_accum_all" => self.gold_recharge_accum_all,
             "va_recharge" => self.build_va_recharge_json(),

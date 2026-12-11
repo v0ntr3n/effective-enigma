@@ -217,6 +217,7 @@ pub(crate) enum FieldSpec {
     DenseInts(&'static [i32]),
     Int(&'static str, u64, u64),
     U64(&'static str, u64),
+    PassScore(u64),
     NonZeroBool(&'static str),
     Nested(&'static str),
     NestedEmptyObjs(&'static str, &'static [&'static str]),
@@ -247,6 +248,24 @@ impl FieldSpec {
             Self::DenseInts(xs) => Value::dense_array(xs.iter().map(|&n| Value::Int(n)).collect()),
             Self::Int(k, def, min_v) => Value::Int(obj_u64(st, k, def).max(min_v) as i32),
             Self::U64(k, def) => u64_to_amf3(obj_u64(st, k, def)),
+            Self::PassScore(per_task) => {
+                let saved = obj_u64(st, "score", 0);
+                let task_cnt = nested_ref(st, "vaTask")
+                    .values()
+                    .filter(|v| v.as_bool().unwrap_or(false) || v.as_u64().unwrap_or(0) > 0)
+                    .count() as u64;
+                let max_chest = nested_ref(st, "vaScore")
+                    .iter()
+                    .filter(|(_, v)| v.as_bool().unwrap_or(false) || v.as_u64().unwrap_or(0) > 0)
+                    .filter_map(|(k, _)| k.parse::<u64>().ok())
+                    .max()
+                    .unwrap_or(0);
+                u64_to_amf3(
+                    saved
+                        .max(task_cnt.saturating_mul(per_task))
+                        .max(max_chest.saturating_mul(100)),
+                )
+            }
             Self::NonZeroBool(k) => Value::Bool(obj_u64(st, k, 0) > 0),
             Self::Nested(k) => nested_amf_ref(st, k),
             Self::NestedEmptyObjs(k, keys) => {
@@ -353,14 +372,14 @@ pub(crate) const WEEK_FUND_FIELDS: &[(&str, FieldSpec)] = &[
     ("all_reward", FieldSpec::Int("all_reward", 0, 0)),
 ];
 pub(crate) const WEEKLY_PASS_FIELDS: &[(&str, FieldSpec)] = &[
-    ("score", FieldSpec::U64("score", 0)),
+    ("score", FieldSpec::PassScore(50)),
     ("daily_task_finish", FieldSpec::ConstInt(5)),
     ("recharge", FieldSpec::Int("recharge", 0, 0)),
     ("vaScore", FieldSpec::Nested("vaScore")),
     ("vaTask", FieldSpec::Nested("vaTask")),
 ];
 pub(crate) const MONTHLY_PASS_FIELDS: &[(&str, FieldSpec)] = &[
-    ("score", FieldSpec::U64("score", 0)),
+    ("score", FieldSpec::PassScore(150)),
     ("va_activity_num", FieldSpec::DenseInts(&[100, 100, 100])),
     ("recharge", FieldSpec::Int("recharge", 0, 0)),
     ("vaScore", FieldSpec::Nested("vaScore")),

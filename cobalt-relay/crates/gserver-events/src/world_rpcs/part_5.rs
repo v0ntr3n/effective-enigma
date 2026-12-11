@@ -72,6 +72,7 @@ pub(super) fn try_handle(env: &mut WorldRpcEnv<'_>) -> Option<WorldRpcOutput> {
                             .caller_envelopes
                             .push(crate::build_user_update_env(p, false, now_i64));
                     }
+                    env.gameplay.daily_task.ensure_day(uid, now_ts);
                     if let Some(tp) = env.gameplay.daily_task.record_progress_push(uid, 42, times) {
                         reply.caller_envelopes.push(
                             S2cEnvelope::push("dailytask.updateTask", dto_to_amf3(&tp.ret, true))

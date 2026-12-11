@@ -1194,6 +1194,59 @@ pub(super) mod unit_tests {
             cg_after.get_guild_info(p2.uid, &all_players, TS + 6),
             DtoValue::from("not_In_Guild")
         );
+
+        // Daily contribution rollover: `contri_num` and `va_info["1"]["progress"]` / `guild_progress`
+        // both match on the contribution day and both reset to 0 on the next UTC+7 day while `curr_exp` persists.
+        let mut cg_daily = CrossGuildEngine::new();
+        let mut p3 = make_geared_lv_player(9150, "Builder", 1, 60);
+        p3.gold = 5_000;
+        p3.copper = 1_000_000_000;
+        let (cr3, _) = cg_daily.create_guild(&mut p3, "Daily", TS).unwrap();
+        assert_eq!(cr3.get("ret").and_then(DtoValue::as_str), Some("ok"));
+        let mut map3 = BTreeMap::from([(p3.uid, p3.clone())]);
+        cg_daily.contribute(&mut p3, 3, TS + 10).unwrap();
+        map3.insert(p3.uid, p3.clone());
+        let g_same = cg_daily.get_guild_info(p3.uid, &map3, TS + 20);
+        let m_same = cg_daily.get_member_info(p3.uid, None, None, &map3, TS + 20);
+        assert_eq!(g_same.get("contri_num").and_then(DtoValue::as_u32), Some(1));
+        assert_eq!(
+            g_same
+                .get("va_info")
+                .and_then(|v| v.get("1"))
+                .and_then(|v| v.get("progress"))
+                .and_then(DtoValue::as_u64),
+            Some(1_500)
+        );
+        assert_eq!(m_same.get("contri_num").and_then(DtoValue::as_u32), Some(1));
+        assert_eq!(
+            m_same.get("guild_progress").and_then(DtoValue::as_u64),
+            Some(1_500)
+        );
+        let next_day = TS + 86_400;
+        let g_next = cg_daily.get_guild_info(p3.uid, &map3, next_day);
+        let m_next = cg_daily.get_member_info(p3.uid, None, None, &map3, next_day);
+        assert_eq!(g_next.get("contri_num").and_then(DtoValue::as_u32), Some(0));
+        assert_eq!(
+            g_next
+                .get("va_info")
+                .and_then(|v| v.get("1"))
+                .and_then(|v| v.get("progress"))
+                .and_then(DtoValue::as_u64),
+            Some(0)
+        );
+        assert_eq!(
+            g_next.get("curr_exp").and_then(DtoValue::as_u64),
+            Some(1_500)
+        );
+        assert_eq!(m_next.get("contri_num").and_then(DtoValue::as_u32), Some(0));
+        assert_eq!(
+            m_next.get("guild_progress").and_then(DtoValue::as_u64),
+            Some(0)
+        );
+        assert_eq!(
+            m_next.get("contri_type").and_then(DtoValue::as_u32),
+            Some(0)
+        );
     }
 
     #[test]

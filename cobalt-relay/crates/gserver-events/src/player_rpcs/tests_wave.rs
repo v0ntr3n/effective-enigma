@@ -1155,3 +1155,51 @@ fn ranklist_praise_and_world_champion_praise_persist_across_reloads() {
 
     let _ = std::fs::remove_dir_all(&tmp_dir);
 }
+
+#[test]
+fn activity_weekly_pass_score_matches_authentic_50pt_tasks_and_normalizes_legacy_state() {
+    let now_ts = 1_770_000_000u64;
+    let (tmp_dir, mut store, mut gameplay, data_store, uid) = boot_player_env(
+        "activity_weekly_pass_score_norm",
+        "pid_wk_norm",
+        "WeeklyNorm",
+        now_ts,
+    );
+
+    store
+        .mutate_player(uid, now_ts, |p| {
+            let mut st = std::collections::BTreeMap::new();
+            st.insert("recharge".into(), PlayerJson::from(1u64));
+            st.insert("score".into(), PlayerJson::from(30u64));
+            let mut vt = std::collections::BTreeMap::new();
+            let mut vs = std::collections::BTreeMap::new();
+            for k in ["1", "2", "3"] {
+                vt.insert(k.into(), PlayerJson::Bool(true));
+                vs.insert(k.into(), PlayerJson::Bool(true));
+            }
+            st.insert("vaTask".into(), PlayerJson::Object(vt));
+            st.insert("vaScore".into(), PlayerJson::Object(vs));
+            p.event_state
+                .insert("act_weekly".into(), PlayerJson::Object(st));
+            Ok(())
+        })
+        .expect("seed legacy act_weekly");
+
+    let info = call(
+        &mut store,
+        &mut gameplay,
+        &data_store,
+        uid,
+        now_ts + 1,
+        1,
+        "activityWeekly.getInfo",
+        vec![],
+    )
+    .expect("activityWeekly.getInfo");
+    assert_eq!(
+        info.ret.get_field("score").and_then(Value::as_i64),
+        Some(300)
+    );
+
+    let _ = std::fs::remove_dir_all(&tmp_dir);
+}

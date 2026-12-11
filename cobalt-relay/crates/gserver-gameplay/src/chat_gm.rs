@@ -239,7 +239,7 @@ pub fn execute_gm_command(
         }
         GmCommand::Vip(vip_lv) => {
             player.vip = vip_lv;
-            player.vip_exp = u64::from(vip_lv) * 1_000;
+            player.vip_exp = gserver_player::vip_exp_for_level(vip_lv);
             client_pushes.push(PlayerState::build_user_update_push([("vip", DtoValue::from(player.vip)), ("vip_exp", DtoValue::from(player.vip_exp))], now_ts));
             town_broadcasts.extend(town_mgr.sync_player_appearance(player, now_ts));
             format!("[GM] VIP level set -> VIP {}", player.vip)

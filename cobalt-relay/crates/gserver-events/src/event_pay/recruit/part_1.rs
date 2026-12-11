@@ -40,14 +40,14 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 Ok(opt) => opt.unwrap_or(1),
                 Err(code) => return rpc_err(code),
             };
-            if !(1..=10).contains(&id) {
+            let (sk, coin_pt, per_task, max_id, pill_tid) = match m {
+                "activityWeekly.recTaskReward" => ("act_weekly", 73u32, 50u64, 3u32, 22_102u32),
+                "activityMonthly.recTaskReward" => ("act_monthly", 74u32, 150u64, 10u32, 22_202u32),
+                _ => ("act_beauty", 90u32, 150u64, 10u32, 16_012u32),
+            };
+            if !(1..=max_id).contains(&id) {
                 return rpc_err("invalid_task_id");
             }
-            let (sk, coin_pt, pill_tid) = match m {
-                "activityWeekly.recTaskReward" => ("act_weekly", 73u32, 22_102u32),
-                "activityMonthly.recTaskReward" => ("act_monthly", 74u32, 22_202u32),
-                _ => ("act_beauty", 90u32, 16_012u32),
-            };
             ctx.mutate_sync_ok(|p| {
                 let mut st = get_sub_obj(p, sk);
                 let mut vt = obj_nested(&st, "vaTask");
@@ -58,7 +58,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 vt.insert(k, PlayerJson::Bool(true));
                 st.insert("vaTask".into(), PlayerJson::Object(vt));
                 set_sub_obj(p, sk, st);
-                Ok(grant_triplets(p, &[(coin_pt, 0, 10), (4, pill_tid, 1)], now_ts)?.0)
+                Ok(grant_triplets(p, &[(coin_pt, 0, per_task), (4, pill_tid, 2)], now_ts)?.0)
             })
         }
 
@@ -69,20 +69,20 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 Ok(opt) => opt.unwrap_or(1),
                 Err(code) => return rpc_err(code),
             };
-            if !(1..=15).contains(&id) {
+            let (sk, max_id) = match m {
+                "activityWeekly.recScoreReward" => ("act_weekly", 5u32),
+                "activityMonthly.recScoreReward" => ("act_monthly", 15u32),
+                _ => ("act_beauty", 15u32),
+            };
+            if !(1..=max_id).contains(&id) {
                 return rpc_err("invalid_score_id");
             }
-            let sk = match m {
-                "activityWeekly.recScoreReward" => "act_weekly",
-                "activityMonthly.recScoreReward" => "act_monthly",
-                _ => "act_beauty",
-            };
             ctx.mutate_sync_ok(|p| {
                 let mut st = get_sub_obj(p, sk);
                 if obj_u64(&st, "recharge", 0) == 0 {
                     return Err(PlayerError::InvalidParameter("pass_not_recharged".into()));
                 }
-                if obj_u64(&st, "score", 0) < u64::from(id) * 10 {
+                if obj_u64(&st, "score", 0) < u64::from(id) * 100 {
                     return Err(PlayerError::InvalidParameter("score_not_enough".into()));
                 }
                 let mut vs = obj_nested(&st, "vaScore");
@@ -103,10 +103,10 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
         }
 
         "activityWeekly.oneKeyRec" | "activityMonthly.oneKeyRec" | "activityBeauty.oneKeyRec" => {
-            let (sk, coin_pt) = match m {
-                "activityWeekly.oneKeyRec" => ("act_weekly", 73u32),
-                "activityMonthly.oneKeyRec" => ("act_monthly", 74u32),
-                _ => ("act_beauty", 90u32),
+            let (sk, coin_pt, per_task, max_score_id) = match m {
+                "activityWeekly.oneKeyRec" => ("act_weekly", 73u32, 50u64, 5u32),
+                "activityMonthly.oneKeyRec" => ("act_monthly", 74u32, 150u64, 15u32),
+                _ => ("act_beauty", 90u32, 150u64, 15u32),
             };
             ctx.mutate_sync_ok(|p| {
                 let mut delta = BagDelta::new();
@@ -117,8 +117,8 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                     let k = id.to_string();
                     if !obj_bool(&vt, &k, false) {
                         vt.insert(k, PlayerJson::Bool(true));
-                        rw.push((coin_pt, 0, 10));
-                        rw.push((4, 22_102, 1));
+                        rw.push((coin_pt, 0, per_task));
+                        rw.push((4, 22_102, 2));
                     }
                 }
                 st.insert("vaTask".into(), PlayerJson::Object(vt));
@@ -131,9 +131,9 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                     let sc = obj_u64(&st2, "score", 0);
                     let mut vs = obj_nested(&st2, "vaScore");
                     let mut srw = Vec::new();
-                    for id in 1..=3u32 {
+                    for id in 1..=max_score_id {
                         let k = id.to_string();
-                        if sc >= u64::from(id) * 10 && !obj_bool(&vs, &k, false) {
+                        if sc >= u64::from(id) * 100 && !obj_bool(&vs, &k, false) {
                             vs.insert(k, PlayerJson::Bool(true));
                             srw.push((2, 0, 100));
                         }

@@ -245,7 +245,9 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
         }),
 
         "activityStarPlaySignOpen.receiveReward" => {
-            let Some(req_lv) = parse_positive_u32_arg(req.args.first()).filter(|lv| ACT_STAR_SIGN_LEVELS.contains(lv)) else {
+            let Some(&(req_lv, gift_tid)) = parse_positive_u32_arg(req.args.first())
+                .and_then(|lv| ACT_STAR_SIGN_TIERS.iter().find(|&&(t_lv, _)| t_lv == lv))
+            else {
                 return rpc_err("invalid_level_tier");
             };
             let Some(cur) = ctx.store.get_player(uid) else { return rpc_err("player_missing") };
@@ -254,8 +256,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
 
             ctx.mutate_sync(
                 |p| {
-                    p.grant_currency(CurrencyType::Gold, 100, now_ts);
-                    let (_, delta) = p.add_item_with_delta(17_002, 5, now_ts)?;
+                    let (_, delta) = p.add_item_with_delta(gift_tid, 1, now_ts)?;
                     p.act_star_sign_claimed.push(req_lv);
                     p.act_star_sign_claimed.sort_unstable();
                     p.act_star_sign_claimed.dedup();
@@ -266,8 +267,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                         "ret" => "ok",
                         "lv" => req_lv as i32,
                         "reward" => Value::dense_array(vec![
-                            Value::dense_array(vec![Value::Int(2), Value::Int(0), Value::Int(100)]),
-                            Value::dense_array(vec![Value::Int(4), Value::Int(17_002), Value::Int(5)]),
+                            Value::dense_array(vec![Value::Int(4), Value::Int(gift_tid as i32), Value::Int(1)]),
                         ]),
                     )
                 },

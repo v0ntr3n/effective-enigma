@@ -118,6 +118,7 @@ pub struct CrossGuildRecord {
     pub leader_level: u32,
     pub contri_num: u32,
     pub contri_day_bucket: u64,
+    pub daily_progress: u64,
     pub impeach_uids: BTreeSet<u64>,
     pub clan_uname_change_num: u32,
     pub is_npc: bool,
@@ -222,6 +223,7 @@ impl CrossGuildEngine {
                 leader_level: 120,
                 contri_num: 0,
                 contri_day_bucket: 0,
+                daily_progress: 0,
                 impeach_uids: BTreeSet::new(),
                 clan_uname_change_num: 0,
                 is_npc: true,
@@ -287,6 +289,15 @@ impl CrossGuildEngine {
         }
     }
 
+    #[inline]
+    fn daily_contri(guild: &CrossGuildRecord, day: u64) -> (u32, u64) {
+        if guild.contri_day_bucket == day {
+            (guild.contri_num, guild.daily_progress)
+        } else {
+            (0, 0)
+        }
+    }
+
     fn build_guild_info_dto(
         guild: &CrossGuildRecord,
         member: &CrossGuildMemberRecord,
@@ -294,16 +305,12 @@ impl CrossGuildEngine {
         now_ts: u64,
     ) -> DtoValue {
         let day = Self::day_bucket(now_ts);
-        let contri_num = if guild.contri_day_bucket == day {
-            guild.contri_num
-        } else {
-            0
-        };
+        let (contri_num, daily_progress) = Self::daily_contri(guild, day);
         let va_info = DtoValue::map([(
             "1",
             DtoValue::map([
                 ("level", DtoValue::from(guild.guild_level)),
-                ("progress", DtoValue::from(guild.curr_exp)),
+                ("progress", DtoValue::from(daily_progress)),
             ]),
         )]);
         DtoValue::map([
@@ -361,11 +368,7 @@ impl CrossGuildEngine {
         now_ts: u64,
     ) -> DtoValue {
         let day = Self::day_bucket(now_ts);
-        let contri_num = if guild.contri_day_bucket == day {
-            guild.contri_num
-        } else {
-            0
-        };
+        let (contri_num, daily_progress) = Self::daily_contri(guild, day);
         let contri_type = if member.contri_day_bucket == day {
             member.contri_type
         } else {
@@ -393,7 +396,7 @@ impl CrossGuildEngine {
             ("join_time", DtoValue::from(member.join_time)),
             ("contri_total", DtoValue::from(member.contri_total)),
             ("contri_type", DtoValue::from(contri_type)),
-            ("guild_progress", DtoValue::from(guild.curr_exp)),
+            ("guild_progress", DtoValue::from(daily_progress)),
             ("va_reward_type", DtoValue::Array(va_reward)),
             ("contri_num", DtoValue::from(contri_num)),
             ("member_limit", DtoValue::from(Self::MEMBER_LIMIT)),
@@ -653,6 +656,7 @@ impl CrossGuildEngine {
             leader_level: player.level.max(1),
             contri_num: 0,
             contri_day_bucket: 0,
+            daily_progress: 0,
             impeach_uids: BTreeSet::new(),
             clan_uname_change_num: 0,
             is_npc: false,
@@ -1392,6 +1396,7 @@ impl CrossGuildEngine {
         if guild.contri_day_bucket != day {
             guild.contri_day_bucket = day;
             guild.contri_num = 0;
+            guild.daily_progress = 0;
         }
         let Some(member) = guild.members.get_mut(&player.uid) else {
             return Ok((DtoValue::from("not_In_Guild"), Vec::new()));
@@ -1401,11 +1406,13 @@ impl CrossGuildEngine {
         }
         let tier = build_type.clamp(1, 3);
         let gain_contri = u64::from(tier) * 200;
+        let gain_prog = u64::from(tier) * 500;
         member.contri_day_bucket = day;
         member.contri_type = tier;
         member.contri_total = member.contri_total.saturating_add(gain_contri);
         guild.contri_num += 1;
-        guild.curr_exp = guild.curr_exp.saturating_add(u64::from(tier) * 500);
+        guild.daily_progress = guild.daily_progress.saturating_add(gain_prog);
+        guild.curr_exp = guild.curr_exp.saturating_add(gain_prog);
         guild.state_seq = guild.state_seq.saturating_add(1);
         player.cross_guild_coin = player.cross_guild_coin.saturating_add(gain_contri);
         let pushes = vec![PushPacket::new(
@@ -1690,6 +1697,10 @@ impl CrossGuildEngine {
                 "contri_day_bucket".to_owned(),
                 DtoValue::from(guild.contri_day_bucket),
             ),
+            (
+                "daily_progress".to_owned(),
+                DtoValue::from(guild.daily_progress),
+            ),
             ("is_npc".to_owned(), DtoValue::from(guild.is_npc)),
             (
                 "next_apply_qid".to_owned(),
@@ -1762,6 +1773,7 @@ impl CrossGuildEngine {
             leader_level: get_u32(gm, "leader_level", 1),
             contri_num: get_u32(gm, "contri_num", 0),
             contri_day_bucket: get_u64(gm, "contri_day_bucket", 0),
+            daily_progress: get_u64(gm, "daily_progress", get_u64(gm, "curr_exp", 0)),
             impeach_uids: gm
                 .get("impeach_uids")
                 .and_then(DtoValue::as_array)
@@ -2009,6 +2021,7 @@ impl CrossGuildEngine {
             entry.clan_uname_change_num = parsed.clan_uname_change_num;
             entry.contri_num = parsed.contri_num;
             entry.contri_day_bucket = parsed.contri_day_bucket;
+            entry.daily_progress = parsed.daily_progress;
             entry.state_seq = incoming_seq.max(entry.state_seq);
             if gm.get("dynamics").and_then(DtoValue::as_array).is_some() {
                 entry.dynamics = parsed.dynamics;
@@ -2045,53 +2058,5 @@ impl CrossGuildEngine {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::player::BagCategory;
-
-    #[test]
-    fn rem5_cross_guild_sign_and_get_reward_are_atomic_on_bag_full() {
-        const TS: u64 = 1_700_000_000;
-        let mut cg = CrossGuildEngine::new();
-        let mut p = PlayerState::new(901, "GuildAtomicTester", 1);
-        p.level = 50;
-        p.gold = 10_000;
-        p.copper = 1_000_000_000;
-
-        let (create_ret, _) = cg.create_guild(&mut p, "Atomic", TS).unwrap();
-        assert_eq!(create_ret.get("ret").and_then(DtoValue::as_str), Some("ok"));
-        let gid = cg.player_guild[&p.uid];
-        let seq_before = cg.guilds[&gid].state_seq;
-        let dyn_len_before = cg.guilds[&gid].dynamics.len();
-
-        for cat in BagCategory::ALL {
-            p.bag.grid_max.insert(cat, 0);
-        }
-        assert_eq!(cg.sign(&mut p, TS).unwrap_err(), "bag_full");
-        let g = &cg.guilds[&gid];
-        let m = &g.members[&p.uid];
-        assert_eq!(
-            (m.last_sign_day, m.sign_num, g.curr_exp, g.guild_level),
-            (0, 0, 0, 1)
-        );
-        assert_eq!(
-            (g.dynamics.len(), g.state_seq, p.cross_guild_level),
-            (dyn_len_before, seq_before, 1)
-        );
-
-        assert_eq!(cg.get_reward(&mut p, 1, TS).unwrap_err(), "bag_full");
-        assert!(cg.guilds[&gid].members[&p.uid].va_reward_type.is_empty());
-        assert_eq!(cg.guilds[&gid].state_seq, seq_before);
-
-        for cat in BagCategory::ALL {
-            p.bag.grid_max.insert(cat, 300);
-        }
-        assert_eq!(cg.sign(&mut p, TS).expect("sign").0.as_str(), Some("ok"));
-        assert_eq!(cg.guilds[&gid].members[&p.uid].sign_num, 1);
-        assert_eq!(
-            cg.get_reward(&mut p, 1, TS).expect("get_reward").0.as_str(),
-            Some("ok")
-        );
-        assert!(cg.guilds[&gid].members[&p.uid].va_reward_type.contains(&1));
-    }
-}
+#[path = "tests_cross_guild.rs"]
+mod tests;

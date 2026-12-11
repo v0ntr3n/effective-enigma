@@ -508,6 +508,11 @@ impl GameplayEngine {
         }
 
         let is_tm = use_tm_realm || wire_is_tm;
+        if is_tm {
+            self.tm_daily_task.ensure_day(uid, now_ts);
+        } else {
+            self.daily_task.ensure_day(uid, now_ts);
+        }
         let mut client_pushes = Vec::new();
         let mut peer_pushes = Vec::new();
 

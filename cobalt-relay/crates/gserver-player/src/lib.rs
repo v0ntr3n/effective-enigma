@@ -25,9 +25,10 @@ pub use formation::{
 };
 pub use json::{JsonObjReader, JsonValue};
 pub use models::{
-    parse_server_id_from_group, to_vnsg2_other_position_info, vip_level_from_exp, Account,
-    CurrencyType, CurrencyWallet, EquippedItem, Gender, HeroInstance, PlayerProfile,
-    StarterHeroSeed, StarterItemSeed, StarterPackConfig, MAX_LUA_SAFE_INT, VIP_RECHARGE_REQUIRE,
+    parse_server_id_from_group, to_vnsg2_other_position_info, vip_exp_for_level,
+    vip_level_from_exp, Account, CurrencyType, CurrencyWallet, EquippedItem, Gender, HeroInstance,
+    PlayerProfile, StarterHeroSeed, StarterItemSeed, StarterPackConfig, MAX_LUA_SAFE_INT,
+    VIP_RECHARGE_REQUIRE,
 };
 pub use mutations::{
     ArmReinforceOutcome, ArmReinforceStep, ArmUpgradeOutcome, AwakeUpgradeOutcome,

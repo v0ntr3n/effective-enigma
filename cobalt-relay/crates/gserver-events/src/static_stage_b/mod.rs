@@ -458,6 +458,16 @@ pub fn stage_b_static_reply(method: &str, now_ts: u64, now_i64: i64) -> Option<V
         | "jointSkillCopy.getCopy"
         | "statueCopy.getCopy" => vmap! { "va_copy" => ea() },
         "clanRobGrain.getMapData" => vmap! { "guild_grain" => 0, "cars" => ea() },
+        "crossServerRobGrain.refreshMapInfo" | "crossServerRobGrain.getCartListByCGID" => vmap! {
+            "ret" => "ok",
+            "data" => vmap! {
+                "self_cart" => ea(),
+                "group_cart" => ea(),
+                "fast_cart" => ea(),
+                "treasure_cart" => ea(),
+                "last_refresh_time" => u64_to_amf3(now_ts),
+            },
+        },
         "messageBoard.getMessageRecord" => vmap! { "count" => 0, "message" => ea() },
         "huntDeer.enterHall" => vmap! {
             "city_id" => 1,

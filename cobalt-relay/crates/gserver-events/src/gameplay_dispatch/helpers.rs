@@ -219,6 +219,8 @@ pub fn assemble_ordered_caller_envelopes(
             Some(
                 "user.updateUser"
                     | "tmUser.updateUser"
+                    | "dailytask.updateTask"
+                    | "tmDailytask.updateTask"
                     | "dailyDiscount.normalUpdate"
                     | "tmDailyDiscount.normalUpdate"
                     | "dailyDiscount.preBuyUpdate"
@@ -459,6 +461,7 @@ pub fn apply_daily_task_credits(
     };
     let mut changed = false;
     let now_i64 = ctx.now_ts as i64;
+    dt.ensure_day(ctx.uid, ctx.now_ts);
     for (task_id, add_num) in credits {
         if let Some(tp) = dt.record_progress_push(ctx.uid, task_id, add_num) {
             out_pushes.push(
