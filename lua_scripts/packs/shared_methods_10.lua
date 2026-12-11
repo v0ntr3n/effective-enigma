@@ -278,8 +278,8 @@ end S[6853]=function(a)a._curNum=a._dataClass._myGift[a.id]a.lb_num:setText(a._c
 ~=1)a.tfd_useNum:setText(a._useNum)if a._curNum==0 then g.util:shader(a.btn_use,1)a.btn_use:setTouchEnabled(false)else g.util:shader(
 a.btn_use,0)a.btn_use:setTouchEnabled(true)end end S[6854]=function(a)a._pageNavigator=PageNavigator:new()a._pageNavigator:regUI(
 nil,nil,nil,true,g.soundConst.SOUND_BAG_OPEN_GRID_BTN)local b=g.databaseManager.currentConfigReader:getShopDefaultNum()
-local c=g.databaseManager.currentConfigReader:getShopLowerLimit()local d=g.mainData.userdata.gold a._pageNavigator:regPageInfo(
-d,1)a._pageNavigator:setCurrentPage(c)a.lb_cost:setText(a._pageNavigator:getCurrentPage())end S[6855]=function(a)a.cellPanel
+local c=g.databaseManager.currentConfigReader:getShopLowerLimit()local d=tonumber(g.mainData.userdata.gold)or 0 local p=a._proxy and a._proxy._quickBuyPrefs local sg=(p and tonumber(p.goldLimit)or 0)local cur=(sg>=c)and sg or c a._pageNavigator:regPageInfo(
+math.max(d,cur,c),1)a._pageNavigator:setCurrentPage(cur)a.lb_cost:setText(a._pageNavigator:getCurrentPage())end S[6855]=function(a)a.cellPanel
 =g.baseJsonUI:new("UI_rankList_leftMeau")a:addChild(a.cellPanel)a.cellBtn=a.cellPanel:getUIByName("Button_meau")a.cellBtn:enableTitleStroke(
 ccc3(0,0,0),1,true)a.cellBtn:setBright(true)a:setSize(a.cellPanel:getSize())a.cellPanel:addEvent(a:createEventTable())a.cellPanel:addTouchBeginSoundMap(
 a:createTabSound())end S[6856]=function(a)a.panel=g.baseJsonUI:new("UI_emptyBag_Cell")a.img_icon=a.panel:getUIByName(
@@ -2170,7 +2170,7 @@ a:addChild(b)a.label_name=b:getUIByName("Label_name")a.label_level=b:getUIByName
 true)end S[7462]=function(a,b)if a["_isSelect"..b]then a["_isSelect"..b]=false a["img_select"..b]:setVisible(false)if b
 ==3 then a.img_bg:setVisible(false)end else if b==3 then local c=g.mainData.userdata.gold local d=g.databaseManager.currentConfigReader:getShopLowerLimit()
 if c>=d then a.img_bg:setVisible(true)else a.img_bg:setVisible(false)g.alertSuspend:showAlert(string.format(lang(
-"translate_1623"),d))return end end a["_isSelect"..b]=true a["img_select"..b]:setVisible(true)end end S[7463]=function(a,
+"translate_1623"),d))return end end a["_isSelect"..b]=true a["img_select"..b]:setVisible(true)end if a._proxy and a._proxy.saveQuickBuySettings then a._proxy:saveQuickBuySettings(a._isSelect1,a._isSelect2,a._isSelect3,a._pageNavigator and a._pageNavigator:getCurrentPage()or 0)end end S[7463]=function(a,
 b)local c=a.heroInfo:getMotionId()a:loadArmatureRes(c)local d=a.heroInfo:getIsDress()local e=a.heroInfo["record"][
 "spine_effect"]local f=a.heroInfo:getMotionEffect()if a.heroInfo.isProtagonist then local _hm=g.databaseManager.heroModelReader:getRowById(
 c);f=_hm and _hm["motion_effect"]or f end if d then e=nil end local h={type=g.modelConst.MT_NPC,motion_id=c,npcData={},

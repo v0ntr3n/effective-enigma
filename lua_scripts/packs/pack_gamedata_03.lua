@@ -2517,7 +2517,7 @@ HeroInfo:new()e:init(d)a.heroInfoMap[e.hid]=e if(e.isProtagonist==true)then a:se
 "htid"],1)a:updateNum(1)end end function updateHtidMap(a,b,c)local d=a.htidMap[b]or 0 a.htidMap[b]=d+c end function
 updateNum(a,b)a.num=a.num or 0 a.num=a.num+b end function getHtidNum(a,b)return a.htidMap[b]or 0 end function
 regPushCallback(a)local b=function(b)a:addNewHero(b)end g.network:regPushCallback(g.netConst.SC_HERO_NEW,b,true)end
-function addNewHero(a,b)for c,d in pairs(b)do local e=HeroInfo:new()e:init(d)a.heroInfoMap[e.hid]=e a:updateHtidMap(e[
+function addNewHero(a,b)local tc=rawget(_G,"TMContext")if tc and tc.isActive and tc.isActive()then return tc.withMainGlobals(a.addNewHero,a,b)end for c,d in pairs(b)do local e=HeroInfo:new()e:init(d)a.heroInfoMap[e.hid]=e a:updateHtidMap(e[
 "htid"],1)a:updateNum(1)if(e:getQuality()>2)then e.isNew=true a.newHeroInfoMap[e.hid]=e end end sendNotification(g.
 noteConst.HERO_NEW)a:checkRedPoint()g.mainData.heroFormationData:updateState()FormationTipUtil:showFcTip()end function
 checkRedPoint(a)sendNotification(g.menuConst.NOTE_MAIN_MENU_SHOW_RED_POINT,{key=g.menuConst.MAIN_MENU_WUJIANG,isNew=a:

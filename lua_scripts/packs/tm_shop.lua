@@ -55,7 +55,7 @@ elseif a.shopType==g.shopConst.SHOP_TYPE_NATIONALWAR then return g.shopConst.NOT
 then return g.shopConst.NOTE_UNIFYWORLD_REFRESH elseif a.shopType==g.shopConst.SHOP_TYPE_FIRSTRIDE then return g.shopConst.NOTE_FIRSTRIDE_REFRESH
 elseif a.shopType==g.shopConst.SHOP_TYPE_SOARINGCOPY then return g.shopConst.NOTE_SHOP_SOARINGCOPY_REFRESH elseif a.shopType
 ==g.shopConst.SHOP_TYPE_QUSHUIYAN then return g.shopConst.NOTE_SHOP_QUSHUIYAN_REFRESH elseif a.shopType==g.shopConst_TM.SHOP_TYPE_TREASURE
-then return g.shopConst_TM.NOTE_SHOP_TREASURE_REFRESH end end function quickBuy(a,b,c,d,e)local f={}local h={}for i,j in
+then return g.shopConst_TM.NOTE_SHOP_TREASURE_REFRESH end end function quickBuy(a,b,c,d,e)if a.saveQuickBuySettings then a:saveQuickBuySettings(nil,nil,nil,c)end local f={}local h={}for i,j in
 pairs(a.selectedItemsMap)do table.insert(f,i)end for k,l in pairs(a.selectedHerosMap)do table.insert(h,k)end g.network:sendMsg(
 "tmShop.quickBuy",function(b,c)a:onQuickBuy(b,c)if e then e()end end,{a.shopType,f,h,b,c,d})end function onQuickBuy(a,b,
 c)if b then local d={}local e=0 for f,h in pairs(b["costType"])do if f==g.shopConst.SHOP_REFRESH_TYPE_FREE then a.bindableData.refresh_free_num
@@ -69,7 +69,7 @@ o)table.insert(d,o)end if e~=0 then local p=g.shopManager_TM:findDBShopConfigByI
 table.insert(d,{g.priceTypeConst.ITEM,p,e})end local q={}for r,s in pairs(b["reward"])do local t=tonumber(r)for u,v in
 pairs(s)do if t==5 then for w=1,v do table.insert(q,{t,tonumber(u),1})end else table.insert(q,{t,tonumber(u),v})end end
 end sendNotification(g.noteConst_TM.NOTE_SHOP_QUICK_BUY_OK,{refreshNum=i,costTb=d,reward=q,shop=a.shopType})
-sendNotification(a:getNoteCommandRefresh(),{refreshType="auto"})end end function quickCommonBuy(a,b)local c=a:getCommonQuickTb()
+sendNotification(a:getNoteCommandRefresh(),{refreshType="auto"})end end function quickCommonBuy(a,b)if a.saveCommonQuickBuyData then a:saveCommonQuickBuyData()end local c=a:getCommonQuickTb()
 local d=a:getNormalAutoBuyGoldLimit()g.network:sendMsg("tmShop.normalShopAutoBuy",function(c,d)a:onQuickCommonBuy(c,d,b)
 end,{a.shopType,c,d})end function quickCommonBuyAssistant(a,b)local c=a:getCommonQuickTb()local d=a:getNormalAutoBuyGoldLimit()
 g.network:sendMsg("tmShop.normalShopAutoBuy",function(c,d)a:onQuickCommonBuyAssistant(c,d,b)end,{a.shopType,c,d})end
@@ -162,7 +162,7 @@ end local e={a.currentItem.rewardFormat[1],a.currentItem.rewardFormat[2],a.curre
 1]==g.priceTypeConst.ITEM then f=g.itemFactory_TM:getRecord(a.currentItem.rewardFormat[2]).name elseif a.currentItem.rewardFormat[
 1]==g.priceTypeConst.HERO then f=g.databaseManager_TM.heroReader:getRowById(a.currentItem.rewardFormat[2]).name end if
 not a._choose then AudioEngine.playEffectByID(g.soundConst.SOUND_MISSION_GAIN)g.alertSuspend:showAlert(string.format(
-lang("shop_buy_tip"),f,a.currentItem.rewardFormat[3]*c))else a._buyNum=a.currentItem.rewardFormat[3]*c end g.rewardManager:addRewardByFixSingleData(
+lang("shop_buy_tip"),f,a.currentItem.rewardFormat[3]*c))else a._buyNum=a.currentItem.rewardFormat[3]*c end (g.rewardManager_TM or g.rewardManager):addRewardByFixSingleData(
 e,false)end _B(_M,"dispose",4438)_BT(_M,"getName",368)end)_R(
 "game/game_TM/modules_TM/shop/components/buyItemPopup/BuyItemPopupPanel",function(...)module(...,seeall(
 "game.game_TM.modules_TM.shop.BaseShopBuyPanel"),_PS)GoldShopProxy=_RT"shop.goldShop.GoldShopProxy"PageNavigator=_RU
@@ -180,7 +180,7 @@ _refresh(a,b)local c=b.data.buyNum local d=b.data.ret if d=="auto"or d=="check"t
 a.currentItem.rewardFormat[3]*c}local f if a.currentItem.rewardFormat[1]==g.priceTypeConst.ITEM then f=g.itemFactory_TM:getRecord(
 a.currentItem.rewardFormat[2]).name elseif a.currentItem.rewardFormat[1]==g.priceTypeConst.HERO then f=g.databaseManager_TM.heroReader:getRowById(
 a.currentItem.rewardFormat[2]).name end AudioEngine.playEffectByID(g.soundConst.SOUND_MISSION_GAIN)g.alertSuspend:showAlert(
-string.format(lang("shop_buy_tip"),f,a.currentItem.rewardFormat[3]*c))g.rewardManager:addRewardByFixSingleData(e,false)a:close()
+string.format(lang("shop_buy_tip"),f,a.currentItem.rewardFormat[3]*c))(g.rewardManager_TM or g.rewardManager):addRewardByFixSingleData(e,false)a:close()
 end _B(_M,"dispose",3469)_BT(_M,"getName",369)end)_R(
 "game/game_TM/modules_TM/shop/components/commonQuick/ShopCommonQuickChooseCell",function()return function(...)module(...,
 _SU"BaseListViewCell",_PS)ShopItemIcon=require"game.game_TM.struct_TM.itemIcon.ShopItemIcon"PageNavigator=require
@@ -251,8 +251,8 @@ BagConsts.BAG_AWAKE)then return true end elseif self._shopType==g.shopConst.SHOP
 BagConsts.BAG_PET)then return true end elseif self._shopType==g.shopConst.SHOP_TYPE_GOD_ANIMAL then if g.mainData_TM.bagData:bagIsFullByBagType(
 BagConsts.BAG_GOD_ANIMAL)then return true end elseif self._shopType==g.shopConst.SHOP_TYPE_GEM then if g.mainData_TM.bagData:bagIsFullByBagType(
 BagConsts.BAG_GEM)then return true end end return false end function _initNavigator(self)self._pageNavigator=
-PageNavigator:new()self._pageNavigator:regUI(nil,nil,nil,true,g.soundConst.SOUND_BAG_OPEN_GRID_BTN)local has_gold=g.mainData_TM.userdata.gold
-self._pageNavigator:regPageInfo(has_gold,1)self._pageNavigator:setCurrentPage(self._proxy:getNormalAutoBuyGoldLimit())
+PageNavigator:new()self._pageNavigator:regUI(nil,nil,nil,true,g.soundConst.SOUND_BAG_OPEN_GRID_BTN)local has_gold=tonumber(g.mainData_TM.userdata.gold)or 0 local saved_gl=self._proxy:getNormalAutoBuyGoldLimit()
+self._pageNavigator:regPageInfo(math.max(has_gold,saved_gl,100),1)self._pageNavigator:setCurrentPage(saved_gl)
 self.lb_cost:setText(self._pageNavigator:getCurrentPage())end function cellCreater(self,index,data)local cell=self._listViewAdapter:getCellByCellTypeFromPool(
 "ShopCommonQuickChooseCell")if cell~=nil then return cell end cell=ShopCommonQuickChooseCell:new()cell:setCellType(
 "ShopCommonQuickChooseCell")cell:setProxy(self._proxy)cell.onCellNumChangeCallback=function()self:onCellNumChange()end
@@ -402,12 +402,12 @@ ccp(0,-60))a.bgArm:addChild(b)b:playAnimation("STAND",true)a.spineSprite[1]=b lo
 module(...,seeall"game.game_TM.modules_TM.shop.BaseShopBuyPanel",_PS)GoldShopProxy=_RT"shop.goldShop.GoldShopProxy"
 PageNavigator=require"ui.PageNavigatorUI"currentItem=nil function ctor(a,b,c)super.ctor(a,b,c)a.itemId=c and c.id or
 22102 a.proxy=GoldShopProxy:ins()local function d()local b=(g.mainData_TM and g.mainData_TM.shopGoldData and g.mainData_TM.shopGoldData.shopItemsMap)
-or(g.mainData and g.mainData.shopGoldData and g.mainData.shopGoldData.shopItemsMap)or(a.proxy and a.proxy.bindableData
+or(a.proxy and a.proxy.bindableData
 and a.proxy.bindableData.shopItemsMap)if b then for c,d in pairs(b)do if d.itemData and d.itemData.templateId==a.itemId
 then a.currentItem=d break end end end if not a.currentItem then local e=g.itemFactory_TM:getRecord(a.itemId)a.currentItem
 ={item_type=g.priceTypeConst.ITEM,itemData={templateId=a.itemId,dbItem=e},dbShopItem={item_id_num={{g.priceTypeConst.ITEM,
 a.itemId,1}},ware_limit={}},rewardFormat={g.priceTypeConst.ITEM,a.itemId,1},getCanBuyNum=function()return 0 end}end a.proxy.currentItem
-=a.currentItem a:init()end if(g.mainData and g.mainData.shopGoldData and g.mainData.shopGoldData.shopItemsMap and next(g.mainData.shopGoldData.shopItemsMap)
+=a.currentItem a:init()end if(g.mainData_TM and g.mainData_TM.shopGoldData and g.mainData_TM.shopGoldData.shopItemsMap and next(g.mainData_TM.shopGoldData.shopItemsMap)
 ~=nil)or not(a.proxy and a.proxy.bindableData)then d()else a.proxy:checkDataAvialable(function(...)d()end)end end
 function _addNoter(a)if not hasNotification(g.noteConst_TM.BAG_DATA_CHANGE,a)then regNotification(g.noteConst_TM.BAG_DATA_CHANGE,
 a._update,a)end regNotification(g.shopConst.NOTE_SHOP_GOLD_BUY,a._refresh,a)end function _removeNoter(a)if
@@ -434,7 +434,7 @@ end a.label_num:setText(b)end function use(a)local b=tonumber(a:hasItemNum())or 
 lang"arm_advance_less_items")return end local c=tonumber(a._pageNavigator:getCurrentPage())or 1 if c>b then c=b end if c
 <1 then c=1 end a:bath_use(c)end _BT(_M,"bath_use",6709)_B(_M,"dispose",3470)_BT(_M,"getName",370)function reOpen(a,b)if
 type(b)=="table"and b.id then a.itemId=b.id end local c=(g.mainData_TM and g.mainData_TM.shopGoldData and g.mainData_TM.shopGoldData.shopItemsMap)
-or(g.mainData and g.mainData.shopGoldData and g.mainData.shopGoldData.shopItemsMap)a.currentItem=nil if c then for d,e
+or(a.proxy and a.proxy.bindableData and a.proxy.bindableData.shopItemsMap)a.currentItem=nil if c then for d,e
 in pairs(c)do if e.itemData and e.itemData.templateId==a.itemId then a.currentItem=e break end end end if not a.currentItem
 then local f=g.itemFactory_TM:getRecord(a.itemId)a.currentItem={item_type=g.priceTypeConst.ITEM,itemData={templateId=a.itemId,
 dbItem=f},dbShopItem={item_id_num={{g.priceTypeConst.ITEM,a.itemId,1}},ware_limit={}},rewardFormat={g.priceTypeConst.ITEM,

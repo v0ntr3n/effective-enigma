@@ -8,7 +8,7 @@ require("ui.TabButtonList")PageNavigator=require("ui.PageNavigatorUI")ShopCommon
 "game.modules.shop.components.commonQuick.ShopCommonQuickResultCostCell")function ctor(self,options,args)super.ctor(self)
 if type(args)~="table"then if self.abortCtor then self:abortCtor()else self._closedDuringCtor=true end return end self._shopType
 =args.type self._proxy=args.proxy self._callback=args.callback self:_init()regNotification(g.noteConst.NOYR_CLEAR_CHECK_DATA,
-self.resetCommonQuickPanel,self)end function _init(self)self:intButtonNameConfig()self:initGetItemsFunMap()self:_initlayout()
+self.resetCommonQuickPanel,self)end function _init(self)if self._proxy and self._proxy.ensureCommonQuickLoaded then self._proxy:ensureCommonQuickLoaded()end self:intButtonNameConfig()self:initGetItemsFunMap()self:_initlayout()
 self:_initNavigator()self:_initListView()self:_setTagButtons()self:onBtnCallback(1)end function intButtonNameConfig(self)
 self.buttonNameConfig={}self.buttonNameConfig[g.shopConst.SHOP_TYPE_GOLD]={lang("ui_239")}self.buttonNameConfig[g.shopConst.SHOP_TYPE_TOWER]
 ={lang("ui_239"),lang("ui_179"),lang("ui_1154")}self.buttonNameConfig[g.shopConst.SHOP_TYPE_ARENA]={lang("ui_769")}self.buttonNameConfig[

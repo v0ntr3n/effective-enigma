@@ -190,8 +190,8 @@ elseif b==2 then a.image_zhezhao:setVisible(false)a.image_gou:setVisible(false)a
 then a.image_zhezhao:setVisible(false)a.image_gou:setVisible(true)a.image_lock:setVisible(false)elseif b==4 then a.image_zhezhao:setVisible(
 true)a.image_gou:setVisible(false)a.image_lock:setVisible(true)end if b==2 then a.rewardEffect:setVisible(true)else a.rewardEffect:setVisible(
 false)end end S[7551]=function(a,b)local c,d=a:getHasPrice(b)local e=b.price1 local f=b.price2 local g=0 local h=0 if b:hasIncreaseGold()
-then local i=0 local j=0 while i<c do j=j+1 if j>b:getCanBuyNum()then return b:getCanBuyNum()end i=i+b.basePrice+b:getCurrentIncreaseGold(
-b.dbShopItem.increase_array,b.buyNum+j-1)end return j-1 else g=math.floor(c/e)if d then h=math.floor(d/f)return g<h and
+then local i=0 local j=0 local lim=b:getCanBuyNum()while i<c do j=j+1 if lim~=-1 and j>lim then return lim end if j>1000 then return 1000 end local step=b.basePrice+b:getCurrentIncreaseGold(
+b.dbShopItem.increase_array,b.buyNum+j-1)if step<=0 then return lim~=-1 and lim or 1000 end i=i+step if i>c then return j-1 end end return j else g=math.floor(c/e)if d then h=math.floor(d/f)return g<h and
 g or h else return g end end end S[7552]=function(a,b)local c={}local d=false if a._cur_level>=a._limit_level then d=
 true end if b and#b>0 then for e,f in pairs(b)do if f and"table"==type(f)then local h={}h.att_name=f[1]h.att_num=g.databaseManager.affixReader:getShowValue(
 f[1],f[2])local i=f[3]if i and not d then local j=i-f[2]h.add_value=g.databaseManager.affixReader:getShowValue(f[1],j)
@@ -3643,7 +3643,7 @@ d[a.tabIndex])a:tabsHandler(a.tabIndex)local e=g.databaseManager.superMapCityRea
 e.city_name)end S[8215]=function(a)if not(a._proxy.bindableData.free_num+a._proxy:getRefreshNum()>0)then g.alertSuspend:showAlert(
 lang("translate_1624"))return end if a:checkBagIsFull()then return end local b=false if next(a._proxy.selectedItemsMap)
 or next(a._proxy.selectedHerosMap)then b=true else b=false end if a._isSelect1 or a._isSelect2 or a._isSelect3 then if b
-then local c=3 local d=a._pageNavigator:getCurrentPage()if a._isSelect3 and not a._isSelect1 and not a._isSelect2 then c
+then if a._proxy and a._proxy.saveQuickBuySettings then a._proxy:saveQuickBuySettings(a._isSelect1,a._isSelect2,a._isSelect3,a._pageNavigator:getCurrentPage())end local c=3 local d=a._pageNavigator:getCurrentPage()if a._isSelect3 and not a._isSelect1 and not a._isSelect2 then c
 =1 elseif(a._isSelect1 or a._isSelect2)and not a._isSelect3 then c=2 d=0 end local e={}local f={a._isSelect1,a._isSelect2}
 if c>1 then for h,i in ipairs(f)do if i then e[#e+1]=a._consumeList[h]end end end if g.shopManager.isQuickBuyConfirm
 then g.moduleManager.open(g.panelNameConst.shopQuickConfirmPanel,{consume=e,cost=d,coin_type=c,proxy=a._proxy})else g.moduleManager.open(

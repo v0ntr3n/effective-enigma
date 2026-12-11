@@ -868,7 +868,7 @@ g=c["reinforce_exp"]or 0 b=b+f+g end end a._lb_add_exp:setText(tostring(b))else 
 function(b,c)g.moduleManager.open(g.panelNameConst.collectionMainOtherPanel,{data=b,friendData=a.friendData})end,{b,c})
 end S[6419]=function(a)local b=a._pageNavigator:getCurrentPage()local c=g.databaseManager.currentConfigReader:getShopLowerLimit()
 if b-500>=c then a._pageNavigator:setCurrentPage(a._pageNavigator:getCurrentPage()-500)a.lb_cost:setText(a._pageNavigator:getCurrentPage())
-else a._pageNavigator:setCurrentPage(c)a.lb_cost:setText(c)end end S[6420]=function(a)local b=g.mainData.userdata local
+else a._pageNavigator:setCurrentPage(c)a.lb_cost:setText(c)end if a._proxy and a._proxy.saveQuickBuySettings then a._proxy:saveQuickBuySettings(a._isSelect1,a._isSelect2,a._isSelect3,a._pageNavigator:getCurrentPage())end end S[6420]=function(a)local b=g.mainData.userdata local
 c=b.currentConfig.treasure_allRecycle_lv if b.level>=c and a.currentSelectedButton==DecomposeConst.BUTTON_REFINERY_AWAKE
 and not next(a.proxy:getSelectedItemsTb())then a.bt_oneBtnRefinery:setVisible(true)a.bt_refineryConfirm:setVisible(false)
 else a.bt_oneBtnRefinery:setVisible(false)a.bt_refineryConfirm:setVisible(true)end end S[6421]=function(a)local b=g.timeManager:getServerTime()

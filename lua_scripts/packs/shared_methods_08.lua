@@ -404,7 +404,7 @@ function(a)local b=a.proxy:getCurHpById(a.record.id)>0 a:setGray(b)a.Panel_fire:
 g.fightConst.STAND_)else a.heroSprite:stop()end end S[5509]=function(a)local b=function()if not g.festivalManager:isOpen(
 g.festivalConst.ACTIVITY_SIGN_IN_FESTIVAL)then g.alertSuspend:showAlert(lang("activity_2"))return end g.moduleManager.open(
 g.panelNameConst.actSignInFestivalPanel)end g.festivalManager:updateRemoteCsv(b)end S[5510]=function(a)local b=(g.databaseManager
-and g.databaseManager.currentConfigReader and g.databaseManager.currentConfigReader:getShopBuyLimit())or 99 local c=a._data:getCanBuyNum()
+and g.databaseManager.currentConfigReader and g.databaseManager.currentConfigReader:getShopBuyLimit())or 1000 local c=a._data:getCanBuyNum()
 if c==-1 then return b else return math.min(c,b)end end S[5511]=function(a)local b={}for c,d in ipairs(a._data.dbItem.reward)
 do b[c]={reward=d,type=a._data.dbItem.reward_type,max=#a._data.dbItem.reward}end return b end S[5512]=function(a)local b
 ={}for c,d in ipairs(a.proxy:getEnemyBuffData())do table.insert(b,d)end for e,f in ipairs(a.npc_data.other_buff)do table.insert(
@@ -509,9 +509,9 @@ g.panelNameConst.teamBattleCSPromotionShowPanel)end return b end S[5563]=functio
 a:onTouchButtonUnion()end b["Button_encourage"]=function()g.moduleManager.open(g.panelNameConst.heroUnionEncouragePanel)
 end b["Button_down"]=function()a:onTouchAutoDown()end return b end S[5564]=function(a,b)a._pageNavigator:setCurrentPage(
 a._pageNavigator:getCurrentPage()+b)a._info.selecte_num=a._pageNavigator:getCurrentPage()a.lb_cost:setText(a._pageNavigator:getCurrentPage())
-if a.onCellNumChangeCallback then a.onCellNumChangeCallback()end end S[5565]=function(a,b)a._pageNavigator:setCurrentPage(
+if a.proxy and a.proxy.saveCommonQuickBuyData then a.proxy:saveCommonQuickBuyData()end if a.onCellNumChangeCallback then a.onCellNumChangeCallback()end end S[5565]=function(a,b)a._pageNavigator:setCurrentPage(
 a._pageNavigator:getCurrentPage()-b)a._info.selecte_num=a._pageNavigator:getCurrentPage()a.lb_cost:setText(a._pageNavigator:getCurrentPage())
-if a.onCellNumChangeCallback then a.onCellNumChangeCallback()end end S[5566]=function(a,b)a.item=b g.fullScreenTipsManager:regNode(
+if a.proxy and a.proxy.saveCommonQuickBuyData then a.proxy:saveCommonQuickBuyData()end if a.onCellNumChangeCallback then a.onCellNumChangeCallback()end end S[5566]=function(a,b)a.item=b g.fullScreenTipsManager:regNode(
 a.btn_yulan,g.fullScreenTipsManager.ITEM_TYPE,{item=a.item,isShowInfoTips=true},g.soundConst.SOUND_UI_NORMAL_CLICK)a:updateCost()
 a:updateAttr()a:_addArmBg()end S[5567]=function(a,b)a.label_cost:setText(b)a.cost_copper=b if(b==0)then a.label_cost:setVisible(
 false)a.image_silver:setVisible(false)else a.label_cost:setVisible(true)a.image_silver:setVisible(true)end end S[5568]=

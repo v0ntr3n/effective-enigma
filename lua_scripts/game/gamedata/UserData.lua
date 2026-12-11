@@ -333,7 +333,7 @@ local fid=tonumber(ret[1])self.dress_info[fid]=1 self.dress_new=self.dress_new o
 self.dress_expire[tonumber(ret[1])]=g.timeManager:getServerTime()+record.time end g.mainData.heroFormationData.rpNode_arm:clearState()
 g.mainData.fashionData:setCalculateFlag()self.dress_new_fashionBook=true g.mainData.fashionData:showAddAttr(tonumber(ret[1]))
 AudioEngine.playEffectByID(428)end end g.network:ins():regPushCallback("re.dress.addDress",fun,true)end
-function regScUpdateUser(self)local fun=function(ret)self:onUpdateUser(ret)end g.network:ins():regPushCallback(g.netConst.SC_USER_UPDATEUSER,fun,true)
+function regScUpdateUser(self)local fun=function(ret)local tc=rawget(_G,"TMContext")if tc and tc.isActive and tc.isActive()then return tc.withMainGlobals(self.onUpdateUser,self,ret)end self:onUpdateUser(ret)end g.network:ins():regPushCallback(g.netConst.SC_USER_UPDATEUSER,fun,true)
 end function onUpdateUser(self,ret)if ret~=nil then local newRecharge=ret["gold_recharge_accum_all"]local oldRecharge
 if newRecharge then oldRecharge=self["gold_recharge_accum_all"]sendNotification(g.noteConst.USER_DATA_RECHARGE,{old=oldRecharge,add=newRecharge-oldRecharge})
 end local prevLv=tonumber(self.level)or 1 local nextLv=nil

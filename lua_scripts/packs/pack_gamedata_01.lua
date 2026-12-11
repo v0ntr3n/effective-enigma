@@ -431,9 +431,9 @@ ctor(a,...)if j then j(a,...)end f(a)end local k=parseData function parseData(a,
 =type(b.daily_use)=="table"and b.daily_use or{}b.gridStart=type(b.gridStart)=="table"and b.gridStart or{}b.gridMaxNum=
 type(b.gridMaxNum)=="table"and b.gridMaxNum or{}b.gridOpenTimes=type(b.gridOpenTimes)=="table"and b.gridOpenTimes or{}
 local c=k(a,b)f(a)return c end local q=getGridMaxNum function getGridMaxNum(a,b)f(a)if string.find(_NAME or"","game_TM",
-1,true)then return 8000 end if b==BagConsts.BAG_SOUL then local c=g and g.mainData and g.mainData.herosData return
-tonumber(c and c.getMaxNum and c:getMaxNum())or 200 end local d=g and g.databaseManager local e=d and d.bagDBReader
-local h=d and d.vipReader local i=tonumber(g and g.mainData and g.mainData.userdata and g.mainData.userdata.vip)or 0
+1,true)then return 8000 end if b==BagConsts.BAG_SOUL then local c=g and g.mainData_TM and g.mainData_TM.herosData return
+tonumber(c and c.getMaxNum and c:getMaxNum())or 200 end local d=g and g.databaseManager_TM local e=d and d.bagDBReader
+local h=d and d.vipReader local i=tonumber(g and g.mainData_TM and g.mainData_TM.userdata and g.mainData_TM.userdata.vip)or 0
 local j={[BagConsts.BAG_ARM]={BagConsts.DB_BAG_ARM,a.bagArmGridOpenTimes,"getArmStorage"},[BagConsts.BAG_TREASURE]={
 BagConsts.DB_BAG_TREASURE,a.bagTreasureGridOpenTimes,"getTreasureStorage"},[BagConsts.BAG_AWAKE]={BagConsts.DB_BAG_AWAKE,
 a.bagAwakeGridOpenTimes,"getAwakeStorage"},[BagConsts.BAG_SPIRIT]={BagConsts.DB_BAG_SPIRIT,a.bagSpiritGridOpenTimes,

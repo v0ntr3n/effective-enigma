@@ -118,6 +118,9 @@ LazyBootAccelerator.PUSH_TO_MAIN_SLOTS={
 ["team.update"]={"awakeCopyTeamData"},
 }
 LazyBootAccelerator.PUSH_TO_TM_SLOTS={
+["tmBag.update"]={"bagData"},
+["re.tmHero.new"]={"herosData"},
+["tmUser.updateUser"]={"userdata"},
 ["re.timeMachineArena.newWinner"]={"tmArenaData"},
 ["re.tmCrossGuild.apply"]={"legionCrossServerMemberData"},
 ["re.tmCrossGuild.contribute"]={"legionCrossServerData"},

@@ -307,7 +307,7 @@ return{a:getShopType()}end function toString(a)Logger.showFatal("重写toString�
 )or 0 a.refresh_time=tonumber(b["refresh_time"])or 0 a.refresh_free_num=tonumber(b["refresh_free_num"])or 0 a.
 refresh_num=tonumber(b["refresh_num"])or 0 a.refresh_item_num=tonumber(b["refresh_item_num"])or 0 a.goods_key=tonumber(b
 ["goods_key"])or 0 a.shopData=b["va_shop"]local c=b["va_quick_buy"]if c then a.quick_buy_item=c["item"]or{}a.
-quick_buy_hero=c["hero"]or{}end a.is_multi=b["multi_tag"]==1 and true or false a.free_num=tonumber(b["free_num"])or 0 a.
+quick_buy_hero=c["hero"]or{}a.quick_buy_coin_type=c["coin_type"]a.quick_buy_cost=c["cost"]a.quick_buy_consume=c["consume"]end a.is_multi=b["multi_tag"]==1 and true or false a.free_num=tonumber(b["free_num"])or 0 a.
 last_free_num_time=tonumber(b["last_free_num_time"])or 0 a.normal_auto_buy=b["va_normal_auto_buy"]or{}a.
 normal_auto_buy_gold_limit=b["normal_auto_buy_gold_limit"]or 0 a.rewardItemsMap=a:getRewardInfo()a:getShopData()a:
 setShopBind()a:push2FixedTimeRefreshData()a.shopConfig=a:_shopMgr()and a:_shopMgr():findDBShopConfigById(a:getShopType()

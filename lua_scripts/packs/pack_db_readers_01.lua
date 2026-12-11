@@ -349,8 +349,8 @@ return config["seven_reward_hero"]end function getCreateUserManSound(self)local 
 function getComposeLimit(self)local config=self:getConfig()return config["compose_limit"]end function
 getRecycleLevelLimit(self)local config=self:getConfig()return config["recycle_level_limit"]end function
 getArmAdvanceOnce(self)local config=self:getConfig()return config["open_refine_one"]end function getShopBuyLimit(self)
-local config=self:getConfig()return config["shop_buy_limit"]end function getGoldShopBuyLimit(self)local config=self:
-getConfig()return config["shop_gold_buy_limit"]end function getDiscoverFightJump(self)local config=self:getConfig()
+local config=self:getConfig()return math.max(tonumber(config and config["shop_buy_limit"])or 0,1000)end function getGoldShopBuyLimit(self)local config=self:
+getConfig()return math.max(tonumber(config and config["shop_gold_buy_limit"])or 0,1000)end function getDiscoverFightJump(self)local config=self:getConfig()
 return config["explore_jump"]end function getRaffleLimitShow(self)local config=self:getConfig()return config[
 "limit_recuit_view"]end function getRebirthItemLimit(self)local config=self:getConfig()return config[
 "rebirth_item_limit"]end function getShopRewardTipsLevel(self)local config=self:getConfig()return config[

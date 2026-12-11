@@ -856,7 +856,7 @@ then b=a.proxy:getRefineryBrochureAutoMode()if#b<=0 then g.alertSuspend:showAler
 a.currentSelectedButton==DecomposeConst.BUTTON_REFINERY_YANWU then b=a.proxy:getRefineryYanWuAutoMode()if#b<=0 then g.alertSuspend:showAlert(
 lang"translate_3434")return end end a.proxy:autoSelectedForOneBtn(b)local c={}for d,e in pairs(a.proxy.selectedItemsMap)
 do table.insert(c,d)end local f,h f=a.proxy:getRefineryCheck(a.proxy.selectedItemsMap,a.currentSelectedButton)local i=
-function(...)g.rewardManager:addRewardsByFixTb(f,false)g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,f)a.proxy:clearMap()
+function(...)(g.rewardManager_TM or g.rewardManager):addRewardsByFixTb(f,false)g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,f)a.proxy:clearMap()
 end if a.currentSelectedButton==DecomposeConst.BUTTON_REFINERY_HERO then h=function()a.proxy:refineryHeroInterFace(c)end
 elseif a.currentSelectedButton==DecomposeConst.BUTTON_REFINERY_ARM then h=function()a.proxy:refineryArmInterFace(c)end
 elseif a.currentSelectedButton==DecomposeConst.BUTTON_REFINERY_AWAKE then h=function()a.proxy:refineryAwakeOneBtn(c,i)

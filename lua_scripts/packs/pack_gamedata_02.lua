@@ -2451,7 +2451,7 @@ and a.tempNums[b]or nil local f=0 if e==nil then return f end for h,i in pairs(e
 isProgressed()then else f=f+i.num end else f=f+i.num end end return f end function getNumByTempId(a,b)local c=a.tempNums
 and a.tempNums[b]or nil local d=0 if c==nil then return d end for e,f in pairs(c)do d=d+f.num end return d end function
 getItemByTempId(a,b)local c={}if not a.tempNums or a.tempNums[b]==nil then return c end for d,e in pairs(a.tempNums[b])
-do table.insert(c,e)end return c end _B(_M,"updateTempNums",6877,"regPushback",3807)function onpushReceiveData(a,b,c)a:
+do table.insert(c,e)end return c end _B(_M,"updateTempNums",6877,"regPushback",3807)function onpushReceiveData(a,b,c)local tc=rawget(_G,"TMContext")if tc and tc.isActive and tc.isActive()then return tc.withMainGlobals(a.updateItemTb,a,b[1])end a:
 updateItemTb(b[1])end _B(_M,"pushmethodName",291)function updateItemTb(a,b)local c={add={},modfiy={},remove={}}local d={
 }local e={}for f,h in pairs(toarray(b))do local i=a:getItemByGid(f)local j=h["item_template_id"]local k=e[a:
 getBagTypeByGid(tonumber(f))]if not k then k={}end if i==nil then if j~=nil then i=g.itemFactory:creatItem(h,f)if i then i.

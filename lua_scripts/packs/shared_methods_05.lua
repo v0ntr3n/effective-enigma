@@ -126,7 +126,7 @@ nil a._proxy=nil a:removeNoter()super.dispose(a)end S[3154]=function(a)a.conuntT
 g.timeUtil:getTimeStringLongTime(a.conuntTime))end S[3155]=function(a)a.heroInfo=nil if(a.item)then a.item:removeFromParentAndCleanup(
 true)a.item=nil end end S[3156]=function(a)a.item=a.queue.currentItem.value a:setItem()a.uiAdapter:update(a.item)end S[
 3157]=function(a)a.tabButton:setDefaultSelect(a._switchWidgetTab[1].btn)a:switchWidgetCallback(1)a:refreshUI()end S[3159]
-=function(a)a:_initlayout()a:_initNavigator()a:_initListView()a:_setTagButtons()a:onBtnCallback(1)end S[3160]=function(a)
+=function(a)if a._proxy and a._proxy.ensureQuickBuyLoaded then a._proxy:ensureQuickBuyLoaded()end a:_initlayout()a:_initNavigator()local p=a._proxy and a._proxy._quickBuyPrefs if p then a._isSelect1=p.s1 and true or false a._isSelect2=(#(a._consumeList or{})>1)and(p.s2 and true or false)or false a._isSelect3=p.s3 and true or false if a.img_select1 then a.img_select1:setVisible(a._isSelect1)end if a.img_select2 then a.img_select2:setVisible(a._isSelect2)end if a.img_select3 then a.img_select3:setVisible(a._isSelect3)end if a.img_bg then a.img_bg:setVisible(a._isSelect3)end end a:_initListView()a:_setTagButtons()a:onBtnCallback(1)end S[3160]=function(a)
 a:removeEffect()a:removeNoter()a:removeRes()a:removePageView()super.dispose(a)end S[3161]=function(a)a:removeRes()a.callback
 =nil removeNotification(g.noteConst.BAG_DATA_CHANGE,a)super.clear(a)end S[3162]=function(a)a:removeTime()a:removeNoter()
 a:removeListView()a:removeRes()super.dispose(a)end S[3163]=function(a)a:removeTime()a:removeNoter()a:removeRes()a:removeListView()
@@ -597,7 +597,7 @@ g.netConst.SC_CC_DOBATTLE_END)end S[3652]=function(a)a._build_id=nil a._proxy=ni
 end S[3654]=function(a)a._is_awake_copy=nil a._is_national_war=nil a._is_world_team=nil a._is_report=nil a._is_legion_cross
 =nil a._is_team_battle_cs=nil end S[3655]=function(a)a._jump_btn:setVisible(false)a:stopActions()if a._is_national_war
 then a:stopAllActions()end a:showFightEndPanel(true)end S[3656]=function(a)a._pageNavigator:setCurrentPage(a._pageNavigator:getCurrentPage()
-+500)a.lb_cost:setText(a._pageNavigator:getCurrentPage())end S[3657]=function(a)a._pageNavigator=nil if a.itemIcon then
++500)a.lb_cost:setText(a._pageNavigator:getCurrentPage())if a._proxy and a._proxy.saveQuickBuySettings then a._proxy:saveQuickBuySettings(a._isSelect1,a._isSelect2,a._isSelect3,a._pageNavigator:getCurrentPage())end end S[3657]=function(a)a._pageNavigator=nil if a.itemIcon then
 a.itemIcon:removeFromParentAndCleanup(true)a.itemIcon=nil end super.dispose(a)end S[3658]=function(a)a.bts=nil a.panel=
 nil a:removeNote()a.proxy=nil a._isSelect=false a._data=nil end S[3660]=function(a)a.panel=g.baseJsonUI:new(
 "UI_login_agreement")a:addWidget(a.panel)a:initComp()a:setBlackBg()end S[3661]=function(a)a.proxy:activate(a.item,
