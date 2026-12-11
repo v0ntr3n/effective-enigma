@@ -494,6 +494,175 @@ std::string ReplaceFileExtension(const std::string& path, const std::string& new
     return norm.substr(0, dotPos) + newExt;
 }
 
+namespace {
+
+std::string StripLeadingDotDotSegments(std::string_view normalizedPath) {
+    size_t pos = 0;
+    while (pos + 3 <= normalizedPath.size() && normalizedPath.compare(pos, 3, "../") == 0) {
+        pos += 3;
+    }
+    return (normalizedPath.compare(pos, std::string_view::npos, "..") == 0)
+               ? std::string()
+               : std::string(normalizedPath.substr(pos));
+}
+
+std::string StripBakedPublishSegment(std::string_view normalizedPath) {
+    if (normalizedPath.empty()) return {};
+    constexpr std::string_view kPublish = "publish";
+    auto eqAsciiCI = [](std::string_view a, std::string_view b) noexcept {
+        if (a.size() != b.size()) return false;
+        for (size_t i = 0; i < a.size(); ++i) {
+            const unsigned char ca = static_cast<unsigned char>(a[i]);
+            const unsigned char cb = static_cast<unsigned char>(b[i]);
+            const unsigned char la = (ca >= 'A' && ca <= 'Z') ? static_cast<unsigned char>(ca + ('a' - 'A')) : ca;
+            const unsigned char lb = (cb >= 'A' && cb <= 'Z') ? static_cast<unsigned char>(cb + ('a' - 'A')) : cb;
+            if (la != lb) return false;
+        }
+        return true;
+    };
+
+    size_t pos = 0;
+    while (pos < normalizedPath.size()) {
+        const size_t           slash  = normalizedPath.find('/', pos);
+        const size_t           segEnd = (slash == std::string_view::npos) ? normalizedPath.size() : slash;
+        const std::string_view seg    = normalizedPath.substr(pos, segEnd - pos);
+        if (eqAsciiCI(seg, kPublish) && slash != std::string_view::npos && slash + 1 < normalizedPath.size()) {
+            std::string out;
+            out.reserve(normalizedPath.size() - kPublish.size() - 1u);
+            out.append(normalizedPath.substr(0, pos));
+            out.append(normalizedPath.substr(slash + 1));
+            return out;
+        }
+        if (slash == std::string_view::npos) break;
+        pos = slash + 1;
+    }
+    return {};
+}
+
+std::string JoinNormalizedBaseAndRel(const std::string& normBase, const std::string& normRel) {
+    if (normRel.empty()) return {};
+    if (normRel[0] == '/' || (normRel.size() >= 2 && normRel[1] == ':')) return normRel;
+    if (normBase.empty() || normBase == ".") return normRel;
+    return NormalizeAssetPath(normBase.back() == '/' ? (normBase + normRel) : (normBase + "/" + normRel));
+}
+
+size_t MatchTextureExtensionLen(std::string_view filename) noexcept {
+    static constexpr std::pair<std::string_view, size_t> kTexExts[] = {
+        {".pvr.ccz", 8}, {".pvr.gz", 7}, {".jpeg", 5}, {".webp", 5},
+        {".png", 4},     {".jpg", 4},    {".dds", 4},  {".pvr", 4},
+        {".pkm", 4},
+    };
+    for (const auto& [ext, len] : kTexExts) {
+        if (endsWithAsciiCI(filename, ext)) return len;
+    }
+    return 0;
+}
+
+bool IsCocosEditorPlaceholderPath(std::string_view normPath, std::string_view baseName) noexcept {
+    if (normPath == "GUI/image.png" || normPath == "GUI/button.png" ||
+        normPath.ends_with("/GUI/image.png") || normPath.ends_with("/GUI/button.png") ||
+        normPath.find("EditorDefaultRes") != std::string_view::npos ||
+        normPath.starts_with("Default/") || normPath.find("/Default/") != std::string_view::npos) {
+        return true;
+    }
+    return std::any_of(baseName.begin(), baseName.end(), [](char ch) noexcept {
+        return static_cast<unsigned char>(ch) >= 0x80u;
+    });
+}
+
+} // namespace
+
+std::vector<std::string> BuildPbLocalAssetCandidatePaths(const std::string& rawRelPath,
+                                                         const std::string& baseDir) {
+    std::vector<std::string> out;
+    const std::string        normRel = NormalizeAssetPath(rawRelPath);
+    if (normRel.empty()) return out;
+
+    const std::string normBase = NormalizeAssetPath(baseDir);
+    const std::string joined   = JoinNormalizedBaseAndRel(normBase, normRel);
+    gclient::common::appendUniqueString(out, joined);
+
+    if (const std::string noPubJoined = StripBakedPublishSegment(joined); !noPubJoined.empty()) {
+        gclient::common::appendUniqueString(out, noPubJoined);
+    }
+    const std::string noPubRel = StripBakedPublishSegment(normRel);
+    if (!noPubRel.empty()) {
+        gclient::common::appendUniqueString(out, JoinNormalizedBaseAndRel(normBase, noPubRel));
+    }
+
+    gclient::common::appendUniqueString(out, normRel);
+    if (!noPubRel.empty()) {
+        gclient::common::appendUniqueString(out, noPubRel);
+    }
+
+    const std::string strippedDotDot = StripLeadingDotDotSegments(normRel);
+    gclient::common::appendUniqueString(out, strippedDotDot);
+    if (const std::string noPubStripped = StripBakedPublishSegment(strippedDotDot); !noPubStripped.empty()) {
+        gclient::common::appendUniqueString(out, JoinNormalizedBaseAndRel(normBase, noPubStripped));
+        gclient::common::appendUniqueString(out, noPubStripped);
+    }
+
+    return out;
+}
+
+std::vector<std::string> BuildPbFallbackTextureCandidatePaths(const std::string& rawRelPath) {
+    std::vector<std::string> out;
+    const std::string        norm = NormalizeAssetPath(rawRelPath);
+    if (norm.empty()) return out;
+
+    const size_t           slash = norm.find_last_of('/');
+    const std::string_view base  = (slash == std::string::npos) ? std::string_view(norm)
+                                                                : std::string_view(norm).substr(slash + 1);
+    if (base.empty() || IsCocosEditorPlaceholderPath(norm, base)) return out;
+
+    const size_t extLen = MatchTextureExtensionLen(base);
+    if (extLen == 0 || base.size() <= extLen) return out;
+
+    const std::string_view stem = base.substr(0, base.size() - extLen);
+    if (stem.size() < 5u) return out;
+    const bool hasAsciiLetter = std::any_of(stem.begin(), stem.end(), [](char ch) noexcept {
+        return (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z');
+    });
+    if (!hasAsciiLetter) return out;
+
+    static constexpr std::string_view kFallbackTextureRoots[] = {
+        "gameImage/priceIcon/",
+        "gameImage/frame/",
+        "gameImage/icon/ploy/",
+        "gameImage/icon/item/",
+        "gameImage/icon/skill/",
+        "gameImage/icon/bingfu/",
+        "gameImage/icon/fashion/",
+        "gameImage/icon/hero/",
+        "gameImage/clanImage/",
+        "gameImage/halidom/",
+        "gameImage/TrialRoad/",
+        "gameImage/collection/",
+        "gameImage/cake/",
+        "jsonUI/publicSource/icon/",
+        "jsonUI/publicSource/bg/",
+        "jsonUI/publicSource/button/",
+        "jsonUI/publicSource/word/",
+        "jsonUI/publicSource/title/",
+        "jsonUI/publicSource/bar/",
+        "jsonUI/publicSource/big/",
+        "jsonUI/uiSource/activity/",
+        "jsonUI/uiSource/hero_traygold/",
+    };
+
+    out.reserve(std::size(kFallbackTextureRoots));
+    for (const std::string_view root : kFallbackTextureRoots) {
+        std::string cand;
+        cand.reserve(root.size() + base.size());
+        cand.append(root);
+        cand.append(base);
+        if (cand != norm) {
+            gclient::common::appendUniqueString(out, std::move(cand));
+        }
+    }
+    return out;
+}
+
 #if defined(_WIN32) && (defined(GCLIENT_ENABLE_COCOS2DX) || !defined(GCLIENT_STANDALONE_BUILD))
 namespace {
 FILE* OpenWin32ReadBinary(const std::string& utf8OrLocalPath) {

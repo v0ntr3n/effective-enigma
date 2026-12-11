@@ -4869,6 +4869,95 @@ bool testSanitizeVnTextSingleReturnLabelNumberAndLoopbackReconnect() {
     return true;
 }
 
+// 30. Cocos Studio .pb baked publish/ stripping, fallback texture roots, and non-ASCII placeholder suppression
+bool testPbLocalTextureNormalizationFallbackRootsAndPlaceholders() {
+    using gclient::assets::BuildPbFallbackTextureCandidatePaths;
+    using gclient::assets::BuildPbLocalAssetCandidatePaths;
+    using gclient::diagnostics::UiDevToolsServer;
+
+    auto containsPath = [](const std::vector<std::string>& list, const std::string& target) {
+        return std::find(list.begin(), list.end(), target) != list.end();
+    };
+    auto indexOfPath = [](const std::vector<std::string>& list, const std::string& target) -> size_t {
+        const auto it = std::find(list.begin(), list.end(), target);
+        return (it == list.end()) ? std::string::npos : static_cast<size_t>(it - list.begin());
+    };
+
+    // 1. Baked Cocos Studio publish/ prefix stripping (UI_armAndTreasure_wash.pb Image_cost2, etc.)
+    const auto goldCands =
+        BuildPbLocalAssetCandidatePaths("publish/publicSource/icon/public_icon_gold.png", "jsonUI/");
+    REQUIRE_TRUE(goldCands.size() >= 3u);
+    REQUIRE_EQ(goldCands[0], std::string("jsonUI/publish/publicSource/icon/public_icon_gold.png"));
+    REQUIRE_EQ(goldCands[1], std::string("jsonUI/publicSource/icon/public_icon_gold.png"));
+    REQUIRE_TRUE(containsPath(goldCands, "publicSource/icon/public_icon_gold.png"));
+
+    const auto absPubCands =
+        BuildPbLocalAssetCandidatePaths("jsonUI/publish/uiSource/activity/activity_discount_tab.png", "");
+    REQUIRE_TRUE(containsPath(absPubCands, "jsonUI/uiSource/activity/activity_discount_tab.png"));
+
+    // Only exact "publish" path segments are stripped (never substrings like "republish")
+    const auto nonPublishCands = BuildPbLocalAssetCandidatePaths("republish/icon/public_icon_gold.png", "jsonUI/");
+    REQUIRE_TRUE(!containsPath(nonPublishCands, "jsonUI/icon/public_icon_gold.png"));
+
+    // 2. Fallback texture roots for moved .pb textures (ActivityWeekly, TM PloyMainPanel, etc.)
+    const auto weeklyFallbacks =
+        BuildPbFallbackTextureCandidatePaths("uiSource/weekly_and_monthly/weekly_gold_6.png");
+    REQUIRE_TRUE(!weeklyFallbacks.empty());
+    REQUIRE_EQ(weeklyFallbacks[0], std::string("gameImage/priceIcon/weekly_gold_6.png"));
+
+    const auto ployFallbacks = BuildPbFallbackTextureCandidatePaths("jm_huoshaolianying.png");
+    const size_t ployIconIdx = indexOfPath(ployFallbacks, "gameImage/icon/ploy/jm_huoshaolianying.png");
+    const size_t ployCollIdx = indexOfPath(ployFallbacks, "gameImage/collection/jm_huoshaolianying.png");
+    REQUIRE_TRUE(ployIconIdx != std::string::npos);
+    REQUIRE_TRUE(ployCollIdx != std::string::npos);
+    REQUIRE_TRUE(ployIconIdx < ployCollIdx);
+
+    const auto frameBgFallbacks = BuildPbFallbackTextureCandidatePaths("frame_jmBg4.png");
+    REQUIRE_TRUE(containsPath(frameBgFallbacks, "gameImage/frame/frame_jmBg4.png"));
+    const auto frameFallbacks = BuildPbFallbackTextureCandidatePaths("frame_jm4.png");
+    REQUIRE_TRUE(containsPath(frameFallbacks, "gameImage/frame/frame_jm4.png"));
+
+    const auto wordFallbacks = BuildPbFallbackTextureCandidatePaths("publicSource/bg/public_fund_des.png");
+    REQUIRE_TRUE(containsPath(wordFallbacks, "jsonUI/publicSource/word/public_fund_des.png"));
+
+    // Guardrails: short/numeric/generic names, non-textures, and non-ASCII stubs must NOT fallback-probe
+    REQUIRE_TRUE(BuildPbFallbackTextureCandidatePaths("jsonUI/publicSource/icon/0.png").empty());
+    REQUIRE_TRUE(BuildPbFallbackTextureCandidatePaths("uiSource/UI_celebrity/icon/hero/1.png").empty());
+    REQUIRE_TRUE(BuildPbFallbackTextureCandidatePaths("uiSource/celebrity/bg.jpg").empty());
+    REQUIRE_TRUE(BuildPbFallbackTextureCandidatePaths("heroGoldTask/red.png").empty());
+    REQUIRE_TRUE(BuildPbFallbackTextureCandidatePaths("fonts/number_big.fnt").empty());
+    REQUIRE_TRUE(BuildPbFallbackTextureCandidatePaths("jsonUI/UI_ploy_main.pb").empty());
+    REQUIRE_TRUE(BuildPbFallbackTextureCandidatePaths("jsonUI/\xE5\x88\x97\xE8\xA1\xA8\xE9\x81\x93\xE5\x85\xB7.png").empty());
+    REQUIRE_TRUE(BuildPbFallbackTextureCandidatePaths("\xE5\x9D\x9A\xE5\xA3\x81\xE6\xB8\x85\xE9\x87\x8E.png").empty());
+
+    // 3. Editor / non-ASCII Cocos Studio design-time placeholder detection & visual audit suppression
+    REQUIRE_TRUE(UiDevToolsServer::isPlaceholderEditorAsset("GUI/image.png"));
+    REQUIRE_TRUE(UiDevToolsServer::isPlaceholderEditorAsset("jsonUI/Default/Button_Normal.png"));
+    REQUIRE_TRUE(UiDevToolsServer::isPlaceholderEditorAsset("jsonUI/\xE5\x88\x97\xE8\xA1\xA8\xE9\x81\x93\xE5\x85\xB7.png"));
+    REQUIRE_TRUE(UiDevToolsServer::isPlaceholderEditorAsset("jsonUI/\xE5\x9D\x9A\xE5\xA3\x81\xE6\xB8\x85\xE9\x87\x8E.png"));
+    REQUIRE_TRUE(UiDevToolsServer::isPlaceholderEditorAsset("\xE8\xB5\x84\xE6\xBA\x90\xE7\x9F\xBF.png"));
+    REQUIRE_TRUE(!UiDevToolsServer::isPlaceholderEditorAsset("jsonUI/publicSource/icon/0.png"));
+    REQUIRE_TRUE(!UiDevToolsServer::isPlaceholderEditorAsset(
+        "D:/Tr\xC3\xB2 Ch\xC6\xA1i/OMG3Q/res/jsonUI/publicSource/icon/public_icon_gold.png"));
+
+    auto& srv = UiDevToolsServer::instance();
+    srv.stop();
+    UiDevToolsServer::clearAssetLoadErrors();
+    REQUIRE_TRUE(srv.start("127.0.0.1", 0));
+    UiDevToolsServer::recordMissingAssetLoad(
+        "pb_local_tex", "jsonUI/\xE5\x88\x97\xE8\xA1\xA8\xE9\x81\x93\xE5\x85\xB7.png", "Image_slot");
+    UiDevToolsServer::recordMissingAssetLoad(
+        "pb_local_tex", "jsonUI/\xE5\x9D\x9A\xE5\xA3\x81\xE6\xB8\x85\xE9\x87\x8E.png", "Image_icon");
+    UiDevToolsServer::recordMissingAssetLoad("pb_local_tex", "jsonUI/Default/ImageFile.png", "Image_def");
+    UiDevToolsServer::recordMissingAssetLoad("widget_local_tex", "jsonUI/publicSource/icon/0.png", "Image_host");
+    const auto errs = UiDevToolsServer::snapshotAssetLoadErrors(0);
+    REQUIRE_EQ(errs.size(), static_cast<size_t>(1));
+    REQUIRE_EQ(errs[0].asset, std::string("jsonUI/publicSource/icon/0.png"));
+    srv.stop();
+    UiDevToolsServer::clearAssetLoadErrors();
+    return true;
+}
+
 } // namespace
 
 int main() {
@@ -4902,5 +4991,6 @@ int main() {
     suite.run("27_PlistbNoOverwrite_Scale9Flip_And_RichTextNegWidthGuard", testPlistbNoOverwriteScale9FlipAndRichTextNegWidthGuard);
     suite.run("28_HeaderTitleBackBtnClamp_TextWordWrap_And_NodeNullChildGuard", testHeaderTitleBackBtnClampWordWrapAndNodeNullChildGuard);
     suite.run("29_SanitizeVnTextSingleReturn_LabelNumberCoercion_Heartbeat35s_And_LoopbackReconnect", testSanitizeVnTextSingleReturnLabelNumberAndLoopbackReconnect);
+    suite.run("30_PbLocalTextureNormalization_FallbackRoots_And_NonAsciiPlaceholderSuppression", testPbLocalTextureNormalizationFallbackRootsAndPlaceholders);
     return suite.finishWithBanner();
 }

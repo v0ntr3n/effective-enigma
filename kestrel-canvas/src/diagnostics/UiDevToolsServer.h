@@ -42,6 +42,7 @@ public:
     // Zero-overhead opt-in Visual / Texture Integrity Audit gate (disabled during normal gameplay).
     static bool isVisualAuditActive() noexcept;
     static void setVisualAuditEnabled(bool enabled) noexcept;
+    static bool isPlaceholderEditorAsset(std::string_view asset) noexcept;
     static void recordMissingAssetLoad(std::string_view category,
                                        std::string_view assetPath,
                                        std::string_view detail = {});

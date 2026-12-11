@@ -90,20 +90,8 @@ std::string JoinBaseAndRelativePath(const std::string& baseDir, const std::strin
     return NormalizeAssetPath(normBase.back() == '/' ? (normBase + normRel) : (normBase + "/" + normRel));
 }
 
-std::string StripLeadingDotDotSegments(const std::string& normalizedPath) {
-    size_t pos = 0;
-    while (pos + 3 <= normalizedPath.size() && normalizedPath.compare(pos, 3, "../") == 0) pos += 3;
-    return (normalizedPath.compare(pos, std::string::npos, "..") == 0) ? std::string() : normalizedPath.substr(pos);
-}
-
 std::vector<std::string> BuildRelativeCandidatePaths(const std::string& rawRelPath, const std::string& baseDir) {
-    std::vector<std::string> out;
-    const std::string normRel = NormalizeAssetPath(rawRelPath);
-    if (normRel.empty()) return out;
-    appendUniqueString(out, JoinBaseAndRelativePath(baseDir, normRel));
-    appendUniqueString(out, normRel);
-    appendUniqueString(out, StripLeadingDotDotSegments(normRel));
-    return out;
+    return BuildPbLocalAssetCandidatePaths(rawRelPath, baseDir);
 }
 
 bool DoesExactAssetFileExist(const std::string& candidatePath, std::string* outFullPath) {
@@ -136,13 +124,34 @@ bool DoesAssetOrTextureVariantExist(const std::string& candidatePath) {
 std::string ResolveLocalAssetPath(const std::string& rawRelPath, const std::string& baseDir) {
     const std::vector<std::string> candidates = BuildRelativeCandidatePaths(rawRelPath, baseDir);
     if (candidates.empty()) return {};
-    for (const std::string& cand : candidates) {
-        if (DoesExactAssetFileExist(cand)) return cand;
-        if (endsWithAsciiCI(cand, ".plist") && DoesExactAssetFileExist(cand + "b")) return cand;
+
+    auto tryResolveCandidate = [](const std::string& cand, std::string& outResolved) -> bool {
+        if (DoesExactAssetFileExist(cand)) {
+            outResolved = cand;
+            return true;
+        }
+        if (endsWithAsciiCI(cand, ".plist") && DoesExactAssetFileExist(cand + "b")) {
+            outResolved = cand;
+            return true;
+        }
         if (!IsNonTextureExtension(cand)) {
             for (const std::string& texCand : PlistbLoader::BuildTextureCandidatePaths(cand)) {
-                if (DoesExactAssetFileExist(texCand)) return texCand;
+                if (DoesExactAssetFileExist(texCand)) {
+                    outResolved = texCand;
+                    return true;
+                }
             }
+        }
+        return false;
+    };
+
+    std::string resolved;
+    for (const std::string& cand : candidates) {
+        if (tryResolveCandidate(cand, resolved)) return resolved;
+    }
+    if (!IsNonTextureExtension(candidates.front())) {
+        for (const std::string& fbCand : BuildPbFallbackTextureCandidatePaths(rawRelPath)) {
+            if (tryResolveCandidate(fbCand, resolved)) return resolved;
         }
     }
     return candidates.front();
@@ -180,15 +189,27 @@ cocos2d::CCTexture2D* ProbeAndLoadTextureAcrossRoots(const std::string& rawTexPa
     }
 
     if (fu) {
-        for (const std::string& cand : allCandidates) {
-            const std::string full = fu->fullPathForFilename(cand.c_str());
-            if (!full.empty() && fu->isFileExist(full)) {
-                if (cocos2d::CCTexture2D* tex = texCache->addImage(full.c_str())) {
-                    if (outResolvedCand) *outResolvedCand = cand;
-                    return tex;
+        auto tryLoadExisting = [&](const std::vector<std::string>& candList) -> cocos2d::CCTexture2D* {
+            for (const std::string& cand : candList) {
+                const std::string full = fu->fullPathForFilename(cand.c_str());
+                if (!full.empty() && fu->isFileExist(full)) {
+                    if (cocos2d::CCTexture2D* tex = texCache->addImage(full.c_str())) {
+                        if (outResolvedCand) *outResolvedCand = cand;
+                        return tex;
+                    }
                 }
             }
+            return nullptr;
+        };
+        if (cocos2d::CCTexture2D* tex = tryLoadExisting(allCandidates)) return tex;
+
+        std::vector<std::string> fallbackCandidates;
+        for (const std::string& fb : BuildPbFallbackTextureCandidatePaths(rawTexPath)) {
+            for (const std::string& tc : PlistbLoader::BuildTextureCandidatePaths(fb)) {
+                appendUniqueString(fallbackCandidates, tc);
+            }
         }
+        if (cocos2d::CCTexture2D* tex = tryLoadExisting(fallbackCandidates)) return tex;
     }
     for (const std::string& cand : allCandidates) {
         if (cocos2d::CCTexture2D* tex = texCache->addImage(cand.c_str())) {
@@ -351,7 +372,7 @@ void WithResolvedCsData(bool hasData, const CSData& data, const std::string& bas
         }
     }
 #if !defined(GCLIENT_STANDALONE_BUILD)
-    if (ownerNode) {
+    if (ownerNode && !gclient::diagnostics::UiDevToolsServer::isPlaceholderEditorAsset(p)) {
         gclient::diagnostics::UiDevToolsServer::tagMissingNodeVisual(
             ownerNode, (rt == cocos2d::ui::UI_TEX_TYPE_PLIST) ? "pb_plist_frame" : "pb_local_tex", p);
     }

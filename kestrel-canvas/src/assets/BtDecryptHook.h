@@ -3,6 +3,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <string_view>
+#include <vector>
 
 #if defined(GCLIENT_ENABLE_COCOS2DX) || !defined(GCLIENT_STANDALONE_BUILD)
 #include "compat/Axmol226Compat.h"
@@ -100,6 +102,18 @@ std::string ResolveRelativeAssetPath(const std::string& relativePath,
 
 // Replaces or appends a file extension on a normalized POSIX path.
 std::string ReplaceFileExtension(const std::string& path, const std::string& newExt);
+
+// Builds deduplicated primary candidate paths for a Cocos Studio .pb local asset reference
+// relative to `baseDir`, including stripping baked Cocos Studio `publish/` path segments
+// (e.g. `jsonUI/publish/publicSource/icon/public_icon_gold.png` -> `jsonUI/publicSource/icon/public_icon_gold.png`).
+std::vector<std::string> BuildPbLocalAssetCandidatePaths(const std::string& rawRelPath,
+                                                         const std::string& baseDir);
+
+// Builds deduplicated fallback texture candidate paths across standard OMG3Q texture roots
+// (e.g. `gameImage/priceIcon/`, `gameImage/frame/`, `gameImage/icon/ploy/`, `jsonUI/publicSource/`,
+// `jsonUI/uiSource/`) when a .pb local texture is missing at its baked relative path.
+// Returns empty for non-textures, editor placeholders, non-ASCII design-time stubs, or short ambiguous stems.
+std::vector<std::string> BuildPbFallbackTextureCandidatePaths(const std::string& rawRelPath);
 
 // Convenience helper: reads a file via CCFileUtils::sharedFileUtils()->getFileData()
 // and ensures bt_decrypt has been applied even on stock Cocos2d-x 2.2.6 Win32 builds

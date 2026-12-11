@@ -344,13 +344,6 @@ struct VisualIssueRecord {
     int x = 0, y = 0, w = 0, h = 0;
 };
 
-bool isPlaceholderEditorAsset(std::string_view asset) noexcept {
-    return asset == "GUI/image.png" || asset == "GUI/button.png" ||
-           asset.ends_with("/GUI/image.png") || asset.ends_with("\\GUI\\image.png") ||
-           asset.ends_with("/GUI/button.png") || asset.ends_with("\\GUI\\button.png") ||
-           asset.find("EditorDefaultRes") != std::string_view::npos || asset.starts_with("Default/");
-}
-
 const char* inspectRendererSpriteFailure(ax::Sprite* sp, ax::Texture2D* whiteTex, ax::Texture2D* dummyTex) noexcept {
     if (!sp) return "null_renderer_sprite";
     ax::Texture2D* tex = sp->getTexture();
@@ -367,7 +360,8 @@ bool isStretchableUtilityAsset(std::string_view asset) {
 }
 
 std::string inspectNonScale9Distortion(ax::ui::Widget* w, bool isScale9, ax::Sprite* sp, std::string_view asset) {
-    if (!w || isScale9 || !sp || asset.empty() || isPlaceholderEditorAsset(asset) || isStretchableUtilityAsset(asset)) {
+    if (!w || isScale9 || !sp || asset.empty() || UiDevToolsServer::isPlaceholderEditorAsset(asset) ||
+        isStretchableUtilityAsset(asset)) {
         return {};
     }
     const ax::Vec2 wsz = w->getContentSize();
@@ -424,14 +418,14 @@ void walkVisualAuditTree(ax::Node* node,
     {
         std::lock_guard<std::mutex> lock(g_missingNodeMutex);
         if (auto it = g_missingNodeByObjId.find(node->_ID);
-            it != g_missingNodeByObjId.end() && !isPlaceholderEditorAsset(it->second.asset)) {
+            it != g_missingNodeByObjId.end() && !UiDevToolsServer::isPlaceholderEditorAsset(it->second.asset)) {
             recordIssue("missing_" + it->second.category, it->second.asset);
             flaggedByTag = true;
         }
     }
 
     auto auditWidgetSprite = [&](ax::ui::Widget* w, const std::string& file, ax::Node* vr, bool isScale9, bool checkDistortion) {
-        if (file.empty() || isPlaceholderEditorAsset(file)) return;
+        if (file.empty() || UiDevToolsServer::isPlaceholderEditorAsset(file)) return;
         auto* s9 = dynamic_cast<ax::ui::Scale9Sprite*>(vr);
         ax::Sprite* sp = s9 ? s9->getSprite() : dynamic_cast<ax::Sprite*>(vr);
         if (const char* why = inspectRendererSpriteFailure(sp, whiteTex, dummyTex)) {
@@ -536,10 +530,29 @@ void UiDevToolsServer::setVisualAuditEnabled(bool enabled) noexcept {
     g_visualAuditActive.store(enabled, std::memory_order_release);
 }
 
+bool UiDevToolsServer::isPlaceholderEditorAsset(std::string_view asset) noexcept {
+    if (asset.empty()) return false;
+    if (asset == "GUI/image.png" || asset == "GUI/button.png" ||
+        asset.ends_with("/GUI/image.png") || asset.ends_with("\\GUI\\image.png") ||
+        asset.ends_with("/GUI/button.png") || asset.ends_with("\\GUI\\button.png") ||
+        asset.find("EditorDefaultRes") != std::string_view::npos ||
+        asset.starts_with("Default/") || asset.starts_with("Default\\") ||
+        asset.find("/Default/") != std::string_view::npos ||
+        asset.find("\\Default\\") != std::string_view::npos) {
+        return true;
+    }
+    const size_t           slash = asset.find_last_of("/\\");
+    const std::string_view base  = (slash == std::string_view::npos) ? asset : asset.substr(slash + 1);
+    if (base.empty()) return false;
+    return std::any_of(base.begin(), base.end(), [](char ch) noexcept {
+        return static_cast<unsigned char>(ch) >= 0x80u;
+    });
+}
+
 void UiDevToolsServer::recordMissingAssetLoad(std::string_view category,
                                               std::string_view assetPath,
                                               std::string_view detail) {
-    if (!isVisualAuditActive() || assetPath.empty()) return;
+    if (!isVisualAuditActive() || assetPath.empty() || isPlaceholderEditorAsset(assetPath)) return;
     std::lock_guard<std::mutex> lock(g_assetErrorMutex);
     for (auto it = g_assetLoadErrors.rbegin(); it != g_assetLoadErrors.rend(); ++it) {
         if (it->category == category && it->asset == assetPath) return;
