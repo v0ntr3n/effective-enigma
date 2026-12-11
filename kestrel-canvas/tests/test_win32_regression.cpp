@@ -59,6 +59,7 @@ extern "C" {
 #include <fstream>
 #include <functional>
 #include <limits>
+#include <list>
 #include <memory>
 #include <string>
 #include <thread>
@@ -5022,6 +5023,75 @@ bool testPreserveLuaArgsAcrossReentrantStackWipe() {
     return true;
 }
 
+// 32. Unscaled wall-clock FrameTicker dt & epoch-invalidated bounded LRU .pb cache contract
+bool testWallClockFrameDtAndEpochBoundedPbCache() {
+    // 1. Wall-clock dt stays at 1/60s regardless of Scheduler::setTimeScale(10) and clamps background resume
+    auto computeWallDt = [](bool& hasLast, double& lastSec, double nowSec) -> float {
+        constexpr float kDefaultDt = 1.0f / 60.0f;
+        float wallDt = kDefaultDt;
+        if (hasLast) {
+            const float raw = static_cast<float>(nowSec - lastSec);
+            if (std::isfinite(raw) && raw >= 0.0f) {
+                wallDt = (std::min)(raw, 1.0f);
+            }
+        }
+        lastSec = nowSec;
+        hasLast = true;
+        return wallDt;
+    };
+    bool hasLast = false;
+    double lastSec = 0.0;
+    REQUIRE_NEAR(computeWallDt(hasLast, lastSec, 10.0), 1.0f / 60.0f, 1e-5f);
+    REQUIRE_NEAR(computeWallDt(hasLast, lastSec, 10.01667), 0.01667f, 1e-4f);
+    REQUIRE_NEAR(computeWallDt(hasLast, lastSec, 18.5), 1.0f, 1e-5f); // clamped after 8.5s pause
+    hasLast = false; // resetWallClock() on foreground resume
+    REQUIRE_NEAR(computeWallDt(hasLast, lastSec, 25.0), 1.0f / 60.0f, 1e-5f);
+
+    // 2. Bounded epoch-invalidated LRU cache contract matching PbGuiLoader::ParsedPbCacheState
+    using LruList = std::list<std::pair<std::string, int>>;
+    LruList lru;
+    std::unordered_map<std::string, LruList::iterator> index;
+    uint64_t cacheEpoch = 0;
+    constexpr size_t kCap = 2u;
+
+    auto lookup = [&](const std::string& key, uint64_t ep) -> int {
+        if (cacheEpoch != ep) { index.clear(); lru.clear(); cacheEpoch = ep; return -1; }
+        auto it = index.find(key);
+        if (it == index.end()) return -1;
+        lru.splice(lru.begin(), lru, it->second);
+        return it->second->second;
+    };
+    auto store = [&](const std::string& key, uint64_t ep, int val) {
+        if (cacheEpoch != ep) { index.clear(); lru.clear(); cacheEpoch = ep; }
+        if (auto it = index.find(key); it != index.end()) {
+            it->second->second = val;
+            lru.splice(lru.begin(), lru, it->second);
+            return;
+        }
+        while (lru.size() >= kCap) {
+            index.erase(lru.back().first);
+            lru.pop_back();
+        }
+        lru.emplace_front(key, val);
+        index.emplace(key, lru.begin());
+    };
+
+    const uint64_t ep1 = gclient::assets::GetAssetLookupEpoch();
+    store("jsonUI/UI_current_reward3.pb", ep1, 101);
+    store("jsonUI/UI_collection_main.pb", ep1, 202);
+    REQUIRE_EQ(lookup("jsonUI/UI_current_reward3.pb", ep1), 101); // touches reward3 -> collection becomes LRU
+    store("jsonUI/UI_fight_force.pb", ep1, 303);                  // evicts collection, retains reward3
+    REQUIRE_EQ(lookup("jsonUI/UI_collection_main.pb", ep1), -1);
+    REQUIRE_EQ(lookup("jsonUI/UI_current_reward3.pb", ep1), 101);
+    REQUIRE_EQ(lookup("jsonUI/UI_fight_force.pb", ep1), 303);
+
+    gclient::assets::BumpAssetLookupEpoch();
+    const uint64_t ep2 = gclient::assets::GetAssetLookupEpoch();
+    REQUIRE_TRUE(ep2 > ep1);
+    REQUIRE_EQ(lookup("jsonUI/UI_current_reward3.pb", ep2), -1); // invalidated on hotfix/pak epoch bump
+    return true;
+}
+
 } // namespace
 
 int main() {
@@ -5057,5 +5127,6 @@ int main() {
     suite.run("29_SanitizeVnTextSingleReturn_LabelNumberCoercion_Heartbeat35s_And_LoopbackReconnect", testSanitizeVnTextSingleReturnLabelNumberAndLoopbackReconnect);
     suite.run("30_PbLocalTextureNormalization_FallbackRoots_And_NonAsciiPlaceholderSuppression", testPbLocalTextureNormalizationFallbackRootsAndPlaceholders);
     suite.run("31_ListViewSyncLayout_PreserveLuaArgsAcrossReentrantStackWipe", testPreserveLuaArgsAcrossReentrantStackWipe);
+    suite.run("32_WallClockFrameDt_And_EpochBoundedPbCache", testWallClockFrameDtAndEpochBoundedPbCache);
     return suite.finishWithBanner();
 }

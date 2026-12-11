@@ -92,6 +92,9 @@ public:
 
     // Repairs baked .pb / runtime concatenated Vietnamese UI typos & missing spaces.
     static std::string NormalizeVietnameseUiText(std::string s);
+
+    // Clears the bounded parsed CSGUIRoot protobuf cache (e.g. on soft restart or hotfix reload).
+    static void ClearParsedPbCache();
 };
 
 } // namespace assets

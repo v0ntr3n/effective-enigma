@@ -14,7 +14,9 @@
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
+#include <list>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -300,6 +302,59 @@ void RegisterGuiAnimations(const CSAnimation& anim, const std::string& sourceFil
     }
 }
 
+constexpr size_t kMaxParsedPbCacheEntries = 256u;
+
+struct ParsedPbCacheState {
+    using LruList = std::list<std::pair<std::string, std::shared_ptr<const CSGUIRoot>>>;
+
+    std::mutex                                         mutex;
+    uint64_t                                           epoch = 0;
+    LruList                                            lru;
+    std::unordered_map<std::string, LruList::iterator> index;
+};
+
+ParsedPbCacheState& GetParsedPbCache() {
+    static ParsedPbCacheState s_cache;
+    return s_cache;
+}
+
+std::shared_ptr<const CSGUIRoot> LookupParsedPbCache(const std::string& key, uint64_t curEpoch) {
+    ParsedPbCacheState& cache = GetParsedPbCache();
+    std::lock_guard<std::mutex> lock(cache.mutex);
+    if (cache.epoch != curEpoch) {
+        cache.index.clear();
+        cache.lru.clear();
+        cache.epoch = curEpoch;
+        return {};
+    }
+    auto it = cache.index.find(key);
+    if (it == cache.index.end()) return {};
+    cache.lru.splice(cache.lru.begin(), cache.lru, it->second);
+    return it->second->second;
+}
+
+void StoreParsedPbCache(const std::string& key, uint64_t curEpoch, std::shared_ptr<const CSGUIRoot> root) {
+    if (!root || key.empty()) return;
+    ParsedPbCacheState& cache = GetParsedPbCache();
+    std::lock_guard<std::mutex> lock(cache.mutex);
+    if (cache.epoch != curEpoch) {
+        cache.index.clear();
+        cache.lru.clear();
+        cache.epoch = curEpoch;
+    }
+    if (auto it = cache.index.find(key); it != cache.index.end()) {
+        it->second->second = std::move(root);
+        cache.lru.splice(cache.lru.begin(), cache.lru, it->second);
+        return;
+    }
+    while (cache.lru.size() >= kMaxParsedPbCacheEntries) {
+        cache.index.erase(cache.lru.back().first);
+        cache.lru.pop_back();
+    }
+    cache.lru.emplace_front(key, std::move(root));
+    cache.index.emplace(key, cache.lru.begin());
+}
+
 bool ValidateSceneParticlePlist(const std::string& rawPlistPath, const std::string& baseDir, std::string* outResolvedPlist) {
     for (const std::string& cand : BuildRelativeCandidatePaths(rawPlistPath, baseDir)) {
         std::string xmlContent;
@@ -518,6 +573,13 @@ cocos2d::ui::Widget* PbGuiLoader::WidgetFromPbFile(const std::string& fileName) 
     const std::string normInput = NormalizeAssetPath(fileName);
     const std::string baseDir   = ExtractDirectoryPrefix(normInput);
     const std::string pbPath    = ReplaceFileExtension(normInput, ".pb");
+    const uint64_t    curEpoch  = GetAssetLookupEpoch();
+
+    if (std::shared_ptr<const CSGUIRoot> cached = LookupParsedPbCache(pbPath, curEpoch)) {
+        cocos2d::ui::Widget* widget = CreateWidgetFromPbRoot(*cached, baseDir, normInput);
+        cocos2d::CCLog("widgetFromPbFile load %s end", pbPath.c_str());
+        return widget;
+    }
 
     unsigned long  fileSize = 0;
     DecryptResult  diag;
@@ -528,13 +590,35 @@ cocos2d::ui::Widget* PbGuiLoader::WidgetFromPbFile(const std::string& fileName) 
         return nullptr;
     }
 
-    cocos2d::ui::Widget* widget = WidgetFromPbBuffer(rawData, static_cast<size_t>(fileSize), baseDir, normInput);
+    std::shared_ptr<CSGUIRoot> parsedRoot;
+    if (!IsBtEncryptedBuffer(rawData, static_cast<size_t>(fileSize))) {
+        auto candidate = std::make_shared<CSGUIRoot>();
+        if (candidate->ParseFromArray(rawData, static_cast<int>(fileSize))) {
+            parsedRoot = std::move(candidate);
+        } else {
+            cocos2d::CCLog("parse gui file:%s failed", normInput.c_str());
+        }
+    }
     delete[] rawData;
+    if (!parsedRoot) return nullptr;
+
+    StoreParsedPbCache(pbPath, curEpoch, parsedRoot);
+    cocos2d::ui::Widget* widget = CreateWidgetFromPbRoot(*parsedRoot, baseDir, normInput);
     cocos2d::CCLog("widgetFromPbFile load %s end", pbPath.c_str());
     return widget;
 #else
     (void)fileName;
     return nullptr;
+#endif
+}
+
+void PbGuiLoader::ClearParsedPbCache() {
+#if defined(GCLIENT_ENABLE_COCOS2DX) || !defined(GCLIENT_STANDALONE_BUILD)
+    ParsedPbCacheState& cache = GetParsedPbCache();
+    std::lock_guard<std::mutex> lock(cache.mutex);
+    cache.index.clear();
+    cache.lru.clear();
+    cache.epoch = 0;
 #endif
 }
 

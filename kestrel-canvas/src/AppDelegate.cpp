@@ -24,6 +24,7 @@
 #include "assets/BtDecryptHook.h"
 #include "assets/KestrelScriptVFS.h"
 #include "assets/KestrelTmAliasTable.h"
+#include "assets/PbGuiLoader.h"
 #include "net/CConnection.h"
 #include "bindings/BTUtil.h"
 #include "bindings/CConfigManager.h"
@@ -409,19 +410,33 @@ using namespace app_detail;
 
 class AppDelegate::FrameTicker final : public ax::Object {
 public:
-    void onTick(float dt) {
+    void resetWallClock() noexcept { m_hasLastWallTick = false; }
+
+    void onTick(float /*scaledDt*/) {
         AppDelegate* app = AppDelegate::activeInstance();
         if (!app || !app->isReady()) return;
 
         if (app->m_pendingSoftRestart.exchange(false, std::memory_order_acq_rel)) {
+            resetWallClock();
             app->performSoftRestart();
             return;
         }
 
+        const auto now = std::chrono::steady_clock::now();
+        float wallDt = kTargetAnimationInterval;
+        if (m_hasLastWallTick) {
+            const float raw = std::chrono::duration<float>(now - m_lastWallTick).count();
+            if (std::isfinite(raw) && raw >= 0.0f) {
+                wallDt = std::min(raw, 1.0f);
+            }
+        }
+        m_lastWallTick    = now;
+        m_hasLastWallTick = true;
+
         if (bt::Platform* platform = bt::Platform::getInstance()) platform->tickLoop();
         if (auto* webView = gclient::ui::ZYWebViewWin32::getInstance()) webView->pollMainThread();
-        if (gclient::net::CNetwork* network = gclient::net::CNetwork::sharedNetwork()) network->update(dt);
-        diagnostics::CrashAndTelemetry::recordFrame(dt);
+        if (gclient::net::CNetwork* network = gclient::net::CNetwork::sharedNetwork()) network->update(wallDt);
+        diagnostics::CrashAndTelemetry::recordFrame(wallDt);
         if (diagnostics::UiDevToolsServer::instance().isRunning()) {
             if (auto* eng = ax::LuaEngine::getInstance();
                 eng && eng->getLuaStack() && eng->getLuaStack()->getLuaState()) {
@@ -459,6 +474,10 @@ public:
             }
         }
     }
+
+private:
+    std::chrono::steady_clock::time_point m_lastWallTick{};
+    bool                                  m_hasLastWallTick = false;
 };
 
 AppDelegate* AppDelegate::activeInstance() noexcept {
@@ -631,6 +650,7 @@ void AppDelegate::stopNativeSubsystemsBeforeDirectorReset() {
 
     gclient::bindings::shutdownLuaHttpClient();
     gclient::net::CNetwork::destroySharedNetwork();
+    gclient::assets::PbGuiLoader::ClearParsedPbCache();
     if (auto* cfgMgr = CConfigurationManager::sharedConfigurationManager(false)) cfgMgr->closeAllDbs();
 
     if (auto* audio = CocosDenshion::SimpleAudioEngine::sharedEngine()) {
@@ -779,6 +799,7 @@ void AppDelegate::performSoftRestart() {
     if (auto* webView = gclient::ui::ZYWebViewWin32::getInstance()) webView->removeWebView();
 
     gclient::net::CNetwork::destroySharedNetwork();
+    gclient::assets::PbGuiLoader::ClearParsedPbCache();
     if (auto* cfgMgr = CConfigurationManager::sharedConfigurationManager(false)) cfgMgr->closeAllDbs();
 
     ResetLuaHelpersForSoftRestart(true);
@@ -1128,6 +1149,7 @@ void AppDelegate::applicationWillEnterForeground() {
     if (!m_isInBackground.exchange(false, std::memory_order_acq_rel)) return;
 
     director->startAnimation();
+    if (m_ticker) m_ticker->resetWallClock();
     if (!m_config.muteAudio && !gclient::ui::Win32DesktopBridge::instance().isMuted()) {
         if (auto* audio = CocosDenshion::SimpleAudioEngine::sharedEngine()) {
             audio->resumeBackgroundMusic();
