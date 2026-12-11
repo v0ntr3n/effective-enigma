@@ -193,7 +193,7 @@ cocos2d::CCTexture2D* ProbeAndLoadTextureAcrossRoots(const std::string& rawTexPa
             for (const std::string& cand : candList) {
                 const std::string full = fu->fullPathForFilename(cand.c_str());
                 if (!full.empty() && fu->isFileExist(full)) {
-                    if (cocos2d::CCTexture2D* tex = texCache->addImage(full.c_str())) {
+                    if (cocos2d::CCTexture2D* tex = gclient::compat::AddImageWithOpaqueJpgRgb565(texCache, full)) {
                         if (outResolvedCand) *outResolvedCand = cand;
                         return tex;
                     }
@@ -212,7 +212,7 @@ cocos2d::CCTexture2D* ProbeAndLoadTextureAcrossRoots(const std::string& rawTexPa
         if (cocos2d::CCTexture2D* tex = tryLoadExisting(fallbackCandidates)) return tex;
     }
     for (const std::string& cand : allCandidates) {
-        if (cocos2d::CCTexture2D* tex = texCache->addImage(cand.c_str())) {
+        if (cocos2d::CCTexture2D* tex = gclient::compat::AddImageWithOpaqueJpgRgb565(texCache, cand)) {
             if (outResolvedCand) *outResolvedCand = cand;
             return tex;
         }

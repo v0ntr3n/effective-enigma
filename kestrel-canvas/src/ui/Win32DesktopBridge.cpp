@@ -1,11 +1,13 @@
 #include "ui/Win32DesktopBridge.h"
 #include "ui/ZYWebViewWin32.h"
 #include "AppDelegate.h"
+#include "common/KestrelBinaryReader.h"
 #include "common/KestrelUtf8.h"
 #include "diagnostics/CrashAndTelemetry.h"
 #include "platform/BtPlatformWin32.h"
 #include "SimpleAudioEngine.h"
 
+#include <algorithm>
 #include <cmath>
 
 #ifdef _WIN32
@@ -48,6 +50,53 @@ void syncViewportOnClientResize(cocos2d::CCEGLView* eglView, int clientW, int cl
     }
 }
 
+void applyMaxBackbufferCapToMinMaxInfo(HWND hwnd, LPMINMAXINFO mmi, int maxBackbufferHeight) {
+    if (!hwnd || !mmi || maxBackbufferHeight <= 0) return;
+
+    MONITORINFO mi{};
+    mi.cbSize = sizeof(mi);
+    if (!::GetMonitorInfoW(::MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &mi)) return;
+
+    const int workW = static_cast<int>(mi.rcWork.right - mi.rcWork.left);
+    const int workH = static_cast<int>(mi.rcWork.bottom - mi.rcWork.top);
+    if (workW <= 0 || workH <= 0) return;
+
+    const DWORD style   = static_cast<DWORD>(::GetWindowLongPtrW(hwnd, GWL_STYLE));
+    const DWORD exStyle = static_cast<DWORD>(::GetWindowLongPtrW(hwnd, GWL_EXSTYLE));
+    RECT adj{0, 0, 1000, 1000};
+    bool adjusted = false;
+    if (HMODULE user32 = ::GetModuleHandleW(L"user32.dll")) {
+        using GetDpiForWindowFn = UINT(WINAPI*)(HWND);
+        using AdjustWindowRectExForDpiFn = BOOL(WINAPI*)(LPRECT, DWORD, BOOL, DWORD, UINT);
+        auto getDpi = reinterpret_cast<GetDpiForWindowFn>(::GetProcAddress(user32, "GetDpiForWindow"));
+        auto adjDpi = reinterpret_cast<AdjustWindowRectExForDpiFn>(
+            ::GetProcAddress(user32, "AdjustWindowRectExForDpi"));
+        if (getDpi && adjDpi) {
+            const UINT dpi = getDpi(hwnd);
+            if (dpi > 0 && adjDpi(&adj, style, FALSE, exStyle, dpi)) adjusted = true;
+        }
+    }
+    if (!adjusted) (void)::AdjustWindowRectEx(&adj, style, FALSE, exStyle);
+
+    const int borderW = (std::max)(0, static_cast<int>(adj.right - adj.left) - 1000);
+    const int borderH = (std::max)(0, static_cast<int>(adj.bottom - adj.top) - 1000);
+    const int workClientW = (std::max)(1, workW - borderW);
+    const int workClientH = (std::max)(1, workH - borderH);
+    if (workClientH <= maxBackbufferHeight) return;
+
+    const auto [capClientW, capClientH] =
+        gclient::perf::computeCappedBackbufferSize(workClientW, workClientH, maxBackbufferHeight);
+    const int maxOuterW = capClientW + borderW;
+    const int maxOuterH = capClientH + borderH;
+
+    if (mmi->ptMaxTrackSize.x <= 0 || mmi->ptMaxTrackSize.x > maxOuterW) mmi->ptMaxTrackSize.x = maxOuterW;
+    if (mmi->ptMaxTrackSize.y <= 0 || mmi->ptMaxTrackSize.y > maxOuterH) mmi->ptMaxTrackSize.y = maxOuterH;
+    mmi->ptMaxSize.x = maxOuterW;
+    mmi->ptMaxSize.y = maxOuterH;
+    mmi->ptMaxPosition.x = (mi.rcWork.left - mi.rcMonitor.left) + (std::max)(0, (workW - maxOuterW) / 2);
+    mmi->ptMaxPosition.y = (mi.rcWork.top - mi.rcMonitor.top) + (std::max)(0, (workH - maxOuterH) / 2);
+}
+
 void logMouseRoutingTrace(HWND hwnd, const char* eventName, WPARAM wParam, LPARAM lParam) {
     const int clientX = static_cast<int>(static_cast<short>(LOWORD(lParam)));
     const int clientY = static_cast<int>(static_cast<short>(HIWORD(lParam)));
@@ -82,6 +131,13 @@ void logMouseRoutingTrace(HWND hwnd, const char* eventName, WPARAM wParam, LPARA
 
 Win32DesktopBridge::Win32DesktopBridge() {
     m_traceInput.store(gclient::utf8::readEnvBool({"GCLIENT_TRACE_INPUT"}, false), std::memory_order_relaxed);
+    const std::string capEnv = gclient::utf8::firstNonEmptyEnv(
+        {"GCLIENT_MAX_BACKBUFFER_HEIGHT", "KESTREL_MAX_BACKBUFFER_HEIGHT"});
+    int parsedCap = gclient::perf::kDefaultMaxBackbufferHeight;
+    if (!capEnv.empty()) {
+        (void)gclient::common::parseBoundedInt(capEnv, 0, 8192, parsedCap);
+    }
+    m_maxBackbufferHeight = parsedCap;
 }
 
 Win32DesktopBridge& Win32DesktopBridge::instance() {
@@ -99,6 +155,8 @@ void Win32DesktopBridge::attachToWindow(HWND hwnd) {
     m_savedPlacement.length = sizeof(WINDOWPLACEMENT);
     m_savedStyle = ::GetWindowLongPtrW(hwnd, GWL_STYLE);
     m_savedExStyle = ::GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+    m_minimized = (::IsIconic(hwnd) != FALSE);
+    m_focused = (::GetForegroundWindow() == hwnd);
     ZYWebViewWin32::getInstance()->setParentWindow(hwnd);
     m_origProc = reinterpret_cast<WNDPROC>(
         ::SetWindowLongPtrW(hwnd, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(&Win32DesktopBridge::subclassProc)));
@@ -173,17 +231,47 @@ LRESULT CALLBACK Win32DesktopBridge::subclassProc(HWND hwnd, UINT msg, WPARAM wP
             if (!readyForInput) return 0;
             traceMouseIfEnabled("WM_LBUTTONUP");
             break;
+        case WM_GETMINMAXINFO: {
+            const LRESULT res = orig ? ::CallWindowProcW(orig, hwnd, msg, wParam, lParam)
+                                     : ::DefWindowProcW(hwnd, msg, wParam, lParam);
+            if (!self.m_fullscreen && self.m_maxBackbufferHeight > 0) {
+                applyMaxBackbufferCapToMinMaxInfo(
+                    hwnd, reinterpret_cast<LPMINMAXINFO>(lParam), self.m_maxBackbufferHeight);
+            }
+            return res;
+        }
+        case WM_ACTIVATEAPP: {
+            self.m_focused = (wParam != FALSE);
+            if (readyForInput) {
+                if (auto* app = gclient::AppDelegate::activeInstance()) {
+                    app->setWindowFocusAndMinimizedState(self.m_focused, self.m_minimized);
+                }
+            }
+            break;
+        }
         case WM_SIZE: {
             const int clientW = static_cast<int>(LOWORD(lParam));
             const int clientH = static_cast<int>(HIWORD(lParam));
             if (auto* wv = ZYWebViewWin32::getInstance()) wv->onParentResized(clientW, clientH);
-            if (readyForInput && (wParam == SIZE_RESTORED || wParam == SIZE_MAXIMIZED) &&
-                clientW > 0 && clientH > 0) {
+            if (wParam == SIZE_MINIMIZED) {
+                self.m_minimized = true;
+                if (readyForInput) {
+                    if (auto* app = gclient::AppDelegate::activeInstance()) {
+                        app->setWindowFocusAndMinimizedState(self.m_focused, true);
+                    }
+                }
+            } else if (readyForInput && (wParam == SIZE_RESTORED || wParam == SIZE_MAXIMIZED) &&
+                       clientW > 0 && clientH > 0) {
+                self.m_minimized = false;
+                self.m_focused = (::GetForegroundWindow() == hwnd);
                 if (auto* eglView = dynamic_cast<ax::RenderViewImpl*>(ax::Director::getInstance()->getRenderView())) {
                     syncViewportOnClientResize(eglView, clientW, clientH);
                 }
-                if (wParam == SIZE_MAXIMIZED && gclient::AppDelegate::hasActiveInstance()) {
-                    if (auto* app = ax::Application::getInstance()) app->applicationWillEnterForeground();
+                if (auto* app = gclient::AppDelegate::activeInstance()) {
+                    app->setWindowFocusAndMinimizedState(self.m_focused, false);
+                    if (app->isInBackground()) {
+                        app->applicationWillEnterForeground();
+                    }
                 }
             }
             break;
@@ -211,21 +299,21 @@ void Win32DesktopBridge::toggleFullscreen() {
                 static_cast<LONG_PTR>(WS_POPUP | WS_VISIBLE);
             const LONG_PTR borderlessExStyle =
                 m_savedExStyle & ~static_cast<LONG_PTR>(WS_EX_DLGMODALFRAME | WS_EX_WINDOWEDGE | WS_EX_CLIENTEDGE | WS_EX_STATICEDGE);
+            m_fullscreen = true;
             ::SetWindowLongPtrW(m_hwnd, GWL_STYLE, borderlessStyle);
             ::SetWindowLongPtrW(m_hwnd, GWL_EXSTYLE, borderlessExStyle);
             ::SetWindowPos(m_hwnd, HWND_TOP,
                 mi.rcMonitor.left, mi.rcMonitor.top,
                 mi.rcMonitor.right - mi.rcMonitor.left, mi.rcMonitor.bottom - mi.rcMonitor.top,
                 SWP_NOOWNERZORDER | SWP_FRAMECHANGED);
-            m_fullscreen = true;
         }
     } else {
+        m_fullscreen = false;
         ::SetWindowLongPtrW(m_hwnd, GWL_STYLE, m_savedStyle);
         ::SetWindowLongPtrW(m_hwnd, GWL_EXSTYLE, m_savedExStyle);
         ::SetWindowPlacement(m_hwnd, &m_savedPlacement);
         ::SetWindowPos(m_hwnd, nullptr, 0, 0, 0, 0,
             SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_FRAMECHANGED);
-        m_fullscreen = false;
     }
 #endif
 }

@@ -261,8 +261,8 @@ std::string materializePakDbFile(CCFileUtils* fu, const std::string& pakUri) {
 } // namespace
 
 CTable::CTable(sqlite3* db, const std::string& dbPath, const std::string& tableName,
-               const std::string& dbFile)
-    : m_db(db), m_dbPath(dbPath), m_dbFile(dbFile), m_tableName(tableName) {}
+               const std::string& dbFile, CConfigurationManager* owner)
+    : m_db(db), m_owner(owner), m_dbPath(dbPath), m_dbFile(dbFile), m_tableName(tableName) {}
 
 CTable::CTable(sqlite3* db, const std::string& dbPath, const std::string& /*dbAlias*/,
                const std::string& tableName, bool /*needAttach*/)
@@ -277,6 +277,33 @@ void CTable::finalizeStatements() {
         sqlite3_finalize(m_stmtById);
         m_stmtById = nullptr;
     }
+}
+
+void CTable::detachDbKeepPath() {
+    std::lock_guard<std::recursive_mutex> lock(g_configSqliteMutex);
+    finalizeStatements();
+    m_db = nullptr;
+}
+
+void CTable::setDbPathDetached(const std::string& dbPath) {
+    std::lock_guard<std::recursive_mutex> lock(g_configSqliteMutex);
+    finalizeStatements();
+    m_db = nullptr;
+    m_dbPath = dbPath;
+}
+
+bool CTable::ensureDbOpen(bool requireByIdStmt) {
+    if (m_db) {
+        if (m_owner && !m_dbPath.empty()) m_owner->touchDb(m_dbPath);
+        if (requireByIdStmt && !m_stmtById) return init();
+        return true;
+    }
+    if (!m_owner || m_dbPath.empty()) return false;
+    sqlite3* reopened = m_owner->openOrGetDb(m_dbPath);
+    if (!reopened) return false;
+    m_db = reopened;
+    if (requireByIdStmt) return init();
+    return true;
 }
 
 bool CTable::rebind(sqlite3* db, const std::string& dbPath) {
@@ -329,7 +356,7 @@ bool CTable::init() {
 
 CCArray* CTable::getRowById(const std::string& id) {
     std::lock_guard<std::recursive_mutex> lock(g_configSqliteMutex);
-    if (!m_db || !m_stmtById) return nullptr;
+    if (!ensureDbOpen(true) || !m_db || !m_stmtById) return nullptr;
 
     const std::string fallbackSql = "SELECT * FROM main." + quoteSqlIdentifier(m_tableName) + " WHERE id = ?1";
     StmtExecutionScope scope(m_db, m_stmtById, fallbackSql);
@@ -419,7 +446,7 @@ CCArray* CTable::getRowById(const std::string& id) {
 CCArray* CTable::getColName() {
     std::lock_guard<std::recursive_mutex> lock(g_configSqliteMutex);
     CCArray* arr = CCArray::create();
-    if (!arr || !m_db || m_tableName.empty()) return arr;
+    if (!arr || !ensureDbOpen(false) || !m_db || m_tableName.empty()) return arr;
 
     const std::string sql = "SELECT * FROM main." + quoteSqlIdentifier(m_tableName) + " LIMIT 1";
     sqlite3_stmt* stmt = nullptr;
@@ -446,7 +473,9 @@ CCArray* CTable::getColName() {
 CCArray* CTable::getIdsByConditionStr(const std::string& condition) {
     std::lock_guard<std::recursive_mutex> lock(g_configSqliteMutex);
     CCArray* arr = CCArray::create();
-    if (!arr || !m_db || m_tableName.empty() || gclient::common::trimAscii(condition).empty()) return arr;
+    if (!arr || !ensureDbOpen(false) || !m_db || m_tableName.empty() || gclient::common::trimAscii(condition).empty()) {
+        return arr;
+    }
 
     const std::string sql = "SELECT id FROM main." + quoteSqlIdentifier(m_tableName) + " WHERE " + condition;
     sqlite3_stmt* stmt = nullptr;
@@ -505,10 +534,7 @@ bool CConfigurationManager::init() { return true; }
 void CConfigurationManager::closeAllDbs() {
     std::lock_guard<std::recursive_mutex> lock(g_configSqliteMutex);
     for (CTable* tbl : m_ownedTables) {
-        if (tbl) {
-            tbl->finalizeStatements();
-            tbl->rebind(nullptr, {});
-        }
+        if (tbl) tbl->detachDbKeepPath();
     }
     m_tables.clear();
     for (auto& [path, db] : m_dbs) {
@@ -526,6 +552,17 @@ void CConfigurationManager::closeAllDbs() {
         }
     }
     m_dbs.clear();
+    m_dbLru.clear();
+    m_dbLruIndex.clear();
+}
+
+void CConfigurationManager::releaseMemory() {
+    std::lock_guard<std::recursive_mutex> lock(g_configSqliteMutex);
+    evictIdleDbsIfNeeded(kMaxOpenDbs);
+    for (auto& [path, db] : m_dbs) {
+        (void)path;
+        if (db) sqlite3_db_release_memory(db);
+    }
 }
 
 bool CConfigurationManager::reload() {
@@ -538,15 +575,75 @@ bool CConfigurationManager::reload() {
         if (!tbl) continue;
         std::string refreshedPath = tbl->dbFile().empty() ? std::string{} : normalizeDbPath(getDbFile(tbl->dbFile()));
         if (refreshedPath.empty()) refreshedPath = tbl->dbPath();
-        if (!tbl->rebind(openOrGetDb(refreshedPath), refreshedPath)) allOk = false;
+        tbl->setDbPathDetached(refreshedPath);
+        if (refreshedPath.empty()) allOk = false;
         m_tables[refreshedPath + ":" + tbl->tableName()] = tbl;
     }
     return allOk;
 }
 
+void CConfigurationManager::touchDb(const std::string& normalizedPath) {
+    if (normalizedPath.empty()) return;
+    if (auto it = m_dbLruIndex.find(normalizedPath); it != m_dbLruIndex.end()) {
+        m_dbLru.splice(m_dbLru.begin(), m_dbLru, it->second);
+    }
+}
+
+void CConfigurationManager::evictIdleDbsIfNeeded(std::size_t maxOpen, const std::string& protectedPath) {
+    if (m_dbs.size() <= maxOpen) return;
+
+    auto isDbBusy = [](sqlite3* db) -> bool {
+        if (!db) return false;
+        for (sqlite3_stmt* stmt = sqlite3_next_stmt(db, nullptr); stmt != nullptr;
+             stmt = sqlite3_next_stmt(db, stmt)) {
+            if (g_busyStatements.find(stmt) != g_busyStatements.end()) return true;
+        }
+        return false;
+    };
+
+    for (auto lruIt = m_dbLru.end(); lruIt != m_dbLru.begin() && m_dbs.size() > maxOpen;) {
+        --lruIt;
+        const std::string candidatePath = *lruIt;
+        if (candidatePath == protectedPath) continue;
+
+        auto dbIt = m_dbs.find(candidatePath);
+        if (dbIt == m_dbs.end()) {
+            m_dbLruIndex.erase(candidatePath);
+            lruIt = m_dbLru.erase(lruIt);
+            continue;
+        }
+        sqlite3* db = dbIt->second;
+        if (isDbBusy(db)) continue;
+
+        for (CTable* tbl : m_ownedTables) {
+            if (tbl && tbl->dbPath() == candidatePath) tbl->detachDbKeepPath();
+        }
+        if (db) {
+            while (sqlite3_stmt* leftover = sqlite3_next_stmt(db, nullptr)) {
+                g_busyStatements.erase(leftover);
+                sqlite3_finalize(leftover);
+            }
+            const int rc = sqlite3_close(db);
+            if (rc != SQLITE_OK) {
+                logConfigSqliteError("sqlite3_close busy on LRU evict for '%s' (rc=%d), falling back to sqlite3_close_v2",
+                                     candidatePath.c_str(), rc);
+                sqlite3_close_v2(db);
+            }
+        }
+        m_dbs.erase(dbIt);
+        m_dbLruIndex.erase(candidatePath);
+        lruIt = m_dbLru.erase(lruIt);
+    }
+}
+
 sqlite3* CConfigurationManager::openOrGetDb(const std::string& normalizedPath) {
     if (normalizedPath.empty()) return nullptr;
-    if (auto it = m_dbs.find(normalizedPath); it != m_dbs.end() && it->second != nullptr) return it->second;
+    if (auto it = m_dbs.find(normalizedPath); it != m_dbs.end() && it->second != nullptr) {
+        touchDb(normalizedPath);
+        return it->second;
+    }
+
+    evictIdleDbsIfNeeded(kMaxOpenDbs > 0 ? kMaxOpenDbs - 1 : 0, normalizedPath);
 
     sqlite3* db = nullptr;
     const std::string readOnlyUri = CTable::buildReadOnlyUri(normalizedPath);
@@ -571,6 +668,12 @@ sqlite3* CConfigurationManager::openOrGetDb(const std::string& normalizedPath) {
     execPragma(db, "PRAGMA query_only = ON;");
 
     m_dbs[normalizedPath] = db;
+    if (auto idxIt = m_dbLruIndex.find(normalizedPath); idxIt != m_dbLruIndex.end()) {
+        m_dbLru.splice(m_dbLru.begin(), m_dbLru, idxIt->second);
+    } else {
+        m_dbLru.push_front(normalizedPath);
+        m_dbLruIndex.emplace(normalizedPath, m_dbLru.begin());
+    }
     return db;
 }
 
@@ -610,7 +713,7 @@ CTable* CConfigurationManager::getTable(const std::string& dbFile, const std::st
     sqlite3* db = openOrGetDb(resolvedPath);
     if (!db) return nullptr;
 
-    auto* table = new CTable(db, resolvedPath, tableName, dbFile);
+    auto* table = new CTable(db, resolvedPath, tableName, dbFile, this);
     if (!table->init()) {
         delete table;
         return nullptr;

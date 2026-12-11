@@ -1,5 +1,7 @@
 
 
+#include "AppDelegate.h"
+#include "bindings/CConfigManager.h"
 #include "bindings/LuaHelpers.h"
 #include "bindings/LuaBindingsRegistry.h"
 #include "bindings/LuaHttpAndCrypto.h"
@@ -13,6 +15,7 @@
 #include "assets/SpineJsonCompat.h"
 #include "assets/XmlbArmatureLoader.h"
 #include "common/KestrelBinaryReader.h"
+#include "common/KestrelPerfPolicy.h"
 #include "compat/Axmol226Compat.h"
 #include "diagnostics/CrashAndTelemetry.h"
 #include "diagnostics/UiDevToolsServer.h"
@@ -449,8 +452,35 @@ int hook_TextureCache_addImage(lua_State* L) {
     const char* path = lua_tostring(L, 2);
     if (!path || !*path) { lua_pushnil(L); return 1; }
     auto* cache = ax::Director::getInstance()->getTextureCache();
-    pushAxObj(L, cache ? cache->addImage(gclient::compat::ResolveConvertedAssetPath(path)) : nullptr, "ax.Texture2D");
+    pushAxObj(L,
+              cache ? gclient::compat::AddImageWithOpaqueJpgRgb565(
+                          cache, gclient::compat::ResolveConvertedAssetPath(path))
+                    : nullptr,
+              "ax.Texture2D");
     return 1;
+}
+
+int hook_TextureCache_removeUnusedTextures(lua_State* L) {
+    (void)gclient::bindings::purgeUnusedSpineCache();
+    int nRet = 0;
+    if (lua_isfunction(L, lua_upvalueindex(1))) {
+        nRet = callOriginalMethod(L);
+    } else if (auto* cache = ax::Director::getInstance()->getTextureCache()) {
+        cache->removeUnusedTextures();
+    }
+    static std::chrono::steady_clock::time_point s_lastAuxiliaryPurge{};
+    const auto now = std::chrono::steady_clock::now();
+    if (s_lastAuxiliaryPurge == std::chrono::steady_clock::time_point{} ||
+        (now - s_lastAuxiliaryPurge) >= std::chrono::seconds(2)) {
+        s_lastAuxiliaryPurge = now;
+        if (auto* cfgMgr = CConfigurationManager::sharedConfigurationManager(false)) {
+            cfgMgr->releaseMemory();
+        }
+        if (auto* audio = CocosDenshion::SimpleAudioEngine::sharedEngine()) {
+            (void)audio->pruneUnusedAudioBuffers();
+        }
+    }
+    return nRet;
 }
 
 int hook_TextureCache_removeTextureForKey(lua_State* L) {
@@ -711,6 +741,34 @@ int hook_Director_getCurrentTime(lua_State* L) {
     return 1;
 }
 
+int hook_Director_setAnimationInterval(lua_State* L) {
+    const float interval = static_cast<float>(
+        luaL_optnumber(L, 2, static_cast<lua_Number>(gclient::perf::kDefaultForegroundAnimationInterval)));
+    if (auto* app = gclient::AppDelegate::activeInstance()) {
+        app->setForegroundAnimationInterval(interval);
+    } else if (auto* dir = ax::Director::getInstance()) {
+        dir->setAnimationInterval(gclient::perf::sanitizeAnimationInterval(interval));
+    }
+    return 0;
+}
+
+int hook_Director_purgeCachedData(lua_State* L) {
+    (void)gclient::bindings::purgeUnusedSpineCache();
+    if (auto* cfgMgr = CConfigurationManager::sharedConfigurationManager(false)) {
+        cfgMgr->releaseMemory();
+    }
+    if (auto* audio = CocosDenshion::SimpleAudioEngine::sharedEngine()) {
+        (void)audio->pruneUnusedAudioBuffers();
+    }
+    if (lua_isfunction(L, lua_upvalueindex(1))) {
+        return callOriginalMethod(L);
+    }
+    if (auto* dir = ax::Director::getInstance()) {
+        dir->purgeCachedData();
+    }
+    return 0;
+}
+
 template <typename NodeT, lb::FixedName Tag>
 int hookCreateSpriteLike(lua_State* L) {
     if (lua_gettop(L) >= 2 && !lua_isnil(L, 2)) {
@@ -720,6 +778,11 @@ int hookCreateSpriteLike(lua_State* L) {
             const bool hasR3 = readLuaRectOpt(L, 4, r3);
             const std::string resolved = gclient::compat::ResolveConvertedAssetPath(rawPath);
             if (ax::FileUtils::getInstance()->isFileExist(resolved)) {
+                if (gclient::perf::isOpaqueJpgPath(resolved)) {
+                    if (auto* dir = ax::Director::getInstance()) {
+                        (void)gclient::compat::AddImageWithOpaqueJpgRgb565(dir->getTextureCache(), resolved);
+                    }
+                }
                 NodeT* obj = nullptr;
                 if constexpr (std::is_same_v<NodeT, ax::ui::Scale9Sprite>) {
                     if (hasR2 && hasR3) obj = NodeT::create(resolved, r2, r3);
@@ -859,6 +922,7 @@ void RegisterAssetLoaderHooks(lua_State* L) {
     static constexpr luaL_Reg kTexCacheHooks[] = {
         {"addImage", hook_TextureCache_addImage},
         {"removeTextureForKey", hook_TextureCache_removeTextureForKey},
+        {"removeUnusedTextures", hook_TextureCache_removeUnusedTextures},
     };
     static constexpr luaL_Reg kSpriteFrameHooks[] = {
         {"addSpriteFrames", hook_SpriteFrameCache_addSpriteFrames},
@@ -898,7 +962,11 @@ void RegisterAssetLoaderHooks(lua_State* L) {
         {"seekWidgetByName", hook_Helper_seekWidgetByName},
         {"seekWidgetByTag", hook_Helper_seekWidgetByTag},
     };
-    static constexpr luaL_Reg kDirectorHooks[] = {{"getCurrentTime", hook_Director_getCurrentTime}};
+    static constexpr luaL_Reg kDirectorHooks[] = {
+        {"getCurrentTime", hook_Director_getCurrentTime},
+        {"setAnimationInterval", hook_Director_setAnimationInterval},
+        {"purgeCachedData", hook_Director_purgeCachedData},
+    };
     static constexpr luaL_Reg kNodeHooks[]     = {
         {"addChild", hook_Node_addChild},
         {"removeChild", hook_Node_removeChild},

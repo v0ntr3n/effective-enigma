@@ -2,6 +2,8 @@
 #include "compat/Axmol226Compat.h"
 #include "assets/BtDecryptHook.h"
 #include "common/KestrelBinaryReader.h"
+#include "common/KestrelPerfPolicy.h"
+#include "common/KestrelUtf8.h"
 #include "diagnostics/CrashAndTelemetry.h"
 
 extern "C" {
@@ -488,6 +490,9 @@ void SimpleAudioEngine::playBackgroundMusic(const char* filePath, bool loop) {
     }
     const std::string p = resolveAudioPath(filePath);
     if (p.empty()) return;
+    if (!m_bgFilePath.empty() && m_bgFilePath != p) {
+        m_cachedAudioPaths.insert(m_bgFilePath);
+    }
     if (m_bgAudioId != ax::AudioEngine::INVALID_AUDIO_ID) {
         ax::AudioEngine::stop(m_bgAudioId);
         m_bgAudioId = ax::AudioEngine::INVALID_AUDIO_ID;
@@ -507,7 +512,10 @@ void SimpleAudioEngine::stopBackgroundMusic(bool releaseData) {
         ax::AudioEngine::stop(m_bgAudioId);
         m_bgAudioId = ax::AudioEngine::INVALID_AUDIO_ID;
     }
-    if (releaseData && !m_bgFilePath.empty()) ax::AudioEngine::uncache(m_bgFilePath);
+    if (releaseData && !m_bgFilePath.empty()) {
+        m_cachedAudioPaths.erase(m_bgFilePath);
+        ax::AudioEngine::uncache(m_bgFilePath);
+    }
 }
 
 void SimpleAudioEngine::pauseBackgroundMusic() {
@@ -541,7 +549,8 @@ void SimpleAudioEngine::setBackgroundMusicVolume(float volume) {
 void SimpleAudioEngine::setEffectsVolume(float volume) {
     m_effectsVolume = std::clamp(volume, 0.0f, 1.0f);
     if (isBackendDisabled()) return;
-    for (int id : m_activeEffectIds) {
+    for (const auto& [id, path] : m_activeEffects) {
+        (void)path;
         if (ax::AudioEngine::getState(id) != ax::AudioEngine::AudioState::ERROR) {
             ax::AudioEngine::setVolume(id, m_effectsVolume);
         }
@@ -555,10 +564,11 @@ unsigned int SimpleAudioEngine::playEffect(const char* filePath, bool loop,
     if (p.empty()) return static_cast<unsigned int>(ax::AudioEngine::INVALID_AUDIO_ID);
     const int id = ax::AudioEngine::play2d(p, loop, std::clamp(m_effectsVolume * gain, 0.0f, 1.0f));
     if (id != ax::AudioEngine::INVALID_AUDIO_ID) {
-        std::erase_if(m_activeEffectIds, [](int eid) {
-            return ax::AudioEngine::getState(eid) == ax::AudioEngine::AudioState::ERROR;
+        m_cachedAudioPaths.insert(p);
+        std::erase_if(m_activeEffects, [](const auto& item) {
+            return ax::AudioEngine::getState(item.first) == ax::AudioEngine::AudioState::ERROR;
         });
-        m_activeEffectIds.push_back(id);
+        m_activeEffects.emplace_back(id, p);
     }
     return static_cast<unsigned int>(id);
 }
@@ -569,7 +579,10 @@ void SimpleAudioEngine::pauseEffect(unsigned int soundId) {
 }
 void SimpleAudioEngine::pauseAllEffects() {
     if (isBackendDisabled()) return;
-    for (int id : m_activeEffectIds) ax::AudioEngine::pause(id);
+    for (const auto& [id, path] : m_activeEffects) {
+        (void)path;
+        ax::AudioEngine::pause(id);
+    }
 }
 void SimpleAudioEngine::resumeEffect(unsigned int soundId) {
     if (isBackendDisabled()) return;
@@ -577,30 +590,73 @@ void SimpleAudioEngine::resumeEffect(unsigned int soundId) {
 }
 void SimpleAudioEngine::resumeAllEffects() {
     if (isBackendDisabled()) return;
-    for (int id : m_activeEffectIds) ax::AudioEngine::resume(id);
+    for (const auto& [id, path] : m_activeEffects) {
+        (void)path;
+        ax::AudioEngine::resume(id);
+    }
 }
 
 void SimpleAudioEngine::stopEffect(unsigned int soundId) {
     const int id = static_cast<int>(soundId);
     if (!isBackendDisabled()) ax::AudioEngine::stop(id);
-    std::erase(m_activeEffectIds, id);
+    std::erase_if(m_activeEffects, [id](const auto& item) { return item.first == id; });
 }
 
 void SimpleAudioEngine::stopAllEffects() {
     if (!isBackendDisabled()) {
-        for (int id : m_activeEffectIds) ax::AudioEngine::stop(id);
+        for (const auto& [id, path] : m_activeEffects) {
+            (void)path;
+            ax::AudioEngine::stop(id);
+        }
     }
-    m_activeEffectIds.clear();
+    m_activeEffects.clear();
 }
 
 void SimpleAudioEngine::preloadEffect(const char* filePath) {
     if (isBackendDisabled()) return;
-    preloadBackgroundMusic(filePath);
+    if (const std::string p = resolveAudioPath(filePath); !p.empty()) {
+        m_cachedAudioPaths.insert(p);
+        ax::AudioEngine::preload(p);
+    }
 }
 
 void SimpleAudioEngine::unloadEffect(const char* filePath) {
     if (isBackendDisabled()) return;
-    if (const std::string p = resolveAudioPath(filePath); !p.empty()) ax::AudioEngine::uncache(p);
+    if (const std::string p = resolveAudioPath(filePath); !p.empty()) {
+        m_cachedAudioPaths.erase(p);
+        ax::AudioEngine::uncache(p);
+    }
+}
+
+std::size_t SimpleAudioEngine::pruneUnusedAudioBuffers() {
+    if (isBackendDisabled()) {
+        m_cachedAudioPaths.clear();
+        m_activeEffects.clear();
+        return 0;
+    }
+
+    std::erase_if(m_activeEffects, [](const auto& item) {
+        return ax::AudioEngine::getState(item.first) == ax::AudioEngine::AudioState::ERROR;
+    });
+
+    std::unordered_set<std::string> protectedPaths;
+    if (!m_bgFilePath.empty()) protectedPaths.insert(m_bgFilePath);
+    for (const auto& [id, path] : m_activeEffects) {
+        (void)id;
+        if (!path.empty()) protectedPaths.insert(path);
+    }
+
+    std::size_t pruned = 0;
+    for (auto it = m_cachedAudioPaths.begin(); it != m_cachedAudioPaths.end();) {
+        if (protectedPaths.find(*it) == protectedPaths.end()) {
+            ax::AudioEngine::uncache(*it);
+            it = m_cachedAudioPaths.erase(it);
+            ++pruned;
+        } else {
+            ++it;
+        }
+    }
+    return pruned;
 }
 
 } // namespace CocosDenshion
@@ -873,6 +929,63 @@ std::string ResolveConvertedAssetPath(const std::string& rawPath) {
         }
     }
     return result;
+}
+
+namespace {
+
+struct CompatTextureCacheAccessor : public ax::TextureCache {
+    static ax::Texture2D* insertOwned(ax::TextureCache* cache, const std::string& key, ax::Texture2D* tex) {
+        if (!cache || key.empty() || !tex) return nullptr;
+        auto& mapRef = cache->*(&CompatTextureCacheAccessor::_textures);
+        if (auto it = mapRef.find(key); it != mapRef.end()) {
+            tex->release();
+            return it->second;
+        }
+        mapRef.emplace(key, tex);
+        return tex;
+    }
+};
+
+} // namespace
+
+ax::Texture2D* AddImageWithOpaqueJpgRgb565(ax::TextureCache* cache, const std::string& path) {
+    if (!cache || path.empty()) return nullptr;
+    static const bool s_rgb565Enabled =
+        !gclient::utf8::readEnvBool({"GCLIENT_DISABLE_JPG_RGB565", "KESTREL_DISABLE_JPG_RGB565"}, false);
+    if (!s_rgb565Enabled || !gclient::perf::isOpaqueJpgPath(path)) {
+        return cache->addImage(path);
+    }
+
+    auto* fu = ax::FileUtils::getInstance();
+    const std::string fullpath = fu ? fu->fullPathForFilename(path) : std::string{};
+    if (fullpath.empty()) return cache->addImage(path);
+
+    if (ax::Texture2D* existing = cache->getTextureForKey(fullpath)) return existing;
+    if (fullpath != path) {
+        if (ax::Texture2D* existing = cache->getTextureForKey(path)) return existing;
+    }
+
+    auto* img = new ax::Image();
+    if (!img->initWithImageFile(fullpath)) {
+        img->release();
+        return cache->addImage(path);
+    }
+
+    ax::Texture2D* tex = nullptr;
+    if (gclient::perf::shouldUseRgb565ForOpaqueJpg(
+            fullpath, img->getWidth(), img->getHeight(), img->hasAlpha(), s_rgb565Enabled)) {
+        auto* rgb565Tex = new ax::Texture2D();
+        if (rgb565Tex->initWithImage(img, ax::backend::PixelFormat::RGB565)) {
+            tex = CompatTextureCacheAccessor::insertOwned(cache, fullpath, rgb565Tex);
+        } else {
+            rgb565Tex->release();
+        }
+    }
+    if (!tex) {
+        tex = cache->addImage(img, fullpath);
+    }
+    img->release();
+    return tex;
 }
 
 void RegisterAxmol226CompatLuaBindings(lua_State* L) {

@@ -8,6 +8,7 @@
 #include <thread>
 #include <vector>
 
+#include "common/KestrelPerfPolicy.h"
 #include "compat/Axmol226Compat.h"
 
 struct lua_State;
@@ -103,6 +104,17 @@ public:
         return m_pendingBackground.load(std::memory_order_acquire);
     }
 
+    void setForegroundAnimationInterval(float interval);
+    void setWindowFocusAndMinimizedState(bool focused, bool minimized);
+    float foregroundAnimationInterval() const noexcept {
+        return m_foregroundAnimationInterval.load(std::memory_order_acquire);
+    }
+    perf::WindowPowerState windowPowerState() const noexcept {
+        return perf::resolveWindowPowerState(
+            m_windowFocused.load(std::memory_order_acquire),
+            m_windowMinimized.load(std::memory_order_acquire));
+    }
+
     static AppDelegate* activeInstance() noexcept;
     static bool hasActiveInstance() noexcept;
     static bool isLifecycleReady() noexcept;
@@ -129,6 +141,7 @@ private:
     void scheduleNativeLoops();
     void unscheduleNativeLoops();
     bool runAssetValidation();
+    void applyEffectiveAnimationInterval();
     void reconcileInitialWindowLifecycleState(ax::Director* director,
                                               ax::RenderViewImpl* renderView);
     void stopNativeSubsystemsBeforeDirectorReset();
@@ -155,6 +168,9 @@ private:
     std::atomic<bool>           m_pendingSoftRestart{false};
     std::atomic<bool>           m_pendingClearAuth{false};
     std::atomic<uint32_t>       m_restartCount{0};
+    std::atomic<float>          m_foregroundAnimationInterval{perf::kDefaultForegroundAnimationInterval};
+    std::atomic<bool>           m_windowFocused{true};
+    std::atomic<bool>           m_windowMinimized{false};
 };
 
 } // namespace gclient

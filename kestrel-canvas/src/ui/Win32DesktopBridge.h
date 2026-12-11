@@ -1,4 +1,6 @@
 #pragma once
+#include "common/KestrelPerfPolicy.h"
+
 #include <atomic>
 #include <string>
 
@@ -35,6 +37,11 @@ public:
         return m_traceInput.load(std::memory_order_acquire);
     }
 
+    int maxBackbufferHeight() const noexcept { return m_maxBackbufferHeight; }
+    void setMaxBackbufferHeight(int maxHeight) noexcept {
+        m_maxBackbufferHeight = maxHeight > 0 ? maxHeight : 0;
+    }
+
     // Native Win32 Unicode file picker replacement for GameTemplate.GetImageFromGallery
     std::string pickImageFileDialog();
 
@@ -50,6 +57,9 @@ private:
     LONG_PTR m_savedExStyle = 0;
 #endif
     bool m_fullscreen = false;
+    bool m_focused = true;
+    bool m_minimized = false;
+    int  m_maxBackbufferHeight = gclient::perf::kDefaultMaxBackbufferHeight;
     std::atomic<bool> m_muted{false};
     std::atomic<bool> m_traceInput{false};
 };

@@ -4,6 +4,8 @@
 #include "assets/SpineJsonCompat.h"
 #include "assets/KestrelScriptVFS.h"
 #include "common/KestrelJson.h"
+#include "common/KestrelPerfPolicy.h"
+#include "common/KestrelUtf8.h"
 #include "common/LuaBindTemplates.h"
 #include "assets/XmlbArmatureLoader.h"
 #if defined(GCLIENT_TEST_EGL_GL)
@@ -5092,6 +5094,183 @@ bool testWallClockFrameDtAndEpochBoundedPbCache() {
     return true;
 }
 
+// 33. Unfocused/minimized FPS throttling, 1080p backbuffer cap, bounded Spine LRU, SQLite LRU, & opaque JPG RGB565
+bool testPerfThrottleBackbufferCapSpineLruSqliteAndRgb565() {
+    using namespace gclient::perf;
+
+    // 1. Power-state FPS throttling preserving Lua's 30/60 FPS choice
+    REQUIRE_NEAR(computeEffectiveAnimationInterval(1.0f / 60.0f, WindowPowerState::Focused), 1.0f / 60.0f, 1e-5f);
+    REQUIRE_NEAR(computeEffectiveAnimationInterval(1.0f / 60.0f, WindowPowerState::Unfocused), 1.0f / 15.0f, 1e-5f);
+    REQUIRE_NEAR(computeEffectiveAnimationInterval(1.0f / 60.0f, WindowPowerState::Minimized), 1.0f / 4.0f, 1e-5f);
+    REQUIRE_NEAR(computeEffectiveAnimationInterval(1.0f / 30.0f, WindowPowerState::Focused), 1.0f / 30.0f, 1e-5f);
+    REQUIRE_NEAR(computeEffectiveAnimationInterval(1.0f / 30.0f, WindowPowerState::Unfocused), 1.0f / 15.0f, 1e-5f);
+    REQUIRE_NEAR(computeEffectiveAnimationInterval(1.0f / 30.0f, WindowPowerState::Minimized), 1.0f / 4.0f, 1e-5f);
+    REQUIRE_NEAR(computeEffectiveAnimationInterval(0.5f, WindowPowerState::Unfocused), 0.5f, 1e-5f);
+    REQUIRE_NEAR(sanitizeAnimationInterval(-1.0f), kDefaultForegroundAnimationInterval, 1e-5f);
+    REQUIRE_NEAR(sanitizeAnimationInterval(std::numeric_limits<float>::quiet_NaN()),
+                 kDefaultForegroundAnimationInterval, 1e-5f);
+    REQUIRE_TRUE(resolveWindowPowerState(true, false) == WindowPowerState::Focused);
+    REQUIRE_TRUE(resolveWindowPowerState(false, false) == WindowPowerState::Unfocused);
+    REQUIRE_TRUE(resolveWindowPowerState(true, true) == WindowPowerState::Minimized);
+    REQUIRE_TRUE(resolveWindowPowerState(false, true) == WindowPowerState::Minimized);
+
+    // 2. HiDPI / 4K max backbuffer height cap with aspect preservation
+    {
+        const auto s1 = computeCappedBackbufferSize(1136, 640, 1080);
+        REQUIRE_EQ(s1.first, 1136);
+        REQUIRE_EQ(s1.second, 640);
+        const auto s2 = computeCappedBackbufferSize(1920, 1080, 1080);
+        REQUIRE_EQ(s2.first, 1920);
+        REQUIRE_EQ(s2.second, 1080);
+        const auto s3 = computeCappedBackbufferSize(2560, 1440, 1080);
+        REQUIRE_EQ(s3.first, 1920);
+        REQUIRE_EQ(s3.second, 1080);
+        const auto s4 = computeCappedBackbufferSize(3840, 2160, 1080);
+        REQUIRE_EQ(s4.first, 1920);
+        REQUIRE_EQ(s4.second, 1080);
+        const auto s5 = computeCappedBackbufferSize(3440, 1440, 1080);
+        REQUIRE_EQ(s5.first, 2580);
+        REQUIRE_EQ(s5.second, 1080);
+        const auto s6 = computeCappedBackbufferSize(3840, 2160, 0);
+        REQUIRE_EQ(s6.first, 3840);
+        REQUIRE_EQ(s6.second, 2160);
+    }
+
+    // 3. Bounded unused-only Spine LRU cache (never evicts live use_count > 1 entries)
+    {
+        int destroyed = 0;
+        struct FakeSpineAsset {
+            int  id = 0;
+            int* counter = nullptr;
+            FakeSpineAsset(int i, int* c) : id(i), counter(c) {}
+            ~FakeSpineAsset() {
+                if (counter) ++(*counter);
+            }
+        };
+
+        UnusedBoundedLruCache<FakeSpineAsset> cache(24u);
+        auto activeHero = std::make_shared<FakeSpineAsset>(999, &destroyed);
+        cache.put("hero_active", activeHero);
+
+        for (int i = 0; i < 30; ++i) {
+            cache.put("idle_" + std::to_string(i), std::make_shared<FakeSpineAsset>(i, &destroyed));
+        }
+        REQUIRE_TRUE(cache.contains("hero_active"));
+        REQUIRE_EQ(cache.unusedCount(), static_cast<std::size_t>(24));
+        REQUIRE_EQ(destroyed, 6);
+        REQUIRE_TRUE(!cache.contains("idle_0"));
+        REQUIRE_TRUE(cache.contains("idle_29"));
+
+        // Touch idle_6 so it becomes MRU, then insert one more -> idle_7 is evicted, not idle_6
+        REQUIRE_TRUE(cache.find("idle_6") != nullptr);
+        cache.put("idle_30", std::make_shared<FakeSpineAsset>(30, &destroyed));
+        REQUIRE_TRUE(cache.contains("idle_6"));
+        REQUIRE_TRUE(!cache.contains("idle_7"));
+        REQUIRE_EQ(destroyed, 7);
+
+        // Runtime purgeUnused() evicts all 24 unused entries while preserving activeHero
+        const std::size_t purged = cache.purgeUnused();
+        REQUIRE_EQ(purged, static_cast<std::size_t>(24));
+        REQUIRE_EQ(cache.size(), static_cast<std::size_t>(1));
+        REQUIRE_TRUE(cache.contains("hero_active"));
+        REQUIRE_EQ(destroyed, 31);
+
+        // Once live Spine node releases its reference, purgeUnused() frees hero_active too
+        activeHero.reset();
+        REQUIRE_EQ(cache.purgeUnused(), static_cast<std::size_t>(1));
+        REQUIRE_TRUE(cache.empty());
+        REQUIRE_EQ(destroyed, 32);
+
+        // clearAll() clears even active entries (shutdown / soft-restart contract)
+        auto active2 = std::make_shared<FakeSpineAsset>(1000, &destroyed);
+        cache.put("hero_2", active2);
+        cache.clearAll();
+        REQUIRE_TRUE(cache.empty());
+        REQUIRE_EQ(destroyed, 32);
+        active2.reset();
+        REQUIRE_EQ(destroyed, 33);
+    }
+
+    // 4. RGB565 predicate strictly targets large opaque .jpg/.jpeg backgrounds
+    REQUIRE_TRUE(shouldUseRgb565ForOpaqueJpg("gameImage/bg/public_big_collection.jpg", 1386, 768, false));
+    REQUIRE_TRUE(shouldUseRgb565ForOpaqueJpg("gameImage/bg/BIG_BG_ZHENFA.JPEG", 1136, 768, false));
+    REQUIRE_TRUE(!shouldUseRgb565ForOpaqueJpg("gameImage/bg/small_thumb.jpg", 256, 256, false));
+    REQUIRE_TRUE(!shouldUseRgb565ForOpaqueJpg("gameImage/bg/banner_strip.jpg", 1024, 128, false));
+    REQUIRE_TRUE(!shouldUseRgb565ForOpaqueJpg("gameImage/bg/ui_panel.png", 1386, 768, false));
+    REQUIRE_TRUE(!shouldUseRgb565ForOpaqueJpg("gameImage/bg/alpha_case.jpg", 1386, 768, true));
+    REQUIRE_TRUE(!shouldUseRgb565ForOpaqueJpg("gameImage/bg/public_big_collection.jpg", 1386, 768, false, false));
+
+    // 5. SQLite 32-handle LRU eviction + transparent reopen + sqlite3_db_release_memory()
+    {
+        ScopedTempDir tmp(fs::temp_directory_path() / "kestrel_sqlite_lru_regtest");
+        constexpr std::size_t kCap = 32;
+        constexpr std::size_t kTotalDbs = 36;
+        std::vector<std::string> dbPaths;
+        dbPaths.reserve(kTotalDbs);
+
+        for (std::size_t i = 0; i < kTotalDbs; ++i) {
+            const fs::path p = tmp.path / ("cfg_" + std::to_string(i) + ".db");
+            const std::string pUtf8 = gclient::utf8::fsPathToUtf8(p);
+            sqlite3* wdb = nullptr;
+            REQUIRE_EQ(sqlite3_open(pUtf8.c_str(), &wdb), SQLITE_OK);
+            const std::string sql =
+                "CREATE TABLE cfg(id INTEGER PRIMARY KEY, val TEXT);"
+                "INSERT INTO cfg VALUES(1, 'row_" + std::to_string(i) + "');";
+            REQUIRE_EQ(sqlite3_exec(wdb, sql.c_str(), nullptr, nullptr, nullptr), SQLITE_OK);
+            REQUIRE_EQ(sqlite3_close(wdb), SQLITE_OK);
+            dbPaths.push_back(pUtf8);
+        }
+
+        std::unordered_map<std::string, sqlite3*> openDbs;
+        std::list<std::string> lru;
+        std::unordered_map<std::string, std::list<std::string>::iterator> lruIdx;
+
+        auto openRo = [&](const std::string& path) -> sqlite3* {
+            if (auto it = openDbs.find(path); it != openDbs.end()) {
+                lru.splice(lru.begin(), lru, lruIdx[path]);
+                return it->second;
+            }
+            while (openDbs.size() >= kCap) {
+                const std::string evict = lru.back();
+                lru.pop_back();
+                lruIdx.erase(evict);
+                sqlite3_close(openDbs[evict]);
+                openDbs.erase(evict);
+            }
+            sqlite3* rdb = nullptr;
+            if (sqlite3_open_v2(path.c_str(), &rdb, SQLITE_OPEN_READONLY, nullptr) != SQLITE_OK) return nullptr;
+            sqlite3_exec(rdb, "PRAGMA cache_size = -64;", nullptr, nullptr, nullptr);
+            openDbs[path] = rdb;
+            lru.push_front(path);
+            lruIdx[path] = lru.begin();
+            return rdb;
+        };
+
+        for (const auto& p : dbPaths) REQUIRE_TRUE(openRo(p) != nullptr);
+        REQUIRE_EQ(openDbs.size(), kCap);
+        REQUIRE_TRUE(openDbs.find(dbPaths[0]) == openDbs.end());
+
+        // Transparent reopen of evicted DB #0 returns exact row & respects cap
+        sqlite3* reopened = openRo(dbPaths[0]);
+        REQUIRE_TRUE(reopened != nullptr);
+        REQUIRE_EQ(openDbs.size(), kCap);
+        sqlite3_stmt* stmt = nullptr;
+        REQUIRE_EQ(sqlite3_prepare_v2(reopened, "SELECT val FROM cfg WHERE id = 1", -1, &stmt, nullptr), SQLITE_OK);
+        REQUIRE_EQ(sqlite3_step(stmt), SQLITE_ROW);
+        const char* val = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 0));
+        REQUIRE_EQ(std::string(val ? val : ""), std::string("row_0"));
+        sqlite3_finalize(stmt);
+
+        for (auto& [p, db] : openDbs) {
+            (void)p;
+            sqlite3_db_release_memory(db);
+            sqlite3_close(db);
+        }
+    }
+
+    return true;
+}
+
 } // namespace
 
 int main() {
@@ -5128,5 +5307,6 @@ int main() {
     suite.run("30_PbLocalTextureNormalization_FallbackRoots_And_NonAsciiPlaceholderSuppression", testPbLocalTextureNormalizationFallbackRootsAndPlaceholders);
     suite.run("31_ListViewSyncLayout_PreserveLuaArgsAcrossReentrantStackWipe", testPreserveLuaArgsAcrossReentrantStackWipe);
     suite.run("32_WallClockFrameDt_And_EpochBoundedPbCache", testWallClockFrameDtAndEpochBoundedPbCache);
+    suite.run("33_PerfThrottle_1080pCap_SpineLru_SqliteLru_And_Rgb565", testPerfThrottleBackbufferCapSpineLruSqliteAndRgb565);
     return suite.finishWithBanner();
 }

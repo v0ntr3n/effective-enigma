@@ -941,6 +941,38 @@ bool AppDelegate::runAssetValidation() {
     return ok;
 }
 
+void AppDelegate::applyEffectiveAnimationInterval() {
+    ax::Director* director = ax::Director::getInstance();
+    if (!director) return;
+    const float fg = m_foregroundAnimationInterval.load(std::memory_order_acquire);
+    const auto state = windowPowerState();
+    director->setAnimationInterval(perf::computeEffectiveAnimationInterval(fg, state));
+}
+
+void AppDelegate::setForegroundAnimationInterval(float interval) {
+    m_foregroundAnimationInterval.store(perf::sanitizeAnimationInterval(interval), std::memory_order_release);
+    applyEffectiveAnimationInterval();
+}
+
+void AppDelegate::setWindowFocusAndMinimizedState(bool focused, bool minimized) {
+    const auto prevState = windowPowerState();
+    if (prevState == perf::WindowPowerState::Focused && (!focused || minimized)) {
+        if (ax::Director* director = ax::Director::getInstance()) {
+            const float cur = static_cast<float>(director->getAnimationInterval());
+            if (std::isfinite(cur) && cur > 0.0f) {
+                m_foregroundAnimationInterval.store(perf::sanitizeAnimationInterval(cur), std::memory_order_release);
+            }
+        }
+    }
+    m_windowFocused.store(focused, std::memory_order_release);
+    m_windowMinimized.store(minimized, std::memory_order_release);
+    applyEffectiveAnimationInterval();
+    if (m_ticker && prevState != perf::WindowPowerState::Focused &&
+        perf::resolveWindowPowerState(focused, minimized) == perf::WindowPowerState::Focused) {
+        m_ticker->resetWallClock();
+    }
+}
+
 void AppDelegate::reconcileInitialWindowLifecycleState(ax::Director* director,
                                                        ax::RenderViewImpl* renderView) {
     const bool earlyBg = m_pendingBackground.exchange(false, std::memory_order_acq_rel);
@@ -948,9 +980,21 @@ void AppDelegate::reconcileInitialWindowLifecycleState(ax::Director* director,
 
     if (earlyBg || isRenderViewZeroOrMinimized(renderView)) {
         m_isInBackground.store(true, std::memory_order_release);
+        m_windowMinimized.store(true, std::memory_order_release);
         pauseAnimationAndAudio(director);
     } else {
         m_isInBackground.store(false, std::memory_order_release);
+        m_windowMinimized.store(false, std::memory_order_release);
+        bool focused = true;
+#ifdef _WIN32
+        if (renderView) {
+            if (HWND hwnd = renderView->getWin32Window(); hwnd && ::IsWindow(hwnd)) {
+                focused = (::GetForegroundWindow() == hwnd);
+            }
+        }
+#endif
+        m_windowFocused.store(focused, std::memory_order_release);
+        applyEffectiveAnimationInterval();
         if (director && renderView) {
             const ax::Vec2 winSz = director->getWinSize();
             if (!std::isfinite(winSz.width) || !std::isfinite(winSz.height) ||
@@ -982,8 +1026,12 @@ bool AppDelegate::applicationDidFinishLaunching() {
 
     auto* renderView = dynamic_cast<ax::RenderViewImpl*>(director->getRenderView());
     if (!renderView) {
-        const float w = static_cast<float>(m_config.windowWidth > 0 ? m_config.windowWidth : 1136);
-        const float h = static_cast<float>(m_config.windowHeight > 0 ? m_config.windowHeight : 640);
+        const int rawW = m_config.windowWidth > 0 ? m_config.windowWidth : 1136;
+        const int rawH = m_config.windowHeight > 0 ? m_config.windowHeight : 640;
+        const int maxH = gclient::ui::Win32DesktopBridge::instance().maxBackbufferHeight();
+        const auto [cappedW, cappedH] = perf::computeCappedBackbufferSize(rawW, rawH, maxH);
+        const float w = static_cast<float>(cappedW);
+        const float h = static_cast<float>(cappedH);
         renderView = ax::RenderViewImpl::createWithRect(
             "Kestrel Canvas (Axmol x64)", ax::Rect(0.0f, 0.0f, w, h), 1.0f, true);
         if (!renderView) {
@@ -1003,6 +1051,7 @@ bool AppDelegate::applicationDidFinishLaunching() {
 #endif
 
     renderView->setDesignResolutionSize(kDesignWidth, kDesignHeight, ResolutionPolicy::FIXED_WIDTH);
+    m_foregroundAnimationInterval.store(kTargetAnimationInterval, std::memory_order_release);
     director->setAnimationInterval(kTargetAnimationInterval);
     director->setStatsDisplay(readEnvBool({"KESTREL_SHOW_STATS", "GCLIENT_SHOW_STATS"}, false));
 
@@ -1149,6 +1198,8 @@ void AppDelegate::applicationWillEnterForeground() {
     if (!m_isInBackground.exchange(false, std::memory_order_acq_rel)) return;
 
     director->startAnimation();
+    m_windowMinimized.store(false, std::memory_order_release);
+    applyEffectiveAnimationInterval();
     if (m_ticker) m_ticker->resetWallClock();
     if (!m_config.muteAudio && !gclient::ui::Win32DesktopBridge::instance().isMuted()) {
         if (auto* audio = CocosDenshion::SimpleAudioEngine::sharedEngine()) {

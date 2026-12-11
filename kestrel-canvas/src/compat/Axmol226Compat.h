@@ -18,6 +18,7 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -467,6 +468,7 @@ public:
     void stopAllEffects();
     void preloadEffect(const char* filePath);
     void unloadEffect(const char* filePath);
+    std::size_t pruneUnusedAudioBuffers();
 
 private:
     SimpleAudioEngine() = default;
@@ -474,12 +476,13 @@ private:
 
     std::string resolveAudioPath(const char* rawPath) const;
 
-    int         m_bgAudioId     = ax::AudioEngine::INVALID_AUDIO_ID;
-    std::string m_bgFilePath;
-    bool        m_bgLoop        = false;
-    float       m_musicVolume   = 1.0f;
-    float       m_effectsVolume = 1.0f;
-    std::vector<int> m_activeEffectIds;
+    int                                      m_bgAudioId     = ax::AudioEngine::INVALID_AUDIO_ID;
+    std::string                              m_bgFilePath;
+    bool                                     m_bgLoop        = false;
+    float                                    m_musicVolume   = 1.0f;
+    float                                    m_effectsVolume = 1.0f;
+    std::vector<std::pair<int, std::string>> m_activeEffects;
+    std::unordered_set<std::string>          m_cachedAudioPaths;
 };
 
 } // namespace CocosDenshion
@@ -487,6 +490,7 @@ private:
 namespace gclient::compat {
 
 std::string ResolveConvertedAssetPath(const std::string& rawPath);
+ax::Texture2D* AddImageWithOpaqueJpgRgb565(ax::TextureCache* cache, const std::string& path);
 void RegisterAxmol226CompatLuaBindings(lua_State* L);
 
 } // namespace gclient::compat

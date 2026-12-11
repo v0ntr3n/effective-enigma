@@ -13,6 +13,7 @@
 #include "assets/SpineJsonCompat.h"
 #include "assets/XmlbArmatureLoader.h"
 #include "common/KestrelBinaryReader.h"
+#include "common/KestrelPerfPolicy.h"
 #include "compat/Axmol226Compat.h"
 #include "diagnostics/CrashAndTelemetry.h"
 #include "diagnostics/UiDevToolsServer.h"
@@ -80,6 +81,11 @@ int hookWidgetLoadTexImpl(lua_State* L, CallFn&& call, bool trackNormalVisual = 
             const bool isNonLayout = trackNormalVisual && (dynamic_cast<ax::ui::Layout*>(self) == nullptr);
             const ax::Vec2 oldAnchorPts = isNonLayout ? self->getAnchorPointInPoints() : ax::Vec2::ZERO;
             if (trackNormalVisual) preparePlaceholderIgnoreSizeForTexLoad(self);
+            if (rt == ax::ui::Widget::TextureResType::LOCAL && gclient::perf::isOpaqueJpgPath(path)) {
+                if (auto* dir = ax::Director::getInstance()) {
+                    (void)gclient::compat::AddImageWithOpaqueJpgRgb565(dir->getTextureCache(), path);
+                }
+            }
             call(self, path, rt);
             if (isNonLayout) reanchorNonLayoutPbChildrenAfterResize(self, true, oldAnchorPts);
         } else if (trackNormalVisual) {

@@ -4,6 +4,7 @@
 #include "assets/SpineJsonCompat.h"
 #include "common/LuaBindTemplates.h"
 #include "common/KestrelBinaryReader.h"
+#include "common/KestrelPerfPolicy.h"
 #include "compat/Axmol226Compat.h"
 #include "CCLuaEngine.h"
 #include "diagnostics/CrashAndTelemetry.h"
@@ -122,7 +123,8 @@ struct CachedSpineAsset {
     }
 };
 
-std::unordered_map<std::string, std::shared_ptr<CachedSpineAsset>> g_spineCache;
+gclient::perf::UnusedBoundedLruCache<CachedSpineAsset> g_spineCache(
+    gclient::perf::kDefaultMaxUnusedSpineEntries);
 
 std::string resolveSpinePath(const char* rawPath, const char* preferredExt) {
     if (!rawPath || !*rawPath) return {};
@@ -335,12 +337,13 @@ public:
         if (rJson.empty() || rAtlas.empty()) return createPlaceholder();
         const float effScale = scale > 0.0f ? scale : 1.0f;
         const std::string cacheKey = "__file__:" + rJson + "|" + rAtlas + "|" + std::to_string(effScale);
-        auto& slot = g_spineCache[cacheKey];
+        auto slot = g_spineCache.find(cacheKey);
         if (!slot) {
             slot = std::make_shared<CachedSpineAsset>();
             slot->jsonPath  = rJson;
             slot->atlasPath = rAtlas;
             slot->scale     = effScale;
+            g_spineCache.put(cacheKey, slot);
         }
         return createFromCachedAsset(slot);
     }
@@ -426,7 +429,7 @@ int pushSpineTrackTable(lua_State* L, const char* animName, int track, bool loop
 
 int lua_Spine_hasSkeletonData(lua_State* L) {
     const char* modelId = lua_tostring(L, 2);
-    lua_pushboolean(L, (modelId && g_spineCache.count(modelId) > 0) ? 1 : 0);
+    lua_pushboolean(L, (modelId && *modelId && g_spineCache.contains(modelId)) ? 1 : 0);
     return 1;
 }
 
@@ -440,16 +443,16 @@ int lua_Spine_setSkeletonDataToCache(lua_State* L) {
         asset->jsonPath  = resolveSpinePath(jsonPath, ".json");
         asset->atlasPath = resolveSpinePath(atlasPath, ".atlas");
         asset->scale     = scale > 0.0f ? scale : 1.0f;
-        if (ensureSpineAssetLoaded(*asset)) g_spineCache[modelId] = std::move(asset);
+        if (ensureSpineAssetLoaded(*asset)) g_spineCache.put(modelId, std::move(asset));
     }
     return 0;
 }
 
 int lua_Spine_createFromCache(lua_State* L) {
     const char* modelId = lua_tostring(L, 2);
-    auto it = (modelId && *modelId) ? g_spineCache.find(modelId) : g_spineCache.end();
-    auto* anim = (it != g_spineCache.end())
-        ? GClientSpineAnimation::createFromCachedAsset(it->second)
+    auto slot = (modelId && *modelId) ? g_spineCache.find(modelId) : std::shared_ptr<CachedSpineAsset>{};
+    auto* anim = slot
+        ? GClientSpineAnimation::createFromCachedAsset(slot)
         : GClientSpineAnimation::createPlaceholder();
     pushAxObj(L, anim, "SpineLuaAnimation");
     return 1;
@@ -470,7 +473,7 @@ int lua_Spine_removeSkeletonData(lua_State* L) {
 }
 
 int lua_Spine_removeAllSkeletonData(lua_State* ) {
-    g_spineCache.clear();
+    (void)g_spineCache.purgeUnused();
     return 0;
 }
 
@@ -726,6 +729,7 @@ void registerSpineBindingsImpl(lua_State* L) {
 namespace gclient::bindings {
 
 void registerSpineBindings(lua_State* L) { registerSpineBindingsImpl(L); }
-void clearSpineCache() { g_spineCache.clear(); }
+std::size_t purgeUnusedSpineCache() { return g_spineCache.purgeUnused(); }
+void clearSpineCache() { g_spineCache.clearAll(); }
 
 }

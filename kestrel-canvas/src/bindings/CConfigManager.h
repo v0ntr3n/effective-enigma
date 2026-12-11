@@ -4,20 +4,26 @@
 #include "sqlite3.h"
 
 #include <cstddef>
+#include <list>
 #include <map>
 #include <string>
+#include <unordered_map>
 #include <vector>
+
+class CConfigurationManager;
 
 class CTable {
 public:
     CTable(sqlite3* db, const std::string& dbPath, const std::string& tableName,
-           const std::string& dbFile = "");
+           const std::string& dbFile = "", CConfigurationManager* owner = nullptr);
     CTable(sqlite3* db, const std::string& dbPath, const std::string& dbAlias,
            const std::string& tableName, bool needAttach);
     virtual ~CTable();
 
     bool init();
     void finalizeStatements();
+    void detachDbKeepPath();
+    void setDbPathDetached(const std::string& dbPath);
     bool rebind(sqlite3* db, const std::string& dbPath);
     void release() {}
 
@@ -33,17 +39,21 @@ public:
     static std::string buildReadOnlyUri(const std::string& path);
 
 private:
-    sqlite3*      m_db = nullptr;
-    sqlite3_stmt* m_stmtById = nullptr;
-    std::string   m_dbPath;
-    std::string   m_dbFile;
-    std::string   m_tableName;
+    bool ensureDbOpen(bool requireByIdStmt);
+
+    sqlite3*               m_db = nullptr;
+    sqlite3_stmt*          m_stmtById = nullptr;
+    CConfigurationManager* m_owner = nullptr;
+    std::string            m_dbPath;
+    std::string            m_dbFile;
+    std::string            m_tableName;
 };
 
 class CConfigurationManager {
 public:
-    static constexpr int kMainCacheSizeKiB = -2048;
-    static constexpr int kAttachedCacheSizeKiB = -512;
+    static constexpr int         kMainCacheSizeKiB     = -2048;
+    static constexpr int         kAttachedCacheSizeKiB = -64;
+    static constexpr std::size_t kMaxOpenDbs           = 32;
 
     static CConfigurationManager* sharedConfigurationManager(bool reload = false);
 
@@ -53,14 +63,21 @@ public:
     bool init();
     bool reload();
     void closeAllDbs();
+    void releaseMemory();
     CTable* getTable(const std::string& dbFile, const std::string& tableName);
     std::string getDbFile(const std::string& dbFile);
     std::size_t openDbCount() const { return m_dbs.size(); }
 
 private:
-    sqlite3* openOrGetDb(const std::string& normalizedPath);
+    friend class CTable;
 
-    std::map<std::string, sqlite3*> m_dbs;
-    std::map<std::string, CTable*>  m_tables;
-    std::vector<CTable*>            m_ownedTables;
+    sqlite3* openOrGetDb(const std::string& normalizedPath);
+    void touchDb(const std::string& normalizedPath);
+    void evictIdleDbsIfNeeded(std::size_t maxOpen, const std::string& protectedPath = {});
+
+    std::map<std::string, sqlite3*>                              m_dbs;
+    std::list<std::string>                                       m_dbLru;
+    std::unordered_map<std::string, std::list<std::string>::iterator> m_dbLruIndex;
+    std::map<std::string, CTable*>                               m_tables;
+    std::vector<CTable*>                                         m_ownedTables;
 };
