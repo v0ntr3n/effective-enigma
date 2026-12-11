@@ -797,8 +797,8 @@ n=0 local o=0 local p=g.databaseManager.huntDeerNpcReader if k then local q=i["d
 .rand_name else l["uname"]=i["d_uname"]end l["server_id"]=i["d_server_id"]l["pid"]=i["d_pid"]l["guild_name"]=i["d_guild_name"
 ]l["quality"]=i["d_quality"]l["city_id"]=i["d_city_id"]l["position"]=i["d_position"]n=i["a_city_id"]o=i["a_position"]else l[
 "server_id"]=i["a_server_id"]l["pid"]=i["a_pid"]l["uname"]=i["a_uname"]l["guild_name"]=i["a_guild_name"]l["quality"]=i[
-"a_quality"]l["city_id"]=i["a_city_id"]l["position"]=i["a_position"]n=i["d_city_id"]o=i["d_position"]m=not m end if tonumber(
-l["server_id"])>0 and tonumber(l["pid"])>0 then l["is_user"]=true end j["is_attack"]=k j["enemy_info"]=l j["result"]=m j[
+"a_quality"]l["city_id"]=i["a_city_id"]l["position"]=i["a_position"]n=i["d_city_id"]o=i["d_position"]m=not m end if(tonumber(
+l["server_id"])or 0)>0 and l["pid"]~=nil and tostring(l["pid"])~=""and tostring(l["pid"])~="0"then l["is_user"]=true end j["is_attack"]=k j["enemy_info"]=l j["result"]=m j[
 "my_city_id"]=n j["my_position"]=o j["time"]=i["time"]table.insert(f,j)end a._my_report_list=f end function
 sendGetMyReprotList(a,b)g.network:sendMsg(g.netConst.CS_HUNTDEER_GET_MYREPORT,function(c,d)a:initReportList(c)if b then b()
 end end,{})end function sendGetInfoByType(a,b,c)if b==1 then a:sendGetCityList(c)elseif b==2 then a:sendGetMemberList(c)

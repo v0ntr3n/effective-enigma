@@ -54,7 +54,7 @@ createTabSound())end function createTabEvent(a,b)local c={}c["Button_extend"]=fu
 string.format(lang("mineCs_2"))g.alertManager:showAlert(d,c,lang("mineCs_3"),nil)end c["Button_capture"]=function()
 MineCsProxy:attack(b)end return c end _B(_M,"createTabSound",4378)function refreshData(a,b)local c=MineCsProxy.
 _propConfigData[b.templateId]if a.captureTimerA~=nil then a.captureTimerA:dispose()a.captureTimerA=nil end a.mineName:
-setText(c.name)a.outputLab1:setText(c.base_reward[1][3])if b.pid~=0 then local d,e=MineCsProxy:handleLessTime(b.begin_time,c.
+setText(c.name)a.outputLab1:setText(c.base_reward[1][3])if b.pid~=nil and tostring(b.pid)~=""and tostring(b.pid)~="0"then local d,e=MineCsProxy:handleLessTime(b.begin_time,c.
 default_time,c.final_protect_time,b.extend_num)if d==MINESTATE_NONE then a:setNoneProp(c)else local f local h if b.guild_id~=
 0 then f=MineCsProxy:getGuildBonusData(b.guild_id,b.group_id)end if f then a.guildBonusLab:setText(string.format(lang(
 "mineCs_4"),MineCsProxy.guild_add[f.num]/100))else a.guildBonusLab:setText("")end a.guildBonusLab:setText("")if g.util:
@@ -72,7 +72,7 @@ a.extendBtn:setVisible(false)a.extendBtn:setTouchEnabled(false)a.endCaptureBtn:s
 setTouchEnabled(false)end local j=g.userHeadManager:failedGet(b.utid,60,60,b.quality,b.dress_id)a:addUserHead(j)a.ownerLab:
 setText(string.format("%s.s%d",b.uname,b.server_id%10000))a.FCPnl:setVisible(true)a.ZDLLab:setText(b.fight_force)local k=c.
 default_time*(1+b.extend_num)/3600 a.expectTimeLab:setText(string.format(lang("mineCs_1"),k))local l=MineCsProxy:
-calcuRewardPerHour(c.base_reward[1][3],b.level)a.expectOutputLab1:setText(math.floor(k*l*(1+b.bonus/10000)))local m=function(
+calcuRewardPerHour(c.base_reward[1][3],b.level)a.expectOutputLab1:setText(math.floor(k*l*(1+(tonumber(b.bonus)or 0)/10000)))local m=function(
 b,c)local d=b-c a:captureTimerNormalHandler(d,b)return g.timeUtil:getTimeString(d)end a.captureTimerA=LessTimeLabelAdapter:
 new()a.captureTimerA:regInfo(a.captureTimeLab,m,c.default_time*(b.extend_num+1),function()a:refreshData(a.initData)end,nil)if
 e<0 then e=0 end a.captureTimerA:setLessTime(e)if d==MINESTATE_CAPTURE then a.settleLab:setText("")elseif d==MINESTATE_SETTLE
@@ -128,7 +128,7 @@ end function getEnemyInfo(self,cb)g.network:sendMsg(g.netConst.CS_MINECS_GET_ENE
 cb)end,{})end function quickFind(self,mineTid)g.network:sendMsg(g.netConst.CS_MINECS_QUICK_SEARCH,function(ret)self:
 onQuickFind(ret)end,{self._tmpData.pos[1],mineTid})end function leaveMine(self)g.network:sendMsg(g.netConst.
 CS_MINECS_LEAVE_MINE,function(ret)self:onLeaveMine(ret)end,{})end function attack(self,data)local tData=g.databaseManager.
-mineCsPropReader:getRowById(data.templateId)local isEmpty=false if data.pid~=0 then local state,lessTime=self:handleLessTime(
+mineCsPropReader:getRowById(data.templateId)local isEmpty=false if data.pid~=nil and tostring(data.pid)~=""and tostring(data.pid)~="0"then local state,lessTime=self:handleLessTime(
 data.begin_time,tData.default_time,tData.final_protect_time,data.extend_num)if state==MINESTATE_NONE then isEmpty=true end
 else isEmpty=true end if not g.spendManager:checkIsEnoughByFixTb(tData.win_execution_cost,true)then elseif not g.spendManager
 :checkIsEnoughByFixTb(tData.capture_cost,true)then else local myData=self._mainData.selfInfo[tData.capture_type]local tMyData
@@ -273,10 +273,10 @@ myData and myData.templateId then tMyData=g.databaseManager.mineCsPropReader:get
 myState,myLessTime=self:handleLessTime(myData.begin_time,tMyData.default_time,tMyData.final_protect_time,myData.extend_num)
 else myState=MINESTATE_NONE end else myState=MINESTATE_NONE end if myData and g.util:isMeBySidAndPid(myData.pid,myData.
 server_id)and myState~=MINESTATE_NONE then local tmpData=g.databaseManager.mineCsPageReader:getRowById(myData.page)return
-tmpData and tmpData.page_order or 0 else return 0 end end function processMineData(self,data)local va_extra=data.va_extra
+tmpData and tmpData.page_order or 0 else return 0 end end function processMineData(self,data)if type(data)~="table"then return end local va_extra=data.va_extra if type(va_extra)=="table"then
 data.uname=va_extra.uname data.level=va_extra.level data.quality=va_extra.quality data.dress_id=va_extra.dressId data.
 fight_force=va_extra.fightForce data.guild=va_extra.guildName data.guild_icon=va_extra.guildIcon data.uid=va_extra.uid data.
-utid=va_extra.utid data.bonus=va_extra.bonus data.va_extra=nil end end end,true)_R("game/modules/mineCs/MineCsReportPanel",
+utid=va_extra.utid data.bonus=va_extra.bonus else data.uname=data.uname or""data.level=data.level or 1 data.quality=data.quality or 1 data.dress_id=data.dress_id or 0 data.fight_force=data.fight_force or 0 data.guild=data.guild or""data.guild_icon=data.guild_icon or 0 data.uid=data.uid or 0 data.utid=data.utid or 0 data.bonus=data.bonus or 0 end data.va_extra=nil end end end,true)_R("game/modules/mineCs/MineCsReportPanel",
 function(...)module(...,_SU"BasePanel",_PS)MineCsProxy=_RM("mineCs.MineCsProxy"):ins()ListViewWithBaseCellAdapter=_RU
 "ListViewWithBaseCellAdapter"MineReportItem=_RM"mineCs.component.MineCsReportItem"UIEffectUtil=_RU"UIEffectUtil"function
 ctor(a,b,c)super.ctor(a,b)a.initData=c MineCsProxy:sendGetAllReport(function()a:initPanel()end)end function initPanel(a)a.
@@ -392,7 +392,7 @@ fieldBtnsList:setDefaultSelect(a.fieldBtns[MineCsProxy._tmpData.pos[1]])end if M
 pageLVA:resetPage(c.page_order+5)a.pageLVA:selectedIndex(c.page_order,false)end end function onRemoveFindComp(a)if
 MineCsProxy._tmpData.isQuickFindShow==true then a.findComps.closeBg:removeFromParentAndCleanup(true)a.findComps=nil
 MineCsProxy._tmpData.isQuickFindShow=false end end function onRefreshMyMine(a,b)a.myMines[b.data]:setData(MineCsProxy.
-_mainData.selfInfo[b.data])end function onTechChg(a)local b=math.floor(MineCsProxy._tmpData.captureTime/3600)local c=false
+_mainData.selfInfo[b.data])end function onTechChg(a)local b=math.floor((tonumber(MineCsProxy._tmpData.captureTime)or 0)/3600)local c=false
 for d,e in ipairs(MineCsProxy._techData)do if e.open~=1 and b>=e.hours_require then c=true end end a.techRP:setVisible(c)end
 function createMapComp(a)local b=a:getTouchPriority()local c=ScrollViewAdapter:new()local d=g.config.designSize.width local e
 =g.config.designSize.height a.mapTG=TouchGroup:create()a.mapPanel=g.baseJsonUI:new"UI_mineCs_map"a.mapTG:addWidget(a.mapPanel
@@ -495,14 +495,14 @@ isMeBySidAndPid(b.pid,b.server_id)then local c=MineCsProxy._propConfigData[b.tem
 b.begin_time,c.default_time,c.final_protect_time,b.extend_num)if d==MINESTATE_NONE then a:setNoneProp()else a.panel:
 setTouchEnabled(true)a.bgImg:loadTexture(string.format("%s%s.png",g.resPathConst.Icon,c.icon))a.timeLabA=LessTimeLabelAdapter
 :new()a.timeLabA:regInfo(a.infoLab,nil,nil,function()a:setData(b)end,nil)a.timeLabA:setLessTime(e)if d==MINESTATE_CAPTURE
-then a.settleLab:setText("")elseif d==MINESTATE_CAPTURE then a.settleLab:setText(lang("mineCs_29"))end end else a:
+then a.settleLab:setText("")elseif d==MINESTATE_SETTLE then a.settleLab:setText(lang("mineCs_29"))end end else a:
 setNoneProp()end a.panel:addTouchEventListener(function(a,c)if c==TOUCH_EVENT_BEGAN then AudioEngine.playEffectByID(g.
 soundConst.SOUND_CHAT_SEND_BTN)elseif c==TOUCH_EVENT_ENDED then MineCsProxy:jumpToAndOpenMine(b)end end)end function
 setNoneProp(a)a.bgImg:loadTexture(string.format("%smineCs/mineCs1.png",g.resPathConst.Icon))a.infoLab:setText(lang(
 "mineCs_30"))a.settleLab:setText("")a.panel:setTouchEnabled(false)end _B(_M,"createInstance",199,"dispose",3203)end)_R(
 "game/modules/mineCs/component/MineCsPageMineItem",function(...)module(...,_SU"BaseUI",_PS)MineCsProxy=_RM(
 "mineCs.MineCsProxy"):ins()LessTimeLabelAdapter=require"ui.LessTimeLabelAdapter"RichTextConst=g.richTextConst UIEffectUtil=
-require"ui.UIEffectUtil"RES_CONST=MineCsProxy.RES_CONST HEAD_POS={30,150}NOTE_USERHEAD="mine.userHead_%d"MINE_TX_DIC={}
+require"ui.UIEffectUtil"RES_CONST=MineCsProxy.RES_CONST HEAD_POS={30,150}NOTE_USERHEAD="mine.userHead_%s"MINE_TX_DIC={}
 MINE_TX_DIC[5]=RES_CONST.HJ_MINE_ARM MINE_TX_DIC[6]=RES_CONST.HBS_MINE_ARM MINE_TX_DIC[9]=RES_CONST.HJ_MINE_ARM MINE_TX_DIC[
 10]=RES_CONST.HBS_MINE_ARM MINE_TX_DIC[11]=RES_CONST.ZS_MINE_ARM function ctor(a,b)super.ctor(a)a.pos=b a.panel=g.baseJsonUI:
 new"UI_mineCs_pageMineItem"a:addChild(a.panel)a.emptyLab=a.panel:getUIByName"Label_isEmpty"a.headPnl=a.panel:getUIByName
@@ -515,7 +515,7 @@ addLabelStrokeHex(a.guildLab,"000000",1)a.guildLab:setColor(ccc3(0xff,0xff,0xff)
 end a.bgImg:setScale(a.scale)a:addTX()end function setData(a,b)if a.timer~=nil then g.timerManager:removeTimer(a.timer)a.
 timer=nil end a:removeHeadNote()local c=MineCsProxy._propConfigData[b.templateId]a.bgImg:loadTexture(string.format(
 "%smineCs/%s.png",g.resPathConst.UiSource,c.scene_image))a.mineNameImg:loadTexture(string.format("%sword/%s.png",g.
-resPathConst.PublicSource,c.mine_word_name))if b.pid~=0 then local d,e=MineCsProxy:handleLessTime(b.begin_time,c.default_time
+resPathConst.PublicSource,c.mine_word_name))if b.pid~=nil and tostring(b.pid)~=""and tostring(b.pid)~="0"then local d,e=MineCsProxy:handleLessTime(b.begin_time,c.default_time
 ,c.final_protect_time,b.extend_num)if d==MINESTATE_NONE then a:setNoneProp()else local f={}local h=ImageView:create()h:
 loadTexture(string.format("%sicon/public_icon_LV.png",g.resPathConst.PublicSource))h:setAnchorPoint(ccp(0,0))h:setPosition(
 ccp(0,0))h:setSize(CCSize(27,18))h:ignoreContentAdaptWithSize(false)local i={type=RichTextConst.TYPE_CUSTOM,node=h}table.
@@ -526,10 +526,10 @@ setFontName"FZY4JW--GB1-0.ttf"g.util.addLabelStrokeHex(k,"000000",1)k:setAnchorP
 table.insert(f,n)if g.util:isMeBySidAndPid(b.pid,b.server_id)then a.auraUpArm:setVisible(true)a.auraDownArm:setVisible(true)
 else a.auraUpArm:setVisible(false)a.auraDownArm:setVisible(false)end a.userInfoPnl:setVisible(true)a.emptyLab:setVisible(
 false)a.nameLab:setText(string.format("%s.s%d",b.uname,b.server_id%10000))a.levelLab:setText(string.format("LV.%d",b.level))a
-.FCLab:setText(string.format(lang"mineCs_31",g.util.dealNumToWanStr(b.fight_force)))local o if b.guild_id~=0 then a.guildLab:
+.FCLab:setText(string.format(lang"mineCs_31",g.util.dealNumToWanStr(b.fight_force)))local o if(tonumber(b.guild_id)or 0)~=0 then a.guildLab:
 setText(string.format(lang"mineCs_32",b.guild))o=MineCsProxy:getGuildBonusData(b.guild_id,b.group_id)else a.guildLab:setText
 ""end if o~=nil then a.guildBonusImg:setVisible(true)else a.guildBonusImg:setVisible(false)end a.headNote=string.format(
-NOTE_USERHEAD,b.pid)regNotification(a.headNote,a.onGetTrueHead,a)local p=g.userHeadManager:failedGet(b.utid,60,60,b.quality,b
+NOTE_USERHEAD,tostring(b.pid))regNotification(a.headNote,a.onGetTrueHead,a)local p=g.userHeadManager:failedGet(b.utid,60,60,b.quality,b
 .dress_id)a:addUserHead(p)local q=g.timeManager:getServerTime()local r=b.begin_time+c.default_time*(b.extend_num+1)+c.
 final_protect_time local s=function()a:setData(b)end if r-q>0 then a.timer=g.timerManager:addTimer(r-q,nil,s,1,nil,nil)end
 end else a:setNoneProp()end a.panel:addTouchEventListener(function(c,d)if d==TOUCH_EVENT_BEGAN then AudioEngine.

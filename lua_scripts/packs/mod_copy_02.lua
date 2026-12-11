@@ -1325,7 +1325,7 @@ a._starRewardPanel=a._layout:getUIByName("Panel_starReward")a._bgImg=a._layout:g
 a:_createTabEvent())a._layout:addTouchBeginSoundMap(a:_createTabSound())end function _resetData(a,b)local c=g.databaseManager.copyReader:getCopyInfoById(
 a._copyId)local d=g.mainData.copyData:getCopyInfoDto(a._copyId)a._starRewardPanel:removeAllChildrenWithCleanup(true)
 local e=0 local f=30 local h=180 for i,j in ipairs(d.starIndexChangeArr)do local k=CopyStarRewardCell:new()a._starRewardPanel:addChild(
-k)k:setPositionX(e)k:setData(c.starConditionArr[j],i)e=e+h+f end e=e-f a._starRewardPanel:setPositionX(-e*.5)end _B(_M,
+k)k:setPositionX(e)k:setData(c.starConditionArr[j],i)e=e+h+f end e=math.max(0,e-f)local bw=(a._bgImg and a._bgImg:getSize().width)or 800 a._starRewardPanel:setPositionX((bw-e)*.5)end _B(_M,
 "clear",625,"getName",390,"_backBtnHandler",2560)function _createTabEvent(a)local b={}b["Button_sure"]=function(...)a:_backBtnHandler()
 end return b end _B(_M,"_createTabSound",1974)end)_R("game/modules/copy/copySweep/CopySweepItem",function(...)module(...,
 _SU"BaseListViewCell",_PS)proxy=_RM("copy.CopyProxy"):ins()ListViewWithBaseCellAdapter=require

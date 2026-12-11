@@ -1223,8 +1223,14 @@ function getQualityByHtid(a,b)
 return g.databaseManager.heroReader:getRowById(b).init_quality
 end
 function isMeBySidAndPid(a,b,c)
-local d=g.mainData.userdata
-return(b==d.pid)and(c==d.server_id)
+local d=g and g.mainData and g.mainData.userdata
+if not d or b==nil or c==nil or d.pid==nil or d.server_id==nil then return false end
+local nb,ndp=tonumber(b),tonumber(d.pid)
+local nc,nds=tonumber(c),tonumber(d.server_id)
+if(nb~=nil and nb==0)or b==""then return false end
+local pidOk=(b==d.pid)or(tostring(b)==tostring(d.pid))or(nb~=nil and ndp~=nil and nb==ndp)
+local sidOk=(c==d.server_id)or(tostring(c)==tostring(d.server_id))or(nc~=nil and nds~=nil and nc==nds)
+return pidOk and sidOk
 end
 function getRomeNumberByNumber(a,b)
 local c={"Ⅰ","Ⅱ","Ⅲ","Ⅳ","Ⅴ","Ⅵ","Ⅶ","Ⅷ","Ⅸ","Ⅹ"}

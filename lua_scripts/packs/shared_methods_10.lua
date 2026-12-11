@@ -2101,8 +2101,7 @@ h,g)a:removeVexByCityBuildId(h,{g})end if f.add and next(f.add)then local i=f.ad
 j,{i})table.insert(d,j)a:addVexGraphsNode(a.color_graphs[j],j)end end end S[7442]=function(a)a._starRewardPanel:removeAllChildrenWithCleanup(
 true)local b=a._proxy:getChapterInfoById(a._chapter_id)if b then local c=g.databaseManager.copyReader:getCopyInfoById(a._copyId)
 local d=b:getStronghStarChangeIndex(a._copyId)local e=0 local f=30 local h=180 for i,j in ipairs(d)do local k=
-CopyStarRewardCell:new()a._starRewardPanel:addChild(k)k:setPositionX(e)k:setData(c.starConditionArr[j],i)e=e+h+f end e=e
--f a._starRewardPanel:setPositionX(-e*.5)end end S[7443]=function(a)a.tabButtons=TabButtonList:new()local b={}b[a.bt_tag1]
+CopyStarRewardCell:new()a._starRewardPanel:addChild(k)k:setPositionX(e)k:setData(c.starConditionArr[j],i)e=e+h+f end e=math.max(0,e-f)local bw=(a._bgImg and a._bgImg:getSize().width)or 800 a._starRewardPanel:setPositionX((bw-e)*.5)end end S[7443]=function(a)a.tabButtons=TabButtonList:new()local b={}b[a.bt_tag1]
 =function()a:onBtnCallback(1)end b[a.bt_tag2]=function()a:onBtnCallback(2)end b[a.bt_tag3]=function()a:onBtnCallback(3)
 end a.tabButtons:setButtonTitleColorAndStroke(ccc3(0xbf,0xa2,0x75),ccc3(0x26,0x17,0x17),ccc3(0xff,0xff,0xff),ccc3(0x5c,
 0x33,0x20))a.tabButtons:setAllDefaultSound()a.tabButtons:setButtons(b)a.tabButtons:setDefaultSelect(a.bt_tag1)end S[7444]

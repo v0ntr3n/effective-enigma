@@ -332,7 +332,7 @@ CopyStarRewardCell=_RM"copy.copyStarReward.CopyStarRewardCell"COPY_SUCCESS_WIN_T
 3925)function resetData(a)a._starRewardPanel:removeAllChildrenWithCleanup(true)local b=actMonsterNianCopyProxy:getChapterInfoById(
 a._chapter_id)if b then local c=g.databaseManager.copyReader:getCopyInfoById(a._copyId)local d=b:getStronghStarChangeIndex(
 a._copyId)local e=0 local f=30 local h=180 for i,j in ipairs(d)do local k=CopyStarRewardCell:new()a._starRewardPanel:addChild(
-k)k:setPositionX(e)k:setData(c.starConditionArr[j],i)e=e+h+f end e=e-f a._starRewardPanel:setPositionX(-e*.5)end end _B(
+k)k:setPositionX(e)k:setData(c.starConditionArr[j],i)e=e+h+f end e=math.max(0,e-f)local bw=(a._bgImg and a._bgImg:getSize().width)or 800 a._starRewardPanel:setPositionX((bw-e)*.5)end end _B(
 _M,"backBtnHandler",2560,"createTabEvent",2756,"createTabSound",1974,"getName",390)end)_R(
 "game/modules/actMonsterNian/actMonsterNianSelectPanel/ActMonsterNianSelectListItem",function(...)module(...,_SU
 "BaseListViewCell",_PS)actMonsterNianProxy=_RM("actMonsterNian.ActMonsterNianProxy"):ins()CopyConsts=_RM

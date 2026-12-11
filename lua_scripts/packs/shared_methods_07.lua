@@ -498,8 +498,8 @@ c)else d:removeHero()end end S[4885]=function(a,b)local c=a:getRoundSession()if 
 end if b==c then return a:getCurPhase()[3]end return SuperMapConst.COMPETITION_PHASE.NONE_PHASE end S[4886]=function(a,b)
 local c=a:getRowById(b)return{id=c.id,type=c.type,data1=c.data_1,data2=c.data_2,rewardTips=c.reward_word}end S[4887]=
 function(a,b)local c=function(b)a:handlerFightResult(b)end local d=b.fightReport local e=a._data["aventure"]a._proxy:aventureFightEnd(
-e,d,c)end S[4888]=function(a,b)local c=function(b)if b=="ok"then a:win()elseif b=="fail"then a:fail()end end a.proxy:eliteAttackSuccess(
-c,b.fightReport)end S[4889]=function(a,b)local c=function(b)if b=="ok"then a:win()elseif b=="fail"then a:fail()end end a.proxy:purgatoryAttackSuccess(
+e,d,c)end S[4888]=function(a,b)local c=function(b)if b=="ok"then a:win()else a:fail()end end a.proxy:eliteAttackSuccess(
+c,b.fightReport)end S[4889]=function(a,b)local c=function(b)if b=="ok"then a:win()else a:fail()end end a.proxy:purgatoryAttackSuccess(
 c,b.fightReport)end S[4890]=function(a,b,c)super.ctor(a)if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor
 =true end return end a._item_money=c.item_money a._item_name=c.item_name a._item_num=c.item_num a._cb=c.cb a:initlayout()
 end S[4891]=function(a,b,c)super.ctor(a)if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end

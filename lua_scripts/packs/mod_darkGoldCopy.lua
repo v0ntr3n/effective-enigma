@@ -184,8 +184,7 @@ darkGoldCopyProxy=_RM("darkGoldCopy.DarkGoldCopyProxy"):ins()CopyStarRewardCell=
 "ctor",6350,"initLayout",7135,"winTitleMotion",4395,"startMotion",3925)function resetData(a)a._starRewardPanel:removeAllChildrenWithCleanup(
 true)local b=darkGoldCopyProxy:getChapterInfoById(a._chapter_id)if b then local c=g.databaseManager.copyReader:getCopyInfoById(
 a._copyId)local d=b:getStronghStarChangeIndex(a._copyId)local e=0 local f=30 local h=180 for i,j in ipairs(d)do local k=
-CopyStarRewardCell:new()a._starRewardPanel:addChild(k)k:setPositionX(e)k:setData(c.starConditionArr[j],i)e=e+h+f end e=e
--f a._starRewardPanel:setPositionX(-e*.5)end end _B(_M,"backBtnHandler",2560,"createTabEvent",2756,"createTabSound",1974)
+CopyStarRewardCell:new()a._starRewardPanel:addChild(k)k:setPositionX(e)k:setData(c.starConditionArr[j],i)e=e+h+f end e=math.max(0,e-f)local bw=(a._bgImg and a._bgImg:getSize().width)or 800 a._starRewardPanel:setPositionX((bw-e)*.5)end end _B(_M,"backBtnHandler",2560,"createTabEvent",2756,"createTabSound",1974)
 function getName(a)return g.panelNameConst.darkGoldCopyStarRewardPanel end end)_R(
 "game/modules/darkGoldCopy/strongh/DarkGoldCopyPassRewardPanel",function(...)module(...,_SU"BasePanel",_PS)_B(_M,
 "dispose",954,"ctor",4663,"init",1673)function initLayout(a)a.panel=g.baseJsonUI:new("UI_dota_shousheng")a:addWidget(a.panel)

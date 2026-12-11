@@ -239,7 +239,7 @@ a:lotteryMethodName(),function(d,e)a:onLottery(d,e,b,c)end,{})end function ActDa
 b)~="table"or not b[1]or not b[2]then if e then e()end return end local f=a:getWheelItems()if not f or not f[b[1]]or not
 f[b[1]].rewards or not f[b[1]].rewards[b[2]]then if e then e()end return end g.mainData.activityDayRebateData.lottery_times
 =math.max(0,(g.mainData.activityDayRebateData.lottery_times or 0)-1)local h=b[1]local i=b[2]local j={f[h].rewards[i]}g.rewardManager:addRewardsByFixTb(
-j,false)if d then d(h,i)end end end)end)function whellBegin(a)if not a.proxy:checkIsAct()then g.alertSuspend:showAlert(
+j,false)if g.actRedPointManager and g.actRedPointManager.rpNodes and g.actRedPointManager.rpNodes[g.activityConst.ACTIVITY_51]then g.actRedPointManager.rpNodes[g.activityConst.ACTIVITY_51]:clearState()g.actRedPointManager:setActBtnRp(g.activityConst.ACTIVITY_51)end if d then d(h,i)end end end)end)function whellBegin(a)if not a.proxy:checkIsAct()then g.alertSuspend:showAlert(
 lang"solo_not_begin")return end if not a.proxy:canLottery()then g.alertSuspend:showAlert(lang"boss_33")return end if a:checkBagsFullByRewards()
 then return end if a.isScrolling then return end a.isScrolling=true local b=function(b,c)a:scroll(b,function()a.lb_num:setText(
 a.proxy:getLotteryNum())local d={a.dataInfoArray[b].rewards[c]}g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,

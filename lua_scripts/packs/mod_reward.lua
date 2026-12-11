@@ -53,13 +53,13 @@ RECHARGE_GIFT=91 RECHARGE_GIFT_OPEN=92 function ctor(a)super.ctor(a)a.show20Rewa
 d)a.sourceTab[d]=e.name a.desTab[d]=e.intro a.desDataTab[d]=e.data a.titleNameTab[d]=e.title_name or""end a.desTab[
 CONST_PAYBACK]=function(a)if a and a.description then return a.description end return""end a.desTab[SYSTEM_GENERAL]=
 function(a)if a and a.description then return a.description end return""end a.desTab[MINE_CAPTURE_REWARD]=function(a)
-return string.format(lang"reward_7",g.timeUtil:getTimeStringBySecond(a.time,false))end a.desTab[225]=function(a)return
-string.format(lang"translate_867",g.timeUtil:getTimeStringBySecond(a.time,false))end local f=g.databaseManager.huntDeerCityReader:getAllCityDtos()
-a.desTab[164]=function(a)local b if a.cityId then b=f[a.cityId].city_name else b=a.cityName end return string.format(
+return string.format(lang"reward_7",g.timeUtil:getTimeStringBySecond(type(a)=="table"and a.time or 0,false))end a.desTab[225]=function(a)return
+string.format(lang"translate_867",g.timeUtil:getTimeStringBySecond(type(a)=="table"and a.time or 0,false))end local f=g.databaseManager.huntDeerCityReader:getAllCityDtos()
+a.desTab[164]=function(a)local b if a and a.cityId and f[a.cityId]then b=f[a.cityId].city_name else b=a and a.cityName or""end return string.format(
 lang"translate_1702",b)end end function getRewardDesBySourceAndReward(a,b,c)return a.sourceTab[b]end function
 getTitleNameBySource(a,b)return a.titleNameTab[b]end function getDesBySourceAndReward(a,b,c)if not a.desTab[b]then
-return" "end if type(a.desTab[b])=="string"then local d=a.desTab[b]local e=c[2]for f,g in ipairs(a.desDataTab[b])do d=
-string.format(d,e[g])end return d end return a.desTab[b](c[2])end _B(_M,"ins",951)function getRewards(a)return g.mainData.rewardData.rewards
+return" "end local e=(type(c)=="table"and type(c[2])=="table")and c[2]or{}if type(a.desTab[b])=="string"then local d=a.desTab[b]for f,g in ipairs(a.desDataTab[b]or{})do d=
+string.format(d,tostring(e[g]or""))end return d end return a.desTab[b](e)end _B(_M,"ins",951)function getRewards(a)return g.mainData.rewardData.rewards
 end function getShow20Rewards(a)return a.show20Rewards end function setShow20Rewards(a,b)a.show20Rewards=b end function
 resetShow20Rewards(a)local b={}local c=a:getRewards()or{}for d=1,20 do if c[d]then b[d]=c[d]end end a.show20Rewards=b if
 #a.show20Rewards>1 then table.sort(a.show20Rewards,function(a,b)if not a or not b then return false end if a.send_time~=
@@ -79,7 +79,7 @@ function rewardItem(a,b)local c={}for d,e in pairs(b[1])do table.insert(c,e)end 
 pcall(require,"game.gamedata.RewardData")require("packs.init").once(b,"hook_Audit3RewardData",function()function b.onRewardNew(
 a,b)if a.isLock then if not a._lockUntil or os.time()>=a._lockUntil then a.isLock=false a._lockUntil=nil else return end
 end if type(b)~="table"then return end for c,d in pairs(b)do if type(d)=="table"and d.rid then if not a.getRewardIds[d.rid]
-and not a.rewardIds[d.rid]then table.insert(a.rewards,1,d)a.rewardIds[d.rid]=true end end end a:setMainMenuState()end
+and not a.rewardIds[d.rid]then table.insert(a.rewards,1,d)a.rewardIds[d.rid]=true end end end a:setMainMenuState()sendNotification(g.noteConst.REWARD_RESET_REWARD)end
 function b.setRewards(a,b)if type(b)~="table"then return end for c,d in pairs(b)do if type(d)=="table"and d.rid then if
 not a.getRewardIds[d.rid]and not a.rewardIds[d.rid]then table.insert(a.rewards,1,d)a.rewardIds[d.rid]=true end end end
 if#a.rewards>1 then table.sort(a.rewards,function(a,b)if not a or not b then return false end if a.send_time~=b.send_time

@@ -250,13 +250,13 @@ false a.info.activeTime=0 a.info.tag=a:getDbData()[1].tag_max a.info.rewardStatu
 return true end function judgePassDayActActive(a)local b=g.mainData.actQuarterData:actQuarterIsActive()if not b then g.
 mainData.actQuarterData:setCanWeekRec(false)g.mainData.actQuarterData:setCanMonthRec(false)end end function
 fixedTimeRefreshData(a)a:resetState()a:judgePassDayActActive()a:judgeActOpen()a:setRewardTag()a:setRewardState(true)a:
-setQuarterAttrMap()g.mainData.heroFormationData:updateState()FormationTipUtil:showFcTip()sendNotification(g.noteConst.
+setQuarterAttrMap()g.mainData.heroFormationData:updateState()FormationTipUtil:showFcTip()a:initdata(function()sendNotification(g.noteConst.
 ACT_QUARTER_REFRESH)g.actRedPointManager.rpNodes[g.activityConst.ACTIVITY_67]:clearState()g.actRedPointManager:
-setActBtnRp(g.activityConst.ACTIVITY_67)a.info_changed=true end function setRewardState(a,b)if not a:actQuarterIsOpen()
+setActBtnRp(g.activityConst.ACTIVITY_67)end)a.info_changed=true end function setRewardState(a,b)if not a:actQuarterIsOpen()
 then return false end local c=g.mainData.actQuarterData:actQuarterIsActive()local d=g.mainData.actQuarterData:
-actWeeklyIsActive()local e=g.mainData.actQuarterData:actMonthlyIsActive()local f=a:getInfo()for h=1,4 do local i=nil if
+actWeeklyIsActive()local e=g.mainData.actQuarterData:actMonthlyIsActive()local f=a:getInfo()if not f or type(f.rewardStatus)~="table"then return false end for h=1,4 do local i=nil if
 h==1 then i=c elseif h==2 then i=c and d and e elseif h==3 then i=c and e elseif h==4 then i=c and d end local j=f.
-rewardStatus[tostring(h)]if i and j==1 then if b then local k=g.timeManager:getServerTime()if g.mainData.actQuarterData[
+rewardStatus[tostring(h)]or f.rewardStatus[h]if i and j==1 then if b then local k=g.timeManager:getServerTime()if g.mainData.actQuarterData[
 "quarter_reward_time"..h]==g.timeUtil:getToday0AmTimeStamp(k)then f.rewardStatus[tostring(h)]=1 else f.rewardStatus[
 tostring(h)]=3 end else f.rewardStatus[tostring(h)]=1 end else f.rewardStatus[tostring(h)]=i and 3 or 2 end end end _B(
 _M,"getInfoChanged",87)function getData(a)a.data=a.data or g.databaseManager.activityQuarterReader return a.data end _B(
@@ -1292,8 +1292,8 @@ d=math.floor((c-b)/(3600*24))+1 if d>a:getDayDataLen()then d=a:getDayDataLen()en
 local b=g.festivalManager and g.festivalManager:getDb(g.festivalConst.ACTIVITY_RECHARGE_REBATE)or nil local c=b and b:
 getRowById(1)or nil if not b or not c or not b.endTime then return false end local d=tonumber(c["add_time"])or 0 local e
 =tonumber(b.endTime)or 0 local f=g.timeManager:getServerTime()return(e-f-d)>0 end function recharge_status(a)if not a:
-checkIsOpen()then return end local b=g.mainData.userdata.gold_recharge_accum_all local c=b-a.pre_gold_recharge local d=a
-.dayRebateData["day"][a.now_day]d.recharge_gold_sum=d.recharge_gold_sum+c if d.achieved==1 then d=a:getChangeDayData()
+checkIsOpen()then return end local b=g.mainData.userdata.gold_recharge_accum_all local c=b-(a.pre_gold_recharge or 0)local d=a
+.dayRebateData and a.dayRebateData["day"]and a.dayRebateData["day"][a.now_day]if not d then return end d.recharge_gold_sum=(tonumber(d.recharge_gold_sum)or 0)+c if d.achieved==1 then d=a:getChangeDayData()
 end if d then d:changeStatus(c)end a:signStatus()a:initTotalStatus()a.pre_gold_recharge=g.mainData.userdata.
 gold_recharge_accum_all a.isRefresh=true end function getChangeDayData(a)for b=a.now_day,1,-1 do local c=a.dayRebateData
 ["day"][b]if c.status==5 then return c end end return nil end function _initRechargeDayNum(a)local b=0 for c,d in pairs(
@@ -1302,8 +1302,8 @@ dayRebateData["day"])do if c.received==0 and c.achieved==1 then return true end 
 total_recieve==0 and a.dayRebateData["total"].total_reached==1 then return true end return false end function
 checkRedPoint(a)if not a:checkIsAct()then return false end if a:checkCanGain()then return true end if a.lottery_times
 and a.lottery_times>0 then return true end return false end function onRechargeAccum(a,b)if not a:checkIsAct()then
-return false end if not a:checkIsOpen()then return end local c=b.data["num"]*10 local d=a.dayRebateData["day"][a.now_day
-]d.recharge_gold_sum=d.recharge_gold_sum+c if d.achieved==1 then d=a:getChangeDayData()end if d then d:changeStatus(c)
+return false end if not a:checkIsOpen()then return end local c=(b and b.data and tonumber(b.data["num"])or 0)*10 local d=a.dayRebateData and a.dayRebateData["day"]and a.dayRebateData["day"][a.now_day
+]if not d then return end d.recharge_gold_sum=(tonumber(d.recharge_gold_sum)or 0)+c if d.achieved==1 then d=a:getChangeDayData()end if d then d:changeStatus(c)
 end a:signStatus()a:initTotalStatus()a.isRefresh=true end end)_R("game/gamedata/ActivityDiscountData",function(...)
 module(...,_SC"BindableData",_PS)discountData=nil _B(_M,"ctor",2)function methodName(a)return g.netConst.
 CS_ACTIVITY_DISCOUNT_INFO end function getCurDay(a,b,c)local d=g.timeUtil:getToday0AmTimeStamp(b)local e=g.timeManager:
@@ -1313,8 +1313,8 @@ local row=a.discountData[tonumber(c)]if row and row.canBuyNum~=-1 then row.canBu
 push2FixedTimeRefreshNoDelay()end function init_data(a)a.discountData={}local b=g.festivalManager:getDb(g.festivalConst.
 DISCOUNT)local c=a:getCurDay(b.startTime,b.endTime)for d,e in ipairs(b:getAllIds())do local f=b:getRowById(e)f.canBuyNum
 =f.ware_buy_limit if c==f["day"]then a.discountData[e]=f end end end function fixedTimeRefreshNoDelay(a)if not g.
-festivalManager:isOpen(g.festivalConst.DISCOUNT)then return nil end a:init_data()sendNotification(g.noteConst.
-ACTIVITY_DISCOUNT_REFRESH)end function getOpenSwitchEnums(a)return{g.databaseManager.activityReader:getNodeIdById(g.
+festivalManager:isOpen(g.festivalConst.DISCOUNT)then return nil end a:resetState()a:init_data()a:initdata(function()sendNotification(g.noteConst.
+ACTIVITY_DISCOUNT_REFRESH)end)end function getOpenSwitchEnums(a)return{g.databaseManager.activityReader:getNodeIdById(g.
 activityConst.ACTIVITY_16)}end end)_R("game/gamedata/ActivityFamousraffleData",function(...)module(...,seeall(
 "game.gamedata.base.BaseActivityRaffleData"),_PS)RpNode=_RS"redPoint.RpNode"_defaultMaxBoxNum=4 _csMethodConst=
 "CS_ACTIVITY_ACTIVITY_FAMOUSRAFFLE_GETINFO"_openCheckMethod="actFamousRaffIsOpen"_openSwitchNode="NODE_165"

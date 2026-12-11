@@ -197,8 +197,7 @@ _RM"heroFormation.FormationTipUtil"_constField="LegionCrossServerConst"_csMethod
 "CS_LEGION_CROSS_SERVER_MEMBERINFO"_toStringName="LegionCrossServerData"_openSwitchNode="NODE_210"_impeachNoteConst=
 "NOTE_LEGION_CROSS_SERVER_IMPEACH"_hallBuildIdKey="LEGION_CROSS_SERVER_BUILD_HALL_ID"_mainMenuRedKey=
 "MAIN_MENU_LEGION_CROSS_SERVER"_guild_sign_change=nil _B(_M,"methodArgs",2149)function ctor(a)super.ctor(a)a._first_set=true a.box_progress=0 a.box_task={}a.box_status={}end function parseData(a,b)a:onUpdateGuild(b)a:push2FixedTimeRefreshData()end function onUpdateGuild(a,b)if
-"not_In_Guild"==b then return end if b then if b.pid and tonumber(b.pid)==tonumber(g.mainData.userdata.pid)and b.
-server_id and tonumber(b.server_id)==tonumber(g.mainData.userdata.server_id)then a:initMemberInfo(b)end a.box_progress=b
+"not_In_Guild"==b then return end if b then if g.util:isMeBySidAndPid(b.pid,b.server_id)then a:initMemberInfo(b)end a.box_progress=b
 .box_progress or 0 a.box_task=b.box_task or{}a.box_status=b.box_status or{}a.join_cross_guild_war=b.join_cross_guild_war
 or false a:updateRedState()a:updateSignRed()end end function regScUpdateUser(a)g.network:regPushCallback(g.netConst.
 CS_LEGION_CROSS_SERVER_REFUSH_GUILD,function(b)a:pushUpdateGuild(b)end)g.network:regPushCallback(g.netConst.
@@ -210,8 +209,7 @@ SC_CROSSGUILD_CGWSCOREENOUGH,function(b)a:pushCGWScoreEnough(b)end)end function 
 box_progress a:updateRedState()end function pushCGWScoreEnough(a,b)a.join_cross_guild_war=true sendNotification(g.
 noteConst.NOTE_LEGION_CROSS_SERVER_SIGN_OVER)end function pushGuildSign(a,b)a._guild_sign_change=true sendNotification(g
 .noteConst.NOTE_LEGION_CROSS_SERVER_SIGN_OVER)end function pushUpdateGuild(a,b)if not b then return end local c=b.
-guild_id if b.pid and tonumber(b.pid)==tonumber(g.mainData.userdata.pid)and b.server_id and tonumber(b.server_id)==
-tonumber(g.mainData.userdata.server_id)then if c and tonumber(c)>0 then if a._first_set then if not a:getGuildID()then g
+guild_id if g.util:isMeBySidAndPid(b.pid,b.server_id)then if c and tonumber(c)>0 then if a._first_set then if not a:getGuildID()then g
 .alertSuspend:showAlert(string.format(lang("legion_joined_user_leigon"),b.guild_name))g.mainData.userdata.cross_guild_id
 =c g.mainData.legionCrossServerAdapterData.isok=false g.mainData.hunshiTechData.isok=false g.mainData.
 legionCrossServerData.isok=false g.bindableDataChecker:checkDataAvialable(function()end,{g.mainData.
@@ -246,7 +244,7 @@ seeall("game.gamedata.base.BaseLegionMemberData"),_PS)LegionCrossServerConst=_RC
 _toStringName="LegionCrossServerMemberData"_memberRedNoteConst="NOTE_LEGION_CROSS_SERVER_MEMBER_RED"_mainMenuRedKey=
 "MAIN_MENU_LEGION_CROSS_SERVER"_setCanSignOnJoin=true function sortMemberList(a,b)return _sortMemberByConst(
 LegionCrossServerConst,a,b)end function getIndexByServerIdAndPid(a,b,c,d)if c and d and b then for e,f in pairs(b)do if
-f["pid"]and f["server_id"]and tonumber(f["pid"])==tonumber(d)and tonumber(f["server_id"])==tonumber(c)then return e,f
+f["pid"]and f["server_id"]and tostring(f["pid"])==tostring(d)and tonumber(f["server_id"])==tonumber(c)then return e,f
 end end elseif c and not d and b then for g,h in pairs(b)do if h.qid and tostring(h.qid)==tostring(c)then return g,h end
 end end end function addDataToList(a,b,c)local d=0 if b and c then local e={}for f,g in pairs(b)do e[f]=g end for h,i in
 pairs(c)do if not a:getIndexByServerIdAndPid(e,h)then i.qid=h b[#b+1]=i end if LegionCrossServerConst.ON_LINE==tonumber(
@@ -1187,7 +1185,7 @@ return data end end end,true)_R("game/gamedata/RedPointData",function(...)module
 ctor(a,...)end end)_R("game/gamedata/RewardData",function(...)module(...,_SC"BindableData",_PS)network=require(
 "system.Network")rewards=nil function methodName(a)return g.netConst.CS_REWARD_GETREWARDLIST end function methodArgs(a)
 return{0,100}end function parseData(a,b)if b==nil then return end a.isLock=false a.rewards={}a.getRewardIds={}a.
-rewardIds={}a:setRewards(b)a:regScRewardNew()end function regScRewardNew(a)local b=function(b)a:onRewardNew(b)end
+rewardIds={}a:setRewards(b)a:regScRewardNew()a:push2FixedTimeRefreshData()end function fixedTimeRefreshData(a)a:resetState()a:initdata()end function regScRewardNew(a)local b=function(b)a:onRewardNew(b)end
 network:ins():regPushCallback(g.netConst.SC_REWARD_NEW,b)local c=function(b)if g.mainData.openSwitchData:isAlreadyOpen(g
 .openSwitchConst.NODE_52)then a:onRewardNew({b})end end network:ins():regPushCallback(g.netConst.SC_BOSS_KILL_REWARD,c)
 end function onRewardNew(a,b)if a.isLock then return end for c,d in pairs(b)do if not a.getRewardIds[d.rid]then if not a

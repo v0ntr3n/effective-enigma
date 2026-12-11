@@ -393,8 +393,8 @@ return true end end local i=g.mainData.worldMainBattleData.groupLose if i and#i>
 if j and#j>0 then return true end end end function getCheerUserData(a)local b=g.mainData.worldSoloData.round local c=g.mainData.worldSoloData.status
 local d=WorldMainBattleProxy:ins()local e=g.mainData.worldMainBattleData.groupWin or{}local f=g.mainData.worldMainBattleData.groupLose
 or{}local h=b if c<SoloConst.FIGHTEND then h=b-1 end local i=d:getUserDataByRound(e,h)local j=d:getUserDataByRound(f,h)
-local k={}for l,m in pairs(i)do if m["pid"]and m["pid"]>0 then table.insert(k,m)end end for n,o in pairs(j)do if o["pid"]
-and o["pid"]>0 then table.insert(k,o)end end local p=function(a,b)return a["fightForce"]>b["fightForce"]end table.sort(k,
+local k={}for l,m in pairs(i)do if m["pid"]~=nil and tostring(m["pid"])~=""and tostring(m["pid"])~="0"then table.insert(k,m)end end for n,o in pairs(j)do if o["pid"]~=nil
+and tostring(o["pid"])~=""and tostring(o["pid"])~="0"then table.insert(k,o)end end local p=function(a,b)return a["fightForce"]>b["fightForce"]end table.sort(k,
 p)return k end function getCheerTypeData(a)local b=g.databaseManager.soloConfigReader:getConfig()local c=b["cheer_cost"]
 local d=b["cheer_reward"]local e={}local f=1 for h,i in pairs(c)do local j=d[h]local k={}k["type"]=h k["cost"]=i k["get"]
 =j e[f]=k f=f+1 end return e end function setSelectUserData(a,b)a._select_user_data=b end function getSelectUserData(a)

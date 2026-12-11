@@ -328,8 +328,8 @@ regNotification(g.shopConst.NOTE_SHOP_TOWER_BUY,a._buy,a)regNotification(g.shopC
 a)end S[4060]=function(a)super.ctor(a)a._proxy=CleanBattleBossProxy:ins()a._dataClass=g.mainData.cleanBattleBossData a._headIcon
 =nil a:initCellUI()end S[4061]=function(a)super.ctor(a)a._proxy=CleanBattleBossProxy:ins()a._dataClass=g.mainData.cleanBattleBossData
 a._type=0 a:initCellUI()end S[4062]=function(a)super.ctor(a)a.network=SuperMapNetwork:ins()a.isAutoBattle=false a.configReader
-=g.databaseManager.clanContendReader:getRowById(1)end S[4063]=function(a)for b=1,10 do local c=a.dataInfoArray[b].rewards
-if g.util:checkBagsFullByRewards(c)then return true end end return false end S[4064]=function(a)if a._drawSoundId then
+=g.databaseManager.clanContendReader:getRowById(1)end S[4063]=function(a)for b=1,#(a.dataInfoArray or{})do local d=a.dataInfoArray[b]local c=d and d.rewards
+if c and g.util:checkBagsFullByRewards(c)then return true end end return false end S[4064]=function(a)if a._drawSoundId then
 AudioEngine.stopEffect(a._drawSoundId)end g.moduleManager.open(g.panelNameConst.heroInfoTips,{hid=a.cur_hero_tid})end S[
 4065]=function(a)if a._effect_util then a._effect_util:dispose()a._effect_util=nil end a.proxy=nil a.currentData=nil
 super.dispose(a)end S[4066]=function(a)if a._isAotoWash then a._button_auto:setTitleText(lang("translate_3910"))a._button_auto:stopAllActions()

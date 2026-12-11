@@ -1457,7 +1457,7 @@ l)do local p=k:getRowById(o)if h[o]then a.titleData[o]=h[o]a.titleData[o].data=1
 o].attrMap=g.attrUtil:getAttrMap(p.equip_attr)if a.titleData[o].time~=0 then g.attrUtil:addAttrs(a.attrMap,p.open_attr)
 end else a.titleData[o]={time=0,data=0,titleSData=p,attrMap=g.attrUtil:getAttrMap(p.equip_attr)}end if m[p.type]==nil
 then m[p.type]={}end table.insert(m[p.type],o)end for q,r in pairs(a.equipTitle)do a.titleData[r].equipTitleId=q end for
-s,t in pairs(a.equipAttrTitle)do a.titleData[t].equipAttrTitleId=s end a.typeMap=m (g.network_TM or g.network):regPushCallback(g.netConst_TM.SC_HERO_TITLE_ACHIEVEMENT_CHG,
+s,t in pairs(a.equipAttrTitle)do a.titleData[t].equipAttrTitleId=s end a.typeMap=m;(g.network_TM or g.network):regPushCallback(g.netConst_TM.SC_HERO_TITLE_ACHIEVEMENT_CHG,
 function(b)a:onGetTitle(b)end)a:createRedPTree()end _BT(_M,"createRedPTree",7244)_B(_M,"getAttr",1045,"getEquipAttrTb",
 3518,"getEquipAttr",5020,"getEquipData",3137)function onGetTitle(a,b)a:_ensureTitleMap()for c,d in pairs(b)do local e=tonumber(c)local f=type(d)=="table"and(d.num or 0)or 0 local h=e and a.titleData[e]if h then if h.data~=1 then h.data=type(d)=="table"and(d.data or 1)or 1 if h.data>=1 then g.moduleManager.open(g.panelNameConst_TM.heroTitleGetPanel,e)if a.redPoints and a.redPoints[h.titleSData.type]then a.redPoints[h.titleSData.type]:refreshState()end sendNotification(g.noteConst_TM.PLAYER_TITLE_REDP_CHG)end end if f>0 and h.titleSData and h.titleSData.recycle and h.titleSData.recycle[1]then g.alertSuspend:showAlert(lang("translate_1813"))g.mainData_TM.userdata:addGoldRecharge(f*h.titleSData.recycle[1][3])end end end sendNotification(g.noteConst_TM.PLAYER_TITLE_TITLE_DATA_CHG)end _B(_M,"getFilterData",3723)_BT(_M,"isFunctionOpen",
 2273)end)_R("game/game_TM/gamedata_TM/HeroUnlockData",function(...)module(...,_SC"BindableData",_PS)function ctor(a)
@@ -1566,7 +1566,7 @@ treasure_passenger_num=0}a._robReportData={}a._myCartReportData={}a._tempFreight
 ={ready_treasure_cart={}}a._passengerTreasureCart={}a._cardEndTime=0 a._cardDailyReward=false a:initDataDBReader()a:initConfigDBReader()
 end _BT(_M,"initTestData",8281,"methodName",312)function parseData(a,b)if not a:isFunctionOpen()then return end if b==
 nil then return elseif b=="close"then return end a._myCrossGuildUid=b.cross_guild_uid a._isMaster=b.cross_guild_position
-local c={}for d,e in pairs(b.new_cart_quality)do a._newCartQuality[tonumber(d)]=e end a._myCart=b.self_cart or{}a._myCart.isMine
+local c={}for d,e in pairs(type(b.new_cart_quality)=="table"and b.new_cart_quality or{})do a._newCartQuality[tonumber(d)]=e end a._myCart=b.self_cart or{}a._myCart.isMine
 =true a._myCart.is_same_legion=true a._legionCart=b.group_cart or{}a._legionCart.isMine=true a._legionCart.is_same_legion
 =true a._specialCart=b.fast_cart or{}a._specialCart.isMine=true a._specialCart.is_same_legion=true a._lastRefreshTime=b.last_refresh_time
 a._lastRobTime=b.last_rob_time a._rechargeNum=b.recharge_info["1"]a._refreshNum[1]=b.self_refresh_num a._refreshNum[2]=b.multiple_refresh_num
@@ -2647,9 +2647,7 @@ then if not isShow then g.alertSuspend:showAlert(lang("translate_2934"))end retu
 g.openSwitchConst.NODE_239).require_lv if g.mainData.userdata.level<require_lv then return false end return true end
 function getDbData(self)return g.festivalManager:getDb(self:getActivityName())end function getActivityName(self)return g.festivalConst.ACTIVITY_8YEARS
 end function getData(self)return self:getDbData():getRowById(1)end function getCurActDay(self)return self.act_day end
-function fixedTimeRefreshData(self)local row=self:getData()if self.act_day and row and row.open_day and self.act_day<row.open_day
-then self.act_day=self.act_day+1 end self.baseData:fixedTimeRefreshData()sendNotification(g.noteConst.NOTE_EIGHT_YERAS_ZERO_REFRESH)
-self:updataRedPoint()end function updataRedPoint(self)g.actEightYearsRedManager:updateRedPoint()end end end,true)_R(
+function fixedTimeRefreshData(self)self:resetState()self:initdata(function()sendNotification(g.noteConst.NOTE_EIGHT_YERAS_ZERO_REFRESH)self:updataRedPoint()end)end function updataRedPoint(self)g.actEightYearsRedManager:updateRedPoint()end end end,true)_R(
 "game/gamedata/ActFirstGiftData",function(...)module(...,_SC"BindableData",_PS)function ctor(a)a._gold_recharge=0 a._gold_recharge_all
 =0 a._cur_resetTime=0 end function toString(a)return"ActFirstGiftData"end function methodName(a)return g.netConst.CS_ACTIVITY_FIRSTGIFT_INFO
 end function parseData(a,b)a._gold_recharge=tonumber(b)or(type(b)=="table"and tonumber(b.gold or b[1]))or 0 a._gold_recharge_all
