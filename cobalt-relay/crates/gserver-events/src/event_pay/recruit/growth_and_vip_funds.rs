@@ -253,7 +253,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 Ok(opt) => opt.unwrap_or(1),
                 Err(code) => return rpc_err(code),
             };
-            let Some((cost_gold, rw)) =
+            let Some((cost_gold, buy_limit, rw)) =
                 gserver_gameplay::festival_rewards::lookup_vip_weekly_gift(id)
             else {
                 return rpc_err("invalid_gift_id");
@@ -268,7 +268,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 };
                 let k = id.to_string();
                 let bought = obj_u64(&bi, &k, 0);
-                if bought >= 1 {
+                if bought >= buy_limit {
                     return Err(PlayerError::InvalidParameter("already_claimed".into()));
                 }
                 p.consume_currency(CurrencyType::Gold, cost_gold, now_ts)?;
@@ -388,8 +388,11 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                     return Err(PlayerError::InvalidParameter("already_claimed".into()));
                 }
                 vr.insert(k, PlayerJson::from(now_ts));
+                let all_7 = (1..=7u32).all(|d| obj_u64(&vr, &d.to_string(), 0) > 0);
                 fw.insert("va_reward".into(), PlayerJson::Object(vr));
-                fw.insert("reward_time".into(), PlayerJson::from(now_ts));
+                if all_7 {
+                    fw.insert("reward_time".into(), PlayerJson::from(now_ts));
+                }
                 set_sub_obj(p, "first_week", fw);
                 Ok(grant_triplets(p, &[(4, 28_002, 2), (4, 16_001, 10)], now_ts)?.0)
             })

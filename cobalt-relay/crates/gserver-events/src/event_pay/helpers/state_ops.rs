@@ -482,3 +482,59 @@ pub(crate) fn record_full_recharge_with_festivals(
 // ============================================================================
 // Module State Builders & Mutators
 // ============================================================================
+
+/// Compute canonical `activityFestivalCeremony` state (score, recharge, dt_score_time,
+/// `va_score`, `va_recharge`), migrating any legacy `rotating_event_state` keys and
+/// incorporating tracked Gold spend (`consume_gold_total`) + daily task 100-pt bonus (+4500 EXP).
+pub(crate) fn festival_ceremony_effective(
+    p: &PlayerProfile,
+    now_ts: u64,
+) -> (
+    u64,
+    u64,
+    u64,
+    u64,
+    BTreeMap<String, PlayerJson>,
+    BTreeMap<String, PlayerJson>,
+) {
+    let st = sub_obj_ref(p, "act_festival_ceremony");
+    let mut vs = obj_nested(st, "va_score");
+    let mut vr = obj_nested(st, "va_recharge");
+    let legacy = nested_ref(
+        sub_obj_ref(p, "rotating_event_state"),
+        "activityFestivalCeremony",
+    );
+    for (k, v) in legacy {
+        if v.as_u64().unwrap_or(0) == 0 {
+            continue;
+        }
+        if let Some(id) = k.strip_prefix("activityFestivalCeremony.fetchScoreReward_") {
+            vs.entry(id.to_owned())
+                .or_insert_with(|| PlayerJson::from(1u32));
+        } else if let Some(id) = k.strip_prefix("activityFestivalCeremony.fetchRechargeReward_") {
+            vr.entry(id.to_owned())
+                .or_insert_with(|| PlayerJson::from(1u32));
+        }
+    }
+    let today = gserver_player::utc7_day_index(now_ts);
+    let gold_spent = obj_u64(&p.event_state, "consume_gold_total", 0);
+    let last_gold = obj_u64(st, "last_consume_gold", 0);
+    let mut score_num = obj_u64(st, "score_num", 0);
+    if gold_spent > last_gold {
+        score_num = score_num.saturating_add(gold_spent - last_gold);
+    }
+    let mut dt_time = obj_u64(st, "dt_score_time", 0);
+    let dt_pts = p
+        .raffle_state
+        .get("gp_daily_task")
+        .and_then(PlayerJson::as_object)
+        .filter(|m| obj_u64(m, "day_bucket", 0) == today)
+        .map_or(0, |m| obj_u64(m, "active_points", 0));
+    if dt_pts >= 100 && (dt_time == 0 || gserver_player::utc7_day_index(dt_time) != today) {
+        score_num = score_num.saturating_add(4_500);
+        dt_time = now_ts;
+    }
+    let rech_num =
+        obj_u64(st, "recharge_num", p.gold_recharge_accum_all).max(p.gold_recharge_accum_all);
+    (score_num, rech_num, dt_time, gold_spent, vs, vr)
+}

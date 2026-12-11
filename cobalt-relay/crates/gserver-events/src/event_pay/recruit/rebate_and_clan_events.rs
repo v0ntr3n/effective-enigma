@@ -16,12 +16,18 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
             "CGClanBattle.receiveScoreReward" => {
                 let box_id = req.args.first().and_then(Value::as_i64).unwrap_or(1).max(1) as u32;
                 ctx.mutate_sync_ok(|p| {
+                    let today = gserver_player::utc7_day_index(now_ts);
                     let mut st = get_sub_obj(p, "cg_clan_battle");
-                    let mut sr = obj_nested(&st, "scoreReward");
+                    let mut sr = if obj_u64(&st, "score_day_bucket", u64::MAX) == today {
+                        obj_nested(&st, "scoreReward")
+                    } else {
+                        BTreeMap::new()
+                    };
                     if obj_u64(&sr, &box_id.to_string(), 0) > 0 {
                         return Err(PlayerError::InvalidParameter("already_claimed".into()));
                     }
                     sr.insert(box_id.to_string(), PlayerJson::from(1u32));
+                    st.insert("score_day_bucket".into(), PlayerJson::from(today));
                     st.insert("scoreReward".into(), PlayerJson::Object(sr));
                     set_sub_obj(p, "cg_clan_battle", st);
                     Ok(grant_triplets(p, &[(2, 0, 200), (4, 16_012, 2)], now_ts)?.0)

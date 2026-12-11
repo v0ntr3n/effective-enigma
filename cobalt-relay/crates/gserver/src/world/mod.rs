@@ -35,6 +35,8 @@ mod peers;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
+mod tests_audit_claimed_and_carnival;
+#[cfg(test)]
 mod tests_audit_wave1;
 #[cfg(test)]
 mod tests_audit_wave2;

@@ -225,7 +225,79 @@ pub(crate) fn try_handle_bucket_claim(
                 )?);
             }
             let mut st = get_sub_obj(p, spec.state_key);
-            if spec.bucket.is_empty() {
+            let today = gserver_player::utc7_day_index(now_ts);
+            if matches!(
+                m,
+                "activityHeroGift.receiveGift" | "activityPowerWheel.exchangeBox"
+            ) && obj_u64(&st, "day_bucket", u64::MAX) != today
+            {
+                st.insert("day_bucket".into(), PlayerJson::from(today));
+                st.insert(spec.bucket.into(), PlayerJson::empty_object());
+                if m == "activityPowerWheel.exchangeBox" {
+                    st.insert("integral_today".into(), PlayerJson::from(0u32));
+                }
+            }
+            if m == "activityRareTreasure.exchangeByRecharge" {
+                let total_rmb = p.gold_recharge_accum_all / 10;
+                let cur_use = obj_u64(&st, "recharge_use", 0);
+                let mut sub = obj_nested(&st, spec.bucket);
+                let coins_add = if total_rmb == 0 {
+                    if sub.contains_key(&k) {
+                        return Err(PlayerError::InvalidParameter("already_claimed".into()));
+                    }
+                    sub.insert(k, PlayerJson::from(1u32));
+                    1u64
+                } else {
+                    if cur_use >= total_rmb {
+                        return Err(PlayerError::InvalidParameter("already_claimed".into()));
+                    }
+                    let delta_rmb = total_rmb - cur_use;
+                    st.insert("recharge_use".into(), PlayerJson::from(total_rmb));
+                    sub.insert(
+                        k.clone(),
+                        PlayerJson::from(obj_u64(&sub, &k, 0).saturating_add(1)),
+                    );
+                    (delta_rmb / 100).max(1)
+                };
+                st.insert(
+                    "coin".into(),
+                    PlayerJson::from(obj_u64(&st, "coin", 0).saturating_add(coins_add)),
+                );
+                st.insert(spec.bucket.into(), PlayerJson::Object(sub));
+            } else if m == "activityRareTreasure.receiveReward" {
+                let mut pool = obj_nested(&st, "pool");
+                let mut rec = obj_nested(&st, "received");
+                if pool.contains_key(&k) || rec.contains_key(&k) {
+                    return Err(PlayerError::InvalidParameter("already_claimed".into()));
+                }
+                pool.insert(k.clone(), PlayerJson::from(1u32));
+                rec.insert(k, PlayerJson::from(1u32));
+                st.insert("pool".into(), PlayerJson::Object(pool));
+                st.insert("received".into(), PlayerJson::Object(rec));
+            } else if matches!(
+                m,
+                "activityHeroesTreasure.receiveRechargeRewards"
+                    | "activityHeroesTreasure.receiveTaskRewards"
+            ) {
+                let mut sub = obj_nested(&st, spec.bucket);
+                let existing = sub.get(&k);
+                let already = existing.is_some_and(|v| {
+                    v.as_object().map_or(v.as_u64().unwrap_or(0) > 0, |o| {
+                        obj_u64(o, "progress", 0) >= 3
+                    })
+                });
+                if already {
+                    return Err(PlayerError::InvalidParameter("already_claimed".into()));
+                }
+                let rid_u32 = k.parse::<u32>().unwrap_or(1);
+                let mut cell = std::collections::BTreeMap::new();
+                cell.insert("id".into(), PlayerJson::from(rid_u32));
+                cell.insert("progress".into(), PlayerJson::from(3u32));
+                cell.insert("num".into(), PlayerJson::from(1u32));
+                cell.insert("require".into(), PlayerJson::from(1u32));
+                sub.insert(k, PlayerJson::Object(cell));
+                st.insert(spec.bucket.into(), PlayerJson::Object(sub));
+            } else if spec.bucket.is_empty() {
                 if st.contains_key(&k) {
                     return Err(PlayerError::InvalidParameter("already_claimed".into()));
                 }
@@ -248,6 +320,13 @@ pub(crate) fn try_handle_bucket_claim(
                         PlayerJson::from(1u32)
                     },
                 );
+                if m == "activityFestivalValentine.receiveBoxReward" && sub.len() >= 5 {
+                    sub.clear();
+                    st.insert(
+                        "box_round".into(),
+                        PlayerJson::from(obj_u64(&st, "box_round", 0).saturating_add(1)),
+                    );
+                }
                 st.insert(spec.bucket.into(), PlayerJson::Object(sub));
             }
             set_sub_obj(p, spec.state_key, st);

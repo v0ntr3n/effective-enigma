@@ -27,6 +27,7 @@ use crate::event_pay::instant_buy::{
 };
 
 mod battle_pass_and_social;
+mod ceremony_and_funds;
 mod growth_and_vip_funds;
 mod rebate_and_clan_events;
 mod recharge_and_discount;
@@ -37,7 +38,8 @@ pub(crate) fn try_handle_recruit_exchange_rpc(
     req: &RpcRequest,
     m: &str,
 ) -> RpcResult {
-    growth_and_vip_funds::try_handle(ctx, req, m)
+    ceremony_and_funds::try_handle(ctx, req, m)
+        .or_else(|| growth_and_vip_funds::try_handle(ctx, req, m))
         .or_else(|| recharge_and_discount::try_handle(ctx, req, m))
         .or_else(|| battle_pass_and_social::try_handle(ctx, req, m))
         .or_else(|| rebate_and_clan_events::try_handle(ctx, req, m))

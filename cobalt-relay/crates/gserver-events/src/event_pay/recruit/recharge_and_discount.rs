@@ -6,59 +6,6 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
     let now_ts = ctx.now_ts;
     let _ = (uid, is_tm, now_ts);
     match m {
-        "multipleFunds.receiveReward" | "multipleFunds.receiveAllReward" => {
-            let fund_type = match parse_optional_positive_u32(arg_val(req, 0), "invalid_fund_type")
-            {
-                Ok(opt) => opt.unwrap_or(1),
-                Err(code) => return rpc_err(code),
-            };
-            if !(1..=4).contains(&fund_type) {
-                return rpc_err("invalid_fund_type");
-            }
-            let id = match parse_optional_positive_u32(arg_val(req, 1), "invalid_reward_id") {
-                Ok(opt) => opt.unwrap_or(1),
-                Err(code) => return rpc_err(code),
-            };
-            ctx.mutate_sync_user(
-                |p| {
-                    let mut mf = get_sub_obj(p, "multiple_funds");
-                    let fk = format!("{fund_type}_1_free");
-                    let mut fi = obj_nested(&mf, &fk);
-                    if obj_u64(&fi, &id.to_string(), 0) >= 3 {
-                        return Err(PlayerError::InvalidParameter("already_claimed".into()));
-                    }
-                    fi.insert(id.to_string(), PlayerJson::from(3u32));
-                    mf.insert(fk, PlayerJson::Object(fi));
-                    set_sub_obj(p, "multiple_funds", mf);
-                    p.grant_currency(CurrencyType::Gold, 200, now_ts);
-                    Ok(())
-                },
-                |_, ()| Value::String("ok".into()),
-            )
-        }
-
-        "multipleFunds.useVoucher" => {
-            let fund_type = match parse_optional_positive_u32(arg_val(req, 0), "invalid_fund_type")
-            {
-                Ok(opt) => opt.unwrap_or(1),
-                Err(code) => return rpc_err(code),
-            };
-            if !(1..=4).contains(&fund_type) {
-                return rpc_err("invalid_fund_type");
-            }
-            let stage = match parse_optional_positive_u32(arg_val(req, 1), "invalid_stage") {
-                Ok(opt) => opt.unwrap_or(1),
-                Err(code) => return rpc_err(code),
-            };
-            if !(1..=6).contains(&stage) {
-                return rpc_err("invalid_stage");
-            }
-            mutate_voucher(ctx, &[19_901, 19_902], 600, |p| {
-                let push = fulfill_multiple_funds_charge(p, fund_type, stage, 600, is_tm, now_ts);
-                Ok((BagDelta::new(), Vec::new(), push))
-            })
-        }
-
         // ====================================================================
         // Festival `Hoạt động` RPCs
         // ====================================================================

@@ -6,7 +6,7 @@ use gserver_protocol::Value;
 
 use super::info_builders::{
     EventInfoSpec, FieldSpec, LOGIN_REWARD_FIELDS, MONTHLY_PASS_FIELDS, MONTH_FUND_FIELDS,
-    RECHARGE_DOUBLE_GIFT_FIELDS, WEEKLY_PASS_FIELDS, WEEK_FUND_FIELDS,
+    WEEKLY_PASS_FIELDS, WEEK_FUND_FIELDS,
 };
 use crate::event_pay::helpers::{empty_json_map, json_map_to_amf, sub_obj_ref};
 use crate::rpc_ctx::vmap;
@@ -98,16 +98,6 @@ pub(crate) static EVENT_INFO_SPECS: &[EventInfoSpec] = &[
         ],
     },
     EventInfoSpec {
-        methods: &["activityRechargeDouble.getInfo"],
-        state_key: "act_recharge_double",
-        fields: RECHARGE_DOUBLE_GIFT_FIELDS,
-    },
-    EventInfoSpec {
-        methods: &["activityRechargeGift.getInfo"],
-        state_key: "act_recharge_gift",
-        fields: RECHARGE_DOUBLE_GIFT_FIELDS,
-    },
-    EventInfoSpec {
         methods: &["activityDailyFundDraw.getInfo"],
         state_key: "act_daily_fund_draw",
         fields: &[
@@ -163,7 +153,7 @@ pub(crate) static EVENT_INFO_SPECS: &[EventInfoSpec] = &[
                 "edict",
                 FieldSpec::SubMap(&[
                     ("edict_score", FieldSpec::Int("edict_score", 0, 0)),
-                    ("edict_info", FieldSpec::Nested("edict_info")),
+                    ("edict_info", FieldSpec::EdictDefaults("edict_info", 15)),
                     ("box_open_num", FieldSpec::Int("box_open_num", 0, 0)),
                     ("high_status", FieldSpec::Bool("edict_high", false)),
                     ("rare_status", FieldSpec::Bool("edict_rare", false)),
@@ -254,23 +244,6 @@ pub(crate) static EVENT_INFO_SPECS: &[EventInfoSpec] = &[
         ],
     },
     EventInfoSpec {
-        methods: &["activityPowerWheel.getInfo"],
-        state_key: "act_power_wheel",
-        fields: &[
-            ("integral_total", FieldSpec::Int("integral_total", 0, 0)),
-            ("integral_today", FieldSpec::Int("integral_today", 0, 0)),
-            ("va_box", FieldSpec::Nested("va_box")),
-            (
-                "va_free_num",
-                FieldSpec::NestedDefaults("va_free_num", &[("1", 1), ("2", 1)]),
-            ),
-            (
-                "va_num",
-                FieldSpec::NestedDefaults("va_num", &[("1", 0), ("2", 0)]),
-            ),
-        ],
-    },
-    EventInfoSpec {
         methods: &["activitySecretEdict.getInfo"],
         state_key: "act_secret_edict",
         fields: &[
@@ -320,11 +293,6 @@ pub(crate) static EVENT_INFO_SPECS: &[EventInfoSpec] = &[
             ("va_receive", FieldSpec::Nested("va_receive")),
             ("va_make", FieldSpec::Nested("va_make")),
         ],
-    },
-    EventInfoSpec {
-        methods: &["activityHeroGift.getInfo"],
-        state_key: "act_hero_gift",
-        fields: &[("gottenReward", FieldSpec::MapKeysU32Arr("gottenReward"))],
     },
     EventInfoSpec {
         methods: &["activityJigsaw.getInfo"],

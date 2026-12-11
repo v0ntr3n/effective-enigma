@@ -289,30 +289,34 @@ pub(super) fn try_handle(
             })
         }
 
-        "activity9Years.recvTargetReward" => ctx.mutate_sync(
-            |p| {
-                let mut st = get_sub_obj(p, "act_nine_years");
-                let mut sub = obj_nested(&st, "target_reward");
-                let mut claimed = Vec::new();
-                for tid in 1..=5u32 {
-                    let k = tid.to_string();
-                    if !obj_bool(&sub, &k, false) {
-                        sub.insert(k, PlayerJson::Bool(true));
-                        claimed.push(Value::Int(tid as i32));
+        "activity9Years.recvTargetReward" => {
+            let exp_tid = req.args.first().and_then(Value::as_i64).filter(|&v| v > 0).map(|v| v as u32);
+            ctx.mutate_sync(
+                |p| {
+                    let mut st = get_sub_obj(p, "act_nine_years");
+                    let mut sub = obj_nested(&st, "target_reward");
+                    let mut claimed = Vec::new();
+                    let range = exp_tid.map_or(1..=5u32, |id| id..=id);
+                    for tid in range {
+                        let k = tid.to_string();
+                        if !obj_bool(&sub, &k, false) {
+                            sub.insert(k, PlayerJson::Bool(true));
+                            claimed.push(Value::Int(tid as i32));
+                        }
                     }
-                }
-                if claimed.is_empty() {
-                    return Err(PlayerError::InvalidParameter("already_claimed".into()));
-                }
-                st.insert("target_reward".into(), PlayerJson::Object(sub));
-                set_sub_obj(p, "act_nine_years", st);
-                Ok((
-                    grant_triplets(p, &[(2, 0, 150), (1, 0, 100_000)], now_ts)?.0,
-                    claimed,
-                ))
-            },
-            |_, claimed| Value::dense_array(claimed),
-        ),
+                    if claimed.is_empty() {
+                        return Err(PlayerError::InvalidParameter("already_claimed".into()));
+                    }
+                    st.insert("target_reward".into(), PlayerJson::Object(sub));
+                    set_sub_obj(p, "act_nine_years", st);
+                    Ok((
+                        grant_triplets(p, &[(2, 0, 150), (1, 0, 100_000)], now_ts)?.0,
+                        claimed,
+                    ))
+                },
+                |_, claimed| Value::dense_array(claimed),
+            )
+        }
 
         "activity9Years.recvLoginReward"
         | "activity9Years.recvEdictReward"
@@ -352,6 +356,18 @@ pub(super) fn try_handle(
                 let mut sub = obj_nested(&st, bucket);
                 let k = rid.to_string();
                 match m {
+                    "activity9Years.recvLoginReward" => {
+                        let tier = match arg1 { 2 => "high", 3 => "rare", _ => "normal" };
+                        let mut cell = obj_nested(&sub, &k);
+                        if obj_bool(&cell, tier, false) {
+                            return Err(PlayerError::InvalidParameter("already_claimed".into()));
+                        }
+                        for t in ["normal", "high", "rare"] {
+                            cell.entry(t.into()).or_insert(PlayerJson::Bool(false));
+                        }
+                        cell.insert(tier.into(), PlayerJson::Bool(true));
+                        sub.insert(k, PlayerJson::Object(cell));
+                    }
                     "activity9Years.recvEdictReward" => {
                         let has_high = obj_bool(&st, "edict_high", false)
                             || obj_bool(&st, "edict_all", false);
@@ -362,20 +378,12 @@ pub(super) fn try_handle(
                             for pid in 1..=15u32 {
                                 let pk = pid.to_string();
                                 let mut cell = obj_nested(&sub, &pk);
-                                cell.entry("normal".into()).or_insert(PlayerJson::Bool(false));
-                                cell.entry("high".into()).or_insert(PlayerJson::Bool(false));
-                                cell.entry("rare".into()).or_insert(PlayerJson::Bool(false));
-                                if !obj_bool(&cell, "normal", false) {
-                                    cell.insert("normal".into(), PlayerJson::Bool(true));
-                                    any = true;
-                                }
-                                if has_high && !obj_bool(&cell, "high", false) {
-                                    cell.insert("high".into(), PlayerJson::Bool(true));
-                                    any = true;
-                                }
-                                if has_rare && !obj_bool(&cell, "rare", false) {
-                                    cell.insert("rare".into(), PlayerJson::Bool(true));
-                                    any = true;
+                                for (t, ok) in [("normal", true), ("high", has_high), ("rare", has_rare)] {
+                                    cell.entry(t.into()).or_insert(PlayerJson::Bool(false));
+                                    if ok && !obj_bool(&cell, t, false) {
+                                        cell.insert(t.into(), PlayerJson::Bool(true));
+                                        any = true;
+                                    }
                                 }
                                 sub.insert(pk, PlayerJson::Object(cell));
                             }
@@ -391,10 +399,10 @@ pub(super) fn try_handle(
                             if obj_bool(&cell, tier, false) {
                                 return Err(PlayerError::InvalidParameter("already_claimed".into()));
                             }
+                            for t in ["normal", "high", "rare"] {
+                                cell.entry(t.into()).or_insert(PlayerJson::Bool(false));
+                            }
                             cell.insert(tier.into(), PlayerJson::Bool(true));
-                            cell.entry("normal".into()).or_insert(PlayerJson::Bool(false));
-                            cell.entry("high".into()).or_insert(PlayerJson::Bool(false));
-                            cell.entry("rare".into()).or_insert(PlayerJson::Bool(false));
                             sub.insert(k, PlayerJson::Object(cell));
                         }
                         st.insert("edict_score".into(), PlayerJson::from(obj_u64(&st, "edict_score", 0).saturating_add(20)));

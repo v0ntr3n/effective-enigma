@@ -467,12 +467,15 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                     if m == "halidomCollection.recvCardDailyReward" {
                         if !obj_bool(&st, "card_active", false)
                             && obj_u64(&st, "card_expire_time", 0) <= now_ts
+                            && obj_u64(&st, "card_end_time", 0) <= now_ts
                         {
                             return Err(PlayerError::InvalidParameter("card_not_active".into()));
                         }
-                        if obj_bool(&st, "card_daily_reward", false) {
+                        let today = gserver_player::utc7_day_index(now_ts);
+                        if obj_u64(&st, "card_daily_day_bucket", u64::MAX) == today {
                             return Err(PlayerError::InvalidParameter("already_claimed".into()));
                         }
+                        st.insert("card_daily_day_bucket".into(), PlayerJson::from(today));
                         st.insert("card_daily_reward".into(), PlayerJson::Bool(true));
                     } else if m == "halidomCollection.quickRecvReward" {
                         let fr = obj_u64(&st, "fast_recv", 1);

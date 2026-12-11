@@ -22,6 +22,7 @@ pub mod hero_skills;
 pub mod item_direct;
 pub mod json;
 pub mod loader;
+pub mod open_carnival;
 pub mod templates;
 pub mod tm_hero_progress;
 

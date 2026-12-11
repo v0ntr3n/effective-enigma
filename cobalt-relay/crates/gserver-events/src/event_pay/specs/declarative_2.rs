@@ -82,18 +82,26 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, m: &str) -> RpcResult {
 
         "activitySignInJoy.getInfo" => ctx.read_profile(|p| {
             let rot = nested_ref(sub_obj_ref(p, "rotating_event_state"), "activitySignInJoy");
-            let mut sign_entries: BTreeMap<String, Value> = BTreeMap::new();
+            let mut flags: BTreeMap<String, (bool, bool)> = BTreeMap::new();
             let mut add_up = 0i32;
             for k in rot.keys() {
                 if let Some(day_s) = k.rsplit('_').next().filter(|s| s.parse::<u32>().is_ok()) {
                     let is_addup = k.contains("addUpSign");
-                    if is_addup { add_up += 1; }
-                    sign_entries.insert(
-                        day_s.to_owned(),
-                        vmap!("isSign" => !is_addup, "isAddUpSign" => is_addup),
-                    );
+                    if is_addup {
+                        add_up += 1;
+                    }
+                    let e = flags.entry(day_s.to_owned()).or_insert((false, false));
+                    if is_addup {
+                        e.1 = true;
+                    } else {
+                        e.0 = true;
+                    }
                 }
             }
+            let sign_entries: BTreeMap<String, Value> = flags
+                .into_iter()
+                .map(|(d, (s, a))| (d, vmap!("isSign" => s, "isAddUpSign" => a)))
+                .collect();
             vmap!(
                 "ret" => "ok",
                 "level" => p.level as i32,
@@ -145,11 +153,13 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, m: &str) -> RpcResult {
         "activityBusinessman.getInfo" => ctx.read_profile(|p| {
             let st = sub_obj_ref(p, "act_businessman");
             let mut out = vec![
+                ("schedule".to_owned(), Value::Int(obj_u64(st, "schedule", 0) as i32)),
                 ("all_num".to_owned(), Value::Int(obj_u64(st, "all_num", 0) as i32)),
                 ("recharge_id".to_owned(), Value::Int(obj_u64(st, "recharge_id", 0) as i32)),
                 ("recharge_num".to_owned(), Value::Int(obj_u64(st, "recharge_num", 0) as i32)),
                 ("schedule_full_time".to_owned(), u64_to_amf3(obj_u64(st, "schedule_full_time", 0))),
                 ("va_all".to_owned(), nested_amf_ref(st, "va_all")),
+                ("va_discount_buy".to_owned(), nested_amf_ref(st, "va_discount_buy")),
             ];
             let mut va_disc = Vec::with_capacity(12);
             for i in 1..=12u32 {
@@ -160,6 +170,23 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, m: &str) -> RpcResult {
             }
             out.push(("va_discount_info".to_owned(), Value::map(va_disc)));
             Value::map(out)
+        }),
+
+        "activity4YearBonFire.getInfo" => ctx.read_profile(|p| {
+            let st = sub_obj_ref(p, "act_4year_bonfire");
+            let mut srv_ids: Vec<i32> = nested_ref(st, "va_server_reward")
+                .keys()
+                .filter_map(|k| k.parse::<i32>().ok())
+                .collect();
+            srv_ids.sort_unstable();
+            vmap!(
+                "score" => obj_u64(st, "score", 0) as i32,
+                "num" => obj_u64(st, "num", 0) as i32,
+                "position" => obj_u64(st, "position", 0) as i32,
+                "total_num" => obj_u64(st, "total_num", 0) as i32,
+                "va_reward" => nested_amf_ref(st, "va_reward"),
+                "va_server_reward" => Value::dense_array(srv_ids.into_iter().map(Value::Int).collect()),
+            )
         }),
 
         "activityRechargeRebate.getInfo" => ctx.read_profile(|p| {
@@ -197,21 +224,24 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, m: &str) -> RpcResult {
         }),
 
         "activityFestivalCeremony.getInfo" => ctx.read_profile(|p| {
-            let st = sub_obj_ref(p, "act_festival_ceremony");
-            let score_num = obj_u64(st, "score_num", 0);
-            let rech_num = obj_u64(st, "recharge_num", p.gold_recharge_accum_all);
-            let dt_time = obj_u64(st, "dt_score_time", 0);
+            let (score_num, rech_num, dt_time, _, vs, vr) = festival_ceremony_effective(p, now_ts);
             vmap!(
                 "score_num" => u64_to_amf3(score_num),
                 "recharge_num" => u64_to_amf3(rech_num),
                 "dt_score_time" => u64_to_amf3(dt_time),
-                "va_score" => nested_amf_ref(st, "va_score"),
-                "va_recharge" => nested_amf_ref(st, "va_recharge"),
+                "va_score" => json_map_to_amf(&vs),
+                "va_recharge" => json_map_to_amf(&vr),
             )
         }),
 
         "activitySaveGoldExchange.getInfo" => ctx.read_profile(|p| {
             let st = sub_obj_ref(p, "act_save_gold_exchange");
+            let today = gserver_player::utc7_day_index(now_ts);
+            let task_val = if obj_u64(st, "task_day_bucket", u64::MAX) == today {
+                nested_amf_ref(st, "task")
+            } else {
+                Value::empty_array()
+            };
             let gold_num = obj_u64(st, "gold_num", p.gold_recharge_accum_all / 10);
             let score = obj_u64(st, "score", 0);
             let ticket = obj_u64(st, "ticket", 0);
@@ -220,7 +250,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, m: &str) -> RpcResult {
                 "score" => u64_to_amf3(score),
                 "ticket" => u64_to_amf3(ticket),
                 "va_data" => vmap!(
-                    "task" => nested_amf_ref(st, "task"),
+                    "task" => task_val,
                     "goods" => nested_amf_ref(st, "goods"),
                     "reward" => nested_amf_ref(st, "reward"),
                 ),

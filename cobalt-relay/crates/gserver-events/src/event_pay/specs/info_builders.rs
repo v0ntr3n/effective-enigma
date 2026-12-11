@@ -11,63 +11,69 @@ use crate::rpc_ctx::vmap;
 pub(crate) fn build_open_carnival_achieve_value(
     profile: &PlayerProfile,
     state_key: &str,
-    max_days: u32,
+    week: u8,
 ) -> Value {
-    // CRITICAL (`mod_activitySevenDay.lua:131,159`, `mod_activitySevenDayTwo`, `mod_actThirtyDay`):
-    // Top-level payload MUST be a map of day strings `"1"`..`"max_days"` where EVERY value is a Table!
-    // Never insert flat scalar fields (`"day": 7`, `"active_point": 100`, `"ret": "ok"`) at top level!
+    // CRITICAL (`mod_activitySevenDay.lua`, `mod_actSevenDayTwo.lua`, `mod_actThirtyDay.lua`):
+    // Top-level payload MUST be a map of day strings `"1"`..`"N"` where N matches the authentic
+    // DB row count (7 for Week 1, 7 for Week 2, 16 for Week 3) and EVERY achieveId comes from
+    // `activity_open_carnival{,2,3}` (never synthetic suffixes from `st["claimed"]`).
     let st = sub_obj_ref(profile, state_key);
     let daily_claimed = nested_ref(st, "daily_claimed");
     let discount_claimed = nested_ref(st, "discount_claimed");
     let recharge_claimed = nested_ref(st, "recharge_claimed");
-    let active_claimed = nested_ref(st, "claimed");
+    let active_claimed = nested_ref(st, "active_claimed");
+    let active_two_bought = nested_ref(st, "active_two_bought");
     let rmb = (profile.gold_recharge_accum_all / 10) as i32;
-    let build_active_arr = |slot: &str| -> Value {
-        let mut out = Vec::new();
-        for (ck, cv) in active_claimed {
-            if cv.as_u64().unwrap_or(0) == 0 && !cv.as_bool().unwrap_or(false) {
-                continue;
-            }
-            if let Some(id) = ck.rsplit('_').next().and_then(|s| s.parse::<i32>().ok()) {
-                if slot == "active_one" || ck.contains(slot) {
-                    out.push(
-                        vmap!("achieveId" => id, "isGet" => 1, "isReceive" => 1, "number" => 1),
-                    );
-                }
-            }
-        }
-        Value::dense_array(out)
-    };
-    let active_one_arr = build_active_arr("active_one");
-
-    Value::map((1..=max_days).map(|day| {
-        let dk = day.to_string();
-        let is_daily = if obj_u64(daily_claimed, &dk, 0) > 0 {
-            1
-        } else {
-            0
-        };
-        let is_disc = if obj_u64(discount_claimed, &dk, 0) > 0 {
-            1
-        } else {
-            0
-        };
-        let day_rech = json_u32_array_to_amf(recharge_claimed.get(&dk));
-        (
-            dk,
-            vmap!(
-                "daily_reward" => is_daily,
-                "discount" => is_disc,
-                "recharge" => vmap!(
-                    "reward" => day_rech,
-                    "recharge_num" => rmb,
-                ),
-                "active_one" => active_one_arr.clone(),
-                "active_two" => Value::empty_array(),
-                "active_three" => Value::empty_array(),
-            ),
+    let build_ach_list = |ids: &[u32]| -> Value {
+        Value::dense_array(
+            ids.iter()
+                .map(|&id| {
+                    let is_recv = i32::from(obj_u64(active_claimed, &id.to_string(), 0) > 0);
+                    vmap!(
+                        "achieveId" => id as i32,
+                        "isGet" => 1,
+                        "isReceive" => is_recv,
+                        "number" => 999_999,
+                    )
+                })
+                .collect(),
         )
-    }))
+    };
+
+    Value::map(
+        gserver_data::open_carnival::open_carnival_days(week)
+            .iter()
+            .map(|spec| {
+                let dk = spec.day.to_string();
+                let is_daily = i32::from(obj_u64(daily_claimed, &dk, 0) > 0);
+                let is_disc = i32::from(obj_u64(discount_claimed, &dk, 0) > 0);
+                let day_rech = json_u32_array_to_amf(recharge_claimed.get(&dk));
+                let active_two = if week == 1 {
+                    build_ach_list(spec.active_two_ids)
+                } else {
+                    let day_bought = nested_ref(active_two_bought, &dk);
+                    Value::map(spec.active_two_ids.iter().map(|&dis_id| {
+                        let k = dis_id.to_string();
+                        let n = obj_u64(day_bought, &k, 0) as i32;
+                        (k, Value::Int(n))
+                    }))
+                };
+                (
+                    dk,
+                    vmap!(
+                        "daily_reward" => is_daily,
+                        "discount" => is_disc,
+                        "recharge" => vmap!(
+                            "reward" => day_rech,
+                            "recharge_num" => rmb,
+                        ),
+                        "active_one" => build_ach_list(spec.active_one_ids),
+                        "active_two" => active_two,
+                        "active_three" => build_ach_list(spec.active_three_ids),
+                    ),
+                )
+            }),
+    )
 }
 
 pub(crate) fn build_double_gift_info_value(profile: &PlayerProfile) -> Value {
@@ -222,6 +228,7 @@ pub(crate) enum FieldSpec {
     Nested(&'static str),
     NestedEmptyObjs(&'static str, &'static [&'static str]),
     NestedDefaults(&'static str, &'static [(&'static str, u32)]),
+    EdictDefaults(&'static str, u32),
     U32Arr(&'static str),
     MapKeysU32Arr(&'static str),
     Bool(&'static str, bool),
@@ -331,6 +338,21 @@ impl FieldSpec {
                 Value::Int(((gserver_player::utc7_day_index(now_ts) % 30) + 1) as i32)
             }
             Self::SubMap(fields) => eval_field_map(profile, st, now_ts, fields),
+            Self::EdictDefaults(k, count) => {
+                let saved = nested_ref(st, k);
+                Value::map((1..=count).map(|id| {
+                    let ik = id.to_string();
+                    let cell = nested_ref(saved, &ik);
+                    (
+                        ik,
+                        vmap!(
+                            "normal" => obj_bool(cell, "normal", false),
+                            "high" => obj_bool(cell, "high", false),
+                            "rare" => obj_bool(cell, "rare", false),
+                        ),
+                    )
+                }))
+            }
         }
     }
 }
@@ -386,10 +408,4 @@ pub(crate) const MONTHLY_PASS_FIELDS: &[(&str, FieldSpec)] = &[
     ("recharge", FieldSpec::Int("recharge", 0, 0)),
     ("vaScore", FieldSpec::Nested("vaScore")),
     ("vaTask", FieldSpec::Nested("vaTask")),
-];
-
-pub(crate) const RECHARGE_DOUBLE_GIFT_FIELDS: &[(&str, FieldSpec)] = &[
-    ("ret", FieldSpec::ConstStr("ok")),
-    ("recharge_num", FieldSpec::RechargeDiv10),
-    ("received", FieldSpec::Nested("received")),
 ];

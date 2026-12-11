@@ -8238,8 +8238,8 @@ fn live_bot_6_reports_all_5_critical_deliverables_strict_e2e() {
     // Deliverable 4: OpenCarnival pure day-table schema, VNG singleRecharge tiers, DoubleGift, ActivityBack, EnvelopRain, & 8 Event RPCs
     for (oc_m, expected_day) in [
         ("opencarnival.getOpenAchieve", "7"),
-        ("opencarnivaltwo.getOpenAchieve", "14"),
-        ("opencarnivalthree.getOpenAchieve", "30"),
+        ("opencarnivaltwo.getOpenAchieve", "7"),
+        ("opencarnivalthree.getOpenAchieve", "16"),
     ] {
         let oc = client.ok(oc_m, vargs![]);
         assert!(

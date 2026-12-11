@@ -95,7 +95,13 @@ pub(super) fn try_handle(
             let spins: u64 = if m == "activityPowerWheel.multiWheel" { 10 } else { 1 };
             ctx.mutate_sync(
                 |p| {
+                    let today = gserver_player::utc7_day_index(now_ts);
                     let mut st = get_sub_obj(p, "act_power_wheel");
+                    if obj_u64(&st, "day_bucket", u64::MAX) != today {
+                        st.insert("day_bucket".into(), PlayerJson::from(today));
+                        st.insert("integral_today".into(), PlayerJson::from(0u32));
+                        st.insert("va_box".into(), PlayerJson::empty_object());
+                    }
                     for k in ["integral_total", "integral_today"] {
                         st.insert(k.into(), PlayerJson::from(obj_u64(&st, k, 0).saturating_add(10 * spins)));
                     }
@@ -227,6 +233,19 @@ pub(super) fn try_handle(
                         sub.insert(k, PlayerJson::from(1u32));
                         st.insert("gift_buy_count".into(), PlayerJson::from(obj_u64(&st, "gift_buy_count", 0).saturating_add(1)));
                     }
+                    "activitySecretEdict.oneKeyRecvGiftReawrd" => {
+                        let mut any = false;
+                        for gid in 1..=3u32 {
+                            let gk = gid.to_string();
+                            if !obj_bool(&sub, &gk, false) && obj_u64(&sub, &gk, 0) == 0 {
+                                sub.insert(gk, PlayerJson::Bool(true));
+                                any = true;
+                            }
+                        }
+                        if !any {
+                            return Err(PlayerError::InvalidParameter("already_claimed".into()));
+                        }
+                    }
                     _ => {
                         if obj_bool(&sub, &k, false) || obj_u64(&sub, &k, 0) > 0 {
                             return Err(PlayerError::InvalidParameter("already_claimed".into()));
@@ -333,10 +352,12 @@ pub(super) fn try_handle(
                     }
                     _ => {
                         let mut vr = obj_nested(&st, "va_receive");
-                        if obj_u64(&vr, &k, 0) > 0 {
+                        let cap = obj_u64(&obj_nested(&st, "va_recharge"), &k, 0).max(1);
+                        let cur = obj_u64(&vr, &k, 0);
+                        if cur >= cap {
                             return Err(PlayerError::InvalidParameter("already_claimed".into()));
                         }
-                        vr.insert(k, PlayerJson::from(1u32));
+                        vr.insert(k, PlayerJson::from(cur.saturating_add(1)));
                         st.insert("va_receive".into(), PlayerJson::Object(vr));
                     }
                 }
@@ -407,6 +428,7 @@ pub(super) fn try_handle(
             } else {
                 st.insert("reset_count".into(), PlayerJson::from(obj_u64(&st, "reset_count", 0).saturating_add(1)));
                 st.insert("pool_generate".into(), PlayerJson::from(0u32));
+                st.insert("pool".into(), PlayerJson::empty_object());
                 st.insert("received".into(), PlayerJson::empty_object());
             }
             set_sub_obj(p, "act_rare_treasure", st);

@@ -23,15 +23,15 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, m: &str) -> RpcResult {
         "activityDoubleGift.getInfo" => ctx.read_profile(build_double_gift_info_value),
 
         "opencarnival.getOpenAchieve" => {
-            ctx.read_profile(|p| build_open_carnival_achieve_value(p, "open_carnival_1", 7))
+            ctx.read_profile(|p| build_open_carnival_achieve_value(p, "open_carnival_1", 1))
         }
 
         "opencarnivaltwo.getOpenAchieve" => {
-            ctx.read_profile(|p| build_open_carnival_achieve_value(p, "open_carnival_2", 14))
+            ctx.read_profile(|p| build_open_carnival_achieve_value(p, "open_carnival_2", 2))
         }
 
         "opencarnivalthree.getOpenAchieve" => {
-            ctx.read_profile(|p| build_open_carnival_achieve_value(p, "open_carnival_3", 30))
+            ctx.read_profile(|p| build_open_carnival_achieve_value(p, "open_carnival_3", 3))
         }
 
         "festivalActivity.getInfo" => ctx.read_profile(build_festival_activity_info_value),
@@ -145,9 +145,96 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, m: &str) -> RpcResult {
             vmap!("ret" => "ok", "recharge" => rech_map)
         }),
 
-        "levelRecharge.getInfo" => {
-            ctx.read_profile(|p| json_map_to_amf(sub_obj_ref(p, "level_recharge")))
-        }
+        "activityRechargeDouble.getInfo" => ctx.read_profile(|p| {
+            let st = sub_obj_ref(p, "act_recharge_double");
+            let rec = nested_ref(st, "received");
+            let rmb = p.gold_recharge_accum_all / 10;
+            let mut out: BTreeMap<String, Value> = BTreeMap::new();
+            for tier in [6u64, 30, 60, 98, 198, 328, 648] {
+                let k = tier.to_string();
+                let state = if obj_u64(rec, &k, 0) > 0 {
+                    2
+                } else if rmb >= tier {
+                    1
+                } else {
+                    0
+                };
+                out.insert(k, Value::Int(state));
+            }
+            for (k, v) in rec {
+                if v.as_u64().unwrap_or(0) > 0 {
+                    out.insert(k.clone(), Value::Int(2));
+                }
+            }
+            Value::map(out)
+        }),
+
+        "activityRechargeGift.getInfo" => ctx.read_profile(|p| {
+            let st = sub_obj_ref(p, "act_recharge_gift");
+            let rec = nested_ref(st, "received");
+            let gold = p.gold_recharge_accum_all;
+            Value::map((1..=7u32).map(|day| {
+                let dk = day.to_string();
+                let is_make = obj_u64(rec, &dk, 0) > 0;
+                (
+                    dk,
+                    vmap!(
+                        "recharge_gold" => u64_to_amf3(gold),
+                        "isMake" => is_make,
+                    ),
+                )
+            }))
+        }),
+
+        "activityHeroGift.getInfo" => ctx.read_profile(|p| {
+            let st = sub_obj_ref(p, "act_hero_gift");
+            let today = gserver_player::utc7_day_index(now_ts);
+            let mut ids: Vec<i32> = if obj_u64(st, "day_bucket", u64::MAX) == today {
+                nested_ref(st, "gottenReward")
+                    .iter()
+                    .filter(|(_, v)| v.as_u64().unwrap_or(0) > 0 || v.as_bool().unwrap_or(false))
+                    .filter_map(|(k, _)| k.parse::<i32>().ok())
+                    .collect()
+            } else {
+                Vec::new()
+            };
+            ids.sort_unstable();
+            vmap!("gottenReward" => Value::dense_array(ids.into_iter().map(Value::Int).collect()))
+        }),
+
+        "activityPowerWheel.getInfo" => ctx.read_profile(|p| {
+            let st = sub_obj_ref(p, "act_power_wheel");
+            let same_day = obj_u64(st, "day_bucket", u64::MAX) == gserver_player::utc7_day_index(now_ts);
+            let (int_today, va_box) = if same_day {
+                (obj_u64(st, "integral_today", 0) as i32, nested_amf_ref(st, "va_box"))
+            } else {
+                (0, Value::empty_array())
+            };
+            let free = nested_ref(st, "va_free_num");
+            let num = nested_ref(st, "va_num");
+            vmap!(
+                "integral_total" => obj_u64(st, "integral_total", 0) as i32,
+                "integral_today" => int_today,
+                "va_box" => va_box,
+                "va_free_num" => vmap!("1" => obj_u64(free, "1", 1) as i32, "2" => obj_u64(free, "2", 1) as i32),
+                "va_num" => vmap!("1" => obj_u64(num, "1", 0) as i32, "2" => obj_u64(num, "2", 0) as i32),
+            )
+        }),
+
+        "levelRecharge.getInfo" => ctx.read_profile(|p| {
+            let claimed = sub_obj_ref(p, "level_recharge");
+            let mut rows = Vec::new();
+            for lv in [10u32, 20, 30, 40, 50, 60, 70, 80] {
+                if p.level >= lv && obj_u64(claimed, &lv.to_string(), 0) == 0 {
+                    rows.push(vmap!(
+                        "level" => lv as i32,
+                        "upgrade_time" => u64_to_amf3(p.create_time.max(1)),
+                        "stat" => i32::from(p.gold_recharge_accum_all > 0),
+                    ));
+                }
+            }
+            Value::dense_array(rows)
+        }),
 
         "activityDailyFundDraw.getChargeInfo" => {
             ctx.read_profile(|p| nested_amf_ref(sub_obj_ref(p, "act_daily_fund_draw"), "charge_buy_list"))
@@ -169,8 +256,14 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, m: &str) -> RpcResult {
             let fw = sub_obj_ref(p, "first_week");
             let def_open = if p.gold_recharge_accum_all >= 2_000 { p.create_time.max(1) } else { 0 };
             let open_ts = obj_u64(fw, "open_time", def_open);
+            let va_rw = nested_ref(fw, "va_reward");
             let rec_map = nested_amf_ref(fw, "va_reward");
-            let reward_ts = obj_u64(fw, "reward_time", 0);
+            let all_7_claimed = (1..=7u32).all(|d| obj_u64(va_rw, &d.to_string(), 0) > 0);
+            let reward_ts = if all_7_claimed {
+                obj_u64(fw, "reward_time", 0)
+            } else {
+                0
+            };
             vmap!(
                 "create_time" => u64_to_amf3(p.create_time.max(1)),
                 "open_time" => u64_to_amf3(open_ts),
@@ -343,11 +436,12 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, m: &str) -> RpcResult {
 
         "halidomCollection.getInfo" => ctx.read_profile(|p| {
             let st = sub_obj_ref(p, "halidom_idle");
+            let card_end = obj_u64(st, "card_end_time", 0).max(obj_u64(st, "card_expire_time", 0));
             vmap!(
                 "halidom_list" => nested_amf_ref(st, "halidom_list"),
                 "fast_recv" => obj_u64(st, "fast_recv", 1) as i32,
-                "card_end_time" => u64_to_amf3(obj_u64(st, "card_end_time", 0)),
-                "card_daily_reward" => obj_u64(st, "card_daily_day_bucket", 0) == gserver_player::utc7_day_index(now_ts),
+                "card_end_time" => u64_to_amf3(card_end),
+                "card_daily_reward" => obj_u64(st, "card_daily_day_bucket", u64::MAX) == gserver_player::utc7_day_index(now_ts),
                 "last_recv_time" => u64_to_amf3(obj_u64(st, "last_recv_time", now_ts.saturating_sub(3_600))),
                 "cur_reward" => Value::empty_array(),
                 "last_calcu_time" => u64_to_amf3(obj_u64(st, "last_calcu_time", now_ts)),
@@ -357,6 +451,18 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, m: &str) -> RpcResult {
         "CGClanBattle.getBaseInfo" | "CGClanBattle.getInfo" => ctx.read_profile(|p| {
             let st = sub_obj_ref(p, "cg_clan_battle");
             let eff_gid = if p.guild_id > 0 { p.guild_id } else { 10_001 };
+            let same_day =
+                obj_u64(st, "score_day_bucket", u64::MAX) == gserver_player::utc7_day_index(now_ts);
+            let score_rw = if same_day {
+                nested_amf_ref(st, "scoreReward")
+            } else {
+                Value::empty_array()
+            };
+            let self_score = if same_day {
+                obj_u64(st, "self_score", 100) as i32
+            } else {
+                0
+            };
             vmap!(
                 "crossGuildId" => eff_gid as i32,
                 "guildServerId" => p.server_id as i32,
@@ -366,9 +472,9 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, m: &str) -> RpcResult {
                 "matchName" => "RivalClan",
                 "matchGuildId" => (eff_gid + 1) as i32,
                 "matchIcon" => 2,
-                "selfScoreTheme" => obj_u64(st, "self_score", 100) as i32,
+                "selfScoreTheme" => self_score,
                 "allThemeScore" => nested_amf_ref(st, "allThemeScore"),
-                "scoreReward" => nested_amf_ref(st, "scoreReward"),
+                "scoreReward" => score_rw,
                 "rechargeInfo" => nested_amf_ref(st, "rechargeInfo"),
                 "mvpInfo" => Value::empty_array(),
                 "achiInfo" => nested_amf_ref(st, "achiInfo"),
