@@ -18,18 +18,19 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 now_ts,
                 Some((caller_snapshot, state_key)),
             );
+            let field = arg_i64(req, 0).unwrap_or(1);
+            let mine_tid = arg_i64(req, 1).unwrap_or(0).max(0) as u32;
             let page_id: i64 = if is_cs {
-                let mine_tid = arg_i64(req, 1).unwrap_or(0).max(0) as u32;
                 mine_cs_quick_search_page(&shared_pits, mine_tid)
-            } else if arg_i64(req, 0).unwrap_or(1) == 2 {
-                2001
             } else {
-                1001
+                mine_quick_search_page(&shared_pits, field, mine_tid)
             };
             let pos_dense: Vec<Value> = shared_pits
                 .values()
                 .filter(|pit| pit.get("page").and_then(PlayerJson::as_i64).unwrap_or(0) == page_id)
-                .map(|pit| build_shared_mine_pit_dto(ctx.store, pit, is_cs, state_key))
+                .map(|pit| {
+                    build_shared_mine_pit_dto(ctx.store, ctx.gameplay, pit, is_cs, state_key)
+                })
                 .collect();
             rpc_ok(vmap!(
                 "ret" => "ok",
@@ -50,13 +51,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
 
         "mine.getAllReport" | "worldMine.getAllReport" => {
             let (state_key, _) = mine_state_key(m);
-            ctx.read_profile(|p| {
-                p.va_config
-                    .get(state_key)
-                    .and_then(|v| v.get("reports"))
-                    .map(player_json_to_amf3)
-                    .unwrap_or_else(Value::empty_array)
-            })
+            ctx.read_profile(|p| normalize_mine_reports_amf3(p, state_key))
         }
 
         "mine.endCapture" | "worldMine.endCapture" => {

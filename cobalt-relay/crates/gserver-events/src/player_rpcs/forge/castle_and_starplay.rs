@@ -38,7 +38,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
             let max_ext = if is_cs {
                 mine_cs_prop_spec(mine_cs_template_id(page, position)).3
             } else {
-                3
+                2
             };
             if cur_ext >= max_ext {
                 return rpc_ok_with_pushes(vmap!("ret" => "extend_limit"), extra);
@@ -47,15 +47,10 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
             let next_ext = cur_ext + 1;
 
             if let Err(e) = ctx.store.mutate_player(uid, now_ts, |p| {
-                let gold_cost = if is_cs {
-                    if cur_ext == 0 { 10 } else { 20 }
-                } else {
-                    20
-                };
+                // Authentic `mine.db:mine_prop.longer_cost = 1|10~4|20` + `win_execution_cost = 14|5`.
+                let gold_cost = if cur_ext == 0 { 10 } else { 20 };
                 p.consume_currency(CurrencyType::Gold, gold_cost, now_ts)?;
-                if is_cs {
-                    p.consume_currency(CurrencyType::Execution, 5, now_ts)?;
-                }
+                p.consume_currency(CurrencyType::Execution, 5, now_ts)?;
                 let mut st = p.va_config.get(state_key).and_then(PlayerJson::as_object).cloned().unwrap_or_default();
                 let caps = st
                     .entry("captures".into())
@@ -88,6 +83,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
             let bonus = mine_tech_bonus(updated.va_config.get(state_key));
             let dto = build_mine_capture_dto_ext(
                 updated,
+                ctx.gameplay,
                 uid,
                 is_cs,
                 bonus,

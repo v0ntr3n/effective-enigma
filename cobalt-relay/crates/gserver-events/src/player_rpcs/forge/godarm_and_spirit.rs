@@ -516,7 +516,9 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
             let self_arr: Vec<Value> = shared_pits
                 .values()
                 .filter(|pit| pit.get("occupant_uid").and_then(PlayerJson::as_u64) == Some(uid))
-                .map(|pit| build_shared_mine_pit_dto(ctx.store, pit, is_cs, state_key))
+                .map(|pit| {
+                    build_shared_mine_pit_dto(ctx.store, ctx.gameplay, pit, is_cs, state_key)
+                })
                 .collect();
             let ret = if is_cs {
                 vmap!("teamId" => 1, "room_id" => 1, "selfInfo" => Value::dense_array(self_arr))

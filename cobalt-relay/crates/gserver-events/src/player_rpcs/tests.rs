@@ -1942,7 +1942,8 @@ fn mine_tech_capture_time_settles_expired_evicted_extended_bonus_and_persists() 
         Some(28_800 + 72_000)
     );
 
-    // 4. Occupy + extend 3x (32h = 115_200s) and let expire -> total 216_000s (60h >= 50h tier 1!).
+    // 4. Occupy + extend 2x (authentic mine.db longer_limit=2 -> 24h = 86_400s) and let expire
+    //    -> total 187_200s (52h >= 50h tier 1!).
     let t3 = t2 + 72_100;
     call(
         &mut store,
@@ -1955,7 +1956,7 @@ fn mine_tech_capture_time_settles_expired_evicted_extended_bonus_and_persists() 
         vec![Value::Int(1001), Value::Int(5), Value::Int(0)],
     )
     .unwrap();
-    for i in 0..3u64 {
+    for i in 0..2u64 {
         call(
             &mut store,
             &mut gameplay,
@@ -1968,8 +1969,8 @@ fn mine_tech_capture_time_settles_expired_evicted_extended_bonus_and_persists() 
         )
         .unwrap();
     }
-    let t4 = t3 + 115_200;
-    let tech_60h = call(
+    let t4 = t3 + 86_400;
+    let tech_52h = call(
         &mut store,
         &mut gameplay,
         &data_store,
@@ -1981,12 +1982,12 @@ fn mine_tech_capture_time_settles_expired_evicted_extended_bonus_and_persists() 
     )
     .unwrap();
     assert_eq!(
-        tech_60h
+        tech_52h
             .ret
             .get_field("capture_time")
             .and_then(Value::as_i64),
-        Some(216_000),
-        "60h total occupation must accumulate cleanly"
+        Some(187_200),
+        "52h total occupation must accumulate cleanly"
     );
 
     // 5. Unlock Thuật Đốn Gỗ 1 (+5% production bonus) and verify +5% Copper on next settlement!
@@ -2013,7 +2014,7 @@ fn mine_tech_capture_time_settles_expired_evicted_extended_bonus_and_persists() 
         vec![Value::Int(1001), Value::Int(6), Value::Int(0)],
     )
     .unwrap();
-    for i in 0..3u64 {
+    for i in 0..2u64 {
         call(
             &mut store,
             &mut gameplay,
@@ -2101,7 +2102,7 @@ fn mine_tech_capture_time_settles_expired_evicted_extended_bonus_and_persists() 
     )
     .unwrap();
     assert_eq!(steal.ret.get_field("is_win"), Some(&Value::Bool(true)));
-    let expected_total_secs = 216_000 + 72_000 + 10_800;
+    let expected_total_secs = 187_200 + 72_000 + 10_800;
     let tech_after_evict = call(
         &mut store,
         &mut gameplay,

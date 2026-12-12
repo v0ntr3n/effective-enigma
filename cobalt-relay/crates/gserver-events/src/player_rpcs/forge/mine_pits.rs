@@ -77,7 +77,15 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                         .filter(|pit| {
                             pit.get("page").and_then(PlayerJson::as_i64).unwrap_or(0) == pid
                         })
-                        .map(|pit| build_shared_mine_pit_dto(ctx.store, pit, is_cs, state_key))
+                        .map(|pit| {
+                            build_shared_mine_pit_dto(
+                                ctx.store,
+                                ctx.gameplay,
+                                pit,
+                                is_cs,
+                                state_key,
+                            )
+                        })
                         .collect();
                     (pid.to_string(), Value::dense_array(pos_dense))
                 })
@@ -181,7 +189,6 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
             let (state_key, is_cs) = mine_state_key(m);
             let page = arg_i64(req, 0).unwrap_or(1001).max(1) as u32;
             let position = arg_i64(req, 1).unwrap_or(1).clamp(1, 9) as u32;
-            let max_caps = if is_cs { 1usize } else { 2usize };
             let key = format!("{page}_{position}");
             let settle_pushes = settle_expired_mine_captures_if_needed(
                 ctx.store,
@@ -197,6 +204,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 attacker_name,
                 attacker_pid,
                 attacker_sid,
+                attacker_utid,
                 attacker_lv,
                 attacker_eff_fc,
                 team1,
@@ -246,6 +254,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                     caller_ref.uname.clone(),
                     caller_ref.pid.parse::<i64>().unwrap_or(uid as i64).max(0) as u64,
                     caller_ref.server_id.max(1),
+                    caller_ref.utid.max(1),
                     gp_lv,
                     eff_fc,
                     team1,
@@ -272,11 +281,17 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 }
             }
 
-            let my_active_caps = shared_pits
+            let target_gold_zone = page >= 2000;
+            let my_zone_caps = shared_pits
                 .values()
-                .filter(|pit| pit.get("occupant_uid").and_then(PlayerJson::as_u64) == Some(uid))
+                .filter(|pit| {
+                    pit.get("occupant_uid").and_then(PlayerJson::as_u64) == Some(uid)
+                        && (is_cs
+                            || (pit.get("page").and_then(PlayerJson::as_u64).unwrap_or(0) >= 2000)
+                                == target_gold_zone)
+                })
                 .count();
-            if my_active_caps >= max_caps {
+            if my_zone_caps >= 1 {
                 return rpc_ok_ret("capture_limit");
             }
 
@@ -340,14 +355,25 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
 
             let capture_gold = if is_cs {
                 mine_cs_prop_spec(mine_cs_template_id(page, position)).2
+            } else if page >= 2000 {
+                50
             } else {
                 0
             };
             let def_name_for_rep = existing_pit
                 .as_ref()
                 .and_then(|pit| pit.get("uname").and_then(PlayerJson::as_str))
-                .unwrap_or("Thủ Vệ Thành")
+                .unwrap_or(if is_cs {
+                    "Thủ Vệ Thành"
+                } else {
+                    "Thủ Vệ Mỏ"
+                })
                 .to_owned();
+            let def_utid_for_rep = existing_pit
+                .as_ref()
+                .and_then(|pit| pit.get("utid").and_then(PlayerJson::as_u64))
+                .unwrap_or(2)
+                .max(1) as u32;
             let def_sid_for_rep = existing_pit
                 .as_ref()
                 .and_then(|pit| pit.get("server_id").and_then(PlayerJson::as_u64))
@@ -384,12 +410,18 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 }
                 push_mine_report(
                     &mut st,
-                    sim.is_win,
-                    &def_name_for_rep,
-                    def_sid_for_rep,
-                    page,
-                    position,
-                    now_ts,
+                    MineReportSpec {
+                        is_win: sim.is_win,
+                        attack_uname: &attacker_name,
+                        attack_utid: attacker_utid,
+                        attack_sid: attacker_sid,
+                        defend_uname: &def_name_for_rep,
+                        defend_utid: def_utid_for_rep,
+                        defend_sid: def_sid_for_rep,
+                        page,
+                        position,
+                        now_ts,
+                    },
                 );
                 p.va_config.insert(state_key.into(), PlayerJson::Object(st));
                 Ok(())
@@ -466,14 +498,23 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                                 ])),
                             );
                             pst.insert("enemies".into(), PlayerJson::Array(enemies));
+                            let prev_uname = prev_p.uname.clone();
+                            let prev_utid = prev_p.utid.max(1);
+                            let prev_sid = prev_p.server_id.max(1);
                             push_mine_report(
                                 &mut pst,
-                                false,
-                                &attacker_name,
-                                attacker_sid,
-                                page,
-                                position,
-                                now_ts,
+                                MineReportSpec {
+                                    is_win: false,
+                                    attack_uname: &attacker_name,
+                                    attack_utid: attacker_utid,
+                                    attack_sid: attacker_sid,
+                                    defend_uname: &prev_uname,
+                                    defend_utid: prev_utid,
+                                    defend_sid: prev_sid,
+                                    page,
+                                    position,
+                                    now_ts,
+                                },
                             );
                             prev_p
                                 .va_config
@@ -503,6 +544,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                     }
                     build_mine_capture_dto_ext(
                         updated,
+                        ctx.gameplay,
                         uid,
                         is_cs,
                         bonus,

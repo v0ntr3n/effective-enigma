@@ -7,8 +7,9 @@ use std::collections::BTreeMap;
 
 pub(super) use super::mine_settle::{
     deliver_mine_settlements_to_reward_center, mine_cs_prop_spec, mine_cs_quick_search_page,
-    mine_cs_template_id, push_mine_report, settle_expired_mine_captures_if_needed,
-    settle_expired_mine_captures_in_profile, SettledMineCapture,
+    mine_cs_template_id, mine_quick_search_page, normalize_mine_reports_amf3, push_mine_report,
+    settle_expired_mine_captures_if_needed, settle_expired_mine_captures_in_profile,
+    MineReportSpec, SettledMineCapture,
 };
 pub use super::mine_settle::{
     settle_all_expired_mines_for_rollover, REWARD_SOURCE_MINE_CAPTURE,
@@ -198,8 +199,25 @@ pub(super) fn save_shared_mine_pits(
     let _ = store.set_kv_json(kv_key, &root.to_json_string(), now_ts);
 }
 
+fn resolve_mine_guild(
+    gameplay: &GameplayEngine,
+    uid: u64,
+    fallback_gid: u64,
+) -> (u64, String, i32) {
+    if let Some(cg) = gameplay.cross_guild.get_guild_for_player(uid) {
+        return (cg.guild_id, cg.guild_name.clone(), cg.guild_icon as i32);
+    }
+    if fallback_gid > 0 {
+        if let Some(cg) = gameplay.cross_guild.all_guilds().get(&fallback_gid) {
+            return (cg.guild_id, cg.guild_name.clone(), cg.guild_icon as i32);
+        }
+    }
+    (fallback_gid, String::new(), 0)
+}
+
 pub(super) fn build_shared_mine_pit_dto(
     store: &PlayerStore,
+    gameplay: &GameplayEngine,
     pit: &BTreeMap<String, PlayerJson>,
     is_cs: bool,
     state_key: &str,
@@ -236,6 +254,7 @@ pub(super) fn build_shared_mine_pit_dto(
         let bonus = mine_tech_bonus(live.va_config.get(state_key));
         return build_mine_capture_dto_ext(
             live,
+            gameplay,
             occ_uid,
             is_cs,
             bonus,
@@ -272,10 +291,11 @@ pub(super) fn build_shared_mine_pit_dto(
         .get("dress_id")
         .and_then(PlayerJson::as_i64)
         .unwrap_or(0) as i32;
-    let guild_id = pit
+    let stored_guild_id = pit
         .get("guild_id")
         .and_then(PlayerJson::as_u64)
         .unwrap_or(0);
+    let (guild_id, guild_name, guild_icon) = resolve_mine_guild(gameplay, occ_uid, stored_guild_id);
     let server_id = pit
         .get("server_id")
         .and_then(PlayerJson::as_i64)
@@ -289,8 +309,8 @@ pub(super) fn build_shared_mine_pit_dto(
             "quality" => 1,
             "dressId" => dress_id,
             "fightForce" => fc,
-            "guildName" => "",
-            "guildIcon" => 0,
+            "guildName" => guild_name,
+            "guildIcon" => guild_icon,
             "uid" => occ_uid as i32,
             "utid" => utid,
             "bonus" => bonus,
@@ -329,8 +349,8 @@ pub(super) fn build_shared_mine_pit_dto(
             "protect_time" => protect_time,
             "extend_num" => extend_num,
             "guild_id" => guild_id,
-            "guild" => "",
-            "guild_icon" => 0,
+            "guild" => guild_name,
+            "guild_icon" => guild_icon,
             "bonus" => bonus,
             "quality" => 1,
             "dress_id" => dress_id,
@@ -341,6 +361,7 @@ pub(super) fn build_shared_mine_pit_dto(
 #[allow(clippy::too_many_arguments)]
 pub(super) fn build_mine_capture_dto_ext(
     p: &PlayerProfile,
+    gameplay: &GameplayEngine,
     uid: u64,
     is_cs: bool,
     bonus: i32,
@@ -351,7 +372,8 @@ pub(super) fn build_mine_capture_dto_ext(
     extend_num: i32,
 ) -> Value {
     let wire_pid = p.pid.clone();
-    let eff_guild = p.guild_id.max(p.cross_guild_id);
+    let (eff_guild, guild_name, guild_icon) =
+        resolve_mine_guild(gameplay, uid, p.guild_id.max(p.cross_guild_id));
     if is_cs {
         let va_extra = vmap!(
             "uname" => p.uname.clone(),
@@ -359,8 +381,8 @@ pub(super) fn build_mine_capture_dto_ext(
             "quality" => 1,
             "dressId" => p.dress_id as i32,
             "fightForce" => p.fc,
-            "guildName" => "",
-            "guildIcon" => 0,
+            "guildName" => guild_name,
+            "guildIcon" => guild_icon,
             "uid" => uid as i32,
             "utid" => p.utid as i32,
             "bonus" => bonus,
@@ -399,8 +421,8 @@ pub(super) fn build_mine_capture_dto_ext(
             "protect_time" => protect_time,
             "extend_num" => extend_num,
             "guild_id" => eff_guild,
-            "guild" => "",
-            "guild_icon" => 0,
+            "guild" => guild_name,
+            "guild_icon" => guild_icon,
             "bonus" => bonus,
             "quality" => 1,
             "dress_id" => p.dress_id as i32,

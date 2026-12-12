@@ -583,3 +583,394 @@ fn activity_recharge_rebate_wheel_and_audited_rotating_events_e2e() {
 
     let _ = std::fs::remove_dir_all(&tmp_dir);
 }
+
+#[test]
+fn mine_gold_zone_capture_cost_zone_cap_extend_report_and_authentic_chest_persist() {
+    let base_ts = 1_797_100_000u64;
+    let (tmp_dir, cfg) = make_cfg("gserver_mine_gold_zone_e2e");
+    let mapi = Arc::new(MapiService::new(HttpMapiConfig::default()));
+    let uid: u64;
+    let user_pid: String;
+
+    // Session 1: Create guild + capture Khu Mỏ Thường (1001,1) & Khu Mỏ NB Mỏ Xích Tinh (2001,1),
+    // verify 50 NB capture cost, per-zone 1-pit cap, quickSearch by mineTid, extend cost & limit=2,
+    // canonical & legacy-row Chiến Báo reports, and guild name/icon on pit DTOs.
+    {
+        let mut c = TestClient::open(cfg.clone(), Arc::clone(&mapi));
+        c.call(
+            "user.login",
+            vec![vmap!(
+                "pid" => "4119301292a5f722",
+                "serverID" => "game2900161"
+            )],
+            base_ts,
+        );
+        c.call(
+            "user.createUser",
+            vec![Value::Int(1), Value::String("XichTHero".into())],
+            base_ts,
+        );
+        c.call("user.userLogin", vec![], base_ts);
+        uid = c.s.logged_in_uid.expect("uid");
+        let (u0, _) = c.call("user.getUser", vec![], base_ts);
+        user_pid = u0
+            .get_field("pid")
+            .and_then(Value::as_str)
+            .expect("string pid")
+            .to_owned();
+
+        // Ensure ample Gold & Execution + real guild membership for guild name/icon assertions.
+        c.world
+            .inner
+            .lock()
+            .store
+            .mutate_player(uid, base_ts, |p| {
+                p.level = 80;
+                p.grant_currency(gserver_player::CurrencyType::Gold, 5_000, base_ts);
+                p.grant_currency(gserver_player::CurrencyType::Execution, 200, base_ts);
+                Ok(())
+            })
+            .expect("seed player");
+        let (cg_ret, _) = c.call(
+            "guild.createGuild",
+            vec![Value::String("XichT".into()), Value::Int(1), Value::Int(3)],
+            base_ts + 1,
+        );
+        assert_eq!(
+            cg_ret.get_field("ret").and_then(Value::as_str),
+            Some("ok"),
+            "createGuild: {cg_ret:?}"
+        );
+
+        let gold_of = |c: &TestClient| {
+            c.world
+                .inner
+                .lock()
+                .store
+                .get_player(uid)
+                .expect("p")
+                .currencies
+                .get_val(gserver_player::CurrencyType::Gold)
+        };
+        let exec_of = |c: &TestClient| {
+            c.world
+                .inner
+                .lock()
+                .store
+                .get_player(uid)
+                .expect("p")
+                .currencies
+                .get_val(gserver_player::CurrencyType::Execution)
+        };
+
+        let gold_before_normal = gold_of(&c);
+        let exec_before_normal = exec_of(&c);
+
+        // 1. Capture Khu Mỏ Thường (1001, 1 -> Mỏ Thủy Tinh, free Gold + 5 Execution).
+        let (atk1, envs1) = c.call(
+            "mine.attack",
+            vec![Value::Int(1001), Value::Int(1), Value::Int(0)],
+            base_ts + 2,
+        );
+        assert_eq!(atk1.get_field("ret").and_then(Value::as_str), Some("ok"));
+        assert_eq!(
+            gold_of(&c),
+            gold_before_normal,
+            "Khu Mỏ Thường capture must cost 0 Gold"
+        );
+        assert_eq!(
+            exec_of(&c),
+            exec_before_normal - 5,
+            "Khu Mỏ Thường capture must cost 5 Execution"
+        );
+        let push1 = envs1
+            .iter()
+            .find(|e| e.callback_name.as_deref() == Some("re.mine.refreshMine"))
+            .expect("re.mine.refreshMine push for 1001_1");
+        assert_eq!(
+            push1.ret.get_field("guild").and_then(Value::as_str),
+            Some("XichT"),
+            "pit DTO must populate real guild name"
+        );
+        assert!(
+            push1
+                .ret
+                .get_field("guild_icon")
+                .and_then(Value::as_i64)
+                .unwrap_or(0)
+                > 0,
+            "pit DTO must populate real guild icon"
+        );
+
+        // 2. Per-zone 1-pit cap: 2nd capture in Khu Mỏ Thường (1001, 2) must return capture_limit!
+        let (atk1_dup, _) = c.call(
+            "mine.attack",
+            vec![Value::Int(1001), Value::Int(2), Value::Int(0)],
+            base_ts + 3,
+        );
+        assert_eq!(
+            atk1_dup.get_field("ret").and_then(Value::as_str),
+            Some("capture_limit"),
+            "2nd pit in Khu Mỏ Thường must be rejected by per-zone cap"
+        );
+
+        // 3. Capture Khu Mỏ NB Mỏ Xích Tinh (2001, 1 -> tid 11, 50 Gold + 5 Execution).
+        let gold_before_nb = gold_of(&c);
+        let exec_before_nb = exec_of(&c);
+        let (atk2, envs2) = c.call(
+            "mine.attack",
+            vec![Value::Int(2001), Value::Int(1), Value::Int(0)],
+            base_ts + 4,
+        );
+        assert_eq!(atk2.get_field("ret").and_then(Value::as_str), Some("ok"));
+        assert_eq!(
+            gold_of(&c),
+            gold_before_nb - 50,
+            "Khu Mỏ NB capture must deduct authentic 50 Gold"
+        );
+        assert_eq!(
+            exec_of(&c),
+            exec_before_nb - 5,
+            "Khu Mỏ NB capture must deduct authentic 5 Execution"
+        );
+        let push2 = envs2
+            .iter()
+            .find(|e| e.callback_name.as_deref() == Some("re.mine.refreshMine"))
+            .expect("re.mine.refreshMine push for 2001_1");
+        assert_eq!(
+            push2.ret.get_field("uid").and_then(Value::as_i64),
+            Some(uid as i64)
+        );
+        assert_eq!(
+            push2.ret.get_field("pid").and_then(Value::as_str),
+            Some(user_pid.as_str())
+        );
+        assert_eq!(
+            push2.ret.get_field("page").and_then(Value::as_i64),
+            Some(2001)
+        );
+        assert_eq!(
+            push2.ret.get_field("position").and_then(Value::as_i64),
+            Some(1)
+        );
+
+        // 4. Per-zone 1-pit cap in Khu Mỏ NB: 2nd pit (2001, 2) must return capture_limit!
+        let (atk2_dup, _) = c.call(
+            "mine.attack",
+            vec![Value::Int(2001), Value::Int(2), Value::Int(0)],
+            base_ts + 5,
+        );
+        assert_eq!(
+            atk2_dup.get_field("ret").and_then(Value::as_str),
+            Some("capture_limit")
+        );
+
+        // 5. mine.quickSearch respects mineTid (2001_1 is occupied -> searching tid=11 returns 2002!).
+        let (qs_nb, _) = c.call(
+            "mine.quickSearch",
+            vec![Value::Int(2), Value::Int(11)],
+            base_ts + 6,
+        );
+        assert!(
+            qs_nb
+                .get_field("pageInfo")
+                .and_then(|v| v.get_field("2002"))
+                .is_some(),
+            "quickSearch(field=2, mineTid=11) must skip occupied 2001_1 and return page 2002: {qs_nb:?}"
+        );
+
+        // 6. mine.extend costs authentic 10 Gold + 5 Exec (1st), 20 Gold + 5 Exec (2nd), rejects 3rd.
+        let g_ext0 = gold_of(&c);
+        let e_ext0 = exec_of(&c);
+        let (ext1, _) = c.call(
+            "mine.extend",
+            vec![Value::Int(2001), Value::Int(1)],
+            base_ts + 7,
+        );
+        assert_eq!(ext1.get_field("ret").and_then(Value::as_str), Some("ok"));
+        assert_eq!(gold_of(&c), g_ext0 - 10);
+        assert_eq!(exec_of(&c), e_ext0 - 5);
+
+        let (ext2, _) = c.call(
+            "mine.extend",
+            vec![Value::Int(2001), Value::Int(1)],
+            base_ts + 8,
+        );
+        assert_eq!(ext2.get_field("ret").and_then(Value::as_str), Some("ok"));
+        assert_eq!(gold_of(&c), g_ext0 - 30);
+        assert_eq!(exec_of(&c), e_ext0 - 10);
+
+        let (ext3, _) = c.call(
+            "mine.extend",
+            vec![Value::Int(2001), Value::Int(1)],
+            base_ts + 9,
+        );
+        assert_eq!(
+            ext3.get_field("ret").and_then(Value::as_str),
+            Some("extend_limit")
+        );
+
+        // 7. Inject a legacy-format report row alongside new reports; getAllReport must return
+        // valid attack_time, attack_utid, defend_utid, attack_uname, defend_uname for ALL rows.
+        c.world
+            .inner
+            .lock()
+            .store
+            .mutate_player(uid, base_ts + 10, |p| {
+                let mut st = p
+                    .va_config
+                    .get("mine_state")
+                    .and_then(gserver_player::JsonValue::as_object)
+                    .cloned()
+                    .unwrap_or_default();
+                let mut reps = st
+                    .get("reports")
+                    .and_then(gserver_player::JsonValue::as_array)
+                    .map(<[gserver_player::JsonValue]>::to_vec)
+                    .unwrap_or_default();
+                reps.push(gserver_player::JsonValue::Object(
+                    std::collections::BTreeMap::from([
+                        ("id".into(), gserver_player::JsonValue::from(99u64)),
+                        ("page".into(), gserver_player::JsonValue::from(2001u32)),
+                        ("position".into(), gserver_player::JsonValue::from(1u32)),
+                        ("uname".into(), gserver_player::JsonValue::from("LegacyDef")),
+                        ("a_server_id".into(), gserver_player::JsonValue::from(1u32)),
+                        ("result".into(), gserver_player::JsonValue::from(1u32)),
+                        ("time".into(), gserver_player::JsonValue::from(base_ts)),
+                    ]),
+                ));
+                st.insert("reports".into(), gserver_player::JsonValue::Array(reps));
+                p.va_config
+                    .insert("mine_state".into(), gserver_player::JsonValue::Object(st));
+                Ok(())
+            })
+            .expect("inject legacy report");
+        let (reports, _) = c.call("mine.getAllReport", vec![], base_ts + 11);
+        let rep_rows = match reports {
+            Value::Array { ref dense, .. } => dense,
+            other => panic!("expected dense report list, got {other:?}"),
+        };
+        assert!(rep_rows.len() >= 3, "expected 2 new + 1 legacy report");
+        for row in rep_rows {
+            assert!(
+                row.get_field("attack_time")
+                    .and_then(Value::as_i64)
+                    .unwrap_or(0)
+                    > 0
+            );
+            assert!(
+                row.get_field("attack_utid")
+                    .and_then(Value::as_i64)
+                    .unwrap_or(0)
+                    >= 1
+            );
+            assert!(
+                row.get_field("defend_utid")
+                    .and_then(Value::as_i64)
+                    .unwrap_or(0)
+                    >= 1
+            );
+            assert!(row
+                .get_field("attack_uname")
+                .and_then(Value::as_str)
+                .is_some_and(|s| !s.is_empty()));
+            assert!(row
+                .get_field("defend_uname")
+                .and_then(Value::as_str)
+                .is_some_and(|s| !s.is_empty()));
+        }
+    }
+
+    // Session 2: Cold SQLite restart — verify BOTH captures + extend_num=2 persist before 8h,
+    // then at >8h verify 1001_1 auto-settles with authentic box 34006 (Mỏ Thủy Tinh) while
+    // extended 2001_1 (Mỏ Xích Tinh) stays active and endCapture delivers authentic box 34008!
+    {
+        let mut c = TestClient::open(cfg.clone(), Arc::clone(&mapi));
+        let restart_ts = base_ts + 100;
+        c.call(
+            "user.login",
+            vec![vmap!(
+                "pid" => "4119301292a5f722",
+                "serverID" => "game2900161"
+            )],
+            restart_ts,
+        );
+        c.call("user.userLogin", vec![], restart_ts);
+
+        let (self_info, _) = c.call("mine.getSelfInfo", vec![], restart_ts);
+        let self_slots = match self_info.get_field("selfInfo") {
+            Some(Value::Array { dense, .. }) => dense,
+            other => panic!("expected dense selfInfo, got {other:?}"),
+        };
+        assert_eq!(
+            self_slots.len(),
+            2,
+            "both Khu Mỏ Thường (1001_1) and Khu Mỏ NB (2001_1) must persist across restart"
+        );
+        let nb_slot = self_slots
+            .iter()
+            .find(|s| s.get_field("page").and_then(Value::as_i64) == Some(2001))
+            .expect("2001_1 slot");
+        assert_eq!(
+            nb_slot.get_field("extend_num").and_then(Value::as_i64),
+            Some(2)
+        );
+        assert_eq!(
+            nb_slot.get_field("guild").and_then(Value::as_str),
+            Some("XichT")
+        );
+
+        let later_ts = base_ts + 28_900; // > 8h: 1001_1 expires & auto-settles; 2001_1 (24h cap) stays active
+        let (end_ret, _) = c.call(
+            "mine.endCapture",
+            vec![Value::Int(2001), Value::Int(1)],
+            later_ts,
+        );
+        assert_eq!(end_ret.get_field("ret").and_then(Value::as_str), Some("ok"));
+
+        // Verify Reward Center (source=40) contains BOTH:
+        // - 34006 (Rương Mỏ Thủy Tinh from 1001_1 auto-settlement)
+        // - 34008 (Rương Mỏ Xích Tinh from 2001_1 endCapture after 8h)
+        let (rc_list, _) = c.call(
+            "reward.getRewardList",
+            vec![Value::Int(0), Value::Int(100)],
+            later_ts + 2,
+        );
+        let bundles = match rc_list {
+            Value::Array { dense, .. } => dense,
+            other => panic!("expected dense reward list, got {other:?}"),
+        };
+        let has_mine_box = |want_tid: i64| -> bool {
+            bundles.iter().any(|b| {
+                b.get_field("source").and_then(Value::as_i64) == Some(40)
+                    && match b.get_field("va_reward") {
+                        Some(Value::Array { dense: va, .. }) => match va.first() {
+                            Some(Value::Array { dense: items, .. }) => {
+                                items.iter().any(|t| match t {
+                                    Value::Array { dense, .. } => {
+                                        dense.first().and_then(Value::as_i64) == Some(4)
+                                            && dense.get(1).and_then(Value::as_i64)
+                                                == Some(want_tid)
+                                            && dense.get(2).and_then(Value::as_i64) == Some(1)
+                                    }
+                                    _ => false,
+                                })
+                            }
+                            _ => false,
+                        },
+                        _ => false,
+                    }
+            })
+        };
+        assert!(
+            has_mine_box(34_006),
+            "8h settlement of Mỏ Thủy Tinh (1001_1) must award authentic box [4, 34006, 1]: {bundles:?}"
+        );
+        assert!(
+            has_mine_box(34_008),
+            "8h settlement of Mỏ Xích Tinh (2001_1) must award authentic box [4, 34008, 1]: {bundles:?}"
+        );
+    }
+
+    let _ = std::fs::remove_dir_all(&tmp_dir);
+}

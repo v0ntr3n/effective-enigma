@@ -7462,24 +7462,24 @@ fn strict_mine_world_mine_and_assistant_dota_sweep_e2e() {
         assert!(slot.i64("quality").is_some(), "quality required");
         assert!(slot.i64("dress_id").is_some(), "dress_id required");
 
-        // 2. mine.quickSearch preserves occupied mine on page 1001
-        let qs = client.call_rpc("mine.quickSearch", vargs![1, 1], false).ret;
+        // 2. mine.quickSearch preserves occupied mine on page 1001 (tid=5 exists on page 1001 pos 2)
+        let qs = client.call_rpc("mine.quickSearch", vargs![1, 5], false).ret;
         let qs_p1001 = qs.get_field("pageInfo").and_then(|v| v.get_field("1001"));
         assert!(
             matches!(qs_p1001, Some(Value::Array { dense, .. }) if dense.len() == 1),
             "mine.quickSearch must preserve occupied mines instead of wiping with []"
         );
 
-        // 3. mine.extend up to limit 3, 4th returns extend_limit
-        for _ in 0..3 {
+        // 3. mine.extend up to authentic mine.db longer_limit=2, 3rd returns extend_limit
+        for _ in 0..2 {
             let ext = client.call_rpc("mine.extend", vargs![1001, 3], false).ret;
             assert_eq!(ext.str_f("ret"), Some("ok"));
         }
-        let ext4 = client.call_rpc("mine.extend", vargs![1001, 3], false).ret;
+        let ext3 = client.call_rpc("mine.extend", vargs![1001, 3], false).ret;
         assert_eq!(
-            ext4.str_f("ret"),
+            ext3.str_f("ret"),
             Some("extend_limit"),
-            "4th extend must be rejected by longer_limit"
+            "3rd extend must be rejected by authentic longer_limit=2"
         );
 
         // 4. mine.openTech persists
@@ -7546,7 +7546,7 @@ fn strict_mine_world_mine_and_assistant_dota_sweep_e2e() {
             1,
             "occupied mine must persist across restart"
         );
-        assert_eq!(self_arr[0].i64("extend_num"), Some(3));
+        assert_eq!(self_arr[0].i64("extend_num"), Some(2));
 
         let tech = client.call_rpc("mine.getTechInfo", vargs![], false).ret;
         assert!(

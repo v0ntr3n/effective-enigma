@@ -7,12 +7,13 @@ use gserver_gameplay::engine::GameplayEngine;
 use gserver_gameplay::mail::RewardEntry;
 use gserver_gameplay::state_sync::{dto_to_amf3, export_gameplay_engines_to_profile};
 use gserver_player::{JsonValue as PlayerJson, PlayerProfile, PlayerStore};
-use gserver_protocol::S2cEnvelope;
+use gserver_protocol::{S2cEnvelope, Value};
 
 use super::mine::{
     apply_mine_tech_bonus, mine_settle_copper_reward, mine_tech_bonus, pit_max_duration_secs,
     MINE_DEFAULT_DURATION_SECS,
 };
+use crate::rpc_ctx::vmap;
 
 /// Official `reward_center` source IDs (`common.db::reward_center` / `mod_reward.lua`).
 pub const REWARD_SOURCE_MINE_CAPTURE: u32 = 40;
@@ -68,6 +69,39 @@ pub(super) fn world_mine_ba_lenh_reward(
     apply_mine_tech_bonus(raw.max(10), bonus_bps)
 }
 
+/// Official `mine.db::mine_page` template ID lookup for `(page, position)` (`1..=9`).
+pub(super) fn mine_template_id(page: u32, pos: u32) -> u32 {
+    let idx = pos.saturating_sub(1).min(8) as usize;
+    let row: [u32; 9] = match page {
+        1001..=1002 => [6, 5, 5, 4, 3, 2, 2, 2, 2],
+        1003..=1010 => [5, 4, 4, 3, 2, 2, 2, 2, 2],
+        1011..=1020 => [4, 3, 3, 2, 2, 2, 2, 2, 2],
+        1021..=1050 => [3, 3, 2, 2, 2, 2, 2, 2, 2],
+        1051..=1800 => [3, 2, 1, 1, 1, 1, 1, 1, 1],
+        2001..=2002 => [11, 10, 10, 9, 8, 7, 7, 7, 7],
+        2003..=2010 => [10, 9, 8, 8, 7, 12, 12, 12, 12],
+        2011..=2050 => [9, 8, 8, 7, 7, 12, 12, 12, 12],
+        _ if page >= 2000 => [8, 7, 7, 7, 7, 12, 12, 12, 12],
+        _ => [3, 2, 1, 1, 1, 1, 1, 1, 1],
+    };
+    row[idx]
+}
+
+/// Official `mine.db::mine_prop.box` chest TID for each pit template ID (`1..=12`).
+pub(super) fn mine_prop_box_tid(tid: u32) -> u32 {
+    match tid {
+        1 => 34_001,
+        2 => 34_002,
+        3 | 12 => 34_003,
+        4 | 7 => 34_004,
+        5 | 8 => 34_005,
+        6 | 9 => 34_006,
+        10 => 34_007,
+        11 => 34_008,
+        _ => 34_001,
+    }
+}
+
 /// Returns `8h / 16h / 24h` extra chest `(item_tid, qty)` earned for `elapsed_secs`.
 pub(super) fn mine_extra_chest(
     is_cs: bool,
@@ -81,25 +115,47 @@ pub(super) fn mine_extra_chest(
     }
     let tid = if is_cs {
         mine_cs_prop_spec(mine_cs_template_id(page, pos)).1
-    } else if page >= 2000 {
-        match pos {
-            1 => 34_004,
-            2 => 34_005,
-            3 => 34_006,
-            4 => 34_007,
-            _ => 34_008,
-        }
     } else {
-        match pos {
-            1 => 34_001,
-            2 => 34_002,
-            3 => 34_003,
-            4 => 34_004,
-            5 => 34_005,
-            _ => 34_006,
-        }
+        mine_prop_box_tid(mine_template_id(page, pos))
     };
     Some((tid, qty))
+}
+
+/// Finds the first `mine_page` in `field` (`1`: `1001..=1800`, `2`: `2001..=2100`)
+/// having an unoccupied pit of template `mine_tid` (or any unoccupied pit if `mine_tid == 0`).
+pub(super) fn mine_quick_search_page(
+    shared_pits: &BTreeMap<String, BTreeMap<String, PlayerJson>>,
+    field: i64,
+    mine_tid: u32,
+) -> i64 {
+    let (lo, hi): (u32, u32) = if field == 2 {
+        match mine_tid {
+            11 => (2001, 2002),
+            10 => (2001, 2010),
+            9 => (2001, 2050),
+            12 => (2003, 2100),
+            _ => (2001, 2100),
+        }
+    } else {
+        match mine_tid {
+            6 => (1001, 1002),
+            5 => (1001, 1010),
+            4 => (1001, 1020),
+            1 => (1051, 1800),
+            _ => (1001, 1800),
+        }
+    };
+    for page in lo..=hi {
+        for pos in 1..=9u32 {
+            if mine_tid == 0 || mine_template_id(page, pos) == mine_tid {
+                let k = format!("{page}_{pos}");
+                if !shared_pits.contains_key(&k) {
+                    return page as i64;
+                }
+            }
+        }
+    }
+    lo as i64
 }
 
 /// Finds the first `mineCs_page` (`1001..=1500`) having an unoccupied pit of template `mine_tid`
@@ -136,17 +192,23 @@ pub(super) fn mine_cs_quick_search_page(
     fallback
 }
 
+/// Parameters for recording a battle/capture report in `va_config[state_key]["reports"]`.
+pub(super) struct MineReportSpec<'a> {
+    pub(super) is_win: bool,
+    pub(super) attack_uname: &'a str,
+    pub(super) attack_utid: u32,
+    pub(super) attack_sid: u32,
+    pub(super) defend_uname: &'a str,
+    pub(super) defend_utid: u32,
+    pub(super) defend_sid: u32,
+    pub(super) page: u32,
+    pub(super) position: u32,
+    pub(super) now_ts: u64,
+}
+
 /// Appends a capped battle/capture report entry into `va_config[state_key]["reports"]`
-/// so `Thông Tin Chiếm` (`getAllReport`) reflects real capture history.
-pub(super) fn push_mine_report(
-    st: &mut BTreeMap<String, PlayerJson>,
-    is_win: bool,
-    opponent_name: &str,
-    opponent_sid: u32,
-    page: u32,
-    position: u32,
-    now_ts: u64,
-) {
+/// with all fields required by `MineReportItem:setData` & `MineCsReportItem:setData`.
+pub(super) fn push_mine_report(st: &mut BTreeMap<String, PlayerJson>, spec: MineReportSpec<'_>) {
     let mut reports = st
         .get("reports")
         .and_then(PlayerJson::as_array)
@@ -158,21 +220,130 @@ pub(super) fn push_mine_report(
         .and_then(PlayerJson::as_u64)
         .unwrap_or(0)
         .saturating_add(1);
+    let atk_utid = spec.attack_utid.max(1);
+    let def_utid = spec.defend_utid.max(1);
+    let atk_sid = spec.attack_sid.max(1);
+    let def_sid = spec.defend_sid.max(1);
     reports.insert(
         0,
         PlayerJson::Object(BTreeMap::from([
             ("id".into(), PlayerJson::from(next_id)),
-            ("page".into(), PlayerJson::from(page)),
-            ("position".into(), PlayerJson::from(position)),
-            ("uname".into(), PlayerJson::from(opponent_name)),
-            ("a_server_id".into(), PlayerJson::from(opponent_sid.max(1))),
+            ("page".into(), PlayerJson::from(spec.page)),
+            ("position".into(), PlayerJson::from(spec.position)),
+            ("attack_time".into(), PlayerJson::from(spec.now_ts)),
+            ("attack_uname".into(), PlayerJson::from(spec.attack_uname)),
+            ("attack_utid".into(), PlayerJson::from(atk_utid)),
+            ("attack_serverid".into(), PlayerJson::from(atk_sid)),
+            ("defend_uname".into(), PlayerJson::from(spec.defend_uname)),
+            ("defend_utid".into(), PlayerJson::from(def_utid)),
+            ("defend_serverid".into(), PlayerJson::from(def_sid)),
+            ("uname".into(), PlayerJson::from(spec.defend_uname)),
+            ("a_server_id".into(), PlayerJson::from(def_sid)),
             ("level".into(), PlayerJson::from(1u32)),
-            ("result".into(), PlayerJson::from(u32::from(is_win))),
-            ("time".into(), PlayerJson::from(now_ts)),
+            ("result".into(), PlayerJson::from(u32::from(spec.is_win))),
+            ("time".into(), PlayerJson::from(spec.now_ts)),
         ])),
     );
     reports.truncate(30);
     st.insert("reports".into(), PlayerJson::Array(reports));
+}
+
+/// Converts persisted `reports` into AMF3, backfilling canonical fields on legacy rows.
+pub(super) fn normalize_mine_reports_amf3(p: &PlayerProfile, state_key: &str) -> Value {
+    let Some(arr) = p
+        .va_config
+        .get(state_key)
+        .and_then(|v| v.get("reports"))
+        .and_then(PlayerJson::as_array)
+    else {
+        return Value::empty_array();
+    };
+    let my_utid = p.utid.max(1) as i32;
+    let my_sid = p.server_id.max(1) as i32;
+    let out: Vec<Value> = arr
+        .iter()
+        .enumerate()
+        .map(|(idx, r)| {
+            let id = r
+                .get("id")
+                .and_then(PlayerJson::as_i64)
+                .unwrap_or((idx + 1) as i64);
+            let page = r.get("page").and_then(PlayerJson::as_i64).unwrap_or(1001) as i32;
+            let position = r
+                .get("position")
+                .and_then(PlayerJson::as_i64)
+                .unwrap_or(1)
+                .clamp(1, 9) as i32;
+            let attack_time = r
+                .get("attack_time")
+                .or_else(|| r.get("time"))
+                .and_then(PlayerJson::as_u64)
+                .unwrap_or(0);
+            let result = r.get("result").and_then(PlayerJson::as_i64).unwrap_or(1) as i32;
+            let legacy_opp = r
+                .get("uname")
+                .and_then(PlayerJson::as_str)
+                .unwrap_or("Thủ Vệ Mỏ");
+            let legacy_sid = r
+                .get("a_server_id")
+                .and_then(PlayerJson::as_i64)
+                .unwrap_or(i64::from(my_sid))
+                .max(1) as i32;
+            let attack_uname = r
+                .get("attack_uname")
+                .and_then(PlayerJson::as_str)
+                .unwrap_or(if result != 0 {
+                    p.uname.as_str()
+                } else {
+                    legacy_opp
+                })
+                .to_owned();
+            let defend_uname = r
+                .get("defend_uname")
+                .and_then(PlayerJson::as_str)
+                .unwrap_or(if result != 0 {
+                    legacy_opp
+                } else {
+                    p.uname.as_str()
+                })
+                .to_owned();
+            let attack_utid = r
+                .get("attack_utid")
+                .and_then(PlayerJson::as_i64)
+                .filter(|&v| v > 0)
+                .map_or(if result != 0 { my_utid } else { 1 }, |v| v as i32);
+            let defend_utid = r
+                .get("defend_utid")
+                .and_then(PlayerJson::as_i64)
+                .filter(|&v| v > 0)
+                .map_or(if result != 0 { 2 } else { my_utid }, |v| v as i32);
+            let attack_sid = r
+                .get("attack_serverid")
+                .and_then(PlayerJson::as_i64)
+                .filter(|&v| v > 0)
+                .map_or(if result != 0 { my_sid } else { legacy_sid }, |v| v as i32);
+            let defend_sid = r
+                .get("defend_serverid")
+                .and_then(PlayerJson::as_i64)
+                .filter(|&v| v > 0)
+                .map_or(if result != 0 { legacy_sid } else { my_sid }, |v| v as i32);
+            vmap!(
+                "id" => id as i32,
+                "page" => page,
+                "position" => position,
+                "attack_time" => attack_time,
+                "attack_uname" => attack_uname,
+                "attack_utid" => attack_utid,
+                "attack_serverid" => attack_sid,
+                "defend_uname" => defend_uname,
+                "defend_utid" => defend_utid,
+                "defend_serverid" => defend_sid,
+                "result" => result,
+                "time" => attack_time,
+            )
+        })
+        .collect();
+    Value::dense_array(out)
 }
 
 fn has_expired_mine_capture(p: &PlayerProfile, state_key: &str, now_ts: u64) -> bool {
