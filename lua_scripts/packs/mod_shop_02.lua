@@ -106,7 +106,7 @@ _startMotion(a._listViewAdapterArm2)elseif b==g.shopConst.BT_ARM3 then a:_startM
 data.ret if d=="auto"or d=="check"then g.alertSuspend:showAlert(lang("shop_base_view_goods_timeout"))return end local e={a.
 currentSelect.rewardFormat[1],a.currentSelect.rewardFormat[2],a.currentSelect.rewardFormat[3]*c}AudioEngine.playEffectByID(g.
 soundConst.SOUND_MISSION_GAIN)g.rewardListInfoManager:showInfo({e},nil,g.rewardListInfoManager.xinxianying)g.rewardManager:
-addRewardByFixSingleData(e,false)end function _updateHasNum(a)super._updateHasNum(a)local b=a.tabButtons.currentBtn:getTag()
+addRewardByFixSingleData(e,false)local f=a.tabButtons.currentBtn:getTag()if f==g.shopConst.BT_ARM1 then a._listViewAdapterArm1:resetData(a.proxy:getGoodItemsByType(g.shopConst.PURPLEITEM))elseif f==g.shopConst.BT_ARM2 then a._listViewAdapterArm2:resetData(a.proxy:getGoodItemsByType(g.shopConst.ORANGEITEM))elseif f==g.shopConst.BT_ARM3 then a._listViewAdapterArm3:resetData(a.proxy:getGoodItemsByType(g.shopConst.REDITEM))end a:checkRedPoint()end function _updateHasNum(a)super._updateHasNum(a)local b=a.tabButtons.currentBtn:getTag()
 if b==g.shopConst.BT_ARM1 then a._listViewAdapterArm1:resetData(a.proxy:getGoodItemsByType(g.shopConst.PURPLEITEM))elseif b==
 g.shopConst.BT_ARM2 then a._listViewAdapterArm2:resetData(a.proxy:getGoodItemsByType(g.shopConst.ORANGEITEM))elseif b==g.
 shopConst.BT_ARM3 then a._listViewAdapterArm3:resetData(a.proxy:getGoodItemsByType(g.shopConst.REDITEM))end end function
@@ -534,13 +534,12 @@ showAlert(lang("shop_base_view_goods_timeout"))return end local e={a.currentSele
 rewardFormat[2],a.currentSelect.rewardFormat[3]*c}if a.currentSelect.dbShopItem.ware_type==1 then AudioEngine.playEffectByID(
 g.soundConst.SOUND_MISSION_GAIN)elseif a.currentSelect.dbShopItem.ware_type==0 then AudioEngine.playEffectByID(g.soundConst.
 SOUND_MISSION_GAIN)end g.rewardListInfoManager:showInfo({e},nil,g.rewardListInfoManager.xinxianying)g.rewardManager:
-addRewardByFixSingleData(e,false)local f=a.tabButtons.currentBtn:getTag()local h={}if a.currentSelect.rewardFormat[1]~=g.
-priceTypeConst.ITEM and a.currentSelect.rewardFormat[1]~=g.priceTypeConst.HERO then local i=a.tabButtons.currentBtn:getTag()
+addRewardByFixSingleData(e,false)local i=a.tabButtons.currentBtn:getTag()
 if i==g.shopConst.COUNTRY_1 then a._listViewAdapterCountry1:resetData(a.proxy:getGoodItemsByType(g.shopConst.COUNTRY_1))
 elseif i==g.shopConst.COUNTRY_2 then a._listViewAdapterCountry2:resetData(a.proxy:getGoodItemsByType(g.shopConst.COUNTRY_2))
 elseif i==g.shopConst.COUNTRY_3 then a._listViewAdapterCountry3:resetData(a.proxy:getGoodItemsByType(g.shopConst.COUNTRY_3))
 elseif i==g.shopConst.COUNTRY_4 then a._listViewAdapterCountry4:resetData(a.proxy:getGoodItemsByType(g.shopConst.COUNTRY_4))
-end end a:checkRedPoint()end function dispose(a)super.dispose(a)a.proxy=nil a.countryFlag1=nil a.countryFlag2=nil a.
+end a:checkRedPoint()end function dispose(a)super.dispose(a)a.proxy=nil a.countryFlag1=nil a.countryFlag2=nil a.
 countryFlag3=nil a.countryFlag4=nil if a._listViewAdapterCountry1 then a._listViewAdapterCountry1:dispose()a.
 _listViewAdapterCountry1=nil end if a._listViewAdapterCountry2 then a._listViewAdapterCountry2:dispose()a.
 _listViewAdapterCountry2=nil end if a._listViewAdapterCountry3 then a._listViewAdapterCountry3:dispose()a.

@@ -816,7 +816,7 @@ c)a.Image_right:addChild(a.head)end S[7045]=function(a)a:_removeHeadImage()local
 local d=a.data.dress_id local e=a.data.avatar_id or 0 local f=a.data.title_id a.headImage=HeadIcon:new()local g={utid=b,
 size=90,quality=c,fashionId=d,frameId=e,title_id=f,}a.headImage:setData(g)a.Panel_head:addChild(a.headImage)end S[7046]=
 function(a)local b=a.tabButtons.currentBtn:getTag()local c={}if b==g.shopConst.BT_SHOP then a._listViewAdapter:resetData(
-a.proxy:getShopItemsByType(g.shopConst.BT_SHOP))elseif a.rewardFlag==true and b==g.shopConst.BT_REWARD then a._listViewAdapterReward:resetData(
+a.proxy:getShopItemsByType(g.shopConst.BT_SHOP))elseif b==g.shopConst.BT_REWARD then a._listViewAdapterReward:resetData(
 a.proxy:getRewardData())elseif b==g.shopConst.BT_WEEK then a._listViewAdapter:resetData(a.proxy:getShopItemsByType(g.shopConst.BT_WEEK))
 end end S[7047]=function(a)local b=string.format("%shunshiSkill/%s.png",g.resPathConst.Icon,a.techDto.dbData[
 "skill_icon"])a.Image_skill_icon:loadTexture(b)a.Label_skill_lv:setText(string.format("%s/%s",a.techDto.curLevel,a.techDto.dbData[

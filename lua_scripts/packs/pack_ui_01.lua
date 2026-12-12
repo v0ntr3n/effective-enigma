@@ -33,9 +33,9 @@ true)end)l:addChild(n)end if e~=nil then local o=CCMenuItemFont:create(e)o:regis
 end)l:addChild(o)end l:alignItemsHorizontallyWithPadding(50)l:setAnchorPoint(0.5,0)l:setPosition(200,50)end function
 showConfirm(a,b)a:showAlert(lang("friend_20"),b,lang("friend_18"))end function showPrompt(a,b,c)a:showAlert(lang(
 "ui_577"),b,lang("friend_18"),lang("friend_19"),c)end end)_R("ui/AlertSuspend",function(...)module(...,_SU"BaseUI",_PS)
-SOUND_CONST={g.soundConst.SOUND_MISSION_GAIN,g.soundConst.SOUND_BUY_SUCCESS,}function _openSuspendPanel(a,b,c,d)if d~=
+SOUND_CONST={g.soundConst.SOUND_MISSION_GAIN,g.soundConst.SOUND_BUY_SUCCESS,}local function _disableTouchTree(n)if not n or(tolua and tolua.isnull and tolua.isnull(n))then return end local w=(tolua and tolua.cast and(tolua.cast(n,"Widget")or tolua.cast(n,"CCNode")))or n if w.setTouchEnabled then pcall(w.setTouchEnabled,w,false)end if w.getChildren then local ch=w:getChildren()if ch and ch.count then for idx=0,ch:count()-1 do local sub=ch:objectAtIndex(idx)if sub then _disableTouchTree(sub)end end end end end function _openSuspendPanel(a,b,c,d)if d~=
 nil then AudioEngine.playEffectByID(SOUND_CONST[d])end c=c or 0 if a.panel then return false end a.vWidth=g.display.width
-a.vHeight=g.display.height a.panel=g.baseJsonUI:new(b)a.bg=a.panel:getUIByName("Image_bg")a.panel:setPosition(ccp(a.vWidth
+a.vHeight=g.display.height a.panel=g.baseJsonUI:new(b)_disableTouchTree(a.panel)a.bg=a.panel:getUIByName("Image_bg")a.panel:setPosition(ccp(a.vWidth
 /2,a.vHeight/2+100+c))a.panel:setAnchorPoint(CCPoint(0.5,0.5))g.layerManager.alertLayer:addChild(a.panel,99)return true
 end function _playBubbleScale(a,b)if b then local c=a.label:getSize()if c.width+120<348 then c.width=348-120 end a.bg:setSize(
 CCSizeMake(c.width+120,59))end a.panel:setScale(0.1)a.panel:runAction(CCSequence:create(a:actonScaleArray()))end
@@ -56,7 +56,7 @@ local c=CCArray:create()c:addObject(CCScaleTo:create(0.1,1.1))c:addObject(CCScal
 CCDelayTime:create(1))c:addObject(b)return c end _B(_M,"dispose",2252)end)_R("ui/AlertTitleRichTextPanel",function(...)
 module(...,_SU"BaseUI",_PS)AlertSuspend=_RU"AlertSuspend"actonScaleArray=AlertSuspend.actonScaleArray _panel=nil
 function dispose(a)if a._panel then a._panel:removeFromParentAndCleanup(true)end a._panel=nil super.dispose(a)end _B(_M,
-"ctor",223)function showAlert(a,b,c)if a._panel then return end a._panel=Layout:create()a.vWidth=g.display.width a.vHeight
+"ctor",223)function showAlert(a,b,c)if a._panel then return end a._panel=Layout:create()a._panel:setTouchEnabled(false)a.vWidth=g.display.width a.vHeight
 =g.display.height a._panel:setAnchorPoint(CCPoint(0.5,0.5))a._panel:setPosition(ccp(a.vWidth/2,a.vHeight/2))g.layerManager.alertLayer:addChild(
 a._panel,99)a._img_bg=ImageView:create()a._img_bg:loadTexture(string.format("%s%s",g.resPathConst.PublicSource,
 "title/public_title_black_di.png"))a._img_bg:setScale9Enabled(true)a._img_bg:ignoreContentAdaptWithSize(false)a._img_bg:setAnchorPoint(
@@ -78,7 +78,7 @@ function _sortAffixPairs(a)if#a>1 then table.sort(a,function(a,b)local c=g.datab
 "ctor",223)function showTips(a,b)a.armTab={lang("translate_786"),lang("translate_787"),lang("translate_1213"),lang(
 "translate_1214"),lang("translate_790"),lang("translate_791"),}a.tipsData=b a:dispose()a:initLayout()end function play(a)
 g.util:performWithDelay(a.panel,function()a:dispose()end,2.5)end _B(_M,"removeTips",146)function initLayout(a)a.pw=500 a.ph
-=0 a.panel=a:getBg(true)local b=false local c=a.tipsData local d={{c.bookList,a.showBookItem},{c.petBook,a.showPetBookItem},{
+=0 a.panel=a:getBg(true)if a.panel and a.panel.setTouchEnabled then a.panel:setTouchEnabled(false)end local b=false local c=a.tipsData local d={{c.bookList,a.showBookItem},{c.petBook,a.showPetBookItem},{
 c.godAnimalBook,a.showGodAnimalBookItem},{c.godArmBook,a.showGodArmBookItem},{c.fashionBook,a.showFashionBookItem},{c.brochureBook,
 a.showBrochureBookItem},{c.attr,a.showAttributeItem},}for e,f in ipairs(d)do if f[1]and#f[1]>0 then f[2](a)b=true end
 end a.armMaster={}if c.armMaster and#c.armMaster>0 then for h,i in ipairs(c.armMaster)do if i[2]>0 then table.insert(a.armMaster,
@@ -482,11 +482,11 @@ d)else i:setVerticalAlignment(kCCVerticalTextAlignmentTop)end end return h end f
 d=a,b if type(a)=="string"then d,c=a,b end if d=="began"then local e,f=c:getPosition()c:setPosition(ccp(e,f))elseif d==
 "ended"then elseif d=="changed"then elseif d=="return"then Logger.showDebug("return, text = %s",c:getText())end end
 function clearTouchStat(...)local a=LayerManager.getCurrentPopLayer()if(a)then a:clearTouchStat()end end end)_R(
-"ui/FcChangeMotionItem",function(...)module(...,_SU"BaseUI",_PS)function showFcByValue(a,b,c,d)a.oldFc=b a.fc=c a.pos=d
+"ui/FcChangeMotionItem",function(...)module(...,_SU"BaseUI",_PS)local function _disableTouchTree(n)if not n or(tolua and tolua.isnull and tolua.isnull(n))then return end local w=(tolua and tolua.cast and(tolua.cast(n,"Widget")or tolua.cast(n,"CCNode")))or n if w.setTouchEnabled then pcall(w.setTouchEnabled,w,false)end if w.getChildren then local ch=w:getChildren()if ch and ch.count then for idx=0,ch:count()-1 do local sub=ch:objectAtIndex(idx)if sub then _disableTouchTree(sub)end end end end end function showFcByValue(a,b,c,d)a.oldFc=b a.fc=c a.pos=d
 a:showTips()end function show(a,b)a.oldFc=g.mainData.userdata.oldFc or g.mainData.userdata.fc a.fc=g.mainData.userdata.fc
 a.pos=b a:showTips()end function remove(a)if a.panel then a:dispose()end end function showTips(a)if a.oldFc==a.fc then
 return end if a.panel then a:dispose()end a.timerId=-1 a.numArray={3,6,9,3,6,9,3,6,9,3,6,9,1,3,2,4,5,0}a.vWidth=g.display.width
-a.vHeight=g.display.height a.panel=g.baseJsonUI:new("UI_current_battle")a.bg=a.panel:getUIByName("Image_bg")a.img_fc=a.panel:getUIByName(
+a.vHeight=g.display.height a.panel=g.baseJsonUI:new("UI_current_battle")_disableTouchTree(a.panel)a.bg=a.panel:getUIByName("Image_bg")a.img_fc=a.panel:getUIByName(
 "Image_zhandouli")a.pl_num=a.panel:getUIByName("Panel_num")a.img_up=a.panel:getUIByName("Image_up")a.pl_up=a.panel:getUIByName(
 "Panel_up")a.img_down=a.panel:getUIByName("Image_down")a.pl_down=a.panel:getUIByName("Panel_down")local b=0 a.imgNum_up=
 g.baseNumberImage:new(g.numberImageConst.FIGHT_ZHILIAO,b)a.imgNum_up:setPosition(ccp(145,0))a.imgNum_up:setAnchorPoint(

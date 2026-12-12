@@ -651,10 +651,10 @@ return d(a,b,tonumber(c)or c or 0,e or"",f,g)end function dispose(a)local b=a._r
 and g.numberUtil and g.numberUtil.killAllMotions then pcall(g.numberUtil.killAllMotions,g.numberUtil)end if b then pcall(
 b)end if super and super.dispose then pcall(super.dispose,a)end end end end end,true)_R(
 "game/modules/uiModule/rewardFloat/RewardFloatItem",function(...)module(...,_SU"BaseListViewCell",_PS)function setData(a,
-b)a:initLayout()local c=g.priceIconFactory:createIconById_revert(b[1],b[2],b[3],g.priceTypeConst.TYPE_4,true,g.priceTypeConst.TIPS_TYPE_NONE,
-true)a:addChild(c)super.setData(a,b)end _B(_M,"initLayout",212,"dispose",224)end)_R(
+b)a:initLayout()a:setTouchEnabled(false)local c=g.priceIconFactory:createIconById_revert(b[1],b[2],b[3],g.priceTypeConst.TYPE_4,true,g.priceTypeConst.TIPS_TYPE_NONE,
+true)if c and c.setTouchEnabled then pcall(c.setTouchEnabled,c,false)end a:addChild(c)super.setData(a,b)end _B(_M,"initLayout",212,"dispose",224)end)_R(
 "game/modules/uiModule/rewardFloat/RewardFloatUI",function(...)module(...,_SU"BaseUI",_PS)RewardFloatItem=_RM
-"uiModule.rewardFloat.RewardFloatItem"function ctor(a,b,c,d)a:_initLayout()a:_setData(b,c)g.layerManager.tipsLayer:addChild(
+"uiModule.rewardFloat.RewardFloatItem"local function _disableTouchTree(n)if not n or(tolua and tolua.isnull and tolua.isnull(n))then return end local w=(tolua and tolua.cast and(tolua.cast(n,"Widget")or tolua.cast(n,"CCNode")))or n if w.setTouchEnabled then pcall(w.setTouchEnabled,w,false)end if w.getChildren then local ch=w:getChildren()if ch and ch.count then for idx=0,ch:count()-1 do local sub=ch:objectAtIndex(idx)if sub then _disableTouchTree(sub)end end end end end function ctor(a,b,c,d)a:_initLayout()a:_setData(b,c)g.layerManager.tipsLayer:addChild(
 a)AudioEngine.playEffectByID(g.soundConst.SOUND_MISSION_GAIN)a:setOpacity(0)a:_runAction()end function _runAction(a)
 local b=(g.config.fixSize.width-a._layout:getSize().width)/2 local c=(g.config.fixSize.height-a._layout:getSize().height)
 /2 a:setPosition(ccp(b,c-100))local d=CCArray:create()local e=CCArray:create()local f=0.5 local h=CCFadeIn:create(f-0.30)
@@ -664,12 +664,12 @@ local l=CCCallFunc:create(function(...)a:dispose()end)d:addObject(l)local m=CCSe
 CCSequence:create(e))end function _setData(a,b,c,d)if c then a._desLab:setVisible(true)a._desLab:setText(c)a._itemContainer:setPosition(
 ccp(-172,-90))end if not b then return end local e=80 local f=120 local g=20 local h=5 a._itemContainer:removeAllChildrenWithCleanup(
 true)local i=0 local j=0 local k=0 for l,m in ipairs(b)do l=l-1 local n=l%h local o=math.floor(l/h)local p=
-RewardFloatItem:new()p:setData(m)a._itemContainer:addChild(p)local q=(e+g)*n local r=-o*(f+g)-f p:setPosition(ccp(q,r))
+RewardFloatItem:new()p:setData(m)_disableTouchTree(p)a._itemContainer:addChild(p)local q=(e+g)*n local r=-o*(f+g)-f p:setPosition(ccp(q,r))
 if q>i then i=q end if r<j then j=r end end i=i+e k=math.abs(j)local s=a._itemContainerParent:getSize()local t=(s.width-
-i)*0.5 local u=(s.height+k)*0.5 a._itemContainer:setPosition(ccp(t,u))end function _initLayout(a)a._layout=g.baseJsonUI:new(
+i)*0.5 local u=(s.height+k)*0.5 a._itemContainer:setPosition(ccp(t,u))end function _initLayout(a)a:setTouchEnabled(false)a._layout=g.baseJsonUI:new(
 "UI_current_rewardFloat")a:addChild(a._layout)a._itemContainerParent=a._layout:getUIByName("Panel_rewardContainer")a._desLab
-=a._layout:getUIByName("Label_des")a._desLab:setVisible(false)a._itemContainer=Layout:create()a._itemContainerParent:addChild(
-a._itemContainer)end function dispose(a)if a:getParent()then a:removeFromParentAndCleanup(true)end end _B(_M,
+=a._layout:getUIByName("Label_des")a._desLab:setVisible(false)a._itemContainer=Layout:create()a._itemContainer:setTouchEnabled(false)a._itemContainerParent:addChild(
+a._itemContainer)_disableTouchTree(a._layout)local p59=a._layout:getUIByName("Panel_59")if p59 and p59.setTouchEnabled then p59:setTouchEnabled(false)end end function dispose(a)if a:getParent()then a:removeFromParentAndCleanup(true)end end _B(_M,
 "createInstance",239)end)_R("game/modules/uiModule/spendGold/SpendGoldNewPanel",function(...)module(...,_SU"BasePanel",
 _PS)function ctor(a,b,c)super.ctor(a,b)a.isSelect=false a:_initLayout()if not c then a._tips1:setText(lang(
 "translate_607"))a._tips2:setText(lang("translate_607"))else a._cancleCb=c.cancelCb a._sureCb=c.sureCb a._checkCb=c.checkCb

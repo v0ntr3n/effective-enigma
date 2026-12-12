@@ -71,12 +71,11 @@ local d=b.data.ret if d=="auto"or d=="check"then g.alertSuspend:showAlert(lang("
 end local e={a.currentSelect.rewardFormat[1],a.currentSelect.rewardFormat[2],a.currentSelect.rewardFormat[3]*c}if a.currentSelect.dbShopItem.ware_type
 ==1 then AudioEngine.playEffectByID(g.soundConst.SOUND_MISSION_GAIN)elseif a.currentSelect.dbShopItem.ware_type==0 then
 AudioEngine.playEffectByID(g.soundConst.SOUND_MISSION_GAIN)end g.rewardListInfoManager:showInfo({e},nil,g.rewardListInfoManager.xinxianying)
-g.rewardManager:addRewardByFixSingleData(e,false)if a.currentSelect.rewardFormat[1]~=g.priceTypeConst.ITEM and a.currentSelect.rewardFormat[
-1]~=g.priceTypeConst.HERO then local f=a.tabButtons.currentBtn:getTag()if f==g.shopConst.BT_SHOP then a._listViewAdapter:resetData(
+g.rewardManager:addRewardByFixSingleData(e,false)local f=a.tabButtons.currentBtn:getTag()if f==g.shopConst.BT_SHOP then a._listViewAdapter:resetData(
 a.proxy:getGoodItemsByType(g.shopConst.GOODSITEM))elseif f==g.shopConst.BT_REWARD then a._listViewAdapterReward:resetData(
 a.proxy:getRewardData())elseif f==g.shopConst.BT_ARM1 then a._listViewAdapterArm1:resetData(a.proxy:getGoodItemsByType(g.shopConst.PURPLEITEM))
 elseif f==g.shopConst.BT_ARM2 then a._listViewAdapterArm2:resetData(a.proxy:getGoodItemsByType(g.shopConst.ORANGEITEM))
-end end a:checkRedPoint()end S[8260]=function(a)a:clearTimer()if a._pauseSweep or a._isComplete then return end local b=
+end a:checkRedPoint()end S[8260]=function(a)a:clearTimer()if a._pauseSweep or a._isComplete then return end local b=
 tonumber(a._proxy:getLeftAttackTimes())or 0 if b<1 or(a._needAddNum or 0)<1 then a:sweepEnd()return end local c=g.databaseManager.currentConfigReader:getSweepItemId()
 if c then local d=g.mainData.bagData:getNumByTempId(c)if d<1 then g.alertSuspend:showAlert(lang"shen_113")a:sweepEnd()
 return end end if a._proxy.checkCanAttack and not a._proxy:checkCanAttack(a._copyId,1)then a:sweepEnd()return end local

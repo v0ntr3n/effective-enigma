@@ -1328,13 +1328,12 @@ then g.moduleManager.close(a.buyPanel)end local c=b.data.buyNum local d=b.data.r
 lang("shop_base_view_goods_timeout"))return end local e={a.currentSelect.rewardFormat[1],a.currentSelect.rewardFormat[2],
 a.currentSelect.rewardFormat[3]*c}if a.currentSelect.dbShopItem.ware_type==1 then AudioEngine.playEffectByID(g.soundConst.SOUND_MISSION_GAIN)
 elseif a.currentSelect.dbShopItem.ware_type==0 then AudioEngine.playEffectByID(g.soundConst.SOUND_MISSION_GAIN)end g.rewardListInfoManager:showInfo({
-e},nil,g.rewardListInfoManager.xinxianying)g.rewardManager:addRewardByFixSingleData(e,false)if a.currentSelect.rewardFormat[
-1]~=g.priceTypeConst.ITEM and a.currentSelect.rewardFormat[1]~=g.priceTypeConst.HERO then local f=a.tabButtons.currentBtn:getTag()
+e},nil,g.rewardListInfoManager.xinxianying)g.rewardManager:addRewardByFixSingleData(e,false)local f=a.tabButtons.currentBtn:getTag()
 if f==TAB_TYPE.FAMOUSHERO then a._listViewAdapter:resetData(a.proxy:getItemsByType(TAB_TYPE.FAMOUSHERO))elseif f==
 TAB_TYPE.GODANIMAL then a._listViewGodAnimal:resetData(a.proxy:getItemsByType(TAB_TYPE.GODANIMAL))elseif f==TAB_TYPE.BINGFU
 then a._listViewBinfu:resetData(a.proxy:getItemsByType(TAB_TYPE.BINGFU))elseif f==TAB_TYPE.BINGSHU then a._listViewBinshu:resetData(
 a.proxy:getItemsByType(TAB_TYPE.BINGSHU))elseif f==TAB_TYPE.GUANZHI then a._listViewGuanzhi:resetData(a.proxy:getItemsByType(
-TAB_TYPE.GUANZHI))end end a:checkRedPoint()end function dispose(a)super.dispose(a)a.proxy=nil if a._listViewAdapter then
+TAB_TYPE.GUANZHI))end a:checkRedPoint()end function dispose(a)super.dispose(a)a.proxy=nil if a._listViewAdapter then
 a._listViewAdapter:dispose()a._listViewAdapter=nil end if a._listViewGodAnimal then a._listViewGodAnimal:dispose()a._listViewGodAnimal
 =nil end if a._listViewBinfu then a._listViewBinfu:dispose()a._listViewBinfu=nil end if a._listViewBinshu then a._listViewBinshu:dispose()
 a._listViewBinshu=nil end if a._listViewGuanzhi then a._listViewGuanzhi:dispose()a._listViewGuanzhi=nil end end end)_R(

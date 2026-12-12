@@ -606,15 +606,14 @@ a.buyPanel)end local c=b.data.buyNum local d=b.data.ret if d=="auto"or d=="check
 "shop_base_view_goods_timeout"))return end local e={a.currentSelect.rewardFormat[1],a.currentSelect.rewardFormat[2],a.currentSelect.rewardFormat[
 3]*c}if a.currentSelect.dbShopItem.ware_type==1 then AudioEngine.playEffectByID(g.soundConst.SOUND_MISSION_GAIN)elseif a.currentSelect.dbShopItem.ware_type
 ==0 then AudioEngine.playEffectByID(g.soundConst.SOUND_MISSION_GAIN)end g.rewardListInfoManager:showInfo({e},nil,g.rewardListInfoManager.xinxianying)
-g.rewardManager_TM:addRewardByFixSingleData(e,false)if a.currentSelect.rewardFormat[1]~=g.priceTypeConst.ITEM and a.currentSelect.rewardFormat[
-1]~=g.priceTypeConst.HERO then local f=a.tabButtons.currentBtn:getTag()if f==g.shopConst_TM.BT_SHOP then a._listViewAdapter:resetData(
+g.rewardManager_TM:addRewardByFixSingleData(e,false)local f=a.tabButtons.currentBtn:getTag()if f==g.shopConst_TM.BT_SHOP then a._listViewAdapter:resetData(
 a.proxy:getGoodItemsByType(g.shopConst_TM.GOODSITEM))elseif f==g.shopConst_TM.BT_REWARD then a._listViewAdapterReward:resetData(
 a.proxy:getRewardData())elseif f==g.shopConst_TM.BTN_SHENGPIN then a._listViewAdapterShengpin:resetData(a.proxy:getGoodItemsByType(
 g.shopConst_TM.BTN_SHENGPIN))elseif f==g.shopConst_TM.BTN_EQUIP then a._listViewAdapterEquip:resetData(a.proxy:getGoodItemsByType(
 g.shopConst_TM.BTN_EQUIP))elseif f==g.shopConst_TM.BTN_PEISHI then a._listViewAdapterPeishi:resetData(a.proxy:getGoodItemsByType(
 g.shopConst_TM.BTN_PEISHI))elseif f==g.shopConst_TM.BTN_BAOWU then a._listViewAdapterBaowu:resetData(a.proxy:getGoodItemsByType(
 g.shopConst_TM.BTN_BAOWU))elseif f==g.shopConst_TM.BTN_SHENBIN then a._listViewAdapterShenbin:resetData(a.proxy:getGoodItemsByType(
-g.shopConst_TM.BTN_SHENBIN))end end a:checkRedPoint()end _B(_M,"dispose",7379)end)_R(
+g.shopConst_TM.BTN_SHENBIN))end a:checkRedPoint()end _B(_M,"dispose",7379)end)_R(
 "game/game_TM/modules_TM/shop/treasureShop/TreasureShopBuyPanel",function(...)module(...,seeall(
 "game.game_TM.modules_TM.shop.components.shopBuy.ShopBuyPanel"),_PS)TreasureShopProxy=_RT
 "shop.treasureShop.TreasureShopProxy"function ctor(a,b,...)super.ctor(a,b,...)a.proxy=TreasureShopProxy:ins()a:initLayout()
@@ -720,12 +719,11 @@ local d=b.data.ret if d=="auto"or d=="check"then g.alertSuspend:showAlert(lang("
 end local e={a.currentSelect.rewardFormat[1],a.currentSelect.rewardFormat[2],a.currentSelect.rewardFormat[3]*c}if a.currentSelect.dbShopItem.ware_type
 ==1 then AudioEngine.playEffectByID(g.soundConst.SOUND_MISSION_GAIN)elseif a.currentSelect.dbShopItem.ware_type==0 then
 AudioEngine.playEffectByID(g.soundConst.SOUND_MISSION_GAIN)end g.rewardListInfoManager_TM:showInfo({e},nil,g.rewardListInfoManager_TM.xinxianying)
-g.rewardManager_TM:addRewardByFixSingleData(e,false)if a.currentSelect.rewardFormat[1]~=g.priceTypeConst.ITEM and a.currentSelect.rewardFormat[
-1]~=g.priceTypeConst.HERO then local f=a.tabButtons.currentBtn:getTag()if f==g.shopConst_TM.BT_SHOP then a._listViewAdapter:resetData(
+g.rewardManager_TM:addRewardByFixSingleData(e,false)local f=a.tabButtons.currentBtn:getTag()if f==g.shopConst_TM.BT_SHOP then a._listViewAdapter:resetData(
 a.proxy:getGoodItemsByType(g.shopConst_TM.GOODSITEM))elseif f==g.shopConst_TM.BT_REWARD then a._listViewAdapterReward:resetData(
 a.proxy:getRewardData())elseif f==g.shopConst_TM.BTN_SHIZHUANG then a._listViewAdapterShengpin:resetData(a.proxy:getGoodItemsByType(
 g.shopConst_TM.BTN_SHIZHUANG))elseif f==g.shopConst_TM.BTN_GAOJI then a._listViewAdapterEquip:resetData(a.proxy:getGoodItemsByType(
-g.shopConst_TM.BTN_GAOJI))end end a:checkRedPoint()end _B(_M,"dispose",7379)function onCommonQuickBuy(a)local b=a.tabButtons.currentBtn:getTag()
+g.shopConst_TM.BTN_GAOJI))end a:checkRedPoint()end _B(_M,"dispose",7379)function onCommonQuickBuy(a)local b=a.tabButtons.currentBtn:getTag()
 if b==g.shopConst_TM.BT_SHOP then a._listViewAdapter:resetData(a.proxy:getGoodItemsByType(g.shopConst_TM.GOODSITEM))
 elseif b==g.shopConst_TM.BT_REWARD then a._listViewAdapterReward:resetData(a.proxy:getRewardData())elseif b==g.shopConst_TM.BTN_SHIZHUANG
 then a._listViewAdapterShengpin:resetData(a.proxy:getGoodItemsByType(g.shopConst_TM.BTN_SHIZHUANG))elseif b==g.shopConst_TM.BTN_GAOJI
