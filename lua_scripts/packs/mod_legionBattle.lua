@@ -1785,17 +1785,17 @@ a)a:removeNote()if a.showLVA then a.showLVA:dispose()end super.clear(a)end end)_
 "heroIcon.HeroIconInfo"SOUND_MALE={315,316,317,336}SOUND_FEMALE={318,319,320,337}function ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.
 dataInfo=c.info a._randArmyConfig=g.databaseManager.randArmyConfigReader:getRowById(1)a.proxy=ManPVPProxy:ins()a.proxy:
 checkDataAvialable(function(...)a:dataReady()end)end function dataReady(a)a.armInfo=g.mainData.mapManData.manInfoMap[a.
-dataInfo.key]if(a.armInfo)then a:_initLayout()else a.proxy:getArmyInfo(function(b)a.armInfo=b g.mainData.mapManData.
-manInfoMap[a.dataInfo.key]=b a:_initLayout()end,{a.dataInfo.pid,a.dataInfo.serverid})end a:playSounds()end function
-_initLayout(a)a.panel=g.baseJsonUI:new("UI_man_main")a:addWidget(a.panel)a.lb_stopWar=a.panel:getUIByName("Label_stopWar")a.
+dataInfo.key]if(type(a.armInfo)=="table"and type(a.armInfo.va_formation)=="table")then a:_initLayout()else a.proxy:getArmyInfo(function(b)a.armInfo=type(b)=="table"and b or{}if type(a.armInfo.va_formation)=="table"then g.mainData.mapManData.
+manInfoMap[a.dataInfo.key]=a.armInfo end a:_initLayout()end,{a.dataInfo.pid,a.dataInfo.serverid})end a:playSounds()end function
+_initLayout(a)a.panel=g.baseJsonUI:new("UI_man_main")a:addWidget(a.panel)a:setOutSideClose(true)a.panel:addEvent(a:createTabEvent())a.panel:addTouchBeginSoundMap(a:createTabSound())local ai=type(a.armInfo)=="table"and a.armInfo or{}a.lb_stopWar=a.panel:getUIByName("Label_stopWar")a.
 lb_stopWar:setText(string.format(lang("legion_map_6"),g.mainData.mapManData:getCanStopNum(),g.mainData.mapManData:
 getStopMaxNum()))a.Label_name=a.panel:getUIByName("Label_name")a.Label_name:setText("")a.Label_lv=a.panel:getUIByName(
-"Label_lv")a.Label_lv:setText(a.armInfo.level)a.panel_fighting=a.panel:getUIByName("Panel_fighting")a.Label_sever=a.panel:
-getUIByName("Label_sever")a.Label_sever:setText(a.dataInfo.servername)a._nameTxt=a:createTipText(a.dataInfo.uname,a.dataInfo.
-quality,a.armInfo.vip)a.Label_name:addChild(a._nameTxt)a.fc_text=g.baseNumberImage:new(g.numberImageConst.BATTLE_TYPE,0)a.
-fc_text:setText(tonumber(a.armInfo.fight_force))a.panel_fighting:addChild(a.fc_text)local b={}local c=a.armInfo.va_formation.
-allHeros for d,e in pairs(a.armInfo.va_formation.allHeros)do local f=HeroInfo:new()f:init(e)if not f.isProtagonist then table
-.insert(b,f)end end for h=1,5 do local i=a.panel:getUIByName("Image_hero"..h)local j=a.panel:getUIByName("Label_heroName"..h)
+"Label_lv")a.Label_lv:setText(tonumber(ai.level)or tonumber(a.dataInfo and a.dataInfo.level)or 1)a.panel_fighting=a.panel:getUIByName("Panel_fighting")a.Label_sever=a.panel:
+getUIByName("Label_sever")a.Label_sever:setText(a.dataInfo.servername or"")a._nameTxt=a:createTipText(a.dataInfo.uname or"",a.dataInfo.
+quality or 4,ai.vip or 0)a.Label_name:addChild(a._nameTxt)a.fc_text=g.baseNumberImage:new(g.numberImageConst.BATTLE_TYPE,0)a.
+fc_text:setText(tonumber(ai.fight_force)or 0)a.panel_fighting:addChild(a.fc_text)local b={}local c=type(ai.va_formation)=="table"and type(ai.va_formation.
+allHeros)=="table"and ai.va_formation.allHeros or{}for d,e in pairs(c)do if type(e)=="table"and e.htid then local f=HeroInfo:new()f:init(e)if not f.isProtagonist then table
+.insert(b,f)end end end for h=1,5 do local i=a.panel:getUIByName("Image_hero"..h)local j=a.panel:getUIByName("Label_heroName"..h)
 if(b[h])then local k=BaseHeroIcon:new()k:setHeroInfo(b[h],100)i:addChild(k)k:refreshPlayerTitle()local l=g.databaseManager.
 heroReader:getRowById(b[h].htid)local m=b[h].evolve_level>1 and"+"..b[h].evolve_level or""j:setText(l.name..m)j:setColor(
 ccc3(g.qualityColourConst.getColourByQualityId(g.priceIconFactory:getPriceQualityByTypeAndID(g.priceTypeConst.HERO,b[h].htid)
@@ -1811,10 +1811,9 @@ priceIconFactory:getPriceIconPath(o[1]))end end a.lb_timer=a.panel:getUIByName("
 then local q=a.proxy.CDMap[a.dataInfo.key]local r=CCRepeatForever:create(CCSequence:createWithTwoActions(CCCallFunc:create(
 function()a.lb_timer:setText(lang("legion_map_7")..q..lang("legion_map_8"))if(q<=0)then a.lb_timer:stopAllActions()a.lb_timer
 :setVisible(false)return end q=q-1 end),CCDelayTime:create(1)))a.lb_timer:runAction(r)else a.lb_timer:setVisible(false)end
-local s={}s.type=g.modelConst.MT_NORMALEFFECT s.motion_id=a.dataInfo.record.motion_id s.path="hero/"local t=g.
+if a.dataInfo.record and a.dataInfo.record.motion_id then local s={}s.type=g.modelConst.MT_NORMALEFFECT s.motion_id=a.dataInfo.record.motion_id s.path="hero/"local t=g.
 actionDisplayManager:getActionSprite(s)t:playArmature(g.fightConst.STAND_)t:dispose()a.panel:addNode(t)t:setPosition(ccp(350,
-420))t:setScale(0.9)a:setOutSideClose(true)a.panel:addEvent(a:createTabEvent())a.panel:addTouchBeginSoundMap(a:
-createTabSound())end function playSounds(a)if a.dataInfo.record.sex==1 then a.soundId=AudioEngine.playEffectByID(SOUND_MALE[
+420))t:setScale(0.9)end end function playSounds(a)if a.dataInfo.record.sex==1 then a.soundId=AudioEngine.playEffectByID(SOUND_MALE[
 math.random(4)])elseif a.dataInfo.record.sex==2 then a.soundId=AudioEngine.playEffectByID(SOUND_FEMALE[math.random(4)])end
 end _B(_M,"removeHeroSound",2585)function createTipText(a,b,c,d)local e=g.richTextConst local f={}local h={}h.text=b h.color=
 ccc3(g.qualityColourConst.getColourByQualityId(c))table.insert(f,h)local i={["type"]=2,["fontSize"]=22,["color"]=ccc3(0xff,
