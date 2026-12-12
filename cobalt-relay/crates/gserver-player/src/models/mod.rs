@@ -1021,6 +1021,20 @@ impl PlayerProfile {
                 == Some(true)
     }
 
+    /// Returns effective Guild Contribution (`Hiến`, type `17`) balance, performing a one-shot
+    /// backfill from legacy `cross_guild_coin` for profiles whose guild contributions predate the
+    /// `clan_contri` / `guild_point` sync fix (`_migrated_guild_point_v1` absent).
+    pub fn effective_guild_point(&self) -> u64 {
+        let raw = self
+            .currency(CurrencyType::ClanContri)
+            .max(self.currency(CurrencyType::GuildPoint));
+        if raw > 0 || self.va_config.contains_key("_migrated_guild_point_v1") {
+            raw
+        } else {
+            self.currency(CurrencyType::CrossGuildCoin)
+        }
+    }
+
     pub(super) fn bag_item_to_calc_input(
         item: &EquippedItem,
         subslot: u8,

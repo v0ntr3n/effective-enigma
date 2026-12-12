@@ -213,13 +213,27 @@ pub(super) fn try_handle(
                         }
                     }
                     "activitySecretEdict.recvTaskReward" => {
+                        let today = gserver_player::utc7_day_index(now_ts);
+                        if obj_u64(&st, "task_day_bucket", u64::MAX) != today {
+                            sub.clear();
+                            st.insert("task_day_bucket".into(), PlayerJson::from(today));
+                        }
                         let mut cell = obj_nested(&sub, &k);
                         if obj_u64(&cell, "status", 0) >= 3 {
                             return Err(PlayerError::InvalidParameter("already_claimed".into()));
                         }
-                        cell.insert("rate".into(), PlayerJson::from(1u32));
+                        let (goal, pts) = crate::gameplay_dispatch::SECRET_EDICT_TASKS
+                            .iter()
+                            .find(|&&(id, _, _)| id == rid)
+                            .map_or((1, 50), |&(_, g, s)| (g, s));
+                        let cur_rate = obj_u64(&cell, "rate", 0).max(u64::from(goal));
+                        cell.insert("rate".into(), PlayerJson::from(cur_rate));
                         cell.insert("status".into(), PlayerJson::from(3u32));
                         sub.insert(k, PlayerJson::Object(cell));
+                        st.insert(
+                            "score".into(),
+                            PlayerJson::from(obj_u64(&st, "score", 0).saturating_add(pts)),
+                        );
                     }
                     "activitySecretEdict.useVoucher" => {
                         if obj_u64(&sub, &k, 0) > 0 {

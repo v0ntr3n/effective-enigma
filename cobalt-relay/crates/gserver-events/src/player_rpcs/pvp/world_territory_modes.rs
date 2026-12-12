@@ -205,6 +205,8 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                     claim_mode_id(&mut st, "rewards", rid)?;
                     save_mode_state(p, "world_guildwar", st);
                     p.grant_currency(CurrencyType::Gold, 100, now_ts);
+                    p.grant_currency(CurrencyType::ClanContri, 500, now_ts);
+                    p.grant_currency(CurrencyType::Grain, 500, now_ts);
                     Ok(())
                 },
                 |_, ()| Value::String("ok".into()),

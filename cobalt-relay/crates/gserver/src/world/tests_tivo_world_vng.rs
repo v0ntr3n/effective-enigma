@@ -923,3 +923,509 @@ fn tm_world_champion_pedestals_and_ploy_gift_raw_args_push_e2e() {
 
     let _ = std::fs::remove_dir_all(&data_dir);
 }
+
+#[test]
+fn wave1_guild_point_grain_and_five_solo_tivo_modes_e2e() {
+    let data_dir = std::env::temp_dir().join(format!(
+        "gserver_wave1_tivo_guild_{}_{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    let _ = std::fs::remove_dir_all(&data_dir);
+    let ts = 1_797_150_000u64;
+    let pid = "4119301292a5f722";
+    let uid: u64;
+
+    {
+        let cfg = tivo_cfg(data_dir.clone());
+        let mapi = Arc::new(MapiService::new(HttpMapiConfig::default()));
+        let mut c = TivoClient::open(cfg, mapi);
+        uid = c.login_new(pid, "DinhPhongVN", ts);
+
+        // --- #308: Legacy backfill from cross_guild_coin (1800) + guild.contribute/getReward/sign + guildWar grain ---
+        c.world
+            .inner
+            .lock()
+            .store
+            .mutate_player(uid, ts, |p| {
+                p.currencies
+                    .insert(gserver_player::CurrencyType::CrossGuildCoin, 1_800);
+                p.currencies
+                    .insert(gserver_player::CurrencyType::ClanContri, 0);
+                p.currencies
+                    .insert(gserver_player::CurrencyType::GuildPoint, 0);
+                Ok(())
+            })
+            .expect("seed legacy cross_guild_coin");
+        let u0 = c.ok("user.getUser", vec![], ts + 1);
+        assert_eq!(
+            u0.get_field("guild_point").and_then(Value::as_i64),
+            Some(1_800),
+            "legacy cross_guild_coin=1800 must backfill guild_point on login"
+        );
+        assert_eq!(u0.get_field("grain").and_then(Value::as_i64), Some(0));
+
+        assert_eq!(
+            c.ok(
+                "guild.createGuild",
+                vec![Value::String("VNTop".into()), Value::Int(1), Value::Int(2)],
+                ts + 2,
+            )
+            .get_field("ret")
+            .and_then(Value::as_str),
+            Some("ok")
+        );
+        // contribute(3): +600 guild_point (1800 -> 2400)
+        assert_eq!(
+            c.ok("guild.contribute", vec![Value::Int(3)], ts + 3)
+                .as_str(),
+            Some("ok")
+        );
+        // getReward(1): +200 guild_point (2400 -> 2600)
+        assert_eq!(
+            c.ok("guild.getReward", vec![Value::Int(1)], ts + 4)
+                .as_str(),
+            Some("ok")
+        );
+        // sign: +300 guild_point (2600 -> 2900)
+        assert_eq!(c.ok("guild.sign", vec![], ts + 5).as_str(), Some("ok"));
+        // guildWar.receiveReward(1): +500 guild_point (2900 -> 3400) & +500 grain
+        assert_eq!(
+            c.ok("guildWar.receiveReward", vec![Value::Int(1)], ts + 6)
+                .as_str(),
+            Some("ok")
+        );
+        let u1 = c.ok("user.getUser", vec![], ts + 7);
+        assert_eq!(
+            u1.get_field("guild_point").and_then(Value::as_i64),
+            Some(3_400),
+            "guild.contribute + getReward + sign + guildWar must accumulate guild_point"
+        );
+        assert_eq!(
+            u1.get_field("grain").and_then(Value::as_i64),
+            Some(500),
+            "guildWar.receiveReward must award Lương Thảo (grain)"
+        );
+        let m_info = c.ok("guild.getMemberInfo", vec![], ts + 8);
+        assert_eq!(
+            m_info.get_field("contri_point").and_then(Value::as_i64),
+            Some(3_400)
+        );
+
+        // --- #310.1: worldarena (Đỉnh Phong PK) ---
+        let wa_info = c.ok("worldarena.getWorldArenaInfo", vec![], ts + 10);
+        let wa_ex = wa_info.get_field("extra").expect("worldarena.extra");
+        assert_eq!(wa_ex.get_field("atk_num").and_then(Value::as_i64), Some(10));
+        let atk_bgn = wa_info
+            .get_field("attack_bgn_time")
+            .and_then(Value::as_i64)
+            .unwrap_or(0);
+        let atk_end = wa_info
+            .get_field("attack_end_time")
+            .and_then(Value::as_i64)
+            .unwrap_or(0);
+        assert!(atk_bgn < (ts as i64) && (ts as i64) < atk_end);
+        let wa_atk = c.ok(
+            "worldarena.attack",
+            vec![Value::Int(2_900_163), Value::Int(2_612_211), Value::Int(0)],
+            ts + 11,
+        );
+        assert_eq!(wa_atk.get_field("ret").and_then(Value::as_str), Some("ok"));
+        assert_eq!(wa_atk.get_field("atk_num").and_then(Value::as_i64), Some(9));
+        assert!(matches!(
+            wa_atk.get_field("fightRet"),
+            Some(Value::ByteArray(b)) if !b.is_empty()
+        ));
+        assert!(wa_atk.get_field("cur_conti_num").is_some());
+        assert!(wa_atk.get_field("max_conti_num").is_some());
+        assert!(wa_atk.get_field("player").is_some());
+        assert!(wa_atk
+            .get_field("topPlayer")
+            .and_then(|tp| tp.get_field("3"))
+            .is_some());
+        assert!(wa_atk.get_field("reward").is_some());
+        // buyAtkNum(1): costs 20 Gold, +1 atk_num (9 -> 10)
+        let g0 = c
+            .world
+            .inner
+            .lock()
+            .store
+            .get_player(uid)
+            .expect("p")
+            .currency(gserver_player::CurrencyType::Gold);
+        let wa_buy = c.ok("worldarena.buyAtkNum", vec![Value::Int(1)], ts + 12);
+        assert_eq!(
+            wa_buy.get_field("atk_num").and_then(Value::as_i64),
+            Some(10)
+        );
+        assert_eq!(
+            c.world
+                .inner
+                .lock()
+                .store
+                .get_player(uid)
+                .expect("p")
+                .currency(gserver_player::CurrencyType::Gold),
+            g0 - 20
+        );
+        assert!(
+            c.ok("worldarena.signUp", vec![], ts + 13)
+                .as_i64()
+                .unwrap_or(0)
+                >= ts as i64
+        );
+        assert!(
+            c.ok("worldarena.updateFmt", vec![], ts + 14)
+                .as_i64()
+                .unwrap_or(0)
+                >= ts as i64
+        );
+        assert!(
+            c.ok("worldarena.fetchReward", vec![Value::Int(1)], ts + 15)
+                .as_i64()
+                .unwrap_or(0)
+                >= ts as i64
+        );
+        assert_eq!(
+            c.ok(
+                "worldarena.reset",
+                vec![Value::String("copper".into())],
+                ts + 16
+            )
+            .as_str(),
+            Some("ok")
+        );
+
+        // --- #310.2: contest (Đấu Lôi Đài) ---
+        let ct0 = c.ok("contest.getContestInfo", vec![], ts + 20);
+        assert_eq!(ct0.get_field("pos").and_then(Value::as_i64), Some(-1));
+        assert!(
+            (ts as i64)
+                - ct0
+                    .get_field("begin_time")
+                    .and_then(Value::as_i64)
+                    .unwrap_or(0)
+                < 172_800
+        );
+        let ct_p2 = c.ok("contest.getPageInfo", vec![Value::Int(2)], ts + 21);
+        assert!(ct_p2.get_field("9").is_some() && ct_p2.get_field("16").is_some());
+        let ct_atk = c.ok(
+            "contest.challenge",
+            vec![
+                Value::Int(3),
+                Value::Int(2_900_161),
+                Value::Int(1),
+                Value::Int(0),
+            ],
+            ts + 22,
+        );
+        assert!(matches!(
+            ct_atk.get_field("battleRecord"),
+            Some(Value::ByteArray(b)) if !b.is_empty()
+        ));
+        assert!(ct_atk.get_field("challenge_time").is_some());
+        let ct_rep = c.ok("contest.getPromotionReport", vec![], ts + 23);
+        assert!(ct_rep.get_field("report").is_some());
+        let ct_upd = c.ok("contest.updateFightInfo", vec![], ts + 24);
+        assert!(ct_upd.get_field("fight_force").is_some());
+
+        // --- #310.3: lordwar (Quần Hùng Tranh Bá) ---
+        let lw_upd = c.ok("lordwar.updateFightInfo", vec![], ts + 30);
+        assert_eq!(
+            lw_upd.get_field("update").and_then(Value::as_str),
+            Some("ok")
+        );
+        assert!(
+            lw_upd
+                .get_field("time")
+                .and_then(Value::as_i64)
+                .unwrap_or(0)
+                >= ts as i64
+        );
+        c.ok("lordwar.getPromotionBtl", vec![], ts + 31);
+        c.ok(
+            "lordwar.getBattleDataOfUser",
+            vec![Value::Int(1), Value::Int(1)],
+            ts + 32,
+        );
+        c.ok("lordwar.serverReward", vec![], ts + 33);
+        c.ok("lordwar.recordAdInfo", vec![], ts + 34);
+
+        // --- #310.4: worldRank (Vương Giả Đỉnh) ---
+        let wr_m = c.ok("worldRank.match", vec![], ts + 40);
+        assert!(matches!(
+            wr_m.get_field("battleRecord"),
+            Some(Value::ByteArray(b)) if !b.is_empty()
+        ));
+        assert!(matches!(wr_m.get_field("result"), Some(Value::Bool(_))));
+        assert!(wr_m
+            .get_field("player")
+            .and_then(|p| p.get_field("va_extra"))
+            .is_some());
+        let wr_sk = c.ok(
+            "worldRank.promoteSkill",
+            vec![Value::Int(1), Value::Int(2), Value::Int(15)],
+            ts + 41,
+        );
+        assert!(
+            wr_sk
+                .get_field("1")
+                .and_then(|s| s.get_field("level"))
+                .and_then(Value::as_i64)
+                .unwrap_or(0)
+                >= 1
+        );
+        let wr_brids = c.ok("worldRank.getTopBrid", vec![], ts + 42);
+        assert!(matches!(wr_brids, Value::Array { dense, .. } if !dense.is_empty()));
+
+        // --- #310.5: worldChampion (Vấn Đỉnh Thiên Hạ) ---
+        let wc0 = c.ok("worldChampion.getInfo", vec![], ts + 50);
+        assert_eq!(wc0.get_field("pos").and_then(Value::as_i64), Some(-1));
+        c.ok(
+            "worldChampion.challenge",
+            vec![
+                Value::Int(1),
+                Value::Int(2),
+                Value::Int(2_900_507),
+                Value::Int(7_464_361),
+                Value::Int(0),
+            ],
+            ts + 51,
+        );
+        let wc_p1 = c.ok(
+            "worldChampion.getPageInfo",
+            vec![Value::Int(1), Value::Int(1)],
+            ts + 52,
+        );
+        assert_eq!(
+            wc_p1
+                .get_field("2")
+                .and_then(|e| e.get_field("pid"))
+                .and_then(Value::as_str),
+            Some(pid),
+            "worldChampion self pedestal must emit string pid for ContestHeroDto:isMe()"
+        );
+        let wc_ua = c.ok(
+            "worldChampion.userAttack",
+            vec![Value::Int(2_900_507), Value::Int(7_464_361)],
+            ts + 53,
+        );
+        assert!(
+            matches!(wc_ua, Value::ByteArray(ref b) if !b.is_empty()),
+            "worldChampion.userAttack must return raw fightReport ByteArray"
+        );
+        assert!(c
+            .ok("worldChampion.getPromotionReport", vec![], ts + 54)
+            .get_field("report")
+            .is_some());
+
+        // --- #316: Evolved Treasure (Chân-Phi Điện 186002 -> base Phi Điện 185002) + virgin fodder guard ---
+        let (chan_item_id, upgraded_fodder_id) = c
+            .world
+            .inner
+            .lock()
+            .store
+            .mutate_player(uid, ts + 60, |p| {
+                p.grant_currency(gserver_player::CurrencyType::Copper, 5_000_000, ts + 60);
+                p.add_item_with_delta(10_012, 1_000, ts + 60)?;
+                // Add evolved Chân-Phi Điện (186002) at progress_level=5 (5->6 needs 2x 185002)
+                let (chan_items, _) = p.add_item_with_delta(186_002, 1, ts + 60)?;
+                let chan_id = chan_items[0].item_id;
+                // Add 1 upgraded (non-virgin) Phi Điện (185002, progress_level=3) — MUST NOT be eaten!
+                let (upg_items, _) = p.add_item_with_delta(185_002, 1, ts + 60)?;
+                let upg_id = upg_items[0].item_id;
+                for bag in p.inventory.bags.values_mut() {
+                    for it in bag.values_mut() {
+                        if it.item_id == chan_id {
+                            it.va_item_text.insert(
+                                "progress_level".into(),
+                                gserver_player::JsonValue::from(5u32),
+                            );
+                        } else if it.item_id == upg_id {
+                            it.va_item_text.insert(
+                                "progress_level".into(),
+                                gserver_player::JsonValue::from(3u32),
+                            );
+                        }
+                    }
+                }
+                // Add 3 virgin base Phi Điện (185002)
+                p.add_item_with_delta(185_002, 1, ts + 60)?;
+                p.add_item_with_delta(185_002, 1, ts + 60)?;
+                p.add_item_with_delta(185_002, 1, ts + 60)?;
+                Ok((chan_id, upg_id))
+            })
+            .expect("seed Chân-Phi Điện + base Phi Điện fodder");
+        assert_eq!(
+            gserver_data::equip_progression::base_progress_material_tid(186_002),
+            185_002
+        );
+        assert_eq!(
+            gserver_data::equip_progression::base_progress_material_tid(325_010),
+            305_010
+        );
+        let upg_ret = c.ok(
+            "forge.upgradeTreasure",
+            vec![Value::Int(chan_item_id as i32)],
+            ts + 61,
+        );
+        assert_eq!(
+            upg_ret.get_field("progress_level").and_then(Value::as_i64),
+            Some(6),
+            "Chân-Phi Điện 5->6 must succeed using base Phi Điện (185002): {upg_ret:?}"
+        );
+        // Verify upgraded Phi Điện fodder was NOT consumed, while 2 of 3 virgin copies were consumed!
+        {
+            let guard = c.world.inner.lock();
+            let prof = guard.store.get_player(uid).expect("p");
+            let has_upg = prof
+                .inventory
+                .bags
+                .values()
+                .any(|bag| bag.values().any(|it| it.item_id == upgraded_fodder_id));
+            assert!(
+                has_upg,
+                "upgraded unequipped Phi Điện must be protected by virgin-fodder guard"
+            );
+            assert_eq!(
+                prof.inventory.count_by_template(185_002),
+                2,
+                "1 upgraded + 1 remaining virgin Phi Điện should remain (2 virgin consumed)"
+            );
+        }
+
+        // --- #317: Unified event task progress (activity9Years + siblings) ---
+        // Reinforce equipment 5x (via 1-key upgrade or 5 calls) + verify live activity9Years.updateTask push!
+        let mut ny_push_seen = false;
+        for step in 0..5u64 {
+            let req_cb = format!("ny_reinforce_{step}");
+            let req = RpcRequest::new(
+                "forge.upgradeTreasure",
+                vec![Value::Int(chan_item_id as i32)],
+                c.s.session_token.clone(),
+                req_cb,
+            );
+            let out = c.world.handle_rpc_at(&mut c.s, &req, ts + 62 + step);
+            if out
+                .caller_envelopes
+                .iter()
+                .any(|e| e.callback_name.as_deref() == Some("activity9Years.updateTask"))
+            {
+                ny_push_seen = true;
+            }
+        }
+        // Even if only 1st upgrade succeeded (or buyCopper 3x for task 8), verify buyCopper(3) pushes updateTask!
+        let buy_req = RpcRequest::new(
+            "user.buyCopper",
+            vec![Value::Int(3)],
+            c.s.session_token.clone(),
+            "ny_buy_copper",
+        );
+        let buy_out = c.world.handle_rpc_at(&mut c.s, &buy_req, ts + 70);
+        if let Some(push) = buy_out
+            .caller_envelopes
+            .iter()
+            .find(|e| e.callback_name.as_deref() == Some("activity9Years.updateTask"))
+        {
+            assert!(
+                push.ret
+                    .get_field("task")
+                    .and_then(|t| t.get_field("8"))
+                    .and_then(Value::as_i64)
+                    .unwrap_or(0)
+                    >= 3,
+                "activity9Years.updateTask must emit 2-level task map: {:?}",
+                push.ret
+            );
+            ny_push_seen = true;
+        }
+        assert!(
+            ny_push_seen,
+            "gameplay action must emit live activity9Years.updateTask push"
+        );
+        let ny0 = c.ok("activity9Years.getInfo", vec![], ts + 71);
+        let ny_tasks = ny0.get_field("task").expect("activity9Years.task");
+        assert_eq!(
+            ny_tasks
+                .get_field("1")
+                .and_then(|t| t.get_field("status"))
+                .and_then(Value::as_i64),
+            Some(2),
+            "task 1 (Daily Login) must auto-complete to status=2"
+        );
+        assert_eq!(
+            ny_tasks
+                .get_field("8")
+                .and_then(|t| t.get_field("status"))
+                .and_then(Value::as_i64),
+            Some(2),
+            "task 8 (BuyCopper x3) must complete to status=2"
+        );
+        // 0-arg claim-ALL must claim BOTH task 1 (+10) and task 8 (+10) -> edict_score >= 20!
+        c.ok("activity9Years.recvTaskReward", vec![], ts + 72);
+        let ny1 = c.ok("activity9Years.getInfo", vec![], ts + 73);
+        let edict_score = ny1
+            .get_field("edict")
+            .and_then(|e| e.get_field("edict_score"))
+            .and_then(Value::as_i64)
+            .unwrap_or(0);
+        assert!(
+            edict_score >= 20,
+            "0-arg activity9Years.recvTaskReward must claim all completed tasks & add edict_score: {ny1:?}"
+        );
+        // Sibling activity8Years & activitySecretEdict must also reflect BuyCopper x3!
+        let ey = c.ok("activity8Years.getInfo", vec![], ts + 74);
+        assert_eq!(
+            ey.get_field("task_info")
+                .and_then(|t| t.get_field("7"))
+                .and_then(|c| c.get_field("status"))
+                .and_then(Value::as_i64),
+            Some(2),
+            "activity8Years task 7 (BuyCopper x3) must reach status=2"
+        );
+        let se = c.ok("activitySecretEdict.getInfo", vec![], ts + 75);
+        assert_eq!(
+            se.get_field("task_info")
+                .and_then(|t| t.get_field("7"))
+                .and_then(|c| c.get_field("status"))
+                .and_then(Value::as_i64),
+            Some(2),
+            "activitySecretEdict task 7 (BuyCopper) must reach status=2"
+        );
+    }
+
+    // Cold SQLite restart: verify guild_point, grain, worldarena extra stats, and worldRank skills persist!
+    {
+        let cfg = tivo_cfg(data_dir.clone());
+        let mapi = Arc::new(MapiService::new(HttpMapiConfig::default()));
+        let mut c = TivoClient::open(cfg, mapi);
+        c.relogin(pid, uid, ts + 200);
+        let u_cold = c.ok("user.getUser", vec![], ts + 201);
+        assert_eq!(
+            u_cold.get_field("guild_point").and_then(Value::as_i64),
+            Some(3_400)
+        );
+        assert_eq!(u_cold.get_field("grain").and_then(Value::as_i64), Some(500));
+        let wa_cold = c.ok("worldarena.getWorldArenaInfo", vec![], ts + 202);
+        let wa_ex = wa_cold.get_field("extra").expect("extra");
+        assert_eq!(wa_ex.get_field("atk_num").and_then(Value::as_i64), Some(10));
+        assert_eq!(
+            wa_ex.get_field("buy_atk_num").and_then(Value::as_i64),
+            Some(1)
+        );
+        let wr_skills = c.ok("worldRank.getAllSkillInfo", vec![], ts + 203);
+        assert!(
+            wr_skills
+                .get_field("1")
+                .and_then(|s| s.get_field("level"))
+                .and_then(Value::as_i64)
+                .unwrap_or(0)
+                >= 1
+        );
+    }
+
+    let _ = std::fs::remove_dir_all(&data_dir);
+}

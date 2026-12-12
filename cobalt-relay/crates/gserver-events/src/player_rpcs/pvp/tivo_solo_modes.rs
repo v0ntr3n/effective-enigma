@@ -1,127 +1,96 @@
 use super::*;
-use crate::tivo_world_snapshot::{overlay_player_fields, TivoWorldSnapshot};
+use crate::tivo_world_snapshot::{json_u64, overlay_player_fields, TivoWorldSnapshot};
 use gserver_gameplay::state_sync::u64_to_amf3;
+use gserver_player::PlayerProfile;
+
+fn build_contest_page_info(
+    snap: &TivoWorldSnapshot,
+    now_ts: u64,
+    page: u32,
+    my_pos: i64,
+    p: &PlayerProfile,
+) -> Value {
+    let start = (page.saturating_sub(1)) * 8 + 1;
+    let base_rows: Vec<PlayerJson> = snap
+        .rpc_rebased("contest.getPageInfo(1)", now_ts)
+        .and_then(|j| j.as_object().cloned())
+        .map(|m| m.into_values().collect())
+        .unwrap_or_default();
+    let mut out = Vec::with_capacity(8);
+    for pos in start..start + 8 {
+        if i64::from(pos) == my_pos {
+            let sid = p.server_id.max(1);
+            out.push((
+                pos.to_string(),
+                vmap!(
+                    "pos" => pos as i32,
+                    "npc_id" => 0,
+                    "pid" => p.pid.as_str(),
+                    "server_id" => sid as i32,
+                    "va_info" => vmap!(
+                        "fight_force" => u64_to_amf3(p.fc.max(1)),
+                        "name" => p.uname.as_str(),
+                        "level" => p.level.max(1) as i32,
+                        "utid" => p.utid.max(1) as i32,
+                        "dress_id" => p.dress_id.clamp(1, 124) as i32,
+                        "avatar_id" => p.avatar_id as i32,
+                    ),
+                ),
+            ));
+            continue;
+        }
+        let idx = (pos - 1) as usize;
+        let entry = if !base_rows.is_empty() {
+            let mut row = base_rows[idx % base_rows.len()].clone();
+            if let PlayerJson::Object(ref mut obj) = row {
+                let wrap = (idx / base_rows.len()) as u64;
+                if wrap > 0 {
+                    let base_pid = json_u64(obj.get("pid")).unwrap_or(8_100_000 + u64::from(pos));
+                    obj.insert(
+                        "pid".into(),
+                        PlayerJson::from(base_pid + wrap * 100_000 + u64::from(pos)),
+                    );
+                }
+                obj.insert("pos".into(), PlayerJson::from(pos));
+                obj.insert("npc_id".into(), PlayerJson::from(0u32));
+            }
+            player_json_to_amf3(&row)
+        } else {
+            vmap!(
+                "pos" => pos as i32,
+                "npc_id" => 0,
+                "pid" => u64_to_amf3(8_100_000 + u64::from(pos)),
+                "server_id" => 2_900_161,
+                "va_info" => vmap!(
+                    "fight_force" => u64_to_amf3(600_000),
+                    "name" => format!("LôiĐài_{pos}"),
+                    "level" => 120,
+                    "utid" => 17,
+                    "dress_id" => 1,
+                    "avatar_id" => 0,
+                ),
+            )
+        };
+        out.push((pos.to_string(), entry));
+    }
+    Value::map(out)
+}
+
+fn lookup_recorded_battle_amf(ctx: &RpcCtx<'_>, brid: u64) -> Value {
+    if brid > 0 {
+        if let Some(blob) = ctx.gameplay.copy.get_record_blob(brid) {
+            return Value::ByteArray(blob);
+        }
+    }
+    Value::empty_array()
+}
 
 pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> RpcResult {
     let now_ts = ctx.now_ts;
     let snap = TivoWorldSnapshot::global();
     match m {
         // ====================================================================
-        // 1. worldarena (Đỉnh Phong Đối Quyết)
-        // ====================================================================
-        "worldarena.getWorldArenaState" => {
-            ctx.read_profile(|p| snap_with_self("worldarena.getWorldArenaState", p, now_ts))
-        }
-        "worldarena.getWorldArenaInfo" => ctx.read_profile(|p| {
-            let st = get_mode_state(p, "tivo_worldarena");
-            let Some(mut j) = snap.rpc_rebased("worldarena.getWorldArenaInfo", now_ts) else {
-                return Value::empty_array();
-            };
-            if let PlayerJson::Object(ref mut obj) = j {
-                overlay_player_fields(obj, p);
-                let atk_used = st_u64(&st, "atk_used", 0);
-                let buy_num = st_u64(&st, "buy_num", 0);
-                let wins = st_u64(&st, "wins", 0);
-                let left = (10u64 + buy_num * 5).saturating_sub(atk_used);
-                obj.insert("atk_num".into(), PlayerJson::from(left));
-                obj.insert("buy_atk_num".into(), PlayerJson::from(buy_num));
-                obj.insert("kill_num".into(), PlayerJson::from(wins));
-                obj.insert("conti_num".into(), PlayerJson::from(wins));
-                obj.insert("max_conti_num".into(), PlayerJson::from(wins));
-                obj.insert("stage".into(), PlayerJson::from("attack"));
-            }
-            player_json_to_amf3(&j)
-        }),
-        "worldarena.getAllRank" | "worldarena.getRankList" => {
-            ctx.read_profile(|p| {
-                let Some(mut j) = snap
-                    .rpc_rebased("worldarena.getAllRank", now_ts)
-                    .or_else(|| snap.rpc_rebased("worldperson.getRankList", now_ts))
-                else {
-                    return Value::empty_array();
-                };
-                if let PlayerJson::Object(ref mut obj) = j {
-                    overlay_player_fields(obj, p);
-                }
-                player_json_to_amf3(&j)
-            })
-        }
-        "worldarena.getRecordList" => {
-            ctx.read_profile(|p| snap_with_self("worldarena.getRecordList", p, now_ts))
-        }
-        "worldarena.getAccountData" => {
-            ctx.read_profile(|p| snap_with_self("worldarena.getAccountData", p, now_ts))
-        }
-        "worldarena.getFormation" => rpc_ok(formation_for_args(ctx, req)),
-        "worldarena.leaveWorldArena"
-        | "worldarena.signUp"
-        | "worldarena.updateFmt"
-        | "worldarena.reset" => rpc_ok_str(),
-        "worldarena.buyAtkNum" => {
-            let cnt = arg_u64_loose(req, 0).unwrap_or(1).clamp(1, 20);
-            ctx.mutate_sync_user(
-                |p| {
-                    p.consume_currency(CurrencyType::Gold, cnt * 50, now_ts)?;
-                    let mut st = get_mode_state(p, "tivo_worldarena");
-                    let cur = st_u64(&st, "buy_num", 0);
-                    st.insert("buy_num".into(), PlayerJson::from(cur + cnt));
-                    save_mode_state(p, "tivo_worldarena", st);
-                    Ok(cur + cnt)
-                },
-                |_, bn| vmap!("ret" => "ok", "buy_atk_num" => bn as i32),
-            )
-        }
-        "worldarena.attack" => {
-            let target = arg_u64_loose(req, 1).or_else(|| arg_u64_loose(req, 0)).unwrap_or(0);
-            let Some(btl) = run_tivo_battle(ctx, target, 710_001, "ĐỉnhPhong_CaoThủ", 120, 800_000)
-            else {
-                return rpc_err("player_not_found");
-            };
-            ctx.mutate_sync_user(
-                |p| {
-                    let mut st = get_mode_state(p, "tivo_worldarena");
-                    let used = st_u64(&st, "atk_used", 0);
-                    let bought = st_u64(&st, "buy_num", 0);
-                    if used >= 10 + bought * 5 {
-                        return Err(PlayerError::InvalidParameter("no_atk_num".into()));
-                    }
-                    st.insert("atk_used".into(), PlayerJson::from(used + 1));
-                    let wins = st_u64(&st, "wins", 0) + u64::from(btl.is_win);
-                    st.insert("wins".into(), PlayerJson::from(wins));
-                    save_mode_state(p, "tivo_worldarena", st);
-                    p.grant_currency(CurrencyType::Gold, if btl.is_win { 50 } else { 20 }, now_ts);
-                    p.grant_currency(CurrencyType::Copper, 50_000, now_ts);
-                    Ok(wins)
-                },
-                |_, wins| {
-                    vmap!(
-                        "ret" => "ok",
-                        "brid" => u64_to_amf3(btl.brid),
-                        "appraisal" => btl.appraisal.as_str(),
-                        "fightStr" => btl.fight_amf.clone(),
-                        "kill_num" => wins as i32,
-                        "conti_num" => wins as i32,
-                    )
-                },
-            )
-        }
-        "worldarena.fetchReward" => {
-            let rid = arg_u64_loose(req, 0).unwrap_or(1) as u32;
-            ctx.mutate_sync_user(
-                |p| {
-                    let mut st = get_mode_state(p, "tivo_worldarena");
-                    claim_mode_id(&mut st, "rewards", rid)?;
-                    save_mode_state(p, "tivo_worldarena", st);
-                    p.grant_currency(CurrencyType::Gold, 150, now_ts);
-                    p.grant_currency(CurrencyType::Copper, 100_000, now_ts);
-                    Ok(())
-                },
-                |_, ()| Value::String("ok".into()),
-            )
-        }
-
-        // ====================================================================
-        // 2. contest (Đấu Lôi Đài)
+        // 1. contest (Đấu Lôi Đài)
         // ====================================================================
         "contest.getContestInfo" => ctx.read_profile(|p| {
             let st = get_mode_state(p, "tivo_contest");
@@ -130,21 +99,73 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
             };
             if let PlayerJson::Object(ref mut obj) = j {
                 overlay_player_fields(obj, p);
+                // Active audition window (`preliminaries_last_time = 172_800s`) so
+                // `ContestData` resolves `CONTEST_TIME_STATE_GET32` + `CONTEST_STATE_TIME2`.
+                obj.insert(
+                    "begin_time".into(),
+                    PlayerJson::from(now_ts.saturating_sub(600)),
+                );
+                obj.insert("fight_force".into(), PlayerJson::from(p.fc.max(1)));
+                obj.insert(
+                    "update_fmt_time".into(),
+                    PlayerJson::from(st_u64(&st, "update_fmt_time", 0)),
+                );
+                obj.insert(
+                    "challenge_time".into(),
+                    PlayerJson::from(st_u64(&st, "challenge_time", 0)),
+                );
                 if let Some(sp) = st.get("support_pos").and_then(PlayerJson::as_u64) {
                     obj.insert("support_pos".into(), PlayerJson::from(sp));
                 }
-                if st_u64(&st, "signed_up", 0) > 0 {
+                let persisted_pos = st.get("pos").and_then(PlayerJson::as_i64);
+                if let Some(pos) = persisted_pos {
+                    obj.insert("pos".into(), PlayerJson::from(pos));
+                } else if st_u64(&st, "signed_up", 0) > 0 {
                     obj.insert("pos".into(), PlayerJson::from(1u32));
+                } else {
+                    obj.insert("pos".into(), PlayerJson::from(-1i32));
                 }
             }
             player_json_to_amf3(&j)
         }),
-        "contest.enterContest" | "contest.leaveContest" | "contest.updateFightInfo" => {
-            rpc_ok_str()
+        "contest.enterContest" | "contest.leaveContest" => rpc_ok_str(),
+        "contest.updateFightInfo" => ctx.mutate_sync_user(
+            |p| {
+                let mut st = get_mode_state(p, "tivo_contest");
+                st.insert("update_fmt_time".into(), PlayerJson::from(now_ts));
+                save_mode_state(p, "tivo_contest", st);
+                Ok(p.fc.max(1))
+            },
+            |_, fc| {
+                vmap!(
+                    "ret" => "ok",
+                    "fight_force" => u64_to_amf3(fc),
+                    "update_fmt_time" => u64_to_amf3(now_ts),
+                )
+            },
+        ),
+        "contest.getPageInfo" => {
+            let page = arg_u64_loose(req, 0).unwrap_or(1).clamp(1, 4) as u32;
+            ctx.read_profile(|p| {
+                let st = get_mode_state(p, "tivo_contest");
+                let my_pos = st.get("pos").and_then(PlayerJson::as_i64).unwrap_or(
+                    if st_u64(&st, "signed_up", 0) > 0 {
+                        1
+                    } else {
+                        -1
+                    },
+                );
+                build_contest_page_info(snap, now_ts, page, my_pos, p)
+            })
         }
-        "contest.getPageInfo" => rpc_ok(snap_amf("contest.getPageInfo(1)", now_ts)),
-        "contest.getAuditionRecord" | "contest.getPromotionReport" => {
-            rpc_ok(snap_amf("contest.getAuditionRecord", now_ts))
+        "contest.getAuditionRecord" => rpc_ok(snap_amf("contest.getAuditionRecord", now_ts)),
+        "contest.getPromotionReport" => rpc_ok(vmap!(
+            "report" => Value::empty_array(),
+            "noFight" => true,
+        )),
+        "contest.getBattleRecordByRecordId" => {
+            let brid = arg_u64_loose(req, 0).unwrap_or(0);
+            rpc_ok(lookup_recorded_battle_amf(ctx, brid))
         }
         "contest.getPromotionInfo" => rpc_ok(snap_amf("contest.getPromotionInfo", now_ts)),
         "contest.getTempleInfo" => rpc_ok(snap_amf("contest.getTempleInfo", now_ts)),
@@ -191,8 +212,10 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
             |_, ()| Value::String("ok".into()),
         ),
         "contest.challenge" | "contest.attack" => {
-            let target = arg_u64_loose(req, 0).unwrap_or(0);
-            let Some(btl) = run_tivo_battle(ctx, target, 710_002, "LôiĐài_ĐốiThủ", 110, 600_000)
+            let target_pos = arg_u64_loose(req, 0).unwrap_or(1).clamp(1, 32);
+            let target_pid = arg_u64_loose(req, 2).unwrap_or(0);
+            let Some(btl) =
+                run_tivo_battle(ctx, target_pid, 710_002, "LôiĐài_ĐốiThủ", 110, 600_000)
             else {
                 return rpc_err("player_not_found");
             };
@@ -201,6 +224,10 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                     let mut st = get_mode_state(p, "tivo_contest");
                     let wins = st_u64(&st, "wins", 0) + u64::from(btl.is_win);
                     st.insert("wins".into(), PlayerJson::from(wins));
+                    st.insert("challenge_time".into(), PlayerJson::from(now_ts));
+                    if btl.is_win {
+                        st.insert("pos".into(), PlayerJson::from(target_pos));
+                    }
                     save_mode_state(p, "tivo_contest", st);
                     p.grant_currency(CurrencyType::Gold, if btl.is_win { 60 } else { 20 }, now_ts);
                     p.grant_currency(CurrencyType::Copper, 50_000, now_ts);
@@ -209,6 +236,9 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 |_, ()| {
                     vmap!(
                         "ret" => "ok",
+                        "result" => i32::from(btl.is_win),
+                        "challenge_time" => u64_to_amf3(now_ts),
+                        "battleRecord" => btl.fight_amf.clone(),
                         "brid" => u64_to_amf3(btl.brid),
                         "appraisal" => btl.appraisal.as_str(),
                         "fightStr" => btl.fight_amf.clone(),
@@ -218,7 +248,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
         }
 
         // ====================================================================
-        // 3. lordwar (Quần Hùng Tranh Bá)
+        // 2. lordwar (Quần Hùng Tranh Bá)
         // ====================================================================
         "lordwar.getLordInfo" => ctx.read_profile(|p| {
             let st = get_mode_state(p, "tivo_lordwar");
@@ -229,14 +259,27 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 if let Some(wt) = st.get("worship_time").and_then(PlayerJson::as_u64) {
                     obj.insert("worship_time".into(), PlayerJson::from(wt));
                 }
+                if let Some(ut) = st.get("update_fmt_time").and_then(PlayerJson::as_u64) {
+                    obj.insert("update_fmt_time".into(), PlayerJson::from(ut));
+                }
             }
             player_json_to_amf3(&j)
         }),
-        "lordwar.enterLordwar"
-        | "lordwar.leaveLordwar"
-        | "lordwar.updateFightInfo"
-        | "lordwar.clearFmtCd" => rpc_ok_str(),
+        "lordwar.enterLordwar" | "lordwar.leaveLordwar" | "lordwar.clearFmtCd" => rpc_ok_str(),
+        "lordwar.updateFightInfo" => ctx.mutate_sync_user(
+            |p| {
+                let mut st = get_mode_state(p, "tivo_lordwar");
+                st.insert("update_fmt_time".into(), PlayerJson::from(now_ts));
+                save_mode_state(p, "tivo_lordwar", st);
+                Ok(())
+            },
+            |_, ()| vmap!("update" => "ok", "time" => u64_to_amf3(now_ts)),
+        ),
         "lordwar.getPromotionInfo" => rpc_ok(snap_amf("lordwar.getPromotionInfo", now_ts)),
+        "lordwar.getPromotionBtl" => rpc_ok(vmap!("ret" => "ok", "report" => Value::empty_array())),
+        "lordwar.getBattleDataOfUser" => rpc_ok(formation_for_args(ctx, req)),
+        "lordwar.serverReward" => rpc_ok(vmap!("ret" => "ok")),
+        "lordwar.recordAdInfo" => rpc_ok(Value::empty_array()),
         "lordwar.getTempleInfo" => rpc_ok(snap_amf("lordwar.getTempleInfo", now_ts)),
         "lordwar.getMyteamInfo" => rpc_ok(snap_amf("lordwar.getMyteamInfo", now_ts)),
         "lordwar.getMyRecord" => rpc_ok(snap_amf("lordwar.getMyRecord", now_ts)),
@@ -276,144 +319,6 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 save_mode_state(p, "tivo_lordwar", st);
                 p.grant_currency(CurrencyType::Gold, 60, now_ts);
                 p.grant_currency(CurrencyType::Copper, 60_000, now_ts);
-                Ok(())
-            },
-            |_, ()| Value::String("ok".into()),
-        ),
-
-        // ====================================================================
-        // 4. worldRank (Vương Giả Đỉnh)
-        // ====================================================================
-        "worldRank.getInfo" => ctx.read_profile(|p| {
-            let st = get_mode_state(p, "tivo_worldrank");
-            let Some(mut j) = snap.rpc_rebased("worldRank.getInfo", now_ts) else {
-                return Value::empty_array();
-            };
-            if let PlayerJson::Object(ref mut obj) = j {
-                let score = st_u64(&st, "score", 0);
-                let point = st_u64(&st, "point", 0);
-                obj.insert("score".into(), PlayerJson::from(score));
-                obj.insert("max_score".into(), PlayerJson::from(score));
-                obj.insert("point".into(), PlayerJson::from(point));
-                obj.insert("is_skip".into(), PlayerJson::from(st_u64(&st, "is_skip", 0)));
-                let daily_ids: Vec<PlayerJson> = st_obj(&st, "daily_tasks")
-                    .keys()
-                    .filter_map(|k| k.parse::<u32>().ok().map(PlayerJson::from))
-                    .collect();
-                obj.insert(
-                    "task_info".into(),
-                    PlayerJson::Object(BTreeMap::from([
-                        ("atk_num".into(), PlayerJson::from(st_u64(&st, "atk_num", 0))),
-                        ("suc_num".into(), PlayerJson::from(st_u64(&st, "suc_num", 0))),
-                        ("atk_num_today".into(), PlayerJson::from(st_u64(&st, "atk_num", 0))),
-                        ("suc_num_today".into(), PlayerJson::from(st_u64(&st, "suc_num", 0))),
-                        (
-                            "rewarded".into(),
-                            PlayerJson::Object(BTreeMap::from([
-                                ("daily".into(), PlayerJson::Array(daily_ids)),
-                                ("forever".into(), PlayerJson::Array(Vec::new())),
-                            ])),
-                        ),
-                    ])),
-                );
-            }
-            player_json_to_amf3(&j)
-        }),
-        "worldRank.getAllSkillInfo" => rpc_ok(snap_amf("worldRank.getAllSkillInfo", now_ts)),
-        "worldRank.getRankList" => {
-            ctx.read_profile(|p| snap_with_self("worldRank.getRankList(1)", p, now_ts))
-        }
-        "worldRank.getTopUser" => rpc_ok(snap_amf("worldRank.getTopUser(1)", now_ts)),
-        "worldRank.getTopUserHis" => rpc_ok(snap_amf("worldRank.getTopUserHis(1)", now_ts)),
-        "worldRank.getTeamInfo" => rpc_ok(snap_amf("seperateTeam.getServerInfo(1)", now_ts)),
-        "worldRank.setIsSkip" => {
-            let flag = req.args.first().and_then(Value::as_i64).unwrap_or(0).clamp(0, 1) as u32;
-            ctx.mutate_sync_user(
-                |p| {
-                    let mut st = get_mode_state(p, "tivo_worldrank");
-                    st.insert("is_skip".into(), PlayerJson::from(flag));
-                    save_mode_state(p, "tivo_worldrank", st);
-                    Ok(())
-                },
-                |_, ()| Value::String("ok".into()),
-            )
-        }
-        "worldRank.promoteSkill" => ctx.mutate_sync_user(
-            |p| {
-                p.consume_currency(CurrencyType::Copper, 50_000, now_ts)?;
-                Ok(())
-            },
-            |_, ()| Value::String("ok".into()),
-        ),
-        "worldRank.buyAtkNum" => {
-            let cnt = arg_u64_loose(req, 0).unwrap_or(1).clamp(1, 20);
-            ctx.mutate_sync_user(
-                |p| {
-                    p.consume_currency(CurrencyType::Gold, cnt * 50, now_ts)?;
-                    let mut st = get_mode_state(p, "tivo_worldrank");
-                    st.insert("buy_num".into(), PlayerJson::from(st_u64(&st, "buy_num", 0) + cnt));
-                    save_mode_state(p, "tivo_worldrank", st);
-                    Ok(())
-                },
-                |_, ()| Value::String("ok".into()),
-            )
-        }
-        "worldRank.match" | "worldRank.attack" => {
-            let Some(btl) = run_tivo_battle(ctx, 0, 710_003, "VươngGiả_ĐốiThủ", 120, 700_000) else {
-                return rpc_err("player_not_found");
-            };
-            ctx.mutate_sync_user(
-                |p| {
-                    let mut st = get_mode_state(p, "tivo_worldrank");
-                    let sc = st_u64(&st, "score", 0) + if btl.is_win { 30 } else { 10 };
-                    let pt = st_u64(&st, "point", 0) + if btl.is_win { 20 } else { 5 };
-                    st.insert("score".into(), PlayerJson::from(sc));
-                    st.insert("point".into(), PlayerJson::from(pt));
-                    st.insert("atk_num".into(), PlayerJson::from(st_u64(&st, "atk_num", 0) + 1));
-                    st.insert(
-                        "suc_num".into(),
-                        PlayerJson::from(st_u64(&st, "suc_num", 0) + u64::from(btl.is_win)),
-                    );
-                    save_mode_state(p, "tivo_worldrank", st);
-                    p.grant_currency(CurrencyType::Gold, 40, now_ts);
-                    p.grant_currency(CurrencyType::Copper, 40_000, now_ts);
-                    Ok((sc, pt))
-                },
-                |_, (sc, pt)| {
-                    vmap!(
-                        "ret" => "ok",
-                        "brid" => u64_to_amf3(btl.brid),
-                        "appraisal" => btl.appraisal.as_str(),
-                        "fightStr" => btl.fight_amf.clone(),
-                        "score" => sc as i32,
-                        "point" => pt as i32,
-                    )
-                },
-            )
-        }
-        "worldRank.recvTaskReward" | "worldRank.fetchTaskReward" => {
-            let rid = arg_u64_loose(req, 0).unwrap_or(1) as u32;
-            ctx.mutate_sync_user(
-                |p| {
-                    let mut st = get_mode_state(p, "tivo_worldrank");
-                    claim_mode_id(&mut st, "daily_tasks", rid)?;
-                    save_mode_state(p, "tivo_worldrank", st);
-                    p.grant_currency(CurrencyType::Gold, 100, now_ts);
-                    Ok(())
-                },
-                |_, ()| Value::String("ok".into()),
-            )
-        }
-        "worldRank.recvDailyReward" | "worldRank.fetchRankReward" => ctx.mutate_sync_user(
-            |p| {
-                let today = gserver_player::utc7_day_index(now_ts);
-                let mut st = get_mode_state(p, "tivo_worldrank");
-                if st_u64(&st, "rank_rw_day", u64::MAX) == today {
-                    return Err(PlayerError::InvalidParameter("already_claimed".into()));
-                }
-                st.insert("rank_rw_day".into(), PlayerJson::from(today));
-                save_mode_state(p, "tivo_worldrank", st);
-                p.grant_currency(CurrencyType::Gold, 150, now_ts);
                 Ok(())
             },
             |_, ()| Value::String("ok".into()),

@@ -1476,59 +1476,55 @@ impl PlayerProfile {
         })
     }
 
-    fn count_unequipped_dups(&self, target_item_id: u64, tid: u32) -> u32 {
-        let Ok((_, bt)) = classify_template_id(tid) else {
-            return 0;
-        };
-        self.inventory
-            .bags
-            .get(&bt)
-            .map(|slot_map| {
-                slot_map
-                    .values()
-                    .filter(|it| {
-                        it.item_template_id == tid
-                            && it.item_id != target_item_id
-                            && !it.is_locked()
-                            && !self.formation.is_item_equipped(it.item_id)
-                    })
-                    .map(|it| it.item_num)
-                    .fold(0u32, |acc, n| acc.saturating_add(n))
-            })
-            .unwrap_or(0)
+    fn is_virgin_dup(&self, it: &crate::bag::BagItem, skip_id: u64, tid: u32) -> bool {
+        it.item_template_id == tid
+            && it.item_id != skip_id
+            && !it.is_locked()
+            && !self.formation.is_item_equipped(it.item_id)
+            && va_u32(it, "reinforce_level", 1) <= 1
+            && va_u32(it, "progress_level", 0) == 0
     }
 
-    fn consume_unequipped_dups(
-        &mut self,
-        target_item_id: u64,
-        tid: u32,
-        need: u32,
-    ) -> Result<BagDelta> {
+    fn resolve_dup_tid(&self, skip_id: u64, tid: u32, need: u32) -> u32 {
+        let base = gserver_data::equip_progression::base_progress_material_tid(tid);
+        if base != tid
+            && self.count_unequipped_dups(skip_id, base) < need
+            && self.count_unequipped_dups(skip_id, tid) >= need
+        {
+            tid
+        } else {
+            base
+        }
+    }
+
+    fn count_unequipped_dups(&self, skip_id: u64, tid: u32) -> u32 {
+        classify_template_id(tid)
+            .ok()
+            .and_then(|(_, bt)| self.inventory.bags.get(&bt))
+            .map_or(0, |m| {
+                m.values()
+                    .filter(|it| self.is_virgin_dup(it, skip_id, tid))
+                    .fold(0u32, |a, it| a.saturating_add(it.item_num))
+            })
+    }
+
+    fn consume_unequipped_dups(&mut self, skip_id: u64, tid: u32, need: u32) -> Result<BagDelta> {
         if need == 0 {
             return Ok(BagDelta::new());
         }
         let (_, bt) = classify_template_id(tid)?;
-        let candidates: Vec<(u32, u32)> = self
+        let cands: Vec<(u32, u32)> = self
             .inventory
             .bags
             .get(&bt)
-            .map(|slot_map| {
-                slot_map
-                    .iter()
-                    .filter(|(_, it)| {
-                        it.item_template_id == tid
-                            && it.item_id != target_item_id
-                            && !it.is_locked()
-                            && !self.formation.is_item_equipped(it.item_id)
-                    })
+            .map(|m| {
+                m.iter()
+                    .filter(|(_, it)| self.is_virgin_dup(it, skip_id, tid))
                     .map(|(&gid, it)| (gid, it.item_num))
                     .collect()
             })
             .unwrap_or_default();
-        let avail: u32 = candidates
-            .iter()
-            .map(|&(_, n)| n)
-            .fold(0u32, u32::saturating_add);
+        let avail = cands.iter().fold(0u32, |a, &(_, n)| a.saturating_add(n));
         if avail < need {
             return Err(PlayerError::InsufficientItemCount {
                 template_id: tid,
@@ -1536,9 +1532,8 @@ impl PlayerProfile {
                 required: u64::from(need),
             });
         }
-        let mut rem = need;
-        let mut delta = BagDelta::new();
-        for (gid, qty) in candidates {
+        let (mut rem, mut delta) = (need, BagDelta::new());
+        for (gid, qty) in cands {
             if rem == 0 {
                 break;
             }
@@ -1576,9 +1571,12 @@ impl PlayerProfile {
         } else {
             10_012u32
         };
+        let first_dup =
+            gserver_data::equip_progression::treasure_advance_cost(cur_lv).map_or(0, |r| r.0);
+        let dup_tid = self.resolve_dup_tid(item_id, snap.item_template_id, first_dup);
         let mut avail_stone = self.inventory.count_by_template(stone_tid);
         let mut avail_copper = self.currency(CurrencyType::Copper);
-        let mut avail_dups = self.count_unequipped_dups(item_id, snap.item_template_id);
+        let mut avail_dups = self.count_unequipped_dups(item_id, dup_tid);
         let step_limit = if one_key { 5u32 } else { 1u32 };
 
         let (mut steps, mut total_stones, mut total_dups, mut total_copper) =
@@ -1612,7 +1610,7 @@ impl PlayerProfile {
             if avail_dups < need_dup {
                 if steps == 0 {
                     return Err(PlayerError::InsufficientItemCount {
-                        template_id: snap.item_template_id,
+                        template_id: dup_tid,
                         available: u64::from(avail_dups),
                         required: u64::from(need_dup),
                     });
@@ -1644,11 +1642,7 @@ impl PlayerProfile {
             );
         }
         if total_dups > 0 {
-            bag_deltas.merge(self.consume_unequipped_dups(
-                item_id,
-                snap.item_template_id,
-                total_dups,
-            )?);
+            bag_deltas.merge(self.consume_unequipped_dups(item_id, dup_tid, total_dups)?);
         }
         let progress_level = self.mutate_item_and_finish(item_id, &mut bag_deltas, |it| {
             let next = (cur_lv + steps).min(max_lv);
@@ -1782,9 +1776,10 @@ impl PlayerProfile {
         };
 
         let stone_tid = 10_014u32;
+        let dup_tid = self.resolve_dup_tid(item_id, snap.item_template_id, first_dup);
         let mut avail_stone = self.inventory.count_by_template(stone_tid);
         let mut avail_copper = self.currency(CurrencyType::Copper);
-        let mut avail_dups = self.count_unequipped_dups(item_id, snap.item_template_id);
+        let mut avail_dups = self.count_unequipped_dups(item_id, dup_tid);
         let mut avail_awake_coin = self.currency(CurrencyType::AwakeArmCoin);
         let step_limit = if one_key { 10u32 } else { 1u32 };
 
@@ -1830,7 +1825,7 @@ impl PlayerProfile {
                         });
                     }
                     return Err(PlayerError::InsufficientItemCount {
-                        template_id: snap.item_template_id,
+                        template_id: dup_tid,
                         available: u64::from(avail_dups),
                         required: u64::from(first_dup),
                     });
@@ -1853,11 +1848,7 @@ impl PlayerProfile {
             );
         }
         if total_dups > 0 {
-            bag_deltas.merge(self.consume_unequipped_dups(
-                item_id,
-                snap.item_template_id,
-                total_dups,
-            )?);
+            bag_deltas.merge(self.consume_unequipped_dups(item_id, dup_tid, total_dups)?);
         }
 
         let (reinforce_level, progress_level) =

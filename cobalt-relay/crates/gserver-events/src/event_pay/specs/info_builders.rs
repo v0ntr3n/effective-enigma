@@ -226,6 +226,7 @@ pub(crate) enum FieldSpec {
     PassScore(u64),
     NonZeroBool(&'static str),
     Nested(&'static str),
+    DailyTaskMap(&'static str, bool),
     NestedEmptyObjs(&'static str, &'static [&'static str]),
     NestedDefaults(&'static str, &'static [(&'static str, u32)]),
     EdictDefaults(&'static str, u32),
@@ -275,6 +276,14 @@ impl FieldSpec {
             }
             Self::NonZeroBool(k) => Value::Bool(obj_u64(st, k, 0) > 0),
             Self::Nested(k) => nested_amf_ref(st, k),
+            Self::DailyTaskMap(k, is_nine_years) => {
+                crate::gameplay_dispatch::build_daily_event_task_map_amf(
+                    st,
+                    k,
+                    is_nine_years,
+                    now_ts,
+                )
+            }
             Self::NestedEmptyObjs(k, keys) => {
                 let src = nested_ref(st, k);
                 let mut out: BTreeMap<String, Value> = src
@@ -397,7 +406,10 @@ pub(crate) const WEEK_FUND_FIELDS: &[(&str, FieldSpec)] = &[
 ];
 pub(crate) const WEEKLY_PASS_FIELDS: &[(&str, FieldSpec)] = &[
     ("score", FieldSpec::PassScore(50)),
-    ("daily_task_finish", FieldSpec::ConstInt(5)),
+    (
+        "daily_task_finish",
+        FieldSpec::Int("daily_task_finish", 5, 0),
+    ),
     ("recharge", FieldSpec::Int("recharge", 0, 0)),
     ("vaScore", FieldSpec::Nested("vaScore")),
     ("vaTask", FieldSpec::Nested("vaTask")),

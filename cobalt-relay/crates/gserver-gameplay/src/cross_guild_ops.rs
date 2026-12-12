@@ -67,9 +67,11 @@ impl CrossGuildEngine {
         }
         player.cross_guild_level = guild.guild_level;
         guild.state_seq = guild.state_seq.saturating_add(1);
+        player.clan_contri = player.clan_contri.saturating_add(gain_contri);
         player.cross_guild_coin = player.cross_guild_coin.saturating_add(gain_contri);
         let pushes = vec![PlayerState::build_user_update_push(
             [
+                ("guild_point", DtoValue::from(player.clan_contri)),
                 ("cross_guild_coin", DtoValue::from(player.cross_guild_coin)),
                 ("copper", DtoValue::from(player.copper)),
                 ("gold", DtoValue::from(player.gold)),
@@ -106,7 +108,7 @@ impl CrossGuildEngine {
         if member.va_reward_type.contains(&box_clamped) {
             return Ok((DtoValue::from("processed"), Vec::new()));
         }
-        let pushes = grant_rewards_to_player(
+        let mut pushes = grant_rewards_to_player(
             player,
             &[
                 RewardEntry::Copper(20_000),
@@ -117,7 +119,18 @@ impl CrossGuildEngine {
             ],
             now_ts,
         )?;
+        let gain_contri = u64::from(box_clamped) * 200;
+        player.clan_contri = player.clan_contri.saturating_add(gain_contri);
+        player.cross_guild_coin = player.cross_guild_coin.saturating_add(gain_contri);
+        pushes.push(PlayerState::build_user_update_push(
+            [
+                ("guild_point", DtoValue::from(player.clan_contri)),
+                ("cross_guild_coin", DtoValue::from(player.cross_guild_coin)),
+            ],
+            now_ts,
+        ));
         let member_mut = guild.members.get_mut(&player.uid).expect("checked");
+        member_mut.contri_total = member_mut.contri_total.saturating_add(gain_contri);
         member_mut.reward_day_bucket = day;
         member_mut.va_reward_type.insert(box_clamped);
         guild.state_seq = guild.state_seq.saturating_add(1);

@@ -70,8 +70,8 @@ pub(crate) static EVENT_INFO_SPECS: &[EventInfoSpec] = &[
         methods: &["activityActiveTaskShop.getTaskInfo"],
         state_key: "active_task_shop",
         fields: &[
-            ("daily_execution", FieldSpec::ConstInt(500)),
-            ("active_point", FieldSpec::ConstInt(1_000)),
+            ("daily_execution", FieldSpec::Int("daily_execution", 0, 0)),
+            ("active_point", FieldSpec::Int("active_point", 0, 0)),
             ("daily_task_list", FieldSpec::Nested("daily_task_list")),
             ("active_task_list", FieldSpec::Nested("active_task_list")),
         ],
@@ -160,7 +160,7 @@ pub(crate) static EVENT_INFO_SPECS: &[EventInfoSpec] = &[
                     ("all_status", FieldSpec::Bool("edict_all", false)),
                 ]),
             ),
-            ("task", FieldSpec::Nested("task")),
+            ("task", FieldSpec::DailyTaskMap("task", true)),
             (
                 "total_recharge",
                 FieldSpec::SubMap(&[
@@ -251,7 +251,7 @@ pub(crate) static EVENT_INFO_SPECS: &[EventInfoSpec] = &[
             ("act_day", FieldSpec::Int("act_day", 1, 1)),
             ("edict_info", FieldSpec::Nested("edict_info")),
             ("sign_info", FieldSpec::Nested("sign_info")),
-            ("task_info", FieldSpec::Nested("task_info")),
+            ("task_info", FieldSpec::DailyTaskMap("task_info", false)),
             (
                 "gift_info",
                 FieldSpec::NestedDefaults("gift_info", &[("1", 0), ("2", 0)]),

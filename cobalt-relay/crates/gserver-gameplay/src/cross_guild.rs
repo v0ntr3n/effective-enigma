@@ -394,6 +394,14 @@ impl CrossGuildEngine {
             ("guild_name", DtoValue::from(guild.guild_name.as_str())),
             ("guild_level", DtoValue::from(guild.guild_level)),
             ("join_time", DtoValue::from(member.join_time)),
+            (
+                "contri_point",
+                DtoValue::from(
+                    all_players
+                        .get(&member.uid)
+                        .map_or(member.contri_total, |p| p.clan_contri),
+                ),
+            ),
             ("contri_total", DtoValue::from(member.contri_total)),
             ("contri_type", DtoValue::from(contri_type)),
             ("guild_progress", DtoValue::from(daily_progress)),
@@ -903,6 +911,16 @@ impl CrossGuildEngine {
         let member = guild.members.get_mut(&player.uid).expect("checked");
         member.last_sign_day = day;
         member.sign_num += 1;
+        member.contri_total = member.contri_total.saturating_add(300);
+        player.clan_contri = player.clan_contri.saturating_add(300);
+        player.cross_guild_coin = player.cross_guild_coin.saturating_add(300);
+        pushes.push(PlayerState::build_user_update_push(
+            [
+                ("guild_point", DtoValue::from(player.clan_contri)),
+                ("cross_guild_coin", DtoValue::from(player.cross_guild_coin)),
+            ],
+            now_ts,
+        ));
         guild.curr_exp = guild.curr_exp.saturating_add(Self::SIGN_EXP);
         while guild.guild_level < 10 {
             let Some(&req) = Self::LEVEL_UP_SCORES.get((guild.guild_level - 1) as usize) else {

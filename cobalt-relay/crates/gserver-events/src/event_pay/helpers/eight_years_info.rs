@@ -43,20 +43,30 @@ pub(crate) fn build_eight_years_info(profile: &PlayerProfile, now_ts: u64) -> Va
             .entry(gid.to_string())
             .or_insert_with(|| PlayerJson::from(0u32));
     }
-    let task_claimed = if obj_u64(m, "task_day_bucket", u64::MAX) == today {
+    let same_day = obj_u64(m, "task_day_bucket", u64::MAX) == today;
+    let task_claimed = if same_day {
         nested_ref(m, "task_claimed")
     } else {
         empty_json_map()
     };
-    let task_entries: Vec<(String, Value)> = (1..=15u32)
-        .map(|tid| {
+    let task_progress = if same_day {
+        nested_ref(m, "task_progress")
+    } else {
+        empty_json_map()
+    };
+    let task_entries: Vec<(String, Value)> = crate::gameplay_dispatch::EIGHT_YEARS_TASKS
+        .iter()
+        .map(|&(tid, goal)| {
             let tk = tid.to_string();
+            let rate = obj_u64(task_progress, &tk, 0) as u32;
             let st = if obj_bool(task_claimed, &tk, false) {
                 3
+            } else if rate >= goal {
+                2
             } else {
                 1
             };
-            (tk, vmap!("rate" => 0, "status" => st))
+            (tk, vmap!("rate" => rate as i32, "status" => st))
         })
         .collect();
     let lucky_daily_claimed = obj_u64(m, "lucky_daily_day", u64::MAX) == today

@@ -14,6 +14,8 @@ mod helpers;
 mod tivo_solo_modes;
 mod tivo_team_modes;
 mod trial_road;
+mod world_arena_ops;
+mod world_rank_ops;
 mod world_territory_modes;
 mod world_war_and_rob;
 
@@ -35,6 +37,8 @@ pub(super) fn try_handle_pvp_cross_modes_rpc(
     trial_road::try_handle(ctx, req, m)
         .or_else(|| fragseize_rob::try_handle(ctx, req, m))
         .or_else(|| clan_boss::try_handle(ctx, req, m))
+        .or_else(|| world_arena_ops::try_handle(ctx, req, m))
+        .or_else(|| world_rank_ops::try_handle(ctx, req, m))
         .or_else(|| tivo_solo_modes::try_handle(ctx, req, m))
         .or_else(|| tivo_team_modes::try_handle(ctx, req, m))
         .or_else(|| guild_army_ops::try_handle(ctx, req, m))

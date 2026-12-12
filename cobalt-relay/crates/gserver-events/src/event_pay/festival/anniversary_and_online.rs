@@ -405,16 +405,14 @@ pub(super) fn try_handle(
                             cell.insert(tier.into(), PlayerJson::Bool(true));
                             sub.insert(k, PlayerJson::Object(cell));
                         }
-                        st.insert("edict_score".into(), PlayerJson::from(obj_u64(&st, "edict_score", 0).saturating_add(20)));
                     }
                     "activity9Years.recvTaskReward" => {
-                        let mut cell = obj_nested(&sub, &k);
-                        if obj_u64(&cell, "status", 0) >= 3 {
-                            return Err(PlayerError::InvalidParameter("already_claimed".into()));
-                        }
-                        cell.insert("rate".into(), PlayerJson::from(1u32));
-                        cell.insert("status".into(), PlayerJson::from(3u32));
-                        sub.insert(k, PlayerJson::Object(cell));
+                        crate::gameplay_dispatch::event_task_credits::claim_nine_years_task_reward(
+                            &mut st,
+                            &mut sub,
+                            explicit_rid,
+                            now_ts,
+                        )?;
                     }
                     "activity9Years.recvBook" => {
                         if obj_bool(&sub, "is_book_recv", false) && explicit_rid.is_none() {

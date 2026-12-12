@@ -133,19 +133,40 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, m: &str) -> RpcResult {
         }),
 
         "activitytask.getInfo" => ctx.read_profile(|p| {
-            let rot = nested_ref(sub_obj_ref(p, "rotating_event_state"), "activitytask");
+            let rot_root = sub_obj_ref(p, "rotating_event_state");
+            let rot = nested_ref(rot_root, "activitytask");
+            let counts = nested_ref(rot_root, "activitytask_counts");
             let mut by_type: BTreeMap<i32, Vec<Value>> = BTreeMap::new();
             for k in rot.keys() {
                 let parts: Vec<&str> = k.split('_').collect();
                 if parts.len() >= 3 {
-                    if let (Ok(t), Ok(id)) = (parts[parts.len() - 2].parse::<i32>(), parts[parts.len() - 1].parse::<i32>()) {
-                        by_type.entry(t).or_default().push(vmap!("id" => id, "is_reward" => 1));
+                    if let (Ok(t), Ok(id)) = (
+                        parts[parts.len() - 2].parse::<i32>(),
+                        parts[parts.len() - 1].parse::<i32>(),
+                    ) {
+                        by_type
+                            .entry(t)
+                            .or_default()
+                            .push(vmap!("id" => id, "is_reward" => 1));
                     }
+                }
+            }
+            for k in counts.keys() {
+                if let Ok(t) = k.parse::<i32>() {
+                    by_type.entry(t).or_default();
                 }
             }
             let out: Vec<Value> = by_type
                 .into_iter()
-                .map(|(t, recs)| vmap!("type" => t, "num" => 1, "reward_record" => Value::dense_array(recs)))
+                .map(|(t, recs)| {
+                    let num = obj_u64(counts, &t.to_string(), if recs.is_empty() { 0 } else { 1 })
+                        as i32;
+                    vmap!(
+                        "type" => t,
+                        "num" => num,
+                        "reward_record" => Value::dense_array(recs),
+                    )
+                })
                 .collect();
             Value::dense_array(out)
         }),

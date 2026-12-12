@@ -385,9 +385,7 @@ impl PlayerProfile {
         let jewel = self
             .currency(CurrencyType::JewelNum)
             .max(self.currency(CurrencyType::AwakeArmCoin));
-        let clan = self
-            .currency(CurrencyType::ClanContri)
-            .max(self.currency(CurrencyType::GuildPoint));
+        let clan = self.effective_guild_point();
         let world_coin = self
             .currency(CurrencyType::WorldCoin)
             .max(self.currency(CurrencyType::WorldTeamCoin));
@@ -402,6 +400,7 @@ impl PlayerProfile {
             ("awake_coin", jewel),
             ("guild_point", clan),
             ("clan_contri", clan),
+            ("grain", self.currency(CurrencyType::Grain)),
             (
                 "god_animal_coin",
                 self.currency(CurrencyType::GodanimalCoin),

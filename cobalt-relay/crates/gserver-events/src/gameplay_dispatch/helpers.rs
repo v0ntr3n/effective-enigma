@@ -283,6 +283,12 @@ pub fn assemble_ordered_caller_envelopes_for_method(
                     | "tmUser.updateUser"
                     | "dailytask.updateTask"
                     | "tmDailytask.updateTask"
+                    | "activity9Years.updateTask"
+                    | "tmActivity9Years.updateTask"
+                    | "activitySecretEdict.updateTask"
+                    | "tmActivitySecretEdict.updateTask"
+                    | "re.activityHeroesTreasure.completeTask"
+                    | "tmRe.activityHeroesTreasure.completeTask"
                     | "dailyDiscount.normalUpdate"
                     | "tmDailyDiscount.normalUpdate"
                     | "dailyDiscount.preBuyUpdate"
@@ -508,6 +514,7 @@ pub fn apply_daily_task_credits(
     ctx: &DailyTaskCreditCtx<'_>,
     out_pushes: &mut Vec<gserver_protocol::S2cEnvelope>,
 ) {
+    super::event_task_credits::apply_event_task_credits(store, ctx, out_pushes);
     let credits = daily_task_credits_for_rpc(ctx.norm_method, ctx.req, ctx.ret);
     if credits.is_empty() {
         return;

@@ -70,13 +70,12 @@ fn build_wc_pedestal_entry(
         } else {
             2_900_162
         };
-        let self_pid = p.pid.parse::<u64>().unwrap_or(p.uid);
         let utid = clamp_wc_utid(p.utid, is_tm);
         let dress_id = clamp_wc_dress(p.dress_id, is_tm);
         return vmap!(
             "grade" => grade as i32,
             "npc_id" => 0,
-            "pid" => u64_to_amf3(self_pid),
+            "pid" => p.pid.as_str(),
             "server_id" => self_sid as i32,
             "va_info" => vmap!(
                 "fight_force" => u64_to_amf3(p.fc.max(1)),
@@ -170,7 +169,11 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
             ctx.read_profile(|p| {
                 let (praise_num, va_praise) = read_world_champion_praise_amf3(p, today);
                 let st = wc_state_map(p);
-                let cur_pos = wc_state_u64(&st, "pos", 1).clamp(1, 64) as i32;
+                let cur_pos = st
+                    .get("pos")
+                    .and_then(PlayerJson::as_i64)
+                    .map_or(-1i32, |v| v.clamp(1, 64) as i32);
+                let rank_val = if cur_pos > 0 { cur_pos } else { 1 };
                 let update_fmt_time = wc_state_u64(&st, "update_fmt_time", 0);
                 let challenge_time = wc_state_u64(&st, "challenge_time", 0);
                 let support_pos = wc_state_u64(&st, "support_pos", 0) as i32;
@@ -178,7 +181,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                     ("ret", Value::String("ok".into())),
                     ("stage", Value::Int(1)),
                     ("round", Value::Int(1)),
-                    ("rank", Value::Int(cur_pos)),
+                    ("rank", Value::Int(rank_val)),
                     ("score", Value::Int(1000)),
                     ("win_num", Value::Int(0)),
                     ("atk_num", Value::Int(5)),
@@ -207,7 +210,10 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
             let rows = TivoWorldSnapshot::global().world_rank_rows();
             ctx.read_profile(|p| {
                 let st = wc_state_map(p);
-                let my_pos = wc_state_u64(&st, "pos", 1).clamp(1, 64) as u32;
+                let my_pos = st
+                    .get("pos")
+                    .and_then(PlayerJson::as_u64)
+                    .map_or(0u32, |v| v.clamp(1, 64) as u32);
                 let mut page_map = Vec::with_capacity(8);
                 for pos in start..start + 8 {
                     let entry = build_wc_pedestal_entry(grade, pos, my_pos, p, rows, is_tm);
@@ -233,6 +239,25 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
 
         "worldChampion.getAuditionRecord" => rpc_ok(Value::empty_array()),
 
+        "worldChampion.getPromotionReport" => rpc_ok(vmap!(
+            "report" => Value::empty_array(),
+            "noFight" => true,
+        )),
+
+        "worldChampion.getBattleRecordByRecordId" => {
+            let brid = arg_u64_wc(req, 0).unwrap_or(0);
+            let out = if brid > 0 {
+                ctx.gameplay
+                    .copy
+                    .get_record_blob(brid)
+                    .map(Value::ByteArray)
+                    .unwrap_or_else(Value::empty_array)
+            } else {
+                Value::empty_array()
+            };
+            rpc_ok(out)
+        }
+
         "worldChampion.updateFightInfo" => ctx.mutate_sync_user(
             |p| {
                 let mut st = wc_state_map(p);
@@ -244,7 +269,17 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
             |_, fc| vmap!("ret" => "ok", "fight_force" => u64_to_amf3(fc)),
         ),
 
-        "worldChampion.challenge" | "worldChampion.userAttack" => {
+        "worldChampion.userAttack" => {
+            let target_pid = arg_u64_wc(req, 1).unwrap_or(0);
+            let Some(btl) =
+                run_tivo_battle(ctx, target_pid, 720_010, "Đấu Sĩ Thời Quang", 150, 800_000)
+            else {
+                return rpc_err("player_not_found");
+            };
+            rpc_ok(btl.fight_amf)
+        }
+
+        "worldChampion.challenge" => {
             let target_pos = arg_u64_wc(req, 1).unwrap_or(2).clamp(1, 64) as u32;
             let target_pid = arg_u64_wc(req, 3).unwrap_or(0);
             let Some(btl) =

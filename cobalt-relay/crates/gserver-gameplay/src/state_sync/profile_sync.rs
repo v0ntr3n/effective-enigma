@@ -112,9 +112,8 @@ pub fn profile_to_gameplay_state_with_store(
     gp.energy_time = profile.energy_time;
     gp.tower_num = profile.currency(CurrencyType::TowerCoin);
     gp.business_coin = profile.currency(CurrencyType::BusinessCoin);
-    gp.clan_contri = profile
-        .currency(CurrencyType::ClanContri)
-        .max(profile.currency(CurrencyType::GuildPoint));
+    gp.clan_contri = profile.effective_guild_point();
+    gp.grain = profile.currency(CurrencyType::Grain);
     gp.boss_coin = profile.currency(CurrencyType::BossCoin);
     gp.awake_coin = profile
         .currency(CurrencyType::AwakeArmCoin)
@@ -359,6 +358,13 @@ pub fn sync_gameplay_back_to_profile(
     profile
         .currencies
         .insert(CurrencyType::GuildPoint, gp.clan_contri);
+    profile.currencies.insert(CurrencyType::Grain, gp.grain);
+    if !profile.va_config.contains_key("_migrated_guild_point_v1") {
+        profile.va_config.insert(
+            "_migrated_guild_point_v1".into(),
+            gserver_player::JsonValue::from(true),
+        );
+    }
     profile
         .currencies
         .insert(CurrencyType::BossCoin, gp.boss_coin);

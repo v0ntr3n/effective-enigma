@@ -18,7 +18,12 @@ use gserver_protocol::{RpcRequest, S2cEnvelope, Value};
 
 use crate::world_rpcs::{err_reply, ok_reply, WorldRpcOutput};
 
+pub mod event_task_credits;
 mod helpers;
+pub use event_task_credits::{
+    apply_event_task_credits, build_daily_event_task_map_amf, EIGHT_YEARS_TASKS, NINE_YEARS_TASKS,
+    SECRET_EDICT_TASKS,
+};
 use helpers::is_mutating_cross_guild_method;
 pub use helpers::{
     apply_daily_task_credits, assemble_ordered_caller_envelopes,
