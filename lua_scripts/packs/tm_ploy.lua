@@ -5,7 +5,7 @@ _RT"ploy.PloyProxy"PAGE_OF_QUALITY={[4]=1,[5]=2,[6]=3}QUALITY_OF_PAGE={[1]=4,[2]
 "regNoter",3463,"unregNoter",2384)_B(_M,"ctor",5775)_BT(_M,"createTabEvent",5894)_B(_M,"_initListView",3783)_BT(_M,"update",
 6598)end)_R("game/game_TM/modules_TM/ploy/PloyDetailPanel",function(...)module(...,_SU"BasePanel",_PS)PloyProxy=_RT
 "ploy.PloyProxy"PloyInfoUIAdapter=_RT"ploy.component.PloyInfoUIAdapter"PloyIconEffect=_RT"ploy.component.PloyIconEffect"
-ArmSucessEffectUtil=_RM"arm.ArmSucessEffectUtil"ResourcesUI=_RM"uiModule.ResourcesFreeCombineUI"FormationTipUtil=_RT
+ArmSucessEffectUtil=_RM"arm.ArmSucessEffectUtil"ResourcesUI=_RT"uiModule.ResourcesFreeCombineUI"FormationTipUtil=_RT
 "heroFormation.FormationTipUtil"UIEffectUtil=_RU"UIEffectUtil"TabButtonList=_RU"TabButtonList"FormationUtil=_RT
 "heroFormation.FormationUtil"PetAdvanceStarView=_RM"pet.component.PetAdvanceStarView"TYPE_DEFAULT=0 TYPE_FORMATION=1
 TYPE_PREVIEW=2 PAGE_INFO=1 adapterMap={}adapterMap[PAGE_INFO]=PloyInfoUIAdapter resourcesUIMap={}resourcesUIMap[PAGE_INFO]={g

@@ -840,7 +840,7 @@ SC_HERO_TITLE_ACHIEVEMENT_CHG="re.tmHeroTitle.getNewHeroTitle",SC_LEGIONCROSS_SE
 SC_QUSHUIYAN_TASK_PUSH="tmActivityQushuiyan.updateTask",SC_RECRUITMENT_ADDNUM="tmSc.recruitment.addnum",SC_REWARD_NEW=
 "re.tmReward.new",SC_SAVE_GOLD_ON_TASK_COMPLETE="re.tmActivitySaveGoldExchange.completeTask",SC_TIME_MACHINE_PLOY_GIFT=
 "re.TMPloyGift.pushNormalPay",SC_TIME_MACHINE_PUSH_NORMAL_PAY="timeMachine.pushNormalPay",SC_TM_ARENA_REFRESHWINNER=
-"re.timeMachineArena.newWinner",SC_TREASURE_DATACHANGE="re.tmProgress.dataChange",SV_CLASSICSWAR_ADJUST=
+"re.timeMachineArena.newWinner",SC_TREASURE_DATACHANGE="re.tmProgress.dataChange",SC_USER_UPDATEUSER="tmUser.updateUser",SV_CLASSICSWAR_ADJUST=
 "push.classicwar.adjust",},})end end,true)_R("game/game_TM/consts_TM/NoteConst",function()return function(...)local
 TMContext=require("core.TMContext")local type=type module(...,const)TMContext.deriveConst(_M,"game.consts.NoteConst",{
 deleted={"CHAT_TIMEMACHINE_GUILD_CROSS_SERVER_MSG","CHAT_TIMEMACHINE_GUILD_CROSS_SERVER_SEND",

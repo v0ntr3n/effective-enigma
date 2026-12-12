@@ -12,13 +12,13 @@ end local c={}c[a.Button_hunshi_keji]=g.soundConst.SOUND_UI_NORMAL_TABBUTTON a.t
 hunshiAltarTechItem=HunshiAltarTechItem:new()a.Panel_tech_content:addChild(a.hunshiAltarTechItem)a.tabButtons:
 setButtonTitleColorAndStroke(ccc3(0xdf,0xbf,0xa6),nil,ccc3(0x59,0x26,0x0c),nil)a.tabButtons:setButtons(b)a.tabButtons:
 setDefaultSelect(a.Button_hunshi_keji)a:tabsHandler(1)a.hunshiAltarTechItem:setRedResetFun(function()a:setTechRed()end)a:
-setTechRed()a:_initResources()end function tabsHandler(a,b)a.Panel_tech_content:setVisible(true)a.Label_hunshi_keji:setColor(
+setTechRed()a:_initResources()a._hidMainUI=true sendNotification(g.noteConst_TM.MAIN_UI_VISIBLE,false)end function tabsHandler(a,b)a.Panel_tech_content:setVisible(true)a.Label_hunshi_keji:setColor(
 ccc3(0x59,0x26,0x0c))if g.mainData_TM.configData:getConfig("hunshiTechRed")then g.mainData_TM.configData:setConfig(
 "hunshiTechRed",false)end a:setTechRed()end function setTradeRed(a)local b=g.mainData_TM.legionCrossServerData:
 checkCanGetBuildBox()local c=g.mainData_TM.legionCrossServerData:checkHunshiAltarRp()a.Image_trade_red:setVisible(b or c)end
 function setTechRed(a)local b=g.mainData_TM.hunshiTechData:getTechRedPoint()a.Image_keji_red:setVisible(b)end _B(_M,
 "createEventTable",2599,"createTabSound",1920)function _initResources(a)a._resourcesUI=ResourcesFreeCombineUI:new()a:
-addChild(a._resourcesUI)a._resourcesUI:regInfo({g.priceTypeConst.CROSSTECH_COIN})end function dispose(a)a.hunshiAltarTechItem
+addChild(a._resourcesUI)a._resourcesUI:regInfo({g.priceTypeConst.CROSSTECH_COIN})end function dispose(a)if a._hidMainUI then a._hidMainUI=false sendNotification(g.noteConst_TM.MAIN_UI_VISIBLE,true)end a.hunshiAltarTechItem
 :dispose()if a._resourcesUI then a._resourcesUI:dispose()end super.dispose(a)end _BT(_M,"getName",433)end)_R(
 "game/game_TM/modules_TM/hunshiAltar/hunshiTech/HunshiTechProxy",function(...)module(...,_SC"BaseProxy_TM",_PS)
 FormationTipUtil=_RT"heroFormation.FormationTipUtil"_B(_M,"ins",951,"ctor",223,"essentialData",2)function sendUpgrade(a,b,c)g

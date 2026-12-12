@@ -20,21 +20,14 @@ PloyGiftRechargeCell=_RT"ployGiftRecharge.PloyGiftRechargeCell"function ctor(a,b
 "UI_timeMachine_gift_recharge")a:addWidget(a.panel)a.ListView_rank=a.panel:getUIByName("ListView_rank")a.Button_close=a.panel
 :getUIByName("Button_close")a.panel:addEvent(a:createHeadEvent())a.panel:addTouchBeginSoundMap(a:createTabSound())a.
 _listViewAdapter=ListViewWithBaseCellAdapter:new()a._listViewAdapter:regUI(a.ListView_rank,PloyGiftRechargeCell,100,5,1,100,0
-)end _B(_M,"resetData",1390)function createHeadEvent(a)local b={}b["Button_close"]=function()a:close()end b["Button_shuoming"
+)end function resetData(a)if a._listViewAdapter and a.proxy then a._listViewAdapter:resetData(a.proxy:listData())end end function createHeadEvent(a)local b={}b["Button_close"]=function()a:close()end b["Button_shuoming"
 ]=function()g.moduleManager.open(g.panelNameConst.introductionPanel,152)end return b end function createTabSound(a)local b={}
 b["Button_close"]=g.soundConst.SOUND_UI_NORMAL_CLICK b["Button_shuoming"]=g.soundConst.SOUND_UI_NORMAL_CLICK return b end
 function getName(a)return g.panelNameConst_TM.ployGiftRechargePanel end function dispose(a)a.proxy=nil a:removeNoter()a.
 _listViewAdapter:dispose()super.dispose(a)end end)_R("game/game_TM/modules_TM/ployGiftRecharge/PloyGiftRechargeProxy",
-function(...)module(...,_SC"BaseProxy_TM",_PS)_B(_M,"ins",951)function ctor(a)super.ctor(a)g.network:regPushCallback(g.
-netConst_TM.SC_TIME_MACHINE_PLOY_GIFT,function(b)a:_pushBuySuccessHandler(b)end)end function _pushBuySuccessHandler(a,b)local
-c=function()if a.delay_timer then g.timerManager:removeTimer(a.delay_timer)end a.delay_timer=nil if b.voucherNum and b.
-voucherNum>0 then g.alertManager:showAlert(lang("translate_2672"),function(...)end,lang("friend_18"),nil,lang("ui_2568"),
-lang("friend_20"),true)return end if a.dbData==nil then pcall(function()a:listData()end)end local c=nil for d,e in ipairs(a.dbData or{})do if tonumber(b.id)==tonumber(e.id)then c=e end end local rw=c and c.reward or{}g.
-rewardManager_TM:addRewardsByFixTb(rw,false)g.moduleManager.open(g.panelNameConst_TM.gainItemListInfoPanel,rw)a.buy_info=type(a.buy_info)=="table"and a.buy_info or{}a.
-buy_info[tostring(b.id)]=(tonumber(a.buy_info[tostring(b.id)])or 0)+1 g.mainData.userdata:addVipExp(b.vipExp)sendNotification(g.noteConst_TM.
-NOTE_TIME_MACHINE_PLOY_GIFT_CHANGE)end a.delay_timer=g.timerManager:addTimer(1,nil,c,1)end function _moduleRequestMethodName(
+function(...)module(...,_SC"BaseProxy_TM",_PS)_B(_M,"ins",951)function ctor(a)super.ctor(a)local net=(g.network_TM and g.network_TM.regPushCallback and g.network_TM)or(g.network and g.network.ins and g.network:ins())or g.network if net and net.regPushCallback then net:regPushCallback(g.netConst_TM.SC_TIME_MACHINE_PLOY_GIFT,function(b)a:_pushBuySuccessHandler(b)end,true)end end function _pushBuySuccessHandler(a,b)if a.delay_timer then g.timerManager:removeTimer(a.delay_timer)a.delay_timer=nil end if type(b)~="table"then return end local vn=tonumber(b.voucherNum)or 0 if vn>0 then g.alertManager:showAlert(lang("translate_2672"),function(...)end,lang("friend_18"),nil,lang("ui_2568"),lang("friend_20"),true)return end if a.dbData==nil then pcall(function()a:listData()end)end local c=nil for d,e in ipairs(a.dbData or{})do if tonumber(b.id)==tonumber(e.id)then c=e break end end local rw=c and c.reward or{}a.buy_info=type(a.buy_info)=="table"and a.buy_info or{}if b.id~=nil then a.buy_info[tostring(b.id)]=(tonumber(a.buy_info[tostring(b.id)])or 0)+1 end local ud=(g.mainData_TM and g.mainData_TM.userdata)or(g.mainData and g.mainData.userdata)if ud and ud.addVipExp then ud:addVipExp(b.vipExp)end sendNotification(g.noteConst_TM.NOTE_TIME_MACHINE_PLOY_GIFT_CHANGE)if #rw>0 then g.rewardManager_TM:addRewardsByFixTb(rw,false)g.moduleManager.open(g.panelNameConst_TM.gainItemListInfoPanel,rw)end end function _moduleRequestMethodName(
 a)return g.netConst_TM.CS_TIME_MACHINE_PLOY_GIFT_GETINFO end function parseData(a,b)if not b or b=="not open"then return end
-a.buy_info=b.buy_info end function listData(a)if a.dbData==nil then a.dbData={}local b=g.databaseManager_TM.
+a.buy_info=type(b.buy_info)=="table"and b.buy_info or{}end function listData(a)if a.dbData==nil then a.dbData={}local b=g.databaseManager_TM.
 timeMachinePloyGiftRechargeReader:getAllIds()for c,d in ipairs(b)do a.dbData[#a.dbData+1]=g.databaseManager_TM.
 timeMachinePloyGiftRechargeReader:getRowById(d)end end table.sort(a.dbData,function(a,b)if a.sort_id~=b.sort_id then return a
 .sort_id<b.sort_id end end)return a.dbData end end)

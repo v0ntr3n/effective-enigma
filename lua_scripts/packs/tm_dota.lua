@@ -150,7 +150,7 @@ self._redRank=self.panel:getUIByName("Image_rank_red")self:addWidget(self.panel)
 0x32,0x1e),1,true)self.bt_sweep:enableTitleStroke(ccc3(0x9a,0x32,0x1e),1,true)g.util.addLabelStroke(self.lb_resetWord,ccc3(0,
 0,0))g.util.addLabelStroke(self.lb_resetTimes,ccc3(0,0,0))g.util.addLabelStroke(self.lb_resetLabel,ccc3(0,0,0))g.util.
 addLabelStroke(self.lb_resetPrice,ccc3(0,0,0))self.panel:addEvent(self:createTabEvent())self.panel:addTouchBeginSoundMap(self
-:createTabSound())self.lb_xuanTieName:setText(lang("dota_source_tower_coin"))self:checkRewardPoint()self:
+:createTabSound())self.lb_xuanTieName:setText(lang("dota_source_tower_coin"))local bh=self.panel:getUIByName("Button_help")if bh then bh:setPositionX(bh:getPositionX()+26)end self:checkRewardPoint()self:
 checkEliteTimesPoint()self:checkPurgatoryTimesPoint()self:_initAutoDotaBtn()end function createTabEvent(self)local tab={}tab["Button_back"]=function
 ()g.moduleManager.backScene()end tab["Button_reset"]=function()self:reset()end tab["Button_sweep"]=function()self:sweeping()
 end tab["Button_add"]=function()self:addAttackTimes()end tab["Button_joss"]=function()g.linkTargetManager:linkById(138)end
