@@ -428,13 +428,120 @@ fn tivo_and_world_vng_playable_modes_and_cold_restart_e2e() {
             .is_some());
         assert!(matches!(
             c.ok("guildarmy.getArmyList", vec![], ts + 111),
-            Value::Object(ref obj) if !obj.dynamic_members.is_empty() && obj.dynamic_members.len() <= 6
+            Value::Object(ref obj) if obj.dynamic_members.len() >= 6
         ));
-        assert!(c
-            .ok("guildarmy.attack", vec![], ts + 112)
-            .get_field("fightStr")
+        // #264/#265 regression: guildarmy.getArmyInfo for Hịh-Dạo (3450727, 2900223) AND a non-top-6
+        // map enemy (4897753, 2900330) must both return valid fight_force, level, vip, and va_formation.allHeros
+        for (ep, es) in [(3_450_727, 2_900_223), (4_897_753, 2_900_330)] {
+            let ai = c.ok(
+                "guildarmy.getArmyInfo",
+                vec![Value::Int(ep), Value::Int(es)],
+                ts + 111,
+            );
+            assert!(ai.get_field("fight_force").is_some());
+            assert!(ai.get_field("level").is_some());
+            assert!(ai
+                .get_field("va_formation")
+                .and_then(|v| v.get_field("allHeros"))
+                .is_some());
+        }
+        // guildarmy.attack returns client-simulated battleInfo (arrTeam1, arrTeam2) + userInfo
+        let ga_atk = c.ok(
+            "guildarmy.attack",
+            vec![Value::Int(3_450_727), Value::Int(2_900_223)],
+            ts + 112,
+        );
+        assert!(ga_atk
+            .get_field("battleInfo")
+            .and_then(|b| b.get_field("arrTeam1"))
             .is_some());
-        c.ok("guildarmy.sweep", vec![], ts + 113);
+        assert!(ga_atk
+            .get_field("battleInfo")
+            .and_then(|b| b.get_field("arrTeam2"))
+            .is_some());
+        assert!(ga_atk.get_field("userInfo").is_some());
+        // guildarmy.pass win settles battle_result=1 & +10 score; empty report settles battle_result=0
+        assert_eq!(
+            c.ok(
+                "guildarmy.pass",
+                vec![
+                    Value::Int(3_450_727),
+                    Value::Int(2_900_223),
+                    Value::String(String::new()),
+                ],
+                ts + 112,
+            )
+            .get_field("battle_result")
+            .and_then(Value::as_i64),
+            Some(0)
+        );
+        assert_eq!(
+            c.ok(
+                "guildarmy.pass",
+                vec![
+                    Value::Int(3_450_727),
+                    Value::Int(2_900_223),
+                    Value::String("win_report".into()),
+                ],
+                ts + 112,
+            )
+            .get_field("battle_result")
+            .and_then(Value::as_i64),
+            Some(1)
+        );
+        // guildarmy.stopWar returns replacement entry with exact Lua typo `formation_date`
+        let sw = c.ok(
+            "guildarmy.stopWar",
+            vec![Value::Int(676_210), Value::Int(2_900_056)],
+            ts + 113,
+        );
+        assert!(sw
+            .get_field("formation_date")
+            .and_then(|f| f.get_field("va_formation"))
+            .is_some());
+        // guildarmy.sweep returns battle_result=1 + fightForce=[my_fc, enemy_fc]
+        let gs = c.ok(
+            "guildarmy.sweep",
+            vec![Value::Int(5_146_336), Value::Int(2_900_332)],
+            ts + 113,
+        );
+        assert_eq!(
+            gs.get_field("battle_result").and_then(Value::as_i64),
+            Some(1)
+        );
+        assert!(matches!(
+            gs.get_field("fightForce"),
+            Some(Value::Array { dense, .. }) if dense.len() == 2
+        ));
+        // guildarmy.sweepGroups returns nested { pid: { serverid: { battle_result: 1 } } }
+        let gsg = c.ok(
+            "guildarmy.sweepGroups",
+            vec![Value::dense_array(vec![Value::dense_array(vec![
+                Value::Int(10_870_415),
+                Value::Int(2_900_900),
+            ])])],
+            ts + 114,
+        );
+        assert_eq!(
+            gsg.get_field("10870415")
+                .and_then(|m| m.get_field("2900900"))
+                .and_then(|r| r.get_field("battle_result"))
+                .and_then(Value::as_i64),
+            Some(1)
+        );
+        // guildarmy.receiveScoreReward claims list [1] once and rejects duplicate
+        c.ok(
+            "guildarmy.receiveScoreReward",
+            vec![Value::dense_array(vec![Value::Int(1)])],
+            ts + 115,
+        );
+        assert!(c
+            .err(
+                "guildarmy.receiveScoreReward",
+                vec![Value::dense_array(vec![Value::Int(1)])],
+                ts + 116,
+            )
+            .contains("already_claimed"));
 
         assert!(c
             .ok("huntDeer.getInfo", vec![], ts + 120)
@@ -449,14 +556,48 @@ fn tivo_and_world_vng_playable_modes_and_cold_restart_e2e() {
             .ok("huntDeer.attack", vec![Value::Int(1)], ts + 123)
             .get_field("fightStr")
             .is_some());
+        assert!(c
+            .ok("huntDeer.sweepEnemy", vec![Value::Int(1)], ts + 123)
+            .get_field("fightStr")
+            .is_some());
         c.ok("huntDeer.buyChaseNum", vec![Value::Int(1)], ts + 124);
         c.ok("huntDeer.receiveTaskReward", vec![Value::Int(1)], ts + 125);
+        c.ok("huntDeer.oneKeyReceiveTaskReward", vec![], ts + 126);
+        assert!(c
+            .err("huntDeer.oneKeyReceiveTaskReward", vec![], ts + 127)
+            .contains("already_claimed"));
 
         assert!(c
             .ok("guildWar.getCityList", vec![], ts + 130)
             .get_field("1")
             .is_some());
         c.ok("guildWar.signUp", vec![Value::Int(1)], ts + 131);
+        c.ok("guildWar.getSignUpList", vec![Value::Int(1)], ts + 132);
+        let gwl = c.ok("guildWar.getGuildSignUpList", vec![Value::Int(1)], ts + 132);
+        assert!(gwl.get_field("sign").is_some() && gwl.get_field("occupy").is_some());
+        assert!(c
+            .ok(
+                "guildWar.getCurGuildSignUpList",
+                vec![Value::Int(1)],
+                ts + 132
+            )
+            .get_field("cityInfo")
+            .is_some());
+        assert_eq!(
+            c.ok(
+                "guildWar.getBattleInfo",
+                vec![Value::Int(1), Value::Int(1)],
+                ts + 132
+            )
+            .get_field("ret")
+            .and_then(Value::as_i64),
+            Some(0)
+        );
+        assert_eq!(
+            c.ok("guildWar.getRewardType", vec![Value::Int(1)], ts + 132)
+                .as_i64(),
+            Some(1)
+        );
 
         assert!(c
             .ok("clanRobGrain.getMyInfo", vec![], ts + 140)
@@ -524,7 +665,11 @@ fn tivo_and_world_vng_playable_modes_and_cold_restart_e2e() {
         let wr = c.ok("worldRank.getInfo", vec![], ts + 510);
         assert!(wr.get_field("score").and_then(Value::as_i64).unwrap_or(0) > 0);
         let hd = c.ok("huntDeer.getInfo", vec![], ts + 511);
-        assert_eq!(hd.get_field("attack_num").and_then(Value::as_i64), Some(1));
+        assert_eq!(hd.get_field("attack_num").and_then(Value::as_i64), Some(2));
+        assert!(matches!(
+            hd.get_field("va_task"),
+            Some(Value::Array { dense, .. }) if dense.len() == 12
+        ));
         let cw = c.ok("countryWar.getInfo", vec![], ts + 512);
         assert_eq!(
             cw.get_field("user")
@@ -532,6 +677,14 @@ fn tivo_and_world_vng_playable_modes_and_cold_restart_e2e() {
                 .and_then(Value::as_i64),
             Some(5)
         );
+        let ga_cold = c.ok("guildarmy.getInfo", vec![Value::empty_array()], ts + 513);
+        let ga_u = ga_cold.get_field("user").expect("guildarmy.user");
+        assert_eq!(ga_u.get_field("score").and_then(Value::as_i64), Some(30));
+        assert_eq!(ga_u.get_field("stop_num").and_then(Value::as_i64), Some(1));
+        assert!(matches!(
+            ga_u.get_field("va_score_reward"),
+            Some(Value::Array { dense, .. }) if dense.len() == 1
+        ));
     }
 
     let _ = std::fs::remove_dir_all(&data_dir);

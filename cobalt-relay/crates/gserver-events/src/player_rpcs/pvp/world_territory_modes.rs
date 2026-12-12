@@ -1,5 +1,5 @@
 use super::*;
-use crate::tivo_world_snapshot::{overlay_player_fields, TivoWorldSnapshot};
+use crate::tivo_world_snapshot::TivoWorldSnapshot;
 use gserver_gameplay::state_sync::u64_to_amf3;
 
 pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> RpcResult {
@@ -16,82 +16,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
         }
 
         // ====================================================================
-        // 2. guildarmy (Địch Thế Giới / Man Tộc)
-        // ====================================================================
-        "guildarmy.getInfo" => ctx.read_profile(|p| {
-            let st = get_mode_state(p, "world_guildarmy");
-            let Some(mut j) = snap.rpc_rebased("guildarmy.getInfo", now_ts) else {
-                return Value::empty_array();
-            };
-            if let PlayerJson::Object(ref mut obj) = j {
-                if let Some(PlayerJson::Object(ref mut u)) = obj.get_mut("user") {
-                    overlay_player_fields(u, p);
-                    let used = st_u64(&st, "atk_used", 0);
-                    let bought = st_u64(&st, "buy_num", 0);
-                    u.insert(
-                        "atk_num".into(),
-                        PlayerJson::from((10 + bought * 5).saturating_sub(used)),
-                    );
-                    u.insert("buy_num".into(), PlayerJson::from(bought));
-                }
-            }
-            player_json_to_amf3(&j)
-        }),
-        "guildarmy.getArmyList" | "guildarmy.getNewArmy" => {
-            rpc_ok(snap_amf("guildarmy.getArmyList", now_ts))
-        }
-        "guildarmy.buyAtkNum" => {
-            let cnt = arg_u64_loose(req, 0).unwrap_or(1).clamp(1, 20);
-            ctx.mutate_sync_user(
-                |p| {
-                    p.consume_currency(CurrencyType::Gold, cnt * 50, now_ts)?;
-                    let mut st = get_mode_state(p, "world_guildarmy");
-                    st.insert(
-                        "buy_num".into(),
-                        PlayerJson::from(st_u64(&st, "buy_num", 0) + cnt),
-                    );
-                    save_mode_state(p, "world_guildarmy", st);
-                    Ok(())
-                },
-                |_, ()| Value::String("ok".into()),
-            )
-        }
-        "guildarmy.attack" | "guildarmy.sweep" | "guildarmy.sweepNew" => {
-            let is_sweep = m != "guildarmy.attack";
-            let btl = if is_sweep {
-                None
-            } else {
-                run_tivo_battle(ctx, 0, 720_001, "ManTộc_Quân", 100, 500_000)
-            };
-            ctx.mutate_sync_user(
-                |p| {
-                    let mut st = get_mode_state(p, "world_guildarmy");
-                    st.insert(
-                        "atk_used".into(),
-                        PlayerJson::from(st_u64(&st, "atk_used", 0) + 1),
-                    );
-                    save_mode_state(p, "world_guildarmy", st);
-                    p.grant_currency(CurrencyType::Gold, 40, now_ts);
-                    p.grant_currency(CurrencyType::Copper, 80_000, now_ts);
-                    Ok(())
-                },
-                |_, ()| {
-                    if let Some(ref b) = btl {
-                        vmap!(
-                            "ret" => "ok",
-                            "brid" => u64_to_amf3(b.brid),
-                            "appraisal" => b.appraisal.as_str(),
-                            "fightStr" => b.fight_amf.clone(),
-                        )
-                    } else {
-                        vmap!("ret" => "ok", "copper" => 80_000, "gold" => 40)
-                    }
-                },
-            )
-        }
-
-        // ====================================================================
-        // 3. huntDeer (Quần Hùng Trục Lộc / Săn Hươu)
+        // 2. huntDeer (Quần Hùng Trục Lộc / Săn Hươu)
         // ====================================================================
         "huntDeer.getInfo" => ctx.read_profile(|p| {
             let st = get_mode_state(p, "world_huntdeer");
@@ -236,11 +161,26 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
         }
 
         // ====================================================================
-        // 4. guildWar (Quân Đoàn Chiến)
+        // 3. guildWar (Quân Đoàn Chiến)
         // ====================================================================
         "guildWar.getCityList" => rpc_ok(snap_amf("guildWar.getCityList", now_ts)),
         "guildWar.getBaseData" => rpc_ok(snap_amf("guildWar.getBaseData", now_ts)),
         "guildWar.getAllSignupNum" => rpc_ok(snap_amf("guildWar.getAllSignupNum", now_ts)),
+        "guildWar.getSignUpList"
+        | "guildWar.getArrCitySignUpList"
+        | "guildWar.getWarInfo"
+        | "guildWar.getLastWarInfo" => rpc_ok(Value::empty_array()),
+        "guildWar.getGuildSignUpList" => ctx.read_profile(|p| {
+            let st = get_mode_state(p, "world_guildwar");
+            let signed: Vec<Value> = st_obj(&st, "signed")
+                .keys()
+                .filter_map(|k| k.parse::<i32>().ok().map(Value::Int))
+                .collect();
+            vmap!("sign" => Value::dense_array(signed), "occupy" => Value::empty_array())
+        }),
+        "guildWar.getCurGuildSignUpList" => rpc_ok(vmap!("cityInfo" => Value::empty_array())),
+        "guildWar.getBattleInfo" => rpc_ok(vmap!("ret" => 0)),
+        "guildWar.getRewardType" => rpc_ok(Value::Int(1)),
         "guildWar.enterHall" | "guildWar.leaveHall" | "guildWar.enter" | "guildWar.leave"
         | "guildWar.inspirate" => rpc_ok_str(),
         "guildWar.signUp" => {
