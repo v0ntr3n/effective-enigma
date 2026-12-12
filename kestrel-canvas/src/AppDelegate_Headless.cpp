@@ -103,6 +103,22 @@ void AppDelegate::resolveBootstrapEnvironment() {
         m_config.headlessServer = readEnvBool(
             {"KESTREL_HEADLESS_SERVER", "COBALT_HEADLESS_SERVER", "GCLIENT_HEADLESS_SERVER"}, false);
     }
+    if (!m_config.turboTest) {
+        m_config.turboTest = readEnvBool({"KESTREL_TURBO_TEST", "GCLIENT_TURBO_TEST"}, false);
+    }
+    auto readOptEnvBool = [](std::initializer_list<const char*> names) -> int {
+        const std::string raw = firstNonEmptyEnv(names);
+        bool parsed = false;
+        if (!raw.empty() && gclient::utf8::tryParseEnvBool(raw, parsed)) return parsed ? 1 : 0;
+        return -1;
+    };
+    const int hiddenOverride   = m_config.hiddenWindow ? 1 : readOptEnvBool({"KESTREL_HIDDEN_WINDOW", "GCLIENT_HIDDEN_WINDOW"});
+    const int noRenderOverride = m_config.noRender     ? 1 : readOptEnvBool({"KESTREL_NO_RENDER", "GCLIENT_NO_RENDER"});
+    const auto turboPolicy = perf::resolveTurboWindowPolicy(
+        m_config.turboTest, hiddenOverride, noRenderOverride, m_config.muteAudio);
+    m_config.hiddenWindow = turboPolicy.hiddenWindow;
+    m_config.noRender     = turboPolicy.noRender;
+    m_config.muteAudio    = turboPolicy.muteAudio;
     if (m_config.devtoolsPort < 0) {
         if (const std::string dtp = firstNonEmptyEnv({"KESTREL_DEVTOOLS_PORT", "GCLIENT_DEVTOOLS_PORT"}); !dtp.empty()) {
             if (dtp == "0" || dtp == "auto") m_config.devtoolsPort = 0;
@@ -122,6 +138,8 @@ std::string AppDelegate::resolveEntryScriptRelativePath() const {
 
 void AppDelegate::initGfxContextAttrs() {
     GfxContextAttrs gfxContextAttrs = {8, 8, 8, 8, 24, 8, 0};
+    gfxContextAttrs.visible = !m_config.hiddenWindow;
+    gfxContextAttrs.vsync   = !m_config.turboTest;
     ax::RenderView::setGfxContextAttrs(gfxContextAttrs);
 }
 

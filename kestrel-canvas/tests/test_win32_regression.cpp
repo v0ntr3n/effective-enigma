@@ -1951,6 +1951,22 @@ bool testPerfThrottleBackbufferCapSpineLruSqliteAndRgb565() {
     REQUIRE_TRUE(resolveWindowPowerState(true, true) == WindowPowerState::Minimized);
     REQUIRE_TRUE(resolveWindowPowerState(false, true) == WindowPowerState::Minimized);
 
+    // 1b. Turbo test mode uncapped 0.0f interval across all power states + TurboWindowPolicy overrides
+    REQUIRE_NEAR(computeEffectiveAnimationInterval(1.0f / 60.0f, WindowPowerState::Focused, true), 0.0f, 1e-6f);
+    REQUIRE_NEAR(computeEffectiveAnimationInterval(1.0f / 60.0f, WindowPowerState::Unfocused, true), 0.0f, 1e-6f);
+    REQUIRE_NEAR(computeEffectiveAnimationInterval(1.0f / 60.0f, WindowPowerState::Minimized, true), 0.0f, 1e-6f);
+    REQUIRE_NEAR(computeEffectiveAnimationInterval(1.0f / 30.0f, WindowPowerState::Minimized, true), 0.0f, 1e-6f);
+    {
+        const auto defOff = resolveTurboWindowPolicy(false, -1, -1, false);
+        REQUIRE_TRUE(!defOff.hiddenWindow && !defOff.noRender && defOff.vsync && !defOff.muteAudio);
+        const auto defOn = resolveTurboWindowPolicy(true, -1, -1, false);
+        REQUIRE_TRUE(defOn.hiddenWindow && defOn.noRender && !defOn.vsync && defOn.muteAudio);
+        const auto showAndRender = resolveTurboWindowPolicy(true, 0, 0, false);
+        REQUIRE_TRUE(!showAndRender.hiddenWindow && !showAndRender.noRender && !showAndRender.vsync && showAndRender.muteAudio);
+        const auto explicitOnly = resolveTurboWindowPolicy(false, 1, 1, true);
+        REQUIRE_TRUE(explicitOnly.hiddenWindow && explicitOnly.noRender && explicitOnly.vsync && explicitOnly.muteAudio);
+    }
+
     // 2. HiDPI / 4K max backbuffer height cap with aspect preservation
     {
         const auto s1 = computeCappedBackbufferSize(1136, 640, 1080);

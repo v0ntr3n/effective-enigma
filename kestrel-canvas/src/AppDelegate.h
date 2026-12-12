@@ -41,6 +41,9 @@ struct AppConfig {
     bool validateAssetsOnly = false;
     bool skipHotupdate      = false;
     bool headlessServer     = false;
+    bool turboTest          = false;
+    bool hiddenWindow       = false;
+    bool noRender           = false;
 
     int         devtoolsPort = -1; // -1 = disabled, 0 = auto ephemeral port, 1..65535 = explicit port
     std::string devtoolsPortFile;
@@ -142,6 +145,8 @@ private:
     void unscheduleNativeLoops();
     bool runAssetValidation();
     void applyEffectiveAnimationInterval();
+    void installTurboNoRenderHooks();
+    void removeTurboNoRenderHooks();
     void reconcileInitialWindowLifecycleState(ax::Director* director,
                                               ax::RenderViewImpl* renderView);
     void stopNativeSubsystemsBeforeDirectorReset();
@@ -149,9 +154,14 @@ private:
     void teardownSubsystems(LifecycleState terminalState);
 
     AppConfig                m_config;
-    FrameTicker*             m_ticker            = nullptr;
-    bool                     m_assetValidationOk = false;
+    FrameTicker*             m_ticker                     = nullptr;
+    bool                     m_assetValidationOk          = false;
     std::vector<std::string> m_initialSearchPaths;
+    ax::EventListenerCustom* m_beforeDrawListener         = nullptr;
+    ax::EventListenerCustom* m_beforeSetNextSceneListener = nullptr;
+    ax::EventListenerCustom* m_afterDrawListener          = nullptr;
+    ax::Scene*               m_suppressedDrawScene        = nullptr;
+    bool                     m_suppressedDrawPrevVisible  = true;
 
     std::thread::id                       m_mainThreadId{};
     std::chrono::steady_clock::time_point m_lastKeepalivePump{};

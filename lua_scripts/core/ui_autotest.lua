@@ -238,6 +238,508 @@ local _panelEvents = {}
 local _inFlightMap = {}
 local _inFlightTokenSeq = 0
 local _sawGetRandomName = false
+local _turboMode = false
+local _turboTimeScale = 1.0
+local _turboSkipAnimations = false
+local _turboSkipBattles = false
+local _turboSuppressToasts = false
+local _turboHookState = {
+  uiEffectOrig = {},
+  tipsOrig = {},
+  moduleOrig = {},
+  proxyPassFightOrig = {},
+  fightBaseOrig = nil,
+  fightProxyTbl = nil,
+  audioVolSaved = false,
+  prevBgmVol = 1.0,
+  prevEffVol = 1.0
+}
+local function _turboNoop()
+end
+local _turboDummyAnim = setmetatable({}, {
+  __index = function()
+    return _turboNoop
+  end
+})
+local _turboDummyArmature = setmetatable({
+  getAnimation = function()
+    return _turboDummyAnim
+  end
+}, {
+  __index = function()
+    return _turboNoop
+  end
+})
+local function getCppTurboCaps()
+  local fn = rawget(_G, "__GCLIENT_GET_TURBO_CAPS__")
+  if type(fn) == "function" then
+    local ok, tTest, hWin, nRen = pcall(fn)
+    if ok then
+      return tTest == true, hWin == true, nRen == true
+    end
+  end
+  return false, false, false
+end
+local function _setDirectorTimeScale(scale)
+  if CCDirector and type(CCDirector.sharedDirector) == "function" then
+    local dir = CCDirector:sharedDirector()
+    if dir and type(dir.getScheduler) == "function" then
+      local sched = dir:getScheduler()
+      if sched and type(sched.setTimeScale) == "function" then
+        sched:setTimeScale(scale)
+        return true
+      end
+    end
+  end
+  return false
+end
+local function applyTimeScale(scale)
+  local s = tonumber(scale) or 1.0
+  local okNative = false
+  local fn = rawget(_G, "__GCLIENT_SET_TIME_SCALE__")
+  if type(fn) == "function" then
+    local okCall, res = pcall(fn, s)
+    if okCall and res then
+      okNative = true
+    end
+  end
+  local okDir = false
+  if (not okNative) or s > 20.0 then
+    local okD, resD = pcall(_setDirectorTimeScale, s)
+    okDir = okD and resD == true
+  end
+  return okNative or okDir
+end
+local function _turboSafeCall(fn)
+  if type(fn) == "function" then
+    pcall(fn)
+  end
+end
+local function _turboSetVisAndOpacity(node, vis, opa)
+  if isNullNode(node) then
+    return
+  end
+  if vis ~= nil and type(node.setVisible) == "function" then
+    pcall(node.setVisible, node, vis)
+  end
+  if opa ~= nil and type(node.setOpacity) == "function" then
+    pcall(node.setOpacity, node, opa)
+  end
+end
+local function _turboRunZeroDelay(node, cb)
+  node:runAction(CCSequence:createWithTwoActions(CCDelayTime:create(0), CCCallFunc:create(cb)))
+end
+local function _turboDelayDoCallback(self, node, frames, cb)
+  if not (_turboMode and _turboSkipAnimations) then
+    local orig = _turboHookState.uiEffectOrig[self] and _turboHookState.uiEffectOrig[self].delayDoCallback
+    if type(orig) == "function" then
+      return orig(self, node, frames, cb)
+    end
+  end
+  if type(cb) ~= "function" then
+    return
+  end
+  if (not isNullNode(node)) and type(node.runAction) == "function" and CCSequence and CCDelayTime and CCCallFunc then
+    local okAct = pcall(_turboRunZeroDelay, node, cb)
+    if okAct then
+      return
+    end
+  end
+  pcall(cb)
+end
+local function _turboPlayMoveTo(self, node, sF, eF, destPos, endCb, startCb)
+  if not (_turboMode and _turboSkipAnimations) then
+    local orig = _turboHookState.uiEffectOrig[self] and _turboHookState.uiEffectOrig[self].playMoveTo
+    if type(orig) == "function" then
+      return orig(self, node, sF, eF, destPos, endCb, startCb)
+    end
+  end
+  if not isNullNode(node) then
+    _turboSetVisAndOpacity(node, true, nil)
+    if destPos ~= nil and type(node.setPosition) == "function" then
+      pcall(node.setPosition, node, destPos)
+    end
+  end
+  _turboSafeCall(startCb)
+  _turboSafeCall(endCb)
+end
+local function _turboPlayScaleTo(self, node, startScale, endScale, sF, eF)
+  if not (_turboMode and _turboSkipAnimations) then
+    local orig = _turboHookState.uiEffectOrig[self] and _turboHookState.uiEffectOrig[self].playScaleTo
+    if type(orig) == "function" then
+      return orig(self, node, startScale, endScale, sF, eF)
+    end
+  end
+  if not isNullNode(node) then
+    _turboSetVisAndOpacity(node, true, nil)
+    local targetScale = endScale or startScale or 1
+    if type(node.setScale) == "function" then
+      pcall(node.setScale, node, targetScale)
+    end
+  end
+end
+local function _turboPlayFadeTo(self, node, a3, a4, a5, a6, a7)
+  if not (_turboMode and _turboSkipAnimations) then
+    local orig = _turboHookState.uiEffectOrig[self] and _turboHookState.uiEffectOrig[self].playFadeTo
+    if type(orig) == "function" then
+      return orig(self, node, a3, a4, a5, a6, a7)
+    end
+  end
+  _turboSetVisAndOpacity(node, true, 255)
+  _turboSafeCall(a5)
+  _turboSafeCall(a6)
+  _turboSafeCall(a7)
+end
+local function _turboPlayFadeIn(self, node, sF, eF, endCb, startCb)
+  if not (_turboMode and _turboSkipAnimations) then
+    local orig = _turboHookState.uiEffectOrig[self] and _turboHookState.uiEffectOrig[self].playFadeIn
+    if type(orig) == "function" then
+      return orig(self, node, sF, eF, endCb, startCb)
+    end
+  end
+  _turboSetVisAndOpacity(node, true, 255)
+  _turboSafeCall(startCb)
+  _turboSafeCall(endCb)
+end
+local function _turboPlayFadeOut(self, node, sF, eF, endCb, startCb)
+  if not (_turboMode and _turboSkipAnimations) then
+    local orig = _turboHookState.uiEffectOrig[self] and _turboHookState.uiEffectOrig[self].playFadeOut
+    if type(orig) == "function" then
+      return orig(self, node, sF, eF, endCb, startCb)
+    end
+  end
+  _turboSetVisAndOpacity(node, true, 0)
+  _turboSafeCall(startCb)
+  _turboSafeCall(endCb)
+end
+local function _turboPlayArmatureOnce(self, armName, animName, pos, delayF, parent, zOrder, endCb, startCb, scale, scaleX, scaleY)
+  if not (_turboMode and _turboSkipAnimations) then
+    local orig = _turboHookState.uiEffectOrig[self] and _turboHookState.uiEffectOrig[self].playArmatureOnce
+    if type(orig) == "function" then
+      return orig(self, armName, animName, pos, delayF, parent, zOrder, endCb, startCb, scale, scaleX, scaleY)
+    end
+  end
+  _turboSafeCall(startCb)
+  _turboSafeCall(endCb)
+  return _turboDummyArmature
+end
+local _TURBO_UI_EFFECT_HOOKS = {
+  delayDoCallback = _turboDelayDoCallback,
+  playMoveTo = _turboPlayMoveTo,
+  playScaleTo = _turboPlayScaleTo,
+  playFadeTo = _turboPlayFadeTo,
+  playFadeIn = _turboPlayFadeIn,
+  playFadeOut = _turboPlayFadeOut,
+  playArmatureOnce = _turboPlayArmatureOnce
+}
+local function installUiEffectTurboHooks()
+  local targets = {}
+  if type(g) == "table" and type(g.uiEffectUtil) == "table" then
+    targets[#targets + 1] = g.uiEffectUtil
+  end
+  if type(package) == "table" and type(package.loaded) == "table" then
+    local loaded = package.loaded["ui.UIEffectUtil"]
+    if type(loaded) == "table" and loaded ~= targets[1] then
+      targets[#targets + 1] = loaded
+    end
+  end
+  for i = 1, #targets do
+    local tbl = targets[i]
+    local saved = _turboHookState.uiEffectOrig[tbl]
+    if not saved then
+      saved = {}
+      _turboHookState.uiEffectOrig[tbl] = saved
+    end
+    for k, hookFn in pairs(_TURBO_UI_EFFECT_HOOKS) do
+      if type(tbl[k]) == "function" and tbl[k] ~= hookFn then
+        if saved[k] == nil then
+          saved[k] = tbl[k]
+        end
+        tbl[k] = hookFn
+      end
+    end
+  end
+end
+local function restoreUiEffectTurboHooks()
+  for tbl, saved in pairs(_turboHookState.uiEffectOrig) do
+    if type(tbl) == "table" and type(saved) == "table" then
+      for k, origFn in pairs(saved) do
+        tbl[k] = origFn
+      end
+    end
+  end
+  _turboHookState.uiEffectOrig = {}
+end
+local _TURBO_PASS_FIGHT_PROXIES = {
+  "game.modules.arena.ArenaProxy",
+  "game.modules.arenaCs.ArenaCsProxy",
+  "game.modules.huntDeer.HuntDeerProxy",
+  "game.modules.worldArena.WorldArenaProxy",
+  "game.game_TM.modules_TM.tmArena.TmArenaProxy"
+}
+local function _turboSetFightBaseData(self, baseData)
+  if _turboMode and _turboSkipBattles and type(baseData) == "table" then
+    baseData.isJump = true
+    baseData.hideFightEffect = true
+  end
+  if type(_turboHookState.fightBaseOrig) == "function" then
+    return _turboHookState.fightBaseOrig(self, baseData)
+  end
+end
+local function installBattleSkipTurboHooks()
+  if type(package) == "table" and type(package.loaded) == "table" then
+    for i = 1, #_TURBO_PASS_FIGHT_PROXIES do
+      local modName = _TURBO_PASS_FIGHT_PROXIES[i]
+      local mod = package.loaded[modName]
+      if type(mod) == "table" then
+        local inst = rawget(mod, "_ins") or mod
+        if type(inst) == "table" and rawget(inst, "bPassFight") ~= nil then
+          if _turboHookState.proxyPassFightOrig[inst] == nil then
+            _turboHookState.proxyPassFightOrig[inst] = inst.bPassFight
+          end
+          inst.bPassFight = 1
+        end
+      end
+    end
+    local fpMod = package.loaded["game.battle.fight.FightProxy"]
+    if type(fpMod) == "table" and type(fpMod.setFightBaseData) == "function" and fpMod.setFightBaseData ~= _turboSetFightBaseData then
+      _turboHookState.fightProxyTbl = fpMod
+      _turboHookState.fightBaseOrig = fpMod.setFightBaseData
+      fpMod.setFightBaseData = _turboSetFightBaseData
+    end
+  end
+end
+local function restoreBattleSkipTurboHooks()
+  for inst, prevVal in pairs(_turboHookState.proxyPassFightOrig) do
+    if type(inst) == "table" then
+      inst.bPassFight = prevVal
+    end
+  end
+  _turboHookState.proxyPassFightOrig = {}
+  if type(_turboHookState.fightProxyTbl) == "table" and type(_turboHookState.fightBaseOrig) == "function" then
+    _turboHookState.fightProxyTbl.setFightBaseData = _turboHookState.fightBaseOrig
+  end
+  _turboHookState.fightProxyTbl = nil
+  _turboHookState.fightBaseOrig = nil
+end
+local function _turboSuppressRewardNew(self, ...)
+  if _turboMode and _turboSuppressToasts then
+    recordToast("rewardFloatSuppressed", "RewardFloatUI")
+    return nil
+  end
+  local orig = _turboHookState.moduleOrig[self] and _turboHookState.moduleOrig[self].new
+  if type(orig) == "function" then
+    return orig(self, ...)
+  end
+end
+local function _turboSuppressFcNew(self, ...)
+  if _turboMode and _turboSuppressToasts then
+    recordToast("fcChangeSuppressed", "FcChangeMotionItem")
+    return nil
+  end
+  local orig = _turboHookState.moduleOrig[self] and _turboHookState.moduleOrig[self].new
+  if type(orig) == "function" then
+    return orig(self, ...)
+  end
+end
+local function _turboSuppressAttrShow(self, ...)
+  if _turboMode and _turboSuppressToasts then
+    recordToast("attrChangeSuppressed", "AttributeChangeTips")
+    return nil
+  end
+  local orig = _turboHookState.tipsOrig[self] and _turboHookState.tipsOrig[self].showAttributeChangeTips
+  if type(orig) == "function" then
+    return orig(self, ...)
+  end
+end
+local function _turboSuppressAttrTips(self, ...)
+  if _turboMode and _turboSuppressToasts then
+    recordToast("attrChangeSuppressed", "AttributeChangeTips")
+    return nil
+  end
+  local orig = _turboHookState.moduleOrig[self] and _turboHookState.moduleOrig[self].showTips
+  if type(orig) == "function" then
+    return orig(self, ...)
+  end
+end
+local function _turboSuppressAttrPlay(self, ...)
+  if _turboMode and _turboSuppressToasts then
+    return nil
+  end
+  local orig = _turboHookState.moduleOrig[self] and _turboHookState.moduleOrig[self].play
+  if type(orig) == "function" then
+    return orig(self, ...)
+  end
+end
+local _TURBO_REWARD_FLOAT_MODS = {
+  "game.modules.uiModule.rewardFloat.RewardFloatUI",
+  "game.game_TM.modules_TM.uiModule.rewardFloat.RewardFloatUI"
+}
+local function _saveAndHookField(store, tbl, key, hookFn)
+  if type(tbl) ~= "table" or type(tbl[key]) ~= "function" or tbl[key] == hookFn then
+    return
+  end
+  if not store[tbl] then
+    store[tbl] = {}
+  end
+  if store[tbl][key] == nil then
+    store[tbl][key] = tbl[key]
+  end
+  tbl[key] = hookFn
+end
+local function installToastSuppressTurboHooks()
+  if type(g) == "table" and type(g.tipsManager) == "table" then
+    _saveAndHookField(_turboHookState.tipsOrig, g.tipsManager, "showAttributeChangeTips", _turboSuppressAttrShow)
+  end
+  if type(package) == "table" and type(package.loaded) == "table" then
+    for i = 1, #_TURBO_REWARD_FLOAT_MODS do
+      local rf = package.loaded[_TURBO_REWARD_FLOAT_MODS[i]]
+      if type(rf) == "table" then
+        _saveAndHookField(_turboHookState.moduleOrig, rf, "new", _turboSuppressRewardNew)
+      end
+    end
+    local fcMod = package.loaded["ui.FcChangeMotionItem"]
+    if type(fcMod) == "table" then
+      _saveAndHookField(_turboHookState.moduleOrig, fcMod, "new", _turboSuppressFcNew)
+    end
+    local attrMod = package.loaded["ui.AttributeChangeTips"]
+    if type(attrMod) == "table" then
+      _saveAndHookField(_turboHookState.moduleOrig, attrMod, "showTips", _turboSuppressAttrTips)
+      _saveAndHookField(_turboHookState.moduleOrig, attrMod, "play", _turboSuppressAttrPlay)
+    end
+  end
+end
+local function restoreToastSuppressTurboHooks()
+  for tbl, saved in pairs(_turboHookState.tipsOrig) do
+    if type(tbl) == "table" and type(saved) == "table" then
+      for k, origFn in pairs(saved) do
+        tbl[k] = origFn
+      end
+    end
+  end
+  _turboHookState.tipsOrig = {}
+  for tbl, saved in pairs(_turboHookState.moduleOrig) do
+    if type(tbl) == "table" and type(saved) == "table" then
+      for k, origFn in pairs(saved) do
+        tbl[k] = origFn
+      end
+    end
+  end
+  _turboHookState.moduleOrig = {}
+end
+local function _muteAudioImpl(sae)
+  local eng = sae:sharedEngine()
+  if eng then
+    if not _turboHookState.audioVolSaved then
+      if type(eng.getBackgroundMusicVolume) == "function" then
+        _turboHookState.prevBgmVol = tonumber(eng:getBackgroundMusicVolume()) or 1.0
+      end
+      if type(eng.getEffectsVolume) == "function" then
+        _turboHookState.prevEffVol = tonumber(eng:getEffectsVolume()) or 1.0
+      end
+      _turboHookState.audioVolSaved = true
+    end
+    if type(eng.setBackgroundMusicVolume) == "function" then
+      eng:setBackgroundMusicVolume(0)
+    end
+    if type(eng.setEffectsVolume) == "function" then
+      eng:setEffectsVolume(0)
+    end
+  end
+end
+local function _restoreAudioImpl(sae)
+  local eng = sae:sharedEngine()
+  if eng then
+    if type(eng.setBackgroundMusicVolume) == "function" then
+      eng:setBackgroundMusicVolume(_turboHookState.prevBgmVol or 1.0)
+    end
+    if type(eng.setEffectsVolume) == "function" then
+      eng:setEffectsVolume(_turboHookState.prevEffVol or 1.0)
+    end
+  end
+end
+local function muteAudioForTurbo()
+  local sae = rawget(_G, "SimpleAudioEngine")
+  if type(sae) == "table" or type(sae) == "userdata" then
+    pcall(_muteAudioImpl, sae)
+  end
+end
+local function restoreAudioFromTurbo()
+  if not _turboHookState.audioVolSaved then
+    return
+  end
+  local sae = rawget(_G, "SimpleAudioEngine")
+  if type(sae) == "table" or type(sae) == "userdata" then
+    pcall(_restoreAudioImpl, sae)
+  end
+  _turboHookState.audioVolSaved = false
+end
+local function refreshTurboHooksIfActive()
+  if not _turboMode then
+    return
+  end
+  if _turboSkipAnimations then
+    installUiEffectTurboHooks()
+  end
+  if _turboSkipBattles then
+    installBattleSkipTurboHooks()
+  end
+  if _turboSuppressToasts then
+    installToastSuppressTurboHooks()
+  end
+end
+function M.set_turbo_mode(params)
+  params = params or {}
+  local enabled = (params.enabled ~= false)
+  if enabled then
+    local scale = tonumber(params.time_scale) or 50.0
+    _turboMode = true
+    _turboTimeScale = scale
+    _turboSkipAnimations = (params.skip_animations ~= false)
+    _turboSkipBattles = (params.skip_battles ~= false)
+    _turboSuppressToasts = (params.suppress_toasts ~= false)
+    applyTimeScale(scale)
+    if _turboSkipAnimations then
+      installUiEffectTurboHooks()
+    else
+      restoreUiEffectTurboHooks()
+    end
+    if _turboSkipBattles then
+      installBattleSkipTurboHooks()
+    else
+      restoreBattleSkipTurboHooks()
+    end
+    if _turboSuppressToasts then
+      installToastSuppressTurboHooks()
+    else
+      restoreToastSuppressTurboHooks()
+    end
+    muteAudioForTurbo()
+  else
+    _turboMode = false
+    _turboTimeScale = 1.0
+    _turboSkipAnimations = false
+    _turboSkipBattles = false
+    _turboSuppressToasts = false
+    restoreUiEffectTurboHooks()
+    restoreBattleSkipTurboHooks()
+    restoreToastSuppressTurboHooks()
+    restoreAudioFromTurbo()
+    applyTimeScale(1.0)
+  end
+  local cppTurbo, cppHidden, cppNoRender = getCppTurboCaps()
+  return {
+    ok = true,
+    enabled = _turboMode,
+    time_scale = _turboTimeScale,
+    skip_animations = _turboSkipAnimations,
+    skip_battles = _turboSkipBattles,
+    suppress_toasts = _turboSuppressToasts,
+    cpp_turbo_test = cppTurbo,
+    cpp_hidden_window = cppHidden,
+    cpp_no_render = cppNoRender
+  }
+end
 local function pushBounded(buf, item)
   buf[#buf + 1] = item
   if #buf > MAX_LOG_ITEMS then
@@ -520,6 +1022,10 @@ local function ensureRuntimeHooks()
       local origOpen = mm.open
       if type(origOpen) == "function" then
         mm.open = function(name, ...)
+          if _turboMode and _turboSuppressToasts and tostring(name or ""):find("TimeMachineAdPanel", 1, true) ~= nil then
+            recordToast("adPanelSuppressed", tostring(name))
+            return true
+          end
           local okCall, res = xpcall(function(...)
             return origOpen(name, ...)
           end, function(e)
@@ -1465,6 +1971,7 @@ function M.get_state()
   local _, openPanels, topPanel = collectOpenPanelsInfo()
   local visAudit = M.audit_visuals({ top_panel_only = false })
   local ud = (g and g.mainData and g.mainData.userdata) or nil
+  local cppTurbo, cppHidden, cppNoRender = getCppTurboCaps()
   return {
     boot_stage = tostring((g and g.bootStage) or "unknown"),
     cur_scene = getCurSceneName(),
@@ -1483,7 +1990,17 @@ function M.get_state()
     lua_error_count = #_luaErrors,
     visual_error_count = #(visAudit.visual_errors or {}),
     asset_error_count = #(visAudit.asset_load_errors or {}),
-    toast_count = #_toasts
+    toast_count = #_toasts,
+    turbo = {
+      enabled = _turboMode,
+      time_scale = _turboTimeScale,
+      skip_animations = _turboSkipAnimations,
+      skip_battles = _turboSkipBattles,
+      suppress_toasts = _turboSuppressToasts,
+      cpp_turbo_test = cppTurbo,
+      cpp_hidden_window = cppHidden,
+      cpp_no_render = cppNoRender
+    }
   }
 end
 function M.audit_visuals(params)
@@ -1646,6 +2163,7 @@ end
 local function pollAsyncJobs()
   _frameCounter = _frameCounter + 1
   ensureRuntimeHooks()
+  refreshTurboHooksIfActive()
   if #_asyncJobs == 0 then
     return nil
   end
@@ -1683,7 +2201,8 @@ local function pollAsyncJobs()
         else
           job.settleTicks = 0
         end
-        if job.settleTicks >= 4 then
+        local loginNeedTicks = _turboMode and 1 or 4
+        if job.settleTicks >= loginNeedTicks then
           local res = buildSettleResult({
             ok = true,
             uid = tonumber(ud.uid) or 0,
@@ -1705,6 +2224,7 @@ local function pollAsyncJobs()
           json = jsonEncode({ id = job.reqId, ok = false, error = "login_timeout", result = sanitizeForJson(res) })
         }
       else
+        local loginReadySec = _turboMode and 0.05 or 0.3
         if (not job.createTriggered) and (_sawGetRandomName or curScene:find("CreateUser") or curScene:find("createUser")) then
           job.createTriggered = true
           pcall(function()
@@ -1714,7 +2234,7 @@ local function pollAsyncJobs()
               LoginProxy:getUserBeforLogin()
             end)
           end)
-        elseif (not job.loginTriggered) and (curScene:find("LoginServerScene") or curScene:find("loginServerScene")) and elapsed >= 0.3 then
+        elseif (not job.loginTriggered) and (curScene:find("LoginServerScene") or curScene:find("loginServerScene")) and elapsed >= loginReadySec then
           pcall(function()
             local LoginProxy = require("game.modules.login.LoginProxy")
             local srv = (LoginProxy.getLastServer and LoginProxy:getLastServer()) or (g and g.server)
@@ -1736,7 +2256,8 @@ local function pollAsyncJobs()
         else
           job.settleTicks = 0
         end
-        if job.settleTicks >= 4 then
+        local tmNeedTicks = _turboMode and 1 or 4
+        if job.settleTicks >= tmNeedTicks then
           local res = buildSettleResult({ ok = true, is_tm = true }, job.baseline, false)
           completed[#completed + 1] = {
             conn_id = job.connId,
@@ -1836,7 +2357,9 @@ local function dispatchRpc(reqJson, connId)
   elseif method == "ensure_main_scene" then
     local baseline = snapshotBaseline()
     local res = M.ensure_main_scene(params)
-    enqueueSettleJob(connId, reqId, res, baseline, { min_frames = 2, quiet_frames = 2, timeout_ms = 3000 })
+    local mf = _turboMode and 1 or 2
+    local qf = _turboMode and 1 or 2
+    enqueueSettleJob(connId, reqId, res, baseline, { min_frames = mf, quiet_frames = qf, timeout_ms = 3000 })
     return nil
   elseif method == "gm" then
     local res = M.gm(params)
@@ -1870,18 +2393,12 @@ local function dispatchRpc(reqJson, connId)
     return jsonEncode({ id = reqId, ok = true, result = sanitizeForJson(M.get_telemetry(params)) })
   elseif method == "clear_telemetry" then
     return jsonEncode({ id = reqId, ok = true, result = sanitizeForJson(M.clear_telemetry()) })
+  elseif method == "set_turbo_mode" then
+    local res = M.set_turbo_mode(params)
+    return jsonEncode({ id = reqId, ok = res.ok ~= false, result = sanitizeForJson(res) })
   elseif method == "set_time_scale" then
     local scale = tonumber(params.scale) or 1.0
-    local fn = rawget(_G, "__GCLIENT_SET_TIME_SCALE__")
-    local okS = false
-    if type(fn) == "function" then
-      okS = fn(scale) and true or false
-    elseif CCDirector and CCDirector:sharedDirector() and CCDirector:sharedDirector():getScheduler() then
-      pcall(function()
-        CCDirector:sharedDirector():getScheduler():setTimeScale(scale)
-        okS = true
-      end)
-    end
+    local okS = applyTimeScale(scale)
     return jsonEncode({ id = reqId, ok = okS, result = { scale = scale } })
   elseif method == "screenshot" then
     local path = tostring(params.path or "devtools_shot.png")

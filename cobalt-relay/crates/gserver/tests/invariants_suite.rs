@@ -492,6 +492,40 @@ fn invariant_2_mainline_and_time_machine_realm_isolation() {
         assert_eq!(tp.inventory.count_by_template(19_180), 10);
         assert_eq!(tp.inventory.count_by_template(19_181), 10);
     });
+
+    // 8. #343 P0 regression: corrupted meta:next_uid >= 1_000_000_000 (from TM UIDs) must
+    //    auto-heal on ServerWorld::open so subsequent new-character creation allocates a Mainline
+    //    uid < 1_000_000_000 and immediately succeeds on user.getUserBeforLogin + user.userLogin!
+    {
+        let store = PlayerStore::open_turso_only(&cfg.data_dir, cfg.starter.clone())
+            .expect("open store for corruption test");
+        store
+            .set_kv_json("meta:next_uid", "1000050053", ts + 100)
+            .expect("seed corrupted next_uid");
+        store.flush_sync().expect("flush corrupted next_uid");
+    }
+    {
+        let mut c = DirectWorldClient::open(cfg.clone());
+        let new_uid = c.login_new("inv2_healed_bot", "HealedBot", ts + 110);
+        assert!(
+            new_uid < 1_000_000_000 && new_uid > uid,
+            "new character must allocate Mainline uid < 1_000_000_000 after auto-heal, got {new_uid}"
+        );
+        let u_info = c.ok("user.getUser", vec![], ts + 115);
+        assert_eq!(u_info.i64("uid"), Some(new_uid as i64));
+        c.flush();
+    }
+    read_db_offline(&dir.path, |store| {
+        let healed_meta = store
+            .get_kv_json("meta:next_uid")
+            .expect("read meta:next_uid")
+            .and_then(|s| s.parse::<u64>().ok())
+            .unwrap_or(0);
+        assert!(
+            healed_meta > 50_001 && healed_meta < 1_000_000_000,
+            "SQLite meta:next_uid must remain healed < 1_000_000_000, got {healed_meta}"
+        );
+    });
 }
 
 // ============================================================================

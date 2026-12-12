@@ -1524,9 +1524,9 @@ return end a.audioResHistory[b]=1 AudioEngine.preloadEffect(b)local c=g.isDebug 
 function unloadEffect(a,b)if(not a.audioResHistory[b])then return else a.audioResHistory[b]=a.audioResHistory[b]-1 if(a.audioResHistory[
 b]<=0)then a.audioResHistory[b]=nil else return end end AudioEngine.unloadEffect(b)local c=g.isDebug and Logger.showInfo(
 "移除音效"..b)end function addSpriteFrameByName(a,b)a:addSpriteFrame("jsonUI/uiSourcePkg/"..b)end function
-removeSpriteFrameByName(a,b)a:removeSpriteFrame("jsonUI/uiSourcePkg/"..b)end function addSpriteFrame(a,b)if(a.spriteFrameHistory[
-b])then a.spriteFrameHistory[b]=a.spriteFrameHistory[b]+1 return end a.spriteFrameHistory[b]=1 CCSpriteFrameCache:sharedSpriteFrameCache():addSpriteFramesWithFile(
-b..".plist")local c=g.isDebug and Logger.showInfo("添加图集"..b)end function removeSpriteFrame(a,b)if(not a.spriteFrameHistory[
+removeSpriteFrameByName(a,b)a:removeSpriteFrame("jsonUI/uiSourcePkg/"..b)end function addSpriteFrame(a,b)local prev=a.spriteFrameHistory[
+b]a.spriteFrameHistory[b]=(prev or 0)+1 CCSpriteFrameCache:sharedSpriteFrameCache():addSpriteFramesWithFile(
+b..".plist")if not prev then local c=g.isDebug and Logger.showInfo("添加图集"..b)end end function removeSpriteFrame(a,b)if(not a.spriteFrameHistory[
 b])then return end a.spriteFrameHistory[b]=a.spriteFrameHistory[b]-1 if(a.spriteFrameHistory[b]<=0)then a.spriteFrameHistory[
 b]=nil else return end CCSpriteFrameCache:sharedSpriteFrameCache():removeSpriteFramesFromFile(b..".plist")local c=g.isDebug
 and Logger.showInfo("移除图集"..b)end function unloadAllEffect(a)for b,c in pairs(a.audioResHistory)do AudioEngine.unloadEffect(

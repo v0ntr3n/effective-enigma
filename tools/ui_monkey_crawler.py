@@ -19,6 +19,7 @@ Supports two workflows:
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
 import json
 import os
 import pathlib
@@ -34,6 +35,7 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -776,6 +778,81 @@ def _detect_default_binaries(repo_root: pathlib.Path) -> Dict[str, Optional[path
     }
 
 
+def _prepare_sandbox_platform_override(
+    work_dir: pathlib.Path,
+    base_assets_dir: Optional[pathlib.Path],
+    repo_root: pathlib.Path,
+    http_port: int,
+    tcp_port: int,
+) -> pathlib.Path:
+    """Create isolated work_dir/platform_override with config.json & game_config.json rewritten to sandbox ports."""
+    dst_root = work_dir / "platform_override"
+    dst_plat = dst_root / "platform"
+    src_candidates: List[pathlib.Path] = []
+    if base_assets_dir is not None:
+        src_candidates.append(base_assets_dir)
+    src_candidates.extend([
+        repo_root / "platform_override",
+        repo_root.parent / "platform_override",
+    ])
+    src_root = next((p for p in src_candidates if p.is_dir()), None)
+    if src_root is not None:
+        shutil.copytree(src_root, dst_root, dirs_exist_ok=True)
+    dst_plat.mkdir(parents=True, exist_ok=True)
+
+    sandbox_http = f"http://127.0.0.1:{http_port}"
+    url_port_re = re.compile(r"http://127\.0\.0\.1:\d+")
+
+    def _rewrite_json(path: pathlib.Path, defaults: Dict[str, Any]) -> None:
+        if path.is_file():
+            try:
+                data = json.loads(path.read_text(encoding="utf-8"))
+            except Exception:
+                data = dict(defaults)
+        else:
+            data = dict(defaults)
+        if isinstance(data, dict):
+            for k, v in list(data.items()):
+                if isinstance(v, str) and (":12412" in v or url_port_re.search(v)):
+                    v2 = v.replace(":12412", f":{http_port}")
+                    v2 = url_port_re.sub(sandbox_http, v2)
+                    data[k] = v2
+            if "game_host" in data:
+                data["game_host"] = "127.0.0.1"
+            if "game_port" in data:
+                data["game_port"] = str(tcp_port) if isinstance(data["game_port"], str) else tcp_port
+        path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+    _rewrite_json(
+        dst_plat / "config.json",
+        {
+            "pl": "android",
+            "os": "android",
+            "gn": "vnsg2",
+            "key": "2A0ce68806G8aJ58Mo6_vnsg2@OmZHv",
+            "userCenterName": "Win32Local",
+            "debug": "0",
+            "isAd": "0",
+            "isStandAlone": "0",
+            "isSimulation": "0",
+            "simulateHashHost": sandbox_http,
+        },
+    )
+    _rewrite_json(
+        dst_plat / "game_config.json",
+        {
+            "host": sandbox_http,
+            "host_debug": sandbox_http,
+            "log_host": sandbox_http,
+            "log_host_debug": sandbox_http,
+            "pushurl": f"{sandbox_http}/push",
+            "gn": "vnsg2",
+            "language": "vi_VN",
+        },
+    )
+    return dst_root
+
+
 class SandboxStack:
     """Isolated gserver + GCLIENT sandbox using cloned gserver.db and dedicated ports (12413/8161)."""
 
@@ -794,6 +871,9 @@ class SandboxStack:
         devtools_port: int = 18081,
         work_dir: Optional[pathlib.Path] = None,
         keep_work_dir: bool = False,
+        turbo_test: bool = False,
+        hidden_window: Optional[bool] = None,
+        no_render: Optional[bool] = None,
     ) -> None:
         self.repo_root = repo_root
         self.gserver_bin = gserver_bin
@@ -806,17 +886,22 @@ class SandboxStack:
         self.tcp_port = tcp_port
         self.devtools_port = devtools_port
         self.keep_work_dir = keep_work_dir
+        self.turbo_test = turbo_test
+        self.hidden_window = hidden_window
+        self.no_render = no_render
         self._owns_work_dir = work_dir is None
         self.work_dir = (
             work_dir.resolve()
             if work_dir is not None
             else pathlib.Path(tempfile.mkdtemp(prefix="omg3q_e2e_sandbox_"))
         )
+        self.work_dir.mkdir(parents=True, exist_ok=True)
         self.gserver_proc: Optional[subprocess.Popen] = None
         self.gclient_proc: Optional[subprocess.Popen] = None
         self.http_addr = f"127.0.0.1:{http_port}"
         self.tcp_addr = f"127.0.0.1:{tcp_port}"
         self.devtools_addr = ""
+        self.sandbox_override_dir: Optional[pathlib.Path] = None
 
     def start(self, pid_name: str = "e2e_sandbox_bot") -> str:
         if not self.gserver_bin.is_file():
@@ -829,12 +914,20 @@ class SandboxStack:
         data_dir.mkdir(parents=True, exist_ok=True)
         profile_dir.mkdir(parents=True, exist_ok=True)
 
+        self.sandbox_override_dir = _prepare_sandbox_platform_override(
+            self.work_dir,
+            self.base_assets_dir,
+            self.repo_root,
+            self.http_port,
+            self.tcp_port,
+        )
+
         cloned = False
         if self.clone_db_path is not None and self.clone_db_path.is_file():
             cloned = _clone_sqlite_db(self.clone_db_path, data_dir / "gserver.db")
         print(
             f"[SANDBOX] work_dir={self.work_dir} cloned_db={cloned} "
-            f"http={self.http_addr} tcp={self.tcp_addr}",
+            f"http={self.http_addr} tcp={self.tcp_addr} turbo_test={self.turbo_test}",
             flush=True,
         )
 
@@ -881,10 +974,25 @@ class SandboxStack:
         if port_file.exists():
             port_file.unlink()
 
+        sandbox_http_url = f"http://{self.http_addr}"
         env = os.environ.copy()
-        env["GCLIENT_AUTH_URL"] = f"http://{self.http_addr}"
+        env["GCLIENT_AUTH_URL"] = sandbox_http_url
+        env["GCLIENT_MAPI_URL"] = sandbox_http_url
+        env["KESTREL_MAPI_URL"] = sandbox_http_url
+        env["COBALT_MAPI_URL"] = sandbox_http_url
         env["GCLIENT_AUTO_GUEST"] = "1"
         env["KESTREL_MUTE"] = "1"
+        if self.turbo_test:
+            env["KESTREL_TURBO_TEST"] = "1"
+            env["GCLIENT_TURBO_TEST"] = "1"
+        if self.hidden_window is not None:
+            hv = "1" if self.hidden_window else "0"
+            env["KESTREL_HIDDEN_WINDOW"] = hv
+            env["GCLIENT_HIDDEN_WINDOW"] = hv
+        if self.no_render is not None:
+            rv = "1" if self.no_render else "0"
+            env["KESTREL_NO_RENDER"] = rv
+            env["GCLIENT_NO_RENDER"] = rv
         if os.name != "nt":
             env["ALSOFT_DRIVERS"] = "null"
             env["SDL_AUDIODRIVER"] = "dummy"
@@ -903,17 +1011,26 @@ class SandboxStack:
             str(self.gclient_bin),
             "--skip-hotupdate",
             "--mute",
-            "--mapi-url", f"http://{self.http_addr}",
+            "--mapi-url", sandbox_http_url,
             "--game-host", "127.0.0.1",
             "--game-port", str(self.tcp_port),
             "--pid", pid_name,
             "--resources-dir", str(self.resources_dir),
+            "--base-assets-dir", str(self.sandbox_override_dir),
             "--profile-dir", str(profile_dir),
             "--devtools-port", str(self.devtools_port),
             "--devtools-port-file", str(port_file),
         ])
-        if self.base_assets_dir and self.base_assets_dir.is_dir():
-            cmd.extend(["--base-assets-dir", str(self.base_assets_dir)])
+        if self.turbo_test:
+            cmd.append("--turbo-test")
+        if self.hidden_window is True:
+            cmd.append("--hidden-window")
+        elif self.hidden_window is False:
+            cmd.append("--no-hidden-window")
+        if self.no_render is True:
+            cmd.append("--no-render")
+        elif self.no_render is False:
+            cmd.append("--no-no-render")
 
         gclient_log = self.work_dir / "gclient.log"
         gclient_out = gclient_log.open("w", encoding="utf-8")
@@ -1002,6 +1119,7 @@ VALID_SCENARIO_ACTIONS = {
     "gm",
     "eval",
     "audit_visuals",
+    "wait_settle",
     "enter_tm",
     "exit_tm",
     "sleep",
@@ -1011,11 +1129,12 @@ VALID_SCENARIO_ACTIONS = {
 def load_and_validate_scenarios(
     scenarios_path: pathlib.Path,
     scenario_filter: Optional[str] = None,
-) -> Tuple[List[str], List[Dict[str, Any]]]:
+) -> Tuple[List[str], List[Dict[str, Any]], List[str]]:
     raw = json.loads(scenarios_path.read_text(encoding="utf-8"))
     if not isinstance(raw, dict) or not isinstance(raw.get("scenarios"), list):
         raise ValueError(f"Invalid scenarios file structure: {scenarios_path}")
     gm_seed = [str(c) for c in _as_list(raw.get("default_gm_seed"))]
+    known_placeholders = [str(a) for a in _as_list(raw.get("known_placeholder_assets")) if a]
     flt = re.compile(scenario_filter, re.IGNORECASE) if scenario_filter else None
 
     seen_ids: set[str] = set()
@@ -1038,7 +1157,45 @@ def load_and_validate_scenarios(
         grp = str(sc.get("group") or "")
         if flt is None or flt.search(sid) or flt.search(grp):
             selected.append(sc)
-    return gm_seed, selected
+    return gm_seed, selected, known_placeholders
+
+
+def _is_tm_scenario(sc: Dict[str, Any]) -> bool:
+    sid = str(sc.get("id") or "").lower()
+    grp = str(sc.get("group") or "").lower()
+    return grp == "time_machine" or sid.startswith("tm_")
+
+
+def shard_scenarios(scenarios: List[Dict[str, Any]], workers: int) -> List[List[Dict[str, Any]]]:
+    """Partition scenarios across N workers, keeping Time Machine scenarios contiguous on the same worker."""
+    n = max(1, min(workers, len(scenarios))) if scenarios else 1
+    if n == 1:
+        return [list(scenarios)]
+
+    tm_group = [sc for sc in scenarios if _is_tm_scenario(sc)]
+    non_tm = [sc for sc in scenarios if not _is_tm_scenario(sc)]
+    shards: List[List[Dict[str, Any]]] = [[] for _ in range(n)]
+    loads = [0] * n
+
+    if tm_group:
+        shards[0].extend(tm_group)
+        loads[0] += len(tm_group)
+
+    for sc in non_tm:
+        idx = min(range(n), key=lambda i: (loads[i], i))
+        shards[idx].append(sc)
+        loads[idx] += 1
+
+    return [s for s in shards if s]
+
+
+def _matches_known_placeholder(asset: str, placeholders: set[str]) -> bool:
+    if not asset or not placeholders:
+        return False
+    norm = asset.replace("\\", "/").strip()
+    if norm in placeholders:
+        return True
+    return any(norm.endswith("/" + p) or norm.endswith(p) for p in placeholders)
 
 
 def run_scenarios(
@@ -1046,32 +1203,90 @@ def run_scenarios(
     scenarios: List[Dict[str, Any]],
     *,
     gm_seed: Optional[List[str]] = None,
+    known_placeholders: Optional[List[str]] = None,
     seed_gm: bool = True,
     time_scale: float = 2.0,
+    turbo: bool = False,
+    fast_audit: bool = False,
     uname: str = "UiScenarioBot",
     screenshot_dir: Optional[pathlib.Path] = None,
+    worker_tag: str = "",
 ) -> Dict[str, Any]:
     started_at = time.time()
+    prefix = f"[SCENARIO{worker_tag}]"
+    placeholder_set = {p.replace("\\", "/").strip() for p in (known_placeholders or []) if p}
+
+    cpp_turbo_caps: Dict[str, Any] = {
+        "cpp_turbo_test": False,
+        "cpp_hidden_window": False,
+        "cpp_no_render": False,
+    }
+
+    if turbo:
+        t_resp = client.call(
+            "set_turbo_mode",
+            {
+                "enabled": True,
+                "time_scale": time_scale,
+                "skip_animations": True,
+                "skip_battles": True,
+                "suppress_toasts": True,
+            },
+            timeout=10.0,
+        )
+        t_res = t_resp.get("result") or {}
+        if isinstance(t_res, dict):
+            cpp_turbo_caps = {
+                "cpp_turbo_test": bool(t_res.get("cpp_turbo_test", False)),
+                "cpp_hidden_window": bool(t_res.get("cpp_hidden_window", False)),
+                "cpp_no_render": bool(t_res.get("cpp_no_render", False)),
+            }
 
     st = (client.call("get_state").get("result") or {})
+    if isinstance(st.get("turbo"), dict):
+        t_st = st["turbo"]
+        cpp_turbo_caps = {
+            "cpp_turbo_test": bool(t_st.get("cpp_turbo_test", cpp_turbo_caps["cpp_turbo_test"])),
+            "cpp_hidden_window": bool(t_st.get("cpp_hidden_window", cpp_turbo_caps["cpp_hidden_window"])),
+            "cpp_no_render": bool(t_st.get("cpp_no_render", cpp_turbo_caps["cpp_no_render"])),
+        }
+
     if not st.get("uid"):
-        print(f"[SCENARIO] Logging into MainScene as '{uname}'...", flush=True)
+        print(f"{prefix} Logging into MainScene as '{uname}'...", flush=True)
         login_resp = client.call("login_and_enter", {"uname": uname, "sex": 1, "timeout_ms": 45000}, timeout=55.0)
         if not login_resp.get("ok"):
             raise RuntimeError(f"login_and_enter failed: {json.dumps(login_resp, ensure_ascii=False)}")
 
-    if time_scale != 1.0:
+    if turbo:
+        client.call(
+            "set_turbo_mode",
+            {
+                "enabled": True,
+                "time_scale": time_scale,
+                "skip_animations": True,
+                "skip_battles": True,
+                "suppress_toasts": True,
+            },
+            timeout=10.0,
+        )
+    elif time_scale != 1.0:
         client.call("set_time_scale", {"scale": time_scale})
 
     if seed_gm:
         cmds = gm_seed if gm_seed is not None else DEFAULT_GM_SEED_COMMANDS
         if cmds:
-            print(f"[SCENARIO] Seeding account with {len(cmds)} GM commands...", flush=True)
-            client.call("gm_and_settle", {"cmds": cmds, "min_frames": 4, "timeout_ms": 8000})
+            print(f"{prefix} Seeding account with {len(cmds)} GM commands...", flush=True)
+            gm_mf = 1 if turbo else 4
+            gm_qf = 1 if turbo else 2
+            client.call("gm_and_settle", {"cmds": cmds, "min_frames": gm_mf, "quiet_frames": gm_qf, "timeout_ms": 8000})
             client.call("close_all_panels")
 
     if screenshot_dir is not None:
         screenshot_dir.mkdir(parents=True, exist_ok=True)
+
+    default_open_mf = 1 if turbo else 3
+    default_click_mf = 1 if turbo else 2
+    default_qf = 1 if turbo else 2
 
     results: List[Dict[str, Any]] = []
     for sc in scenarios:
@@ -1085,8 +1300,14 @@ def run_scenarios(
         vis_errs: List[Dict[str, Any]] = []
         asset_errs: List[Dict[str, Any]] = []
         step_failures: List[str] = []
+        saw_visual_audit = False
+        ignored_placeholders = 0
+        seen_asset_keys: set[Tuple[Any, str]] = set()
+        seen_vis_keys: set[Tuple[str, str, str]] = set()
+        seen_ignored_keys: set[Tuple[str, Any, str]] = set()
 
         def _collect_telemetry(step_lbl: str, resp: Dict[str, Any]) -> None:
+            nonlocal ignored_placeholders
             res = resp.get("result") or {}
             if not isinstance(res, dict):
                 return
@@ -1095,9 +1316,32 @@ def run_scenarios(
             for e in _as_list(res.get("rpc_errors")):
                 rpc_errs.append({"step": step_lbl, **(e if isinstance(e, dict) else {"err": str(e)})})
             for e in _as_list(res.get("visual_errors")):
-                vis_errs.append({"step": step_lbl, **(e if isinstance(e, dict) else {"reason": str(e)})})
+                ev = e if isinstance(e, dict) else {"reason": str(e)}
+                asset = str(ev.get("asset") or "")
+                vkey = (str(ev.get("selector") or ""), str(ev.get("reason") or ""), asset)
+                if _matches_known_placeholder(asset, placeholder_set):
+                    ikey = ("vis", vkey[0], asset)
+                    if ikey not in seen_ignored_keys:
+                        seen_ignored_keys.add(ikey)
+                        ignored_placeholders += 1
+                    continue
+                if vkey not in seen_vis_keys:
+                    seen_vis_keys.add(vkey)
+                    vis_errs.append({"step": step_lbl, **ev})
             for e in _as_list(res.get("asset_load_errors")):
-                asset_errs.append({"step": step_lbl, **(e if isinstance(e, dict) else {"asset": str(e)})})
+                ea = e if isinstance(e, dict) else {"asset": str(e)}
+                asset = str(ea.get("asset") or "")
+                akey = (ea.get("seq"), asset)
+                if akey in seen_asset_keys:
+                    continue
+                seen_asset_keys.add(akey)
+                if _matches_known_placeholder(asset, placeholder_set):
+                    ikey = ("ast", ea.get("seq"), asset)
+                    if ikey not in seen_ignored_keys:
+                        seen_ignored_keys.add(ikey)
+                        ignored_placeholders += 1
+                    continue
+                asset_errs.append({"step": step_lbl, **ea})
 
         for idx, step in enumerate(sc["steps"], 1):
             act = str(step["action"])
@@ -1107,14 +1351,16 @@ def run_scenarios(
                 if act == "ensure_main_scene":
                     resp = client.call("ensure_main_scene", {"tm": bool(step.get("tm", False))}, timeout=12.0)
                 elif act == "open_panel":
+                    mf = 1 if turbo else int(step.get("min_frames", default_open_mf))
+                    qf = 1 if turbo else int(step.get("quiet_frames", default_qf))
                     resp = client.call(
                         "open_and_settle",
                         {
                             "panel": str(step["panel"]),
                             "tm": bool(step.get("tm", False)),
                             "unlock_switch": bool(step.get("unlock_switch", True)),
-                            "min_frames": int(step.get("min_frames", 3)),
-                            "quiet_frames": int(step.get("quiet_frames", 2)),
+                            "min_frames": mf,
+                            "quiet_frames": qf,
                             "timeout_ms": int(step.get("timeout_ms", 5000)),
                         },
                         timeout=15.0,
@@ -1125,9 +1371,11 @@ def run_scenarios(
                 elif act == "close_top_panel":
                     resp = client.call("close_top_panel", timeout=8.0)
                 elif act == "click":
+                    mf = 1 if turbo else int(step.get("min_frames", default_click_mf))
+                    qf = 1 if turbo else int(step.get("quiet_frames", default_qf))
                     params: Dict[str, Any] = {
-                        "min_frames": int(step.get("min_frames", 2)),
-                        "quiet_frames": int(step.get("quiet_frames", 2)),
+                        "min_frames": mf,
+                        "quiet_frames": qf,
                         "timeout_ms": int(step.get("timeout_ms", 4000)),
                         "force": bool(step.get("force", False)),
                     }
@@ -1142,9 +1390,11 @@ def run_scenarios(
                         timeout=8.0,
                     )
                 elif act == "gm":
+                    gm_mf = 1 if turbo else 3
+                    gm_qf = 1 if turbo else 2
                     resp = client.call(
                         "gm_and_settle",
-                        {"cmds": [str(c) for c in _as_list(step.get("cmds"))], "min_frames": 3, "timeout_ms": 6000},
+                        {"cmds": [str(c) for c in _as_list(step.get("cmds"))], "min_frames": gm_mf, "quiet_frames": gm_qf, "timeout_ms": 6000},
                         timeout=15.0,
                     )
                 elif act == "eval":
@@ -1152,13 +1402,29 @@ def run_scenarios(
                     if resp.get("ok") and step.get("expect_truthy") and not (resp.get("result") or {}).get("value"):
                         step_failures.append(f"{step_lbl}: expected truthy result, got {resp.get('result')!r}")
                 elif act == "audit_visuals":
+                    saw_visual_audit = True
                     resp = client.call("audit_visuals", {"top_panel_only": bool(step.get("top_panel_only", False))}, timeout=12.0)
+                elif act == "wait_settle":
+                    mf = 1 if turbo else int(step.get("min_frames", default_click_mf))
+                    qf = 1 if turbo else int(step.get("quiet_frames", default_qf))
+                    resp = client.call(
+                        "wait_settle",
+                        {
+                            "min_frames": mf,
+                            "quiet_frames": qf,
+                            "timeout_ms": int(step.get("timeout_ms", 5000)),
+                        },
+                        timeout=15.0,
+                    )
                 elif act == "enter_tm":
                     resp = client.call("enter_tm", {"timeout_ms": int(step.get("timeout_ms", 20000))}, timeout=25.0)
                 elif act == "exit_tm":
                     resp = client.call("exit_tm", {"timeout_ms": int(step.get("timeout_ms", 12000))}, timeout=18.0)
                 elif act == "sleep":
-                    time.sleep(float(step.get("seconds", 0.5)))
+                    sec = float(step.get("seconds", 0.5))
+                    if turbo:
+                        sec = min(sec / 20.0, 0.05)
+                    time.sleep(sec)
                     resp = {"ok": True, "result": {}}
                 else:
                     raise ValueError(f"Unsupported action: {act}")
@@ -1170,9 +1436,24 @@ def run_scenarios(
                 if not opt:
                     step_failures.append(f"{step_lbl}: exception {exc}")
 
-        # Final telemetry sweep on the scene after scenario finishes
-        final_audit = client.call("audit_visuals", {"top_panel_only": False}, timeout=12.0)
-        _collect_telemetry("final_audit", final_audit)
+        if fast_audit:
+            tel = client.call("get_telemetry", timeout=8.0)
+            t_res = tel.get("result") or {}
+            if isinstance(t_res, dict):
+                seen_lua = {e.get("seq") for e in lua_errs if e.get("seq") is not None}
+                seen_rpc = {e.get("seq") for e in rpc_errs if e.get("seq") is not None}
+                for e in _as_list(t_res.get("lua_errors")):
+                    if isinstance(e, dict) and e.get("seq") not in seen_lua:
+                        lua_errs.append({"step": "final_telemetry", **e})
+                for e in _as_list(t_res.get("rpc_errors")):
+                    if isinstance(e, dict) and e.get("seq") not in seen_rpc:
+                        rpc_errs.append({"step": "final_telemetry", **e})
+            if not saw_visual_audit:
+                final_audit = client.call("audit_visuals", {"top_panel_only": True}, timeout=12.0)
+                _collect_telemetry("final_audit", final_audit)
+        else:
+            final_audit = client.call("audit_visuals", {"top_panel_only": False}, timeout=12.0)
+            _collect_telemetry("final_audit", final_audit)
 
         if screenshot_dir is not None:
             client.call("screenshot", {"path": str((screenshot_dir / f"{sid}.png").resolve())})
@@ -1193,6 +1474,7 @@ def run_scenarios(
             "rpc_errors": len(rpc_errs),
             "visual_errors": len(vis_errs),
             "asset_load_errors": len(asset_errs),
+            "ignored_placeholder_count": ignored_placeholders,
             "step_failures": step_failures,
             "details": {
                 "lua_errors": lua_errs,
@@ -1202,11 +1484,23 @@ def run_scenarios(
             },
         })
 
-    client.call("set_time_scale", {"scale": 1.0})
+    if turbo:
+        try:
+            client.call("set_turbo_mode", {"enabled": False}, timeout=5.0)
+        except Exception:
+            pass
+    else:
+        client.call("set_time_scale", {"scale": 1.0})
+
     passed_count = sum(1 for r in results if r["passed"])
+    wall_sec = round(time.time() - started_at, 2)
     return {
         "summary": {
-            "duration_sec": round(time.time() - started_at, 2),
+            "duration_sec": wall_sec,
+            "wall_duration_sec": wall_sec,
+            "workers": 1,
+            "turbo": turbo,
+            "cpp_turbo_caps": cpp_turbo_caps,
             "total": len(results),
             "passed": passed_count,
             "failed": len(results) - passed_count,
@@ -1214,8 +1508,154 @@ def run_scenarios(
             "rpc_error_count": sum(r["rpc_errors"] for r in results),
             "visual_error_count": sum(r["visual_errors"] for r in results),
             "asset_load_error_count": sum(r["asset_load_errors"] for r in results),
+            "ignored_placeholder_count": sum(r.get("ignored_placeholder_count", 0) for r in results),
         },
         "scenarios": results,
+    }
+
+
+def run_scenarios_parallel(
+    *,
+    repo_root: pathlib.Path,
+    scenarios: List[Dict[str, Any]],
+    workers: int,
+    gserver_bin: pathlib.Path,
+    gclient_bin: pathlib.Path,
+    resources_dir: pathlib.Path,
+    base_assets_dir: Optional[pathlib.Path],
+    syslibs_dir: Optional[pathlib.Path],
+    clone_db_path: pathlib.Path,
+    http_port: int,
+    tcp_port: int,
+    devtools_port: int,
+    work_dir: Optional[pathlib.Path],
+    keep_work_dir: bool,
+    turbo: bool,
+    hidden_window: Optional[bool],
+    no_render: Optional[bool],
+    fast_audit: bool,
+    gm_seed: List[str],
+    known_placeholders: List[str],
+    seed_gm: bool,
+    time_scale: float,
+    screenshot_dir: Optional[pathlib.Path],
+) -> Dict[str, Any]:
+    wall_start = time.time()
+    shards = shard_scenarios(scenarios, workers)
+    active_lock = threading.Lock()
+    active_stacks: List[Tuple[SandboxStack, Optional[UiDevToolsClient]]] = []
+
+    def _run_worker(w_idx: int, shard: List[Dict[str, Any]]) -> Dict[str, Any]:
+        wt0 = time.time()
+        w_dir = (work_dir / f"worker_{w_idx}") if work_dir is not None else None
+        sb = SandboxStack(
+            repo_root=repo_root,
+            gserver_bin=gserver_bin,
+            gclient_bin=gclient_bin,
+            resources_dir=resources_dir,
+            base_assets_dir=base_assets_dir,
+            syslibs_dir=syslibs_dir,
+            clone_db_path=clone_db_path,
+            http_port=http_port + w_idx,
+            tcp_port=tcp_port + w_idx,
+            devtools_port=devtools_port + w_idx,
+            work_dir=w_dir,
+            keep_work_dir=keep_work_dir,
+            turbo_test=turbo,
+            hidden_window=hidden_window,
+            no_render=no_render,
+        )
+        cli: Optional[UiDevToolsClient] = None
+        entry_idx = -1
+        with active_lock:
+            entry_idx = len(active_stacks)
+            active_stacks.append((sb, None))
+        try:
+            addr = sb.start(pid_name=f"e2e_sandbox_bot_w{w_idx}")
+            cli = UiDevToolsClient.from_addr(addr, timeout=35.0)
+            with active_lock:
+                active_stacks[entry_idx] = (sb, cli)
+            rep = run_scenarios(
+                cli,
+                shard,
+                gm_seed=gm_seed,
+                known_placeholders=known_placeholders,
+                seed_gm=seed_gm,
+                time_scale=time_scale,
+                turbo=turbo,
+                fast_audit=fast_audit,
+                uname=f"UiScenarioW{w_idx}",
+                screenshot_dir=screenshot_dir,
+                worker_tag=f"-W{w_idx}",
+            )
+            return {
+                "worker_id": w_idx,
+                "duration_sec": round(time.time() - wt0, 2),
+                "report": rep,
+            }
+        finally:
+            sb.stop(cli)
+            with active_lock:
+                active_stacks[entry_idx] = (sb, None)
+
+    worker_outputs: List[Dict[str, Any]] = []
+    try:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=len(shards)) as pool:
+            futs = [pool.submit(_run_worker, i, sh) for i, sh in enumerate(shards)]
+            for fut in concurrent.futures.as_completed(futs):
+                worker_outputs.append(fut.result())
+    finally:
+        with active_lock:
+            snapshot = list(active_stacks)
+        for sb, cli in snapshot:
+            try:
+                sb.stop(cli)
+            except Exception:
+                pass
+
+    by_id: Dict[str, Dict[str, Any]] = {}
+    worker_breakdown: List[Dict[str, Any]] = []
+    cpp_caps: Dict[str, Any] = {
+        "cpp_turbo_test": False,
+        "cpp_hidden_window": False,
+        "cpp_no_render": False,
+    }
+    for wo in sorted(worker_outputs, key=lambda x: x["worker_id"]):
+        rep = wo["report"]
+        rs = rep["summary"]
+        if isinstance(rs.get("cpp_turbo_caps"), dict):
+            cpp_caps = rs["cpp_turbo_caps"]
+        worker_breakdown.append({
+            "worker_id": wo["worker_id"],
+            "duration_sec": wo["duration_sec"],
+            "scenarios": rs["total"],
+            "passed": rs["passed"],
+            "failed": rs["failed"],
+        })
+        for r in rep["scenarios"]:
+            by_id[str(r["id"])] = r
+
+    ordered_results = [by_id[str(sc["id"])] for sc in scenarios if str(sc["id"]) in by_id]
+    passed_count = sum(1 for r in ordered_results if r["passed"])
+    wall_sec = round(time.time() - wall_start, 2)
+    return {
+        "summary": {
+            "duration_sec": wall_sec,
+            "wall_duration_sec": wall_sec,
+            "workers": len(shards),
+            "turbo": turbo,
+            "cpp_turbo_caps": cpp_caps,
+            "total": len(ordered_results),
+            "passed": passed_count,
+            "failed": len(ordered_results) - passed_count,
+            "lua_error_count": sum(r["lua_errors"] for r in ordered_results),
+            "rpc_error_count": sum(r["rpc_errors"] for r in ordered_results),
+            "visual_error_count": sum(r["visual_errors"] for r in ordered_results),
+            "asset_load_error_count": sum(r["asset_load_errors"] for r in ordered_results),
+            "ignored_placeholder_count": sum(r.get("ignored_placeholder_count", 0) for r in ordered_results),
+        },
+        "workers": worker_breakdown,
+        "scenarios": ordered_results,
     }
 
 
@@ -1234,11 +1674,19 @@ def format_scenario_table(report: Dict[str, Any]) -> str:
         for sf in r.get("step_failures") or []:
             lines.append(f"        -> step_failure: {sf}")
     lines.append("-" * 92)
+    extra = f" workers={s.get('workers', 1)} turbo={bool(s.get('turbo', False))}"
     lines.append(
-        f"TOTAL: {s['passed']}/{s['total']} PASSED in {s['duration_sec']}s "
-        f"(lua={s['lua_error_count']}, rpc={s['rpc_error_count']}, "
-        f"visual={s['visual_error_count']}, asset_load={s['asset_load_error_count']})"
+        f"TOTAL: {s['passed']}/{s['total']} PASSED in {s.get('wall_duration_sec', s['duration_sec'])}s"
+        f"{extra} (lua={s['lua_error_count']}, rpc={s['rpc_error_count']}, "
+        f"visual={s['visual_error_count']}, asset_load={s['asset_load_error_count']}, "
+        f"ignored_placeholders={s.get('ignored_placeholder_count', 0)})"
     )
+    if report.get("workers"):
+        wb = ", ".join(
+            f"W{w['worker_id']}={w['passed']}/{w['scenarios']}({w['duration_sec']}s)"
+            for w in report["workers"]
+        )
+        lines.append(f"WORKERS: {wb}")
     return "\n".join(lines)
 
 
@@ -1346,6 +1794,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p_crawl.add_argument("--max-child-clicks", type=int, default=2, help="Max widgets clicked in spawned child popups")
     p_crawl.add_argument("--include-tm", action="store_true", help="Also crawl Time Machine (mainScene_TM) panels")
     p_crawl.add_argument("--time-scale", type=float, default=4.0, help="CCScheduler speed multiplier during crawl")
+    p_crawl.add_argument("--turbo", action="store_true", help="Enable Lua turbo shim (50x time scale + skip UI animations/battles/toasts)")
     p_crawl.add_argument("--no-seed-gm", action="store_true", help="Skip initial GM resource seeding")
     p_crawl.add_argument("--strict", action="store_true", help="Exit non-zero if any Lua, RPC, or Visual/Texture error occurs")
     p_crawl.add_argument("--screenshot-dir", default=None, help="Optional directory to save per-scene/panel PNG screenshots")
@@ -1357,10 +1806,18 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p_scen.add_argument("--filter", default=None, help="Regex filter on scenario id or group")
     p_scen.add_argument("--dry-run", action="store_true", help="Validate scenarios JSON and list planned scenarios without connecting")
     p_scen.add_argument("--spawn-sandbox", action="store_true", help="Auto-clone runtime_test/data/gserver.db to temp dir on 12413/8161 and spawn isolated gserver + GCLIENT")
+    p_scen.add_argument("--workers", type=int, default=1, help="Number of parallel SandboxStack workers when using --spawn-sandbox (default: 1)")
+    p_scen.add_argument("--turbo", action="store_true", help="Activate Tier 1 Lua turbo shim (50x scale, fast settles, fast-audit) + Tier 2 C++ --turbo-test")
+    p_scen.add_argument("--hidden-window", dest="hidden_window", action="store_true", default=None, help="Force C++ hidden window")
+    p_scen.add_argument("--show-window", dest="hidden_window", action="store_false", help="Force visible window even with --turbo")
+    p_scen.add_argument("--no-render", dest="no_render", action="store_true", default=None, help="Force C++ no-render draw suppression")
+    p_scen.add_argument("--render", dest="no_render", action="store_false", help="Force full rendering even with --turbo")
+    p_scen.add_argument("--fast-audit", dest="fast_audit", action="store_true", default=None, help="Skip redundant final_audit when scenario already audited visuals")
+    p_scen.add_argument("--full-audit", dest="fast_audit", action="store_false", help="Always run full final_audit even with --turbo")
     p_scen.add_argument("--clone-db", default=None, help="Source SQLite DB to clone via backup API (default: runtime_test/data/gserver.db)")
-    p_scen.add_argument("--sandbox-http-port", type=int, default=12413, help="Sandbox gserver HTTP port (default: 12413)")
-    p_scen.add_argument("--sandbox-tcp-port", type=int, default=8161, help="Sandbox gserver TCP port (default: 8161)")
-    p_scen.add_argument("--sandbox-devtools-port", type=int, default=18081, help="Sandbox GCLIENT DevTools port (default: 18081)")
+    p_scen.add_argument("--sandbox-http-port", type=int, default=12413, help="Sandbox gserver HTTP base port (default: 12413)")
+    p_scen.add_argument("--sandbox-tcp-port", type=int, default=8161, help="Sandbox gserver TCP base port (default: 8161)")
+    p_scen.add_argument("--sandbox-devtools-port", type=int, default=18081, help="Sandbox GCLIENT DevTools base port (default: 18081)")
     p_scen.add_argument("--work-dir", default=None, help="Explicit sandbox temp directory")
     p_scen.add_argument("--keep-sandbox-dir", action="store_true", help="Keep sandbox temp dir after exit for debugging")
     p_scen.add_argument("--gserver-bin", default=None, help="Path to gserver executable (auto-detected if omitted)")
@@ -1368,7 +1825,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p_scen.add_argument("--resources-dir", default=None, help="Path to GCLIENT resources directory")
     p_scen.add_argument("--base-assets-dir", default=None, help="Optional --base-assets-dir override path")
     p_scen.add_argument("--syslibs-dir", default=None, help="Optional Linux syslibs directory")
-    p_scen.add_argument("--time-scale", type=float, default=2.0, help="CCScheduler speed multiplier during scenario run")
+    p_scen.add_argument("--time-scale", type=float, default=None, help="CCScheduler speed multiplier (default: 50.0 with --turbo, else 2.0)")
     p_scen.add_argument("--no-seed-gm", action="store_true", help="Skip default GM resource seeding")
     p_scen.add_argument("--screenshot-dir", default=None, help="Optional directory to save per-scenario PNG screenshots")
     p_scen.add_argument("--report-json", default=None, help="Write full JSON scenario report to path")
@@ -1413,6 +1870,18 @@ def main() -> int:
                 print(f"[CRAWLER] Connected to GCLIENT UiDevTools at {addr} (gserver tcp={stack.tcp_addr})", flush=True)
 
             client = UiDevToolsClient.from_addr(addr, timeout=35.0)
+            if args.turbo:
+                client.call(
+                    "set_turbo_mode",
+                    {
+                        "enabled": True,
+                        "time_scale": max(args.time_scale, 50.0),
+                        "skip_animations": True,
+                        "skip_battles": True,
+                        "suppress_toasts": True,
+                    },
+                    timeout=10.0,
+                )
             shot_dir = pathlib.Path(args.screenshot_dir).resolve() if args.screenshot_dir else None
             report = run_dfs_crawl(
                 client,
@@ -1421,7 +1890,7 @@ def main() -> int:
                 max_clicks_per_panel=args.max_clicks_per_panel,
                 max_child_clicks=args.max_child_clicks,
                 include_tm=args.include_tm,
-                time_scale=args.time_scale,
+                time_scale=(max(args.time_scale, 50.0) if args.turbo else args.time_scale),
                 seed_gm=not args.no_seed_gm,
                 screenshot_dir=shot_dir,
             )
@@ -1455,12 +1924,86 @@ def main() -> int:
         scen_path = pathlib.Path(args.scenarios)
         if not scen_path.is_absolute():
             scen_path = (repo_root / scen_path).resolve()
-        gm_seed, selected = load_and_validate_scenarios(scen_path, scenario_filter=args.filter)
+        gm_seed, selected, known_placeholders = load_and_validate_scenarios(scen_path, scenario_filter=args.filter)
+        workers = max(1, int(args.workers))
+        eff_time_scale = args.time_scale if args.time_scale is not None else (50.0 if args.turbo else 2.0)
+        eff_fast_audit = args.fast_audit if args.fast_audit is not None else bool(args.turbo)
+
         if args.dry_run:
-            print(f"[DRY-RUN] Validated {len(selected)} scenario(s) from {scen_path}:")
-            for idx, sc in enumerate(selected, 1):
-                print(f"  {idx:02d}. [{sc.get('group', 'default')}] {sc['id']} ({len(sc['steps'])} steps) - {sc.get('description', '')}")
+            print(
+                f"[DRY-RUN] Validated {len(selected)} scenario(s) from {scen_path} "
+                f"(turbo={args.turbo}, time_scale={eff_time_scale}, fast_audit={eff_fast_audit}, workers={workers}):"
+            )
+            if workers > 1:
+                shards = shard_scenarios(selected, workers)
+                for w_idx, sh in enumerate(shards):
+                    h_p = args.sandbox_http_port + w_idx
+                    t_p = args.sandbox_tcp_port + w_idx
+                    d_p = args.sandbox_devtools_port + w_idx
+                    print(f"  [Worker {w_idx}] ({len(sh)} scenarios; http=127.0.0.1:{h_p} tcp=127.0.0.1:{t_p} devtools=127.0.0.1:{d_p}):")
+                    for sc in sh:
+                        print(f"    - [{sc.get('group', 'default')}] {sc['id']} ({len(sc['steps'])} steps)")
+            else:
+                for idx, sc in enumerate(selected, 1):
+                    print(f"  {idx:02d}. [{sc.get('group', 'default')}] {sc['id']} ({len(sc['steps'])} steps) - {sc.get('description', '')}")
             return 0
+
+        shot_dir = pathlib.Path(args.screenshot_dir).resolve() if args.screenshot_dir else None
+
+        if workers > 1:
+            if not args.spawn_sandbox:
+                raise RuntimeError("--workers > 1 requires --spawn-sandbox")
+            defaults = _detect_default_binaries(repo_root)
+            gserver_bin = pathlib.Path(args.gserver_bin) if args.gserver_bin else defaults["gserver"]
+            gclient_bin = pathlib.Path(args.gclient_bin) if args.gclient_bin else defaults["gclient"]
+            resources_dir = pathlib.Path(args.resources_dir) if args.resources_dir else defaults["resources"]
+            base_assets = pathlib.Path(args.base_assets_dir) if args.base_assets_dir else defaults["base_assets"]
+            syslibs = pathlib.Path(args.syslibs_dir) if args.syslibs_dir else None
+            clone_db = (
+                pathlib.Path(args.clone_db)
+                if args.clone_db
+                else (repo_root / "runtime_test" / "data" / "gserver.db")
+            )
+            if gserver_bin is None or gclient_bin is None or resources_dir is None:
+                raise RuntimeError("Could not auto-detect sandbox binaries/resources; pass --gserver-bin/--gclient-bin/--resources-dir")
+            report = run_scenarios_parallel(
+                repo_root=repo_root,
+                scenarios=selected,
+                workers=workers,
+                gserver_bin=gserver_bin,
+                gclient_bin=gclient_bin,
+                resources_dir=resources_dir,
+                base_assets_dir=base_assets,
+                syslibs_dir=syslibs,
+                clone_db_path=clone_db,
+                http_port=args.sandbox_http_port,
+                tcp_port=args.sandbox_tcp_port,
+                devtools_port=args.sandbox_devtools_port,
+                work_dir=pathlib.Path(args.work_dir) if args.work_dir else None,
+                keep_work_dir=args.keep_sandbox_dir,
+                turbo=args.turbo,
+                hidden_window=args.hidden_window,
+                no_render=args.no_render,
+                fast_audit=eff_fast_audit,
+                gm_seed=gm_seed,
+                known_placeholders=known_placeholders,
+                seed_gm=not args.no_seed_gm,
+                time_scale=eff_time_scale,
+                screenshot_dir=shot_dir,
+            )
+            print("\n" + format_scenario_table(report), flush=True)
+            if args.report_json:
+                out_j = pathlib.Path(args.report_json)
+                out_j.parent.mkdir(parents=True, exist_ok=True)
+                out_j.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
+            s = report["summary"]
+            return 0 if (
+                s["failed"] == 0
+                and s["lua_error_count"] == 0
+                and s["rpc_error_count"] == 0
+                and s["visual_error_count"] == 0
+                and s["asset_load_error_count"] == 0
+            ) else 1
 
         sandbox: Optional[SandboxStack] = None
         client = None
@@ -1493,18 +2036,23 @@ def main() -> int:
                     devtools_port=args.sandbox_devtools_port,
                     work_dir=pathlib.Path(args.work_dir) if args.work_dir else None,
                     keep_work_dir=args.keep_sandbox_dir,
+                    turbo_test=args.turbo,
+                    hidden_window=args.hidden_window,
+                    no_render=args.no_render,
                 )
                 addr = sandbox.start()
                 print(f"[SCENARIO] Connected to sandbox GCLIENT DevTools at {addr}", flush=True)
 
             client = UiDevToolsClient.from_addr(addr, timeout=35.0)
-            shot_dir = pathlib.Path(args.screenshot_dir).resolve() if args.screenshot_dir else None
             report = run_scenarios(
                 client,
                 selected,
                 gm_seed=gm_seed,
+                known_placeholders=known_placeholders,
                 seed_gm=not args.no_seed_gm,
-                time_scale=args.time_scale,
+                time_scale=eff_time_scale,
+                turbo=args.turbo,
+                fast_audit=eff_fast_audit,
                 screenshot_dir=shot_dir,
             )
             print("\n" + format_scenario_table(report), flush=True)

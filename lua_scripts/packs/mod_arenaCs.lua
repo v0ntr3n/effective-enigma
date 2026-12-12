@@ -252,7 +252,7 @@ SCROLLVIEW_DIR_VERTICAL)a.msgLV:setTouchEnabled(true)a.msgLV:setBounceEnabled(fa
 )a.msgLVA:regUI(a.msgLV,ArenaCsMsgItem,40,0,1,410,0)local m if ArenaCsProxy.bPassFight==1 then m=true else m=false end a.
 passFightBox:setSelectedState(m)local n=function(a,b)if b==CHECKBOX_STATE_EVENT_SELECTED then ArenaCsProxy.bPassFight=1 else
 ArenaCsProxy.bPassFight=0 end end a.passFightBox:addEventListenerCheckBox(n)end function setDataToUI(a)local b=ArenaCsData.
-_configData local c=function()if not tolua.isnull(a.barrageBtn)then a.barrageBtn:setTouchEnabled(true)end g.backKeyManager:
+_configData if not b or not ArenaCsProxy._mainData then return end local c=function()if not tolua.isnull(a.barrageBtn)then a.barrageBtn:setTouchEnabled(true)end g.backKeyManager:
 continue()end BarrageProxy:enterRoom(ArenaCsProxy._mainData.chat_room_id,c)local d=ArenaCsData.attack_end_time-g.timeManager:
 getServerTime()a.endTimer:setLessTime(d)a:setRecoverTimer{data=ArenaCsProxy._tmpData.recoverTime}a.copperCostLab:setText(
 string.format(lang"arenaCs_4",b.silver_reset_cost[1][2]/10000))a.goldCostLab:setText(b.gold_reset_cost[1][2])a:

@@ -1,6 +1,11 @@
 {
   "schema_version": 1,
   "description": "Declarative E2E gameplay & UI regression scenarios for OMG3Q (GCLIENT + cobalt-relay)",
+  "known_placeholder_assets": [
+    "jsonUI/publicSource/bg/public_bg_duihuamengban.png",
+    "jsonUI/publicSource/bg/xuanwu_test.png",
+    "jsonUI/uiSource/main/main_lock.png"
+  ],
   "default_gm_seed": [
     "/level 90",
     "/vip 12",
@@ -132,13 +137,13 @@
     {
       "id": "bag_bingshu_and_warehouse",
       "group": "bag_forge",
-      "description": "Open BingShu Bag and Warehouse panels",
+      "description": "Open BingShu Bag and Treasure Bag panels",
       "steps": [
         { "action": "ensure_main_scene", "tm": false },
         { "action": "open_panel", "panel": "bagBingShuPanel", "tm": false },
         { "action": "audit_visuals", "top_panel_only": true },
         { "action": "close_all_panels" },
-        { "action": "open_panel", "panel": "bagWareHousePanel", "tm": false },
+        { "action": "open_panel", "panel": "bagTreasurePanel", "tm": false },
         { "action": "audit_visuals", "top_panel_only": true },
         { "action": "close_all_panels" }
       ]
@@ -214,10 +219,11 @@
     {
       "id": "tivo_arena_cs_main",
       "group": "ti_vo",
-      "description": "Open Cross-Server Arena (arenaCsMainScene) and battle report panel",
+      "description": "Enter Cross-Server Arena via ArenaCsProxy:enterArenaCs (worldarena.getWorldArenaInfo) and report panel",
       "steps": [
         { "action": "ensure_main_scene", "tm": false },
-        { "action": "open_panel", "panel": "arenaCsMainScene", "tm": false },
+        { "action": "eval", "code": "require('game.modules.arenaCs.ArenaCsProxy'):ins():enterArenaCs(true)" },
+        { "action": "wait_settle", "min_frames": 2, "quiet_frames": 2, "timeout_ms": 5000 },
         { "action": "audit_visuals", "top_panel_only": false },
         { "action": "open_panel", "panel": "arenaCsReportPanel", "tm": false, "optional": true },
         { "action": "ensure_main_scene", "tm": false }
@@ -298,7 +304,7 @@
     {
       "id": "tm_core_panels_loop",
       "group": "time_machine",
-      "description": "Exercise TM Arena, Ploy Gift Recharge, Trader Shop, and TM Campaign (dotaScene)",
+      "description": "Exercise TM Arena, Ploy Gift Recharge, Trader Shop, TM Warehouse Bag, and TM Campaign (dotaScene)",
       "steps": [
         { "action": "ensure_main_scene", "tm": true },
         { "action": "open_panel", "panel": "tmArenaPanel", "tm": true },
@@ -308,6 +314,9 @@
         { "action": "audit_visuals", "top_panel_only": true },
         { "action": "close_all_panels" },
         { "action": "open_panel", "panel": "traderShopPanel", "tm": true },
+        { "action": "audit_visuals", "top_panel_only": true },
+        { "action": "close_all_panels" },
+        { "action": "open_panel", "panel": "bagWareHousePanel", "tm": true },
         { "action": "audit_visuals", "top_panel_only": true },
         { "action": "close_all_panels" },
         { "action": "open_panel", "panel": "dotaScene", "tm": true },

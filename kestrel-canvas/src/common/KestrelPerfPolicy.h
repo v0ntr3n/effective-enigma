@@ -23,6 +23,7 @@ enum class WindowPowerState : uint8_t {
 inline constexpr float       kDefaultForegroundAnimationInterval = 1.0f / 60.0f;
 inline constexpr float       kUnfocusedAnimationInterval         = 1.0f / 15.0f;
 inline constexpr float       kMinimizedAnimationInterval         = 1.0f / 4.0f;
+inline constexpr float       kTurboAnimationInterval             = 0.0f;
 inline constexpr float       kMinAnimationInterval               = 1.0f / 240.0f;
 inline constexpr float       kMaxAnimationInterval               = 1.0f;
 inline constexpr int         kDefaultMaxBackbufferHeight         = 1080;
@@ -42,8 +43,29 @@ inline constexpr int         kMinOpaqueJpgRgb565Height           = 256;
     return focused ? WindowPowerState::Focused : WindowPowerState::Unfocused;
 }
 
+struct TurboWindowPolicy {
+    bool hiddenWindow = false;
+    bool noRender     = false;
+    bool vsync        = true;
+    bool muteAudio    = false;
+};
+
+[[nodiscard]] inline TurboWindowPolicy resolveTurboWindowPolicy(bool turboTest,
+                                                                int hiddenOverride,
+                                                                int noRenderOverride,
+                                                                bool muteAudio) noexcept {
+    TurboWindowPolicy out{};
+    out.hiddenWindow = (hiddenOverride >= 0) ? (hiddenOverride != 0) : turboTest;
+    out.noRender     = (noRenderOverride >= 0) ? (noRenderOverride != 0) : turboTest;
+    out.vsync        = !turboTest;
+    out.muteAudio    = muteAudio || turboTest;
+    return out;
+}
+
 [[nodiscard]] inline float computeEffectiveAnimationInterval(float foregroundInterval,
-                                                             WindowPowerState state) noexcept {
+                                                             WindowPowerState state,
+                                                             bool turboTest = false) noexcept {
+    if (turboTest) return kTurboAnimationInterval;
     const float fg = sanitizeAnimationInterval(foregroundInterval);
     switch (state) {
         case WindowPowerState::Focused:

@@ -145,9 +145,15 @@ impl PlayerStore {
             .get_kv("cross_guilds")?
             .map(|t| JsonValue::parse(&t))
             .transpose()?;
-        let mut next_uid = turso.get_next_uid()?.unwrap_or(50_001);
+        const TM_UID_BASE: u64 = 1_000_000_000;
+        let raw_turso_next_uid = turso.get_next_uid()?;
+        let mut next_uid = match raw_turso_next_uid {
+            Some(u) if u < TM_UID_BASE => u.max(50_001),
+            _ => 50_001,
+        };
+        let needs_next_uid_heal = raw_turso_next_uid.is_some_and(|u| u >= TM_UID_BASE);
         let bump_next_uid = |next: &mut u64, uid: u64| {
-            if uid >= *next {
+            if uid < TM_UID_BASE && uid >= *next {
                 *next = uid + 1;
             }
         };
@@ -174,7 +180,7 @@ impl PlayerStore {
             let val = JsonValue::parse(&fs::read_to_string(&accounts_path)?)?;
             let r = JsonObjReader::new(&val, "accounts.json")?;
             let json_next_uid = r.opt_u64("next_uid", 50_001)?;
-            if json_next_uid > next_uid {
+            if json_next_uid < TM_UID_BASE && json_next_uid > next_uid {
                 next_uid = json_next_uid;
                 needs_bulk_turso_sync = true;
             }
@@ -305,7 +311,7 @@ impl PlayerStore {
             }
         }
 
-        if needs_bulk_turso_sync || !dirty_player_uids.is_empty() {
+        if needs_bulk_turso_sync || !dirty_player_uids.is_empty() || needs_next_uid_heal {
             let sync_ts = if last_wal_ts > 0 {
                 last_wal_ts
             } else {
@@ -313,11 +319,16 @@ impl PlayerStore {
                     .duration_since(std::time::UNIX_EPOCH)
                     .map_or(1_796_000_000, |d| d.as_secs())
             };
+            if needs_next_uid_heal && !needs_bulk_turso_sync {
+                turso.set_kv("meta:next_uid", &next_uid.to_string(), sync_ts)?;
+            }
             if !turso_was_empty && !needs_bulk_turso_sync {
-                turso.upsert_players_batch(
-                    dirty_player_uids.iter().filter_map(|uid| players.get(uid)),
-                    sync_ts,
-                )?;
+                if !dirty_player_uids.is_empty() {
+                    turso.upsert_players_batch(
+                        dirty_player_uids.iter().filter_map(|uid| players.get(uid)),
+                        sync_ts,
+                    )?;
+                }
             } else {
                 turso.bulk_migrate(
                     &accounts,
@@ -808,6 +819,16 @@ impl PlayerStore {
             )));
         }
 
+        if self.next_uid >= 1_000_000_000 {
+            let max_main = self
+                .players
+                .keys()
+                .copied()
+                .filter(|&u| u < 1_000_000_000)
+                .max()
+                .unwrap_or(50_000);
+            self.next_uid = max_main.max(50_000) + 1;
+        }
         let uid = self.next_uid;
         let profile = PlayerProfile::new_character(
             uid,

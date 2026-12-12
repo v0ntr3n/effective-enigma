@@ -586,6 +586,12 @@ void AppDelegate::pumpStartupKeepaliveIfNeeded() noexcept {
 void AppDelegate::paintInitialDarkBootstrapFrame(ax::Director* director,
                                                  ax::RenderViewImpl* renderView) {
     if (!director || !renderView || !renderView->isGfxContextReady() || renderView->windowShouldClose()) return;
+    if (m_config.noRender || m_config.hiddenWindow) {
+        renderView->pollEvents();
+        director->setNextDeltaTimeZero(true);
+        m_lastKeepalivePump = std::chrono::steady_clock::now();
+        return;
+    }
 
     ax::EventDispatcher* dispatcher = director->getEventDispatcher();
     const bool prevDispatcherEnabled = (dispatcher != nullptr) && dispatcher->isEnabled();
@@ -637,6 +643,7 @@ void AppDelegate::stopNativeSubsystemsBeforeDirectorReset() {
     if (auto* webView = gclient::ui::ZYWebViewWin32::getInstance()) webView->shutdown();
 
     diagnostics::UiDevToolsServer::instance().stop();
+    removeTurboNoRenderHooks();
     unscheduleNativeLoops();
     if (auto* net = gclient::net::CNetwork::peekSharedNetwork()) net->resetForRestart(false);
     ResetLuaHelpersForSoftRestart(true);
@@ -946,7 +953,60 @@ void AppDelegate::applyEffectiveAnimationInterval() {
     if (!director) return;
     const float fg = m_foregroundAnimationInterval.load(std::memory_order_acquire);
     const auto state = windowPowerState();
-    director->setAnimationInterval(perf::computeEffectiveAnimationInterval(fg, state));
+    director->setAnimationInterval(perf::computeEffectiveAnimationInterval(fg, state, m_config.turboTest));
+}
+
+void AppDelegate::installTurboNoRenderHooks() {
+    if (!m_config.noRender) return;
+    removeTurboNoRenderHooks();
+    ax::Director* director = ax::Director::getInstance();
+    ax::EventDispatcher* dispatcher = director ? director->getEventDispatcher() : nullptr;
+    if (!dispatcher) return;
+
+    auto restoreSuppressedScene = [this]() {
+        if (m_suppressedDrawScene != nullptr) {
+            m_suppressedDrawScene->setVisible(m_suppressedDrawPrevVisible);
+            m_suppressedDrawScene = nullptr;
+            m_suppressedDrawPrevVisible = true;
+        }
+    };
+
+    m_beforeDrawListener = dispatcher->addCustomEventListener(
+        ax::Director::EVENT_BEFORE_DRAW,
+        [this, restoreSuppressedScene](ax::EventCustom*) {
+            restoreSuppressedScene();
+            if (ax::Director* dir = ax::Director::getInstance()) {
+                if (ax::Scene* scene = dir->getRunningScene()) {
+                    m_suppressedDrawScene = scene;
+                    m_suppressedDrawPrevVisible = scene->isVisible();
+                    scene->setVisible(false);
+                }
+            }
+        });
+    m_beforeSetNextSceneListener = dispatcher->addCustomEventListener(
+        ax::Director::EVENT_BEFORE_SET_NEXT_SCENE,
+        [restoreSuppressedScene](ax::EventCustom*) { restoreSuppressedScene(); });
+    m_afterDrawListener = dispatcher->addCustomEventListener(
+        ax::Director::EVENT_AFTER_DRAW,
+        [restoreSuppressedScene](ax::EventCustom*) { restoreSuppressedScene(); });
+}
+
+void AppDelegate::removeTurboNoRenderHooks() {
+    if (m_suppressedDrawScene != nullptr) {
+        m_suppressedDrawScene->setVisible(m_suppressedDrawPrevVisible);
+        m_suppressedDrawScene = nullptr;
+        m_suppressedDrawPrevVisible = true;
+    }
+    ax::Director* director = ax::Director::getInstance();
+    ax::EventDispatcher* dispatcher = director ? director->getEventDispatcher() : nullptr;
+    if (dispatcher) {
+        if (m_beforeDrawListener) dispatcher->removeEventListener(m_beforeDrawListener);
+        if (m_beforeSetNextSceneListener) dispatcher->removeEventListener(m_beforeSetNextSceneListener);
+        if (m_afterDrawListener) dispatcher->removeEventListener(m_afterDrawListener);
+    }
+    m_beforeDrawListener         = nullptr;
+    m_beforeSetNextSceneListener = nullptr;
+    m_afterDrawListener          = nullptr;
 }
 
 void AppDelegate::setForegroundAnimationInterval(float interval) {
@@ -978,7 +1038,7 @@ void AppDelegate::reconcileInitialWindowLifecycleState(ax::Director* director,
     const bool earlyBg = m_pendingBackground.exchange(false, std::memory_order_acq_rel);
     (void)m_pendingForeground.exchange(false, std::memory_order_acq_rel);
 
-    if (earlyBg || isRenderViewZeroOrMinimized(renderView)) {
+    if ((earlyBg || isRenderViewZeroOrMinimized(renderView)) && !m_config.turboTest && !m_config.hiddenWindow) {
         m_isInBackground.store(true, std::memory_order_release);
         m_windowMinimized.store(true, std::memory_order_release);
         pauseAnimationAndAudio(director);
@@ -1052,8 +1112,9 @@ bool AppDelegate::applicationDidFinishLaunching() {
 
     renderView->setDesignResolutionSize(kDesignWidth, kDesignHeight, ResolutionPolicy::FIXED_WIDTH);
     m_foregroundAnimationInterval.store(kTargetAnimationInterval, std::memory_order_release);
-    director->setAnimationInterval(kTargetAnimationInterval);
+    applyEffectiveAnimationInterval();
     director->setStatsDisplay(readEnvBool({"KESTREL_SHOW_STATS", "GCLIENT_SHOW_STATS"}, false));
+    if (m_config.noRender) installTurboNoRenderHooks();
 
     if (m_config.validateAssetsOnly) {
         m_assetValidationOk = runAssetValidation();
@@ -1163,6 +1224,7 @@ bool AppDelegate::applicationDidFinishLaunching() {
 }
 
 void AppDelegate::applicationDidEnterBackground() {
+    if (m_config.turboTest || m_config.hiddenWindow) return;
     if (m_lifecycleState.load(std::memory_order_acquire) != LifecycleState::Ready ||
         m_bootstrappingLua.load(std::memory_order_acquire)) {
         m_pendingBackground.store(true, std::memory_order_release);

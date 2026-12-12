@@ -1,6 +1,7 @@
 #include "diagnostics/UiDevToolsServer.h"
 
 #if !defined(GCLIENT_STANDALONE_BUILD)
+#include "AppDelegate.h"
 #include "compat/Axmol226Compat.h"
 #endif
 #include "common/LuaBindTemplates.h"
@@ -162,7 +163,7 @@ int luaCaptureScreenshot(lua_State* L) {
 }
 
 int luaSetTimeScale(lua_State* L) {
-    const float clamped = static_cast<float>(std::clamp(luaL_optnumber(L, 1, 1.0), 0.05, 20.0));
+    const float clamped = static_cast<float>(std::clamp(luaL_optnumber(L, 1, 1.0), 0.05, 100.0));
     ax::Director* director = ax::Director::getInstance();
     ax::Scheduler* scheduler = director ? director->getScheduler() : nullptr;
     if (scheduler) scheduler->setTimeScale(clamped);
@@ -170,6 +171,24 @@ int luaSetTimeScale(lua_State* L) {
     return 1;
 }
 #endif // !defined(GCLIENT_STANDALONE_BUILD)
+
+int luaGetTurboCaps(lua_State* L) {
+    bool turboTest    = false;
+    bool hiddenWindow = false;
+    bool noRender     = false;
+#if !defined(GCLIENT_STANDALONE_BUILD)
+    if (const gclient::AppDelegate* app = gclient::AppDelegate::activeInstance()) {
+        const auto& cfg = app->config();
+        turboTest    = cfg.turboTest;
+        hiddenWindow = cfg.hiddenWindow;
+        noRender     = cfg.noRender;
+    }
+#endif
+    lua_pushboolean(L, turboTest ? 1 : 0);
+    lua_pushboolean(L, hiddenWindow ? 1 : 0);
+    lua_pushboolean(L, noRender ? 1 : 0);
+    return 3;
+}
 
 int luaRequestQuit(lua_State* L) {
     UiDevToolsServer::instance().requestQuit(static_cast<int>(luaL_optinteger(L, 1, 0)));
@@ -611,6 +630,7 @@ void UiDevToolsServer::installLuaHelpers(lua_State* L) {
         {"__GCLIENT_MONOTONIC_MS__",        &luaMonotonicMs},
         {"__GCLIENT_REQUEST_QUIT__",        &luaRequestQuit},
         {"__GCLIENT_CLEAR_VISUAL_ERRORS__", &luaClearVisualErrors},
+        {"__GCLIENT_GET_TURBO_CAPS__",      &luaGetTurboCaps},
 #if !defined(GCLIENT_STANDALONE_BUILD)
         {"__GCLIENT_OBJ_PTR__",             &luaObjPtr},
         {"__GCLIENT_NODE_INFO__",           &luaNodeInfo},

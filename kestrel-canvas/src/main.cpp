@@ -23,6 +23,7 @@
 #include "AppDelegate.h"
 #include "compat/Axmol226Compat.h"
 #include "common/KestrelBinaryReader.h"
+#include "common/KestrelPerfPolicy.h"
 #include "common/KestrelUtf8.h"
 #include "diagnostics/CrashAndTelemetry.h"
 #include "ui/Win32DesktopBridge.h"
@@ -121,7 +122,7 @@ fs::path getDefaultBaseProfileRoot() {
 #endif
 
 bool isHeadlessOrNonInteractive(const gclient::AppConfig& cfg) {
-    if (cfg.validateAssetsOnly || cfg.headlessServer) return true;
+    if (cfg.validateAssetsOnly || cfg.headlessServer || cfg.turboTest || cfg.hiddenWindow) return true;
     return readEnvBool({
         "KESTREL_HEADLESS", "KESTREL_HEADLESS_SERVER",
         "COBALT_HEADLESS", "COBALT_HEADLESS_SERVER",
@@ -283,6 +284,30 @@ gclient::AppConfig parseArgs(const std::vector<std::string>& args) {
     cfg.validateAssetsOnly = readEnvBool({"KESTREL_VALIDATE_ASSETS", "GCLIENT_VALIDATE_ASSETS"}, false);
     cfg.skipHotupdate      = readEnvBool({"KESTREL_SKIP_HOTUPDATE", "COBALT_SKIP_HOTUPDATE", "GCLIENT_SKIP_HOTUPDATE"}, false);
     cfg.headlessServer     = readEnvBool({"KESTREL_HEADLESS_SERVER", "COBALT_HEADLESS_SERVER", "GCLIENT_HEADLESS_SERVER"}, false);
+    cfg.turboTest          = readEnvBool({"KESTREL_TURBO_TEST", "GCLIENT_TURBO_TEST"}, false);
+
+    auto readOptionalEnvBool = [](std::initializer_list<const char*> names) -> int {
+        const std::string raw = firstNonEmptyEnv(names);
+        bool parsed = false;
+        if (!raw.empty() && tryParseEnvBool(raw, parsed)) return parsed ? 1 : 0;
+        return -1;
+    };
+    int hiddenOverride   = readOptionalEnvBool({"KESTREL_HIDDEN_WINDOW", "GCLIENT_HIDDEN_WINDOW"});
+    int noRenderOverride = readOptionalEnvBool({"KESTREL_NO_RENDER", "GCLIENT_NO_RENDER"});
+
+    auto takeTriBoolFlag = [&](const std::string& arg, std::string_view flagName, int& outTri) -> bool {
+        if (arg == flagName) { outTri = 1; return true; }
+        if (arg.starts_with("--no-") && std::string_view(arg).substr(5) == flagName.substr(2)) {
+            outTri = 0;
+            return true;
+        }
+        if (arg.starts_with(flagName) && arg.size() > flagName.size() && arg[flagName.size()] == '=') {
+            bool parsed = true;
+            if (tryParseEnvBool(std::string_view(arg).substr(flagName.size() + 1), parsed)) outTri = parsed ? 1 : 0;
+            return true;
+        }
+        return false;
+    };
 
     auto takeValue = [&](size_t& idx, const std::string& arg, std::string_view prefix, std::string& out) -> bool {
         if (arg == prefix) {
@@ -335,7 +360,18 @@ gclient::AppConfig parseArgs(const std::vector<std::string>& args) {
         else if (takeBoolFlag(arg, "--validate-assets", cfg.validateAssetsOnly)) {}
         else if (takeBoolFlag(arg, "--skip-hotupdate", cfg.skipHotupdate)) {}
         else if (takeBoolFlag(arg, "--headless-server", cfg.headlessServer)) {}
+        else if (takeBoolFlag(arg, "--turbo-test", cfg.turboTest)) {}
+        else if (takeTriBoolFlag(arg, "--hidden-window", hiddenOverride)) {}
+        else if (arg == "--show-window") hiddenOverride = 0;
+        else if (takeTriBoolFlag(arg, "--no-render", noRenderOverride)) {}
+        else if (arg == "--render") noRenderOverride = 0;
     }
+
+    const auto turboPolicy = gclient::perf::resolveTurboWindowPolicy(
+        cfg.turboTest, hiddenOverride, noRenderOverride, cfg.muteAudio);
+    cfg.hiddenWindow = turboPolicy.hiddenWindow;
+    cfg.noRender     = turboPolicy.noRender;
+    cfg.muteAudio    = turboPolicy.muteAudio;
 
     if (!explicitBaseAssets && cfg.baseAssetsDir.empty() && !cfg.resourcesDir.empty()) {
         cfg.baseAssetsDir = autoDiscoverBaseAssetsDir(exeDir, cfg.resourcesDir);
@@ -365,6 +401,11 @@ gclient::AppConfig parseArgs(const std::vector<std::string>& args) {
         writeEnvUtf8("KESTREL_HEADLESS_SERVER", "1");
         writeEnvUtf8("GCLIENT_HEADLESS", "1");
     }
+    if (cfg.turboTest) writeEnvUtf8("KESTREL_TURBO_TEST", "1");
+    if (cfg.hiddenWindow) writeEnvUtf8("KESTREL_HIDDEN_WINDOW", "1");
+    else if (hiddenOverride == 0) writeEnvUtf8("KESTREL_HIDDEN_WINDOW", "0");
+    if (cfg.noRender) writeEnvUtf8("KESTREL_NO_RENDER", "1");
+    else if (noRenderOverride == 0) writeEnvUtf8("KESTREL_NO_RENDER", "0");
 
     collectBootstrapEnvMap(cfg.bootstrapEnv, true);
     return cfg;
@@ -468,10 +509,11 @@ int runKestrelClient(gclient::AppConfig config) {
     gclient::diagnostics::CrashAndTelemetry::log(
         gclient::diagnostics::LogLevel::Info,
         "Main",
-        "Starting Kestrel Canvas Axmol v2.11.5 x64 (res=%dx%d, mute=%d, validateAssets=%d, headlessServer=%d, skipHotupdate=%d, mapi='%s', host='%s', port=%d, pid='%s', resources='%s', profile='%s')",
+        "Starting Kestrel Canvas Axmol v2.11.5 x64 (res=%dx%d, mute=%d, validateAssets=%d, headlessServer=%d, skipHotupdate=%d, turboTest=%d, hiddenWindow=%d, noRender=%d, mapi='%s', host='%s', port=%d, pid='%s', resources='%s', profile='%s')",
         config.windowWidth, config.windowHeight,
         config.muteAudio ? 1 : 0, config.validateAssetsOnly ? 1 : 0,
         config.headlessServer ? 1 : 0, config.skipHotupdate ? 1 : 0,
+        config.turboTest ? 1 : 0, config.hiddenWindow ? 1 : 0, config.noRender ? 1 : 0,
         config.mapiUrl.c_str(), config.gameHost.c_str(), config.gamePort,
         config.pid.c_str(), config.resourcesDir.c_str(), config.profileDir.c_str());
 
