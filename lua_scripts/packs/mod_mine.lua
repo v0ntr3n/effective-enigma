@@ -501,14 +501,14 @@ timeLabA=nil end if b.uid==g.mainData.userdata.uid then local c=MineProxy._propC
 handleLessTime(b.begin_time,c.default_time,c.final_protect_time,b.extend_num)if d==MINESTATE_NONE then a:setNoneProp()else a.
 panel:setTouchEnabled(true)a.bgImg:loadTexture(string.format("%s%s.png",g.resPathConst.Icon,c.icon))a.timeLabA=
 LessTimeLabelAdapter:new()a.timeLabA:regInfo(a.infoLab,nil,nil,function()a:setData(b)end,nil)a.timeLabA:setLessTime(e)if d==
-MINESTATE_CAPTURE then a.settleLab:setText("")elseif d==MINESTATE_CAPTURE then a.settleLab:setText(lang("mine_29"))end end
+MINESTATE_CAPTURE then a.settleLab:setText("")elseif d==MINESTATE_SETTLE then a.settleLab:setText(lang("mine_29"))end end
 else a:setNoneProp()end a.panel:addTouchEventListener(function(a,c)if c==TOUCH_EVENT_BEGAN then AudioEngine.playEffectByID(g.
 soundConst.SOUND_CHAT_SEND_BTN)elseif c==TOUCH_EVENT_ENDED then MineProxy:jumpToAndOpenMine(b)end end)end function
 setNoneProp(a)a.bgImg:loadTexture(string.format("%smine/mine1.png",g.resPathConst.Icon))a.infoLab:setText(lang("mine_30"))a.
 settleLab:setText("")a.panel:setTouchEnabled(false)end _B(_M,"createInstance",199,"dispose",3203)end)_R(
 "game/modules/mine/component/MinePageMineItem",function(...)module(...,_SU"BaseUI",_PS)MineProxy=_RM("mine.MineProxy"):ins()
 LessTimeLabelAdapter=require"ui.LessTimeLabelAdapter"RichTextConst=g.richTextConst UIEffectUtil=require"ui.UIEffectUtil"
-RES_CONST=MineProxy.RES_CONST HEAD_POS={30,150}NOTE_USERHEAD="mine.userHead_%d"MINE_TX_DIC={}MINE_TX_DIC[5]=RES_CONST.
+RES_CONST=MineProxy.RES_CONST HEAD_POS={30,150}NOTE_USERHEAD="mine.userHead_%s"MINE_TX_DIC={}MINE_TX_DIC[5]=RES_CONST.
 HJ_MINE_ARM MINE_TX_DIC[6]=RES_CONST.HBS_MINE_ARM MINE_TX_DIC[9]=RES_CONST.HJ_MINE_ARM MINE_TX_DIC[10]=RES_CONST.HBS_MINE_ARM
 MINE_TX_DIC[11]=RES_CONST.ZS_MINE_ARM function ctor(a)super.ctor(a)a.panel=g.baseJsonUI:new"UI_mine_pageMineItem"a:addChild(a
 .panel)a.emptyLab=a.panel:getUIByName"Label_isEmpty"a.headPnl=a.panel:getUIByName"Panel_head"a.nameLab=a.panel:getUIByName
@@ -533,7 +533,7 @@ userdata.uid then a.auraArm:setVisible(true)else a.auraArm:setVisible(false)end 
 setVisible(true)a.emptyLab:setVisible(false)a.nameLab:setText(b.uname)a.levelLab:setText(string.format("LV.%d",b.level))a.
 FCLab:setText(string.format(lang"mine_31",g.util.dealNumToWanStr(b.fight_force)))local o if b.guild_id~=0 then a.guildLab:
 setText(string.format(lang"mine_32",b.guild))o=MineProxy:getGuildBonusData(b.guild_id)else a.guildLab:setText""end if o~=nil
-then a.guildBonusImg:setVisible(true)else a.guildBonusImg:setVisible(false)end a.headNote=string.format(NOTE_USERHEAD,b.pid
+then a.guildBonusImg:setVisible(true)else a.guildBonusImg:setVisible(false)end a.headNote=string.format(NOTE_USERHEAD,tostring(b.pid)
 )regNotification(a.headNote,a.onGetTrueHead,a)local p=g.userHeadManager:failedGet(b.utid,60,60,b.quality,b.dress_id)a:
 addUserHead(p)local q=g.timeManager:getServerTime()local r=b.begin_time+c.default_time*(b.extend_num+1)+c.final_protect_time
 local s=function()a:setData(b)end if r-q>0 then a.timer=g.timerManager:addTimer(r-q,nil,s,1,nil,nil)end end else a:
@@ -553,11 +553,9 @@ removeFromParentAndCleanup(true)a.mineArm=nil end local c=MINE_TX_DIC[b]if c the
 end end)_R("game/modules/mine/component/MineReportItem",function(...)module(...,_SU"BaseListViewCell",_PS)MineProxy=_RM(
 "mine.MineProxy"):ins()POS_CONST={x=20,y=90,w=715,h=54}FILED_NAME={lang("mine_34"),lang("mine_35")}function ctor(a,b)super.
 ctor(a,b)a.panel=g.baseJsonUI:new("UI_mine_reportItem")a:addChild(a.panel)a.timeLab=a.panel:getUIByName("Label_time")a.bgImg=
-a.panel:getUIByName("Image_bg")end function setData(a,b,c)super.setData(a,b,c)a.timeLab:setText(os.date("%y-%m-%d %X",b.
-attack_time))local d=g.databaseManager.minePageReader:getRowById(b.page)local e=MineProxy._propConfigData[d.mine_ids[b.
-position]]local f=g.databaseManager.heroReader:getRowById(b.attack_utid).init_quality local h=g.databaseManager.heroReader:
-getRowById(b.defend_utid).init_quality local i local j={}local k=string.format(lang("mine_36"),g.qualityColourConst.
-getColorStrByQid(f),b.attack_uname,g.qualityColourConst.getColorStrByQid(h),b.defend_uname,FILED_NAME[d.field],d.page_order)
+a.panel:getUIByName("Image_bg")end function setData(a,b,c)super.setData(a,b,c)a.timeLab:setText(os.date("%y-%m-%d %X",tonumber(b.attack_time or b.time)or 0))local d=g.databaseManager.minePageReader:getRowById(b.page)if not d then return end local e=MineProxy._propConfigData[d.mine_ids[b.
+position]]if not e then return end local hrA=g.databaseManager.heroReader:getRowById(b.attack_utid or 1)local f=hrA and hrA.init_quality or 4 local hrD=g.databaseManager.heroReader:getRowById(b.defend_utid or 2)local h=hrD and hrD.init_quality or 4 local i local j={}local k=string.format(lang("mine_36"),g.qualityColourConst.
+getColorStrByQid(f),b.attack_uname or b.uname or"",g.qualityColourConst.getColorStrByQid(h),b.defend_uname or"",FILED_NAME[d.field]or"",d.page_order or 1)
 local l=g.richTextUtil:hypertextToTable(k)local m=ImageView:create()m:loadTexture(string.format("%sword/%s.png",g.
 resPathConst.PublicSource,e.mine_word_name))m:setAnchorPoint(ccp(0,0))local n=m:getSize()local o=Layout:create()o:addChild(m)
 o:setSize(CCSize(24*3,24))m:setPosition(ccp(0,-(n.height-24)/2))i={type=g.richTextConst.TYPE_CUSTOM,node=o}table.insert(l,i)
