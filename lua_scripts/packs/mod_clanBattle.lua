@@ -293,10 +293,9 @@ e=g.mainData.userdata.avatar_id or 0 local f=g.mainData.playerTitleData:getMyTit
 h={utid=g.mainData.userdata.utid,size=100,quality=c,fashionId=d,frameId=e,title_id=f,}a.headImage:setData(h)b:addChild(a.headImage)
 end function refreshUI(a)a.label_dailyRankName:setVisible(a.curPage==2)a.label_dailyRankName_select:setVisible(a.curPage
 ==1)a.label_weeklyRankName:setVisible(a.curPage==1)a.label_weeklyRankName_select:setVisible(a.curPage==2)local b=g.mainData.cleanBattleData:getRankList(
-a.curPage==1,a.isSelf)a._listViewTaskAdapter:resetData(b)local c=g.mainData.cleanBattleData:getRank()local d=c or 1 if d
->4 then d=4 end local e={"public_icon_rank1","public_icon_rank2","public_icon_rank3","public_icon_rank_common"}local f=
-string.format("%s%s.png",g.resPathConst.PublicSourceIcon,e[d])if c then a.label_RankOther:setText(c)else a.label_RankOther:setText(
-lang("armRecuit_9"))end a.image_place:setVisible(c and c<4)a.image_place:loadTexture(f)local h=g.mainData.cleanBattleData:getCleanInfo()
+a.curPage==1,a.isSelf)a._listViewTaskAdapter:resetData(b)local c=g.mainData.cleanBattleData:getRank()local cn=tonumber(c)or 0 local d=(cn>=1)and math.min(4,math.floor(cn))or 4 local e={"public_icon_rank1","public_icon_rank2","public_icon_rank3","public_icon_rank_common"}local f=
+string.format("%s%s.png",g.resPathConst.PublicSourceIcon,e[d]or"public_icon_rank_common")if cn>=1 then a.label_RankOther:setText(cn)else a.label_RankOther:setText(
+lang("armRecuit_9"))end a.image_place:setVisible(cn>=1 and cn<4)a.image_place:loadTexture(f)local h=g.mainData.cleanBattleData:getCleanInfo()
 local i=g.mainData.cleanBattleData:getRankScore()a.label_score:setText(i)a.label_name:setText(string.format("[s%d]%s",g.mainData.userdata.server_id
 %10000,h.guildName))a.label_player_name:setText(g.mainData.userdata.uname)local j=g.databaseManager.heroReader:getRowById(
 g.mainData.userdata.utid).init_quality a.label_player_name:setColor(ccc3(g.qualityColourConst.getColourByQualityId(j)))a.button_dailyRank:setTouchEnabled(

@@ -74,15 +74,33 @@ fn hunt_deer_trace_enemy(
     old_score: Option<u64>,
     fight: Option<Value>,
 ) -> Value {
+    const ROSTER_HTIDS: [i32; 8] = [101, 102, 201, 202, 301, 302, 401, 402];
     let pos = ((seq % 20) + 1) as u32;
     let pid = 790_000 + u64::from(city_id) * 100 + seq;
     let uname = format!("ĐịchTrụcLộc_{city_id}_{pos}");
+    let score = 120 + (seq % 5) * 30;
+    let level = 115 + (seq % 6) as i32;
+    let formation = Value::dense_array(
+        (0..5usize)
+            .map(|slot| {
+                let htid = ROSTER_HTIDS[(seq as usize + slot) % ROSTER_HTIDS.len()];
+                vmap!(
+                    "htid" => htid,
+                    "evolve_level" => 8,
+                    "awake_rank" => 0,
+                    "title_id" => 0,
+                )
+            })
+            .collect(),
+    );
     let mut assoc = vec![
         ("pid".to_owned(), u64_to_amf3(pid)),
         ("server_id".to_owned(), Value::Int(1)),
         ("uname".to_owned(), Value::String(uname)),
         ("utid".to_owned(), Value::Int(1)),
         ("quality".to_owned(), Value::Int(6)),
+        ("level".to_owned(), Value::Int(level)),
+        ("score".to_owned(), u64_to_amf3(score)),
         (
             "fight_force".to_owned(),
             u64_to_amf3(580_000 + (seq % 5) * 40_000),
@@ -93,6 +111,7 @@ fn hunt_deer_trace_enemy(
         ),
         ("city_id".to_owned(), Value::Int(city_id as i32)),
         ("position".to_owned(), Value::Int(pos as i32)),
+        ("formation".to_owned(), formation),
     ];
     if let Some(os) = old_score {
         assoc.push(("old_score".to_owned(), u64_to_amf3(os)));

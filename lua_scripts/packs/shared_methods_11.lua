@@ -3510,8 +3510,7 @@ a.label_name=a.panel:getUIByName"Label_name"a.panel_greatSeal=a.panel:getUIByNam
 "Panel_peiyang"a.lb_bar=a.panel:getUIByName"Label_fragmentNum"a.bar=a.panel:getUIByName"ProgressBar_fragment"a.lb_fragment
 =a.panel:getUIByName"Label_allNum"a.lb_suiPian=a.panel:getUIByName"Label_suipian"g.util.addLabelStroke(a.lb_suiPian,ccc3(
 0x7a,0x48,0x00))g.util.addLabelStroke(a.lb_bar,ccc3(0,0,0))a.lb_equipDes=a.panel:getUIByName"Label_equipDes"a.listViewShow
-=a.panel:getUIByName"ListView_list_show"a.quickUI=a.panel:getUIByName"Panel_list"a.quickUI:setVisible(false)a._effect_util
-=ArmSucessEffectUtil:new()a._effect_util:regPanel(a.panel)a:initQuickUI()end S[8197]=function(a)local b=g.mainData.collectionData:getMainBoxList(
+=a.panel:getUIByName"ListView_list_show"a.quickUI=a.panel:getUIByName"Panel_list"a.quickUI:setVisible(false)a._effect_util=ArmSucessEffectUtil:new()a._effect_util:regPanel(a.panel)local bc=a.panel:getUIByName"Button_chongsheng"if bc then bc:setVisible(false)bc:setTouchEnabled(false)end a:initQuickUI()end S[8197]=function(a)local b=g.mainData.collectionData:getMainBoxList(
 a._curIndex)local c=g.mainData.collectionData:getAllScore(a._curIndex or 1)local d=g.mainData.collectionData:getInfo().scoreRewardStatus[
 "page_"..a._curIndex]for e,f in ipairs(b)do local h=e>=4 and 4 or e if c<f.score_limit then a["box"..e]:loadTextureNormal(
 string.format("%sbox/public_collection_box_%s_close.png",g.resPathConst.PublicSource,h))a["box"..e]:setTouchEnabled(true)
@@ -3697,7 +3696,7 @@ ccp(100,100))a.armBg:setItemInfo(a.item)a.armBg:playFloat()a.panel_bigIcon:addCh
 a.armBg)a.armBg=nil a:_addArmBg()end if a.red_gold_effect_bg then a.red_gold_effect_bg:removeFromParentAndCleanup(true)a.red_gold_effect_bg
 =nil end local b=a.item["dbItem"]["red_gold_effect"]if b then a.red_gold_effect_bg=UIEffectUtil:playArmature(b,nil,ccp(0,
 0),0,a.panel_red_gold_effect)end end S[8222]=function(a)a._panel=g.baseJsonUI:new("UI_rankList_normal")a:addChild(a._panel)
-a:setSize(a._panel:getSize())a._img_icon=a._panel:getUIByName("Image_icon")a._lb_name=a._panel:getUIByName("Label_name")
+a:setSize(a._panel:getSize())a._img_icon=a._panel:getUIByName("Image_icon")a._lb_name=a._panel:getUIByName("Label_name")if a._lb_name then a._lb_name:setText("")end
 a._panel_rank=a._panel:getUIByName("Panel_rankNumber")a._lb_my_rank=g.baseNumberImage:new(g.numberImageConst.LV_BIG_TYPE,
 -2)a._lb_my_rank:setScale(0.6)a._lb_my_rank:setAnchorPoint(0.5,0)a._lb_my_rank:setPosition(ccp(50,4))a._panel_rank:addChild(
 a._lb_my_rank)a._img_ming=a._panel:getUIByName("Image_word_ming")a._img_no_rank=a._panel:getUIByName(

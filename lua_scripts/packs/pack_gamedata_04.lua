@@ -450,10 +450,10 @@ nextQuestion if a.curAnswer==a.userAnswer then a.answers=a.answers+1 end if d th
 alertSuspend:showAlert(lang("translate_1366"))end end function sendGetReward(a,b)g.network:sendMsg(g.netConst.
 CS_MILLIONQUIZ_GET_REWARD,function(c,d)a:onSendGetReward(c,b)end,{})end function onSendGetReward(a,b,c)g.rewardManager:
 addRewardsByFixTb(c,false)g.rewardListInfoManager:showInfo(c)g.moduleManager.close(g.panelNameConst.
-millionQuizCompletePanel)end function sendRevive(a,b,c)if b>=g.mainData.userdata.gold then g.alertSuspend:showAlert(
-lang("world_team_23"))return end g.network:sendMsg(g.netConst.CS_MILLIONQUIZ_REVIVE,function(d,e)a:onSendRevive(d,b,c)
-end,{})end function onSendRevive(a,b,c,d)if b.ret=="ok"then a.answers=a.answers+1 a.revive_num=a.revive_num+1 g.mainData
-.userdata:delGoldRecharge(c)a.nextQuestion=b.nextQuestion elseif b.ret=="timeOut"then g.alertSuspend:showAlert(lang(
+millionQuizCompletePanel)end function sendRevive(a,b,c)local cost=tonumber(b)or 0 if cost>=(g.mainData.userdata.gold or 0)then g.alertSuspend:showAlert(
+lang("world_team_23"))return end g.network:sendMsg(g.netConst.CS_MILLIONQUIZ_REVIVE,function(d,e)a:onSendRevive(d,cost,c)
+end,{})end function onSendRevive(a,b,c,d)if b and b.ret=="ok"then a.answers=(a.answers or 0)+1 a.revive_num=(a.revive_num or 0)+1 g.mainData
+.userdata:delGoldRecharge(tonumber(c)or 0)a.nextQuestion=b.nextQuestion elseif b and b.ret=="timeOut"then g.alertSuspend:showAlert(lang(
 "translate_1367"))end if d then d()end end function sendRobRedBag(a)g.network:sendMsg(g.netConst.CS_ENVELOPE_OPEN,
 function(b)a:onSendRobRedBag(b,a.eId)end,{a.eId,0})end function onSendRobRedBag(a,b,c)g.moduleManager.close(g.
 panelNameConst.millionQuizRedBagPanel)if b.gold_gotten>0 then local d=g.mainData.userdata if b.gold_gotten>0 then b.

@@ -83,7 +83,7 @@ getAddBackReward(e)end g.rewardManager:addRewardsByFixTb(e,false)g.mainData.dota
 setEliteLayer(d.dbItem.id)c.id=b.index c.type=1 c.reward=e sendNotification(g.noteConst.DOTA_ELITE_SWEEP_STATE,c
 )sendNotification(g.noteConst.DOTA_ELITE_ATTACK_TIMES_CHG)b.index=b.index+1 if not b.canEliteSweep then sendNotification(g.
 noteConst.DOTA_ELITE_SWEEP_STATE,{type=3})elseif b.index>b.allNum then sendNotification(g.noteConst.DOTA_ELITE_SWEEP_STATE,{
-type=3})else a:eliteSweep(a)end end function stopSweep(a)a.tmpData.canEliteSweep=false end _B(_M,"eliteAttack",4712)function
+type=3})else a:eliteSweep(a)end end function stopSweep(a)if a.tmpData then a.tmpData.canEliteSweep=false end end _B(_M,"eliteAttack",4712)function
 onEliteAttack(a,b,c)local d local e=g.databaseManager.copyReader:getCopyInfoById(a:getEliteDotaData()[a.index].dbItem.
 strongh_id)FightProxy:clearData()local f=a:getEliteDotaData()[a.index].dbItem.id<a:getEliteMaxLayer()FightProxy:
 setFightBaseData({bgPic=e.pic,isShowBarrage=true,isJump=f})b["isJump"]=f g.battleManager:creatFight(g.fightConst.

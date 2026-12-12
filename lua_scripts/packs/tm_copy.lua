@@ -17,10 +17,10 @@ function(b)a._drops=b["drop"];d(b)end,{})else g.network:sendMsg(g.netConst_TM.CS
 "game/game_TM/modules_TM/copy/CopyFresherRewardPanel",function(...)module(...,_SU"BasePanel",_PS)CopyConsts=_RT
 "copy.CopyConsts"_copyProxy=_RT("copy.CopyProxy"):ins()TemplateItem=_RS"item.TemplateItem"TemplateItemFullScreenTips=_RU
 "fullScreenTips.TemplateItemFullScreenTips"UIEffectUtil=_RU"UIEffectUtil"function ctor(a,b)super.ctor(a,b)a:initPanel()
-end _B(_M,"initPanel",4242,"initComp",7936)function onFetchFresherReward(a)local b=g.mainData_TM.copyData local c=b:getPassCopyNum()
-local d=b.fresherRewardIndex local e=g.databaseManager_TM.currentConfigReader:getRowById(1).copy_fresher_reward if d>#e
-then a:close()else nextRewardData=e[d]local f=g.itemFactory_TM:getRecord(nextRewardData[2])local h,i i=nextRewardData[1]
-if c>i then h=i else h=c end h=h-2 i=i-2 local j=i-h if j==0 then a.intro1Lab:setVisible(true)a.intro2Pnl:setVisible(
+end _B(_M,"initPanel",4242,"initComp",7936)function onFetchFresherReward(a)local b=g.mainData_TM.copyData local c=(b and b:getPassCopyNum())or 0
+local d=b and b.fresherRewardIndex local e=g.databaseManager_TM.currentConfigReader:getRowById(1)e=e and e.copy_fresher_reward if not d or not e or d>#e or not e[d]
+then a:close()else nextRewardData=e[d]local f=g.itemFactory_TM:getRecord(nextRewardData[2])if not f then a:close()return end local h,i i=nextRewardData[1]or 0
+if c>i then h=i else h=c end h=math.max(0,h-2)i=math.max(1,i-2)local j=i-h if j==0 then a.intro1Lab:setVisible(true)a.intro2Pnl:setVisible(
 false)local k=function(a,b)if b==TOUCH_EVENT_BEGAN then AudioEngine.playEffectByID(g.soundConst.SOUND_UI_NORMAL_CLICK)
 elseif b==TOUCH_EVENT_ENDED then _copyProxy:fetchFresherReward()end end a.itemBtn:addTouchEventListener(k)else a.intro1Lab:setVisible(
 false)a.intro2Pnl:setVisible(true)a.intro22Lab:setText(string.format(lang("shen_79"),f.name))a.copyNumImg:setText(j)

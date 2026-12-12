@@ -64,20 +64,20 @@ _initLayout(a)a.panel=g.baseJsonUI:new("UI_gofood_intro")a:initWidgetVariables(a
 moduleManager.open(g.panelNameConst.introductionPanel,104)end b["Button_start"]=function()g.moduleManager.open(g.
 panelNameConst.enterViewChoosePanel)g.guideManager:nextStep(a._guideDto)end return b end function createTabSound(a)local b={}
 b["Button_back"]=g.soundConst.SOUND_UI_NORMAL_BACK b["Button_more"]=g.soundConst.SOUND_UI_NORMAL_CLICK b["Button_start"]=g.
-soundConst.SOUND_UI_NORMAL_CLICK return b end function initPanel(a)a:initCartoonPos()end function initCartoonPos(a)local ws=a.panel:getSize()local sc=math.min(1,1136/math.max(1136,ws.width or 1136))if sc<1 then a.panel:setAnchorPoint(ccp(0.5,0.5))a.panel:setPosition(ccp(568,320))a.panel:setScale(sc)end if a.
-isPlayAct==1 then for b=1,4 do local c=a.smallGameConfig[1]["manga_situation"..b][2]a["Image_comic"..b]:setPosition(ccp(c[1],
-c[2]))end g.guideManager:register(a)else for d=1,4 do local e=a.smallGameConfig[1]["manga_situation"..d][1]a["Image_comic"..d
+soundConst.SOUND_UI_NORMAL_CLICK return b end function initPanel(a)a:initCartoonPos()end function initCartoonPos(a)local instant=g.uiEffectUtil and g.uiEffectUtil.isInstant and g.uiEffectUtil.isInstant()if a.
+isPlayAct==1 or instant then for b=1,4 do local c=a.smallGameConfig[1]["manga_situation"..b][2]a["Image_comic"..b]:setPosition(ccp(c[1],
+c[2]))end if a.Button_start then a.Button_start:setVisible(true)end if a.Button_more then a.Button_more:setVisible(true)end if a.Button_back then a.Button_back:setVisible(true)end if instant and a.isPlayAct~=1 then a:setPlayActState(1)end g.guideManager:register(a)else if a.Button_start then a.Button_start:setVisible(false)end if a.Button_more then a.Button_more:setVisible(false)end for d=1,4 do local e=a.smallGameConfig[1]["manga_situation"..d][1]a["Image_comic"..d
 ]:setPosition(ccp(e[1],e[2]))end a.Button_back:setVisible(true)a:playAction()end end function playAction(a)a:playCartoonAct1(
 )end function playCartoonAct1(a)local b=a.smallGameConfig[1]["manga_situation1"][2]a.Image_comic1:stopAllActions()local c=
-CCArray:create()local d=CCMoveTo:create(0.12,ccp(b[1],b[2]))c:addObject(d)local e=CCCallFunc:create(function()a:
+CCArray:create()local dt=(g.uiEffectUtil and g.uiEffectUtil.effDuration)and g.uiEffectUtil.effDuration(0.12)or 0.12 local d=CCMoveTo:create(dt,ccp(b[1],b[2]))c:addObject(d)local e=CCCallFunc:create(function()a:
 playCartoonAct2()end)c:addObject(e)a.Image_comic1:runAction(CCSequence:create(c))end function playCartoonAct2(a)local b=a.
-smallGameConfig[1]["manga_situation2"][2]a.Image_comic2:stopAllActions()local c=CCArray:create()local d=CCMoveTo:create(0.12,
+smallGameConfig[1]["manga_situation2"][2]a.Image_comic2:stopAllActions()local c=CCArray:create()local dt=(g.uiEffectUtil and g.uiEffectUtil.effDuration)and g.uiEffectUtil.effDuration(0.12)or 0.12 local d=CCMoveTo:create(dt,
 ccp(b[1],b[2]))c:addObject(d)local e=CCCallFunc:create(function()a:playCartoonAct3()end)c:addObject(e)a.Image_comic2:
 runAction(CCSequence:create(c))end function playCartoonAct3(a)local b=a.smallGameConfig[1]["manga_situation3"][2]a.
-Image_comic3:stopAllActions()local c=CCArray:create()local d=CCMoveTo:create(0.12,ccp(b[1],b[2]))c:addObject(d)local e=
+Image_comic3:stopAllActions()local c=CCArray:create()local dt=(g.uiEffectUtil and g.uiEffectUtil.effDuration)and g.uiEffectUtil.effDuration(0.12)or 0.12 local d=CCMoveTo:create(dt,ccp(b[1],b[2]))c:addObject(d)local e=
 CCCallFunc:create(function()a:playCartoonAct4()end)c:addObject(e)a.Image_comic3:runAction(CCSequence:create(c))end function
 playCartoonAct4(a)local b=a.smallGameConfig[1]["manga_situation4"][2]a.Image_comic4:stopAllActions()local c=CCArray:create()
-local d=CCMoveTo:create(0.12,ccp(b[1],b[2]))c:addObject(d)local e=CCCallFunc:create(function()a:setPlayActState(1)g.
+local dt=(g.uiEffectUtil and g.uiEffectUtil.effDuration)and g.uiEffectUtil.effDuration(0.12)or 0.12 local d=CCMoveTo:create(dt,ccp(b[1],b[2]))c:addObject(d)local e=CCCallFunc:create(function()a:setPlayActState(1)if a.Button_start then a.Button_start:setVisible(true)end if a.Button_more then a.Button_more:setVisible(true)end g.
 guideManager:register(a)a.Button_back:setVisible(true)end)c:addObject(e)a.Image_comic4:runAction(CCSequence:create(c))end
 function getPlayActState(a)return g.localDataManager:getNumber(g.pid..g.smallGameConst.IS_PLAY_CARTOON)end function
 setPlayActState(a,b)g.localDataManager:setNumber(g.pid..g.smallGameConst.IS_PLAY_CARTOON,1)end _B(_M,"dispose",2919,

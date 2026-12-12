@@ -574,7 +574,7 @@ _btnTabHandler(a,b)if a._selectIndex and a._selectIndex==b then return end if a.
 _selectIndex]c:setBright(true)c:setTouchEnabled(true)end a._selectIndex=b btn=a._btns[a._selectIndex]btn:setBright(false)btn:
 setTouchEnabled(false)a:_freshCruView()end function _freshCruView(a)a.Label_des2:setText(a.desc[a._selectIndex][1])if a.desc[
 a._selectIndex][2]then a.Label_integral:setVisible(true)a.Label_integralDes:setVisible(true)a.Label_integralDes:setText(a.
-desc[a._selectIndex][2])local b=g.mainData.trialRoadData:getTaskProDataByType(a._selectIndex)a.Label_integral:setText(b.num)
+desc[a._selectIndex][2])local b=g.mainData.trialRoadData:getTaskProDataByType(a._selectIndex)a.Label_integral:setText(b.num)local lx=a.Label_integralDes:getPositionX()local lw=a.Label_integralDes:getContentSize().width local ax=a.Label_integralDes:getAnchorPoint().x local rx=lx+lw*(1-ax)+6 a.Label_integral:setAnchorPoint(ccp(0,a.Label_integral:getAnchorPoint().y))if a.Label_integral:getPositionX()<rx then a.Label_integral:setPositionX(rx)end
 else a.Label_integral:setVisible(false)a.Label_integralDes:setVisible(false)end local c=a._proxy:getTaskDatasByType(a.
 _selectIndex)a._listView:resetData(c)end function _notefay0FreshHandler(a)a:_freshCruView()a:_freshRed()end function
 _creatEventTb(a)local b={}b.Button_tab1=function()a:_btnTabHandler(1)end b.Button_tab2=function()a:_btnTabHandler(2)end b.

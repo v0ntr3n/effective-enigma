@@ -452,7 +452,7 @@ b,SuperMapRanklistTabCell,160)a.tabList:resetData({1,2})local c=a.ranklistPanel:
 =ListViewWithBaseCellAdapter:new()a.contentList:regUI(c,SuperMapRankCell,110,10)a._panel_myrank=a.ranklistPanel:getUIByName(
 "Panel_myRank")if g.ranklistConst.TOP_KING==a.proxy.tabType then a._panel_myrank=a.ranklistPanel:getUIByName(
 "Panel_topKing")end a._img_bg_icon=a.ranklistPanel:getUIByName("Image_icon")a._lb_hero_level=a.ranklistPanel:getUIByName(
-"Label_level")a._lb_hero_name=a.ranklistPanel:getUIByName("Label_name")a._panel_hero=a.ranklistPanel:getUIByName(
+"Label_level")a._lb_hero_name=a.ranklistPanel:getUIByName("Label_name")if a._lb_hero_name then a._lb_hero_name:setText("")end a._panel_hero=a.ranklistPanel:getUIByName(
 "Panel_hero")local d=a.ranklistPanel:getUIByName("Panel_fightNum")local e=0 a._lb_force=g.baseNumberImage:new(g.numberImageConst.BATTLE_TYPE,
 e)d:addChild(a._lb_force)a._lb_force:setPosition(ccp(0,0))a._img_bg_icon:setVisible(false)g.util.addLabelStroke(a._lb_hero_level)
 g.util.addLabelStroke(a._lb_hero_name)a._lb_left_praise=a.ranklistPanel:getUIByName("Label_limit_number")a._lb_left_praise:setText(
@@ -590,7 +590,7 @@ ListViewWithBaseCellAdapter:new()a.tabList:regUI(b,SuperMapRanklistTabCell,160)a
 "ListView_rankList")a.contentList=ListViewWithBaseCellAdapter:new()a.contentList:regUI(c,SuperMapRankCell,110,10)a._panel_myrank
 =a.ranklistPanel:getUIByName("Panel_myRank")if g.ranklistConst.TOP_KING==a.proxy.tabType then a._panel_myrank=a.ranklistPanel:getUIByName(
 "Panel_topKing")end a._img_bg_icon=a.ranklistPanel:getUIByName("Image_icon")a._lb_hero_level=a.ranklistPanel:getUIByName(
-"Label_level")a._lb_hero_name=a.ranklistPanel:getUIByName("Label_name")a._panel_hero=a.ranklistPanel:getUIByName(
+"Label_level")a._lb_hero_name=a.ranklistPanel:getUIByName("Label_name")if a._lb_hero_name then a._lb_hero_name:setText("")end a._panel_hero=a.ranklistPanel:getUIByName(
 "Panel_hero")a._lb_des=a.ranklistPanel:getUIByName("Label_des")local d=a.ranklistPanel:getUIByName("Panel_fightNum")
 local e=0 a._lb_force=g.baseNumberImage:new(g.numberImageConst.BATTLE_TYPE,e)d:addChild(a._lb_force)a._lb_force:setPosition(
 ccp(0,0))a._img_bg_icon:setVisible(false)g.util.addLabelStroke(a._lb_hero_level)g.util.addLabelStroke(a._lb_hero_name)a._lb_left_praise
@@ -1381,14 +1381,14 @@ local p=n.progress_copper_cost or 0 if d[o[1][1]]==nil then d[o[1][1]]=o[1][2]el
 d[q[1][1]]+q[1][2]end end local r=n.progress_hero_cost if#r>0 then if h[r[1][1]]==nil then h[r[1][1]]=r[1][2]else h[r[1][
 1]]=h[r[1][1]]+r[1][2]end end i=i+p k=m end local s=a:itemComposeTable(d,a:heroDecompose(h),0)if i>0 then table.insert(s,{
 g.priceTypeConst.COPPER,0,i})end table.insert(s,{g.priceTypeConst.HERO,e,1,["is_awake_hero"]=false})return s,k end S[
-8388]=function(a)if not a._data then return end local b=a._data.legion_id local c=ccc3(0x1d,0xd7,0xfd)local d=a._data.quality
+8388]=function(a)if not a._data then if a._lb_name then a._lb_name:setText("")end if a._panel_copy then a._panel_copy:setVisible(false)end if a._panel_legion_copy then a._panel_legion_copy:setVisible(false)end return end local b=a._data.legion_id local c=ccc3(0x1d,0xd7,0xfd)local d=a._data.quality
 if d==0 then d=1 end local e=ccc3(g.qualityColourConst.getColourByQualityId(d))a._lb_name:setColor(c)local f=true local
 h=false local i=false a._panel_copy:setVisible(false)a._panel_legion_copy:setVisible(false)if a._data["rank"]>0 then a._panel_rank:setVisible(
 true)a._lb_my_rank:setText(a._data["rank"])a._img_no_rank:setVisible(false)else a._panel_rank:setVisible(false)a._img_no_rank:setVisible(
 true)end local j=" "local k=""if a._data["guild_name"]and string.len(a._data["guild_name"])>0 then k=string.format(
 "[%s]",a._data["guild_name"])end local l=lang("translate_457")if a.proxy.rankTabIndex==1 then a._lb_name:setText(k)i=
 true f=false a._lb_power:setText(a._data["total_points"]or 0)elseif a.proxy.rankTabIndex==2 then l=lang("translate_3769")
-a._lb_name:setText(a._data["uname"])a._lb_power:setText(a._data["points"]or 0)else l=lang("translate_3770")a._lb_name:setText(
+a._lb_name:setText(a._data["uname"]or"")a._lb_power:setText(a._data["points"]or 0)else l=lang("translate_3770")a._lb_name:setText(
 k)i=true f=false a._lb_power:setText(g.timeUtil:getTimeString(a._data.duration or 0))end h=false a._lb_des:setText(l)a._lb_des:setPositionX(
 285)a._lb_power:setPositionX(337)a._lb_praise:setText(j)a._img_force:setVisible(h)if h then local m=
 "public_word_duel_zhanli"if g.ranklistConst.LEGION_BATTLE_GONGXIAN==a._type then m="public_word_zhougongxian"end local n

@@ -37,7 +37,7 @@ createRichTextFromTable(i)a._lb_rich_des:setPosition(ccp(568,535))a._panel:addCh
 getUIByName("Image_desBg")local k=a._lb_rich_des:getSize()local l=CCSize(k.width+50,k.height+10)j:setSize(l)a._panel_cost=a.
 _panel:getUIByName("Panel_des")local m=a._panel:getUIByName("Label_numDes")m:setText(string.format("%s:",lang(
 "swap_country_times")))g.util.addLabelStroke(m)a._lb_swap_num=a._panel:getUIByName("Label_swapNum")g.util.addLabelStroke(a.
-_lb_swap_num)end _B(_M,"getRichTable",6992)function playNormalEffect(a)a._arrow_armature=UIEffectUtil:playArmature(
+_lb_swap_num)if m and a._lb_swap_num then local lx=m:getPositionX()local lw=m:getContentSize().width local ax=m:getAnchorPoint().x local rx=lx+lw*(1-ax)+6 a._lb_swap_num:setAnchorPoint(ccp(0,a._lb_swap_num:getAnchorPoint().y))if a._lb_swap_num:getPositionX()<rx then a._lb_swap_num:setPositionX(rx)end end end _B(_M,"getRichTable",6992)function playNormalEffect(a)a._arrow_armature=UIEffectUtil:playArmature(
 "zhenrongzhuanhuanTX_jiantou",nil,ccp(g.config.design_w*0.5,250),0,a._panel)end function updateLayout(a)a:updateAddLayer()a:
 updateSelectLayer()a:updateCostLayer()a:updateTimesLayer()end function updateTimesLayer(a)local b=a._proxy:getMaxSwapTimes()
 local c=a._proxy:getLeftSwapTimes()a._lb_swap_num:setText(string.format("%s/%s",c,b))end function updateAddLayer(a)a.

@@ -1226,12 +1226,12 @@ function initLayout(a)a.panel=g.baseJsonUI:new("UI_activity_bingo_4")a:addChild(
 =a.panel:getUIByName("Image_diblack")a.panel:getUIByName("Image_dikuang1"):setZOrder(-2)a.panel=a.panel:getUIByName(
 "Panel_21")a.star=a.panel:getUIByName("Image_ditu")a.starNum=a.panel:getUIByName("Label_neednum")a.starNum:setZOrder(5)a.light
 =a.panel:getUIByName("Image_dikuang2")a.panel:addEvent(a:createEventTable())a.panel:addTouchBeginSoundMap(a:createTabSound())
-end function setData(a,b,c)a.index=c a.data=b local d=g.mainData.actBingoData:getBingoState(a.data.id)a.light:setVisible(
+end function setData(a,b,c)a.index=c a.data=b if not a.data or not a.data.id then return end local d=g.mainData.actBingoData:getBingoState(a.data.id)a.light:setVisible(
 d==3)a.starNum:setVisible(d~=3)a.shade:setVisible(d~=3)a.panel:setTouchEnabled(d~=3)local e=2 if d==1 then e=-1 end a.shade:setZOrder(
 e)local f=g.databaseManager.priceIconReader:getRowById(a.data.reward[1])a.star:loadTexture(string.format(
 "gameImage/%s.png",f.pic_big))local h=g.priceIconFactory:getValueByType(a.data.reward[1])or 0 a.starNum:setText(string.format(
 "%d/%d",h,a.data.reward[3]))end function createTabSound(a)local b={}b["Panel_21"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-return b end function createEventTable(a)local b={}b["Panel_21"]=function(...)if g.mainData.actBingoData:getBingoState(a.data.id)
+return b end function createEventTable(a)local b={}b["Panel_21"]=function(...)if not a.data or not a.data.id then return end if g.mainData.actBingoData:getBingoState(a.data.id)
 ==2 then return g.alertSuspend:showAlert(lang("translate_2935"))end a.proxy:sendClickGrid(a.data)end return b end _B(_M,
 "dispose",224)end)_R("game/modules/activity/actBingo/ActBingoPanel",function(...)module(...,_SU"BasePanel",_PS)
 ActBingoProxy=_RM"activity.actBingo.ActBingoProxy"ListViewWithBaseCellAdapter=require"ui.ListViewWithBaseCellAdapter"

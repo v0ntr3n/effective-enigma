@@ -210,6 +210,8 @@ class ManagedStack:
         self.syslibs_dir = syslibs_dir
         self.gserver_proc: Optional[subprocess.Popen] = None
         self.gclient_proc: Optional[subprocess.Popen] = None
+        self._gserver_out: Optional[Any] = None
+        self._gclient_out: Optional[Any] = None
         self.http_addr: str = ""
         self.tcp_addr: str = ""
         self.devtools_addr: str = ""
@@ -898,6 +900,8 @@ class SandboxStack:
         self.work_dir.mkdir(parents=True, exist_ok=True)
         self.gserver_proc: Optional[subprocess.Popen] = None
         self.gclient_proc: Optional[subprocess.Popen] = None
+        self._gserver_out: Optional[Any] = None
+        self._gclient_out: Optional[Any] = None
         self.http_addr = f"127.0.0.1:{http_port}"
         self.tcp_addr = f"127.0.0.1:{tcp_port}"
         self.devtools_addr = ""
@@ -951,14 +955,14 @@ class SandboxStack:
         )
 
         gserver_log = self.work_dir / "gserver.log"
-        gserver_out = gserver_log.open("w", encoding="utf-8")
+        self._gserver_out = gserver_log.open("w", encoding="utf-8")
         popen_kw: Dict[str, Any] = {}
         if os.name != "nt":
             popen_kw["start_new_session"] = True
         self.gserver_proc = subprocess.Popen(
             [str(self.gserver_bin), "--config", str(server_toml)],
             cwd=str(self.work_dir),
-            stdout=gserver_out,
+            stdout=self._gserver_out,
             stderr=subprocess.STDOUT,
             **popen_kw,
         )
@@ -1033,13 +1037,13 @@ class SandboxStack:
             cmd.append("--no-no-render")
 
         gclient_log = self.work_dir / "gclient.log"
-        gclient_out = gclient_log.open("w", encoding="utf-8")
+        self._gclient_out = gclient_log.open("w", encoding="utf-8")
         gclient_cwd = str(self.gclient_bin.parent) if os.name == "nt" else str(self.repo_root)
         self.gclient_proc = subprocess.Popen(
             cmd,
             cwd=gclient_cwd,
             env=env,
-            stdout=gclient_out,
+            stdout=self._gclient_out,
             stderr=subprocess.STDOUT,
             **popen_kw,
         )
@@ -1101,6 +1105,15 @@ class SandboxStack:
                             proc.kill()
                         except Exception:
                             pass
+
+        for attr in ("_gclient_out", "_gserver_out"):
+            fh = getattr(self, attr, None)
+            if fh is not None:
+                try:
+                    fh.close()
+                except Exception:
+                    pass
+                setattr(self, attr, None)
 
         if self._owns_work_dir and not self.keep_work_dir:
             shutil.rmtree(self.work_dir, ignore_errors=True)

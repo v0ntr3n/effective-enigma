@@ -891,22 +891,22 @@ end a.is_auto=false a:push2FixedTimeRefreshData()sendNotification(g.noteConst.NO
 crossBattleConfigReader:getRowById(1)a.atk_num=b["challenge_times"]a.rec_box={}a.bought_atk=0 a.win_num=0 a.
 bought_challenge_num=0 a:initdata()end _B(_M,"getCurJifen",95)function addJiFen(a,b)a.score=a.score+b end function
 changeAngry(a)if a.is_angry==0 then a.is_angry=1 else a.is_angry=0 end end function getAuto(a)return a.is_auto end
-function setAuto(a,b)a.is_auto=b end function getAngry(a)return a.is_angry end function getAtkNum(a)return a.atk_num end
-function decAtkNum(a)if a.is_angry==1 then a.atk_num=a.atk_num-a:getAngryUse()else a.atk_num=a.atk_num-1 end end
-function getWinNum(a)return a.win_num end function getRefreshPrice(a)local b=g.databaseManager.crossBattleConfigReader:
-getRowById(1)local c=b.refresh_use local d=0 d=g.util.getCostByTimes(c,a.bought_refresh)return d end function
+function setAuto(a,b)a.is_auto=b end function getAngry(a)return a.is_angry end function getAtkNum(a)return a.atk_num or 0 end
+function decAtkNum(a)if a.is_angry==1 then a.atk_num=(a.atk_num or 0)-a:getAngryUse()else a.atk_num=(a.atk_num or 0)-1 end end
+function getWinNum(a)return a.win_num or 0 end function getRefreshPrice(a)local b=g.databaseManager.crossBattleConfigReader:
+getRowById(1)local c=b.refresh_use local d=0 d=g.util.getCostByTimes(c,a.bought_refresh or 0)return d end function
 getAngryPrice(a)local b=g.databaseManager.crossBattleConfigReader:getRowById(1)local c=b.angry_cost local d=0 d=g.util.
-getCostByTimes(c,a.bought_angry)return d end function addAngryedNum(a)a.bought_angry=a.bought_angry+1 end function
-addBoughtRefresh(a)a.bought_refresh=a.bought_refresh+1 end function getChallengePrice(a,b)local c=g.databaseManager.
-crossBattleConfigReader:getRowById(1)local d=c.challenge_price local e=0 for f=1,b do local h=0 h=g.util.getCostByTimes(
-d,a.bought_atk+f-1)e=e+h end return e end function getMaxChallenge(a)local b=g.databaseManager.crossBattleConfigReader:
+getCostByTimes(c,a.bought_angry or 0)return d end function addAngryedNum(a)a.bought_angry=(a.bought_angry or 0)+1 end function
+addBoughtRefresh(a)a.bought_refresh=(a.bought_refresh or 0)+1 end function getChallengePrice(a,b)local c=g.databaseManager.
+crossBattleConfigReader:getRowById(1)local d=c.challenge_price local e=0 local ba=a.bought_atk or 0 for f=1,b do local h=0 h=g.util.getCostByTimes(
+d,ba+f-1)e=e+h end return e end function getMaxChallenge(a)local b=g.databaseManager.crossBattleConfigReader:
 getRowById(1)return b.challenge_limit end function resetRewardDailyWin(a)a.daily_reward={}local b=g.databaseManager.
 crossBattleConfigReader:getRowById(1)for c,d in pairs(b.daily_win_reward)do local e={}e["need_num"]=d e["reward"]=b[
 "win_reward"..c]e["state"]=0 table.insert(a.daily_reward,e)end end function resetEnemy(a,b)a.enemys=b end function
 setEnemyDefeat(a,b)a.enemys[b]["defeat"]=true end function getEnemy(a)return a.enemys end function sortEnemyForAuto(a)
 local b={}return a.enemys end function getAutoPos(a)local b=a:sortEnemyForAuto()local c=-1 for d=1,#b do if b[d][
-"defeat"]==false then c=d-1 break end end return c end function updateAttackNum(a,b)a.atk_num=a.atk_num+b end function
-updateBoughtAttackNum(a,b)a.bought_atk=a.bought_atk+b end function getBoughtAttackNum(a)return a.bought_atk end function
+"defeat"]==false then c=d-1 break end end return c end function updateAttackNum(a,b)a.atk_num=(a.atk_num or 0)+b end function
+updateBoughtAttackNum(a,b)a.bought_atk=(a.bought_atk or 0)+b end function getBoughtAttackNum(a)return a.bought_atk or 0 end function
 getJifen(a,b)local c=g.databaseManager.crossBattleConfigReader:getRowById(1)local d=a.max_fight_force if d==nil or a.
 enemys[b].hero_max_fight_force==nil then return 0 end local e=a.enemys[b].hero_max_fight_force/d if e<=0.5 then e=0.5
 elseif e>=1.5 then e=1.5 end local f=math.floor(c.base_score*e)return f end function win(a)a.win_num=a.win_num+1 a:

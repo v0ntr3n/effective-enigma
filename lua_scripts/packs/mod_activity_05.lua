@@ -855,10 +855,10 @@ g.resPathConst.PublicSource,string.format("public_box_%d_close",e)))elseif a.luc
 nil end if a._armature_down[d]~=nil then a._armature_down[d]:removeFromParentAndCleanup(true)a._armature_down[d]=nil end a.
 tb_boxbtn[d]:loadTextureNormal(string.format("%sbox/%s.png",g.resPathConst.PublicSource,string.format("public_box_%d_open",e)
 ))end a.tb_boxbtn[d]:setBright(a.luck_info[d].state~=-1)a.tb_lab_box[d]:setText(a.luck_info[d].needScore)end end _B(_M,
-"backHandler",143,"onTouchDetailAttrPanel",2,"heroClickHandler",36,"cutNewHero",5335)function openBox(a,b)local c=a.luck_info
+"backHandler",143,"onTouchDetailAttrPanel",2,"heroClickHandler",36,"cutNewHero",5335)function openBox(a,b)if type(a.luck_info)~="table"or not a.luck_info[b]then return end local c=a.luck_info
 [b]local d=function()end g.moduleManager.open(g.panelNameConst.activityTopAnimalRaffleRewardPanel,{data=c,cb=d,pos=b,hot_pos=
 a.show_pos})end _B(_M,"buyTokenHandler",2432,"openBuyTokenPanel",7746)function butTicketHandler(a)local b=g.mainData.
-activityTopAnimalRaffleData:getCostDataByType(2)local c=b[2]g.moduleManager.open(g.panelNameConst.bagGuidePanel,{type="item",
+activityTopAnimalRaffleData:getCostDataByType(2)if not b or not b[2]then return end local c=b[2]g.moduleManager.open(g.panelNameConst.bagGuidePanel,{type="item",
 data=c})end _B(_M,"buyHandler",5325)function showTaskPanel(a)if g.mainData.activityTopAnimalRaffleData:checkIsOpen()then g.
 moduleManager.open(g.panelNameConst.activityTopAnimalRaffleAchievePanel,{})else g.alertSuspend:showAlert(lang("activity_2"))
 end end function showRecruitDetail(a)g.moduleManager.open(g.panelNameConst.introductionPanel,166)end function successRaffle(a

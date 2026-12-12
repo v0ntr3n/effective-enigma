@@ -5,7 +5,7 @@ _P.rm local _RU=_P.ru _R("game/modules/superMapBrawl/mapView/panels/SuperMapGuid
 .superMapBrawlGuidePanel end _B(_M,"addNoter",2,"removeNoter",2)function ctor(a,b,c)super.ctor(a)g.mainData.superMapBrawlData
 .isShowGuide=false a:dataReady()end _B(_M,"dataReady",2357,"loadRes",2,"removeRes",2)function _initLayout(a)a.panel=g.
 baseJsonUI:new("UI_clanContend_center_war")a:initWidgetVariables(a.panel)a:addWidget(a.panel)a.panel:addEvent(a:
-createTabEvent())a.panel:addTouchBeginSoundMap(a:createTabSound())a:setOutSideClose(true)a:initPanel()end _B(_M,
+createTabEvent())a.panel:addTouchBeginSoundMap(a:createTabSound())a:setOutSideClose(true)if a.Label_part3 and a.Label_time3 then local ty=a.Label_time3:getPositionY()-(a.Label_time3:getContentSize().height*0.5)-6 a.Label_part3:setAnchorPoint(ccp(0.5,1))a.Label_part3:setPositionY(ty)end a:initPanel()end _B(_M,
 "createTabEvent",533,"createTabSound",533,"initPanel",2,"dispose",1684)end)_R(
 "game/modules/superMapBrawl/mapView/panels/SuperMapMapViewPanel",function(...)module(...,_SU"BasePanel",_PS)_B(_M,"dispose",2
 ,"ctor",1762,"initLayout",4908,"createTabEvent",2748,"createTabSound",1920)function getName(a)return g.panelNameConst.

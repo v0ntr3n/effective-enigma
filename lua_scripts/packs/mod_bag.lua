@@ -607,7 +607,7 @@ local d=a._data.frag_count local e=a._data.num a.lb_numEnough:setText(string.for
 a.proxy=CopyOneKeySweepProxy:ins()a:_initLayout()a:setOutSideClose(true)a.sweepProxy:checkItemList(function(b,c)a._sweepNum
 =b a:_refreshNumLbl(b,c)end)end function _initLayout(a)a._layout=g.baseJsonUI:new("UI_Bag_fragment_sweep_confirm")a:addWidget(
 a._layout)a._layout:addEvent(a:_createEvents())a._layout:addTouchBeginSoundMap(a:_createTabSound())a._sweepNumLbl=a._layout:getUIByName(
-"Label_number2")a:_initCheckBox()end function _refreshNumLbl(a,b,c)a._sweepNumLbl:setText(string.format("%d/%d",b,c))end
+"Label_number2")a._sweepTitleLbl=a._layout:getUIByName("Label_sweep")a:_initCheckBox()end function _refreshNumLbl(a,b,c)a._sweepNumLbl:setText(string.format("%d/%d",b,c))if a._sweepTitleLbl and a._sweepNumLbl then local lx=a._sweepTitleLbl:getPositionX()local lw=a._sweepTitleLbl:getContentSize().width local ax=a._sweepTitleLbl:getAnchorPoint().x local rx=lx+lw*(1-ax)+8 a._sweepNumLbl:setAnchorPoint(ccp(0,a._sweepNumLbl:getAnchorPoint().y))if a._sweepNumLbl:getPositionX()<rx then a._sweepNumLbl:setPositionX(rx)end end end
 function _initCheckBox(a)a._checkBoxTilidan=a._layout:getUIByName("CheckBox_open1")local function b(b,c)AudioEngine.playEffectByID(
 g.soundConst.SOUND_SELECTED)a.proxy:changeAutoSpendTilidan(a._checkBoxTilidan:getSelectedState())end a._checkBoxTilidan:addEventListenerCheckBox(
 b)a._checkBoxTilidan:setSelectedState(a.proxy:getIsAutoSpendTilidan())a._checkBoxFightRebel=a._layout:getUIByName(

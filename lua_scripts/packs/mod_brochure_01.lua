@@ -862,12 +862,12 @@ a)a.panel=g.baseJsonUI:new("UI_brochureCopy_sweep_cell")a:addChild(a.panel)a.des
 initComp(a)a.targetLab=a.panel:getUIByName("Label_target")a.openNumLab=a.panel:getUIByName("Label_num")a.costLab=a.panel:getUIByName(
 "Label_cost")local b=a.panel:getUIByName("ListView_main")b:setTouchEnabled(true)a.mainLVA=ListViewWithBaseCellAdapter:new()
 a.mainLVA:regUI(b,BrochureCopySweepItem,80,0,5,80,0)a.panel:addEvent(a:createTabEvent())a.panel:addTouchBeginSoundMap(a:createTabSound())
-end function setDataToUI(a)a.mainLVA:resetData(brochureCopyData.sweep_data)a.targetLab:setText(string.format(lang(
-"translate_2028"),#brochureCopyData.sweep_data))local b=g.databaseManager.brochureCopyMainReader local c=g.databaseManager.brochureCopyEventReader
-local d local e=0 for f=1,#brochureCopyData.sweep_data do local h=b:getRowById(f).event_id local i=c:getRowById(h)if i.type
+end function setDataToUI(a)local sd=(brochureCopyData and brochureCopyData.sweep_data)or{}a.mainLVA:resetData(sd)a.targetLab:setText(string.format(lang(
+"translate_2028"),#sd))local b=g.databaseManager.brochureCopyMainReader local c=g.databaseManager.brochureCopyEventReader
+local d local e=0 for f=1,#sd do local h=b:getRowById(f).event_id local i=c:getRowById(h)if i.type
 ==2 then d=i e=e+1 end end if e>0 then a.min=1 a.max=d.event2_box_num else a.min=0 a.max=0 end a.boxNum=e a.boxSData=d a:setOpenNum(
 a.min)end function createTabEvent(a)local b={}b["Button_add"]=function()a:setOpenNum(a.openNum+1)end b["Button_reduce"]=
-function()a:setOpenNum(a.openNum-1)end b["Button_confirm"]=function()if#brochureCopyData.sweep_data==0 then g.alertSuspend:showAlert(
+function()a:setOpenNum(a.openNum-1)end b["Button_confirm"]=function()local sd=(brochureCopyData and brochureCopyData.sweep_data)or{}if#sd==0 then g.alertSuspend:showAlert(
 lang("translate_2029"))else brochureCopyProxy:sweep(a.openNum,a.cost)end end b["Button_cancel"]=function()a:close()end
 return b end function createTabSound(a)local b={}b["Button_add"]=g.soundConst.SOUND_UI_NORMAL_CLICK b["Button_reduce"]=g.soundConst.SOUND_UI_NORMAL_CLICK
 b["Button_confirm"]=g.soundConst.SOUND_UI_NORMAL_CLICK b["Button_cancel"]=g.soundConst.SOUND_UI_NORMAL_CLICK return b

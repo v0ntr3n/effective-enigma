@@ -317,7 +317,7 @@ _list_view,DecomposeRewardCell,120,30,1,100,0)a.listviewPosX=a._list_view:getPos
 4 then a._list_view:setPositionX(a.listviewPosX+(a._list_view:getSize().width-105*#b-30*(#b-1))/2)else a._list_view:
 setPositionX(a.listviewPosX)end end function initReset(a)local b=g.mainData.starSoulData:getResetItemData()a:setListViewPos(b
 )a._listViewAdapter:resetData(b)local c=g.databaseManager.starSoulConfigInfoReader:getConfig()a._lb_tips:setText(c["tips"])
-local d=g.mainData.starSoulData:getResetNum()local e=c["times"]a._lb_reset_times:setText(string.format("%s/%s",e-d,e))if e-d
+local d=g.mainData.starSoulData:getResetNum()local e=c["times"]a._lb_reset_times:setText(string.format("%s/%s",e-d,e))local l37=a._panel:getUIByName("Label_37")if l37 and a._lb_reset_times then local lx=l37:getPositionX()local lw=l37:getContentSize().width local ax=l37:getAnchorPoint().x local rx=lx+lw*(1-ax)+8 a._lb_reset_times:setAnchorPoint(ccp(0,a._lb_reset_times:getAnchorPoint().y))if a._lb_reset_times:getPositionX()<rx then a._lb_reset_times:setPositionX(rx)end end if e-d
 ==0 then a._img_res:setVisible(false)a._lb_cost_num:setVisible(false)a._bt_ok:setTouchEnabled(false)g.util:shader(a._bt_ok,1,
 true)else a._lb_cost_num:setVisible(true)a._img_res:setVisible(true)a._bt_ok:setTouchEnabled(true)g.util:shader(a._bt_ok,0,
 true)a._lb_cost_num:setText(a._proxy:getCurrentResetGold())end end function createTabEvent(a)local b={}b["Button_yes"]=

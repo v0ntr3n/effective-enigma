@@ -249,7 +249,7 @@ getRowById(c)local e=d["strongh_number"]return d["strongh_"..e]end function _get
 getAllIds()local c={}for d,e in pairs(b)do local f=a:getRowById(e)if not f["require_copy_id"]or#f["require_copy_id"]<=0
 then table.insert(c,e)end end return c end end)_R("game/dbReader/CopyChapterReader",function(...)module(...,seeall(
 "game.dbReader.BaseDBReader"),_PS)CopyChapterDto=_RS"copy.CopyChapterDto"CommonDbReader=_RB"CommonDbReader"_B(_M,"ctor",
-7226)function getCopyChapterInfoById(a,b)if a._dtoTb[b]then return a._dtoTb[b]end local c=nil if a._normalChapterTb[b]
+7226)function getCopyChapterInfoById(a,b)if not a._dtoTb then a._dtoTb={}end if not a._normalChapterTb then a._normalChapterTb={}local ids=a:getAllIds()or{}for _,id in ipairs(ids)do a._normalChapterTb[id]=true end end if a._dtoTb[b]then return a._dtoTb[b]end local c=nil if a._normalChapterTb[b]
 then c=a:getRowById(b)if c and c.copy_type~=1 then Logger.showWarning("普通副本表copy中含有非普通副本的数据，ID是"..b)end elseif a.
 _eliteChapterTb and a._eliteChapterTb[b]then c=a._eliteDbReader:getRowById(b)if c and c.copy_type~=2 then Logger.
 showWarning("精英副本表copy_elite中含有非普通副本的数据，ID是"..b)end end if not c then return nil end local d=CopyChapterDto:new()d:

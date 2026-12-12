@@ -99,14 +99,14 @@ function setCanTouch(a,b)a.panelIcon:setTouchEnabled(b)a.btExit:setTouchEnabled(
 setTouchEnabled(b)for c,d in pairs(a.listViewAdapter:getShowAllCell())do d:setCanTouch(b)end end function createTabEvent(a)
 local b={}b["Button_exit"]=function()a:close()end b["Button_explain"]=function()g.moduleManager.open(g.panelNameConst.
 introductionPanel,151)end b["Image_add"]=function()a:levelUp()end b["Panel_ploy_icon"]=function()a:onAddPloy()end b[
-"Button_fragment"]=function()g.moduleManager.open(g.panelNameConst.ployBookPanel)end return b end function onAddPloy(a)local
-b=g.mainData.ployData.slots[a.index]local c=g.mainData.ployData.ployItemMap[b]if(c)then g.moduleManager.open(g.panelNameConst
+"Button_fragment"]=function()g.moduleManager.open(g.panelNameConst.ployBookPanel)end return b end function onAddPloy(a)local pd=g.mainData and g.mainData.ployData if not pd or not pd.slots then return end local
+b=pd.slots[a.index]local c=pd.ployItemMap and pd.ployItemMap[b]if(c)then g.moduleManager.open(g.panelNameConst
 .ployDetailPanel,{item=c,["type"]=1})else local d,e=a.FormationUtil:getToFitPloy(a.currentPosition)local f={}f["formationPos"
 ]=a.index f["pos"]=index f["bagItems"]=d f["heroItems"]=e g.moduleManager.open(g.panelNameConst.ploySelectPanel,f)end end
 function createTabSound(a)local b={}b["Button_exit"]=g.soundConst.SOUND_UI_NORMAL_BACK b["Button_explain"]=g.soundConst.
 SOUND_UI_NORMAL_CLICK b["Image_add"]=g.soundConst.SOUND_UI_NORMAL_CLICK b["Panel_ploy_icon"]=g.soundConst.
 SOUND_UI_NORMAL_CLICK b["Button_fragment"]=g.soundConst.SOUND_UI_NORMAL_CLICK return b end _B(_M,"openBeautyToken",3722,
-"speak",3600)function update(a)a.id=g.mainData.ployData.slots[a.index]slotRecord=g.databaseManager.ploySlotReader:getRowById(
+"speak",3600)function update(a)local pd=g.mainData and g.mainData.ployData if not pd or not pd.slots then return end a.id=pd.slots[a.index]slotRecord=g.databaseManager.ploySlotReader:getRowById(
 a.index)if a.id==nil then a.labelDes:setText(string.format(lang("translate_4401"),slotRecord.turn<10 and lang("number_"..
 slotRecord.turn)or slotRecord.turn))a.labelName:setText("")a.imageAdd:setVisible(false)a.panelIcon:setVisible(false)a.item=
 nil a.imgNotUnLock:setVisible(true)a.lbUnlockDes:setText(slotRecord.desc)elseif a.id==0 then a.labelName:setText("")a.
@@ -118,8 +118,8 @@ item.dbItem.quality))a.labelName:setColor(b)a.imageAdd:setVisible(false)a.panelI
 setVisible(false)end a.listView:removeAllItems()if a.item then a.ployDetailInfo=a.PloyDetailInfoCell:new()a.ployDetailInfo:
 setItem(a.item)a.listView:pushBackCustomItem(a.ployDetailInfo)a.item_attr=a.PloyAttrDetailCell:new()a.item_attr:setData(a.
 item.attrMapShow)a.listView:pushBackCustomItem(a.item_attr)a.item_skill=a.PloyInfoItemSkill:new()a.item_skill:setItem(a.item)
-a.listView:pushBackCustomItem(a.item_skill)end a:updateRed()a:updateSlot()end function updateRed(a)for b,c in pairs(g.
-mainData.ployData.ployItemMap)do local d=a.proxy:isPloyCanProgressUp(b)local e=a.proxy:isPloyCanCompose(b)if d or e then a.
+a.listView:pushBackCustomItem(a.item_skill)end a:updateRed()a:updateSlot()end function updateRed(a)for b,c in pairs((g.
+mainData.ployData and g.mainData.ployData.ployItemMap)or{})do local d=a.proxy:isPloyCanProgressUp(b)local e=a.proxy:isPloyCanCompose(b)if d or e then a.
 imgRed:setVisible(true)return end end a.imgRed:setVisible(false)end end)_R("game/modules/ploy/PloyProgressOkPanel",function(
 ...)module(...,_SM"uiModule.BaseUpgradeOkPanel",_PS)PloyIconEffect=_RM"ploy.component.PloyIconEffect"function addSpine(a,b)
 local c=ccp(115,-77)if next(a.item.dbItem.spine)then b.panel:getUIByName("Image_icon"):setVisible(false)else return end for d

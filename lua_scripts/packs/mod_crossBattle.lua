@@ -10,9 +10,7 @@ Button_add10=a.panel:getUIByName("Button_add10")a.img_gold=a.panel:getUIByName("
 getUIByName("Label_costNum")a.bt_confirm=a.panel:getUIByName("Button_confirm")a.bt_cancel=a.panel:getUIByName("Button_cancel"
 )g.util.addLabelStroke(a.label_name,ccc3(0,0,0))a.label_num:setText("1")g.util.addLabelStroke(a.label_title,ccc3(0x12,0x0b,
 0x06))a:setOutSideClose(true)a:addWidget(a.panel)a.panel:addEvent(a:createTabEvent())a.panel:addTouchBeginSoundMap(a:
-createTabSound())a:updateLayer()end function updateLayer(a)a.canBuy=g.mainData.crossBattleData:getMaxChallenge()-g.mainData.
-crossBattleData:getBoughtAttackNum()a.haveNum=g.mainData.crossBattleData:getAtkNum()a.price=g.mainData.crossBattleData:
-getChallengePrice(a.tobuy)if not a:checkGoldNumFull(a.price)then a.label_costNum:setColor(ccc3(0xff,0x1e,0x1e))else a.
+createTabSound())a:updateLayer()end function updateLayer(a)local cd=g.mainData and g.mainData.crossBattleData local mc=(cd and cd:getMaxChallenge())or 0 local ba=(cd and cd:getBoughtAttackNum())or 0 a.canBuy=math.max(0,mc-ba)a.haveNum=(cd and cd:getAtkNum())or 0 a.price=(cd and cd:getChallengePrice(a.tobuy))or 0 if not a:checkGoldNumFull(a.price)then a.label_costNum:setColor(ccc3(0xff,0x1e,0x1e))else a.
 label_costNum:setColor(ccc3(0xff,0xf8,0xd0))end a.label_costNum:setText(a.price)a.label_today:setText(string.format(lang(
 "world_team_15"),a.canBuy))a.label_num:setText(a.tobuy)a.label_ownNum:setText(a.haveNum)end function createTabEvent(a)local b
 ={}b["Button_confirm"]=function()a:buy()end b["Button_cancel"]=function()a:close()end b["Button_add"]=function(...)a:add(1)
@@ -20,8 +18,7 @@ end b["Button_reduce"]=function(...)a:add(-1)end b["Button_add10"]=function(...)
 ...)a:add(-10)end return b end function createTabSound(a)local b={}b["Button_confirm"]=g.soundConst.SOUND_UI_NORMAL_CLICK b[
 "Button_cancel"]=g.soundConst.SOUND_UI_NORMAL_CLICK b["Button_add"]=g.soundConst.SOUND_BAG_OPEN_GRID_BTN b["Button_reduce"]=g
 .soundConst.SOUND_BAG_OPEN_GRID_BTN b["Button_add10"]=g.soundConst.SOUND_BAG_OPEN_GRID_BTN b["Button_reduce10"]=g.soundConst.
-SOUND_BAG_OPEN_GRID_BTN return b end function add(a,b)local c=g.mainData.crossBattleData:getMaxChallenge()-g.mainData.
-crossBattleData:getBoughtAttackNum()local d=a.tobuy+b if d>c then d=c elseif d<=1 then d=1 end a.tobuy=d a:updateLayer()end
+SOUND_BAG_OPEN_GRID_BTN return b end function add(a,b)local cd=g.mainData and g.mainData.crossBattleData local c=math.max(0,((cd and cd:getMaxChallenge())or 0)-((cd and cd:getBoughtAttackNum())or 0))local d=a.tobuy+b if d>c then d=c elseif d<=1 then d=1 end a.tobuy=d a:updateLayer()end
 function buy(a)a._proxy:buyAttackNum(a.price,a.tobuy)a:close()end _B(_M,"checkGoldNumFull",1263,"dispose",1023)function
 getName(a)return g.panelNameConst.crossBattleBuyPanel end end)_R("game/modules/crossBattle/CrossBattleProxy",function(...
 )module(...,_SC"BaseProxy",_PS)CrossBattleConst=_RC"CrossBattleConst"fightProxy=require"game.battle.fight.FightProxy":ins()

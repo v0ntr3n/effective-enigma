@@ -893,28 +893,28 @@ lang("translate_1670"))a:close()end end _B(_M,"showFinished",2)function initLayo
 createTabSound())a._lb_name=a._panel:getUIByName("Label_name")a._lb_level=a._panel:getUIByName("Label_lv")a._lb_city=a._panel
 :getUIByName("Label_sever")a._lb_trace=a._panel:getUIByName("Label_leftTimes")g.util.addLabelStroke(a._lb_name)g.util.
 addLabelStroke(a._lb_level)g.util.addLabelStroke(a._lb_city)g.util.addLabelStroke(a._lb_trace)for b=1,5 do a["_lb_hero"..b]=a
-._panel:getUIByName("Label_heroName"..b)a["_img_icon"..b]=a._panel:getUIByName("Image_hero"..b)g.util.addLabelStroke(a[
-"_lb_hero"..b])end for c=1,2 do a["_img_reward"..c]=a._panel:getUIByName("Image_rewardIcon"..c)a["_lb_reward"..c]=a._panel:
+._panel:getUIByName("Label_heroName"..b)a["_img_icon"..b]=a._panel:getUIByName("Image_hero"..b)if a["_lb_hero"..b]then a["_lb_hero"..b]:setText("")a["_lb_hero"..b]:setVisible(false)g.util.addLabelStroke(a[
+"_lb_hero"..b])end if a["_img_icon"..b]then a["_img_icon"..b]:setVisible(false)end end for c=1,2 do a["_img_reward"..c]=a._panel:getUIByName("Image_rewardIcon"..c)a["_lb_reward"..c]=a._panel:
 getUIByName("Label_reward"..c)g.util.addLabelStroke(a["_lb_reward"..c])end a._lb_score=a._panel:getUIByName("Label_reward")a.
 _lb_fight=g.baseNumberImage:new(g.numberImageConst.BATTLE_TYPE,-2)a._panel:getUIByName("Panel_fighting"):addChild(a._lb_fight
 )a._panel_hero=a._panel:getUIByName("Panel_heroPosition")a._btn_trace=a._panel:getUIByName("Button_challenge")a._btn_trace:
 enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true)a._btn_quick=a._panel:getUIByName("Button_quick")a._btn_quick:
 enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true)a._lb_quick_cost=a._panel:getUIByName("Label_gold")g.util.addLabelStroke(a.
 _lb_quick_cost)end function updateLayer(a)a:updateHeroInfo()a:updateRewardInfo()a:updateTraceTimes()end function
-updateHeroInfo(a)local b=a._proxy:getTraceEnemy()a._lb_score:setText(b["score"])if a._heroSprite then a._heroSprite:dispose()
-a._heroSprite:removeFromParentAndCleanup(true)end a._heroSprite=nil local c={}c.type=g.modelConst.MT_NORMALEFFECT c.motion_id
-=a:getMotionId(b)c.path="hero/"a._heroSprite=g.actionDisplayManager:getActionSprite(c)a._heroSprite:playArmature(g.fightConst
-.STAND_)a._panel_hero:addNode(a._heroSprite)a._heroSprite:setScale(0.9)local d=string.format(".s%s",b.server_id%10000)a.
-_lb_name:setText(b.uname..d)a._lb_name:setColor(ccc3(g.qualityColourConst.getColourByQualityId(b["quality"])))a._lb_fight:
-setText(b.fight_force)a._lb_level:setText("LV."..b.level)local e=a._proxy:getTraceCityId()local f=a._proxy:
-getTraceCityPosition()local h=g.databaseManager.huntDeerCityReader:getRowById(e)local i=h["city_name"]a._lb_city:setText(
-string.format(lang("translate_1671"),i,f))if a._icons then for j,k in pairs(a._icons)do k:removeFromParentAndCleanup(true)end
-a._icons=nil end a._icons={}local l=b["formation"]for m=1,5 do local n=l[m]if n then local o=n.awake_rank>=g.mainData.
-userdata.currentConfig["awake_change_level"]local p=n.htid local q=g.databaseManager.heroReader:getRowById(p)local r=nil if o
+updateHeroInfo(a)local b=a._proxy:getTraceEnemy()if not b then return end a._lb_score:setText(tostring(b["score"]or 0))if a._heroSprite then a._heroSprite:dispose()
+a._heroSprite:removeFromParentAndCleanup(true)end a._heroSprite=nil if b["utid"]then local c={}c.type=g.modelConst.MT_NORMALEFFECT c.motion_id
+=a:getMotionId(b)c.path="hero/"if c.motion_id then a._heroSprite=g.actionDisplayManager:getActionSprite(c)a._heroSprite:playArmature(g.fightConst
+.STAND_)a._panel_hero:addNode(a._heroSprite)a._heroSprite:setScale(0.9)end end local d=string.format(".s%s",(b.server_id or 1)%10000)a.
+_lb_name:setText(tostring(b.uname or"")..d)a._lb_name:setColor(ccc3(g.qualityColourConst.getColourByQualityId(b["quality"]or 1)))a._lb_fight:
+setText(b.fight_force or 0)a._lb_level:setText("LV."..tostring(b.level or 1))local e=a._proxy:getTraceCityId()local f=a._proxy:
+getTraceCityPosition()local h=e and g.databaseManager.huntDeerCityReader:getRowById(e)local i=h and h["city_name"]or""a._lb_city:setText(
+string.format(lang("translate_1671"),i,f or 1))if a._icons then for j,k in pairs(a._icons)do k:removeFromParentAndCleanup(true)end
+a._icons=nil end a._icons={}local l=b["formation"]or{}for m=1,5 do local n=l[m]if n and n.htid then local o=(n.awake_rank or 0)>=g.mainData.
+userdata.currentConfig["awake_change_level"]local p=n.htid local q=g.databaseManager.heroReader:getRowById(p)if q then local r=nil if o
 then r=q.awake_head_pic end local s=BaseHeroIcon:new()s:setHtid(p,100,r)s:setTitleId(n.title_id)s:refreshPlayerTitle()a[
-"_img_icon"..m]:addChild(s)a._icons[m]=s local t=n.evolve_level>1 and"+"..n.evolve_level or""a["_lb_hero"..m]:setText(q.name
+"_img_icon"..m]:addChild(s)a._icons[m]=s local t=(n.evolve_level or 0)>1 and"+"..n.evolve_level or""a["_lb_hero"..m]:setText(q.name
 ..t)a["_lb_hero"..m]:setColor(ccc3(g.qualityColourConst.getColourByQualityId(g.priceIconFactory:getPriceQualityByTypeAndID(g.
-priceTypeConst.HERO,p))))a["_img_icon"..m]:setVisible(true)a["_lb_hero"..m]:setVisible(true)else a["_img_icon"..m]:
+priceTypeConst.HERO,p))))a["_img_icon"..m]:setVisible(true)a["_lb_hero"..m]:setVisible(true)else a["_lb_hero"..m]:setText("")a["_img_icon"..m]:setVisible(false)a["_lb_hero"..m]:setVisible(false)end else a["_lb_hero"..m]:setText("")a["_img_icon"..m]:
 setVisible(false)a["_lb_hero"..m]:setVisible(false)end end end function updateRewardInfo(a)local b=g.databaseManager.
 huntDeerConfigReader:getConfig()local c=b["base_reward"]for d=1,2 do local e=a["_img_reward"..d]local f=a["_lb_reward"..d]
 local h=false if c[d]then local i=c[d]h=true local j=nil local k=1 if i[1]==g.priceTypeConst.ITEM then local l=g.itemFactory:

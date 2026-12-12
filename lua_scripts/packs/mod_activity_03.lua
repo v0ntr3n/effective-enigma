@@ -574,19 +574,19 @@ btnTypeClickFunc()end _B(_M,"updateLayer",189)function initBtnTypeList(a)local b
 local f=a._allTypeData[e]or{{reward_name=lang("translate_3598"),type=e}}local g=f[1]local h=ShelfItem:new(g)a._btnList[g.type
 ]=h h:setPosition(ccp(b,c-d*(#a._btnList-1)))local i=function()a:btnTypeClickFunc(g.type)end h:setClickCallBack(i)a.
 _panel_leftoption:addChild(h)end a:refreshRedPoint()end _B(_M,"btnTypeClickFunc",5465,"setNodeVisibleByCurType",5727)function
-listButtonCallback(a,b)a:setCurIndex(b)a:updateRechargeList()local c=g.mainData.activityHunshiRaffleData:getInfoById(b)local
-d=g.mainData.activityHunshiRaffleData:getBuyStatusById(c.id)a._lab_leftNum:setText(lang("ui_113")..(d[2]-d[1]).."/"..d[2])if
+listButtonCallback(a,b)a:setCurIndex(b)a:updateRechargeList()local c=g.mainData.activityHunshiRaffleData:getInfoById(b)if not c then return end local
+d=g.mainData.activityHunshiRaffleData:getBuyStatusById(c.id)if not d then return end a._lab_leftNum:setText(lang("ui_113")..(d[2]-d[1]).."/"..d[2])if
 d[1]>=d[2]then g.util:shader(a._btn_buy,1,true)else g.util:shader(a._btn_buy,0,true)end a._img_box1:setVisible(a._cur_index==
 1)a._img_box2:setVisible(a._cur_index==2)a._img_box3:setVisible(a._cur_index>2)end function updateRewardList(a)if a.
-_cur_type_index==1 or a._cur_type_index==3 then local b=a:getInfoDataByIndex()table.sort(b,function(a,b)local c=g.mainData.
+_cur_type_index==1 or a._cur_type_index==3 then local b=a:getInfoDataByIndex()if not b then return end table.sort(b,function(a,b)local c=g.mainData.
 activityHunshiRaffleData:getTaskStatusByTaskId(a.id)local d=g.mainData.activityHunshiRaffleData:getTaskStatusByTaskId(b.id)if
 (c.status==3)~=(d.status==3)then return c.status~=3 else return a.id<b.id end end)a._listView_reward:resetData(b)else a:
 updateRechargeInfo()end end function updateRechargeList(a)local b=g.mainData.activityHunshiRaffleData:getInfoById(a.
-_cur_index)a._listViewAdapter:resetData(b.charge_reward_content)a._lab_recharge:setText(b.charge_reward_des)end _B(_M,
+_cur_index)if not b then a._listViewAdapter:resetData({})return end a._listViewAdapter:resetData(b.charge_reward_content)a._lab_recharge:setText(b.charge_reward_des)end _B(_M,
 "refreshRedPoint",2483,"cellCreater",4086)function updateRechargeInfo(a,b)local c=g.mainData.activityHunshiRaffleData:
-getInfoById()local d=c.num for e=1,d do local f=g.mainData.activityHunshiRaffleData:getInfoById(e)local h=tostring(f.
-charge_reward_des)local i=f.price local j=i..lang("currency")a["_lab_cost"..e]:setText(j)a["_lab_cost"..e]:setVisible(true)g.
-util.addLabelStroke(a["_lab_cost"..e],ccc3(0xb5,0x5f,0x4b))a["_img_box_red"..e]:setVisible(false)end a:listButtonCallback(a.
+getInfoById()if not c or not c.num then return end local d=c.num for e=1,d do local f=g.mainData.activityHunshiRaffleData:getInfoById(e)if f then local h=tostring(f.
+charge_reward_des)local i=f.price local j=i..lang("currency")if a["_lab_cost"..e]then a["_lab_cost"..e]:setText(j)a["_lab_cost"..e]:setVisible(true)g.
+util.addLabelStroke(a["_lab_cost"..e],ccc3(0xb5,0x5f,0x4b))end if a["_img_box_red"..e]then a["_img_box_red"..e]:setVisible(false)end end end a:listButtonCallback(a.
 _cur_index)end _B(_M,"_createEventTab",4203,"_createTabSound",4375)function _buyHandler(a,b)if not g.mainData.
 activityHunshiRaffleData:getInsideRewardIsOpen()then g.alertSuspend:showAlert(lang("activity_2"))return end local c=g.
 mainData.activityHunshiRaffleData:getInfoById(a._cur_index)if c then local d=g.mainData.activityHunshiRaffleData:
@@ -710,7 +710,7 @@ panelNameConst.activityHunshiRafflePanel)end _B(_M,"onTouchDetailAttrPanel",2,"h
 function openBox(a,b)if type(a.luck_info)~="table"or not a.luck_info[b]then return end local c=a.luck_info[b]local d=function
 ()end g.moduleManager.open(g.panelNameConst.activityHunshiRaffleRewardPanel,{data=c,cb=d,pos=b,hot_pos=a.show_pos})end _B(_M,
 "buyTokenHandler",2432,"openBuyTokenPanel",7746)function butTicketHandler(a)local b=g.mainData.activityHunshiRaffleData:
-getCostDataByType(2)local c=b[2]g.moduleManager.open(g.panelNameConst.bagGuidePanel,{type="item",data=c})end _B(_M,
+getCostDataByType(2)if not b or not b[2]then return end local c=b[2]g.moduleManager.open(g.panelNameConst.bagGuidePanel,{type="item",data=c})end _B(_M,
 "buyHandler",5325)function showTaskPanel(a)if g.mainData.activityHunshiRaffleData:checkIsOpen()then g.moduleManager.open(g.
 panelNameConst.activityHunshiRaffleAchievePanel,{})else g.alertSuspend:showAlert(lang("activity_2"))end end function
 showRecruitDetail(a)g.moduleManager.open(g.panelNameConst.introductionPanel,110)end function successRaffle(a,b)a:stopAudio()

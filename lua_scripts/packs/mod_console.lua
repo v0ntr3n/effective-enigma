@@ -2,9 +2,9 @@ local _P=require("packs.init")local _R=_P.r local _B=_P.b local _PS=package.seea
 _P.rm _R("game/modules/console/ConsolePanel",function(...)module(...,_SU"BasePanel",_PS)ConsoleProxy=_RM
 "console.ConsoleProxy"function ctor(a,b,c)super.ctor(a,b)a._isCheckRes=c==2 a._isPlayBattle=c==3 a.proxy=ConsoleProxy:ins()a:
 initLayout()end function initLayout(a)a.panel=g.baseJsonUI:new("UI_Console")a:addWidget(a.panel)a.btn=a.panel:getUIByName(
-"Button_3")a.btn:setTitleText("发送")a.panel:addEvent(a:createEventTable())a.label=a.panel:getUIByName("Label_11")a.proxy.
+"Button_3")a.btn:setTitleText("发送")a.panel:addEvent(a:createEventTable())a.label=a.panel:getUIByName("Label_11")if a.label then a.label:setText("")end a.proxy.
 lable=a.lable a:createInputBox()end function createInputBox(a)local b=CCSizeMake(1000,50)local c=CCSizeMake(b.width,b.height)
-local d="jsonUI/GUI/task_board_finished.png"a.inputBox=CCEditBox:create(c,CCScale9Sprite:create(d))a.inputBox:setPosition(
+local d="GUI/task_board_finished.png"a.inputBox=CCEditBox:create(c,CCScale9Sprite:create(d))a.inputBox:setPosition(
 ccp(500,550))a.inputBox:setPlaceHolder("enter cmd here...")a.inputBox:setPlaceholderFontColor(ccc3(0xc3,0xc3,0xc3))a.inputBox
 :setFontSize(20)a.inputBox:setFontColor(ccc3(0x84,0x02,0x28))a.inputBox:setMaxLength(1000)a.inputBox:setInputMode(
 kEditBoxInputModeSingleLine)a.inputBox:setReturnType(kKeyboardReturnTypeSend)a.inputBox:setTouchPriority(-128)a:addChild(a.

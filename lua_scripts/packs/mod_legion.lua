@@ -453,8 +453,8 @@ a:createEventTable())a:addWidget(a._panel)local b=a._panel:getUIByName("Label_13
 =ListViewWithBaseCellAdapter:new()a._listview=a._panel:getUIByName("ListView_14")a._build_adapter:setBoundariesGap(0,0,
 20,0)a._build_adapter:regUI(a._listview,LegionBuildCell,220,40,1,320,0)a._build_adapter:resetData(a._build_data)end
 function updateView(a)a:updateHallInfo()a:updateBox()end function updateMemberInfo(a)a:updateHallInfo()a:updateBox()end
-function updateHallInfo(a)a._cur_progress=g.mainData.legionData:getGuildProgress()a._lb_cur_progress:setText(tostring(a._cur_progress))
-local b=a._proxy:getInfoData()local c=b["contri_num"]local d=b["member_num"]a._lb_build_number:setText(string.format(
+function updateHallInfo(a)a._cur_progress=(g.mainData and g.mainData.legionData and g.mainData.legionData:getGuildProgress())or 0 a._lb_cur_progress:setText(tostring(a._cur_progress))
+local b=a._proxy:getInfoData()or{}local c=tonumber(b["contri_num"])or 0 local d=tonumber(b["member_num"])or 0 a._lb_build_number:setText(string.format(
 "%d/%d",c,d))end function updateBox(a)if not a._build_progress_layer then a._scrollView=a._panel:getUIByName(
 "ScrollView_progress")a._build_progress_layer=LegionHallProgress:new()a._build_progress_layer:regProgressBar(a._panel:getUIByName(
 "ProgressBar_build"))a._build_progress_layer:regProgressBarBg(a._panel:getUIByName("Image_progress_bg"))a._build_progress_layer:regBoxContainer(

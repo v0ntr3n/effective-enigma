@@ -956,7 +956,7 @@ CCCallFunc:create(function()AudioEngine.playEffectByID(478)end)i:addObject(j)a:r
 function()if a._didClose or not a.img_loseEffect or tolua.isnull(a.img_loseEffect)then return end local b=CCArray:create()local c=CCRotateBy:create(g.uiEffectUtil.effSec(6),10)local d=CCRotateBy:create(g.uiEffectUtil.effSec(3),5)b:addObject(c)b:
 addObject(d)a.img_loseEffect:runAction(CCSequence:create(b))end g.uiEffectUtil:playFadeIn(a.img_loseEffect,91,101,k)a:setBlackBg(true)a:setOutSideClose(true)local m=function()if not a._didClose and not tolua.isnull(a)and
 teamBattleCSProxy.isAutoProgress then a:close()end end g.uiEffectUtil:delayDoCallback(a,200,m)end function close(a)if a._didClose then return end a._didClose=true if a.stopAllActions then pcall(a.stopAllActions,a)end a:
-showRewardPanel()super.close(a)end function showRewardPanel(a)local b=teamBattleCSProxy.tmpData.score if a.dto.isReport then
+showRewardPanel()super.close(a)end function showRewardPanel(a)if not a.dto then return end local b=(teamBattleCSProxy and teamBattleCSProxy.tmpData and teamBattleCSProxy.tmpData.score)or 0 if a.dto.isReport then
 g.moduleManager.backScene()else local c=CopyAccountDto:new()c.type=CopyAccountDto.TYPE_TEAM_BATTLE_CS c.myInfo={name=a.
 name_best}c.rewardArray={}local d if b>0 then d="+"..b else d=tostring(b)end local e={title=lang("translate_1913"),rewardNum=
 d}table.insert(c.rewardArray,e)c.auto_close=teamBattleCSProxy.isAutoProgress if teamBattleCSProxy.isAutoMatch then c.backCb=

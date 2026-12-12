@@ -607,6 +607,14 @@ local function installToastSuppressTurboHooks()
       _saveAndHookField(_turboHookState.moduleOrig, attrMod, "showTips", _turboSuppressAttrTips)
       _saveAndHookField(_turboHookState.moduleOrig, attrMod, "play", _turboSuppressAttrPlay)
     end
+    local mainSceneMod = package.loaded["game.modules.main.MainScene"]
+    if type(mainSceneMod) == "table" and type(mainSceneMod.openTimeMachinePopup) == "function" then
+      _saveAndHookField(_turboHookState.moduleOrig, mainSceneMod, "openTimeMachinePopup", _turboNoop)
+    end
+    local tmMainMod = package.loaded["game.game_TM.modules_TM.main.MainScene"]
+    if type(tmMainMod) == "table" and type(tmMainMod.showAdPanel) == "function" then
+      _saveAndHookField(_turboHookState.moduleOrig, tmMainMod, "showAdPanel", _turboNoop)
+    end
   end
 end
 local function restoreToastSuppressTurboHooks()
@@ -1022,8 +1030,10 @@ local function ensureRuntimeHooks()
       local origOpen = mm.open
       if type(origOpen) == "function" then
         mm.open = function(name, ...)
-          if _turboMode and _turboSuppressToasts and tostring(name or ""):find("TimeMachineAdPanel", 1, true) ~= nil then
-            recordToast("adPanelSuppressed", tostring(name))
+          local sname = tostring(name or "")
+          local lowName = sname:lower()
+          if _turboMode and _turboSuppressToasts and (lowName:find("timemachineadpanel", 1, true) ~= nil or lowName:find("timemachinenotifypanel", 1, true) ~= nil) then
+            recordToast("adPanelSuppressed", sname)
             return true
           end
           local okCall, res = xpcall(function(...)

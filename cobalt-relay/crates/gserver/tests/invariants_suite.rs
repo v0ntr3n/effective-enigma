@@ -1075,6 +1075,13 @@ fn invariant_4_all_tivo_and_world_modes_wire_contracts() {
         assert!(matches!(hd_atk.get_field("br"), Some(Value::ByteArray(b)) if !b.is_empty()));
         let hd_sw = c.ok("huntDeer.sweepEnemy", vec![], ts + 69);
         assert!(hd_sw.get_field("old_score").is_some());
+        let hd_en = c.ok("huntDeer.getEnemyInfo", vec![], ts + 69);
+        assert!(hd_en.i64("score").unwrap_or(0) >= 120);
+        assert!(hd_en.i64("level").unwrap_or(0) >= 115);
+        assert!(matches!(
+            hd_en.get_field("formation"),
+            Some(Value::Array { dense, .. }) if dense.len() == 5 && dense[0].i64("htid").unwrap_or(0) > 0
+        ));
 
         // 14. clanRobGrain
         assert!(

@@ -340,13 +340,13 @@ PetAdvanceStarView=_RM"pet.component.PetAdvanceStarView"_B(_M,"ctor",152)functio
 ccc3(0x82,0x24,0x0f),1,true)a.resetBtn:enableTitleStroke(ccc3(0x82,0x24,0x0f),1,true)a.star=PetAdvanceStarView:new()a.star:regUI(
 a.starPnl,-15,nil,-12,-15,30,30)for b=1,4 do a["label_attr"..b]=a.panel:getUIByName("Label_attr"..b)end a.bookCells={}a.panel:addEvent(
 a:createTabEvent())a.panel:addTouchBeginSoundMap(a:createTabSound())end function setData(a,b,c)super.setData(a,b,c)local
-d=b._data a.logicData=d local e=g.databaseManager.petBookReader local f=e:getRowById(d.id)a.titleLab:setText(f["name"])
+d=(type(b)=="table"and(b._data or b))or nil if not d or not d.id then return end a.logicData=d local e=g.databaseManager.petBookReader local f=e:getRowById(d.id)if not f then return end a.titleLab:setText(f["name"])
 local h if not d.isAct then h=f["suit_attr"]else h=PetBookData:createShowTable(d.attrMap)end local i=e:getOutputData(d.id)
 local j=0 for k=1,4 do local l=a["label_attr"..k]local m=h[k]if(m)then local n=string.format("%s+%s",g.databaseManager.affixReader:getAffixNameById(
 m[1]),g.databaseManager.affixReader:getShowValue(m[1],m[2]))l:setText(n)j=k else break end end local o=j for p=1,4-o do
 local q=a["label_attr"..(p+o)]local r=i[p]if(r)then local s=string.format("%s+%d%%",g.bookBonusConst.OUTPUT_NAME[r[1]],r[
 2]/100)q:setText(s)j=p else q:setText("")end end a:addCell()a.star:setStarNum(d.star)a:refreshStarRedP()end function
-refreshStarRedP(a)a.starRed:setVisible(PetBookData._redPoint[a.data._data.id]:getState())end function createTabEvent(a)
+refreshStarRedP(a)local rid=(a.logicData and a.logicData.id)or(a.data and a.data._data and a.data._data.id)or(a.data and a.data.id)local rp=rid and PetBookData and PetBookData._redPoint and PetBookData._redPoint[rid]a.starRed:setVisible(rp and rp:getState()or false)end function createTabEvent(a)
 local b={}b["Button_star"]=function()local b=g.databaseManager.petBookReader:getRowById(a.logicData.id)if not a.logicData.isAct
 then g.alertSuspend:showAlert(lang("translate_1116"))elseif a.logicData.star>=#(b.pet_star_consume)then g.alertSuspend:showAlert(
 lang("translate_1117"))else g.moduleManager.open(g.panelNameConst.petBookStarUpPanel,a.logicData)end end b[

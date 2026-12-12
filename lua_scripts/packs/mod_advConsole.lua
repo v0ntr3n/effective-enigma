@@ -4,7 +4,7 @@ _P.rm _R("game/modules/advConsole/advConsolePanel",function(...)module(...,_SU"B
 regNote()end function initLayout(a)a.panel=g.baseJsonUI:new("UI_advConsole")a:addWidget(a.panel)a.sendBtn=a.panel:
 getUIByName("Button_send")a.closeBtn=a.panel:getUIByName("Button_close")a.windowLV=a.panel:getUIByName("ListView_window")a.
 panel:addEvent(a:createEventTable())a:createInputBox()end function createInputBox(a)local b=CCSizeMake(950,40)local c=
-CCSizeMake(b.width,b.height)local d="jsonUI/GUI/task_board_finished.png"a.inputBox=CCEditBox:create(c,CCScale9Sprite:create(d
+CCSizeMake(b.width,b.height)local d="GUI/task_board_finished.png"a.inputBox=CCEditBox:create(c,CCScale9Sprite:create(d
 ))a.inputBox:setPosition(ccp(495,40))a.inputBox:setPlaceHolder("enter cmd here...")a.inputBox:setPlaceholderFontColor(ccc3(
 0xc3,0xc3,0xc3))a.inputBox:setFontSize(20)a.inputBox:setFontColor(ccc3(0x84,0x02,0x28))a.inputBox:setMaxLength(1000)a.
 inputBox:setInputMode(kEditBoxInputModeSingleLine)a.inputBox:setReturnType(kKeyboardReturnTypeSend)a.inputBox:

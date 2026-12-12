@@ -10,7 +10,7 @@ _panel:addEvent(a:createEventTable())a._panel:addTouchBeginSoundMap(a:createTabS
 a._panel:getUIByName("Label_ranking")a._img_di=a._panel:getUIByName("Image_dan_grading")a._lb_duan=a._panel:getUIByName(
 "Label_dan_grading_my")g.util.addLabelStroke(b)g.util.addLabelStroke(a._lb_wei)g.util.addLabelStroke(a._lb_head_name)a.
 _panel_star=a._panel:getUIByName("Panel_star")a._panel_legend=a._panel:getUIByName("Panel_chuanshuo")a._lb_star_num=a._panel:
-getUIByName("Label_star_num")g.util.addLabelStroke(a._lb_star_num)end function updateWeiLayer(a)local b=a._proxy:
+getUIByName("Label_star_num")g.util.addLabelStroke(a._lb_star_num)a:alignHeadLabel()end function alignHeadLabel(a)local lc4=a._panel and a._panel:getUIByName("Label_content4")if lc4 and a._lb_head_name then local lx=lc4:getPositionX()local lw=lc4:getContentSize().width local ax=lc4:getAnchorPoint().x local rx=lx+lw*(1-ax)+8 a._lb_head_name:setAnchorPoint(ccp(0,a._lb_head_name:getAnchorPoint().y))a._lb_head_name:setPositionX(rx)end end function updateWeiLayer(a)local b=a._proxy:
 getCrossRank()a._lb_rank:setText(b)local c=a._proxy:getScore()local d=g.databaseManager.topkingIntegralReader:getIdByScore(c)
 local e=g.databaseManager.topkingIntegralReader:getNameNotStarById(d)a._lb_duan:setText(e)local f=g.databaseManager.
 topkingIntegralReader:getNameById(d)a._lb_wei:setText(f)a._inter_icon=a:removeIntegralIcon(a._inter_icon)a._inter_icon=
@@ -23,7 +23,7 @@ _panel_legend:setVisible(true)a._lb_star_num:setText("x"..k)end local p=a._proxy
 databaseManager.headFrameReader:getRowById(p)a._lb_head_name:setText(q["avatar_box_name"])if a._head_icon then a._head_icon:
 dispose()a._head_icon:removeFromParentAndCleanup(true)end local r=a._panel:getUIByName("Panel_head")a._head_icon=g.
 priceIconFactory:createIconById(g.priceTypeConst.HEAD_FRAME,p,nil,g.priceTypeConst.TYPE_1)a._head_icon:setScale(0.9)r:
-addChild(a._head_icon)end end function close(a)a:removeFromParentAndCleanup(true)super.close(a)end function confirmHandler(a)
+addChild(a._head_icon)end a:alignHeadLabel()end function close(a)a:removeFromParentAndCleanup(true)super.close(a)end function confirmHandler(a)
 a:close()g.moduleManager.open(g.panelNameConst.changeHeadFramePanel)end _B(_M,"createEventTable",2615)function
 createTabSound(a)local b={}b["Button_confirm"]=g.soundConst.SOUND_UI_NORMAL_BACK return b end function getName(a)return g.
 panelNameConst.topKingAdsTopPanel end end)_R("game/modules/topKing/TopKingFuncTip",function(...)module(...,_SU"BasePanel",_PS
@@ -796,7 +796,7 @@ local c=0 if 1==a._type then b=a._proxy:getDailyTask()c=a._proxy:getTodayAttackT
 _proxy:getSeasonSucTimes()end a._lb_attac_time:setText(c)if a._list_adapter then a._list_adapter:resetData(b)a._list_adapter:
 jumpToPercent(0)end local d=a._proxy:checkHasDailyTaskReward()a._img_daily_red:setVisible(d)local e=a._proxy:
 checkHasSeasonTaskReward()a._img_season_red:setVisible(e)local f={lang("ui_509"),lang("translate_1002")}local g={lang(
-"translate_1003"),lang("translate_1004")}a._lb_des:setText(g[a._type]or"")a._lb_num_des:setText(f[a._type]or"")end _B(_M,
+"translate_1003"),lang("translate_1004")}a._lb_des:setText(g[a._type]or"")a._lb_num_des:setText(f[a._type]or"")if a._lb_num_des and a._lb_attac_time then local lx=a._lb_num_des:getPositionX()local lw=a._lb_num_des:getContentSize().width local ax=a._lb_num_des:getAnchorPoint().x local rx=lx+lw*(1-ax)+6 a._lb_attac_time:setAnchorPoint(ccp(0,a._lb_attac_time:getAnchorPoint().y))if a._lb_attac_time:getPositionX()<rx then a._lb_attac_time:setPositionX(rx)end end end _B(_M,
 "swithHanlder",1236,"createEventTable",533,"createTabSound",533)function getName(a)return g.panelNameConst.topKingTaskPanel
 end end)_R("game/modules/topKing/task/TopKingTaskProxy",function(...)module(...,_SC"BaseProxy",_PS)TopKingConst=_RC
 "TopKingConst"_B(_M,"ins",951,"ctor",223,"_moduleRequestMethodName",2)function _moduleRequestArgs(a)return{g.mainData.

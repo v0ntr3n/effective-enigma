@@ -1481,7 +1481,7 @@ ccc3(0xff,0xc8,0x5c),ccc3(0x26,0x17,0x17),ccc3(0xff,0xff,0xff),ccc3(0x5c,0x33,0x
 ={a.Panel_more,a.Panel_person}a.tabButtons:setButtons({[a.Button_clan]=function()a:listButtonCallback(1)end,[a.Button_person]
 =function()a:listButtonCallback(2)end,})a.tabButtons:setDefaultSelect(a.Button_clan)a:listButtonCallback(1)a:addFreeReward()
 a._listViewAdapterMore=a:_createBenefitAdapter(a.ListView_showMore)a._listViewAdapter=a:_createBenefitAdapter(a.ListView_show)
-a._listViewAdapter2=a:_createBenefitAdapter(a.ListView_show2)end function listButtonCallback(a,b)for c,d in ipairs(a.showPanel)
+a._listViewAdapter2=a:_createBenefitAdapter(a.ListView_show2)local f1=a._panel and a._panel:getUIByName("Label_freeDes")local f2=a._panel and a._panel:getUIByName("Label_freeDes_2")local f3=a._panel and a._panel:getUIByName("Label_freeDes_3")local cx=(f1 and f1:getPositionX())or 579 if f1 then f1:setFontSize(18)f1:setAnchorPoint(ccp(0.5,0.5))f1:setPosition(ccp(cx,66))end if f2 then f2:setFontSize(18)f2:setAnchorPoint(ccp(0.5,0.5))f2:setPosition(ccp(cx,42))end if f3 then f3:setFontSize(18)f3:setAnchorPoint(ccp(0.5,0.5))f3:setPosition(ccp(cx,18))end end function listButtonCallback(a,b)for c,d in ipairs(a.showPanel)
 do d:setVisible(b==c)end end function addFreeReward(a)local b=a:getDbManager().directRechargReader:getRowById(a.id3).free_reward
 if a._icon then a._icon:removeFromParentAndCleanup(true)a._icon=nil end if b and next(b)then a._icon=a:getPriceIconFactory():createIconByTable(
 b[1],g.priceTypeConst.TYPE_5,true,g.priceTypeConst.TIPS_TYPE_CLICK,false,true)a.Panel_pos:addChild(a._icon)local c=a._icon:getContentSize()

@@ -757,7 +757,7 @@ _freshRedState()if g.mainData.classicsFormationData:isTeamLeader()then a:_checkE
 _freshFormationCompnent(a)local b=ClassicsWarFormationDto:new()b.formationType=g.mainData.classicsWarData:getFightType()a.
 _formationCompnent:resetData(b)end function _freshTimesNumInfo(a)a.Label_leftTimes:setText(g.mainData.classicsWarData.
 rewardTimes)a.Label_team_coin:setText(g.mainData.userdata:getClassicWarCoin())a.Label_team_point:setText(g.mainData.
-classicsWarData.fightRecord)local b=a._proxy:getTeamAdd()local c=b.liveHero.num*b.liveHero.singleAdd+b.guildHero.num*b.
+classicsWarData.fightRecord)local li=a.panel:getUIByName("Label_integral")if li and a.Label_team_point then local lx=li:getPositionX()local lw=li:getContentSize().width local ax=li:getAnchorPoint().x local rx=lx+lw*(1-ax)+6 a.Label_team_point:setAnchorPoint(ccp(0,a.Label_team_point:getAnchorPoint().y))if a.Label_team_point:getPositionX()<rx then a.Label_team_point:setPositionX(rx)end end local b=a._proxy:getTeamAdd()local c=b.liveHero.num*b.liveHero.singleAdd+b.guildHero.num*b.
 guildHero.singleAdd a.Label_teamAdd_num:setText((c/100).."%")end function _freshReadyView(a)if g.mainData.
 classicsFormationData:getSelfReady()then a.Button_ready:setVisible(false)a.Button_ready_off:setVisible(true)else a.
 Button_ready:setVisible(true)a.Button_ready_off:setVisible(false)end if g.mainData.classicsFormationData:isTeamLeader()then a

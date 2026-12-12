@@ -94,9 +94,9 @@ cellData=c a:initLayout()a.proxy=HunshiAltarProxy:ins()a.proxy.assignUserList={}
 getAssignList(d)a:setOutSideClose(true)a:addNoter()end function initLayout(a)a.panel=g.baseJsonUI:new(
 "UI_hunshi_altar_treasury_member")a:addWidget(a.panel)a.panel:addEvent(a:createEventTable())a.panel:addTouchBeginSoundMap(a:
 createTabSound())a.ListView_show=a.panel:getUIByName("ListView_show")a.Label_now=a.panel:getUIByName("Label_now")a.
-Label_limit=a.panel:getUIByName("Label_limit")a.Button_grant=a.panel:getUIByName("Button_grant")a.Label_grant=a.panel:
+Label_limit=a.panel:getUIByName("Label_limit")a.Label_des=a.panel:getUIByName("Label_des")a.Button_grant=a.panel:getUIByName("Button_grant")a.Label_grant=a.panel:
 getUIByName("Label_grant")g.util.addLabelStrokeHex(a.Label_grant,"823d0f")a._listViewAdapter=ListViewWithBaseCellAdapter:new(
-)a._listViewAdapter:regUI(a.ListView_show,HunshiAltarTreasuryMemberCell,130,5,1,710,0)end function addNoter(a
+)a._listViewAdapter:regUI(a.ListView_show,HunshiAltarTreasuryMemberCell,130,5,1,710,0)if a.Label_des and a.Label_now then local lx=a.Label_des:getPositionX()local lw=a.Label_des:getContentSize().width local ax=a.Label_des:getAnchorPoint().x local rx=lx+lw*(1-ax)+8 a.Label_now:setAnchorPoint(ccp(0,a.Label_now:getAnchorPoint().y))if a.Label_now:getPositionX()<rx then a.Label_now:setPositionX(rx)end if a.Label_limit then local nx=a.Label_now:getPositionX()+a.Label_now:getContentSize().width+2 a.Label_limit:setAnchorPoint(ccp(0,a.Label_limit:getAnchorPoint().y))if a.Label_limit:getPositionX()<nx then a.Label_limit:setPositionX(nx)end end end end function addNoter(a
 )regNotification("HunshiAltarTreasuryMemberCell",a.resetData,a)end function removeNoter(a)removeNotification(
 "HunshiAltarTreasuryMemberCell",a)end function setData(a,b)local c={}for d,e in ipairs(b["canAssignList"])do e["people_num"]=
 a.cellData.db["people_num"]c[d]=e end table.sort(c,function(a,b)if a["activePoint"]~=b["activePoint"]then return a[
