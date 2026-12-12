@@ -1628,9 +1628,7 @@ d)end S[7305]=function(a,b,c)super.setData(a,b)a.data=b a.image_choose:setVisibl
 tonumber(a.data.fight_force)))local d=string.format(
 "<tp=2,c=dc3737,>%s@|<tp=2,c=9c7d43,>[@|<tp=2,c=9c7d43,>s%d@|<tp=2,c=9c7d43,>]@|",a.data.guild_name,a.data.guild_sid%
 10000)a:_createTitle(a.lable_name,d)local e=tonumber(a.data.guild_icon or 0)local f=g.databaseManager.clanIconReader:getIconPathById(
-e)a.image_Icon:loadTexture(f)end S[7306]=function(a,b,c,d,e,f)local h=#b for i,j in ipairs(b)do j:setOpacity(0)end local
-k=1 local l=f or 19/60 local m=c or ccp(561,367)local n=nil n=function()if h<k then if e then e()end else a:_moveRewardMotion(
-k,b[k],m,d,l,n)k=k+1 end end g.util:performWithDelay(b[k],n,0.1)end S[7307]=function(a)a:removeHeadImage()local b=g.mainData.herosData:getMajorHeroInfo():getQuality()
+e)a.image_Icon:loadTexture(f)end S[7306]=function(a,b,c,d,e,f)if b then for g,h in ipairs(b)do if not tolua.isnull(h)then if h.initItem and not h.iconItem then h:initItem(h._data or h.data)end h:setVisible(true)if h.setOpacity then h:setOpacity(255)end end end end if e then e()end end S[7307]=function(a)a:removeHeadImage()local b=g.mainData.herosData:getMajorHeroInfo():getQuality()
 local c=g.mainData.userdata.dress_id local d=g.mainData.userdata.avatar_id or 0 local e=g.mainData.playerTitleData:getMyTitle()
 or 0 a._img_head=HeadIcon:new()local f={utid=g.mainData.userdata.utid,size=80,quality=b,fashionId=c,frameId=d,title_id=e,}
 a._img_head:setData(f)a._img_icon:addChild(a._img_head)end S[7308]=function(a)if a._data then local b=a._data["att_name"]

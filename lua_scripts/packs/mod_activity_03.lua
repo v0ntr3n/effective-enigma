@@ -853,23 +853,7 @@ config.visibleSize.width/2+c,g.config.visibleSize.height/2+d),1,a._ui,10)end _B(
 2151,"startMotion",7780,"_createEvent2",5226,"createTabSound",3350,"_refresh",36,"_setData",6601,"_setListView",6472)function
 updateFragNum(a)if a.tfd_frag==nil then return end local b=g.mainData.activityHunshiRaffleData:getCostDataByType(a._tp)local
 c=b[2]local d=g.mainData.bagData:getNumByTempId(c)a.tfd_gold:setText(d)end _B(_M,"moveMotion",5475,"showItemsByStep2",5878)
-function playLuckTip(a,b,c)if not g.mainData.activityHunshiRaffleData:getInsideRewardIsOpen()then a.label_luck:setVisible(
-false)return end if a.item_tip~=nil then a.item_tip:dispose()a.item_tip:removeFromParentAndCleanup(true)a.item_tip=nil end a.
-item_tip=RaffleTipsItem:new()local d=ccp(g.config.designSize.width/2,g.config.designSize.height/2)local e,f=a.label_luck:
-getPosition()local h=a.label_luck:getSize()local i=a.label_luck:getParent():convertToWorldSpace(ccp(e+h.width/2,f+h.height*2)
-)i=a._ui:convertToNodeSpace(i)a.item_tip:setAnchorPoint(ccp(0.5,0.5))a.item_tip:setPosition(d)a.item_tip:setZOrder(100)a._ui:
-addChild(a.item_tip)local j=function()UIEffectUtil:playMoveTo(a.item_tip,1,20,i,function()a.float_soundid=AudioEngine.
-playEffectByID(g.soundConst.SOUND_RAFFLE_FLOAT)a.item_tip:dispose()a.item_tip:removeFromParentAndCleanup(true)a.item_tip=nil
-a:updateLuck(a._cur_luck,a.luck_per)a.luck_per=a._cur_luck end)end a.item_tip.tfd_baoji:setVisible(false)a.item_tip:setData(b
-,c,j,1)end function _moveRewardMotion(a,b,c,d,e,f)if d>#e then a.tabList:setTouchMovedEnabled(true)a:setButtonsTouchable(true
-)f()a:setBtnVisible(true)if a.flag_first==true then a:updateLuck(a.luck_per)end a.flag_first=false local h=g.mainData.
-activityHunshiRaffleData:getDataByStr("eachScore")*(a._tp==3 and 10 or 1)local i=1 a:playLuckTip(i,h)Logger.showInfo(
-"cur_boom--%s,%s",i,h)return end local j=e[d]local k=UIEffectUtil:playArmatureOnce("wupinhuode_wupindonghua_1",nil,ccp(85,65)
-,1,j,nil,function()j:initItem()end)k:setScale(1.2)local l=120 local m=120 local n=j:getPositionX()local o=j:getPositionY()j:
-setPosition(ccp(l,m))local p=CCArray:create()p:addObject(CCMoveTo:create(c/2,ccp(n,o)))local q=CCCallFunc:create(function()
-local a=UIEffectUtil:playArmatureOnce("wupinhuode_uibao_1",nil,ccp(85,65),2,j,2)a:setScale(1.2)end)p:addObject(q)local r=
-CCCallFunc:create(function()j:setOpacity(255)Logger.showInfo("celldatak--%s,%s",#e,j["data"])local g=function()d=d+1 a:
-_moveRewardMotion(b,c,d,e,f)end a:checkSpecialItem(index,j,g)end)p:addObject(r)j:runAction(CCSequence:create(p))end _B(_M,
+function playLuckTip(a,b,c)if not g.mainData.activityHunshiRaffleData:getInsideRewardIsOpen()then a.label_luck:setVisible(false)return end a:updateLuck(a._cur_luck,nil)a.luck_per=a._cur_luck end function _moveRewardMotion(a,b,c,d,e,f)for h=1,#e do if e[h].initItem and not e[h].iconItem then e[h]:initItem(e[h]._data or e[h].data)end e[h]:setOpacity(255)end a.tabList:setTouchMovedEnabled(true)a:setButtonsTouchable(true)if f then f()end a:setBtnVisible(true)if a.flag_first==true then a:updateLuck(a.luck_per)end a.flag_first=false local h=g.mainData.activityHunshiRaffleData:getDataByStr("eachScore")*(a._tp==3 and 10 or 1)local i=1 a:playLuckTip(i,h)if a.setOutSideClose then a:setOutSideClose(true,true)end end _B(_M,
 "_sortPanel",8167,"checkSpecialItem",3771,"setRewardMoveMotion",7306)function buyHandler(a)if a._tp==1 then if g.mainData.
 activityHunshiRaffleData:getCurGoldNum()+1>=g.mainData.activityHunshiRaffleData:getDaliyGoldCostMaxNum()then local b=lang(
 "gold_num_useup")g.alertSuspend:showAlert(b)return end end if a.float_soundid then AudioEngine.stopEffect(a.float_soundid)end

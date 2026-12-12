@@ -778,13 +778,7 @@ end return end a:setBlackBg(false,180)a:loadRes()a.bgLayer=a:createLayer()a.main
 a:addWidget(a.bgLayer)a:addWidget(a.mainLayer)a:addWidget(a.topLayer)a.auto_close=c.auto_close a.close_time=c.close_time
 a.cell=a.GainItemCell a:_initLayout()a:setBlackBg()for e,f in ipairs(a.items)do if f[1]==4 then LuaAssert(f[2],
 "*****获得的物品没id******"..f[1])end end end function mergeRewards(a,b,c)return b end function getName(a)return g.panelNameConst.cleanBattleGainGiftRewardPanel
-end function showItemsByStep(a,b,c,d)local e=function()if#a.items>10 then a._listViewAdapter:scrollToPercent(100,1)else
-a.listView_reward:setTouchEnabled(false)end if c then c()end end local f=#b if b and#b>0 then d=d or 0.03 local h=
-function(a)a:setVisible(true)AudioEngine.playEffectByID(400)if a.iconItem.itemInfo and a.iconItem.itemInfo.tempItemType
-==g.itemConsts.ITEM_TYPE_SPIRIT then return end local b=function()local b=UIEffectUtil:playArmatureOnce(
-"dangewupinhuode",nil,ccp(90,90),1,a)b:setScale(1.2)end UIEffectUtil:playFadeIn(a,1,15,b)end for i=1,f-1 do local j=b[i]
-j:setVisible(false)g.util:performWithDelay(j,function()h(j)end,d*i)end local k=b[f]k:setVisible(false)g.util:performWithDelay(
-k,function()h(k);e()end,d*f)else e()end end end)_R("game/modules/clanBattle/clanBattleBoss/cell/CleanBattleBossBagCell",
+end function showItemsByStep(a,b,c,d)local f=b and#b or 0 if f>0 then for i=1,f do local j=b[i]if j and not tolua.isnull(j)then j:setVisible(true)if j.setOpacity then j:setOpacity(255)end end end AudioEngine.playEffectByID(400)end if#a.items>10 then a.listView_reward:setTouchEnabled(true)else a.listView_reward:setTouchEnabled(false)end if c then c()end end end)_R("game/modules/clanBattle/clanBattleBoss/cell/CleanBattleBossBagCell",
 function(...)module(...,_SU"BaseListViewCell",_PS)CleanBattleBossProxy=_RM
 "clanBattle.clanBattleBoss.CleanBattleBossProxy"_B(_M,"ctor",4923)function initCellUI(a)a.panel=g.baseJsonUI:new(
 "UI_activity_legion_mabagCell")a:addChild(a.panel)a.lb_name=a.panel:getUIByName("Label_name")a.lb_num=a.panel:getUIByName(

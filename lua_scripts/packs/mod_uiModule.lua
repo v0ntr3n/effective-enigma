@@ -113,12 +113,11 @@ g.baseJsonUI:new("UI_current_reward3")a.mainLayer:addChild(a._ui)a.panel_7=a._ui
 =Layout:create()a._itemContainerParent:addChild(a._itemContainer)a.listView_reward=a._ui:getUIByName("ListView_reward")a._listViewAdapter
 =ListViewWithBaseCellAdapter:new()a._listViewAdapter:regUI(a.listView_reward,b,130,10,5,130,20)a._listViewAdapter:setBoundariesGap(
 25,40,155,0)end function _initLayout(a)a:_initBaseRewardUI(a.cell or a.GainItemCell)a._ui:addEvent(a:_createEvent())a._ui:addTouchBeginSoundMap(
-a:createTabSound())a:startMotion()AudioEngine.playEffectByID(g.soundConst.SOUND_RAFFLE_TEN)end function
-_playBaseOpenEffects(a)g.util:performWithDelay(a._img_title,function()a:_setData(a.items)end,10/60)UIEffectUtil:playArmatureOnce(
-"dangewupinhuode_baoguang_1",nil,ccp(g.config.fixSize.width/2,g.config.fixSize.height/2),1,a.bgLayer)UIEffectUtil:playScaleToAndFadeInThenScaleTo(
-a.img_bg,8,18,0.5,1.2,22,1)UIEffectUtil:playArmature("wupinhuode_guangxian_1",nil,ccp(g.config.fixSize.width/2,g.config.fixSize.height
-/2),7,a.bgLayer)end function startMotion(a)a:_playBaseOpenEffects()end _B(_M,"closeHandler",143,"clickOutSideHandler",
-1620)function close(a)a:nextGuide()if a._closeCb then a._closeCb()end a:removeRes()sendNotification(g.noteConst.NOTE_CLOSE_GAIN_PANEL)
+a:createTabSound())a:setOutSideClose(true,true)a:startMotion()AudioEngine.playEffectByID(g.soundConst.SOUND_RAFFLE_TEN)end function
+_playBaseOpenEffects(a)if a.img_bg and not tolua.isnull(a.img_bg)then a.img_bg:stopAllActions()a.img_bg:setOpacity(255)a.img_bg:setScale(1)end UIEffectUtil:playArmatureOnce(
+"dangewupinhuode_baoguang_1",nil,ccp(g.config.fixSize.width/2,g.config.fixSize.height/2),1,a.bgLayer)UIEffectUtil:playArmature("wupinhuode_guangxian_1",nil,ccp(g.config.fixSize.width/2,g.config.fixSize.height
+/2),7,a.bgLayer)a:_setData(a.items)end function startMotion(a)a:_playBaseOpenEffects()end _B(_M,"closeHandler",143,"clickOutSideHandler",
+1620)function close(a)if a._isClosingGainPanel then return end a._isClosingGainPanel=true if a.stopAllActions then pcall(a.stopAllActions,a)end if a._ui and not tolua.isnull(a._ui)then pcall(a._ui.stopAllActions,a._ui)end if a._img_title and not tolua.isnull(a._img_title)then pcall(a._img_title.stopAllActions,a._img_title)end a:nextGuide()if a._closeCb then local cb=a._closeCb a._closeCb=nil cb()end a:removeRes()sendNotification(g.noteConst.NOTE_CLOSE_GAIN_PANEL)
 a:unregGuide()super.close(a)end _B(_M,"clear",221,"_createEvent",37,"createTabSound",37)function _setData(a,b)a._itemContainer:removeAllChildrenWithCleanup(
 true)if#b<6 then a._listViewAdapter:resetData({})a:_sortPanel(b)else a:_setListView(b)end end function _setListView(a,b)
 a._listViewAdapter:resetData(b)local c=a._listViewAdapter:getShowAllCell()local d=CCDirector:sharedDirector():getRunningScene():convertToNodeSpace(
@@ -128,8 +127,7 @@ local n=m%f local o=math.floor(m/f)local p=j:new()p:setData(l)a._itemContainer:a
 e)-d p:setPosition(ccp(q,r))table.insert(i,p)if q>g then g=q end if r<h then h=r end end g=g+c local s=math.abs(h)local
 t=a._itemContainerParent:getSize()a._itemContainer:setPosition(ccp((t.width-g)*0.5-55,(t.height+s)*0.5))local u=
 CCDirector:sharedDirector():getRunningScene():convertToNodeSpace(ccp(568,320))local v=a._itemContainer:convertToNodeSpace(
-u)a:moveMotion(i,ccp(v.x-70,v.y-45))end function _finishStepScroll(a,b)if#a.items>10 then a._listViewAdapter:scrollToPercent(
-100,1)else a.listView_reward:setTouchEnabled(false)end if b then b()end end function _playDefaultItemBurst(a)local b=
+u)a:moveMotion(i,ccp(v.x-70,v.y-45))end function _finishStepScroll(a,b)if#a.items>10 then a.listView_reward:setTouchEnabled(true)a._listViewAdapter:setTouchMovedEnabled(true)else a.listView_reward:setTouchEnabled(false)end if b then b()end end function _playDefaultItemBurst(a)local b=
 function()local b=UIEffectUtil:playArmatureOnce("dangewupinhuode",nil,ccp(90,72),1,a)b:setScale(1.2)end UIEffectUtil:playFadeIn(
 a,1,15,b)end _B(_M,"setBtnVisible",36,"unregGuide",635,"nextGuide",833,"regGuide",634,"guideProcess",556,"_guideLogic",
 7382,"guideClear",108)end end,true)_R("game/modules/uiModule/GainItemListInfoCustomPanel",function(...)module(...,_SM
@@ -148,25 +146,13 @@ then a:abortCtor()else a._closedDuringCtor=true end return end a:setBlackBg(fals
 "isBabelTowerItem"]then a.items=c["items"]else a.items=a:mergeRewards(c["items"],d)end a.cell=c.noTouch and a.GainItemCellNoTouch
 or a.GainItemCell else a.items=a:mergeRewards(c,d)a.cell=a.GainItemCell end a:_initLayout()a:setBlackBg()a:_assertItemDataIds()
 end function startMotion(a)if a.auto_close then local b=a.close_time or 2 g.uiEffectUtil:delayDoCallback(a._ui,b*60,
-function()a:closeHandler()end)end a:_playBaseOpenEffects()end function moveMotion(a,b,c)a._listViewAdapter:setTouchMovedEnabled(
-false)local d=function()a:regGuide()a._listViewAdapter:setTouchMovedEnabled(true)g.util:performWithDelay(a,function()a:setOutSideClose(
-true,true)end,0.15)end a:showItemsByStep(b,d,0.15)end function showItemsByStep(a,b,c,d)local e=function()a:_finishStepScroll(
-c)end local f=#b if b and f>0 then d=d or 0.03 local h=function(a)a:setVisible(true)AudioEngine.playEffectByID(400)if a.iconItem.itemInfo
-and a.iconItem.itemInfo.tempItemType==g.itemConsts.ITEM_TYPE_SPIRIT then return end _playDefaultItemBurst(a)end for i=1,
-f-1 do local j=b[i]j:setVisible(false)g.util:performWithDelay(j,function()h(j)end,d*i)end local k=b[f]k:setVisible(false)
-g.util:performWithDelay(k,function()h(k)e()end,d*f)else e()end end function getName(a)return g.panelNameConst.gainItemListInfoPanel
+function()a:closeHandler()end)end a:_playBaseOpenEffects()end function moveMotion(a,b,c)a:setOutSideClose(true,true)a._listViewAdapter:setTouchMovedEnabled(true)a:showItemsByStep(b,nil,0)a:regGuide()end function showItemsByStep(a,b,c,d)local f=b and#b or 0 if f>0 then for i=1,f do local j=b[i]if j and not tolua.isnull(j)then j:setVisible(true)if j.setOpacity then j:setOpacity(255)end end end AudioEngine.playEffectByID(400)end a:_finishStepScroll(c)end function getName(a)return g.panelNameConst.gainItemListInfoPanel
 end function getGuideName(a)return"GainItemListInfoPanel"end end)_R("game/modules/uiModule/GainItemListInfoSpecialPanel",
 function(...)module(...,_SM"uiModule.GainItemListBasePanel",_PS)function ctor(a,b,c)super.ctor(a,b)if type(c)~="table"
 then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a:loadRes()a:_initBaseLayers()if c.items
 then a.specialID=c["id"]a._closeCb=c["closeCb"]a._isNotClick=c["isNotClick"]a.items=a:mergeRewards(c["items"])else a.items
 =a:mergeRewards(c)end a:_initLayout()a:setBlackBg()end function checkSpecialItem(a,b,c)if not a.specialID then c()return end local sr=g.databaseManager and g.databaseManager.specialReader local d=sr and sr:getRowById(a.specialID)for e,f in ipairs(d and d["id_array"]or{})do if b["data"]and b["data"][1]==g.priceTypeConst.ITEM and b["data"][2]==f then local h=function()if a._ui then g.util:performWithDelay(a._ui,c,0.1)end end g.moduleManager.open(g.panelNameConst.gainSignalItemShowPanel,{
-type=g.priceTypeConst.ITEM,id=f,call_back=h,})return end end c()end function moveMotion(a,b)a._listViewAdapter:setTouchMovedEnabled(
-false)local c=function(b,c)a:checkSpecialItem(b,c)end local d=function()a:regGuide()a._listViewAdapter:setTouchMovedEnabled(
-true)g.util:performWithDelay(a,function()a:setOutSideClose(true,true)a:showInAppComment()end,0.15)end a:showItemsByStep(
-b,c,d,0.15)end function showItemsByStep(a,b,c,d,e)local f=function()a:_finishStepScroll(d)end local h=b and#b or 0 if h==0 then f()return end for i=1,h do b[i]:setVisible(false)end local j=function(b,c,d)b:setVisible(true)if a._isNotClick then b.iconItem:setTouchEnabled(false)
-end local f=function()local a=UIEffectUtil:playArmatureOnce("dangewupinhuode",nil,ccp(90,72),1,b)AudioEngine.playEffectByID(
-400)a:setScale(1.2)end UIEffectUtil:playFadeIn(b,1,15,f)g.util:performWithDelay(b,function()c(b,d)end,e)end local k=1
-local l l=function()if h<k then f()else local cur=b[k]k=k+1 j(cur,c,l)end end g.util:performWithDelay(b[k],l,e)end function getName(a)
+type=g.priceTypeConst.ITEM,id=f,call_back=h,})return end end c()end function moveMotion(a,b)a:setOutSideClose(true,true)a._listViewAdapter:setTouchMovedEnabled(true)a:showItemsByStep(b,nil,nil,0)a:regGuide()a:showInAppComment()end function showItemsByStep(a,b,c,d,e)local h=b and#b or 0 if h>0 then for i=1,h do local cur=b[i]if cur and not tolua.isnull(cur)then cur:setVisible(true)if cur.setOpacity then cur:setOpacity(255)end if a._isNotClick and cur.iconItem then cur.iconItem:setTouchEnabled(false)end end end AudioEngine.playEffectByID(400)end a:_finishStepScroll(d)end function getName(a)
 return g.panelNameConst.gainItemListInfoSpecialPanel end function getGuideName(a)return"GainItemListInfoSpecialPanel"end
 function showInAppComment(a)local b=g.databaseManager.currentConfigReader:getBoxEvaluate()for c,d in ipairs(a.items or{})
 do for e,f in ipairs(b)do if tonumber(d[2])==tonumber(f)and d[1]==g.priceTypeConst.ITEM then return g.SDKUtil.showInAppComment()
@@ -188,22 +174,12 @@ ccp(568-d*0.5,100))a._ui:addChild(a._bottomTips)end end function _initBottomTips
 createSpendTipLayout(b)a._bottomTips2=c if a._bottomTips then a._bottomTips2:setPosition(ccp(a._bottomTips:getPositionX(),
 60))else a._bottomTips2:setPosition(ccp(568-d*0.5,90))end a._ui:addChild(a._bottomTips2)end end function _initLayout(a,b,
 c)a:_initBaseRewardUI(a.GainItemCell)a._listViewAdapter:regCellCreater(a._createListViewCell,a)a:_initBottomTips(b)a:_initBottomTips2(
-c)a:startMotion()AudioEngine.playEffectByID(g.soundConst.SOUND_RAFFLE_TEN)end function _createListViewCell(a,b,c)local d
+c)a:setOutSideClose(true,true)a:startMotion()AudioEngine.playEffectByID(g.soundConst.SOUND_RAFFLE_TEN)end function _createListViewCell(a,b,c)local d
 =a._listViewAdapter:getCellByCellTypeFromPool("GainItemCellType")if d~=nil then d:setShowImmediate(a._isMotionEnd)return
 d end d=a.GainItemCell:new()d:setCellType("GainItemCellType")d:setShowImmediate(a._isMotionEnd)return d end function
-startMotion(a)if a._bottomTips then a._bottomTips:setVisible(false)end if a._bottomTips2 then a._bottomTips2:setVisible(
-false)end a:_playBaseOpenEffects()end function close(a)sendNotification(g.noteConst.NOTE_CLOSE_GAIN_PANEL)if a._closeCb
-then a._closeCb()end a:removeRes()super.super.close(a)end function moveMotion(a,b,c)a._listViewAdapter:setTouchMovedEnabled(
-false)local d=function()a._listViewAdapter:setTouchMovedEnabled(true)g.util:performWithDelay(a,function()a:setOutSideClose(
-true,true)end,0.15)end local function e()if a._bottomTips then a._bottomTips:setVisible(true)g.uiEffectUtil:playFadeIn(a._bottomTips,
-1,8,d)if a._bottomTips2 then a._bottomTips2:setVisible(true)g.uiEffectUtil:playFadeIn(a._bottomTips2,1,8,d)end else d()
-end end a:showItemsByStep(b,e,0.15)end function showItemsByStep(a,b,c,d)local e=function()a._isMotionEnd=true a:_finishStepScroll(
-c)end local f=#b if b and f>0 then d=d or 0.03 local h=function(b)b:showData()b:setVisible(true)AudioEngine.playEffectByID(
-400)if b.iconItem.itemInfo and b.iconItem.itemInfo.tempItemType==g.itemConsts.ITEM_TYPE_SPIRIT then local c=a._ui:convertToNodeSpace(
-b:convertToWorldSpace(ccp(100,60)))UIEffectUtil:playArmatureOnce("zhanhunshilianchouTX_bao","zhanhunshilianchouTX_bao",c,
-1,a._ui)b:showSpiritEffect()return end _playDefaultItemBurst(b)end for i=1,f-1 do local j=b[i]j:setVisible(false)g.util:performWithDelay(
-j,function()h(j)end,d*i)end local k=b[f]k:setVisible(false)g.util:performWithDelay(k,function()h(k)g.util:performWithDelay(
-a,function()e()end,0.3)end,d*f)else e()end end function getName(a)return g.panelNameConst.gainItemListInfoSpiritPanel
+startMotion(a)if a._bottomTips then a._bottomTips:setVisible(true)a._bottomTips:setOpacity(255)end if a._bottomTips2 then a._bottomTips2:setVisible(
+true)a._bottomTips2:setOpacity(255)end a:_playBaseOpenEffects()end function close(a)if a._isClosingGainPanel then return end a._isClosingGainPanel=true if a.stopAllActions then pcall(a.stopAllActions,a)end sendNotification(g.noteConst.NOTE_CLOSE_GAIN_PANEL)if a._closeCb
+then local cb=a._closeCb a._closeCb=nil cb()end a:removeRes()super.super.close(a)end function moveMotion(a,b,c)a:setOutSideClose(true,true)a._listViewAdapter:setTouchMovedEnabled(true)a:showItemsByStep(b,nil,0)end function showItemsByStep(a,b,c,d)a._isMotionEnd=true local f=b and#b or 0 if f>0 then for i=1,f do local j=b[i]if j and not tolua.isnull(j)then j:showData()j:setVisible(true)if j.iconItem and j.iconItem.itemInfo and j.iconItem.itemInfo.tempItemType==g.itemConsts.ITEM_TYPE_SPIRIT then j:showSpiritEffect(true)end end end AudioEngine.playEffectByID(400)end a:_finishStepScroll(c)end function getName(a)return g.panelNameConst.gainItemListInfoSpiritPanel
 end end end,true)_R("game/modules/uiModule/GainItemSpiritCell",function(...)module(...,_SU"BaseListViewCell",_PS)
 function ctor(a)super.ctor(a)a.txQuality={}a.fragmentTyps={}a.fragmentTyps[g.itemConsts.ITEM_TYPE_HEROFRAGMENT]=true a.fragmentTyps[
 g.itemConsts.ITEM_TYPE_TREASUREFRAGMENT]=true a.fragmentTyps[g.itemConsts.ITEM_TYPE_FRAGMENT]=true a.fragmentTyps[g.itemConsts.ITEM_TYPE_AWAKE_FRAGMENT]
@@ -223,7 +199,7 @@ then a.iconItem:setBgIsBlack()end end function isFastPreySpirit(a,b)a._isfastPre
 "icon.BaseSkillIcon"raffleHighHeroPanel="game.modules.raffle.RaffleHighHeroPanel"PetArmatureView=_RM
 "pet.component.PetArmatureView"GodAnimalArmatureView=_RM"godAnimal.component.GodAnimalArmatureView"TopAnimalArmatureView
 =_RM"topAnimal.component.TopAnimalArmatureView"_supportsTopAnimal=true YanWuItemBigIcon=_RM
-"heroYanWu.component.YanWuItemBigIcon"function dispose(a)a._type=nil a._id=nil a._hid=nil a._call_back=nil a.guideFlag=
+"heroYanWu.component.YanWuItemBigIcon"function dispose(a)if a.stopAllActions then pcall(a.stopAllActions,a)end if a._panel and not tolua.isnull(a._panel)then pcall(a._panel.stopAllActions,a._panel)end if a._panel_arm_icon and not tolua.isnull(a._panel_arm_icon)then pcall(a._panel_arm_icon.stopAllActions,a._panel_arm_icon)end a._type=nil a._id=nil a._hid=nil a._call_back=nil a.guideFlag=
 nil a:clearArmBigIcon()a:removeHeroArmature()a:removeRes()if a._effectSoundId then AudioEngine.stopEffect(a._effectSoundId)
 end if a._drawSoundId then AudioEngine.stopEffect(a._drawSoundId)end if a._hechengSoundId then AudioEngine.stopEffect(a._hechengSoundId)
 end if a._nameSoundId then AudioEngine.stopEffect(a._nameSoundId)end if a._getSoundID then AudioEngine.stopEffect(a._getSoundID)
@@ -244,7 +220,7 @@ lang("ok"))a.btn_quit:enableTitleStroke(ccc3(0x82,0x3d,0x0f),2,true)a._lb_name=a
 "Panel_hero_icon")a._img_get=a._panel:getUIByName("Image_backplane")a._img_shadow=a._panel:getUIByName("Image_shadow")a._img_shadow:setVisible(
 false)a._panel_bg=CCLayerColor:create(ccc4(0,0,0,255),g.config.fixSize.width,768)a._panel_bg:setColor(ccc3(0,0,0))a._panel_bg:setPosition(
 ccp(0,-64))a._panel:addNode(a._panel_bg,0)a._panel_bg:setVisible(false)a._img_arm_name:setVisible(false)local b=a._panel:getUIByName(
-"Button_detail")if a._hide_btn then b:setVisible(false)b:setTouchEnabled(false)end a.btn_quit:setTouchEnabled(false)end
+"Button_detail")if a._hide_btn then b:setVisible(false)b:setTouchEnabled(false)end a.btn_quit:setTouchEnabled(true)a:setOutSideClose(true,true)end
 function updateArmBigIcon(a)a:clearArmBigIcon()if not a._id then return end a._img_shadow:setVisible(true)local b=g.itemFactory:getItemTypeByTid(
 a._id)local c=""local d=1 if b==g.itemConsts.ITEM_TYPE_PET then local e=g.databaseManager.petInfoReader:getRowById(a._id)
 a._arm_big_icon=PetArmatureView:new()local f=ccp(a._panel_arm_icon:getPosition())local h=ccp(a._panel_hero_icon:getPosition())
@@ -268,42 +244,18 @@ g.priceTypeConst.ITEM,a._id)end if a._number and a._number>1 then c=string.forma
 d))a._quality=d a._lb_name:setText(c)a._lb_name:setColor(B)a._effectSoundId=AudioEngine.playEffectByID(g.soundConst.SOUND_ITEM_HECHENG)
 end function playArmShowEffect(a)local b=g.itemFactory:getItemTypeByTid(a._id)if b==g.itemConsts.ITEM_TYPE_PET then a:playNormalItemShowEffect()
 else a:playNormalItemShowEffect()end end function playNormalItemShowEffect(a)a:updateArmBigIcon()local b=g.itemFactory:getItemTypeByTid(
-a._id)if a._arm_big_icon then local c=a._panel_arm_icon local d=ccp(c:getPosition())a:createArmature("baowuhuodeTX_up",a._panel,
-d,3)c:setScale(0)local e=0.08 local f=CCScaleTo:create(e,1)local h=0.04 local i=CCScaleTo:create(h,2)local j=0.8 local k
-=CCArray:create()k:addObject(CCScaleTo:create(j,2.2))k:addObject(CCRotateTo:create(j,-4))k:addObject(CCMoveBy:create(j,
-ccp(0,20)))local l=CCRotateTo:create(j,0)local m=0.01 local n=CCArray:create()n:addObject(CCScaleTo:create(m,1))n:addObject(
-CCRotateTo:create(m,0))n:addObject(CCMoveBy:create(m,ccp(0,-20)))local o=CCArray:create()o:addObject(f)o:addObject(i)o:addObject(
-CCSpawn:create(k))o:addObject(CCCallFunc:create(function()a._panel_bg:setVisible(true)end))o:addObject(CCSpawn:create(n))
-o:addObject(CCCallFunc:create(function()a._drawSoundId=AudioEngine.playEffectByID(g.soundConst.SOUND_TX_GET_HERO)a:createArmature(
-"baowuhuodeTX_down",a._panel,d,3,function()end)g.motionManager:shakeScreen(a._panel,2,3,nil,nil,function()if g.itemConsts.ITEM_TYPE_PET
-~=b and g.itemConsts.ITEM_TYPE_GOD_ANIMAL~=b and(not a._supportsTopAnimal or g.itemConsts.ITEM_TYPE_TOP_ANIMAL~=b)then a._arm_big_icon:playFloat()
-end g.util:performWithDelay(a,function()a:playNameEffect()end,0.5)end)a._panel_bg:setVisible(false)end))c:runAction(
-CCSequence:create(o))a._hechengSoundId=AudioEngine.playEffectByID(g.soundConst.SOUND_ITEM_HECHENG)end end function
+a._id)if a._arm_big_icon then local c=a._panel_arm_icon local d=ccp(c:getPosition())c:setScale(1)a._panel_bg:setVisible(false)a._drawSoundId=AudioEngine.playEffectByID(g.soundConst.SOUND_TX_GET_HERO)a:createArmature(
+"baowuhuodeTX_down",a._panel,d,3,function()end)if g.itemConsts.ITEM_TYPE_PET~=b and g.itemConsts.ITEM_TYPE_GOD_ANIMAL~=b and(not a._supportsTopAnimal or g.itemConsts.ITEM_TYPE_TOP_ANIMAL~=b)and a._arm_big_icon.playFloat then a._arm_big_icon:playFloat()end a:playNameEffect()end end function
 playCounsellorShowEffect(a)local b=g.databaseManager.counsellorInfoReader:getRowById(a._id)a:removeHeroArmature()local c
 =g.databaseManager.heroReader:getInfoById(b.hero_id)a._hero_motion_id=b["motion_id"]if a._hero_motion_id then local d={
 type=g.modelConst.MT_NPC,motion_id=a._hero_motion_id,npcData={},is_scale=c["is_scale"]}a._hero_armature=g.actionDisplayManager:getActionSprite(
 d)a._hero_armature:setScale(1.25)a._panel_hero_icon:addNode(a._hero_armature)local e=b.quality local f=ccc3(g.qualityColourConst.getColourByQualityId(
 e))a._quality=e a._lb_name:setColor(f)local h=b["name"]if a._number and a._number>1 then h=string.format("%sx%s",h,a._number)
 end a._lb_name:setText(h)local i=nil local j=b["draw_sound"]if j then a._drawSoundId=AudioEngine.playEffectByID(j)end
-end g.util:performWithDelay(a,function()a:playNameEffect()end,0.2)end function playHeroShowEffect(a)local b=g.databaseManager.heroReader:getInfoById(
-a._id)a:initHeroArmature()local c=b.init_quality if c>=g.itemQualityConst.ITEN_QUALITY_ORANGE then local d=function()g.util:performWithDelay(
-a,function()a:playNameEffect()end,0.2)end local e=b["zhanshi_lihui"]local f=g.panelNameConst.raffleHighHeroPanel if e
+end a:playNameEffect()end function playHeroShowEffect(a)local b=g.databaseManager.heroReader:getInfoById(
+a._id)a:initHeroArmature()local c=b.init_quality if c>=g.itemQualityConst.ITEN_QUALITY_ORANGE then local d=function()if not tolua.isnull(a)and not tolua.isnull(a._panel)then a:playNameEffect()end end local e=b["zhanshi_lihui"]local f=g.panelNameConst.raffleHighHeroPanel if e
 then f=g.panelNameConst.raffleHighHeroPanelRaffle end g.moduleManager.open(f,{a._id,nil,d,mul=true,black_bg=false,audio=
-false})else a:playHeroShadowEffect()end end function playHeroShadowEffect(a)local b=ccp(568,300)local c0=g.databaseManager.heroReader:getInfoById(a._id)if not a._hero_armature or not c0 or not c0.all_pic or c0.all_pic==""then if a._hero_armature then a._hero_armature:setVisible(true)end g.util:performWithDelay(a,function()a:playNameEffect()end,0.2)return end a._hero_armature:setVisible(
-false)local c=function()local c=g.databaseManager.heroReader:getInfoById(a._id)local d=CCSprite:create(string.format(
-"%s%s.png",g.resPathConst.GameImage,c.all_pic))a._panel:addNode(d)d:setAnchorPoint(ccp(0.5,0.5))d:setPosition(b)d:setScale(
-0.7)d:setZOrder(3)local e=CCSprite:create(string.format("%s%s.png",g.resPathConst.GameImage,c.all_pic))e:setAnchorPoint(
-ccp(0.5,0.5))e:setPosition(b)e:setScale(0.7*2.75)e:setOpacity(0.3*255)e:setZOrder(4)a._panel:addNode(e)local f=CCArray:create()
-f:addObject(CCScaleTo:create(4/60,4*0.5))f:addObject(CCScaleTo:create(32/60,4.2*0.5))f:addObject(CCEaseBounceOut:create(
-CCScaleTo:create(4/60,1.2)))local h=function()d:removeFromParentAndCleanup(true)a._effectSoundId=AudioEngine.playEffectByID(
-g.soundConst.SOUND_TX_GET_HERO)local c=a:createArmature("baowuhuodeTX_down",a._panel,b,4)if a._hero_armature then a._hero_armature:setVisible(
-true)end g.motionManager:shakeScreen(a._panel,2,3,nil,nil,function()g.util:performWithDelay(a,function()a:playNameEffect()
-end,0.5)end)end f:addObject(CCCallFunc:create(h))d:runAction(CCSequence:create(f))local i=CCArray:create()i:addObject(
-CCScaleTo:create(8/60,4.64*0.7))i:addObject(CCScaleTo:create(26/60,5.15*0.7))local j=function()e:runAction(CCSpawn:createWithTwoActions(
-CCFadeTo:create(8/60,1),CCScaleTo:create(8/60,7.1)))end i:addObject(CCCallFunc:create(j))local k=function()e:removeFromParentAndCleanup(
-true)end i:addObject(CCCallFunc:create(k))e:runAction(CCSequence:create(i))end local d=CCArray:create()d:addObject(
-CCDelayTime:create(3/60))d:addObject(CCCallFunc:create(c))a:runAction(CCSequence:create(d))a:createArmature(
-"baowuhuodeTX_up",a._panel,b,5)a._hechengSoundId=AudioEngine.playEffectByID(g.soundConst.SOUND_ITEM_HECHENG)end function
+false})else a:playHeroShadowEffect()end end function playHeroShadowEffect(a)local b=ccp(568,300)if a._hero_armature then a._hero_armature:setVisible(true)end a._effectSoundId=AudioEngine.playEffectByID(g.soundConst.SOUND_TX_GET_HERO)a:createArmature("baowuhuodeTX_down",a._panel,b,4)a:playNameEffect()end function
 initHeroArmature(a)a:removeHeroArmature()local b=g.databaseManager.heroReader:getInfoById(a._id)if not b then return end local d=b.init_quality or 4 local e=ccc3(g.qualityColourConst.getColourByQualityId(d))a._quality=d a._lb_name:setColor(
 e)local f=b["name"]or""if a._number and a._number>1 then f=string.format("%sx%s",f,a._number)end a._lb_name:setText(f)a._hero_motion_id=b[
 "motion_id"]if a._hero_motion_id and a._hero_motion_id~=""then local c={type=g.modelConst.MT_NPC,motion_id=a._hero_motion_id,npcData={},is_scale=
@@ -311,11 +263,11 @@ b["is_scale"]}a._hero_armature=g.actionDisplayManager:getActionSprite(c)if a._he
 a._hero_armature)end local i=b["draw_sound"]if i then a._drawSoundId=AudioEngine.playEffectByID(i)end end end function
 playArmFloatEffect(a)a._arm_big_icon:setPosition(ccp(0,0))a._arm_big_icon:stopAllActions()local b=1 local c=10 local d=
 CCMoveBy:create(b,ccp(0,c))local e=CCMoveBy:create(b,ccp(0,-c))local f=CCArray:create()f:addObject(d)f:addObject(e)a._arm_big_icon:runAction(
-CCRepeatForever:create(CCSequence:create(f)))end function playNameEffect(a)a._img_arm_name:setVisible(true)a._img_arm_name:setScale(
-4)local b=0.1 local c=CCArray:create()c:addObject(CCScaleTo:create(b,1))a._img_arm_name:runAction(CCSequence:create(c))g.guideManager:register(
-a)if g.guideManager:getCurStepName()=="DialogPanel"then g.alertSuspend:showAlert(lang("qw_39"))end a.btn_quit:setTouchEnabled(
-true)local d=g.soundConst.SOUND_ARENA_DEFEATED a._nameSoundId=AudioEngine.playEffectByID(d)if g.priceTypeConst.ITEM==a._type
-then if a._quality>=g.itemQualityConst.ITEN_QUALITY_ORANGE then AudioEngine.playEffectByID(495)end end end function
+CCRepeatForever:create(CCSequence:create(f)))end function playNameEffect(a)if tolua.isnull(a)or tolua.isnull(a._img_arm_name)then return end a._img_arm_name:setVisible(true)a._img_arm_name:setScale(
+1)g.guideManager:register(
+a)if g.guideManager:getCurStepName()=="DialogPanel"then g.alertSuspend:showAlert(lang("qw_39"))end if a.btn_quit and not tolua.isnull(a.btn_quit)then a.btn_quit:setTouchEnabled(
+true)end local d=g.soundConst.SOUND_ARENA_DEFEATED a._nameSoundId=AudioEngine.playEffectByID(d)if g.priceTypeConst.ITEM==a._type
+then if a._quality and a._quality>=g.itemQualityConst.ITEN_QUALITY_ORANGE then AudioEngine.playEffectByID(495)end end end function
 detailHandler(a)if not a._id then return end if g.priceTypeConst.HERO==a._type then g.moduleManager.open(g.panelNameConst.heroInfoTips,{
 hid=a._id})elseif g.priceTypeConst.ITEM==a._type then local b=g.itemFactory:getItemTypeByTid(a._id)if b then if g.itemConsts.ITEM_TYPE_ARM
 ==b then g.moduleManager.open(g.panelNameConst.armInfoPopPanel,{tid=a._id})elseif g.itemConsts.ITEM_TYPE_TREASURE==b
@@ -334,8 +286,8 @@ item=e,is_other_view=true})elseif a._supportsTopAnimal and g.itemConsts.ITEM_TYP
 g.panelNameConst.topAnimalPanel,{topAnimalId=a._id})end end end end _B(_M,"getSkillDes",6081)function getSkillValue(a,b,
 c)local d="function fun(level,hero_level,hero_progress_level) local data %s return data end return fun"d=string.format(d,
 b)local e=g.mainData.herosData:getHeroInfo(a._hid)local f=loadstring(d)()if e then return f(e:getSkillLevel(c),e["level"],
-e["evolve_level"])else return f(1,1,0)end end function quitHandler(a)local b=a._call_back if a.guideFlag==true then g.guideManager:nextStep(
-a._guideDto)g.moduleManager.close(g.panelNameConst.bagSoulPanel)end a:close()if b then b()end end function
+e["evolve_level"])else return f(1,1,0)end end function quitHandler(a)if a._didQuit then return end a._didQuit=true local b=a._call_back a._call_back=nil if a.guideFlag==true then g.guideManager:nextStep(
+a._guideDto)g.moduleManager.close(g.panelNameConst.bagSoulPanel)end a:close()if b then b()end end function clickOutSideHandler(a)a:quitHandler()end function
 quitHeroInfoPanel(a)a._panel_hero:setVisible(false)end function createTabSound(a)local b={}b["Button_quit"]=g.soundConst.SOUND_UI_NORMAL_CLICK
 b["Button_detail"]=g.soundConst.SOUND_CHAT_SEND_BTN return b end function createEventTable(a)local b={}b["Button_detail"]
 =function()a:detailHandler()end b["Button_quit"]=function()a:quitHandler()end return b end function getName(a)return g.panelNameConst.gainSignalItemShowPanel
@@ -425,23 +377,14 @@ or{}self.score=args.score self._suerCb=args.sureCB self._title=args.title self:_
 function _initLayout(self)self._panel=g.baseJsonUI:new("UI_babelTower_sweep")self:addWidget(self._panel)self._panel:addEvent(
 self:createTabEvent())self._panel:addTouchBeginSoundMap(self:createTabSound())self.Button_confirm=self._panel:getUIByName(
 "Button_confirm")self.Label_title=self._panel:getUIByName("Label_title")self.Label_des_number=self._panel:getUIByName(
-"Label_des_number")self.Button_confirm:enableTitleStroke(ccc3(0,0,0),1,true)self.Button_confirm:setVisible(false)self.ListView_main
+"Label_des_number")self.Button_confirm:enableTitleStroke(ccc3(0,0,0),1,true)self.Button_confirm:setVisible(true)self:setOutSideClose(true,true)self.ListView_main
 =self._panel:getUIByName("ListView_main")self._listAdapter=ListViewWithBaseCellAdapter:new()self._listAdapter:regUI(self.ListView_main,
 GainItemCell,130,10,4,130,20)if self._title then self.Label_title:setText(self._title)end end function _setReward(self)
 local num=#self._rewards if num>0 and num<4 then local posx=self.ListView_main:getPositionX()+(self.ListView_main:getSize().width
 -130*num-30*(num-1))/2 self.ListView_main:setPositionX(posx)end self._listAdapter:resetData(self._rewards)if num>0 then
 local items=self._listAdapter:getShowAllCell()self:_moveMotion(items)else self.Button_confirm:setVisible(true)end if
-self.score then self.Label_des_number:setText(self.score)end end function _moveMotion(self,items)self._listAdapter:setTouchMovedEnabled(
-false)local endCbFn=function()self._listAdapter:setTouchMovedEnabled(true)g.util:performWithDelay(self,function()self.Button_confirm:setVisible(
-true)end,0.15)end self:_showItemsByStep(items,endCbFn,0.15)end function _showItemsByStep(self,items,endCbFunc,delay)
-local endCb=function()if#self._rewards>10 then self._listAdapter:scrollToPercent(100,1)else self.ListView_main:setTouchEnabled(
-false)end if endCbFunc then endCbFunc()end end local leng=#items for i=1,leng do local item=items[i]item:setVisible(
-false)end local show=function(item,continueFn)item:setVisible(true)local fn=function()local armature=UIEffectUtil:playArmatureOnce(
-"dangewupinhuode",nil,ccp(90,72),1,item)AudioEngine.playEffectByID(400)armature:setScale(1.2)end UIEffectUtil:playFadeIn(
-item,1,15,fn)g.util:performWithDelay(item,function()continueFn()end,delay)end local index=1 local continueFn=nil
-continueFn=function()if leng<index then endCb()else show(items[index],continueFn)index=index+1 end end g.util:performWithDelay(
-items[index],continueFn,delay)end function _btnConfirmHandler(self)local suerCb=self._suerCb self:close()if suerCb then
-suerCb()end end function createTabEvent(self)local t={}t["Button_confirm"]=function()self:_btnConfirmHandler()end return
+self.score then self.Label_des_number:setText(self.score)end end function _moveMotion(self,items)self._listAdapter:setTouchMovedEnabled(true)self:_showItemsByStep(items,nil,0)self.Button_confirm:setVisible(true)end function _showItemsByStep(self,items,endCbFunc,delay)local leng=items and#items or 0 if leng>0 then for i=1,leng do local item=items[i]if item and not tolua.isnull(item)then item:setVisible(true)if item.setOpacity then item:setOpacity(255)end end end AudioEngine.playEffectByID(400)end if#self._rewards>10 then self.ListView_main:setTouchEnabled(true)else self.ListView_main:setTouchEnabled(false)end if endCbFunc then endCbFunc()end end function _btnConfirmHandler(self)if self._didConfirm then return end self._didConfirm=true local suerCb=self._suerCb self._suerCb=nil self:close()if suerCb then
+suerCb()end end function clickOutSideHandler(self)self:_btnConfirmHandler()end function createTabEvent(self)local t={}t["Button_confirm"]=function()self:_btnConfirmHandler()end return
 t end function createTabSound(self)local t={}t["Button_confirm"]=g.soundConst.SOUND_UI_NORMAL_CLICK return t end end end,
 true)_R("game/modules/uiModule/resourcesUI/ResourcesCell",function()return function(...)module(...,_SU"BaseUI",_PS)
 LinkTargetTypeConst=_RC"LinkTargetTypeConst"_B(_M,"createInstance",239,"ctor",129)function _initLayout(a)a._layout=g.baseJsonUI:new
@@ -723,7 +666,7 @@ then a._sureCb()else g.linkTargetManager:link(g.linkTargetTypeConst.TARGET_TYPE_
 a._closedDuringCtor=true end return end a:_initLayout()a:_setData(c)end function _initLayout(a)a._ui=g.baseJsonUI:new(
 "UI_taskReward")a:addWidget(a._ui)a._ui:getUIByName("Label_title"):setText(lang("translate_603"))a._itemContainerParent=
 a._ui:getUIByName("Panel_item")a._itemContainer=Layout:create()a._itemContainerParent:addChild(a._itemContainer)a._ui:addEvent({
-Button_confirm=function()a:close()end})end function _setData(a,b)a._itemContainer:removeAllChildrenWithCleanup(true)
+Button_confirm=function()a:close()end})a:setOutSideClose(true,true)end function _setData(a,b)a._itemContainer:removeAllChildrenWithCleanup(true)
 local c,d=0,0 for e,f in ipairs(b)do local idx=e-1 local x=100*(idx%5)local y=-120*math.floor(idx/5)-100 local it=
 GainItemCell:new()it:setData(f)a._itemContainer:addChild(it)it:setPosition(ccp(x,y))if x>c then c=x end if y<d then d=y
 end end local sz=a._itemContainerParent:getSize()a._itemContainer:setPosition(ccp((sz.width-(c+80))*0.5,(sz.height+math.abs(

@@ -520,21 +520,14 @@ then g.alertSuspend:showAlert(lang("translate_1524"))a:close()return end a._prox
 )end function dataReady(a,b)a:initLayout()a:updateLayout(b)end function initLayout(a)a._panel=g.baseJsonUI:new(
 "UI_dota_sweep")a:addWidget(a._panel)a._panel:addEvent(a:createTabEvent())a._panel:addTouchBeginSoundMap(a:createTabSound())a
 ._btn_sure=a._panel:getUIByName("Button_confirm")a._btn_sure:enableTitleStroke(ccc3(0,0,0),1,true)a._btn_sure:setVisible(
-false)a._list_view=a._panel:getUIByName("ListView_main")a._list_adapter=ListViewWithBaseCellAdapter:new()a._list_adapter:
+true)a:setOutSideClose(true,true)a._list_view=a._panel:getUIByName("ListView_main")a._list_adapter=ListViewWithBaseCellAdapter:new()a._list_adapter:
 regUI(a._list_view,a.GainItemCell,130,10,4,130,20)a:setBlackBg()end function updateLayout(a,b)a._reward=b or{}local c=2 local
 d=a._reward["coins"]or{}for e=1,c do local f=a._panel:getUIByName("Image_reward"..e)local h=a._panel:getUIByName(
 "Label_reward"..e)if d[e]then f:setVisible(true)local i=g.priceIconFactory:getPriceIconPath(d[e][1],g.priceTypeConst.TYPE_6)f
 :loadTexture(i)h:setText(d[e][3])else f:setVisible(false)h:setText("")end end a:updateList()end function updateList(a)a.
 _items=a._reward["items"]or{}local b=#a._items if b>0 and b<4 then local c=a._list_view:getPositionX()+(a._list_view:getSize(
 ).width-130*b-30*(b-1))/2 a._list_view:setPositionX(c)end a._list_adapter:resetData(a._items)if b>0 then local d=a.
-_list_adapter:getShowAllCell()a:moveMotion(d)else a._btn_sure:setVisible(true)end end function moveMotion(a,b)a._list_adapter:setTouchMovedEnabled(false)local
-c=function()a._list_adapter:setTouchMovedEnabled(true)g.util:performWithDelay(a,function()a._btn_sure:setVisible(true)end,
-0.15)end a:showItemsByStep(b,c,0.15)end function showItemsByStep(a,b,c,d)local e=function()if#a._items>10 then a.
-_list_adapter:scrollToPercent(100,1)else a._list_view:setTouchEnabled(false)end if c then c()end end local f=#b for h=1,f do
-local i=b[h]i:setVisible(false)end local j=function(a,b)a:setVisible(true)local c=function()local b=UIEffectUtil:
-playArmatureOnce("dangewupinhuode",nil,ccp(90,72),1,a)AudioEngine.playEffectByID(400)b:setScale(1.2)end UIEffectUtil:
-playFadeIn(a,1,15,c)g.util:performWithDelay(a,function()b()end,d)end local k=1 local l=nil l=function()if f<k then e()else j(
-b[k],l)k=k+1 end end g.util:performWithDelay(b[k],l,d)end function dotaBackUpdate(a)local nc=(_G.TMContext and _G.TMContext.isActive and _G.TMContext.isActive()and g.noteConst_TM)or g.noteConst if a.chapter<a._proxy:getChapter()then if
+_list_adapter:getShowAllCell()a:moveMotion(d)else a._btn_sure:setVisible(true)end end function moveMotion(a,b)a._list_adapter:setTouchMovedEnabled(true)a:showItemsByStep(b,nil,0)a._btn_sure:setVisible(true)a:setOutSideClose(true,true)end function showItemsByStep(a,b,c,d)local f=b and#b or 0 if f>0 then for h=1,f do local i=b[h]if i and not tolua.isnull(i)then i:setVisible(true)if i.setOpacity then i:setOpacity(255)end end end AudioEngine.playEffectByID(400)end if#a._items>10 then a._list_view:setTouchEnabled(true)else a._list_view:setTouchEnabled(false)end if c then c()end end function dotaBackUpdate(a)local nc=(_G.TMContext and _G.TMContext.isActive and _G.TMContext.isActive()and g.noteConst_TM)or g.noteConst if a.chapter<a._proxy:getChapter()then if
 a._proxy:getCurrentData():getType()==a.DotaConst.CELLTYPE_BOX then if a._proxy:checkBox()then sendNotification(nc.
 DOTA_CHANGE_CHAPTER)else sendNotification(nc.DOTA_SWEEP_UPDATE)end else sendNotification(nc.
 DOTA_CHANGE_CHAPTER)end else sendNotification(nc.DOTA_SWEEP_UPDATE)end end _B(_M,"createTabEvent",2752,
