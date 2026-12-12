@@ -9,8 +9,6 @@ mod pvp;
 mod quality_tier;
 #[cfg(test)]
 mod tests;
-#[cfg(test)]
-mod tests_wave;
 
 use gserver_data::GameDataStore;
 use gserver_gameplay::engine::GameplayEngine;

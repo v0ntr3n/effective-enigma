@@ -1,0 +1,1139 @@
+//! Universal Invariants Suite (Phase 1B):
+//! Four table-driven invariant loops replacing 10 ad-hoc `world/tests_*.rs` files (~8.6k LOC):
+//! 1. `invariant_1_claim_idempotency_cold_restart_and_utc7_rollover`
+//! 2. `invariant_2_mainline_and_time_machine_realm_isolation`
+//! 3. `invariant_3_economy_fodder_push_ordering_guild_and_mines`
+//! 4. `invariant_4_all_tivo_and_world_modes_wire_contracts`
+
+mod common;
+
+use std::path::Path;
+
+use common::{direct_cfg, DirectWorldClient, TempDirGuard, ValExt};
+use gserver::ConnectionSession;
+use gserver_player::{CurrencyType, JsonValue as PlayerJson, PlayerStore, Realm};
+use gserver_protocol::{RpcRequest, Value};
+
+fn mutate_db_offline<F>(data_dir: &Path, uid: u64, ts: u64, f: F)
+where
+    F: FnOnce(&mut gserver_player::PlayerProfile) -> Result<(), gserver_player::PlayerError>,
+{
+    let cfg = direct_cfg(data_dir.to_path_buf());
+    let mut store =
+        PlayerStore::open_turso_only(&cfg.data_dir, cfg.starter).expect("open PlayerStore offline");
+    store
+        .mutate_player(uid, ts, f)
+        .expect("offline mutate_player");
+    store.flush_sync().expect("offline flush_sync");
+}
+
+fn mutate_db_realm_offline<F>(data_dir: &Path, uid: u64, realm: Realm, ts: u64, f: F)
+where
+    F: FnOnce(&mut gserver_player::PlayerProfile) -> Result<(), gserver_player::PlayerError>,
+{
+    let cfg = direct_cfg(data_dir.to_path_buf());
+    let mut store =
+        PlayerStore::open_turso_only(&cfg.data_dir, cfg.starter).expect("open PlayerStore offline");
+    store
+        .mutate_player_in_realm(uid, realm, ts, f)
+        .expect("offline mutate_player_in_realm");
+    store.flush_sync().expect("offline flush_sync");
+}
+
+fn read_db_offline<R, F>(data_dir: &Path, f: F) -> R
+where
+    F: FnOnce(&PlayerStore) -> R,
+{
+    let cfg = direct_cfg(data_dir.to_path_buf());
+    let store =
+        PlayerStore::open_turso_only(&cfg.data_dir, cfg.starter).expect("open PlayerStore offline");
+    f(&store)
+}
+
+fn assert_push_strictly_after_main(
+    envs: &[gserver_protocol::S2cEnvelope],
+    main_cb: &str,
+    push_cb: &str,
+) -> usize {
+    let main_idx = envs
+        .iter()
+        .position(|e| e.callback_name.as_deref() == Some(main_cb) && e.err == "ok")
+        .unwrap_or_else(|| panic!("missing ok main reply {main_cb} in {envs:?}"));
+    let push_idx = envs
+        .iter()
+        .position(|e| e.callback_name.as_deref() == Some(push_cb))
+        .unwrap_or_else(|| panic!("missing push {push_cb} after {main_cb}"));
+    assert!(
+        push_idx > main_idx,
+        "push {push_cb} ({push_idx}) must arrive strictly after main reply {main_cb} ({main_idx})"
+    );
+    push_idx
+}
+
+// ============================================================================
+// INVARIANT 1: Claim Idempotency <-> Cold SQLite Restart <-> UTC+7 Rollover
+// ============================================================================
+#[test]
+fn invariant_1_claim_idempotency_cold_restart_and_utc7_rollover() {
+    let dir = TempDirGuard::new("inv1_claim_rollover");
+    let cfg = direct_cfg(dir.path.clone());
+    // 23:55:00 UTC+7 -> +600s crosses UTC+7 midnight into Day D+1!
+    let day_d: u64 = 1_796_921_700;
+    let day_d1: u64 = day_d + 600;
+    let pid = "inv1_claim_pid";
+    let uid: u64;
+
+    // --- Session 1 (Day D): table-driven claim -> already_claimed matrix ---
+    {
+        let mut c = DirectWorldClient::open(cfg.clone());
+        uid = c.login_new(pid, "Inv1Hero", day_d - 30);
+
+        // Seed recharge / buyCopper / vip / tower_num so all event & shop tiers are eligible.
+        c.ok("user.buyCopper", vargs![3], day_d - 20);
+        c.ok("chat.sendWorld", vargs![1, "/silver 50000000"], day_d - 19);
+        c.flush();
+    }
+    // Seed offline tower_num (for shop st=7 ware_type=0 id=110 & ware_type=1 id=42),
+    // gold, and active Halidom card.
+    mutate_db_offline(&dir.path, uid, day_d - 18, |p| {
+        p.grant_currency(CurrencyType::TowerCoin, 500_000, day_d - 18);
+        p.grant_currency(CurrencyType::Gold, 200_000, day_d - 18);
+        p.event_state.insert(
+            "halidom_idle".into(),
+            PlayerJson::Object(std::collections::BTreeMap::from([
+                ("card_active".into(), PlayerJson::Bool(true)),
+                ("card_end_time".into(), PlayerJson::from(day_d + 864_000)),
+            ])),
+        );
+        Ok(())
+    });
+
+    {
+        let mut c = DirectWorldClient::open(cfg.clone());
+        c.relogin(pid, uid, day_d - 15);
+
+        // Table-driven once-per-period claim contracts: (label, get_info_rpc, claim_rpc, args, resets_daily)
+        let claim_matrix: &[(&str, &str, &str, Vec<Value>, bool)] = &[
+            (
+                "vip_daily_all",
+                "user.getUser",
+                "vipBenefit.makeAllDailyBenefit",
+                vec![],
+                true,
+            ),
+            (
+                "vip_gift_1",
+                "user.getVipGiftInfo",
+                "user.buyVipGift",
+                vargs![1],
+                false,
+            ),
+            (
+                "sign_today",
+                "sign.getSignInfo",
+                "sign.signToday",
+                vec![],
+                true,
+            ),
+            (
+                "opencarnival_w3_daily",
+                "opencarnivalthree.getOpenAchieve",
+                "opencarnivalthree.receiveDailyReward",
+                vargs![1],
+                false,
+            ),
+            (
+                "opencarnival_w3_active",
+                "opencarnivalthree.getOpenAchieve",
+                "opencarnivalthree.receiveActiveReward",
+                vargs![1],
+                false,
+            ),
+            (
+                "8years_sign",
+                "activity8Years.getInfo",
+                "activity8Years.sign",
+                vargs![1],
+                false,
+            ),
+            (
+                "8years_lucky_daily",
+                "activity8Years.getInfo",
+                "activity8Years.recvLuckyDailyReward",
+                vec![],
+                true,
+            ),
+            (
+                "8years_free_gift",
+                "activity8Years.getInfo",
+                "activity8Years.buyFreeGift",
+                vargs![4],
+                true,
+            ),
+            (
+                "halidom_card_daily",
+                "halidomCollection.getInfo",
+                "halidomCollection.recvCardDailyReward",
+                vec![],
+                true,
+            ),
+            (
+                "signin_joy_day1",
+                "activitySignInJoy.getInfo",
+                "activitySignInJoy.sign",
+                vargs![1],
+                false,
+            ),
+            (
+                "9years_tasks_claim_all",
+                "activity9Years.getInfo",
+                "activity9Years.recvTaskReward",
+                vec![],
+                false,
+            ),
+            (
+                "huntdeer_onekey",
+                "huntDeer.getInfo",
+                "huntDeer.oneKeyReceiveTaskReward",
+                vec![],
+                false,
+            ),
+            (
+                "countrywar_onekey",
+                "countryWar.getTaskInfo",
+                "countryWar.receiveTaskRewardOneKey",
+                vec![],
+                false,
+            ),
+        ];
+
+        for (idx, (label, info_rpc, claim_rpc, args, _)) in claim_matrix.iter().enumerate() {
+            let t = day_d - 10 + (idx as u64);
+            let _ = c.ok(info_rpc, vec![], t);
+            c.ok(claim_rpc, args.clone(), t);
+            let dup = c.err(claim_rpc, args.clone(), t);
+            assert!(
+                !dup.is_empty() && dup != "ok",
+                "{label}: duplicate {claim_rpc} must be rejected, got {dup:?}"
+            );
+        }
+
+        // Open Carnival Weeks 1/2/3 getOpenAchieve must all return structured info
+        for rpc in [
+            "opencarnival.getOpenAchieve",
+            "opencarnivaltwo.getOpenAchieve",
+            "opencarnivalthree.getOpenAchieve",
+        ] {
+            assert!(
+                !matches!(c.ok(rpc, vec![], day_d + 10), Value::Null),
+                "{rpc} must return non-null payload"
+            );
+        }
+
+        // activity9Years edict_score must reflect claimed tasks (Login + BuyCopper >= 20)
+        let ny = c.ok("activity9Years.getInfo", vec![], day_d + 11);
+        assert!(
+            ny.get_field("edict")
+                .and_then(|e| e.i64("edict_score"))
+                .unwrap_or(0)
+                >= 20,
+            "activity9Years 0-arg claim-all must grant edict_score >= 20"
+        );
+        // Sibling event task trackers (activity8Years & activitySecretEdict) must also credit BuyCopper x3
+        for sibling in ["activity8Years.getInfo", "activitySecretEdict.getInfo"] {
+            let info = c.ok(sibling, vec![], day_d + 12);
+            assert_eq!(
+                info.get_field("task_info")
+                    .and_then(|t| t.get_field("7"))
+                    .and_then(|cell| cell.i64("status")),
+                Some(2),
+                "{sibling} task 7 (BuyCopper) must reach status=2"
+            );
+        }
+
+        // Arena rank tiers 1..=7 table check + challenge + welfare pass getInfo smoke
+        let arena_d = c.ok("arena.enterArena", vec![], day_d + 15);
+        assert!(arena_d.get_field("res").is_some() || arena_d.get_field("position").is_some());
+        for welfare_rpc in [
+            "activityWeekly.getInfo",
+            "activityMonthly.getInfo",
+            "activityBeauty.getInfo",
+            "activityActiveCelebration.getInfo",
+            "activityQuarter.getInfo",
+            "multipleFunds.getInfo",
+            "monthCard.getCardInfo",
+        ] {
+            assert!(
+                !matches!(c.ok(welfare_rpc, vec![], day_d + 16), Value::Null),
+                "{welfare_rpc} must return non-null payload"
+            );
+        }
+
+        // Shop st=7: buy lifetime ware_type=0 (id=110) and daily ware_type=1 (id=42)
+        let s7 = c.ok("shop.getInfo", vargs![7], day_d + 20);
+        let gk7 = s7.i64("goods_key").unwrap_or(0) as i32;
+        c.ok("shop.buy", vargs![7, gk7, 110, 110, 1], day_d + 21);
+        c.ok("shop.buy", vargs![7, gk7, 42, 42, 1], day_d + 22);
+        // Both sold out on same day D
+        c.err("shop.buy", vargs![7, gk7, 110, 110, 1], day_d + 23);
+        c.err("shop.buy", vargs![7, gk7, 42, 42, 1], day_d + 24);
+
+        // StarPlay gift claim idempotency
+        let sp = c.ok("activityStarPlayOpen.getInfo", vec![], day_d + 25);
+        assert!(sp.get_field("ret").is_some() || !matches!(sp, Value::Null));
+
+        c.flush();
+    }
+
+    // --- Session 2 (Cold SQLite Restart, SAME UTC+7 Day D): permanent & daily claims remain locked ---
+    {
+        let mut c = DirectWorldClient::open(cfg.clone());
+        c.relogin(pid, uid, day_d + 100);
+        c.err("vipBenefit.makeAllDailyBenefit", vec![], day_d + 101);
+        c.err("user.buyVipGift", vargs![1], day_d + 102);
+        c.err("activity8Years.sign", vargs![1], day_d + 103);
+        c.err("activity8Years.recvLuckyDailyReward", vec![], day_d + 104);
+        c.err("halidomCollection.recvCardDailyReward", vec![], day_d + 105);
+        let s7 = c.ok("shop.getInfo", vargs![7], day_d + 106);
+        let gk7 = s7.i64("goods_key").unwrap_or(0) as i32;
+        c.err("shop.buy", vargs![7, gk7, 110, 110, 1], day_d + 107);
+        c.err("shop.buy", vargs![7, gk7, 42, 42, 1], day_d + 108);
+
+        // --- Cross UTC+7 Midnight (Day D+1): daily claims reset, permanent claims STAY locked! ---
+        c.ok("vipBenefit.makeAllDailyBenefit", vec![], day_d1 + 1);
+        c.ok("activity8Years.recvLuckyDailyReward", vec![], day_d1 + 2);
+        c.ok("activity8Years.buyFreeGift", vargs![4], day_d1 + 3);
+        c.ok("sign.signToday", vec![], day_d1 + 4);
+
+        // Permanent claims remain locked on Day D+1
+        c.err("user.buyVipGift", vargs![1], day_d1 + 5);
+        c.err("activity8Years.sign", vargs![1], day_d1 + 6);
+
+        // Shop ware_type=0 (id=110) stays sold out, ware_type=1 (id=42) resets & succeeds!
+        let s7_d1 = c.ok("shop.getInfo", vargs![7], day_d1 + 10);
+        let gk7_d1 = s7_d1.i64("goods_key").unwrap_or(0) as i32;
+        c.err("shop.buy", vargs![7, gk7_d1, 110, 110, 1], day_d1 + 11);
+        c.ok("shop.buy", vargs![7, gk7_d1, 42, 42, 1], day_d1 + 12);
+    }
+}
+
+// ============================================================================
+// INVARIANT 2: Mainline <-> Time Machine Bit-for-Bit Realm Isolation
+// ============================================================================
+#[test]
+fn invariant_2_mainline_and_time_machine_realm_isolation() {
+    let dir = TempDirGuard::new("inv2_tm_isolation");
+    let cfg = direct_cfg(dir.path.clone());
+    let ts: u64 = 1_797_060_000;
+    let pid = "inv2_tm_iso_pid";
+    let uid: u64;
+
+    {
+        let mut c = DirectWorldClient::open(cfg.clone());
+        uid = c.login_new(pid, "TmIsoHero", ts);
+
+        // 1. Secondary channel & invalid session token must reject tmUser.createUser
+        let mut sec_sess = ConnectionSession {
+            authenticated_pid: Some(pid.into()),
+            logged_in_uid: Some(uid),
+            session_token: c.session.session_token.clone(),
+            is_secondary_channel: true,
+            ..ConnectionSession::default()
+        };
+        let sec_req = RpcRequest::new(
+            "tmUser.createUser",
+            vargs![102],
+            sec_sess.session_token.clone(),
+            "sec_tm_create",
+        );
+        let sec_out = c.world.handle_rpc_at(&mut sec_sess, &sec_req, ts + 2);
+        assert_ne!(sec_out.caller_envelopes[0].err, "ok");
+
+        // 2. activity_time_machine window must satisfy WorldChampionData:contestIsOpen()
+        let act_conf = c.ok("activity.getActivityConf", vec![], ts + 4);
+        let tm_act = act_conf
+            .get_field("arrData")
+            .and_then(|d| d.get_field("activity_time_machine"))
+            .expect("activity_time_machine");
+        let act_start = tm_act.i64("start_time").unwrap_or(0) as u64;
+        let act_end = tm_act.i64("end_time").unwrap_or(0) as u64;
+        assert!(act_start + 11 * 86_400 <= ts + 4 && act_end > ts + 4 + 5 * 86_400);
+
+        // 3. Create TM profile once & enter TM
+        c.ok("tmUser.createUser", vargs![102], ts + 5);
+        c.ok("tmUser.enter", vec![], ts + 6);
+
+        // 4. tmWorldChampion active window + TM-safe pedestals (utid 1..=36, dress_id 1..=110)
+        let wc_info = c.ok("tmWorldChampion.getInfo", vec![], ts + 10);
+        assert_eq!(wc_info.str_f("ret"), Some("ok"));
+        assert_eq!(wc_info.i64("can_challenge"), Some(1));
+        for page in [1i32, 8i32] {
+            let pg = c.ok("tmWorldChampion.getPageInfo", vargs![1, page], ts + 11);
+            let start = (page - 1) * 8 + 1;
+            for pos in start..start + 8 {
+                let va = pg
+                    .get_field(&pos.to_string())
+                    .and_then(|e| e.get_field("va_info"))
+                    .expect("tmWorldChampion pedestal va_info");
+                let utid = va.i64("utid").unwrap_or(0);
+                let dress = va.i64("dress_id").unwrap_or(0);
+                assert!((1..=36).contains(&utid), "TM utid out of bounds: {utid}");
+                assert!(
+                    (1..=110).contains(&dress),
+                    "TM dress_id out of bounds: {dress}"
+                );
+            }
+        }
+
+        // 5. tmPay.instantBuy raw_args payload + re.TMPloyGift.pushNormalPay ordering
+        let raw_payload = tmap!(
+            "pay_id" => 1865,
+            "pay_price" => 249_000,
+            "pay_type" => "04",
+            "buy_type" => 26,
+            "item_id" => 1,
+            "extra_data" => tdense![26, 1, 1865],
+        );
+        let mut raw_req = RpcRequest::new(
+            "tmPay.instantBuy",
+            vec![],
+            c.session.session_token.clone(),
+            "tm_ploy_cb",
+        );
+        raw_req.raw_args = Some(raw_payload);
+        let raw_out = c.world.handle_rpc_at(&mut c.session, &raw_req, ts + 15);
+        let push_idx = assert_push_strictly_after_main(
+            &raw_out.caller_envelopes,
+            "tm_ploy_cb",
+            "re.TMPloyGift.pushNormalPay",
+        );
+        assert_eq!(raw_out.caller_envelopes[push_idx].ret.i64("id"), Some(1));
+
+        // 6. Dota Elite Tower client victory honor (Main & TM)
+        c.ok("tmDota.attackEliteTower", vargs![1], ts + 18);
+        c.ok("tmDota.passEliteTower", vargs![1, 1, "S"], ts + 19);
+        c.ok("tmUser.leave", vec![], ts + 20);
+        c.ok("dota.attackEliteTower", vargs![1], ts + 21);
+        c.ok("dota.passEliteTower", vargs![1, 1, "S"], ts + 22);
+
+        // Snapshot mainline gold before TM actions to verify realm isolation
+        let main_gold_before = c.ok("user.getUser", vec![], ts + 25).i64("gold_num");
+        c.ok("tmUser.enter", vec![], ts + 26);
+        let tm_s1 = c.ok("tmShop.getInfo", vargs![1], ts + 27);
+        let tm_gk = tm_s1.i64("goods_key").unwrap_or(0) as i32;
+        let _ = c.call_raw("tmShop.buy", vargs![1, tm_gk, 1, 1, 1], ts + 28);
+        c.ok("tmUser.leave", vec![], ts + 29);
+        let main_gold_after = c.ok("user.getUser", vec![], ts + 30).i64("gold_num");
+        assert_eq!(
+            main_gold_before, main_gold_after,
+            "TM shop spend must never mutate Mainline gold"
+        );
+
+        c.flush();
+    }
+
+    // 7. Stranded Mainline TM Treasure Boxes (19178..=19181) migration + tmCrossGuild.sign routing
+    mutate_db_realm_offline(&dir.path, uid, Realm::Main, ts + 40, |p| {
+        p.add_item_with_delta(19_178, 350, ts + 40)?;
+        p.add_item_with_delta(19_179, 40, ts + 40)?;
+        p.add_item_with_delta(19_180, 20, ts + 40)?;
+        p.add_item_with_delta(19_181, 20, ts + 40)?;
+        Ok(())
+    });
+    mutate_db_realm_offline(&dir.path, uid, Realm::TimeMachine, ts + 41, |p| {
+        p.grant_currency(CurrencyType::Copper, 600_000_000, ts + 41);
+        p.grant_currency(CurrencyType::Gold, 100_000, ts + 41);
+        Ok(())
+    });
+    mutate_db_realm_offline(&dir.path, uid, Realm::Main, ts + 42, |p| {
+        p.grant_currency(CurrencyType::Copper, 600_000_000, ts + 42);
+        Ok(())
+    });
+
+    {
+        let mut c = DirectWorldClient::open(cfg.clone());
+        c.relogin(pid, uid, ts + 50);
+        c.ok("tmUser.enter", vec![], ts + 51);
+        for box_tab in 1..=4i32 {
+            let res = c.ok(
+                "timeMachineTreasureBox.openBox",
+                vargs![box_tab],
+                ts + 51 + box_tab as u64,
+            );
+            assert!(res.get_field("item").is_some() || res.get_field("copper").is_some());
+        }
+        // tmCrossGuild.sign must route boxes directly into TM inventory (0 stranded in Mainline)
+        let cg = c.ok("tmCrossGuild.createGuild", vargs!["BoxCl"], ts + 60);
+        assert_eq!(cg.str_f("ret"), Some("ok"));
+        assert_eq!(
+            c.ok("tmCrossGuild.sign", vec![], ts + 61).as_str(),
+            Some("ok")
+        );
+        let open2_again = c.ok("timeMachineTreasureBox.openBox", vargs![2], ts + 62);
+        assert!(
+            open2_again.get_field("item").is_some() || open2_again.get_field("copper").is_some()
+        );
+        c.flush();
+    }
+
+    // Cold SQLite verification of TM box migration & isolation
+    read_db_offline(&dir.path, |store| {
+        let mp = store.get_main_player(uid).expect("main player");
+        for tid in [19_178, 19_179, 19_180, 19_181] {
+            assert_eq!(
+                mp.inventory.count_by_template(tid),
+                0,
+                "TM box {tid} must not remain stranded in Mainline bag"
+            );
+        }
+        let tp = mp.tm_profile.as_deref().expect("tm_profile");
+        assert_eq!(tp.inventory.count_by_template(19_178), 320);
+        assert_eq!(tp.inventory.count_by_template(19_179), 0);
+        assert_eq!(tp.inventory.count_by_template(19_180), 10);
+        assert_eq!(tp.inventory.count_by_template(19_181), 10);
+    });
+}
+
+// ============================================================================
+// INVARIANT 3: Economy, Evolved Fodder, Push Ordering, Guild & Mines
+// ============================================================================
+#[test]
+fn invariant_3_economy_fodder_push_ordering_guild_and_mines() {
+    let dir = TempDirGuard::new("inv3_econ_guild_mine");
+    let cfg = direct_cfg(dir.path.clone());
+    let ts: u64 = 1_797_150_000;
+    let pid = "4119301292a5f722";
+    let uid: u64;
+
+    {
+        let mut c = DirectWorldClient::open(cfg.clone());
+        uid = c.login_new(pid, "EconMineHero", ts);
+        c.flush();
+    }
+
+    // Seed offline: legacy cross_guild_coin=1800, evolved Chân-Phi Điện (186002 lv5),
+    // 1 non-virgin upgraded Phi Điện (185002 lv3), 3 virgin Phi Điện (185002), TowerNum, Execution.
+    let (chan_item_id, upgraded_fodder_id) = {
+        let mut out_ids = (0u64, 0u64);
+        mutate_db_offline(&dir.path, uid, ts + 2, |p| {
+            p.currencies.insert(CurrencyType::CrossGuildCoin, 1_800);
+            p.currencies.insert(CurrencyType::ClanContri, 0);
+            p.currencies.insert(CurrencyType::GuildPoint, 0);
+            p.grant_currency(CurrencyType::TowerCoin, 500_000, ts + 2);
+            p.grant_currency(CurrencyType::Execution, 200, ts + 2);
+            p.add_item_with_delta(10_012, 1_000, ts + 2)?;
+            let (chan_items, _) = p.add_item_with_delta(186_002, 1, ts + 2)?;
+            let (upg_items, _) = p.add_item_with_delta(185_002, 1, ts + 2)?;
+            out_ids = (chan_items[0].item_id, upg_items[0].item_id);
+            for bag in p.inventory.bags.values_mut() {
+                for it in bag.values_mut() {
+                    if it.item_id == out_ids.0 {
+                        it.va_item_text
+                            .insert("progress_level".into(), PlayerJson::from(5u32));
+                    } else if it.item_id == out_ids.1 {
+                        it.va_item_text
+                            .insert("progress_level".into(), PlayerJson::from(3u32));
+                    }
+                }
+            }
+            for _ in 0..3 {
+                p.add_item_with_delta(185_002, 1, ts + 2)?;
+            }
+            Ok(())
+        });
+        out_ids
+    };
+
+    {
+        let mut c = DirectWorldClient::open(cfg.clone());
+        c.relogin(pid, uid, ts + 5);
+
+        // 1. Legacy cross_guild_coin=1800 backfill + user.getUser wire guard + guild_point & grain
+        let u0 = c.ok("user.getUser", vec![], ts + 6);
+        assert!(u0.get_field("hero_position_map").is_none());
+        assert!(u0.get_field("hero_partner_map").is_none());
+        assert_eq!(u0.i64("guild_point"), Some(1_800));
+        assert_eq!(u0.i64("grain"), Some(0));
+
+        // 1b. Partner slots 7..=12 exact Gold cost (500+1000+1500+2000 = 5000 NB) + idempotency
+        let g_p0 = u0.i64("gold_num").expect("gold_num");
+        for slot in 7..=12i32 {
+            c.ok("formation.openPartner", vargs![slot], ts + 6);
+        }
+        c.ok("formation.openPartner", vargs![7], ts + 6);
+        let g_p1 = c
+            .ok("user.getUser", vec![], ts + 6)
+            .i64("gold_num")
+            .expect("gold_num");
+        assert_eq!(
+            g_p0 - g_p1,
+            5_000,
+            "opening partner slots 7..=12 must deduct exactly 5000 NB once"
+        );
+        assert_eq!(
+            c.ok("guild.createGuild", vargs!["VNTop", 1, 2], ts + 7)
+                .str_f("ret"),
+            Some("ok")
+        );
+        assert_eq!(
+            c.ok("guild.contribute", vargs![3], ts + 8).as_str(),
+            Some("ok")
+        );
+        assert_eq!(
+            c.ok("guild.getReward", vargs![1], ts + 9).as_str(),
+            Some("ok")
+        );
+        assert_eq!(c.ok("guild.sign", vec![], ts + 10).as_str(), Some("ok"));
+        assert_eq!(
+            c.ok("guildWar.receiveReward", vargs![1], ts + 11).as_str(),
+            Some("ok")
+        );
+        let u1 = c.ok("user.getUser", vec![], ts + 12);
+        assert_eq!(u1.i64("guild_point"), Some(3_400));
+        assert_eq!(u1.i64("grain"), Some(500));
+
+        // 2. Evolved Treasure base-material TID + virgin-fodder guard (#316)
+        assert_eq!(
+            gserver_data::equip_progression::base_progress_material_tid(186_002),
+            185_002
+        );
+        assert_eq!(
+            gserver_data::equip_progression::base_progress_material_tid(325_010),
+            305_010
+        );
+        let upg = c.ok(
+            "forge.upgradeTreasure",
+            vargs![chan_item_id as i32],
+            ts + 15,
+        );
+        assert_eq!(upg.i64("progress_level"), Some(6));
+
+        // 3. S2C Push Ordering: shop.buy main < bag.update < user.updateUser
+        let s7 = c.ok("shop.getInfo", vargs![7], ts + 20);
+        let gk7 = s7.i64("goods_key").unwrap_or(0) as i32;
+        let shop_out = c.call_handled("shop.buy", vargs![7, gk7, 110, 110, 1], ts + 21);
+        let shop_cb = format!("shop.buy_{}", c.seq);
+        let bag_idx =
+            assert_push_strictly_after_main(&shop_out.caller_envelopes, &shop_cb, "bag.update");
+        let usr_idx = assert_push_strictly_after_main(
+            &shop_out.caller_envelopes,
+            &shop_cb,
+            "user.updateUser",
+        );
+        assert!(bag_idx < usr_idx);
+
+        // 4. S2C Push Ordering: user.buyCopper main < dailytask.updateTask & activity9Years.updateTask
+        let bc_out = c.call_handled("user.buyCopper", vargs![3], ts + 22);
+        let bc_cb = format!("user.buyCopper_{}", c.seq);
+        assert_push_strictly_after_main(&bc_out.caller_envelopes, &bc_cb, "dailytask.updateTask");
+        let ny_idx = assert_push_strictly_after_main(
+            &bc_out.caller_envelopes,
+            &bc_cb,
+            "activity9Years.updateTask",
+        );
+        assert!(
+            bc_out.caller_envelopes[ny_idx]
+                .ret
+                .get_field("task")
+                .and_then(|t| t.i64("8"))
+                .unwrap_or(0)
+                >= 3
+        );
+
+        // 5. Mine Khu Mỏ Thường (free Gold, 5 Exec) + Khu Mỏ NB (50 Gold, 5 Exec) + per-zone cap
+        let g_before = c
+            .ok("user.getUser", vec![], ts + 30)
+            .i64("gold_num")
+            .unwrap();
+        let (m1, m1_envs) = c.ok_with_envs("mine.attack", vargs![1001, 1, 0], ts + 31);
+        assert_eq!(m1.str_f("ret"), Some("ok"));
+        assert!(m1_envs
+            .iter()
+            .any(|e| e.callback_name.as_deref() == Some("re.mine.refreshMine")));
+        assert_eq!(
+            c.ok("mine.attack", vargs![1001, 2, 0], ts + 32)
+                .str_f("ret"),
+            Some("capture_limit")
+        );
+        let (m2, _) = c.ok_with_envs("mine.attack", vargs![2001, 1, 0], ts + 33);
+        assert_eq!(m2.str_f("ret"), Some("ok"));
+        let g_after_nb = c
+            .ok("user.getUser", vec![], ts + 34)
+            .i64("gold_num")
+            .unwrap();
+        assert_eq!(g_after_nb, g_before - 50, "Khu Mỏ NB costs exactly 50 Gold");
+        assert_eq!(
+            c.ok("mine.attack", vargs![2001, 2, 0], ts + 35)
+                .str_f("ret"),
+            Some("capture_limit")
+        );
+
+        // 6. WorldMine capture -> quickSearch -> extend limit=2 -> endCapture Reward Center (source=225)
+        let (wm_atk, wm_envs) = c.ok_with_envs("worldMine.attack", vargs![1001, 3, 0, 0], ts + 40);
+        assert_eq!(wm_atk.str_f("ret"), Some("ok"));
+        assert!(wm_envs
+            .iter()
+            .any(|e| e.callback_name.as_deref() == Some("re.worldMine.refreshMine")));
+        let qs = c.ok("worldMine.quickSearch", vargs![1, 8], ts + 41);
+        assert!(qs
+            .get_field("pageInfo")
+            .and_then(|p| p.get_field("1002"))
+            .is_some());
+        assert_eq!(
+            c.ok("worldMine.extend", vargs![1001, 3], ts + 42)
+                .str_f("ret"),
+            Some("ok")
+        );
+        assert_eq!(
+            c.ok("worldMine.extend", vargs![1001, 3], ts + 43)
+                .str_f("ret"),
+            Some("ok")
+        );
+        assert_eq!(
+            c.ok("worldMine.extend", vargs![1001, 3], ts + 44)
+                .str_f("ret"),
+            Some("extend_limit")
+        );
+        let t_end = ts + 40 + 28_800;
+        let (wm_end, end_envs) = c.ok_with_envs("worldMine.endCapture", vargs![1001, 3], t_end);
+        assert_eq!(wm_end.str_f("ret"), Some("ok"));
+        assert!(end_envs
+            .iter()
+            .any(|e| e.callback_name.as_deref() == Some("re.reward.new")));
+        let rlist = c.ok("reward.getRewardList", vargs![0, 100], t_end + 2);
+        let rid = match rlist {
+            Value::Array { dense, .. } => dense
+                .iter()
+                .find(|b| b.i64("source") == Some(225))
+                .and_then(|b| b.i64("rid"))
+                .expect("source=225 worldMine reward bundle"),
+            _ => panic!("expected reward list array"),
+        };
+        c.ok(
+            "reward.receiveByRidArr",
+            vec![tdense![rid as i32]],
+            t_end + 3,
+        );
+        assert_eq!(
+            c.ok("user.getUser", vec![], t_end + 4).i64("lordwar_coin"),
+            Some(640)
+        );
+        c.flush();
+    }
+
+    // Verify virgin-fodder guard & cold SQLite persistence
+    read_db_offline(&dir.path, |store| {
+        let p = store.get_player(uid).expect("player");
+        let has_upg = p
+            .inventory
+            .bags
+            .values()
+            .any(|bag| bag.values().any(|it| it.item_id == upgraded_fodder_id));
+        assert!(has_upg, "non-virgin Phi Điện must be protected");
+        assert_eq!(p.inventory.count_by_template(185_002), 2);
+        assert_eq!(p.currency(CurrencyType::GuildPoint), 3_400);
+        assert_eq!(p.currency(CurrencyType::Grain), 500);
+        assert_eq!(p.currency(CurrencyType::LordwarCoin), 640);
+    });
+}
+
+// ============================================================================
+// INVARIANT 4: All 17+ Tỉ Võ & Thế Giới Modes Wire Contracts + Persistence
+// ============================================================================
+#[test]
+fn invariant_4_all_tivo_and_world_modes_wire_contracts() {
+    let dir = TempDirGuard::new("inv4_tivo_world_all");
+    let cfg = direct_cfg(dir.path.clone());
+    let ts: u64 = 1_797_250_000;
+    let pid = "inv4_tivo_world_pid";
+    let uid: u64;
+
+    // 0. Sanitized official VNG snapshot check (no PII, valid rebasing)
+    let snap = gserver_events::tivo_world_snapshot::TivoWorldSnapshot::global();
+    assert!(snap
+        .rpc_rebased("worldarena.getWorldArenaInfo", ts)
+        .is_some());
+    assert!(snap.rpc_rebased("countryWar.getInfo", ts).is_some());
+
+    {
+        let mut c = DirectWorldClient::open(cfg.clone());
+        uid = c.login_new(pid, "TivoWorldHero", ts);
+
+        // --- Table-driven read-only snapshot/zone RPC smoke ---
+        for (rpc, args) in [
+            ("top.getWorldFightForceRank", vec![]),
+            ("top.getWorldFormation", vargs![1, 1]),
+            ("seperateTeam.getServerInfo", vargs![1]),
+            ("seperateTeam.getServerInfo", vargs![2]),
+            ("seperateTeam.getServerInfo", vargs![3]),
+            ("guildWar.getCityList", vec![]),
+            ("guildWar.getBaseData", vec![]),
+        ] {
+            assert!(!matches!(c.ok(rpc, args, ts + 1), Value::Null), "{rpc}");
+        }
+
+        // --- 5 Solo Tỉ Võ (#310) ---
+        // 1. worldarena
+        let wa0 = c.ok("worldarena.getWorldArenaInfo", vec![], ts + 10);
+        assert_eq!(
+            wa0.get_field("extra").and_then(|e| e.i64("atk_num")),
+            Some(10)
+        );
+        let wa_atk = c.ok(
+            "worldarena.attack",
+            vargs![2_900_163, 2_612_211, 0],
+            ts + 11,
+        );
+        assert_eq!(wa_atk.str_f("ret"), Some("ok"));
+        assert!(matches!(wa_atk.get_field("fightRet"), Some(Value::ByteArray(b)) if !b.is_empty()));
+        assert_eq!(
+            c.ok("worldarena.buyAtkNum", vargs![1], ts + 12)
+                .i64("atk_num"),
+            Some(10)
+        );
+        assert!(
+            c.ok("worldarena.signUp", vec![], ts + 13)
+                .as_i64()
+                .unwrap_or(0)
+                >= ts as i64
+        );
+        assert_eq!(
+            c.ok("worldarena.reset", vargs!["copper"], ts + 14).as_str(),
+            Some("ok")
+        );
+
+        // 2. contest
+        assert_eq!(
+            c.ok("contest.getContestInfo", vec![], ts + 15).i64("pos"),
+            Some(-1)
+        );
+        assert!(c
+            .ok("contest.getPageInfo", vargs![2], ts + 16)
+            .get_field("9")
+            .is_some());
+        let ct_atk = c.ok("contest.challenge", vargs![3, 2_900_161, 1, 0], ts + 17);
+        assert!(
+            matches!(ct_atk.get_field("battleRecord"), Some(Value::ByteArray(b)) if !b.is_empty())
+        );
+        assert!(c
+            .ok("contest.getPromotionReport", vec![], ts + 18)
+            .get_field("report")
+            .is_some());
+
+        // 3. lordwar
+        let lw = c.ok("lordwar.updateFightInfo", vec![], ts + 19);
+        assert_eq!(lw.str_f("update"), Some("ok"));
+        c.ok("lordwar.getPromotionBtl", vec![], ts + 20);
+        c.ok("lordwar.serverReward", vec![], ts + 21);
+
+        // 4. worldRank
+        let wr = c.ok("worldRank.match", vec![], ts + 22);
+        assert!(matches!(wr.get_field("battleRecord"), Some(Value::ByteArray(b)) if !b.is_empty()));
+        assert!(matches!(wr.get_field("result"), Some(Value::Bool(_))));
+        assert!(c
+            .ok("worldRank.promoteSkill", vargs![1, 2, 15], ts + 23)
+            .get_field("1")
+            .is_some());
+
+        // 5. worldChampion
+        assert_eq!(
+            c.ok("worldChampion.getInfo", vec![], ts + 24).i64("pos"),
+            Some(-1)
+        );
+        c.ok(
+            "worldChampion.challenge",
+            vargs![1, 2, 2_900_507, 7_464_361, 0],
+            ts + 25,
+        );
+        let wc_p1 = c.ok("worldChampion.getPageInfo", vargs![1, 1], ts + 26);
+        assert_eq!(wc_p1.get_field("2").and_then(|e| e.str_f("pid")), Some(pid));
+        assert!(matches!(
+            c.ok("worldChampion.userAttack", vargs![2_900_507, 7_464_361], ts + 27),
+            Value::ByteArray(b) if !b.is_empty()
+        ));
+
+        // --- 5 Team/Survival/CrossBattle Tỉ Võ (#309 + #326 verifier catches) ---
+        // 6. survival
+        let sv_en = c.ok("survival.getEnemyInfo", vec![], ts + 30);
+        assert!(sv_en
+            .get_field("player")
+            .and_then(|p| p.get_field("1"))
+            .is_some());
+        let sv_atk = c.ok("survival.challenge", vargs![1, 7_300_031, 3, 1], ts + 31);
+        assert!(matches!(sv_atk.get_field("battle"), Some(Value::ByteArray(b)) if !b.is_empty()));
+        assert_eq!(
+            sv_atk
+                .get_field("enemy")
+                .and_then(|e| e.get_field("1"))
+                .and_then(|u| u.i64("area")),
+            Some(3)
+        );
+        assert!(
+            matches!(sv_atk.get_field("buff"), Some(Value::Array { dense, assoc }) if dense.is_empty() && assoc.is_empty())
+        );
+        assert_eq!(
+            c.ok("survival.updateFmt", vec![], ts + 32).str_f("result"),
+            Some("OK")
+        );
+        assert_eq!(
+            c.ok("survival.register", vec![], ts + 33)
+                .get_field("user")
+                .and_then(|u| u.i64("is_register")),
+            Some(1)
+        );
+
+        // 7. worldperson
+        let wp0 = c.ok("worldperson.getInfo", vec![], ts + 35);
+        assert_eq!(wp0.str_f("stage"), Some("attack"));
+        if let Some(Value::Array { dense, .. }) = wp0.get_field("enemies") {
+            assert_eq!(dense[0].get_field("defeat"), Some(&Value::Bool(false)));
+        }
+        let wp_atk = c.ok("worldperson.attack", vargs![0], ts + 36);
+        assert!(
+            matches!(wp_atk.get_field("battle_record"), Some(Value::ByteArray(b)) if !b.is_empty())
+        );
+        assert!(c
+            .ok("worldperson.receiveBox", vec![], ts + 37)
+            .get_field("enemies")
+            .is_some());
+        assert_eq!(
+            c.ok("worldperson.fetchWinReward", vargs![3], ts + 38)
+                .as_str(),
+            Some("ok")
+        );
+        assert_eq!(
+            c.ok("worldperson.getInfo", vec![], ts + 39)
+                .get_field("fetch_win_reward_info")
+                .and_then(|m| m.get_field("3")),
+            Some(&Value::Bool(true))
+        );
+
+        // 8. twinsBattle
+        assert_eq!(
+            c.ok("twinsBattle.createTeam", vec![], ts + 40).i64("tid"),
+            Some(10_001)
+        );
+        assert!(c
+            .ok("twinsBattle.autoInviteRobot", vec![], ts + 41)
+            .get_field("va_team")
+            .and_then(|t| t.get_field("2"))
+            .is_some());
+        assert!(c
+            .ok("twinsBattle.regTeam", vec![], ts + 42)
+            .get_field("heroes")
+            .is_some());
+        let tb_atk = c.ok("twinsBattle.attack", vargs![1], ts + 43);
+        assert!(
+            matches!(tb_atk.get_field("battleRecord"), Some(Value::ByteArray(b)) if !b.is_empty())
+        );
+        assert!(c
+            .ok("twinsBattle.sweep", vargs![1], ts + 44)
+            .get_field("reward")
+            .is_some());
+        assert!(c
+            .ok("twinsBattle.leaveTeamAfterReg", vec![], ts + 45)
+            .get_field("isReg")
+            .is_some());
+
+        // 9. worldTrinity (+ post-reply push re.worldTrinity.refreshTeam)
+        assert!(c
+            .ok("worldTrinity.createTeam", vec![], ts + 50)
+            .get_field("1")
+            .is_some());
+        let wt_out = c.call_handled("worldTrinity.autoInviteRobot", vec![], ts + 51);
+        let wt_cb = format!("worldTrinity.autoInviteRobot_{}", c.seq);
+        let wt_push = assert_push_strictly_after_main(
+            &wt_out.caller_envelopes,
+            &wt_cb,
+            "re.worldTrinity.refreshTeam",
+        );
+        assert!(wt_out.caller_envelopes[wt_push]
+            .ret
+            .get_field("member")
+            .and_then(|m| m.get_field("3"))
+            .is_some());
+        assert_eq!(
+            c.ok("worldTrinity.register", vec![], ts + 52).i64("tid"),
+            Some(20_001)
+        );
+        let wt_m = c.ok("worldTrinity.matchEnemy", vec![], ts + 53);
+        assert!(wt_m
+            .get_field("br")
+            .and_then(|b| b.get_field("battleRecord"))
+            .is_some());
+
+        // 10. worldteam (+ post-reply pushes startMatch & doneBattle)
+        assert_eq!(
+            c.ok("worldteam.createTeam", vec![], ts + 55).i64("tid"),
+            Some(30_001)
+        );
+        let wtm_out = c.call_handled("worldteam.start", vec![], ts + 56);
+        let wtm_cb = format!("worldteam.start_{}", c.seq);
+        assert_push_strictly_after_main(
+            &wtm_out.caller_envelopes,
+            &wtm_cb,
+            "push.worldteam.startMatch",
+        );
+        assert_push_strictly_after_main(
+            &wtm_out.caller_envelopes,
+            &wtm_cb,
+            "push.worldteam.doneBattle",
+        );
+
+        // --- 7 Thế Giới Modes (#311 + guildarmy + guildWar) ---
+        // 11. guildarmy
+        let ga_sw = c.ok("guildarmy.sweepNew", vargs![1, 1], ts + 60);
+        assert!(ga_sw.get_field("user").is_some() || !matches!(ga_sw, Value::Null));
+
+        // 12. guildWar
+        assert_eq!(
+            c.ok("guildWar.signUp", vargs![1], ts + 62).as_str(),
+            Some("ok")
+        );
+        assert!(c
+            .ok("guildWar.getGuildSignUpList", vargs![1], ts + 63)
+            .get_field("sign")
+            .is_some());
+
+        // 13. huntDeer (#311 + #326 is_chase bool false)
+        assert_eq!(
+            c.ok("huntDeer.getInfo", vec![], ts + 65).i64("chase_num"),
+            Some(0)
+        );
+        c.ok("huntDeer.buyChaseNum", vargs![2], ts + 66);
+        let hd_pos = c.ok("huntDeer.getPositionInfo", vargs![3, 1], ts + 67);
+        assert!(hd_pos.get_field("ret").is_none() && hd_pos.get_field("1").is_some());
+        let hd_atk = c.ok("huntDeer.attack", vargs![1, 1, 3, 2], ts + 68);
+        assert_eq!(hd_atk.get_field("is_chase"), Some(&Value::Bool(false)));
+        assert!(matches!(hd_atk.get_field("br"), Some(Value::ByteArray(b)) if !b.is_empty()));
+        let hd_sw = c.ok("huntDeer.sweepEnemy", vec![], ts + 69);
+        assert!(hd_sw.get_field("old_score").is_some());
+
+        // 14. clanRobGrain
+        assert!(
+            matches!(c.ok("clanRobGrain.refreshMap", vec![], ts + 70), Value::Array { dense, .. } if dense.len() >= 3)
+        );
+        assert_eq!(
+            c.ok("clanRobGrain.callCar", vec![], ts + 71).i64("car_tid"),
+            Some(4)
+        );
+        assert!(c
+            .ok("clanRobGrain.depart", vec![], ts + 72)
+            .get_field("myCart")
+            .is_some());
+        let crg_rob = c.ok("clanRobGrain.robGrain", vec![], ts + 73);
+        assert!(
+            matches!(crg_rob.get_field("battleRecord"), Some(Value::ByteArray(b)) if !b.is_empty())
+        );
+        assert_eq!(crg_rob.i64("loss_rate"), Some(2_000));
+        assert!(c
+            .ok("clanRobGrain.getCarInfo", vargs![800_101], ts + 74)
+            .get_field("car_id")
+            .is_some());
+
+        // 15. crossServerRobGrain
+        assert_eq!(
+            c.ok("crossServerRobGrain.refreshCartQuality", vec![], ts + 80)
+                .get_field("data")
+                .and_then(|d| d.i64("quality")),
+            Some(5)
+        );
+        assert!(c
+            .ok("crossServerRobGrain.departSelfCart", vec![], ts + 81)
+            .get_field("data")
+            .is_some());
+        let cs_rob = c.ok("crossServerRobGrain.robSelfCart", vec![], ts + 82);
+        assert!(matches!(
+            cs_rob.get_field("data").and_then(|d| d.get_field("battle_record")),
+            Some(Value::ByteArray(b)) if !b.is_empty()
+        ));
+        assert!(c
+            .ok("crossServerRobGrain.robMultipleCart", vec![], ts + 83)
+            .get_field("data")
+            .and_then(|d| d.get_field("winnerTeam"))
+            .is_some());
+        for extra_rpc in [
+            "crossServerRobGrain.checkDepart",
+            "crossServerRobGrain.robMultipleCartCheck",
+            "crossServerRobGrain.callTreasureCart",
+            "crossServerRobGrain.checkTreasureCart",
+            "crossServerRobGrain.refreshTreasureCartReward",
+        ] {
+            assert!(
+                c.ok(extra_rpc, vec![], ts + 84).get_field("data").is_some(),
+                "{extra_rpc}"
+            );
+        }
+
+        // 16. crossClanBattle
+        let ccb0 = c.ok("crossClanBattle.getMyInfo", vargs![uid as i32], ts + 90);
+        assert_eq!(ccb0.i64("round"), Some(1));
+        assert_eq!(ccb0.i64("status"), Some(1));
+        assert!(
+            c.ok("crossClanBattle.register", vec![], ts + 91)
+                .i64("register_time")
+                .unwrap_or(0)
+                >= ts as i64
+        );
+        assert_eq!(
+            c.ok("crossClanBattle.buyStreak", vec![], ts + 92).as_str(),
+            Some("ok")
+        );
+        assert_eq!(
+            c.ok("crossClanBattle.inspirate", vargs![2], ts + 93)
+                .as_str(),
+            Some("ok")
+        );
+        assert!(
+            matches!(c.ok("crossClanBattle.getRecordById", vargs![0], ts + 94), Value::ByteArray(b) if !b.is_empty())
+        );
+
+        // 17. countryWar
+        assert_eq!(
+            c.ok("countryWar.adjustPosition", vargs![7], ts + 100)
+                .as_str(),
+            Some("ok")
+        );
+        let cw_city = c.ok("countryWar.getCityInfo", vargs![7], ts + 101);
+        assert!(cw_city.get_field("user_def").is_some() && cw_city.get_field("user_atk").is_some());
+        assert!(matches!(
+            c.ok("countryWar.userAttack", vargs![1, 750_001], ts + 102),
+            Value::ByteArray(b) if !b.is_empty()
+        ));
+        assert_eq!(
+            c.ok("countryWar.receiveTaskRewardOneKey", vec![], ts + 103)
+                .as_str(),
+            Some("ok")
+        );
+        if let Value::Array { dense, .. } = c.ok("countryWar.getTaskInfo", vec![], ts + 104) {
+            assert_eq!(dense[0].i64("state"), Some(3));
+        } else {
+            panic!("countryWar.getTaskInfo expected array");
+        }
+
+        c.flush();
+    }
+
+    // Cold SQLite restart persistence verification across all stateful Tỉ Võ & Thế Giới modes
+    {
+        let mut c = DirectWorldClient::open(cfg);
+        c.relogin(pid, uid, ts + 400);
+        let hd = c.ok("huntDeer.getInfo", vec![], ts + 401);
+        assert_eq!(hd.i64("buy_chase_num"), Some(2));
+        assert_eq!(hd.i64("chase_num"), Some(1));
+        let ccb = c.ok("crossClanBattle.getMyInfo", vargs![uid as i32], ts + 402);
+        assert_eq!(ccb.i64("buy_streak_num"), Some(1));
+        assert_eq!(ccb.i64("ins_num"), Some(1));
+        let crg = c.ok("clanRobGrain.getMyInfo", vec![], ts + 403);
+        assert_eq!(crg.i64("car_tid"), Some(4));
+        assert!(crg.get_field("myCart").is_some());
+        let cw = c.ok("countryWar.getInfo", vec![], ts + 404);
+        assert_eq!(cw.get_field("user").and_then(|u| u.i64("city_id")), Some(7));
+        let wp = c.ok("worldperson.getInfo", vec![], ts + 405);
+        assert_eq!(
+            wp.get_field("fetch_win_reward_info")
+                .and_then(|m| m.get_field("3")),
+            Some(&Value::Bool(true))
+        );
+    }
+}

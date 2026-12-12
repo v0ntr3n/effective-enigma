@@ -32,27 +32,6 @@ mod daily_rollover;
 mod dispatch;
 mod peers;
 
-#[cfg(test)]
-mod tests;
-#[cfg(test)]
-mod tests_audit_claimed_and_carnival;
-#[cfg(test)]
-mod tests_audit_wave1;
-#[cfg(test)]
-mod tests_audit_wave2;
-#[cfg(test)]
-mod tests_audit_wave3;
-#[cfg(test)]
-mod tests_daily_rollover;
-#[cfg(test)]
-mod tests_events_partner_tower;
-#[cfg(test)]
-mod tests_napon_and_vip_batch;
-#[cfg(test)]
-mod tests_tivo_world_vng;
-#[cfg(test)]
-mod tests_world_mine_and_events;
-
 use self::auth_login::ReconnectTicketState;
 
 /// Per-TCP-connection session state tracked across RPCs.

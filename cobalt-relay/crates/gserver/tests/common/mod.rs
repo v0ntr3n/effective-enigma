@@ -806,3 +806,141 @@ macro_rules! tmap {
         gserver_protocol::Value::map([$(($k, $crate::common::IntoTestVal::into_tval($v))),*])
     };
 }
+
+/// Fast in-process `ServerWorld` test client with deterministic timestamps (`handle_rpc_at`)
+/// and cold SQLite restart support for universal invariant testing.
+pub struct DirectWorldClient {
+    pub world: std::sync::Arc<gserver::ServerWorld>,
+    pub session: gserver::ConnectionSession,
+    pub seq: u64,
+}
+
+pub fn direct_cfg(data_dir: PathBuf) -> DaemonConfig {
+    let mut cfg = DaemonConfig {
+        data_dir,
+        verify_tickets: false,
+        bxh_snapshot_path: None,
+        strict_session: false,
+        strict_sign: false,
+        strict_auth_sig: false,
+        strict_auth_token: false,
+        ..DaemonConfig::default()
+    };
+    cfg.starter.initial_level = 120;
+    cfg.starter.initial_vip = 15;
+    cfg.starter.gold = 500_000;
+    cfg.starter.copper = 50_000_000;
+    cfg
+}
+
+impl DirectWorldClient {
+    pub fn open(cfg: DaemonConfig) -> Self {
+        let mapi = std::sync::Arc::new(gserver_http::MapiService::new(
+            gserver_http::ServerConfig::default(),
+        ));
+        let world = gserver::ServerWorld::open(cfg, mapi).expect("open ServerWorld");
+        Self {
+            world,
+            session: gserver::ConnectionSession::default(),
+            seq: 0,
+        }
+    }
+
+    pub fn call_handled(&mut self, method: &str, args: Vec<Value>, ts: u64) -> gserver::HandledRpc {
+        self.seq += 1;
+        let cb = format!("{method}_{}", self.seq);
+        let req = RpcRequest::new(method, args, self.session.session_token.clone(), cb);
+        self.world.handle_rpc_at(&mut self.session, &req, ts)
+    }
+
+    pub fn call_raw(
+        &mut self,
+        method: &str,
+        args: Vec<Value>,
+        ts: u64,
+    ) -> (String, Value, Vec<S2cEnvelope>) {
+        self.seq += 1;
+        let cb = format!("{method}_{}", self.seq);
+        let req = RpcRequest::new(method, args, self.session.session_token.clone(), cb.clone());
+        let out = self.world.handle_rpc_at(&mut self.session, &req, ts);
+        let main = out
+            .caller_envelopes
+            .iter()
+            .find(|e| e.callback_name.as_deref() == Some(cb.as_str()))
+            .or_else(|| out.caller_envelopes.first())
+            .cloned()
+            .unwrap_or_else(|| panic!("missing response envelope for {method}"));
+        (main.err, main.ret, out.caller_envelopes)
+    }
+
+    pub fn ok(&mut self, method: &str, args: Vec<Value>, ts: u64) -> Value {
+        let (err, ret, _) = self.call_raw(method, args, ts);
+        assert_eq!(
+            err, "ok",
+            "{method} expected ok, got err={err:?} ret={ret:?}"
+        );
+        ret
+    }
+
+    pub fn ok_with_envs(
+        &mut self,
+        method: &str,
+        args: Vec<Value>,
+        ts: u64,
+    ) -> (Value, Vec<S2cEnvelope>) {
+        let (err, ret, envs) = self.call_raw(method, args, ts);
+        assert_eq!(
+            err, "ok",
+            "{method} expected ok, got err={err:?} ret={ret:?}"
+        );
+        (ret, envs)
+    }
+
+    pub fn err(&mut self, method: &str, args: Vec<Value>, ts: u64) -> String {
+        let (err, ret, _) = self.call_raw(method, args, ts);
+        assert_ne!(
+            err, "ok",
+            "{method} expected error, got ok with ret={ret:?}"
+        );
+        err
+    }
+
+    pub fn login_new(&mut self, pid: &str, uname: &str, ts: u64) -> u64 {
+        self.ok(
+            "user.login",
+            vec![Value::map([
+                ("pid", Value::String(pid.into())),
+                ("serverID", Value::String("game2900161".into())),
+            ])],
+            ts,
+        );
+        self.ok(
+            "user.createUser",
+            vec![Value::Int(1), Value::String(uname.into())],
+            ts + 1,
+        );
+        let b4 = self.ok("user.getUserBeforLogin", vec![], ts + 2);
+        let uid = b4
+            .get_field("uid")
+            .and_then(Value::as_i64)
+            .expect("uid from getUserBeforLogin") as u64;
+        self.ok("user.userLogin", vec![Value::Int(uid as i32)], ts + 3);
+        uid
+    }
+
+    pub fn relogin(&mut self, pid: &str, uid: u64, ts: u64) {
+        self.ok(
+            "user.login",
+            vec![Value::map([
+                ("pid", Value::String(pid.into())),
+                ("serverID", Value::String("game2900161".into())),
+            ])],
+            ts,
+        );
+        self.ok("user.userLogin", vec![Value::Int(uid as i32)], ts + 1);
+    }
+
+    pub fn flush(&self) {
+        self.world.flush_persistence().expect("flush SQLite");
+    }
+}
