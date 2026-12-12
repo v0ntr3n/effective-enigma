@@ -30,6 +30,7 @@ except ImportError:
 import shutil
 import signal
 import socket
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -697,6 +698,550 @@ def run_dfs_crawl(
     }
 
 
+# ==============================================================================
+# Sandbox Spawner (SQLite backup-API clone + isolated 12413/8161 ports)
+# ==============================================================================
+def _wait_tcp_port(host: str, port: int, timeout: float = 20.0) -> bool:
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        try:
+            with socket.create_connection((host, port), timeout=1.0):
+                return True
+        except OSError:
+            time.sleep(0.2)
+    return False
+
+
+def _clone_sqlite_db(src_db: pathlib.Path, dst_db: pathlib.Path) -> bool:
+    """Safely clone a live SQLite DB (including WAL state) using sqlite3.Connection.backup()."""
+    if not src_db.is_file():
+        return False
+    dst_db.parent.mkdir(parents=True, exist_ok=True)
+    src_con = sqlite3.connect(f"file:{src_db}?mode=ro", uri=True, timeout=10.0)
+    try:
+        dst_con = sqlite3.connect(str(dst_db))
+        try:
+            src_con.backup(dst_con)
+            dst_con.commit()
+        finally:
+            dst_con.close()
+    finally:
+        src_con.close()
+    return True
+
+
+def _detect_default_binaries(repo_root: pathlib.Path) -> Dict[str, Optional[pathlib.Path]]:
+    """Auto-detect Windows or Linux gserver / GCLIENT / resources / override paths."""
+    is_win = os.name == "nt"
+    if is_win:
+        gserver_candidates = [
+            repo_root / "cobalt-relay" / "target" / "release" / "gserver.exe",
+            repo_root / "cobalt-relay" / "target" / "debug" / "gserver.exe",
+        ]
+        gclient_candidates = [
+            repo_root.parent / "gclient-axmol-win64-release" / "GCLIENT.exe",
+            repo_root / "kestrel-canvas" / "build" / "bin" / "gclient" / "GCLIENT.exe",
+        ]
+        override_candidates = [repo_root.parent / "platform_override"]
+        resources_candidates = [
+            repo_root.parent / "Resources_Axmol_Converted" / "Resources",
+        ]
+    else:
+        gserver_candidates = [
+            pathlib.Path("/home/spark/cargo_target/debug/gserver"),
+            repo_root / "cobalt-relay" / "target" / "release" / "gserver",
+            repo_root / "cobalt-relay" / "target" / "debug" / "gserver",
+        ]
+        gclient_candidates = [
+            pathlib.Path("/home/spark/enigma_shared/kestrel_build/bin/gclient/GCLIENT"),
+            repo_root / "kestrel-canvas" / "build" / "bin" / "gclient" / "GCLIENT",
+        ]
+        override_candidates = []
+        resources_candidates = [pathlib.Path("/home/spark/enigma_shared/live_resources")]
+
+    def _first(env_key: str, cands: List[pathlib.Path]) -> Optional[pathlib.Path]:
+        ev = os.environ.get(env_key)
+        if ev:
+            return pathlib.Path(ev)
+        for c in cands:
+            if c.exists():
+                return c
+        return cands[0] if cands else None
+
+    return {
+        "gserver": _first("GSERVER_BIN", gserver_candidates),
+        "gclient": _first("GCLIENT_BIN", gclient_candidates),
+        "resources": _first("KESTREL_RESOURCES_DIR", resources_candidates),
+        "base_assets": _first("KESTREL_BASE_ASSETS_DIR", override_candidates),
+    }
+
+
+class SandboxStack:
+    """Isolated gserver + GCLIENT sandbox using cloned gserver.db and dedicated ports (12413/8161)."""
+
+    def __init__(
+        self,
+        repo_root: pathlib.Path,
+        gserver_bin: pathlib.Path,
+        gclient_bin: pathlib.Path,
+        resources_dir: pathlib.Path,
+        *,
+        base_assets_dir: Optional[pathlib.Path] = None,
+        syslibs_dir: Optional[pathlib.Path] = None,
+        clone_db_path: Optional[pathlib.Path] = None,
+        http_port: int = 12413,
+        tcp_port: int = 8161,
+        devtools_port: int = 18081,
+        work_dir: Optional[pathlib.Path] = None,
+        keep_work_dir: bool = False,
+    ) -> None:
+        self.repo_root = repo_root
+        self.gserver_bin = gserver_bin
+        self.gclient_bin = gclient_bin
+        self.resources_dir = resources_dir
+        self.base_assets_dir = base_assets_dir
+        self.syslibs_dir = syslibs_dir
+        self.clone_db_path = clone_db_path
+        self.http_port = http_port
+        self.tcp_port = tcp_port
+        self.devtools_port = devtools_port
+        self.keep_work_dir = keep_work_dir
+        self._owns_work_dir = work_dir is None
+        self.work_dir = (
+            work_dir.resolve()
+            if work_dir is not None
+            else pathlib.Path(tempfile.mkdtemp(prefix="omg3q_e2e_sandbox_"))
+        )
+        self.gserver_proc: Optional[subprocess.Popen] = None
+        self.gclient_proc: Optional[subprocess.Popen] = None
+        self.http_addr = f"127.0.0.1:{http_port}"
+        self.tcp_addr = f"127.0.0.1:{tcp_port}"
+        self.devtools_addr = ""
+
+    def start(self, pid_name: str = "e2e_sandbox_bot") -> str:
+        if not self.gserver_bin.is_file():
+            raise FileNotFoundError(f"gserver binary not found: {self.gserver_bin}")
+        if not self.gclient_bin.is_file():
+            raise FileNotFoundError(f"GCLIENT binary not found: {self.gclient_bin}")
+
+        data_dir = self.work_dir / "data"
+        profile_dir = self.work_dir / "profile"
+        data_dir.mkdir(parents=True, exist_ok=True)
+        profile_dir.mkdir(parents=True, exist_ok=True)
+
+        cloned = False
+        if self.clone_db_path is not None and self.clone_db_path.is_file():
+            cloned = _clone_sqlite_db(self.clone_db_path, data_dir / "gserver.db")
+        print(
+            f"[SANDBOX] work_dir={self.work_dir} cloned_db={cloned} "
+            f"http={self.http_addr} tcp={self.tcp_addr}",
+            flush=True,
+        )
+
+        server_toml = self.work_dir / "server.toml"
+        server_toml.write_text(
+            f'http_bind = "127.0.0.1:{self.http_port}"\n'
+            f'tcp_bind = "127.0.0.1:{self.tcp_port}"\n'
+            f'public_host = "127.0.0.1"\n'
+            f'data_dir = "{data_dir.as_posix()}"\n'
+            f'strict_session = true\n'
+            f'verify_tickets = true\n'
+            f'starter_level = 10\n'
+            f'starter_vip = 8\n'
+            f'starter_gold = 88888\n'
+            f'starter_gold_bind = 50000\n'
+            f'starter_copper = 10000000\n'
+            f'starter_execution = 300\n'
+            f'starter_energy = 150\n'
+            f'server_open_time = "20261124080000"\n',
+            encoding="utf-8",
+        )
+
+        gserver_log = self.work_dir / "gserver.log"
+        gserver_out = gserver_log.open("w", encoding="utf-8")
+        popen_kw: Dict[str, Any] = {}
+        if os.name != "nt":
+            popen_kw["start_new_session"] = True
+        self.gserver_proc = subprocess.Popen(
+            [str(self.gserver_bin), "--config", str(server_toml)],
+            cwd=str(self.work_dir),
+            stdout=gserver_out,
+            stderr=subprocess.STDOUT,
+            **popen_kw,
+        )
+
+        if not _wait_tcp_port("127.0.0.1", self.http_port, timeout=20.0):
+            rc = self.gserver_proc.poll()
+            log_tail = gserver_log.read_text(encoding="utf-8", errors="replace")[-2000:]
+            raise RuntimeError(f"Sandbox gserver failed to bind {self.http_addr} (rc={rc}):\n{log_tail}")
+        if not _wait_tcp_port("127.0.0.1", self.tcp_port, timeout=10.0):
+            raise RuntimeError(f"Sandbox gserver failed to bind {self.tcp_addr}")
+
+        port_file = self.work_dir / "devtools_port.txt"
+        if port_file.exists():
+            port_file.unlink()
+
+        env = os.environ.copy()
+        env["GCLIENT_AUTH_URL"] = f"http://{self.http_addr}"
+        env["GCLIENT_AUTO_GUEST"] = "1"
+        env["KESTREL_MUTE"] = "1"
+        if os.name != "nt":
+            env["ALSOFT_DRIVERS"] = "null"
+            env["SDL_AUDIODRIVER"] = "dummy"
+            env["GCLIENT_HEADLESS"] = "1"
+        if self.syslibs_dir and self.syslibs_dir.is_dir():
+            prev_ld = env.get("LD_LIBRARY_PATH", "")
+            env["LD_LIBRARY_PATH"] = f"{self.syslibs_dir}:{prev_ld}" if prev_ld else str(self.syslibs_dir)
+
+        cmd: List[str] = []
+        if sys.platform.startswith("linux") and not env.get("DISPLAY"):
+            xvfb = shutil.which("xvfb-run")
+            if xvfb:
+                cmd.extend([xvfb, "-a", "-s", "-screen 0 1280x720x24"])
+
+        cmd.extend([
+            str(self.gclient_bin),
+            "--skip-hotupdate",
+            "--mute",
+            "--mapi-url", f"http://{self.http_addr}",
+            "--game-host", "127.0.0.1",
+            "--game-port", str(self.tcp_port),
+            "--pid", pid_name,
+            "--resources-dir", str(self.resources_dir),
+            "--profile-dir", str(profile_dir),
+            "--devtools-port", str(self.devtools_port),
+            "--devtools-port-file", str(port_file),
+        ])
+        if self.base_assets_dir and self.base_assets_dir.is_dir():
+            cmd.extend(["--base-assets-dir", str(self.base_assets_dir)])
+
+        gclient_log = self.work_dir / "gclient.log"
+        gclient_out = gclient_log.open("w", encoding="utf-8")
+        gclient_cwd = str(self.gclient_bin.parent) if os.name == "nt" else str(self.repo_root)
+        self.gclient_proc = subprocess.Popen(
+            cmd,
+            cwd=gclient_cwd,
+            env=env,
+            stdout=gclient_out,
+            stderr=subprocess.STDOUT,
+            **popen_kw,
+        )
+
+        deadline = time.time() + 45.0
+        while time.time() < deadline:
+            if self.gclient_proc.poll() is not None:
+                log_tail = gclient_log.read_text(encoding="utf-8", errors="replace")[-3000:]
+                raise RuntimeError(f"Sandbox GCLIENT exited early ({self.gclient_proc.returncode}):\n{log_tail}")
+            if port_file.is_file():
+                txt = port_file.read_text(encoding="utf-8", errors="replace").strip()
+                if ":" in txt:
+                    self.devtools_addr = txt
+                    break
+            elif self.devtools_port > 0:
+                try:
+                    with socket.create_connection(("127.0.0.1", self.devtools_port), timeout=0.5):
+                        self.devtools_addr = f"127.0.0.1:{self.devtools_port}"
+                        break
+                except OSError:
+                    pass
+            time.sleep(0.25)
+
+        if not self.devtools_addr:
+            log_tail = gclient_log.read_text(encoding="utf-8", errors="replace")[-3000:]
+            raise RuntimeError(f"Timed out waiting for sandbox GCLIENT DevTools:\n{log_tail}")
+        return self.devtools_addr
+
+    def stop(self, client: Optional[UiDevToolsClient] = None) -> None:
+        if client is not None:
+            try:
+                client.call("quit", {"code": 0}, timeout=2.0)
+            except Exception:
+                pass
+            client.close()
+
+        for proc in (self.gclient_proc, self.gserver_proc):
+            if proc is not None and proc.poll() is None:
+                try:
+                    if os.name != "nt":
+                        os.killpg(os.getpgid(proc.pid), signal.SIGTERM)
+                    else:
+                        proc.terminate()
+                except Exception:
+                    try:
+                        proc.terminate()
+                    except Exception:
+                        pass
+                try:
+                    proc.wait(timeout=5.0)
+                except Exception:
+                    try:
+                        if os.name != "nt":
+                            os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
+                        else:
+                            proc.kill()
+                    except Exception:
+                        try:
+                            proc.kill()
+                        except Exception:
+                            pass
+
+        if self._owns_work_dir and not self.keep_work_dir:
+            shutil.rmtree(self.work_dir, ignore_errors=True)
+
+
+# ==============================================================================
+# Declarative E2E Scenario Runner
+# ==============================================================================
+VALID_SCENARIO_ACTIONS = {
+    "ensure_main_scene",
+    "open_panel",
+    "close_all_panels",
+    "close_top_panel",
+    "click",
+    "input",
+    "gm",
+    "eval",
+    "audit_visuals",
+    "enter_tm",
+    "exit_tm",
+    "sleep",
+}
+
+
+def load_and_validate_scenarios(
+    scenarios_path: pathlib.Path,
+    scenario_filter: Optional[str] = None,
+) -> Tuple[List[str], List[Dict[str, Any]]]:
+    raw = json.loads(scenarios_path.read_text(encoding="utf-8"))
+    if not isinstance(raw, dict) or not isinstance(raw.get("scenarios"), list):
+        raise ValueError(f"Invalid scenarios file structure: {scenarios_path}")
+    gm_seed = [str(c) for c in _as_list(raw.get("default_gm_seed"))]
+    flt = re.compile(scenario_filter, re.IGNORECASE) if scenario_filter else None
+
+    seen_ids: set[str] = set()
+    selected: List[Dict[str, Any]] = []
+    for idx, sc in enumerate(raw["scenarios"]):
+        if not isinstance(sc, dict) or not sc.get("id") or not isinstance(sc.get("steps"), list):
+            raise ValueError(f"Scenario #{idx} missing required 'id' or 'steps'")
+        sid = str(sc["id"])
+        if sid in seen_ids:
+            raise ValueError(f"Duplicate scenario id: {sid}")
+        seen_ids.add(sid)
+        for sidx, st in enumerate(sc["steps"]):
+            act = str((st or {}).get("action") or "")
+            if act not in VALID_SCENARIO_ACTIONS:
+                raise ValueError(f"Scenario {sid} step #{sidx} has unsupported action: {act!r}")
+            if act == "open_panel" and not st.get("panel"):
+                raise ValueError(f"Scenario {sid} step #{sidx} open_panel missing 'panel'")
+            if act == "eval" and not st.get("code"):
+                raise ValueError(f"Scenario {sid} step #{sidx} eval missing 'code'")
+        grp = str(sc.get("group") or "")
+        if flt is None or flt.search(sid) or flt.search(grp):
+            selected.append(sc)
+    return gm_seed, selected
+
+
+def run_scenarios(
+    client: UiDevToolsClient,
+    scenarios: List[Dict[str, Any]],
+    *,
+    gm_seed: Optional[List[str]] = None,
+    seed_gm: bool = True,
+    time_scale: float = 2.0,
+    uname: str = "UiScenarioBot",
+    screenshot_dir: Optional[pathlib.Path] = None,
+) -> Dict[str, Any]:
+    started_at = time.time()
+
+    st = (client.call("get_state").get("result") or {})
+    if not st.get("uid"):
+        print(f"[SCENARIO] Logging into MainScene as '{uname}'...", flush=True)
+        login_resp = client.call("login_and_enter", {"uname": uname, "sex": 1, "timeout_ms": 45000}, timeout=55.0)
+        if not login_resp.get("ok"):
+            raise RuntimeError(f"login_and_enter failed: {json.dumps(login_resp, ensure_ascii=False)}")
+
+    if time_scale != 1.0:
+        client.call("set_time_scale", {"scale": time_scale})
+
+    if seed_gm:
+        cmds = gm_seed if gm_seed is not None else DEFAULT_GM_SEED_COMMANDS
+        if cmds:
+            print(f"[SCENARIO] Seeding account with {len(cmds)} GM commands...", flush=True)
+            client.call("gm_and_settle", {"cmds": cmds, "min_frames": 4, "timeout_ms": 8000})
+            client.call("close_all_panels")
+
+    if screenshot_dir is not None:
+        screenshot_dir.mkdir(parents=True, exist_ok=True)
+
+    results: List[Dict[str, Any]] = []
+    for sc in scenarios:
+        sid = str(sc["id"])
+        grp = str(sc.get("group") or "default")
+        t0 = time.time()
+        client.call("clear_telemetry")
+
+        lua_errs: List[Dict[str, Any]] = []
+        rpc_errs: List[Dict[str, Any]] = []
+        vis_errs: List[Dict[str, Any]] = []
+        asset_errs: List[Dict[str, Any]] = []
+        step_failures: List[str] = []
+
+        def _collect_telemetry(step_lbl: str, resp: Dict[str, Any]) -> None:
+            res = resp.get("result") or {}
+            if not isinstance(res, dict):
+                return
+            for e in _as_list(res.get("lua_errors")):
+                lua_errs.append({"step": step_lbl, **(e if isinstance(e, dict) else {"message": str(e)})})
+            for e in _as_list(res.get("rpc_errors")):
+                rpc_errs.append({"step": step_lbl, **(e if isinstance(e, dict) else {"err": str(e)})})
+            for e in _as_list(res.get("visual_errors")):
+                vis_errs.append({"step": step_lbl, **(e if isinstance(e, dict) else {"reason": str(e)})})
+            for e in _as_list(res.get("asset_load_errors")):
+                asset_errs.append({"step": step_lbl, **(e if isinstance(e, dict) else {"asset": str(e)})})
+
+        for idx, step in enumerate(sc["steps"], 1):
+            act = str(step["action"])
+            opt = bool(step.get("optional", False))
+            step_lbl = f"{idx}:{act}"
+            try:
+                if act == "ensure_main_scene":
+                    resp = client.call("ensure_main_scene", {"tm": bool(step.get("tm", False))}, timeout=12.0)
+                elif act == "open_panel":
+                    resp = client.call(
+                        "open_and_settle",
+                        {
+                            "panel": str(step["panel"]),
+                            "tm": bool(step.get("tm", False)),
+                            "unlock_switch": bool(step.get("unlock_switch", True)),
+                            "min_frames": int(step.get("min_frames", 3)),
+                            "quiet_frames": int(step.get("quiet_frames", 2)),
+                            "timeout_ms": int(step.get("timeout_ms", 5000)),
+                        },
+                        timeout=15.0,
+                    )
+                    step_lbl = f"{idx}:open:{step['panel']}"
+                elif act == "close_all_panels":
+                    resp = client.call("close_all_panels", timeout=8.0)
+                elif act == "close_top_panel":
+                    resp = client.call("close_top_panel", timeout=8.0)
+                elif act == "click":
+                    params: Dict[str, Any] = {
+                        "min_frames": int(step.get("min_frames", 2)),
+                        "quiet_frames": int(step.get("quiet_frames", 2)),
+                        "timeout_ms": int(step.get("timeout_ms", 4000)),
+                        "force": bool(step.get("force", False)),
+                    }
+                    for key in ("id", "selector", "name", "text", "panel"):
+                        if step.get(key) is not None:
+                            params[key] = step[key]
+                    resp = client.call("click_and_settle", params, timeout=12.0)
+                elif act == "input":
+                    resp = client.call(
+                        "input_text",
+                        {"name": str(step.get("target") or step.get("name") or ""), "value": str(step.get("value") or "")},
+                        timeout=8.0,
+                    )
+                elif act == "gm":
+                    resp = client.call(
+                        "gm_and_settle",
+                        {"cmds": [str(c) for c in _as_list(step.get("cmds"))], "min_frames": 3, "timeout_ms": 6000},
+                        timeout=15.0,
+                    )
+                elif act == "eval":
+                    resp = client.call("eval_lua", {"code": str(step["code"])}, timeout=10.0)
+                    if resp.get("ok") and step.get("expect_truthy") and not (resp.get("result") or {}).get("value"):
+                        step_failures.append(f"{step_lbl}: expected truthy result, got {resp.get('result')!r}")
+                elif act == "audit_visuals":
+                    resp = client.call("audit_visuals", {"top_panel_only": bool(step.get("top_panel_only", False))}, timeout=12.0)
+                elif act == "enter_tm":
+                    resp = client.call("enter_tm", {"timeout_ms": int(step.get("timeout_ms", 20000))}, timeout=25.0)
+                elif act == "exit_tm":
+                    resp = client.call("exit_tm", {"timeout_ms": int(step.get("timeout_ms", 12000))}, timeout=18.0)
+                elif act == "sleep":
+                    time.sleep(float(step.get("seconds", 0.5)))
+                    resp = {"ok": True, "result": {}}
+                else:
+                    raise ValueError(f"Unsupported action: {act}")
+
+                _collect_telemetry(step_lbl, resp)
+                if not resp.get("ok") and not opt:
+                    step_failures.append(f"{step_lbl}: {resp.get('error') or 'step_failed'}")
+            except Exception as exc:
+                if not opt:
+                    step_failures.append(f"{step_lbl}: exception {exc}")
+
+        # Final telemetry sweep on the scene after scenario finishes
+        final_audit = client.call("audit_visuals", {"top_panel_only": False}, timeout=12.0)
+        _collect_telemetry("final_audit", final_audit)
+
+        if screenshot_dir is not None:
+            client.call("screenshot", {"path": str((screenshot_dir / f"{sid}.png").resolve())})
+
+        passed = (
+            len(lua_errs) == 0
+            and len(rpc_errs) == 0
+            and len(vis_errs) == 0
+            and len(asset_errs) == 0
+            and len(step_failures) == 0
+        )
+        results.append({
+            "id": sid,
+            "group": grp,
+            "passed": passed,
+            "duration_sec": round(time.time() - t0, 2),
+            "lua_errors": len(lua_errs),
+            "rpc_errors": len(rpc_errs),
+            "visual_errors": len(vis_errs),
+            "asset_load_errors": len(asset_errs),
+            "step_failures": step_failures,
+            "details": {
+                "lua_errors": lua_errs,
+                "rpc_errors": rpc_errs,
+                "visual_errors": vis_errs,
+                "asset_load_errors": asset_errs,
+            },
+        })
+
+    client.call("set_time_scale", {"scale": 1.0})
+    passed_count = sum(1 for r in results if r["passed"])
+    return {
+        "summary": {
+            "duration_sec": round(time.time() - started_at, 2),
+            "total": len(results),
+            "passed": passed_count,
+            "failed": len(results) - passed_count,
+            "lua_error_count": sum(r["lua_errors"] for r in results),
+            "rpc_error_count": sum(r["rpc_errors"] for r in results),
+            "visual_error_count": sum(r["visual_errors"] for r in results),
+            "asset_load_error_count": sum(r["asset_load_errors"] for r in results),
+        },
+        "scenarios": results,
+    }
+
+
+def format_scenario_table(report: Dict[str, Any]) -> str:
+    s = report["summary"]
+    lines = [
+        f"{'STATUS':<6}  {'GROUP':<18}  {'SCENARIO':<36}  {'TIME':>6}  {'LUA':>3}  {'RPC':>3}  {'VIS':>3}  {'AST':>3}",
+        "-" * 92,
+    ]
+    for r in report["scenarios"]:
+        st = "PASS" if r["passed"] else "FAIL"
+        lines.append(
+            f"{st:<6}  {r['group']:<18}  {r['id']:<36}  {r['duration_sec']:>5.1f}s  "
+            f"{r['lua_errors']:>3}  {r['rpc_errors']:>3}  {r['visual_errors']:>3}  {r['asset_load_errors']:>3}"
+        )
+        for sf in r.get("step_failures") or []:
+            lines.append(f"        -> step_failure: {sf}")
+    lines.append("-" * 92)
+    lines.append(
+        f"TOTAL: {s['passed']}/{s['total']} PASSED in {s['duration_sec']}s "
+        f"(lua={s['lua_error_count']}, rpc={s['rpc_error_count']}, "
+        f"visual={s['visual_error_count']}, asset_load={s['asset_load_error_count']})"
+    )
+    return "\n".join(lines)
+
+
 def format_markdown_report(report: Dict[str, Any]) -> str:
     s = report["summary"]
     lines = [
@@ -807,6 +1352,27 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p_crawl.add_argument("--report-json", default=None, help="Write full JSON crawl report to path")
     p_crawl.add_argument("--report-md", default=None, help="Write Markdown crawl summary to path")
 
+    p_scen = sub.add_parser("scenario", help="Run declarative E2E scenarios (attach or --spawn-sandbox)")
+    p_scen.add_argument("--scenarios", default="tools/e2e_scenarios.json", help="Path to declarative scenarios JSON")
+    p_scen.add_argument("--filter", default=None, help="Regex filter on scenario id or group")
+    p_scen.add_argument("--dry-run", action="store_true", help="Validate scenarios JSON and list planned scenarios without connecting")
+    p_scen.add_argument("--spawn-sandbox", action="store_true", help="Auto-clone runtime_test/data/gserver.db to temp dir on 12413/8161 and spawn isolated gserver + GCLIENT")
+    p_scen.add_argument("--clone-db", default=None, help="Source SQLite DB to clone via backup API (default: runtime_test/data/gserver.db)")
+    p_scen.add_argument("--sandbox-http-port", type=int, default=12413, help="Sandbox gserver HTTP port (default: 12413)")
+    p_scen.add_argument("--sandbox-tcp-port", type=int, default=8161, help="Sandbox gserver TCP port (default: 8161)")
+    p_scen.add_argument("--sandbox-devtools-port", type=int, default=18081, help="Sandbox GCLIENT DevTools port (default: 18081)")
+    p_scen.add_argument("--work-dir", default=None, help="Explicit sandbox temp directory")
+    p_scen.add_argument("--keep-sandbox-dir", action="store_true", help="Keep sandbox temp dir after exit for debugging")
+    p_scen.add_argument("--gserver-bin", default=None, help="Path to gserver executable (auto-detected if omitted)")
+    p_scen.add_argument("--gclient-bin", default=None, help="Path to GCLIENT executable (auto-detected if omitted)")
+    p_scen.add_argument("--resources-dir", default=None, help="Path to GCLIENT resources directory")
+    p_scen.add_argument("--base-assets-dir", default=None, help="Optional --base-assets-dir override path")
+    p_scen.add_argument("--syslibs-dir", default=None, help="Optional Linux syslibs directory")
+    p_scen.add_argument("--time-scale", type=float, default=2.0, help="CCScheduler speed multiplier during scenario run")
+    p_scen.add_argument("--no-seed-gm", action="store_true", help="Skip default GM resource seeding")
+    p_scen.add_argument("--screenshot-dir", default=None, help="Optional directory to save per-scenario PNG screenshots")
+    p_scen.add_argument("--report-json", default=None, help="Write full JSON scenario report to path")
+
     return p
 
 
@@ -882,6 +1448,83 @@ def main() -> int:
         finally:
             if stack is not None:
                 stack.stop(client)
+            elif client is not None:
+                client.close()
+
+    if args.subcmd == "scenario":
+        scen_path = pathlib.Path(args.scenarios)
+        if not scen_path.is_absolute():
+            scen_path = (repo_root / scen_path).resolve()
+        gm_seed, selected = load_and_validate_scenarios(scen_path, scenario_filter=args.filter)
+        if args.dry_run:
+            print(f"[DRY-RUN] Validated {len(selected)} scenario(s) from {scen_path}:")
+            for idx, sc in enumerate(selected, 1):
+                print(f"  {idx:02d}. [{sc.get('group', 'default')}] {sc['id']} ({len(sc['steps'])} steps) - {sc.get('description', '')}")
+            return 0
+
+        sandbox: Optional[SandboxStack] = None
+        client = None
+        try:
+            addr = args.addr
+            if args.spawn_sandbox:
+                defaults = _detect_default_binaries(repo_root)
+                gserver_bin = pathlib.Path(args.gserver_bin) if args.gserver_bin else defaults["gserver"]
+                gclient_bin = pathlib.Path(args.gclient_bin) if args.gclient_bin else defaults["gclient"]
+                resources_dir = pathlib.Path(args.resources_dir) if args.resources_dir else defaults["resources"]
+                base_assets = pathlib.Path(args.base_assets_dir) if args.base_assets_dir else defaults["base_assets"]
+                syslibs = pathlib.Path(args.syslibs_dir) if args.syslibs_dir else None
+                clone_db = (
+                    pathlib.Path(args.clone_db)
+                    if args.clone_db
+                    else (repo_root / "runtime_test" / "data" / "gserver.db")
+                )
+                if gserver_bin is None or gclient_bin is None or resources_dir is None:
+                    raise RuntimeError("Could not auto-detect sandbox binaries/resources; pass --gserver-bin/--gclient-bin/--resources-dir")
+                sandbox = SandboxStack(
+                    repo_root=repo_root,
+                    gserver_bin=gserver_bin,
+                    gclient_bin=gclient_bin,
+                    resources_dir=resources_dir,
+                    base_assets_dir=base_assets,
+                    syslibs_dir=syslibs,
+                    clone_db_path=clone_db,
+                    http_port=args.sandbox_http_port,
+                    tcp_port=args.sandbox_tcp_port,
+                    devtools_port=args.sandbox_devtools_port,
+                    work_dir=pathlib.Path(args.work_dir) if args.work_dir else None,
+                    keep_work_dir=args.keep_sandbox_dir,
+                )
+                addr = sandbox.start()
+                print(f"[SCENARIO] Connected to sandbox GCLIENT DevTools at {addr}", flush=True)
+
+            client = UiDevToolsClient.from_addr(addr, timeout=35.0)
+            shot_dir = pathlib.Path(args.screenshot_dir).resolve() if args.screenshot_dir else None
+            report = run_scenarios(
+                client,
+                selected,
+                gm_seed=gm_seed,
+                seed_gm=not args.no_seed_gm,
+                time_scale=args.time_scale,
+                screenshot_dir=shot_dir,
+            )
+            print("\n" + format_scenario_table(report), flush=True)
+
+            if args.report_json:
+                out_j = pathlib.Path(args.report_json)
+                out_j.parent.mkdir(parents=True, exist_ok=True)
+                out_j.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
+
+            s = report["summary"]
+            return 0 if (
+                s["failed"] == 0
+                and s["lua_error_count"] == 0
+                and s["rpc_error_count"] == 0
+                and s["visual_error_count"] == 0
+                and s["asset_load_error_count"] == 0
+            ) else 1
+        finally:
+            if sandbox is not None:
+                sandbox.stop(client)
             elif client is not None:
                 client.close()
 

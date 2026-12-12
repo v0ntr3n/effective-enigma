@@ -1,0 +1,335 @@
+{
+  "schema_version": 1,
+  "description": "Declarative E2E gameplay & UI regression scenarios for OMG3Q (GCLIENT + cobalt-relay)",
+  "default_gm_seed": [
+    "/level 90",
+    "/vip 12",
+    "/gold 5000000",
+    "/silver 90000000",
+    "/heal",
+    "/item 16011 50",
+    "/item 16012 50",
+    "/item 16013 50",
+    "/item 22102 50",
+    "/item 10014 30",
+    "/item 10028 20",
+    "/item 100001 2",
+    "/item 400001 2",
+    "/item 600001 2",
+    "/hero 101",
+    "/hero 305"
+  ],
+  "scenarios": [
+    {
+      "id": "mainline_hud_and_more_drawer",
+      "group": "mainline_core",
+      "description": "MainScene HUD visual audit and Panel_more ('Them') drawer toggle",
+      "steps": [
+        { "action": "ensure_main_scene", "tm": false },
+        { "action": "audit_visuals", "top_panel_only": false },
+        { "action": "click", "name": "Panel_more", "optional": true },
+        { "action": "click", "name": "Panel_more", "optional": true }
+      ]
+    },
+    {
+      "id": "mainline_raffle_and_mail",
+      "group": "mainline_core",
+      "description": "Open Raffle and Mail panels and verify clean render & zero errors",
+      "steps": [
+        { "action": "ensure_main_scene", "tm": false },
+        { "action": "open_panel", "panel": "raffleMainPanel", "tm": false },
+        { "action": "audit_visuals", "top_panel_only": true },
+        { "action": "close_all_panels" },
+        { "action": "open_panel", "panel": "mailPanel", "tm": false },
+        { "action": "audit_visuals", "top_panel_only": true },
+        { "action": "close_all_panels" }
+      ]
+    },
+    {
+      "id": "mainline_tasks_and_vip",
+      "group": "mainline_core",
+      "description": "Open daily Task and VIP panels",
+      "steps": [
+        { "action": "ensure_main_scene", "tm": false },
+        { "action": "open_panel", "panel": "taskPanel", "tm": false },
+        { "action": "audit_visuals", "top_panel_only": true },
+        { "action": "close_all_panels" },
+        { "action": "open_panel", "panel": "vipPanel", "tm": false },
+        { "action": "audit_visuals", "top_panel_only": true },
+        { "action": "close_all_panels" }
+      ]
+    },
+    {
+      "id": "mainline_babel_tower_and_dota",
+      "group": "mainline_core",
+      "description": "Open Babel Tower main panel and Mainline Campaign (dotaScene)",
+      "steps": [
+        { "action": "ensure_main_scene", "tm": false },
+        { "action": "open_panel", "panel": "babelTowerMainPanel", "tm": false },
+        { "action": "audit_visuals", "top_panel_only": true },
+        { "action": "close_all_panels" },
+        { "action": "open_panel", "panel": "dotaScene", "tm": false },
+        { "action": "audit_visuals", "top_panel_only": false },
+        { "action": "ensure_main_scene", "tm": false }
+      ]
+    },
+    {
+      "id": "shop_gold_and_exchange",
+      "group": "shop_gift",
+      "description": "Open Gold Shop and Exchange Shop panels",
+      "steps": [
+        { "action": "ensure_main_scene", "tm": false },
+        { "action": "open_panel", "panel": "goldShopPanel", "tm": false },
+        { "action": "audit_visuals", "top_panel_only": true },
+        { "action": "close_all_panels" },
+        { "action": "open_panel", "panel": "exchangeShopPanel", "tm": false },
+        { "action": "audit_visuals", "top_panel_only": true },
+        { "action": "close_all_panels" }
+      ]
+    },
+    {
+      "id": "shop_arena_tower_clan",
+      "group": "shop_gift",
+      "description": "Open Arena, Tower, and Clan shops (validates lifetime ware_type==0 items)",
+      "steps": [
+        { "action": "ensure_main_scene", "tm": false },
+        { "action": "open_panel", "panel": "arenaShopPanel", "tm": false },
+        { "action": "audit_visuals", "top_panel_only": true },
+        { "action": "close_all_panels" },
+        { "action": "open_panel", "panel": "towerShopPanel", "tm": false },
+        { "action": "audit_visuals", "top_panel_only": true },
+        { "action": "close_all_panels" },
+        { "action": "open_panel", "panel": "clanShopPanel", "tm": false },
+        { "action": "audit_visuals", "top_panel_only": true },
+        { "action": "close_all_panels" }
+      ]
+    },
+    {
+      "id": "gift_first_recharge",
+      "group": "shop_gift",
+      "description": "Open First Recharge Gift panel",
+      "steps": [
+        { "action": "ensure_main_scene", "tm": false },
+        { "action": "open_panel", "panel": "actFirstGiftPanel", "tm": false },
+        { "action": "audit_visuals", "top_panel_only": true },
+        { "action": "close_all_panels" }
+      ]
+    },
+    {
+      "id": "bag_items_and_arm",
+      "group": "bag_forge",
+      "description": "Open Item Bag and Equipment/Arm Bag panels",
+      "steps": [
+        { "action": "ensure_main_scene", "tm": false },
+        { "action": "open_panel", "panel": "bagItemPanel", "tm": false },
+        { "action": "audit_visuals", "top_panel_only": true },
+        { "action": "close_all_panels" },
+        { "action": "open_panel", "panel": "bagArmPanel", "tm": false },
+        { "action": "audit_visuals", "top_panel_only": true },
+        { "action": "close_all_panels" }
+      ]
+    },
+    {
+      "id": "bag_bingshu_and_warehouse",
+      "group": "bag_forge",
+      "description": "Open BingShu Bag and Warehouse panels",
+      "steps": [
+        { "action": "ensure_main_scene", "tm": false },
+        { "action": "open_panel", "panel": "bagBingShuPanel", "tm": false },
+        { "action": "audit_visuals", "top_panel_only": true },
+        { "action": "close_all_panels" },
+        { "action": "open_panel", "panel": "bagWareHousePanel", "tm": false },
+        { "action": "audit_visuals", "top_panel_only": true },
+        { "action": "close_all_panels" }
+      ]
+    },
+    {
+      "id": "fashion_collection_and_strength",
+      "group": "bag_forge",
+      "description": "Open Fashion Collection and Fashion Strength panels (validates fashion.db 1..124)",
+      "steps": [
+        { "action": "ensure_main_scene", "tm": false },
+        { "action": "open_panel", "panel": "collectionFashionPanel", "tm": false },
+        { "action": "audit_visuals", "top_panel_only": true },
+        { "action": "close_all_panels" },
+        { "action": "open_panel", "panel": "fashionStrengthPanel", "tm": false },
+        { "action": "audit_visuals", "top_panel_only": true },
+        { "action": "close_all_panels" }
+      ]
+    },
+    {
+      "id": "event_nine_years_celebration",
+      "group": "events_khanh_dien",
+      "description": "Open 9-Year Anniversary and Active Celebration main panels",
+      "steps": [
+        { "action": "ensure_main_scene", "tm": false },
+        { "action": "open_panel", "panel": "actNineYearsPanel", "tm": false },
+        { "action": "audit_visuals", "top_panel_only": true },
+        { "action": "close_all_panels" },
+        { "action": "open_panel", "panel": "actActiveCelebrationMainPanel", "tm": false },
+        { "action": "audit_visuals", "top_panel_only": true },
+        { "action": "close_all_panels" }
+      ]
+    },
+    {
+      "id": "event_heroes_treasure_and_bagua",
+      "group": "events_khanh_dien",
+      "description": "Open Heroes Treasure and Bagua event panels",
+      "steps": [
+        { "action": "ensure_main_scene", "tm": false },
+        { "action": "open_panel", "panel": "actHeroesTreasurePanel", "tm": false },
+        { "action": "audit_visuals", "top_panel_only": true },
+        { "action": "close_all_panels" },
+        { "action": "open_panel", "panel": "actBaguaPanel", "tm": false },
+        { "action": "audit_visuals", "top_panel_only": true },
+        { "action": "close_all_panels" }
+      ]
+    },
+    {
+      "id": "mine_main_scene_and_reports",
+      "group": "khoang",
+      "description": "Open Khoang MineScene, MinePropPanel, and MineReportPanel (hex pid safety)",
+      "steps": [
+        { "action": "ensure_main_scene", "tm": false },
+        { "action": "open_panel", "panel": "mineScene", "tm": false },
+        { "action": "audit_visuals", "top_panel_only": false },
+        { "action": "open_panel", "panel": "minePropPanel", "tm": false, "optional": true },
+        { "action": "close_all_panels" },
+        { "action": "open_panel", "panel": "mineReportPanel", "tm": false, "optional": true },
+        { "action": "ensure_main_scene", "tm": false }
+      ]
+    },
+    {
+      "id": "mine_cross_server_scene",
+      "group": "khoang",
+      "description": "Open Cross-Server Khoang (mineCsScene) and report panel",
+      "steps": [
+        { "action": "ensure_main_scene", "tm": false },
+        { "action": "open_panel", "panel": "mineCsScene", "tm": false },
+        { "action": "audit_visuals", "top_panel_only": false },
+        { "action": "open_panel", "panel": "mineCsReportPanel", "tm": false, "optional": true },
+        { "action": "ensure_main_scene", "tm": false }
+      ]
+    },
+    {
+      "id": "tivo_arena_cs_main",
+      "group": "ti_vo",
+      "description": "Open Cross-Server Arena (arenaCsMainScene) and battle report panel",
+      "steps": [
+        { "action": "ensure_main_scene", "tm": false },
+        { "action": "open_panel", "panel": "arenaCsMainScene", "tm": false },
+        { "action": "audit_visuals", "top_panel_only": false },
+        { "action": "open_panel", "panel": "arenaCsReportPanel", "tm": false, "optional": true },
+        { "action": "ensure_main_scene", "tm": false }
+      ]
+    },
+    {
+      "id": "tivo_world_champion",
+      "group": "ti_vo",
+      "description": "Open World Champion / WorldArena entry, main, and Top-32 panels",
+      "steps": [
+        { "action": "ensure_main_scene", "tm": false },
+        { "action": "open_panel", "panel": "worldChampionEnterPanel", "tm": false },
+        { "action": "audit_visuals", "top_panel_only": true },
+        { "action": "close_all_panels" },
+        { "action": "open_panel", "panel": "worldChampionGetMainPanel", "tm": false },
+        { "action": "audit_visuals", "top_panel_only": true },
+        { "action": "close_all_panels" },
+        { "action": "open_panel", "panel": "worldChampionGet32Panel", "tm": false },
+        { "action": "audit_visuals", "top_panel_only": true },
+        { "action": "close_all_panels" }
+      ]
+    },
+    {
+      "id": "tivo_contest_and_world_solo_team",
+      "group": "ti_vo",
+      "description": "Open Contest main panel plus WorldSolo (worldperson) and WorldTeam scenes",
+      "steps": [
+        { "action": "ensure_main_scene", "tm": false },
+        { "action": "open_panel", "panel": "contestGetMainPanel", "tm": false },
+        { "action": "audit_visuals", "top_panel_only": true },
+        { "action": "close_all_panels" },
+        { "action": "open_panel", "panel": "worldSoloScene", "tm": false },
+        { "action": "audit_visuals", "top_panel_only": false },
+        { "action": "ensure_main_scene", "tm": false },
+        { "action": "open_panel", "panel": "worldTeamScene", "tm": false },
+        { "action": "audit_visuals", "top_panel_only": false },
+        { "action": "ensure_main_scene", "tm": false }
+      ]
+    },
+    {
+      "id": "world_national_war_map",
+      "group": "the_gioi",
+      "description": "Open CountryWar / NationalWar map scene, shop, and task panels",
+      "steps": [
+        { "action": "ensure_main_scene", "tm": false },
+        { "action": "open_panel", "panel": "nationalWarMapScene", "tm": false },
+        { "action": "audit_visuals", "top_panel_only": false },
+        { "action": "open_panel", "panel": "nationalWarShopPanel", "tm": false, "optional": true },
+        { "action": "close_all_panels" },
+        { "action": "open_panel", "panel": "nationalWarTaskPanel", "tm": false, "optional": true },
+        { "action": "ensure_main_scene", "tm": false }
+      ]
+    },
+    {
+      "id": "world_cross_guild_shops",
+      "group": "the_gioi",
+      "description": "Open Cross-Server Guild (guildarmy) and Cross-Battle shops",
+      "steps": [
+        { "action": "ensure_main_scene", "tm": false },
+        { "action": "open_panel", "panel": "clanCrossServerShopPanel", "tm": false },
+        { "action": "audit_visuals", "top_panel_only": true },
+        { "action": "close_all_panels" },
+        { "action": "open_panel", "panel": "crossBattleShopPanel", "tm": false },
+        { "action": "audit_visuals", "top_panel_only": true },
+        { "action": "close_all_panels" }
+      ]
+    },
+    {
+      "id": "tm_enter_and_hud_audit",
+      "group": "time_machine",
+      "description": "Enter Time Machine (mainScene_TM) and verify clean HUD visuals",
+      "steps": [
+        { "action": "enter_tm" },
+        { "action": "ensure_main_scene", "tm": true },
+        { "action": "audit_visuals", "top_panel_only": false }
+      ]
+    },
+    {
+      "id": "tm_core_panels_loop",
+      "group": "time_machine",
+      "description": "Exercise TM Arena, Ploy Gift Recharge, Trader Shop, and TM Campaign (dotaScene)",
+      "steps": [
+        { "action": "ensure_main_scene", "tm": true },
+        { "action": "open_panel", "panel": "tmArenaPanel", "tm": true },
+        { "action": "audit_visuals", "top_panel_only": true },
+        { "action": "close_all_panels" },
+        { "action": "open_panel", "panel": "ployGiftRechargePanel", "tm": true },
+        { "action": "audit_visuals", "top_panel_only": true },
+        { "action": "close_all_panels" },
+        { "action": "open_panel", "panel": "traderShopPanel", "tm": true },
+        { "action": "audit_visuals", "top_panel_only": true },
+        { "action": "close_all_panels" },
+        { "action": "open_panel", "panel": "dotaScene", "tm": true },
+        { "action": "audit_visuals", "top_panel_only": false },
+        { "action": "ensure_main_scene", "tm": true }
+      ]
+    },
+    {
+      "id": "tm_exit_and_mainline_isolation",
+      "group": "time_machine",
+      "description": "Exit Time Machine back to Mainline and verify Mainline state & HUD isolation",
+      "steps": [
+        { "action": "exit_tm" },
+        { "action": "ensure_main_scene", "tm": false },
+        { "action": "audit_visuals", "top_panel_only": false },
+        { "action": "open_panel", "panel": "bagItemPanel", "tm": false },
+        { "action": "audit_visuals", "top_panel_only": true },
+        { "action": "close_all_panels" },
+        { "action": "open_panel", "panel": "goldShopPanel", "tm": false },
+        { "action": "audit_visuals", "top_panel_only": true },
+        { "action": "close_all_panels" }
+      ]
+    }
+  ]
+}
