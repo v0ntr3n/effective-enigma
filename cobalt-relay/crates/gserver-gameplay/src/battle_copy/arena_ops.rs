@@ -7,13 +7,17 @@ use crate::mail::{grant_rewards_to_player, RewardEntry};
 use crate::player::PlayerState;
 use crate::protocol::{push, DtoValue, PushPacket};
 
-fn challenge_num_threshold(reward_id: u32) -> Option<u32> {
+/// Authentic `arena.db:arena_config` (`challenge_reward_num` & `challenge_reward`) tiers:
+/// `reward_id 1..=7` -> `(required_challenges, item_15005_qty)` (`Đá Tướng Tinh`).
+fn challenge_num_tier(reward_id: u32) -> Option<(u32, u32)> {
     match reward_id {
-        1 => Some(1),
-        2 => Some(2),
-        3 => Some(5),
-        4 => Some(10),
-        5 => Some(15),
+        1 => Some((5, 5)),
+        2 => Some((10, 10)),
+        3 => Some((15, 10)),
+        4 => Some((20, 15)),
+        5 => Some((30, 15)),
+        6 => Some((45, 20)),
+        7 => Some((60, 20)),
         _ => None,
     }
 }
@@ -87,7 +91,7 @@ impl ArenaEngine {
         reward_id: u32,
         now_ts: u64,
     ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        let Some(req_cnt) = challenge_num_threshold(reward_id) else {
+        let Some((req_cnt, item_qty)) = challenge_num_tier(reward_id) else {
             return Err("invalid_reward_id");
         };
         if self
@@ -103,7 +107,10 @@ impl ArenaEngine {
         }
         let pushes = grant_rewards_to_player(
             player,
-            &[RewardEntry::ArenaCoin(100), RewardEntry::Copper(20_000)],
+            &[RewardEntry::Item {
+                tid: 15_005,
+                qty: item_qty,
+            }],
             now_ts,
         )?;
         self.claimed_num_rewards

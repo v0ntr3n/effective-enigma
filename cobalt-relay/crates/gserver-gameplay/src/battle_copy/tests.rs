@@ -498,6 +498,9 @@ pub(super) mod unit_tests {
 
         let (mut arena, mut cp) = (ArenaEngine::new(), CopyCampaignEngine::new());
         arena.challenge(&mut p, 15, &mut cp, TS).unwrap();
+        for _ in 0..4 {
+            arena.challenge(&mut p, 16, &mut cp, TS).unwrap();
+        }
         arena.fetch_challenge_num_reward(&mut p, 1, TS).unwrap();
         let mut arena2 = ArenaEngine::new();
         arena2.import_player_state(1001, &arena.export_player_state(1001).unwrap());
@@ -1870,5 +1873,54 @@ pub(super) mod unit_tests {
         assert_eq!(p.level, 200);
         assert_eq!(p.exp, max_exp);
         assert_eq!(p.roster.heroes[&main_hid].exp, max_exp);
+    }
+
+    #[test]
+    fn arena_challenge_num_rewards_match_authentic_arena_db_tiers_1_to_7() {
+        let mut p = make_geared_lv_player(2055, "ArenaTierHero", 1, 80);
+        let mut arena = ArenaEngine::new();
+        let _ = arena.enter_arena(&p);
+
+        assert_eq!(
+            arena.fetch_challenge_num_reward(&mut p, 0, TS),
+            Err("invalid_reward_id")
+        );
+        assert_eq!(
+            arena.fetch_challenge_num_reward(&mut p, 8, TS),
+            Err("invalid_reward_id")
+        );
+
+        let tiers: [(u32, u32, u32); 7] = [
+            (1, 5, 5),
+            (2, 10, 10),
+            (3, 15, 10),
+            (4, 20, 15),
+            (5, 30, 15),
+            (6, 45, 20),
+            (7, 60, 20),
+        ];
+        let mut expected_total = 0u32;
+        for (rid, req, qty) in tiers {
+            arena.attacks_used.insert(p.uid, req - 1);
+            assert_eq!(
+                arena.fetch_challenge_num_reward(&mut p, rid, TS),
+                Err("challenge_num_not_enough"),
+                "tier {rid} must require {req} challenges"
+            );
+            arena.attacks_used.insert(p.uid, req);
+            let (ret, pushes) = arena.fetch_challenge_num_reward(&mut p, rid, TS).unwrap();
+            assert_eq!(ret.get("ret").and_then(DtoValue::as_str), Some("ok"));
+            assert!(!pushes.is_empty());
+            expected_total += qty;
+            assert_eq!(
+                p.bag.count_by_tid(15_005),
+                expected_total,
+                "tier {rid} must grant Đá Tướng Tinh (15005) x{qty}"
+            );
+            assert_eq!(
+                arena.fetch_challenge_num_reward(&mut p, rid, TS),
+                Err("already_claimed")
+            );
+        }
     }
 }

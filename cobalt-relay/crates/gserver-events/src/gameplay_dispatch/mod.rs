@@ -21,9 +21,10 @@ use crate::world_rpcs::{err_reply, ok_reply, WorldRpcOutput};
 mod helpers;
 use helpers::is_mutating_cross_guild_method;
 pub use helpers::{
-    apply_daily_task_credits, assemble_ordered_caller_envelopes, collect_mapi_roles,
-    daily_task_credits_for_rpc, ensure_player_loaded_in_gameplay, gp_register_and_role,
-    sync_events_catalog_from_turso, DailyTaskCreditCtx,
+    apply_daily_task_credits, assemble_ordered_caller_envelopes,
+    assemble_ordered_caller_envelopes_for_method, collect_mapi_roles, daily_task_credits_for_rpc,
+    ensure_player_loaded_in_gameplay, gp_register_and_role, sync_events_catalog_from_turso,
+    DailyTaskCreditCtx,
 };
 
 pub type HydratedProfileSig = (u64, u64, u64, u64, u64);
@@ -557,7 +558,8 @@ pub fn dispatch_gameplay_rpc(env: &mut GameplayDispatchEnv<'_>) -> GameplayDispa
             })
             .collect()
     };
-    let caller_envelopes = assemble_ordered_caller_envelopes(main_env, converted_pushes);
+    let caller_envelopes =
+        assemble_ordered_caller_envelopes_for_method(norm_world_method, main_env, converted_pushes);
 
     let peer_envelopes = outcome
         .peer_pushes

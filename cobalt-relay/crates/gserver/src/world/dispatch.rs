@@ -321,7 +321,8 @@ impl ServerWorld {
                         main_env = main_env.with_token(session.session_token.clone());
                     }
                     let caller_envelopes =
-                        gserver_events::gameplay_dispatch::assemble_ordered_caller_envelopes(
+                        gserver_events::gameplay_dispatch::assemble_ordered_caller_envelopes_for_method(
+                            &norm_world_method,
                             main_env,
                             ok.caller_pushes,
                         );

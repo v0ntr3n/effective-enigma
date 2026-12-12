@@ -22,7 +22,7 @@ impl RolloverClient {
         }
     }
 
-    fn call(&mut self, method: &str, args: Vec<Value>, ts: u64) -> Value {
+    fn call_raw(&mut self, method: &str, args: Vec<Value>, ts: u64) -> (String, Vec<S2cEnvelope>) {
         self.seq += 1;
         let cb = format!("{method}_{}", self.seq);
         let tok = if self.s.session_token.is_empty() {
@@ -32,11 +32,15 @@ impl RolloverClient {
         };
         let req = RpcRequest::new(method, args, tok, cb.clone());
         let out = self.world.handle_rpc_at(&mut self.s, &req, ts);
-        let env = out
-            .caller_envelopes
+        (cb, out.caller_envelopes)
+    }
+
+    fn call(&mut self, method: &str, args: Vec<Value>, ts: u64) -> Value {
+        let (cb, envs) = self.call_raw(method, args, ts);
+        let env = envs
             .iter()
             .find(|e| e.callback_name.as_deref() == Some(cb.as_str()))
-            .unwrap_or(&out.caller_envelopes[0]);
+            .unwrap_or(&envs[0]);
         assert_eq!(env.err, "ok", "{method} at ts={ts} failed: {env:?}");
         env.ret.clone()
     }
@@ -685,6 +689,140 @@ fn legacy_pre_patch_profile_without_reset_day_rolls_over_on_login_before_record_
             Some(1)
         );
     }
+
+    let _ = std::fs::remove_dir_all(&tmp_dir);
+}
+
+#[test]
+fn shop_buy_qua_delivers_main_reply_before_bag_update_and_rollover_respects_ware_type() {
+    let (tmp_dir, cfg) = rollover_test_cfg("shop_qua_order");
+    let mapi = Arc::new(MapiService::new(HttpMapiConfig::default()));
+
+    let day_d = 1_780_000_000u64;
+    let day_d1 = day_d + 86_400;
+
+    let mut c = RolloverClient::open(cfg, mapi);
+    c.call(
+        "user.login",
+        vec![vmap!("pid" => "pid_shop_qua", "serverID" => "game2900161")],
+        day_d,
+    );
+    c.call(
+        "user.createUser",
+        vec![Value::Int(1), Value::String("ShopQuaTester".into())],
+        day_d + 1,
+    );
+    let b4 = c.call("user.getUserBeforLogin", vec![], day_d + 2);
+    let uid = b4.get_field("uid").and_then(Value::as_i64).unwrap() as u64;
+    c.call("user.userLogin", vec![Value::Int(uid as i32)], day_d + 3);
+    c.call(
+        "chat.sendWorld",
+        vec![Value::Int(1), Value::String("/lv 150".into())],
+        day_d + 4,
+    );
+    c.call(
+        "chat.sendWorld",
+        vec![Value::Int(1), Value::String("/rich".into())],
+        day_d + 5,
+    );
+    {
+        let mut guard = c.world.inner.lock();
+        guard
+            .store
+            .mutate_player_in_place(uid, day_d + 6, |p| {
+                p.grant_currency(gserver_player::CurrencyType::TowerCoin, 500_000, day_d + 6);
+            })
+            .expect("grant tower_num");
+    }
+
+    let s7 = c.call("shop.getInfo", vec![Value::Int(7)], day_d + 10);
+    let gk7 = s7
+        .get_field("goods_key")
+        .and_then(Value::as_i64)
+        .unwrap_or(0) as i32;
+
+    // #245 regression 1: Buying Shop Trang Bị (st=7) Quà ITEM id=110 (Đá Luyện Trang Sức x200)
+    // MUST deliver `main_env` ("ok") STRICTLY BEFORE `bag.update` and `user.updateUser` so Lua
+    // `BaseShopProxy:onBuyData` increments `buyNum` before `BAG_DATA_CHANGE` re-renders the cell!
+    let (cb110, envs110) = c.call_raw(
+        "shop.buy",
+        vec![
+            Value::Int(7),
+            Value::Int(gk7),
+            Value::Int(110),
+            Value::Int(110),
+            Value::Int(1),
+        ],
+        day_d + 11,
+    );
+    let main_idx = envs110
+        .iter()
+        .position(|e| e.callback_name.as_deref() == Some(cb110.as_str()))
+        .expect("main_env for shop.buy");
+    assert_eq!(envs110[main_idx].err, "ok");
+    let bag_idx = envs110
+        .iter()
+        .position(|e| e.callback_name.as_deref() == Some("bag.update"))
+        .expect("bag.update push for shop.buy item");
+    let usr_idx = envs110
+        .iter()
+        .position(|e| e.callback_name.as_deref() == Some("user.updateUser"))
+        .expect("user.updateUser push for shop.buy");
+    assert!(
+        main_idx < bag_idx && bag_idx < usr_idx,
+        "shop.buy must deliver main_env ({main_idx}) < bag.update ({bag_idx}) < user.updateUser ({usr_idx})"
+    );
+
+    // Also buy daily-limited ware_type=1 id=42 (max_buy=1) on Day D.
+    c.call(
+        "shop.buy",
+        vec![
+            Value::Int(7),
+            Value::Int(gk7),
+            Value::Int(42),
+            Value::Int(42),
+            Value::Int(1),
+        ],
+        day_d + 12,
+    );
+
+    // #245 regression 2: Across UTC+7 midnight (Day D+1), ware_type=0 Quà id=110 stays bought=1
+    // (second buy fails), while ware_type=1 daily id=42 (max_buy=1) resets and succeeds again!
+    let s7_next = c.call("shop.getInfo", vec![Value::Int(7)], day_d1 + 10);
+    let gk7_next = s7_next
+        .get_field("goods_key")
+        .and_then(Value::as_i64)
+        .unwrap_or(0) as i32;
+    let (cb_dup, envs_dup) = c.call_raw(
+        "shop.buy",
+        vec![
+            Value::Int(7),
+            Value::Int(gk7_next),
+            Value::Int(110),
+            Value::Int(110),
+            Value::Int(1),
+        ],
+        day_d1 + 11,
+    );
+    let dup_env = envs_dup
+        .iter()
+        .find(|e| e.callback_name.as_deref() == Some(cb_dup.as_str()))
+        .expect("dup shop.buy reply");
+    assert_ne!(
+        dup_env.err, "ok",
+        "ware_type=0 Quà id=110 must stay sold out across UTC+7 midnight"
+    );
+    c.call(
+        "shop.buy",
+        vec![
+            Value::Int(7),
+            Value::Int(gk7_next),
+            Value::Int(42),
+            Value::Int(42),
+            Value::Int(1),
+        ],
+        day_d1 + 12,
+    );
 
     let _ = std::fs::remove_dir_all(&tmp_dir);
 }

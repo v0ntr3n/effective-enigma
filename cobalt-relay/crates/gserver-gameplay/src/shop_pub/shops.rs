@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::OnceLock;
 
-use rustc_hash::FxHashMap;
+use rustc_hash::{FxHashMap, FxHashSet};
 
 use crate::mail::{grant_rewards_to_player, RewardEntry};
 use crate::player::{BagDelta, BagState, PlayerState};
@@ -21,7 +21,14 @@ use super::{
 
 struct ShopStaticData {
     wares: FxHashMap<(u32, bool, u32), StaticWareRow>,
+    lifetime_wares: FxHashSet<(u32, bool, u32)>,
     catalogs: FxHashMap<u32, Vec<StaticWareRow>>,
+}
+
+pub(super) fn is_static_lifetime_ware(shop_type: u32, is_time_machine: bool, ware_id: u32) -> bool {
+    shop_static_data()
+        .lifetime_wares
+        .contains(&(shop_type, is_time_machine, ware_id))
 }
 
 fn shop_static_data() -> &'static ShopStaticData {
@@ -32,6 +39,7 @@ fn shop_static_data() -> &'static ShopStaticData {
             .split_once("\n---CATALOG---\n")
             .expect("catalog section in shop_wares.tsv.zlib");
         let mut wares = FxHashMap::with_capacity_and_hasher(4096, Default::default());
+        let mut lifetime_wares = FxHashSet::with_capacity_and_hasher(128, Default::default());
         for line in wares_part.lines() {
             let mut it = line.split('\t');
             let (
@@ -58,7 +66,12 @@ fn shop_static_data() -> &'static ShopStaticData {
             else {
                 continue;
             };
-            wares.insert((st, tm != 0, id), (id, rt, tid, qty, pt, pr, lim, 0, 0, 0));
+            let is_lifetime = it.next().and_then(|s| s.parse::<u8>().ok()).unwrap_or(0) != 0;
+            let key = (st, tm != 0, id);
+            wares.insert(key, (id, rt, tid, qty, pt, pr, lim, 0, 0, 0));
+            if is_lifetime {
+                lifetime_wares.insert(key);
+            }
         }
         let mut catalogs: FxHashMap<u32, Vec<StaticWareRow>> =
             FxHashMap::with_capacity_and_hasher(32, Default::default());
@@ -97,7 +110,11 @@ fn shop_static_data() -> &'static ShopStaticData {
                 .or_default()
                 .push((id, rt, tid, qty, pt, pr, lim, nk, ntid, nqty));
         }
-        ShopStaticData { wares, catalogs }
+        ShopStaticData {
+            wares,
+            lifetime_wares,
+            catalogs,
+        }
     })
 }
 

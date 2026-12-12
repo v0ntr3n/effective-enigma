@@ -867,3 +867,60 @@ fn shop_batch_1000_tower_reconcile_and_mua_nhanh_persistence() {
         .iter()
         .any(|o| o.get("id").and_then(DtoValue::as_u32) == Some(128)));
 }
+
+#[test]
+fn shop_daily_rollover_preserves_only_ware_type_zero_lifetime_offers() {
+    let mut shop = ShopEngine::new();
+    let mut p = PlayerState::new(915, "RolloverShopper", 1);
+    p.level = 200;
+    p.vip = 16;
+    p.gold = 5_000_000;
+    p.copper = 50_000_000;
+    p.arena_coin = 5_000_000;
+    p.tower_num = 5_000_000;
+    p.clan_contri = 5_000_000;
+
+    let day_d = 1_780_000_000u64;
+    let day_d1 = day_d + 86_400;
+
+    // 1. Shop Trang Bi (st=7): buy BOTH lifetime Quà id=110 (ware_type=0, max_buy=1)
+    //    AND daily-limited id=42 (ware_type=1, max_buy=1, Mảnh Trang Sức Kim Hồn)
+    let _ = shop.get_info(915, 7, day_d);
+    let _ = shop.buy(&mut p, 7, "0", 110, 110, 1, day_d).unwrap();
+    let _ = shop.buy(&mut p, 7, "0", 42, 42, 1, day_d).unwrap();
+    assert!(shop.buy(&mut p, 7, "0", 110, 110, 1, day_d).is_err());
+    assert!(shop.buy(&mut p, 7, "0", 42, 42, 1, day_d).is_err());
+
+    // 2. Arena Shop (st=2): lifetime id=101 (ware_type=0) vs daily max_buy=1 id=27 (ware_type=1)
+    let _ = shop.get_info(915, 2, day_d);
+    let _ = shop.buy(&mut p, 2, "0", 101, 101, 1, day_d).unwrap();
+    let _ = shop.buy(&mut p, 2, "0", 27, 27, 1, day_d).unwrap();
+
+    // 3. Clan Shop (st=5): lifetime id=101 (ware_type=0) vs daily max_buy=1 id=10 (ware_type=1)
+    let _ = shop.get_info(915, 5, day_d);
+    let _ = shop.buy(&mut p, 5, "0", 101, 101, 1, day_d).unwrap();
+    let _ = shop.buy(&mut p, 5, "0", 10, 10, 1, day_d).unwrap();
+
+    // 4. TM Tower Shop (st=7, is_tm=true): lifetime id=901 (ware_type=0)
+    let _ = shop.get_info_ext(915, 7, true, day_d);
+    let _ = shop
+        .buy_ext(&mut p, 7, true, "0", 901, 901, 1, day_d)
+        .unwrap();
+
+    // Rollover across UTC+7 midnight for both Mainline and TM
+    shop.rollover_daily(915, false, day_d1);
+    shop.rollover_daily(915, true, day_d1);
+
+    // Lifetime ware_type=0 offers MUST stay sold out on Day D+1
+    assert!(shop.buy(&mut p, 7, "0", 110, 110, 1, day_d1).is_err());
+    assert!(shop.buy(&mut p, 2, "0", 101, 101, 1, day_d1).is_err());
+    assert!(shop.buy(&mut p, 5, "0", 101, 101, 1, day_d1).is_err());
+    assert!(shop
+        .buy_ext(&mut p, 7, true, "0", 901, 901, 1, day_d1)
+        .is_err());
+
+    // Daily ware_type=1 offers with max_buy=1 MUST reset and be buyable again on Day D+1!
+    assert!(shop.buy(&mut p, 7, "0", 42, 42, 1, day_d1).is_ok());
+    assert!(shop.buy(&mut p, 2, "0", 27, 27, 1, day_d1).is_ok());
+    assert!(shop.buy(&mut p, 5, "0", 10, 10, 1, day_d1).is_ok());
+}

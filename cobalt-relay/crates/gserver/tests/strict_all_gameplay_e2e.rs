@@ -613,6 +613,10 @@ fn strict_all_12_domains_gameplay_security_and_wal_recovery() {
 
     client_a.ok_all(&[
         ("arena.quickChallenge", vargs![16, 15]),
+        ("arena.quickChallenge", vargs![15, 16]),
+        ("arena.quickChallenge", vargs![15, 16]),
+        ("arena.quickChallenge", vargs![15, 16]),
+        ("arena.quickChallenge", vargs![15, 16]),
         ("arena.buyChallengeTimes", vargs![2]),
         ("arena.fetchChallengeNumReward", vargs![1]),
     ]);
@@ -2256,6 +2260,10 @@ fn wave2_all_playable_modes_pipelined_resilience_and_b08_b19_restart_e2e() {
         ("arena.enterArena", vargs![]),
         ("arena.getRankList", vargs![]),
         ("arena.challenge", vargs![1]),
+        ("arena.challenge", vargs![2]),
+        ("arena.challenge", vargs![2]),
+        ("arena.challenge", vargs![2]),
+        ("arena.challenge", vargs![2]),
         ("arena.buyChallengeTimes", vargs![1]),
         ("arena.fetchChallengeNumReward", vargs![1]),
         ("timeMachineArena.getArenaInfo", vargs![]),
@@ -3521,6 +3529,9 @@ fn m3_core_gameplay_hardening_all_rpcs_dual_socket_and_wal_restart_e2e() {
     // Task 7: Mutate Arena, Mail, Reward, Shop, Online, DailyTask before cold restart
     client.ok_all(&[
         ("arena.challenge", vargs![pos_after_qc as i32, 14]),
+        ("arena.quickChallenge", vargs![14, 15]),
+        ("arena.quickChallenge", vargs![14, 15]),
+        ("arena.quickChallenge", vargs![14, 15]),
         ("arena.fetchChallengeNumReward", vargs![1]),
     ]);
     let mail_send = client.ok(

@@ -211,9 +211,42 @@ pub fn assemble_ordered_caller_envelopes(
     main_env: S2cEnvelope,
     pushes: Vec<S2cEnvelope>,
 ) -> Vec<S2cEnvelope> {
+    assemble_ordered_caller_envelopes_for_method("", main_env, pushes)
+}
+
+pub fn assemble_ordered_caller_envelopes_for_method(
+    norm_method: &str,
+    main_env: S2cEnvelope,
+    pushes: Vec<S2cEnvelope>,
+) -> Vec<S2cEnvelope> {
     let mut out = Vec::with_capacity(1 + pushes.len());
+    let mut post_item_pushes = Vec::new();
     let mut post_pushes = Vec::new();
+    let post_bag_and_hero = matches!(
+        norm_method,
+        "shop.buy"
+            | "shop.quickBuy"
+            | "babeltowerShop.buy"
+            | "timeMachineTrader.buy"
+            | "activityShop.buy"
+    );
     for p in pushes {
+        if post_bag_and_hero
+            && matches!(
+                p.callback_name.as_deref(),
+                Some(
+                    "bag.update"
+                        | "tmBag.update"
+                        | "hero.add"
+                        | "tmHero.add"
+                        | "re.hero.new"
+                        | "re.tmHero.new"
+                )
+            )
+        {
+            post_item_pushes.push(p);
+            continue;
+        }
         if matches!(
             p.callback_name.as_deref(),
             Some(
@@ -279,6 +312,7 @@ pub fn assemble_ordered_caller_envelopes(
         }
     }
     out.push(main_env);
+    out.extend(post_item_pushes);
     out.extend(post_pushes);
     out
 }

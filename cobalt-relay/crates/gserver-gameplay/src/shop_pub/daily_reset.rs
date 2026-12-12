@@ -9,15 +9,16 @@ use super::{
     TimeMachineTraderEngine,
 };
 
-/// Returns `true` when an offer represents a permanent one-time lifetime milestone reward
-/// (e.g., Arena rank reward, Tower floor reward, Fashion/Costume unlock) that MUST NOT reset daily.
+/// Returns `true` when an offer is an authentic `ware_type == 0` permanent one-time lifetime
+/// milestone reward (`Quà` tab in Arena / Guild / Tower / TM Tower) that MUST NOT reset daily.
+/// Normal daily offers (`ware_type == 1`) always reset at UTC+7 midnight even when `max_buy == 1`.
 #[inline]
 pub(super) fn is_lifetime_shop_offer(
     shop_type: u32,
-    cfg: ShopTypeConfig,
+    is_time_machine: bool,
     offer: &ShopOffer,
 ) -> bool {
-    !cfg.is_random_refresh && shop_type != 1 && shop_type != 8 && offer.max_buy == 1
+    super::shops::is_static_lifetime_ware(shop_type, is_time_machine, offer.id)
 }
 
 impl ShopEngine {
@@ -46,7 +47,7 @@ impl ShopEngine {
         sheet.free_num = cfg.free_upper_limit;
         sheet.last_free_num_time = now_ts;
         for offer in &mut sheet.offers {
-            if !is_lifetime_shop_offer(sheet.shop_type, cfg, offer) {
+            if !is_lifetime_shop_offer(sheet.shop_type, sheet.is_time_machine, offer) {
                 offer.bought = 0;
             }
         }
