@@ -117,11 +117,11 @@ Label_fightCd=a.panel:getUIByName("Label_fightCd")a.Image_fightCd=a.panel:getUIB
 _startSecTimer()end function _timerCallBack(a)a:_updateScheduleTimerLabels(a.Label_stateTimeDes,a.Label_stateTime)local b=g.
 timeManager:getServerTime()-g.mainData_TM.worldChampionData:getFight32Time()a.fightCd=a.fightCd or g.databaseManager.
 worldChampionConfigReader:getDbByKey("fight_cd")if b>a.fightCd then a.Image_fightCd:setVisible(false)else a.Image_fightCd:
-setVisible(true)a.Label_fightCd:setText(a.fightCd-b)end end function _refreshPanel(a)if a._curGrade==a.proxy:getCurGrade()
+setVisible(true)a.Label_fightCd:setText(a.fightCd-b)end end function _refreshPanel(a)if not a.panel then return end if a._curGrade==a.proxy:getCurGrade()
 then return end a._curGrade=a.proxy:getCurGrade()a._selectIdex=a.proxy:getMainGetPos()or 1 a:_goTargetPage(a._selectIdex,true
 )a.Label_rank_name:setText(a.proxy:getGradeDataByID(a._curGrade)["rank_name"])end function _goTargetPage(a,b,c)if a._cruPage
-and a._cruPage==b and not c then return end if a._cruPage then a._selectTb[a._cruPage]:setVisible(false)end a._cruPage=b a.
-_selectTb[a._cruPage]:setVisible(true)a:_freshBtnVisible()a.proxy:getPageInfo(a._cruPage,function()a:_freshHeroShow()end)end
+and a._cruPage==b and not c then return end if a._cruPage and a._selectTb and a._selectTb[a._cruPage]then a._selectTb[a._cruPage]:setVisible(false)end a._cruPage=b if a._selectTb and a._selectTb[a._cruPage]then a.
+_selectTb[a._cruPage]:setVisible(true)end a:_freshBtnVisible()a.proxy:getPageInfo(a._cruPage,function()a:_freshHeroShow()end)end
 _B(_M,"_freshBtnVisible",2894)function _freshHeroShow(a)local b=(a._cruPage-1)*PAGE_HASNUM+1 local c=a._cruPage*PAGE_HASNUM
 local d=g.mainData_TM.worldChampionData:getHeroData()a:_crlaerHero()a._heroItemMap={}local e=0 for f=b,c do local h=a.
 WorldChampionHeroItem:new()h:resetData(d[f])e=e+1 a.panel:getUIByName("Panel_order"..e):addChild(h)a._heroItemMap[f]=h end

@@ -512,7 +512,7 @@ a.id]})end S[3564]=function(a)g.network:sendMsg(a:methodName(),function(b,c)a:pa
 super.backScene(a)if a._normalSp then a._normalSp:recheckData()end a._bgSound=AudioEngine.playEffectByID(100)end S[3566]
 =function(a)super.ctor(a)a._proxy=CleanBattleBossProxy:ins()a._dataClass=g.mainData.cleanBattleBossData a:initCellUI()
 end S[3567]=function(a)super.ctor(a)a._proxy=LegionCrossFreightProxy:ins()a._dataClass=g.mainData.legionCrossFreightData
-a:initCellUI()end S[3568]=function(a)super.ctor(a)a.attrMap={}a.equipAttrMap={}a.titleData={}a:initRedPData()end S[3569]
+a:initCellUI()end S[3568]=function(a)super.ctor(a)a.attrMap={}a.equipAttrMap={}a.titleData={}a.typeMap={{},{},{},{}}a:initRedPData()end S[3569]
 =function(a)super.ctor(a,options,args)a._lst_send_success=true a._proxy=SwapProxy:ins()a:dataReady()end S[3570]=function(
 a)super.removeNote(a)if hasNotification(g.noteConst.ARM_DEVELOP_BAG_UPDATE,a)then removeNotification(g.noteConst.ARM_DEVELOP_BAG_UPDATE,
 a)end end S[3571]=function(a)super.upToTopLayer(a)a._stopHeroNoter=false if a._heroIsChange==true then a:update_Items()a._heroIsChange

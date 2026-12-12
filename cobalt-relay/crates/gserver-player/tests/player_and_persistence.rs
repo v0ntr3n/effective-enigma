@@ -589,7 +589,11 @@ fn test_44_furnace_refinery_reborn_hero_arm_treasure_awake_spirit_pet_godarm_pil
         .refinery_reborn(RefineryRebornKind::Dress, 1, None, false, 125)
         .unwrap();
     assert_eq!(p.dress_info[&1], 1);
-    assert_eq!(rb_dress.reward_items.get(&10_015), Some(&15));
+    assert_eq!(rb_dress.reward_items.get(&10_015), Some(&30));
+    assert_eq!(
+        rb_dress.reward_currencies.get(&CurrencyType::Copper),
+        Some(&30_000)
+    );
 }
 #[test]
 fn test_pillar_2_2_1_tm_scope_hard_isolation_no_mainline_fallback() {

@@ -405,9 +405,9 @@ impl PlayerProfile {
                             "dress item is already Lv.1".into(),
                         ));
                     }
-                    *reward_items.entry(10_015).or_insert(0) += (lv - 1) * 5;
-                    *reward_currencies.entry(CurrencyType::Copper).or_insert(0) +=
-                        u64::from(lv - 1) * 10_000;
+                    let (ess, cop) = super::dress_reborn_refund(lv);
+                    *reward_items.entry(10_015).or_insert(0) += ess;
+                    *reward_currencies.entry(CurrencyType::Copper).or_insert(0) += cop;
                     if !preview_only {
                         if reborn_gold_cost > 0 {
                             self.consume_currency(CurrencyType::Gold, reborn_gold_cost, now_ts)?;
@@ -430,9 +430,9 @@ impl PlayerProfile {
                             "dress is already Lv.1".into(),
                         ));
                     }
-                    *reward_items.entry(10_015).or_insert(0) += (lv - 1) * 5;
-                    *reward_currencies.entry(CurrencyType::Copper).or_insert(0) +=
-                        u64::from(lv - 1) * 10_000;
+                    let (ess, cop) = super::dress_reborn_refund(lv);
+                    *reward_items.entry(10_015).or_insert(0) += ess;
+                    *reward_currencies.entry(CurrencyType::Copper).or_insert(0) += cop;
                     if !preview_only {
                         if reborn_gold_cost > 0 {
                             self.consume_currency(CurrencyType::Gold, reborn_gold_cost, now_ts)?;

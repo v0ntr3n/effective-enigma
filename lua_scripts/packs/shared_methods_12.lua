@@ -302,11 +302,11 @@ e]=true end end for h,i in pairs(b["unionInfo"]["union_arm_map"])do a.union_need
 m)if(b)then a.unionMap[b["htid"]]=true a.unionMap[b["record"]["prototype"]]=true a.htidMap_partner[b["htid"]]=true end
 end for n,o in pairs(a.buddy)do b=g.mainData.herosData:getHeroInfo(o)if(b)then a.unionMap[b["htid"]]=true a.unionMap[b[
 "record"]["prototype"]]=true a.htidMap_buddy[b["htid"]]=true end end end S[8287]=function(a)local b=a._dataClass._newCartQuality[
-a._type]local c=a._dataClass:getCartConfigDataByType(a._type)a._tempInfo.cart_tid=c[b].id Logger.showTrace(string.format(
-"%d --> tid=%s",b,tostring(a._tempInfo.cart_tid)))a._proxy:funcTip("当前多人镖车具体数据 当前type="..a._type,a._dataClass._tempNewCartInfo)
-local d=a._dataClass:getCartConfigDataById(a._tempInfo.cart_tid)for e=1,4 do a._carriageTable[e]:setData(5-e)end a._carriageTable[
-5]:setData(0)local f=a._tempInfo.defender for h=1,3 do a._tempWidgetTable[h]:setData(f[h],h)end local i=a._dataClass._configDbReader:getRowById(
-1)local j=a._dataClass._configDbReader:getRowById(1).team_free_refresh local k=a._dataClass._refreshNum[a._type]Logger.showTrace(
+a._type]local c=a._dataClass:getCartConfigDataByType(a._type)local cRow=c and(c[b]or c[1])if not cRow then return end a._tempInfo.cart_tid=cRow.id Logger.showTrace(string.format(
+"%d --> tid=%s",b or 1,tostring(a._tempInfo.cart_tid)))a._proxy:funcTip("当前多人镖车具体数据 当前type="..a._type,a._dataClass._tempNewCartInfo)
+local d=a._dataClass:getCartConfigDataById(a._tempInfo.cart_tid)if not d then return end for e=1,4 do a._carriageTable[e]:setData(5-e)end a._carriageTable[
+5]:setData(0)local f=a._tempInfo.defender or{}for h=1,3 do a._tempWidgetTable[h]:setData(f[h],h)end local i=a._dataClass._configDbReader:getRowById(
+1)local j=a._dataClass._configDbReader:getRowById(1).team_free_refresh local k=(a._dataClass._refreshNum and a._dataClass._refreshNum[a._type])or 0 Logger.showTrace(
 string.format("刷新次数/免费次数：%d/%d",k,j))local l=i.team_item_refresh[1]a._refreshCost=l[3]a.img_refreshItem:setVisible(j<=k)
 a.lb_refreshCost:setVisible(j<=k)a.lb_refreshCost:setText(a._refreshCost)a.lb_quality:setText(d.cart_quality)local m=d.cart_color[
 1]a.lb_des:setColor(ccc3(m[1],m[2],m[3]))a.lb_quality:setColor(ccc3(m[1],m[2],m[3]))Logger.showTrace("\n\n当前刷新道具数量："..g.mainData.bagData:getNumByTempId(
@@ -1872,27 +1872,27 @@ local n,o=a.progress_record["progress_new_item_id"][1][1],a.progress_record["pro
 true)a.image_plus3:setVisible(true)a.label_num3:setVisible(true)local p=g.mainData.bagData:getNumByTempId(n)a.label_num3:setText(
 string.format("%s/%s",p,o))local q=p<o a["slot_3"]:setIconOpacity(q)a.image_plus3:setVisible(q)if(q)then a.label_num3:setColor(
 ccc3(0xdc,0x37,0x37))else a.label_num3:setColor(ccc3(0xce,0xba,0xad))end else a["slot_3"]._ui:setVisible(false)a.image_plus3:setVisible(
-false)a.label_num3:setVisible(false)end end S[8424]=function(a)local b=a.titleType local c if b<=3 or b==7 then local d=
+false)a.label_num3:setVisible(false)end end S[8424]=function(a)local b=a.titleType local c if b<=3 or b==7 then if playerTitleData._ensureTitleMap then playerTitleData:_ensureTitleMap()end local d=
 playerTitleData:getEquipData(1)local e=playerTitleData:getEquipData(2)if d then local f=d.titleCData a.showName:setText(
 f.name)a.showName:setColor(ccc3(g.qualityColourConst.getColourByQualityId(f.quality)))else a.showName:setText(lang(
 "ui_822"))a.showName:setColor(ccc3(0xff,0xc8,0x5c))end if e then local h=e.titleCData a.attrName:setText(h.name)a.attrName:setColor(
 ccc3(g.qualityColourConst.getColourByQualityId(h.quality)))a.equipAttrLab:setText(a:getStrByAttrList(h.equip_attr))else
-a.attrName:setText(lang("ui_822"))a.attrName:setColor(ccc3(0xff,0xc8,0x5c))a.equipAttrLab:setText(lang("ui_2017"))end c=
-a.filterData or playerTitleData.typeMap[b==7 and 4 or b]playerTitleData:sortTitleList(c)a.mainLVA:resetData(c)a.profile:setVisible(
+a.attrName:setText(lang("ui_822"))a.attrName:setColor(ccc3(0xff,0xc8,0x5c))a.equipAttrLab:setText(lang("ui_2017"))end local ptm=(playerTitleData.typeMap and playerTitleData.typeMap[b==7 and 4 or b])or{}c=
+a.filterData or ptm playerTitleData:sortTitleList(c)a.mainLVA:resetData(c)a.profile:setVisible(
 true)a.heroProfile:setVisible(false)if not a.profileData then local i=g.mainData.userdata local j={utid=i.utid,size=80,
 quality=g.mainData.herosData:getMajorHeroInfo():getQuality(),fashionId=i.dress_id,frameId=i.avatar_id,}a.profileData=j
 end if playerTitleData.equipShow==0 then a.profileData.title_id=nil else a.profileData.title_id=playerTitleData.equipShow
-end a.profile:setData(a.profileData)else c=a.filterData or heroTitleData.typeMap[b-3]heroTitleProxy:sortTitleList(c)a.mainLVA:resetData(
-c)a.profile:setVisible(false)a.heroProfile:setVisible(true)local k=heroTitleData.showId or heroTitleData.typeMap[b-3][1]
-local l=heroTitleData.titleData[k]local m=g.mainData.heroFormationData:getHeroInfoByPrototype(l.titleSData.prototype)
-local n=heroTitleData.equipTitle[l.titleSData.prototype]local o=heroTitleData.equipAttrTitle[l.titleSData.prototype]if m
-then a.heroProfile:setHeroInfo(m,80)else local p=l.titleSData.default_profile_htid a.heroProfile:setHtid(p,80)end if n
+end a.profile:setData(a.profileData)else if heroTitleData._ensureTitleMap then heroTitleData:_ensureTitleMap()end local htm=(heroTitleData.typeMap and heroTitleData.typeMap[b-3])or{}c=a.filterData or htm heroTitleProxy:sortTitleList(c)a.mainLVA:resetData(
+c)a.profile:setVisible(false)a.heroProfile:setVisible(true)local k=heroTitleData.showId or htm[1]
+local l=k and heroTitleData.titleData and heroTitleData.titleData[k]if l and l.titleSData then local m=g.mainData.heroFormationData:getHeroInfoByPrototype(l.titleSData.prototype)
+local n=heroTitleData.equipTitle and heroTitleData.equipTitle[l.titleSData.prototype]local o=heroTitleData.equipAttrTitle and heroTitleData.equipAttrTitle[l.titleSData.prototype]if m
+then a.heroProfile:setHeroInfo(m,80)else local p=l.titleSData.default_profile_htid a.heroProfile:setHtid(p,80)end if n and heroTitleData.titleData[n]
 then local q=heroTitleData.titleData[n].titleSData a.heroProfile:setTitleId(n)a.showName:setText(q.name)a.showName:setColor(
 ccc3(g.qualityColourConst.getColourByQualityId(q.quality)))else a.heroProfile:setTitleId()a.showName:setText(lang(
-"ui_822"))a.showName:setColor(ccc3(0xff,0xc8,0x5c))end if o then local r=heroTitleData.titleData[o].titleSData a.attrName:setText(
+"ui_822"))a.showName:setColor(ccc3(0xff,0xc8,0x5c))end if o and heroTitleData.titleData[o]then local r=heroTitleData.titleData[o].titleSData a.attrName:setText(
 r.name)a.attrName:setColor(ccc3(g.qualityColourConst.getColourByQualityId(r.quality)))a.equipAttrLab:setText(a:getStrByAttrList(
 r.equip_attr))else a.attrName:setText(lang("ui_822"))a.attrName:setColor(ccc3(0xff,0xc8,0x5c))a.equipAttrLab:setText(
-lang("ui_2017"))end a.heroProfile:refreshPlayerTitle()end end S[8425]=function(a)if(ArmConst.isArm(a.arm.type))then
+lang("ui_2017"))end else a.heroProfile:setTitleId()a.showName:setText(lang("ui_822"))a.showName:setColor(ccc3(0xff,0xc8,0x5c))a.attrName:setText(lang("ui_822"))a.attrName:setColor(ccc3(0xff,0xc8,0x5c))a.equipAttrLab:setText(lang("ui_2017"))end a.heroProfile:refreshPlayerTitle()end end S[8425]=function(a)if(ArmConst.isArm(a.arm.type))then
 local b={1,4,5,9}local c,d=a.arm["star_rank"],a.arm["star_level"]local e,f=a.arm:getStarRankAndLevelWithLevelIndex(a.arm[
 "star_level_index"]+1)local h=a.arm:getStarAttrMapTemp(a.arm["star_rank"],a.arm["star_level_index"])local i=a.arm:getStarAttrMapTemp(
 e,a.arm["star_level_index"]+1)a.value_add={}local j=0 for k,l in ipairs(b)do local m=h[l]local n=i[l]if(n>0)then j=j+1 a[

@@ -33,13 +33,13 @@ pub use models::{
     LAST_DAILY_RESET_DAY_KEY, MAX_LUA_SAFE_INT, UTC7_OFFSET_SECS, VIP_RECHARGE_REQUIRE,
 };
 pub use mutations::{
-    ArmReinforceOutcome, ArmReinforceStep, ArmUpgradeOutcome, AwakeUpgradeOutcome,
-    BagExpandOutcome, ComposeHeroOutcome, ComposeItemOutcome, ExploreSoulOutcome, GodArmAction,
-    HeroEvolveVnsg2Outcome, HeroLevelUpOutcome, HeroLevelUpVnsg2Outcome, OpenBoxOutcome,
-    RefineryDecomposeKind, RefineryOutcome, RefineryRebornKind, RefinerySellKind,
-    RefinerySellOutcome, SellBagEntry, SellBagOutcome, SpiritReinforceOutcome,
-    TreasureReinforceOutcome, TreasureUpgradeOutcome, UseBagItemOutcome, UseItemEffect,
-    UseItemOutcome,
+    dress_level_cost, dress_reborn_refund, ArmReinforceOutcome, ArmReinforceStep,
+    ArmUpgradeOutcome, AwakeUpgradeOutcome, BagExpandOutcome, ComposeHeroOutcome,
+    ComposeItemOutcome, ExploreSoulOutcome, GodArmAction, HeroEvolveVnsg2Outcome,
+    HeroLevelUpOutcome, HeroLevelUpVnsg2Outcome, OpenBoxOutcome, RefineryDecomposeKind,
+    RefineryOutcome, RefineryRebornKind, RefinerySellKind, RefinerySellOutcome, SellBagEntry,
+    SellBagOutcome, SpiritReinforceOutcome, TreasureReinforceOutcome, TreasureUpgradeOutcome,
+    UseBagItemOutcome, UseItemEffect, UseItemOutcome,
 };
 pub use sqlite_db::{
     EventCatalogRow, GroupCommitStats, PlayerRankRow, SqliteDb, SqliteFlushHandle, TursoDb,

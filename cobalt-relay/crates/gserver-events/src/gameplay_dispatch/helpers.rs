@@ -36,6 +36,7 @@ pub(super) fn is_mutating_cross_guild_method(norm_method: &str) -> bool {
                 | "modifyQQ"
                 | "modifyIcon"
                 | "contribute"
+                | "upgradeBuild"
                 | "getReward"
         );
     }

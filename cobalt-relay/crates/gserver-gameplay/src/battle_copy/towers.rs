@@ -1150,8 +1150,22 @@ impl DotaTowerEngine {
         if normal_layer == 0 || normal_layer > max_layer || !Self::is_box_floor(normal_layer) {
             return Err("box_not_available");
         }
-        if is_open != 0 {
+        // Authentic dota_config.open_box_price: 1st free (0g), 2nd 10g, 3rd-4th 20g, 5th-6th 30g, 7th-10th 50g.
+        if is_open >= 10 {
             return Err("box_already_opened");
+        }
+        let open_cost: i64 = match is_open {
+            0 => 0,
+            1 => 10,
+            2..=3 => 20,
+            4..=5 => 30,
+            _ => 50,
+        };
+        if open_cost > 0 {
+            if player.gold < open_cost {
+                return Err("not_enough_gold");
+            }
+            player.gold -= open_cost;
         }
         let mut pushes = grant_rewards_to_player(
             player,
@@ -1161,7 +1175,7 @@ impl DotaTowerEngine {
             ],
             now_ts,
         )?;
-        self.players.entry(player.uid).or_default().is_open = 1;
+        self.players.entry(player.uid).or_default().is_open = is_open + 1;
         if let Some(field) = player.add_currency_by_price_type(10, 1_000) {
             pushes.push(PlayerState::build_user_update_push([field], now_ts));
         }

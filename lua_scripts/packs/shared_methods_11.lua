@@ -37,8 +37,8 @@ a)end S[7510]=function(a)a:addArmBg(a.arm["dbItem"]["id"],a.arm["dbItem"]["id"])
 "name"])a.label_name1:setColor(ccc3(g.qualityColourConst.getColourByQualityId(a.arm.dbItem.quality)))a.label_name2:setText(
 a.arm["dbItem"]["name"])a.label_name2:setColor(ccc3(g.qualityColourConst.getColourByQualityId(a.arm.dbItem.quality)))a.label_zizhi1:setText(
 a.arm.dbItem["item_class"])a.label_zizhi2:setText(a.arm.dbItem["item_class"])a:update()end S[7511]=function(a)local b=a._taskDbReader:getAllIds()
-table.sort(b,function(b,c)local d=b local e=c local f=a._taskRecord[tostring(d)].status local g=a._taskRecord[tostring(e)].status
-local h=a._taskDbReader:getRowById(d).order local i=a._taskDbReader:getRowById(e).order if f==3 then f=10 elseif f==2
+table.sort(b,function(b,c)local d=b local e=c local r1=a._taskRecord and a._taskRecord[tostring(d)]local r2=a._taskRecord and a._taskRecord[tostring(e)]local f=(r1 and r1.status)or 0 local g=(r2 and r2.status)or 0
+local rd1=a._taskDbReader:getRowById(d)local rd2=a._taskDbReader:getRowById(e)local h=(rd1 and rd1.order)or d local i=(rd2 and rd2.order)or e if f==3 then f=10 elseif f==2
 then f=-1 end if g==3 then g=10 elseif g==2 then g=-1 end if f~=g then return f<g else return h<i end end)return b end S[
 7512]=function(a)local b=a:getComposeTreasure()local c={}for d,e in ipairs(b)do local f=e.dbItem.quality if a:checkComposeQuality(
 f)then if c[f]==nil then c[f]={}end table.insert(c[f],e)end end local g={}for h,i in ipairsByKey(toarray(c))do if#i>=5
@@ -1001,8 +1001,8 @@ a.labelTips:setText(f~=lang("translate_3126")and f or"")a.labelCost:setText((e o
 if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._proxy=
 LegionCrossFreightProxy:ins()a._dataClass=g.mainData.legionCrossFreightData a._tempWidgetTable={}a._carriageTable={}a._type
 =c.type a._listView=nil a._curQuality=1 a._refreshCost=0 a._tempInfo=nil a._resourcesUI=nil a._tempInfo=a._dataClass:getTempNewCartInfo(
-a._type)if a._tempInfo==nil then a._tempInfo=a._dataClass:initTempNewCartInfo(a._type)end a._tempInfo.id=c.id a._tempInfo.cart_tid
-=c.cart_tid a._dataClass._newCartQuality[a._type]=c.cart_tid-(a._type-1)*5 a._dataClass._curTempNewCartType=a._type a:dataReady()
+a._type)if a._tempInfo==nil then a._tempInfo=a._dataClass:initTempNewCartInfo(a._type)end local tp=tonumber(a._type)or 1 local tid=tonumber(c.cart_tid)or((tp-1)*5+1)a._tempInfo.id=c.id a._tempInfo.cart_tid
+=tid a._dataClass._newCartQuality[tp]=math.max(1,tid-(tp-1)*5)a._dataClass._curTempNewCartType=tp a:dataReady()
 end S[7745]=function(a,b,c)local d=Label:create()d:setFontSize(22)d:setColor(ccc3(0xff,0xc8,0x5c))d:setAnchorPoint(ccp(0,
 0))d:setText(g.databaseManager.affixReader:getRowById(b)["display_name"]..":")local e=Label:create()e:setFontSize(22)e:setColor(
 ccc3(0xff,0xf8,0xd0))e:setAnchorPoint(ccp(0,0))e:setText(g.databaseManager.affixReader:getShowValue(b,c))local f=Layout:create()

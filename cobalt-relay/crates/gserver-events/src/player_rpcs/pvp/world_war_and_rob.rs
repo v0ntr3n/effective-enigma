@@ -61,13 +61,14 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
         // ====================================================================
         // 1. crossClanBattle (Thiên Quân Tranh Bá)
         // ====================================================================
-        "crossClanBattle.getMyInfo" => ctx.read_profile(|p| {
+        "crossClanBattle.getInfo" | "crossClanBattle.getMyInfo" => ctx.read_profile(|p| {
             let st = get_mode_state(p, "world_crossclan");
             let Some(mut j) = snap.rpc_rebased("crossClanBattle.getMyInfo", now_ts) else {
                 return vmap!("ret" => "ok", "round" => 1, "status" => 1);
             };
             if let PlayerJson::Object(ref mut obj) = j {
                 // Keep tournament in active open window instead of ended round=8/status=0.
+                obj.insert("ret".into(), PlayerJson::from("ok"));
                 obj.insert("round".into(), PlayerJson::from(1u32));
                 obj.insert("status".into(), PlayerJson::from(1u32));
                 if let Some(rt) = st.get("register_time").and_then(PlayerJson::as_u64) {

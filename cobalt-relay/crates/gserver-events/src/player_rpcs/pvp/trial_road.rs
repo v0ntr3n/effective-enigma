@@ -39,8 +39,8 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 })
             }
             "getEnemyInfo" => {
-                let road_id = arg_i64(req, 0).unwrap_or(1).clamp(1, 3) as u32;
-                let pos = arg_i64(req, 1).unwrap_or(1).clamp(1, 5) as u32;
+                let road_id = arg_i64(req, 0).unwrap_or(1).clamp(1, 4) as u32;
+                let pos = arg_i64(req, 1).unwrap_or(1).clamp(1, 3) as u32;
                 ctx.read_profile(|p| {
                     let st = p13_load_state(p, state_key);
                     let node = st
@@ -74,7 +74,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
             "attack" => {
                 let road_id = arg_i64(req, 0).unwrap_or(1) as u32;
                 let pos = arg_i64(req, 1).unwrap_or(1) as u32;
-                if !(1..=3).contains(&road_id) || !(1..=5).contains(&pos) {
+                if !(1..=4).contains(&road_id) || !(1..=3).contains(&pos) {
                     return rpc_err("invalid_trial_target");
                 }
                 let Some((atk, mut st)) = p13_prepare_attacker(ctx, state_key) else {
@@ -100,7 +100,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 }
                 let old_map_json = st
                     .get("va_map")
-                    .cloned()
+                    .map(sanitize_trial_road_map_json)
                     .unwrap_or_else(|| build_trial_road_map_json(atk_fc, atk_lv));
                 let cur_pass = old_map_json
                     .get(&road_id.to_string())

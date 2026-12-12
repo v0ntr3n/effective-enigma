@@ -308,8 +308,8 @@ a._normalRewardIcon={}a._proxy:clearWidgetTable(a._advancedRewardIcon)a._advance
 e]and a._normalRewardWidget[e]then local f=g.priceIconFactory:createIconByTable(a.data.sign_in_reward[e],4,true,g.priceTypeConst.TIPS_TYPE_CLICK,
 false,true)a._normalRewardIcon[e]=f a._normalRewardWidget[e].rewardPanel:addChild(f)end if a.data.advanced_sign_reward[e]
 and a._advancedRewardWidget[e]then local h=g.priceIconFactory:createIconByTable(a.data.advanced_sign_reward[e],4,true,g.priceTypeConst.TIPS_TYPE_CLICK,
-false,true)a._advancedRewardIcon[e]=h a._advancedRewardWidget[e].rewardPanel:addChild(h)end end local i=a._dataClass._signRewardRecord[
-b]a.lb_w8ForSign:setVisible(false)a.btn_sign:setVisible(false)a.btn_recv:setVisible(false)a.btn_reSign:setVisible(false)
+false,true)a._advancedRewardIcon[e]=h a._advancedRewardWidget[e].rewardPanel:addChild(h)end end local i=(a._dataClass._signRewardRecord and a._dataClass._signRewardRecord[
+b])or{sign=false,rare=false}a.lb_w8ForSign:setVisible(false)a.btn_sign:setVisible(false)a.btn_recv:setVisible(false)a.btn_reSign:setVisible(false)
 local j=-1 if not i.sign then if a.data.sign_day>a._dataClass._today then a.lb_w8ForSign:setVisible(true)a.lb_w8ForSign:setText(
 lang("ui_4730"))j=0 elseif a.data.sign_day<a._dataClass._today then a.btn_reSign:setVisible(true)j=-1 else a.btn_sign:setVisible(
 true)j=1 end else if not i.rare and a._dataClass:isVip(1)then a.btn_recv:setVisible(true)j=2 else a.lb_w8ForSign:setVisible(

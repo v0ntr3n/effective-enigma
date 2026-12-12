@@ -369,10 +369,38 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
         "guildWar.getCityList" => rpc_ok(snap_amf("guildWar.getCityList", now_ts)),
         "guildWar.getBaseData" => rpc_ok(snap_amf("guildWar.getBaseData", now_ts)),
         "guildWar.getAllSignupNum" => rpc_ok(snap_amf("guildWar.getAllSignupNum", now_ts)),
-        "guildWar.getSignUpList"
-        | "guildWar.getArrCitySignUpList"
-        | "guildWar.getWarInfo"
-        | "guildWar.getLastWarInfo" => rpc_ok(Value::empty_array()),
+        "guildWar.getSignUpList" | "guildWar.getArrCitySignUpList" | "guildWar.getLastWarInfo" => {
+            rpc_ok(Value::empty_array())
+        }
+        "guildWar.getWarInfo" => {
+            let city_id = arg_u64_loose(req, 0).unwrap_or(1) as i32;
+            ctx.read_profile(|p| {
+                let atk = vmap!(
+                    "guild_id" => 10_001,
+                    "guild_name" => p.uname.as_str(),
+                    "guild_icon" => 1,
+                    "fight_force" => u64_to_amf3(p.fc.max(250_000)),
+                    "server_id" => p.server_id.max(1) as i32,
+                );
+                let def = vmap!(
+                    "guild_id" => 10_002,
+                    "guild_name" => "ThủThànhQuân",
+                    "guild_icon" => 2,
+                    "fight_force" => 650_000,
+                    "server_id" => 1,
+                );
+                Value::map([(
+                    "1".to_owned(),
+                    vmap!(
+                        "city_id" => city_id,
+                        "is_over" => false,
+                        "winner" => 0,
+                        "attack_guild" => atk,
+                        "defend_guild" => def,
+                    ),
+                )])
+            })
+        }
         "guildWar.getGuildSignUpList" => ctx.read_profile(|p| {
             let st = get_mode_state(p, "world_guildwar");
             let signed: Vec<Value> = st_obj(&st, "signed")

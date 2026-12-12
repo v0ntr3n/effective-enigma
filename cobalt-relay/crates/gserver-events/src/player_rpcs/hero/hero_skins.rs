@@ -3,6 +3,72 @@
 
 use super::*;
 
+/// Authentic `skin.db::heroSkin_config.item_order` EXP per material template ID.
+fn hero_skin_item_exp(tid: u32) -> u64 {
+    match tid {
+        18_234 => 15,
+        18_235 => 3_000,
+        19_062 => 20,
+        19_063 => 4_000,
+        19_108 => 25,
+        19_109 => 10_000,
+        19_141 => 30,
+        19_142 => 6_000,
+        _ => 15,
+    }
+}
+
+/// Authentic `dress_hero.db::dress_hero.strength_item_use` EXP needed for `lv -> lv + 1`
+/// (`240, 264, 288, 312, ...` = `240 + 24 * lv`).
+fn hero_skin_level_need_exp(lv: u32) -> u64 {
+    240 + u64::from(lv) * 24
+}
+
+fn hero_skin_total_exp_for_level(lv: u32, cur_exp: u64) -> u64 {
+    let mut sum = cur_exp;
+    for l in 0..lv {
+        sum = sum.saturating_add(hero_skin_level_need_exp(l));
+    }
+    sum
+}
+
+/// Computes `(tid, qty)` items refunded on `heroSkin.reborn` / `rebornCostShow`.
+fn hero_skin_reborn_items(entry: &BTreeMap<String, PlayerJson>) -> Vec<(u32, u32)> {
+    if let Some(spent) = entry.get("spent_items").and_then(PlayerJson::as_object) {
+        let items: Vec<(u32, u32)> = spent
+            .iter()
+            .filter_map(|(k, v)| {
+                let tid = k.parse::<u32>().ok()?;
+                let qty = v.as_u64()? as u32;
+                (tid > 0 && qty > 0).then_some((tid, qty))
+            })
+            .collect();
+        if !items.is_empty() {
+            return items;
+        }
+    }
+    let lv = entry.get("lv").and_then(PlayerJson::as_u64).unwrap_or(0) as u32;
+    let cur_exp = entry
+        .get("cur_exp")
+        .and_then(PlayerJson::as_u64)
+        .unwrap_or(0);
+    let mut rem = hero_skin_total_exp_for_level(lv, cur_exp);
+    if rem == 0 {
+        return Vec::new();
+    }
+    let mut out = Vec::new();
+    let big = (rem / 3_000) as u32;
+    if big > 0 {
+        out.push((18_235, big));
+        rem %= 3_000;
+    }
+    let small = rem.div_ceil(15) as u32;
+    if small > 0 {
+        out.push((18_234, small));
+    }
+    out
+}
+
 pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> RpcResult {
     let now_ts = ctx.now_ts;
     match m {
@@ -57,11 +123,31 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                             hero.dress_id = skin_id;
                         }
                     }
-                    if skin_id > 0 {
+                    if mode == 1 {
                         let mut skins = load_json_map(p, "hero_skins");
-                        if mode == 1 {
-                            clear_skin_pos_for_slot(&mut skins, form_pos);
+                        clear_skin_pos_for_slot(&mut skins, form_pos);
+                        if (1..=6).contains(&form_pos) {
+                            p.formation.attr_skins.remove(&(form_pos as u8));
                         }
+                        if skin_id > 0 {
+                            let key = skin_id.to_string();
+                            let mut entry = skins
+                                .get(&key)
+                                .and_then(PlayerJson::as_object)
+                                .cloned()
+                                .unwrap_or_default();
+                            ensure_skin_entry_defaults(&mut entry, skin_id);
+                            entry.insert("pos".into(), PlayerJson::from(form_pos));
+                            p.formation.attr_skins.retain(|_, &mut sid| sid != skin_id);
+                            if (1..=6).contains(&form_pos) {
+                                p.formation.attr_skins.insert(form_pos as u8, skin_id);
+                            }
+                            skins.insert(key, PlayerJson::Object(entry));
+                        }
+                        p.va_config
+                            .insert("hero_skins".into(), PlayerJson::Object(skins));
+                    } else if skin_id > 0 {
+                        let mut skins = load_json_map(p, "hero_skins");
                         let key = skin_id.to_string();
                         let mut entry = skins
                             .get(&key)
@@ -69,13 +155,6 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                             .cloned()
                             .unwrap_or_default();
                         ensure_skin_entry_defaults(&mut entry, skin_id);
-                        if mode == 1 {
-                            entry.insert("pos".into(), PlayerJson::from(form_pos));
-                            p.formation.attr_skins.retain(|_, &mut sid| sid != skin_id);
-                            if (1..=6).contains(&form_pos) {
-                                p.formation.attr_skins.insert(form_pos as u8, skin_id);
-                            }
-                        }
                         skins.insert(key, PlayerJson::Object(entry));
                         p.va_config
                             .insert("hero_skins".into(), PlayerJson::Object(skins));
@@ -147,15 +226,19 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
             ctx.mutate_sync(
                 |p| {
                     let mut delta = BagDelta::new();
-                    let mut total_cnt = 0u32;
-                    for (tid, cnt) in &mat_items {
-                        if p.inventory.count_by_template(*tid) >= u64::from(*cnt) {
-                            let (_, d) = p.remove_item_by_template_with_delta(*tid, *cnt)?;
+                    let mut gained_exp = 0u64;
+                    let mut consumed: Vec<(u32, u32)> = Vec::new();
+                    for &(tid, cnt) in &mat_items {
+                        if p.inventory.count_by_template(tid) >= u64::from(cnt) {
+                            let (_, d) = p.remove_item_by_template_with_delta(tid, cnt)?;
                             delta.merge(d);
-                            total_cnt = total_cnt.saturating_add(*cnt);
+                            gained_exp = gained_exp.saturating_add(
+                                hero_skin_item_exp(tid).saturating_mul(u64::from(cnt)),
+                            );
+                            consumed.push((tid, cnt));
                         }
                     }
-                    if total_cnt == 0 {
+                    if gained_exp == 0 {
                         return Err(PlayerError::InvalidParameter(
                             "insufficient_skin_materials".into(),
                         ));
@@ -167,18 +250,44 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                         .and_then(PlayerJson::as_object)
                         .cloned()
                         .unwrap_or_default();
-                    let cur_lv = entry.get("lv").and_then(PlayerJson::as_u64).unwrap_or(0) as u32;
-                    let next_lv = cur_lv.saturating_add(total_cnt).min(100);
+                    let mut lv = entry.get("lv").and_then(PlayerJson::as_u64).unwrap_or(0) as u32;
+                    let mut cur_exp = entry
+                        .get("cur_exp")
+                        .and_then(PlayerJson::as_u64)
+                        .unwrap_or(0)
+                        .saturating_add(gained_exp);
+                    while lv < 300 {
+                        let need = hero_skin_level_need_exp(lv);
+                        if cur_exp < need {
+                            break;
+                        }
+                        cur_exp -= need;
+                        lv += 1;
+                    }
+                    if lv >= 300 {
+                        cur_exp = 0;
+                    }
+                    let mut spent = entry
+                        .get("spent_items")
+                        .and_then(PlayerJson::as_object)
+                        .cloned()
+                        .unwrap_or_default();
+                    for (tid, cnt) in consumed {
+                        let tk = tid.to_string();
+                        let prev = spent.get(&tk).and_then(PlayerJson::as_u64).unwrap_or(0);
+                        spent.insert(tk, PlayerJson::from(prev.saturating_add(u64::from(cnt))));
+                    }
                     ensure_skin_entry_defaults(&mut entry, skin_id);
-                    entry.insert("lv".into(), PlayerJson::from(next_lv));
-                    entry.insert("cur_exp".into(), PlayerJson::from(0u32));
+                    entry.insert("lv".into(), PlayerJson::from(lv));
+                    entry.insert("cur_exp".into(), PlayerJson::from(cur_exp));
+                    entry.insert("spent_items".into(), PlayerJson::Object(spent));
                     skins.insert(key, PlayerJson::Object(entry));
                     p.va_config
                         .insert("hero_skins".into(), PlayerJson::Object(skins));
                     p.recalculate_fight_force();
-                    Ok((delta, next_lv))
+                    Ok((delta, (lv, cur_exp)))
                 },
-                |_, next_lv| vmap!("lv" => next_lv as i32, "cur_exp" => 0),
+                |_, (next_lv, cur_exp)| vmap!("lv" => next_lv as i32, "cur_exp" => cur_exp as i32),
             )
         }
 
@@ -231,28 +340,37 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
         "heroSkin.rebornCostShow" => {
             let skin_id = arg_i64(req, 0).unwrap_or(0).max(1) as u32;
             ctx.read_profile(|p| {
-                let lv = p
+                let Some(entry) = p
                     .va_config
                     .get("hero_skins")
                     .and_then(|s| s.get(&skin_id.to_string()))
-                    .and_then(|o| o.get("lv"))
-                    .and_then(PlayerJson::as_u64)
-                    .unwrap_or(0);
-                if lv == 0 {
+                    .and_then(PlayerJson::as_object)
+                else {
+                    return Value::empty_array();
+                };
+                let refund = hero_skin_reborn_items(entry);
+                if refund.is_empty() {
                     Value::empty_array()
                 } else {
-                    Value::dense_array(vec![Value::dense_array(vec![
-                        Value::Int(1),
-                        Value::Int(0),
-                        Value::Int((lv * 10_000) as i32),
-                    ])])
+                    Value::dense_array(
+                        refund
+                            .into_iter()
+                            .map(|(tid, qty)| {
+                                Value::dense_array(vec![
+                                    Value::Int(4),
+                                    Value::Int(tid as i32),
+                                    Value::Int(qty as i32),
+                                ])
+                            })
+                            .collect(),
+                    )
                 }
             })
         }
 
         "heroSkin.reborn" => {
             let skin_id = arg_i64(req, 0).unwrap_or(0).max(1) as u32;
-            ctx.mutate_sync_user(
+            ctx.mutate_sync(
                 |p| {
                     let mut skins = load_json_map(p, "hero_skins");
                     let Some(PlayerJson::Object(ref mut entry)) =
@@ -261,6 +379,10 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                         return Err(PlayerError::InvalidParameter("skin_not_owned".into()));
                     };
                     let lv = entry.get("lv").and_then(PlayerJson::as_u64).unwrap_or(0);
+                    let cur_exp = entry
+                        .get("cur_exp")
+                        .and_then(PlayerJson::as_u64)
+                        .unwrap_or(0);
                     let star = entry
                         .get("start_lv")
                         .and_then(PlayerJson::as_u64)
@@ -271,26 +393,31 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                                 .and_then(PlayerJson::as_u64)
                                 .unwrap_or(0),
                         );
-                    if lv == 0 && star == 0 {
+                    let refund = hero_skin_reborn_items(entry);
+                    if lv == 0 && cur_exp == 0 && star == 0 && refund.is_empty() {
                         return Err(PlayerError::InvalidParameter(
                             "skin_nothing_to_reborn".into(),
                         ));
                     }
-                    p.consume_currency(CurrencyType::Gold, 50, now_ts)?;
+                    // Authentic skin.db heroSkin_config.reborn_cost = 2|0|100 (100 Gold).
+                    p.consume_currency(CurrencyType::Gold, 100, now_ts)?;
                     for k in ["lv", "cur_exp", "start_lv", "star_lv"] {
                         entry.insert(k.into(), PlayerJson::from(0u32));
                     }
+                    entry.remove("spent_items");
                     if star > 0 {
                         let cur_n = entry.get("num").and_then(PlayerJson::as_u64).unwrap_or(0);
                         entry.insert("num".into(), PlayerJson::from(cur_n.saturating_add(star)));
                     }
-                    if lv > 0 {
-                        p.grant_currency(CurrencyType::Copper, lv * 10_000, now_ts);
+                    let mut delta = BagDelta::new();
+                    for (tid, qty) in refund {
+                        let (_, d) = p.add_item_with_delta(tid, qty, now_ts)?;
+                        delta.merge(d);
                     }
                     p.va_config
                         .insert("hero_skins".into(), PlayerJson::Object(skins));
                     p.recalculate_fight_force();
-                    Ok(())
+                    Ok((delta, ()))
                 },
                 |_, ()| Value::String("ok".into()),
             )

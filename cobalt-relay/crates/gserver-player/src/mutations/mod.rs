@@ -27,6 +27,32 @@ pub use inventory_use::{
 };
 pub use refinery::{RefineryDecomposeKind, RefineryOutcome, RefineryRebornKind};
 
+/// Authentic `fashion.db::fashion` single-level strengthen cost (`cur_lv -> cur_lv + 1`):
+/// returns `(fashion_essence_10015_qty, copper_cost)`.
+pub fn dress_level_cost(cur_lv: u32) -> (u32, u64) {
+    let lv = cur_lv.max(1);
+    let essence = match lv {
+        1..=5 => 10,
+        6..=10 => 20,
+        11..=20 => 40,
+        _ => 60,
+    };
+    (essence, u64::from(lv) * 5_000)
+}
+
+/// Exact cumulative `(fashion_essence_10015_qty, copper_cost)` refunded when reborning a dress
+/// from `lv` back to Lv.1 — matches `dress_level_cost` 1:1 (zero minting invariant).
+pub fn dress_reborn_refund(lv: u32) -> (u32, u64) {
+    let mut essence = 0u32;
+    let mut copper = 0u64;
+    for l in 1..lv {
+        let (e, c) = dress_level_cost(l);
+        essence = essence.saturating_add(e);
+        copper = copper.saturating_add(c);
+    }
+    (essence, copper)
+}
+
 pub(super) fn json_u64_flexible(v: &JsonValue) -> Option<u64> {
     v.as_u64()
         .or_else(|| v.as_str().and_then(|s| s.parse::<u64>().ok()))

@@ -105,7 +105,7 @@ qualityEffectList[12]="bright_book_liujin"end function getConfigReader(a)return 
 a)return{g.mainData.halidomIdleData}end function getTabList(a)if a.allTab then return a.allTab end a.allTab={}local b=g.
 databaseManager.halidomIdleTabReader:getAllIds()for c,d in ipairs(b)do local e=g.databaseManager.halidomIdleTabReader:
 getRowById(d)table.insert(a.allTab,e)end return a.allTab end function getHalidomMap(a)return g.mainData.halidomData.
-halidomMap end function bagListByTabId(a,b)local c=a:getTabList()local d={}local e=c[b]["quality"]for f,g in pairs(a:
+halidomMap end function bagListByTabId(a,b)local c=a:getTabList()local d={}local row=c and c[b]if not row then return d end local e=row["quality"]or 0 for f,g in pairs(a:
 getHalidomMap())do local h=g["dbItem"]if g.isActivate and h.quality>=e then local i=BagItemDTO:new()i:setRecord(g)local j=i:
 isEquipped()if a.isShowEquipped then table.insert(d,i)elseif not j then table.insert(d,i)end end end return d end function
 getEquippedNum(a)local b=g.mainData.halidomIdleData.slotData local c=0 for d,e in pairs(b)do for f,h in pairs(e)do if h.

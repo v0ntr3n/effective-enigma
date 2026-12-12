@@ -49,6 +49,7 @@ pub(super) fn eight_years_war_reward(pid: u32, tier: u32) -> &'static [Triplet] 
 mod anniversary_and_online;
 mod open_carnival;
 mod ploy_and_daily_gifts;
+mod power_wheel;
 mod signin_and_month_card;
 mod treasure_and_seasonal;
 
@@ -61,6 +62,7 @@ pub(crate) fn try_handle_festival_activities_rpc(
     ploy_and_daily_gifts::try_handle(ctx, req, m, prev_tm_scope)
         .or_else(|| signin_and_month_card::try_handle(ctx, req, m, prev_tm_scope))
         .or_else(|| anniversary_and_online::try_handle(ctx, req, m, prev_tm_scope))
+        .or_else(|| power_wheel::try_handle(ctx, req, m))
         .or_else(|| treasure_and_seasonal::try_handle(ctx, req, m, prev_tm_scope))
         .or_else(|| open_carnival::try_handle(ctx, req, m, prev_tm_scope))
 }

@@ -83,6 +83,7 @@ pub fn try_handle_player_rpc(
             | "worldteam"
             | "seperateTeam"
             | "guildarmy"
+            | "guildcopy"
             | "huntDeer"
             | "guildWar"
             | "clanRobGrain"

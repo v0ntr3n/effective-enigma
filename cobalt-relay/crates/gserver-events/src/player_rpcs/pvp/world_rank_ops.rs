@@ -21,6 +21,23 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 obj.insert("max_score".into(), PlayerJson::from(score));
                 obj.insert("point".into(), PlayerJson::from(point));
                 obj.insert(
+                    "open_time".into(),
+                    PlayerJson::from(now_ts.saturating_sub(3_600)),
+                );
+                obj.insert("end_time".into(), PlayerJson::from(now_ts + 5 * 86_400));
+                obj.insert(
+                    "begin_time".into(),
+                    PlayerJson::from(now_ts.saturating_sub(3_600)),
+                );
+                obj.insert(
+                    "match_bgn_time".into(),
+                    PlayerJson::from(now_ts.saturating_sub(3_600)),
+                );
+                obj.insert(
+                    "match_end_time".into(),
+                    PlayerJson::from(now_ts + 5 * 86_400),
+                );
+                obj.insert(
                     "is_skip".into(),
                     PlayerJson::from(st_u64(&st, "is_skip", 0)),
                 );

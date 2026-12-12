@@ -311,7 +311,7 @@ clearWidgetTable(a._timeAdapterTab)a._timeAdapterTab=nil a:clearWidgetTable(a._i
 _functionPanelTab do if a._functionPanelTab[b].panel then a._functionPanelTab[b].panel:dispose()end end a._functionPanelTab=
 nil if a._curFuncPanel then a._curFuncPanel:dispose()a._curFuncPanel=nil end a:clearWidgetTable(a._redPointTable)a.
 _redPointTable=nil a:removeTime()super:dispose()end function switchWidgetCallback(a,b)if not a._dataClass:isFunctionOpen()
-then g.alertSuspend:showAlert(lang("translate_4354"))a.tabButton:setDefaultSelect(a._switchWidgetTab[a._curFuncIndex].btn)
+then g.alertSuspend:showAlert(lang("translate_4354"))if a._curFuncIndex and a._switchWidgetTab and a._switchWidgetTab[a._curFuncIndex]then a.tabButton:setDefaultSelect(a._switchWidgetTab[a._curFuncIndex].btn)end
 return end Logger.showTrace("\t魂石洗练回馈：切换至 "..b)a._curFuncIndex=b for c=1,#a._switchWidgetTab do a.
 _switchWidgetTab[c].lb_normal:setVisible(c~=a._curFuncIndex)a._switchWidgetTab[c].lb_selected:setVisible(c==a._curFuncIndex)
 end if a._functionPanelTab[b].panel==nil then a._functionPanelTab[b].panel=require(a._functionPanelTab[b].panelName):new()a.
@@ -952,8 +952,8 @@ actTimer=nil end end function changePageButton(a)if a.nowLevel<=a.proxy.ONE_PAGE
 else a.button_lastPage:setVisible(true)end if a.nowLevel>a.maxLevel-a.proxy.ONE_PAGE_NUM then a.button_nextPage:setVisible(
 false)else a.button_nextPage:setVisible(true)end local b,c=a.proxy:getPageRed(a.nowLevel)a.image_lastRed:setVisible(b)a.
 image_nextRed:setVisible(c)local d=1 if a.nowLevel>a.proxy.ONE_PAGE_NUM then d=math.ceil(a.nowLevel/a.proxy.ONE_PAGE_NUM)end
-a.label_page:setText(string.format(lang("mineCs_27"),d))end function onLastPage(a)if a.nowLevel>a.proxy.ONE_PAGE_NUM then a.
-nowLevel=a.nowLevel-a.proxy.ONE_PAGE_NUM a:updateReward()a:updateBg()a:changePageButton()end end function onNextPage(a)if a.
+a.label_page:setText(string.format(lang("mineCs_27"),d))end function onLastPage(a)if not a.nowLevel or not a.maxLevel then return end if a.nowLevel>a.proxy.ONE_PAGE_NUM then a.
+nowLevel=a.nowLevel-a.proxy.ONE_PAGE_NUM a:updateReward()a:updateBg()a:changePageButton()end end function onNextPage(a)if not a.nowLevel or not a.maxLevel then return end if a.
 nowLevel<=a.maxLevel-a.proxy.ONE_PAGE_NUM then if a.nowLevel==0 then a.nowLevel=1 end a.nowLevel=a.nowLevel+a.proxy.
 ONE_PAGE_NUM a:updateReward()a:updateBg()a:changePageButton()end end function onOneKeyRecieve(a)a.proxy:doOneKeyGetReward()
 end function getName(a)return g.panelNameConst.activityFestivalCeremonyPanel end function dispose(a)a.proxy=nil a:removeNote(
@@ -1101,7 +1101,7 @@ clearWidgetTable(a._timeAdapterTab)a._timeAdapterTab=nil a:clearWidgetTable(a._i
 _functionPanelTab do if a._functionPanelTab[b].panel then a._functionPanelTab[b].panel:dispose()end end a._functionPanelTab=
 nil if a._curFuncPanel then a._curFuncPanel:dispose()a._curFuncPanel=nil end a:clearWidgetTable(a._redPointTable)a.
 _redPointTable=nil super:dispose()end function switchWidgetCallback(a,b)if not a._dataClass:isFunctionOpen()then g.
-alertSuspend:showAlert(lang("translate_3861"))a.tabButton:setDefaultSelect(a._switchWidgetTab[a._curFuncIndex].btn)return end
+alertSuspend:showAlert(lang("translate_3861"))if a._curFuncIndex and a._switchWidgetTab and a._switchWidgetTab[a._curFuncIndex]then a.tabButton:setDefaultSelect(a._switchWidgetTab[a._curFuncIndex].btn)end return end
 Logger.showTrace("\t魂石洗练回馈：切换至 "..b)a._curFuncIndex=b for c=1,#a._switchWidgetTab do a._switchWidgetTab[c
 ].lb_normal:setVisible(c~=a._curFuncIndex)a._switchWidgetTab[c].lb_selected:setVisible(c==a._curFuncIndex)end if a.
 _functionPanelTab[b].panel==nil then a._functionPanelTab[b].panel=require(a._functionPanelTab[b].panelName):new()a.panel_show

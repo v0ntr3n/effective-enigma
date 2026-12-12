@@ -7,7 +7,7 @@ createTabEvent())a.panel:addTouchBeginSoundMap(a:createTabSound())end function c
 function()a:close()end b["Button_confirm"]=function()g.SDKUtil.enterUserCenter()a:close()end return b end _B(_M,
 "createTabSound",3340)function getName(a)return g.panelNameConst.vipCheckPanel end end)_R(
 "game/modules/vip/VipFirstRechargePanel",function(...)module(...,_SU"BasePanel",_PS)VipProxy=_RM"vip.VipProxy"_B(_M,"dispose"
-,994,"addNoter",2,"removeNoter",2)function ctor(a)super.ctor(a)a._proxy=VipProxy:ins()a:initLayout()end function initLayout(a
+,994,"addNoter",2,"removeNoter",2)function ctor(a)super.ctor(a)if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end g.moduleManager.open(g.panelNameConst.actFirstGiftPanel)end function initLayout(a
 )g.assetManager:addSpriteFrameByName("UI_vip")a._panel=g.baseJsonUI:new("UI_vip_first_recharge")a:addWidget(a._panel)a._panel
 :addEvent(a:createTabEvent())a._img_reward=a._panel:getUIByName("Image_reward")a:updateReward()end function updateReward(a)a.
 _img_reward:removeAllChildren()local b=a._proxy:getFirstPayReward()local c=20 local d=80 local e=-35 local f={}if b then
@@ -90,7 +90,7 @@ _btn_recharge:setTouchEnabled(false)end a._btn_vip_guest:setVisible(false)a:_upd
 a._paneltype then if a._privilegePageAdapter then local b=a._privilegePageAdapter:getCurShowFirstIndex()local c=a.
 _privilegePageAdapter:getCellByIndex(b)if c then c:updateGift()end end end a:updateGiftRedState()a:_updateBuyAllVipBtn()end function
 updateGiftRedState(a)local b=g.mainData.vipData:checkCanBuyGift()a._img_privilege_red:setVisible(b)end function
-firstRechargeHandler(a)a:close()g.moduleManager.open(g.panelNameConst.vipFirstPanel)end function vipGuesetHandler(a)local b=
+firstRechargeHandler(a)a:close()g.moduleManager.open(g.panelNameConst.actFirstGiftPanel)end function vipGuesetHandler(a)local b=
 require("game.modules.vipVisitant.EnVipVisitantProxy"):ins()b:showVipVisitantView()end function createTabEvent(a)local b={}b[
 "Button_close"]=function()a:close()end b["Button_privilege"]=function()a:switchPanel()end b["Button_recharge"]=function()a:
 switchPanel()end b["Button_vip_guest"]=function()a:vipGuesetHandler()end return b end function createTabSound(a)local b={}b[

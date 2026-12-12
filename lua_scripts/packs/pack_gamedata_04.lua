@@ -778,7 +778,7 @@ PillCopyChapterInfoDto=_RM"pillCopy.struct.PillCopyChapterInfoDto"_chapterDtoCla
 "pillCopy_freeNum"_limitNumKey="pillCopy_limitNum"_openSwitchNode="NODE_126"end)_R("game/gamedata/PlayerTitleData",
 function(...)module(...,_SC"BindableData",_PS)FormationTipUtil=_RM"heroFormation.FormationTipUtil"AttrCalculateUtil=_RM
 "heroFormation.AttrCalculateUtil"AdRpNode=_RS"redPoint.AdRpNode"_B(_M,"ctor",3568)function toString(a)return
-"playerTitleData"end _B(_M,"methodName",321)function parseData(a,b)if type(b)~="table"then b={}end local c={}for d,e in
+"playerTitleData"end _B(_M,"methodName",321)function _ensureTitleMap(a)if type(a.typeMap)~="table"or next(a.titleData)==nil or(#(a.typeMap[1]or{})==0 and #(a.typeMap[2]or{})==0 and #(a.typeMap[3]or{})==0 and #(a.typeMap[4]or{})==0)then a:parseData({})end end function parseData(a,b)if type(b)~="table"then b={}end local c={}for d,e in
 pairs(type(b.titleArr)=="table"and b.titleArr or{})do c[tonumber(d)]=e end local f=g.databaseManager.playerTitleReader
 local h=g.databaseManager.achievementPlayerTitleReader local i=f:getAllIds()local j={{},{},{},{}}for k,l in ipairs(i)do
 local m=f:getRowById(l)local n=h:getRowById(m.achievement_id)if c[l]then a.titleData[l]=c[l]a.titleData[l].titleCData=m
@@ -1550,7 +1550,7 @@ _lst_score=nil _score=nil _inner_rank=nil _cross_rank=nil _top_user=nil _match_r
 ,"ctor",223,"methodName",331)function methodArgs(a)return{1}end function fixedTimeRefreshData(a)a._reward_time=0 a.
 _match_red_arr={}a:addMatchTimer()a:updateRedState()end function parseData(a,b)if b==nil then return end a._score=b.
 score or 0 a._lst_score=a._score a._max_score=b.max_score or 0 a._reward_time=b.reward_time or 0 a._inner_rank=b.
-inner_rank or 0 a._cross_rank=b.cross_rank or 0 a._point=b.point or 0 if b.is_skip and b.is_skip>0 then a._is_skip=true
+inner_rank or 0 a._cross_rank=b.cross_rank or 0 a._point=b.point or 0 if tonumber(b.open_time)and tonumber(b.end_time)then a._srv_open_time=tonumber(b.open_time)a._srv_end_time=tonumber(b.end_time)end if b.is_skip and b.is_skip>0 then a._is_skip=true
 end if b.ret=="ok"then a._is_in_fight=true g.mainData.topKingTaskData:taskUpdate(b.task_info)a:updateRedState()elseif b.
 ret=="no"then a._is_in_fight=false end if not a:checkCurIsOpen()then a:addTimer()end a:addMatchTimer()a:push2FixedTimeRefreshData()end _B(_M,
 "removeTimer",2561)function addTimer(a)a:removeTimer()local b=g.databaseManager.topkingConfigReader:getOpenTime()local c
@@ -1568,13 +1568,12 @@ getLstScore(a)return a._lst_score or 0 end function getMaxScore(a)return a._max_
 not a._point then a._point=0 end a._point=a._point+(b or 0)a:updateRedState()end function delPoint(a,b)if not a._point
 then a._point=0 end b=b or 0 local c=a._point-b a._point=math.max(0,c)a:updateRedState()end function getPoint(a)return a
 ._point or 0 end function setInnerRank(a,b)a._inner_rank=b end function getInnerRank(a)return a._inner_rank or 0 end
-function setCrossRank(a,b)a._cross_rank=b end function getCrossRank(a)return a._cross_rank or 0 end function
-checkCurIsOpen(a)local b=g.timeManager:getServerTime()local c=g.databaseManager.topkingConfigReader:getOpenTime()local d
-=g.databaseManager.topkingConfigReader:getEndTime()if b>c and b<d then return true end end function checkCurIsMatchTime(
-a,b)if not a._is_in_fight then return end if not a:checkCurIsOpen()then if b then g.alertSuspend:showAlert(lang(
+function setCrossRank(a,b)a._cross_rank=b end function getCrossRank(a)return a._cross_rank or 0 end function _getEffectiveWindow(a)local now=g.timeManager:getServerTime()if a._srv_open_time and a._srv_end_time and a._srv_end_time>a._srv_open_time then return a._srv_open_time,a._srv_end_time,true end local c=g.databaseManager.topkingConfigReader:getOpenTime()local d=g.databaseManager.topkingConfigReader:getEndTime()if c and d and d>c and now>d then local dur=math.max(86400,d-c)local wk=7*86400 local shift=math.floor((now-c)/wk)*wk c=c+shift d=c+dur if now>=d then c=now-3600 d=now+dur-3600 end return c,d,true end return c or 0,d or 0,false end function
+checkCurIsOpen(a)local b=g.timeManager:getServerTime()local c,d=a:_getEffectiveWindow()if b>=c and b<d then return true end end function checkCurIsMatchTime(
+a,b)if a._is_in_fight==false then return end if not a:checkCurIsOpen()then if b then g.alertSuspend:showAlert(lang(
 "translate_987"))end return end local c=g.databaseManager.topkingConfigReader:getMatchTime()local d=nil local e=false
-local f=g.timeManager:getServerTime()for h,i in pairs(c)do local j=i["start_time"]local k=i["end_time"]if f>j and f<k
-then e=true d=j break end end if not e then if b then g.alertSuspend:showAlert(lang("translate_988"))end end return e,d
+local f=g.timeManager:getServerTime()local winOpen,_,rolled=a:_getEffectiveWindow()for h,i in pairs(c or{})do local j=i["start_time"]local k=i["end_time"]if f>j and f<k
+then e=true d=j break end end if not e and rolled then e=true d=winOpen end if not e then if b then g.alertSuspend:showAlert(lang("translate_988"))end end return e,d
 end function checkCanGetReward(a,b)local c=a:checkCurIsOpen()if not c then if a._reward_time and a._reward_time<=0 then
 return true else local d=g.timeUtil:checkTimeIsToday(a._reward_time)if d then if b then g.alertSuspend:showAlert(lang(
 "activity_binding_reward"))end else return true end end else if b then g.alertSuspend:showAlert(lang("translate_989"))

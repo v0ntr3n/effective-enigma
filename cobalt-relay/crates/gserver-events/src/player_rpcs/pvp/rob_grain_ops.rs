@@ -89,6 +89,7 @@ fn cs_cart_dto(
     vmap!(
         "id" => u64_to_amf3(cart_id),
         "cart_id" => u64_to_amf3(cart_id),
+        "cart_tid" => quality.max(1),
         "type" => kind,
         "quality" => quality,
         "server_id" => 1,
@@ -316,9 +317,9 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                     "self_trans_num".into(),
                     PlayerJson::from(3u64.saturating_sub(esc_used)),
                 );
-                if let Some(q) = st.get("quality").and_then(PlayerJson::as_u64) {
-                    obj.insert("quality".into(), PlayerJson::from(q));
-                }
+                let q = st_u64(&st, "quality", 1).clamp(1, 5);
+                obj.insert("quality".into(), PlayerJson::from(q));
+                obj.insert("cart_tid".into(), PlayerJson::from(q));
                 let r1 = st_u64(&pay_st, "recharge_1", 0);
                 let mut r_map = BTreeMap::new();
                 r_map.insert("1".into(), PlayerJson::from(r1));

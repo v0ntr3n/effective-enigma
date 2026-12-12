@@ -1012,12 +1012,12 @@ _SC"BindableData",_PS)SELF_TIER=3 WORLD_TIER=nil function ctor(a)a._rewardedIdSe
 0 end _B(_M,"methodName",282)function checkIsOpen(a)if not g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.
 NODE_137)then return false end return g.festivalManager:isOpen(g.festivalConst.ACTIVITY_FESTIVAL_CAKE)end function
 parseData(a,b)if g.SDKUtil.getAppleReviewState()then return end if not a:checkIsOpen()then return end if not(type(b)==
-"table"and next(b))then return end WORLD_TIER=#(a:getDb():getRowById(1).weight_number)for c=1,SELF_TIER do a.
+"table"and next(b))then return end local dbObj=a:getDb()local dbRow=dbObj and dbObj:getRowById(1)if not dbRow then return end WORLD_TIER=#(dbRow.weight_number)for c=1,SELF_TIER do a.
 _rewardedIdSelf[c]=false end for d,e in ipairs(b.user[1].va_reward or{})do a._rewardedIdSelf[e]=true end a.
 _rewardedWorldLevel=0 for f,h in ipairs(b.user[1].va_world or{})do a._rewardedWorldLevel=a._rewardedWorldLevel+1 end a.
 va_world=b.user[1].va_world a._weightSelf=b.user[1].weight a._weightWorld=b.world[1].weight a._endTime=b.user[1].
-end_time or a:getDb().endTime a:refreshRed()end function checkRewardIsGetById(a,b)for c,d in ipairs(a.va_world)do if b==
-d then return true end end return false end function refreshRed(a)local b=false local c=a:getDb():getRowById(1)for d=1,
+end_time or dbObj.endTime a:refreshRed()end function checkRewardIsGetById(a,b)for c,d in ipairs(a.va_world or{})do if b==
+d then return true end end return false end function refreshRed(a)local b=false local dbObj=a:getDb()local c=dbObj and dbObj:getRowById(1)if not c then return end for d=1,
 SELF_TIER do if a:getWeightSelf()>=c.number[d]and not a:isRewardedSelfById(d)then b=true end end if a:
 getRewardedWorldLevel()<WORLD_TIER and a:getWeightWorld()>=c.weight_number[a:getRewardedWorldLevel()+1]then b=true end
 local e=a:getCreamTid()if g.mainData.bagData:getNumByTempId(e)>0 then b=true end sendNotification(g.menuConst.
@@ -1782,9 +1782,9 @@ AVAILABLE}if a._passRewardRecord[b].normal then c[1]=RECEIVED end if a._giftReco
 rare then c[2]=RECEIVED end end return c end function getPassRewardRequireById(a,b)if b==0 then local c=a:
 getPassRewardInfoById(1).secret_edict_score return-c end local d=a:getAllPassRewardId()if b>d[#d]then return-1 end
 return a:getPassRewardInfoById(b).secret_edict_score end _B(_M,"getPassRewardRecvProgress",2,"getSignedDayNum",3720)
-function getTaskStateById(a,b)local c=a._taskRecord[tostring(b)]return c.status,c.rate end _B(_M,"getTaskIds",7511,
-"getFinishedTaskNum",3932)function getGiftRemainNum(a,b)local c=a._rechargeDbReader:getRowById(b)local d=math.max(0,c.
-charge_buy_times-a._giftRecord[tostring(b)])return d end function getRechargeRewardProgress(a)local b=a._rechargeNum
+function getTaskStateById(a,b)local c=(a._taskRecord and a._taskRecord[tostring(b)])or{status=0,rate=0}return c.status or 0,c.rate or 0 end _B(_M,"getTaskIds",7511,
+"getFinishedTaskNum",3932)function getGiftRemainNum(a,b)local c=a._rechargeDbReader:getRowById(b)if not c then return 0 end local bought=tonumber(a._giftRecord and a._giftRecord[tostring(b)])or 0 local d=math.max(0,(tonumber(c.
+charge_buy_times)or 0)-bought)return d end function getRechargeRewardProgress(a)local b=a._rechargeNum
 local c=a._rechargeRewardDbReader:getAllIds()local d=c[#c]local e=a._rechargeRewardDbReader:getRowById(c[#c]).buy_num
 for f,g in ipairs(c)do local h=a._rechargeRewardDbReader:getRowById(g)if a._rechargeRewardRecord[g]~=true then e=h.
 buy_num d=h.id break end end return b,e,d end function getRechargeRewardRequireById(a,b)if b==0 then local c=a.

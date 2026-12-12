@@ -742,6 +742,41 @@ impl CrossGuildEngine {
         Self::build_member_info_dto(guild, member, cd, all_players, now_ts)
     }
 
+    pub fn upgrade_build(&mut self, uid: u64, build_type: u32, now_ts: u64) -> DtoValue {
+        let Some(gid) = self.player_guild.get(&uid).copied() else {
+            return DtoValue::from("not_In_Guild");
+        };
+        let Some(guild) = self.guilds.get_mut(&gid) else {
+            return DtoValue::from("not_In_Guild");
+        };
+        if guild.guild_level >= 30 {
+            return DtoValue::from("max_level");
+        }
+        let next_lv = guild.guild_level.saturating_add(1).min(30);
+        guild.guild_level = next_lv;
+        let actor_name = guild
+            .members
+            .get(&uid)
+            .map_or_else(|| guild.leader_name.clone(), |m| m.uname.clone());
+        guild.dynamics.push(CrossGuildDynamicEntry {
+            time: now_ts,
+            trend_type: 3,
+            uname: actor_name,
+            new_member_type: None,
+        });
+        if guild.dynamics.len() > 50 {
+            guild.dynamics.remove(0);
+        }
+        DtoValue::map([
+            ("ret", DtoValue::from("ok")),
+            ("guild_id", DtoValue::from(gid)),
+            ("build_type", DtoValue::from(build_type.max(1))),
+            ("guild_level", DtoValue::from(next_lv)),
+            ("level", DtoValue::from(next_lv)),
+            ("curr_exp", DtoValue::from(guild.curr_exp)),
+        ])
+    }
+
     pub fn get_guild_apply_list(&self, uid: u64, offset: usize, limit: usize) -> DtoValue {
         let Some(guild) = self.get_guild_for_player(uid) else {
             return DtoValue::from("not_In_Guild");

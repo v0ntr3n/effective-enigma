@@ -825,7 +825,7 @@ showTrace("+====================某些节点状态发生变化")sendNotification
 MAIN_MENU_CLASSICS_WAR})end function _rewardTimesChangeHandler(a)a:freshNodeState(g.redDotNodeConst.
 RED_CLASSICSWAR_REWARD_NUM)end function _fightRecordChangeHandler(a)if a._weekShopGoodsMap==nil then return end for b,c
 in pairs(a._weekShopGoodsMap)do if a:_checkReleaseByGoodsInfo(c.goodsDto)and c.state==0 then c.state=2 end end a:
-freshNodeState(g.redDotNodeConst.RED_CLASSICSWAR_SHOP_WEEK)end function cleanWeekShopRedState(a)for b,c in pairs(a.
+freshNodeState(g.redDotNodeConst.RED_CLASSICSWAR_SHOP_WEEK)end function cleanWeekShopRedState(a)if a._weekShopGoodsMap==nil then return end for b,c in pairs(a.
 _weekShopGoodsMap)do if c.state==2 then c.state=1 end end end function _checkHasNewInvite(a)return(g.mainData.
 classicsWarData.newInviteTeam and not g.mainData.classicsWarData:isInAccountTime())end function
 _checkReleaseByGoodsInfo(a,b)local c=b.dbShopItem.ware_limit local d=false if c then c=c[1]else c={}end if c[1]==1 then

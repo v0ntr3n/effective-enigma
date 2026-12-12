@@ -488,7 +488,7 @@ function(a,b,c)return a.battleReporteData:getUserInfoByUid(a._city_id,a._round,b
 if(d)then d(b,c)end a:isShowRedPoint()end S[2890]=function(a,b,c,d)local e=b[c]or 0 b[c]=e+d end S[2891]=function(a,b,c,
 d)local e=d[b]or 0 d[b]=e+c end S[2892]=function(a,...)if _ins~=nil then Logger.showFatal(
 "FloatTipsManager 是一个单例，不能手动初始化")end return super.new(a,...)end S[2893]=function(a,...)if _ins~=nil then Logger.showFatal(
-"ShopManager 是一个单例，不能手动初始化")end return super.new(a,...)end S[2894]=function(a)a.Button_backward:setVisible(a._cruPage~=
+"ShopManager 是一个单例，不能手动初始化")end return super.new(a,...)end S[2894]=function(a)if not a.Button_backward or not a.Button_forward then return end a.Button_backward:setVisible(a._cruPage~=
 PAGE_NUM)a.Button_forward:setVisible(a._cruPage~=1)end S[2895]=function(a)a._data=nil if a.icon then a.icon:removeFromParentAndCleanup(
 true)a.icon=nil end end S[2896]=function(a)a._effect_util=ArmSucessEffectUtil:new()a._effect_util:regPanel(a.panel:getUIByName(
 "Panel_effect"))end S[2897]=function(a)a._pageNavigator:setCurrentPage(1)a:setPriceStatus(a.currentItem,a._pageNavigator:getCurrentPage())

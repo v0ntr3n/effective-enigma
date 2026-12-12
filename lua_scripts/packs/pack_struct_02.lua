@@ -2590,7 +2590,7 @@ getNextStarAttrValue(o[1],f,o[2],a.starAllAttrList)if e==a.dbItem.star_limit the
 table.insert(c,{o[1],o[2],p,1})end end for q,r in ipairs(a.starAllAttrList[f]or{})do if h[r[1]]~=1 then g[r[1]]=1 table.
 insert(c,{r[1],0,r[2],1})end end return c end function getStarAttrList(a,b)local c={}for d,e in ipairs(a.starAttrList[b]
 or{})do table.insert(c,{e[1],e[2]})end for f,g in ipairs(a.starAllAttrList[b]or{})do table.insert(c,{g[1],g[2],1})end
-return c end function _dealStarData(a,b)local c={}for d=1,a.dbItem.star_limit do c[d]={}end for e,f in ipairs(b)do if c[
+return c end function _dealStarData(a,b)local c={}local lim=tonumber(a.dbItem and a.dbItem.star_limit)or 0 for d=1,lim do c[d]={}end for e,f in ipairs(b or{})do if c[
 f[1]]then table.insert(c[f[1]],{f[2],f[3]})else g.alertSuspend:showAlert(lang("translate_4492"))end end return c end
 function getNextStarAttrValue(a,b,c,d,e)local f=e or a.starAttrList for g,h in ipairs(f[c]or{})do if h[1]==b then return
 h[2]end end return d end function setStarLevel(a,b)a.start_level=b or 0 a:_calculateAttr()a:_setCalculateFlag()end _B(_M

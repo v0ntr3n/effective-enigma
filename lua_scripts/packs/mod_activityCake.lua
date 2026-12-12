@@ -56,8 +56,8 @@ panelNameConst.activityCakeMakePanel,function()a:_updateView()end)end for c=1,5 
 getRewardWorld(c)end b["Button_box"..c.."_0"]=function()a:getRewardWorld(c)end end return b end function _getScale(a,b)local
 c=a._panel:getContentSize()local d=CCArmature:create("zhounianqing_yanhuaTX_cuanhua")local e=d:getContentSize()local f=c.
 width/e.width local g=c.height/e.height local h=d:getAnchorPoint()return ccp(c.width/2,c.height/2),ccp(f,g)end function
-getRewardWorld(a,b,...)local c=function()if g.mainData.activityCakeData:checkRewardIsGetById(b)then return end a._proxy:
-getRewardWorld(b,function()a:_updateView()end)end local d={type=b,info={id=b,score=a._db.weight_number[b],reward=a._db[
+getRewardWorld(a,b,...)local db=a._db or(g.mainData.activityCakeData:getDb()and g.mainData.activityCakeData:getDb():getRowById(1))if not db or not db.weight_number then return end local c=function()if g.mainData.activityCakeData:checkRewardIsGetById(b)then return end a._proxy:
+getRewardWorld(b,function()a:_updateView()end)end local d={type=b,info={id=b,score=db.weight_number[b],reward=db[
 "weight_reward"..b]},cb=c}g.moduleManager.open(g.panelNameConst.activityCakeWoldRewardPanel,d)end function _createTabSound(a)
 local b={}b["Button_exit"]=g.soundConst.SOUND_UI_NORMAL_CLICK b["Button_shuoming"]=g.soundConst.SOUND_UI_NORMAL_CLICK b[
 "Button_jiangliyulan"]=g.soundConst.SOUND_UI_NORMAL_CLICK b["Button_press"]=g.soundConst.SOUND_UI_NORMAL_CLICK for c=1,5 do b
@@ -67,8 +67,8 @@ activityCakeData:getEndTime()or b a._sec=c-b end a._timeLblAdapter=LessTimeLabel
 _labelTime,a._cdTimeUpdate,a,a._cdTimerClose,a)a._timeLblAdapter:setLessTime(a._sec)end _B(_M,"_cdTimeUpdate",2182,
 "_cdTimerClose",143)function dispose(a)if a._timeLblAdapter then a._timeLblAdapter:dispose()a._timeLblAdapter=nil end g.
 assetManager:removeRes("common/baoxiangTX_A_1")g.assetManager:removeRes("common/zhounianqing_sanzaichunqiuTX")g.assetManager:
-removeRes("common/zhounianqingTX_anniu")super.dispose(a)end function _updateView(a)a._db=g.mainData.activityCakeData:getDb():
-getRowById(1)local b=g.mainData.activityCakeData:getWeightSelf()local c=g.mainData.activityCakeData:getWeightWorld()a.
+removeRes("common/zhounianqingTX_anniu")super.dispose(a)end function _updateView(a)local dbObj=g.mainData.activityCakeData:getDb()a._db=dbObj and dbObj:
+getRowById(1)if not a._db then return end local b=g.mainData.activityCakeData:getWeightSelf()local c=g.mainData.activityCakeData:getWeightWorld()a.
 _labelWeightSelf:setText(b)a._labelWeightWorld:setText(c)local d=a._db.number for e,f in ipairs(d)do a._buttonCake[e]:
 setVisible(b>=f)a._buttonCake[e]:setTouchEnabled(false)a._imageCake[e]:setVisible(b<f)a._panelCake[e]:setVisible(b>=f and not
 g.mainData.activityCakeData:isRewardedSelfById(e))a._availableCake[e]:setVisible(b>=f and not g.mainData.activityCakeData:

@@ -76,7 +76,7 @@ CCSequence:createWithTwoActions(k,j);l:setTag(723)a:runAction(l)a.isRun=true end
 "activityBonfire.BonfireScoreProgressUI"UIEffectUtil=_RU"UIEffectUtil"LessTimeLabelAdapter=_RU"LessTimeLabelAdapter"
 EffectSpineSprite=require("game.sprite.spineSprite.EffectSpineSprite")COLOR_NAME_LIST={"zhounianqing_yanhuaTX_hong",
 "zhounianqing_yanhuaTX_huang","zhounianqing_yanhuaTX_lan","zhounianqing_yanhuaTX_zi"}POS_LIST={}function dispose(a)super.
-dispose(a)a.proxy=nil a._timeLblAdapter:dispose()a.scoreProgress:dispose()g.assetManager:removeRes(
+dispose(a)a.proxy=nil if a._timeLblAdapter then a._timeLblAdapter:dispose()end if a.scoreProgress then a.scoreProgress:dispose()end g.assetManager:removeRes(
 "common/jierigouhuoTX_yanhua_1")g.assetManager:removeRes("common/jierigouhuoTX_yanhua_2")g.assetManager:removeRes(
 "common/jierigouhuoTX_yanhua_3")g.assetManager:removeRes("common/jierigouhuoTX_yanhua_4")g.assetManager:removeRes(
 "common/jierigouhuoTX_jigu")g.assetManager:removeRes("common/jierigouhuoTX_huode")g.assetManager:removeRes(
@@ -90,7 +90,7 @@ function ctor(a)super.ctor(a)g.assetManager:loadRes("common/jierigouhuoTX_yanhua
 "common/jierigouhuoTX_yanhua_4")g.assetManager:loadRes("common/jierigouhuoTX_jigu")g.assetManager:loadRes(
 "common/jierigouhuoTX_huode")g.assetManager:loadRes("common/zhounianqing_yanhuaTX_hong")g.assetManager:loadRes(
 "common/zhounianqing_yanhuaTX_huang")g.assetManager:loadRes("common/zhounianqing_yanhuaTX_lan")g.assetManager:loadRes(
-"common/zhounianqing_yanhuaTX_zi")g.assetManager:loadRes("common/jierigouhuoTX_fire")a.proxy=ActivityBonfireProxy:ins()a.
+"common/zhounianqing_yanhuaTX_zi")g.assetManager:loadRes("common/jierigouhuoTX_fire")a.proxy=ActivityBonfireProxy:ins()if not a.proxy or not a.proxy.dbdata then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.
 proxy:checkDataAvialable(function(...)a:dataAvialable()a:regPushCallback()end)end function regPushCallback(a)local b=function
 (b)g.mainData.activityBonfireData.score=b.score a.label_integral_num:setText(g.mainData.activityBonfireData.score)end g.
 network:regPushCallback("activity4yearBonfire.updateScore",b)local c=function(b)g.mainData.activityBonfireData.total_num=b if
@@ -168,8 +168,7 @@ false a.num=8 else AudioEngine.stopEffectByID(546)end a:_watchFirework()end)end 
 math.random(4)local e=COLOR_NAME_LIST[d]local f=math.random(60)local g=math.random(2)*0.9 UIEffectUtil:playArmatureOnce(e,nil
 ,b,f,a.panel_hero1,nil,c,nil,g)end function getName(a)return g.panelNameConst.activityBonfirePanel end end)_R(
 "game/modules/activityBonfire/ActivityBonfireProxy",function(...)module(...,_SC"BaseProxy",_PS)_B(_M,"ins",951)function ctor(
-a)super.ctor(a)a.db=g.festivalManager:getDb(g.festivalConst.ACTIVITY_4YEAR_BONFIRE)a.dbdata=g.festivalManager:getDb(g.
-festivalConst.ACTIVITY_4YEAR_BONFIRE):getRowById(1)end function getPlayDrumCost(a)return a.dbdata["roll_expend_integral"]end
+a)super.ctor(a)a.db=g.festivalManager:getDb(g.festivalConst.ACTIVITY_4YEAR_BONFIRE)a.dbdata=a.db and a.db:getRowById(1)or nil end function getPlayDrumCost(a)return a.dbdata and a.dbdata["roll_expend_integral"]or 0 end
 _B(_M,"_moduleRequestMethodName",32)function parseData(a,b)g.mainData.activityBonfireData:parseData(b)a.server_reward={}for c
 ,d in pairs(g.mainData.activityBonfireData.va_server_reward)do a.server_reward[tostring(d)]=true end end function
 getAccessData(a)return a.dbdata["integral_access"]end function getBonfireReward(a)return g.mainData.activityBonfireData.

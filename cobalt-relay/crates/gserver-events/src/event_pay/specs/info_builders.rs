@@ -230,6 +230,7 @@ pub(crate) enum FieldSpec {
     NestedEmptyObjs(&'static str, &'static [&'static str]),
     NestedDefaults(&'static str, &'static [(&'static str, u32)]),
     EdictDefaults(&'static str, u32),
+    SignDefaults(&'static str, u32),
     U32Arr(&'static str),
     MapKeysU32Arr(&'static str),
     Bool(&'static str, bool),
@@ -357,6 +358,23 @@ impl FieldSpec {
                         vmap!(
                             "normal" => obj_bool(cell, "normal", false),
                             "high" => obj_bool(cell, "high", false),
+                            "rare" => obj_bool(cell, "rare", false),
+                        ),
+                    )
+                }))
+            }
+            Self::SignDefaults(k, count) => {
+                let saved = nested_ref(st, k);
+                Value::map((1..=count).map(|id| {
+                    let ik = id.to_string();
+                    let cell = nested_ref(saved, &ik);
+                    let legacy_signed = saved.get(&ik).is_some_and(|v| {
+                        v.as_u64().unwrap_or(0) > 0 || v.as_bool().unwrap_or(false)
+                    });
+                    (
+                        ik,
+                        vmap!(
+                            "sign" => obj_bool(cell, "sign", legacy_signed),
                             "rare" => obj_bool(cell, "rare", false),
                         ),
                     )

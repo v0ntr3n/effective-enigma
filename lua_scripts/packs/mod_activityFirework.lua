@@ -66,7 +66,7 @@ then a:_onCellSelected(b)end end _B(_M,"onColorChosen",36,"dispose",224)end)_R(
 ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"FireworkMainCell=_RM"activityFirework.ActivityFireworkCell"
 FireworkProxy=_RM"activityFirework.ActivityFireworkProxy"LessTimeLabelAdapter=_RU"LessTimeLabelAdapter"
 ResourcesFreeCombineUI=_RM"uiModule.ResourcesFreeCombineUI"function ctor(a,b)super.ctor(a)a._proxy=FireworkProxy:ins()a._activityKey
-=g.festivalConst.ACTIVITY_FESTIVAL_FIREWORK a._db=g.festivalManager:getDb(a._activityKey)a:initLayout()a:_addNotification()
+=g.festivalConst.ACTIVITY_FESTIVAL_FIREWORK a._db=g.festivalManager:getDb(a._activityKey)if not a._db or not a._db:getRowById(1)then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a:initLayout()a:_addNotification()
 a:_dataReady()end function initLayout(a)a._panel=g.baseJsonUI:new("UI_activity_festival_fireworks_main")a:addWidget(a._panel)
 a._listView=a._panel:getUIByName("ListView_reward")a._labelTime=a._panel:getUIByName("Label_time_ranfang")a._labelTime2=
 a._panel:getUIByName("Label_time")a._labelNum=a._panel:getUIByName("Label_num")a._labelNumLeft=a._panel:getUIByName(

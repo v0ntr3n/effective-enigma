@@ -249,12 +249,12 @@ pub(crate) static EVENT_INFO_SPECS: &[EventInfoSpec] = &[
         fields: &[
             ("score", FieldSpec::Int("score", 0, 0)),
             ("act_day", FieldSpec::Int("act_day", 1, 1)),
-            ("edict_info", FieldSpec::Nested("edict_info")),
-            ("sign_info", FieldSpec::Nested("sign_info")),
+            ("edict_info", FieldSpec::EdictDefaults("edict_info", 30)),
+            ("sign_info", FieldSpec::SignDefaults("sign_info", 7)),
             ("task_info", FieldSpec::DailyTaskMap("task_info", false)),
             (
                 "gift_info",
-                FieldSpec::NestedDefaults("gift_info", &[("1", 0), ("2", 0)]),
+                FieldSpec::NestedDefaults("gift_info", &[("1", 0), ("2", 0), ("3", 0), ("4", 0)]),
             ),
             ("gift_recv_reward", FieldSpec::Nested("gift_recv_reward")),
             ("gift_buy_count", FieldSpec::Int("gift_buy_count", 0, 0)),

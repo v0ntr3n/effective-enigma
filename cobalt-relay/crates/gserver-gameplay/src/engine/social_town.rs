@@ -744,6 +744,10 @@ impl GameplayEngine {
                 "crossGuild.getDynamicList" | "guild.getDynamicList" => {
                     Ok(cross_guild.get_dynamic_list(uid))
                 }
+                "crossGuild.upgradeBuild" | "guild.upgradeBuild" => {
+                    let bt = req_pos_u32(req, 0, 1, "invalid_build_type")?;
+                    Ok(cross_guild.upgrade_build(uid, bt, now_ts))
+                }
                 "crossGuild.sign" | "guild.sign" | "crossGuild.contribute" | "guild.contribute" => {
                     let out = if m.ends_with(".sign") {
                         cross_guild.sign(active_players.get_mut(&uid).unwrap(), now_ts)

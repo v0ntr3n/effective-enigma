@@ -10,6 +10,7 @@ use std::collections::BTreeMap;
 mod clan_boss;
 mod fragseize_rob;
 mod guild_army_ops;
+mod guild_copy_ops;
 mod helpers;
 mod rob_grain_ops;
 mod tivo_solo_modes;
@@ -47,6 +48,7 @@ pub(super) fn try_handle_pvp_cross_modes_rpc(
         .or_else(|| twins_battle_ops::try_handle(ctx, req, m))
         .or_else(|| world_trinity_and_team_ops::try_handle(ctx, req, m))
         .or_else(|| guild_army_ops::try_handle(ctx, req, m))
+        .or_else(|| guild_copy_ops::try_handle(ctx, req, m))
         .or_else(|| world_territory_modes::try_handle(ctx, req, m))
         .or_else(|| rob_grain_ops::try_handle(ctx, req, m))
         .or_else(|| world_war_and_rob::try_handle(ctx, req, m))

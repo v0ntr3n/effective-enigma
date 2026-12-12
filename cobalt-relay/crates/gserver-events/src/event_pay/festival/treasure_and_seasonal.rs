@@ -80,50 +80,6 @@ pub(super) fn try_handle(
             },
         ),
 
-        "activityPowerWheel.buyToken" => {
-            let count = req.args.first().and_then(Value::as_i64).unwrap_or(1).clamp(1, 100) as u64;
-            ctx.mutate_quiet(|p| {
-                let mut st = get_sub_obj(p, "act_power_wheel");
-                st.insert("tokens_bought".into(), PlayerJson::from(obj_u64(&st, "tokens_bought", 0).saturating_add(count)));
-                set_sub_obj(p, "act_power_wheel", st);
-                Ok(Value::String("ok".into()))
-            })
-        }
-
-        "activityPowerWheel.singleWheel" | "activityPowerWheel.multiWheel" => {
-            let wheel_id = req.args.first().and_then(Value::as_i64).unwrap_or(1).clamp(1, 2) as u32;
-            let spins: u64 = if m == "activityPowerWheel.multiWheel" { 10 } else { 1 };
-            ctx.mutate_sync(
-                |p| {
-                    let today = gserver_player::utc7_day_index(now_ts);
-                    let mut st = get_sub_obj(p, "act_power_wheel");
-                    if obj_u64(&st, "day_bucket", u64::MAX) != today {
-                        st.insert("day_bucket".into(), PlayerJson::from(today));
-                        st.insert("integral_today".into(), PlayerJson::from(0u32));
-                        st.insert("va_box".into(), PlayerJson::empty_object());
-                    }
-                    for k in ["integral_total", "integral_today"] {
-                        st.insert(k.into(), PlayerJson::from(obj_u64(&st, k, 0).saturating_add(10 * spins)));
-                    }
-                    let mut va_num = obj_nested(&st, "va_num");
-                    let wk = wheel_id.to_string();
-                    va_num.insert(wk.clone(), PlayerJson::from(obj_u64(&va_num, &wk, 0).saturating_add(spins)));
-                    st.insert("va_num".into(), PlayerJson::Object(va_num));
-                    if spins == 1 {
-                        let mut va_free = obj_nested(&st, "va_free_num");
-                        let fn_cur = obj_u64(&va_free, &wk, 1);
-                        if fn_cur > 0 {
-                            va_free.insert(wk, PlayerJson::from(fn_cur - 1));
-                            st.insert("va_free_num".into(), PlayerJson::Object(va_free));
-                        }
-                    }
-                    set_sub_obj(p, "act_power_wheel", st);
-                    Ok((grant_triplets(p, &[(2, 0, 100 * spins)], now_ts)?.0, ()))
-                },
-                |_, ()| vmap!("id" => 0, "gold" => 0, "reward" => triplets_to_amf3(&[(2, 0, 100 * spins)])),
-            )
-        }
-
         "activitySecretEdict.sign"
         | "activitySecretEdict.supSign"
         | "activitySecretEdict.continueRecvSignReawrd"

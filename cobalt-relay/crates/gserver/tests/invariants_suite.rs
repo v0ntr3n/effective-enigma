@@ -1171,3 +1171,343 @@ fn invariant_4_all_tivo_and_world_modes_wire_contracts() {
         );
     }
 }
+
+// ============================================================================
+// INVARIANT 5: #363 Master Blind-Test Fixes Regression (All 10 Backend Items)
+// ============================================================================
+#[test]
+fn invariant_5_master_blind_test_fixes_regression() {
+    let dir = TempDirGuard::new("inv5_master_fix_wave");
+    let cfg = direct_cfg(dir.path.clone());
+    let ts: u64 = 1_797_300_000;
+    let pid = "inv5_master_pid";
+    let uid: u64 = {
+        let mut c = DirectWorldClient::open(cfg.clone());
+        let id = c.login_new(pid, "MasterFixHero", ts);
+        c.flush();
+        id
+    };
+
+    // Seed offline: legacy 3x5 TrialRoad map, Fashion Essence 10015 x500, Dress #87 Lv1,
+    // HeroSkin EXP stones (18234 x10, 18235 x2), and Skin #142.
+    let protag_hid: u64 = {
+        let mut hid_out = 0u64;
+        mutate_db_offline(&dir.path, uid, ts + 1, |p| {
+            hid_out = p.protagonist_hid;
+            p.dress_info.insert(87, 1);
+            p.add_item_with_delta(10_015, 500, ts + 1)?;
+            p.add_item_with_delta(18_234, 10, ts + 1)?;
+            p.add_item_with_delta(18_235, 2, ts + 1)?;
+            // Seed legacy broken 3x5 TrialRoad va_map to prove auto-sanitize on getInfo!
+            let mut bad_pos = std::collections::BTreeMap::new();
+            for pos in 1..=5u32 {
+                bad_pos.insert(
+                    pos.to_string(),
+                    PlayerJson::Object(std::collections::BTreeMap::from([(
+                        "pos".into(),
+                        PlayerJson::from(pos),
+                    )])),
+                );
+            }
+            let bad_map = PlayerJson::Object(std::collections::BTreeMap::from([(
+                "1".into(),
+                PlayerJson::Object(bad_pos),
+            )]));
+            p.va_config.insert(
+                "trial_road_state_main".into(),
+                PlayerJson::Object(std::collections::BTreeMap::from([(
+                    "va_map".into(),
+                    bad_map,
+                )])),
+            );
+            Ok(())
+        });
+        hid_out
+    };
+
+    {
+        let mut c = DirectWorldClient::open(cfg.clone());
+        c.relogin(pid, uid, ts + 5);
+
+        // 1. TrialRoad 4x3 bounds + legacy 3x5 auto-sanitize (#361 P0)
+        let tr = c.ok("trialRoad.getInfo", vec![], ts + 6);
+        let tr_map = tr.get_field("va_map").expect("va_map");
+        for road in 1..=4 {
+            let r = tr_map
+                .get_field(&road.to_string())
+                .unwrap_or_else(|| panic!("missing trialRoad road {road}"));
+            assert!(r.get_field("1").is_some() && r.get_field("3").is_some());
+            assert!(
+                r.get_field("4").is_none() && r.get_field("5").is_none(),
+                "legacy pos 4/5 must be sanitized out to prevent Panel_1_4 showFatal"
+            );
+        }
+        assert!(c
+            .err("trialRoad.attack", vargs![1, 4], ts + 7)
+            .contains("invalid_trial_target"));
+        c.ok("trialRoad.attack", vargs![4, 1], ts + 8);
+
+        // 2. guildcopy.* + guild.upgradeBuild (#361 P0)
+        assert_eq!(
+            c.ok("guild.createGuild", vargs!["FixCln", 1, 2], ts + 10)
+                .str_f("ret"),
+            Some("ok")
+        );
+        let upg_b = c.ok("guild.upgradeBuild", vargs![1], ts + 11);
+        assert_eq!(upg_b.str_f("ret"), Some("ok"));
+        assert_eq!(upg_b.i64("guild_level"), Some(2));
+        assert_eq!(
+            c.ok("guildcopy.choiceCopy", vargs![1], ts + 12)
+                .str_f("ret"),
+            Some("ok")
+        );
+        let gc_str = c.ok("guildcopy.getStrongInfo", vargs![1], ts + 13);
+        assert!(gc_str.get_field("stronghInfo").is_some());
+        let gc_atk = c.ok("guildcopy.attack", vargs![1, 1, 1], ts + 14);
+        assert_eq!(gc_atk.str_f("ret"), Some("ok"));
+        assert!(matches!(
+            gc_atk.get_field("fightStr"),
+            Some(Value::ByteArray(b)) if !b.is_empty()
+        ));
+        assert_eq!(
+            c.ok("guildcopy.getRewardBox", vargs![1, 1], ts + 15)
+                .as_i64(),
+            Some(10_101)
+        );
+        assert!(c
+            .err("guildcopy.getRewardBox", vargs![1, 1], ts + 16)
+            .contains("already_claimed"));
+        assert_eq!(
+            c.ok("guildcopy.buyAtkNum", vargs![1], ts + 17).as_str(),
+            Some("ok")
+        );
+        assert_eq!(
+            c.ok("guildcopy.allFight", vec![], ts + 18).as_str(),
+            Some("ok")
+        );
+        assert_eq!(
+            c.ok("guildcopy.resetCopy", vargs![1], ts + 19).as_str(),
+            Some("ok")
+        );
+        assert_eq!(
+            c.ok("guildcopy.autoReset", vargs![1], ts + 20).as_str(),
+            Some("ok")
+        );
+        assert_eq!(
+            c.ok("guildcopy.getBaseReward", vargs![1], ts + 21).as_str(),
+            Some("ok")
+        );
+        assert!(matches!(
+            c.ok("guildcopy.getAtkRank", vec![], ts + 22),
+            Value::Array { dense, .. } if !dense.is_empty()
+        ));
+
+        // 3. activitySecretEdict.getInfo complete sign_info 1..7, gift_info 1..4, edict_info 1..30, task_info 1..15
+        let se = c.ok("activitySecretEdict.getInfo", vec![], ts + 25);
+        for d in 1..=7 {
+            let cell = se
+                .get_field("sign_info")
+                .and_then(|m| m.get_field(&d.to_string()))
+                .unwrap_or_else(|| panic!("missing sign_info[{d}]"));
+            assert_eq!(cell.get_field("sign"), Some(&Value::Bool(false)));
+            assert_eq!(cell.get_field("rare"), Some(&Value::Bool(false)));
+        }
+        for g in 1..=4 {
+            assert!(
+                se.get_field("gift_info")
+                    .and_then(|m| m.get_field(&g.to_string()))
+                    .is_some(),
+                "missing gift_info[{g}]"
+            );
+        }
+        for t in 1..=15 {
+            assert!(
+                se.get_field("task_info")
+                    .and_then(|m| m.get_field(&t.to_string()))
+                    .is_some(),
+                "missing task_info[{t}]"
+            );
+        }
+        assert!(se
+            .get_field("edict_info")
+            .and_then(|m| m.get_field("30"))
+            .is_some());
+
+        // 4. activityPowerWheel cost deduction (NO infinite free gold!)
+        let g_pw0 = c
+            .ok("user.getUser", vec![], ts + 30)
+            .i64("gold_num")
+            .unwrap();
+        assert_eq!(
+            c.ok("activityPowerWheel.buyToken", vargs![10], ts + 31)
+                .as_str(),
+            Some("ok")
+        );
+        let g_pw1 = c
+            .ok("user.getUser", vec![], ts + 32)
+            .i64("gold_num")
+            .unwrap();
+        assert_eq!(
+            g_pw0 - g_pw1,
+            50,
+            "buyToken(10) must deduct 50 Gold (5 Gold/token)"
+        );
+        let mw1 = c.ok("activityPowerWheel.multiWheel", vargs![1], ts + 33);
+        assert!(mw1.get_field("reward").is_some());
+        // Tokens now 0; 2nd multiWheel must deduct 50 Gold (never free gold!)
+        let g_pw2 = c
+            .ok("user.getUser", vec![], ts + 34)
+            .i64("gold_num")
+            .unwrap();
+        c.ok("activityPowerWheel.multiWheel", vargs![1], ts + 35);
+        let g_pw3 = c
+            .ok("user.getUser", vec![], ts + 36)
+            .i64("gold_num")
+            .unwrap();
+        assert_eq!(
+            g_pw2 - g_pw3,
+            50,
+            "multiWheel with 0 tokens must deduct 50 Gold, never grant free gold"
+        );
+
+        // 5. dress.reinforceOneKey + dress.rebornDress zero-minting 1:1 invariant (#362 P1)
+        let cop_d0 = c
+            .ok("user.getUser", vec![], ts + 40)
+            .i64("silver_num")
+            .unwrap();
+        let dr_ret = c.ok("dress.reinforceOneKey", vargs![87], ts + 41);
+        assert_eq!(dr_ret.i64("level"), Some(5));
+        assert_eq!(dr_ret.i64("copper"), Some(75_000)); // 5k+10k+15k+20k+25k
+        let cop_d1 = c
+            .ok("user.getUser", vec![], ts + 42)
+            .i64("silver_num")
+            .unwrap();
+        assert_eq!(cop_d0 - cop_d1, 75_000);
+        c.ok("dress.rebornDress", vargs![87], ts + 43);
+        let cop_d2 = c
+            .ok("user.getUser", vec![], ts + 44)
+            .i64("silver_num")
+            .unwrap();
+        assert_eq!(
+            cop_d2, cop_d0,
+            "dress reborn copper refund must be exact 1:1"
+        );
+
+        // 6 & 7. heroSkin unequip (mode=1, skin=0) + authentic EXP curve + 100g reborn material refund (#362 P1)
+        c.ok(
+            "heroSkin.setHeroSkin",
+            vargs![protag_hid as i32, 142, 1],
+            ts + 50,
+        );
+        c.ok(
+            "heroSkin.setHeroSkin",
+            vargs![protag_hid as i32, 0, 1],
+            ts + 51,
+        );
+        let skins_after_unequip = c.ok("heroSkin.getAllHeroSkin", vec![], ts + 52);
+        if let Value::Array { dense, .. } = skins_after_unequip {
+            let s142 = dense
+                .iter()
+                .find(|s| s.i64("skin_id") == Some(142))
+                .expect("skin 142");
+            assert_eq!(
+                s142.i64("pos"),
+                Some(0),
+                "heroSkin.setHeroSkin([hid,0,1]) must clear attr skin pos"
+            );
+        }
+        // 1x 18234 = 15 EXP (< 240 needed for Lv1 -> stays lv=0, cur_exp=15!)
+        let sk_u1 = c.ok(
+            "heroSkin.upgrade",
+            vec![Value::Int(142), tmap!("18234" => 1)],
+            ts + 53,
+        );
+        assert_eq!(sk_u1.i64("lv"), Some(0));
+        assert_eq!(sk_u1.i64("cur_exp"), Some(15));
+        // 1x 18235 = 3000 EXP -> total 3015 EXP -> advances multiple levels cleanly with remainder
+        let sk_u2 = c.ok(
+            "heroSkin.upgrade",
+            vec![Value::Int(142), tmap!("18235" => 1)],
+            ts + 54,
+        );
+        assert!(sk_u2.i64("lv").unwrap_or(0) >= 8);
+        let show = c.ok("heroSkin.rebornCostShow", vargs![142], ts + 55);
+        assert!(matches!(show, Value::Array { dense, .. } if dense.len() == 2));
+        let g_sk0 = c
+            .ok("user.getUser", vec![], ts + 56)
+            .i64("gold_num")
+            .unwrap();
+        assert_eq!(
+            c.ok("heroSkin.reborn", vargs![142], ts + 57).as_str(),
+            Some("ok")
+        );
+        let g_sk1 = c
+            .ok("user.getUser", vec![], ts + 58)
+            .i64("gold_num")
+            .unwrap();
+        assert_eq!(
+            g_sk0 - g_sk1,
+            100,
+            "heroSkin.reborn must cost authentic 100 Gold"
+        );
+
+        // 8, 9, 10. guildWar.getWarInfo, crossClanBattle.getInfo, worldRank rolling window,
+        //           crossServerRobGrain cart_tid, dota.openBoxReward on floor 5 (free + 10g paid)
+        assert!(c
+            .ok("guildWar.getWarInfo", vargs![1], ts + 60)
+            .get_field("1")
+            .and_then(|w| w.get_field("attack_guild"))
+            .is_some());
+        let ccb_info = c.ok("crossClanBattle.getInfo", vec![], ts + 61);
+        assert_eq!(ccb_info.str_f("ret"), Some("ok"));
+        assert_eq!(ccb_info.i64("round"), Some(1));
+        let wr_info = c.ok("worldRank.getInfo", vec![], ts + 62);
+        assert!(wr_info.i64("open_time").unwrap_or(0) <= (ts + 62) as i64);
+        assert!(wr_info.i64("end_time").unwrap_or(0) > (ts + 62) as i64);
+        assert!(
+            c.ok("crossServerRobGrain.getInfo", vec![], ts + 63)
+                .i64("cart_tid")
+                .unwrap_or(0)
+                >= 1
+        );
+        // Clear floors 1..=5 in dota, then open floor-5 box twice (1st free, 2nd 10 Gold)
+        for fl in 1..=5i32 {
+            c.ok("dota.attackNormalTower", vargs![fl], ts + 64 + fl as u64);
+            c.ok(
+                "dota.resultNormalTower",
+                vargs![fl, 1, "S"],
+                ts + 64 + fl as u64,
+            );
+        }
+        assert_eq!(
+            c.ok("dota.openBoxReward", vec![], ts + 75).as_str(),
+            Some("ok")
+        );
+        assert_eq!(
+            c.ok("dota.openBoxReward", vec![], ts + 76).as_str(),
+            Some("ok")
+        );
+
+        c.flush();
+    }
+
+    // Verify zero-minting on 10015 (500 before -> 500 after reinforce+reborn) & exact skin stone refund!
+    read_db_offline(&dir.path, |store| {
+        let p = store.get_player(uid).expect("player");
+        assert_eq!(
+            p.inventory.count_by_template(10_015),
+            500,
+            "dress reinforce + reborn must NEVER mint net Fashion Essence 10015"
+        );
+        assert_eq!(
+            p.inventory.count_by_template(18_234),
+            10,
+            "heroSkin.reborn must refund exact consumed 18234"
+        );
+        assert_eq!(
+            p.inventory.count_by_template(18_235),
+            2,
+            "heroSkin.reborn must refund exact consumed 18235"
+        );
+    });
+}

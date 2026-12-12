@@ -304,13 +304,14 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                     Err(code) => return rpc_err(code),
                 }
             };
-            ctx.mutate_sync_user(
+            ctx.mutate_sync(
                 |p| {
+                    let mut delta = BagDelta::new();
                     let mut out = (0u32, 0u64);
                     match m {
                         "dress.setAttrDress" => p.attr_dress_id = dress_id,
                         "dress.reinforce" | "dress.reinforceOneKey" => {
-                            let cur_lv = *p.dress_info.get(&dress_id).unwrap_or(&0);
+                            let cur_lv = (*p.dress_info.get(&dress_id).unwrap_or(&1)).max(1);
                             if cur_lv >= 100 {
                                 return Err(PlayerError::InvalidParameter(
                                     "dress_max_level".into(),
@@ -318,11 +319,25 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                             }
                             let step = (if m == "dress.reinforceOneKey" { 5 } else { 1 })
                                 .min(100 - cur_lv);
-                            let cost = u64::from(step) * 10_000;
-                            p.consume_currency(CurrencyType::Copper, cost, now_ts)?;
-                            let lv = p.dress_info.entry(dress_id).or_insert(0);
-                            *lv = (*lv).saturating_add(step).min(100);
-                            out = (step, cost);
+                            let mut need_essence = 0u32;
+                            let mut need_copper = 0u64;
+                            for lv in cur_lv..cur_lv + step {
+                                let (e, c) = gserver_player::dress_level_cost(lv);
+                                need_essence = need_essence.saturating_add(e);
+                                need_copper = need_copper.saturating_add(c);
+                            }
+                            if p.inventory.count_by_template(10_015) < u64::from(need_essence) {
+                                return Err(PlayerError::InvalidParameter(
+                                    "insufficient_fashion_essence".into(),
+                                ));
+                            }
+                            p.consume_currency(CurrencyType::Copper, need_copper, now_ts)?;
+                            let (_, d) =
+                                p.remove_item_by_template_with_delta(10_015, need_essence)?;
+                            delta.merge(d);
+                            let next_lv = cur_lv.saturating_add(step).min(100);
+                            p.dress_info.insert(dress_id, next_lv);
+                            out = (step, need_copper);
                         }
                         "dress.set" => {
                             p.dress_id = dress_id;
@@ -336,7 +351,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                         }
                     }
                     p.recalculate_fight_force();
-                    Ok(out)
+                    Ok((delta, out))
                 },
                 |_, (lv, copper)| {
                     if m == "dress.reinforceOneKey" {

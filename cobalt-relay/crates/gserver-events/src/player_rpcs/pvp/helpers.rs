@@ -112,9 +112,10 @@ pub(super) fn p13_normalize_frag_tid(raw: u32) -> u32 {
 pub(super) fn build_trial_road_map_json(base_fc: u64, base_lv: u32) -> PlayerJson {
     let mut roads = BTreeMap::new();
     let hero_htids = [10_001u32, 10_002, 10_101, 10_201, 10_301];
-    for road_id in 1..=3u32 {
+    // Authentic TrialRoadConst: TRIALROAD_NUM = 4, TRIALROAD_POSNUM = 3 (Panel_1_1..Panel_4_3).
+    for road_id in 1..=4u32 {
         let mut positions = BTreeMap::new();
-        for pos in 1..=5u32 {
+        for pos in 1..=3u32 {
             let htid = hero_htids[((road_id + pos) as usize) % hero_htids.len()];
             let scale = u64::from(road_id) * 15 + u64::from(pos) * 10;
             let fc = ((base_fc.max(5_000) * scale) / 100).max(1_000);
@@ -178,6 +179,28 @@ pub(super) fn trial_road_reward_data_amf3(va_task: Option<&PlayerJson>) -> Value
     Value::empty_array()
 }
 
+pub(super) fn sanitize_trial_road_map_json(raw: &PlayerJson) -> PlayerJson {
+    let mut clean_roads = BTreeMap::new();
+    let fallback = build_trial_road_map_json(50_000, 60);
+    for road_id in 1..=4u32 {
+        let rk = road_id.to_string();
+        let src_road = raw.get(&rk).and_then(PlayerJson::as_object);
+        let fb_road = fallback.get(&rk).and_then(PlayerJson::as_object);
+        let mut clean_pos = BTreeMap::new();
+        for pos in 1..=3u32 {
+            let pk = pos.to_string();
+            if let Some(cell) = src_road
+                .and_then(|r| r.get(&pk))
+                .or_else(|| fb_road.and_then(|r| r.get(&pk)))
+            {
+                clean_pos.insert(pk, cell.clone());
+            }
+        }
+        clean_roads.insert(rk, PlayerJson::Object(clean_pos));
+    }
+    PlayerJson::Object(clean_roads)
+}
+
 pub(super) fn build_trial_road_info_value(st: &BTreeMap<String, PlayerJson>, now_ts: u64) -> Value {
     let get_i = |k: &str, d: i32| {
         st.get(k)
@@ -186,7 +209,7 @@ pub(super) fn build_trial_road_info_value(st: &BTreeMap<String, PlayerJson>, now
     };
     let va_map = st
         .get("va_map")
-        .map(player_json_to_amf3)
+        .map(|raw| player_json_to_amf3(&sanitize_trial_road_map_json(raw)))
         .unwrap_or_else(Value::empty_array);
     let type_data = st
         .get("va_task")
