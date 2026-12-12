@@ -245,6 +245,9 @@ pub fn try_handle_logged_in_bootstrap_rpc(env: &mut WorldRpcEnv<'_>) -> Option<W
         }
 
         "bag.bagInfo" => {
+            if env.is_tm_wire_or_realm {
+                let _ = env.store.migrate_stranded_tm_box_items(uid, now_ts);
+            }
             let Some(profile) = env.store.get_player(uid) else {
                 return Some(err_reply(req, missing_player_err, now_i64));
             };

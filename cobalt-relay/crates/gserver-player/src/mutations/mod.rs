@@ -5,7 +5,7 @@ mod hero_pill;
 mod hero_roster;
 mod inventory_use;
 mod refinery;
-mod tm_treasure_box;
+pub(crate) mod tm_treasure_box;
 
 use std::collections::BTreeMap;
 

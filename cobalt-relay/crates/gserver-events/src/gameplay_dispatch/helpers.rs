@@ -207,6 +207,35 @@ pub fn collect_mapi_roles(store: &PlayerStore, pid: &str) -> Option<(String, Vec
     Some((pid.to_string(), roles))
 }
 
+pub fn migrate_stranded_tm_box_pushes(
+    store: &mut PlayerStore,
+    hydrated_revisions: &mut rustc_hash::FxHashMap<(u64, bool), super::HydratedProfileSig>,
+    uid: u64,
+    is_tm_realm: bool,
+    has_tm_profile: bool,
+    now_ts: u64,
+    now_i64: i64,
+) -> (Vec<S2cEnvelope>, bool) {
+    let mut pushes = Vec::new();
+    let mut replace_stale_tm_bag_push = false;
+    if !is_tm_realm && has_tm_profile {
+        if let Ok((main_d, tm_d)) = store.migrate_stranded_tm_box_items(uid, now_ts) {
+            if !main_d.is_empty() || !tm_d.is_empty() {
+                hydrated_revisions.remove(&(uid, false));
+                hydrated_revisions.remove(&(uid, true));
+                if let Some(bp) = crate::rpc_ctx::build_bag_delta_env(&main_d, false, now_i64) {
+                    pushes.push(bp);
+                }
+                if let Some(tbp) = crate::rpc_ctx::build_bag_delta_env(&tm_d, true, now_i64) {
+                    pushes.push(tbp);
+                    replace_stale_tm_bag_push = true;
+                }
+            }
+        }
+    }
+    (pushes, replace_stale_tm_bag_push)
+}
+
 pub fn assemble_ordered_caller_envelopes(
     main_env: S2cEnvelope,
     pushes: Vec<S2cEnvelope>,

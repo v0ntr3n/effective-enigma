@@ -607,3 +607,164 @@ fn dota_elite_tower_pass_honors_client_victory_main_and_tm_no_freeze() {
 
     let _ = std::fs::remove_dir_all(&tmp_dir);
 }
+
+#[test]
+fn tm_treasure_box_migrates_stranded_mainline_boxes_and_routes_cross_guild_sign_e2e() {
+    let ts = 1_797_060_000u64;
+    let (tmp_dir, cfg) = make_cfg("gserver_tm_box_migrate");
+    let mapi = Arc::new(MapiService::new(HttpMapiConfig::default()));
+
+    let uid = {
+        let mut c = TestClient::open(cfg.clone(), Arc::clone(&mapi));
+        c.call(
+            "user.login",
+            vec![vmap!("pid" => "pid_tm_box_260", "serverID" => "game2900161")],
+            ts,
+        );
+        c.call(
+            "user.createUser",
+            vec![Value::Int(1), Value::String("TmBoxHero".into())],
+            ts + 1,
+        );
+        let b4 = c.call("user.getUserBeforLogin", vec![], ts + 2);
+        let uid = b4.get_field("uid").and_then(Value::as_i64).unwrap() as u64;
+        c.call("user.userLogin", vec![Value::Int(uid as i32)], ts + 3);
+        c.call(
+            "chat.sendWorld",
+            vec![Value::Int(1), Value::String("/lv 130".into())],
+            ts + 4,
+        );
+        c.call(
+            "chat.sendWorld",
+            vec![Value::Int(1), Value::String("/rich".into())],
+            ts + 5,
+        );
+        c.call(
+            "chat.sendWorld",
+            vec![Value::Int(1), Value::String("/silver 600000000".into())],
+            ts + 5,
+        );
+        c.call("tmUser.createUser", vec![Value::Int(102)], ts + 6);
+        c.call("tmUser.enter", vec![], ts + 7);
+
+        // 1. Seed stranded TM Treasure Boxes in MAINLINE inventory (exact #260 uid=50001 state:
+        //    19178 x350, 19179 x40, 19180 x20, 19181 x20; 0 in tm_profile.inventory).
+        {
+            let mut guard = c.world.inner.lock();
+            guard
+                .store
+                .mutate_player_in_realm(uid, gserver_player::Realm::Main, ts + 8, |p| {
+                    p.add_item_with_delta(19_178, 350, ts + 8)?;
+                    p.add_item_with_delta(19_179, 40, ts + 8)?;
+                    p.add_item_with_delta(19_180, 20, ts + 8)?;
+                    p.add_item_with_delta(19_181, 20, ts + 8)?;
+                    Ok(())
+                })
+                .expect("seed stranded mainnet boxes");
+        }
+
+        // 2. Open all 4 box tabs (1-arg RPC exactly like tm_treasureBox.lua:65):
+        //    Must migrate stranded boxes into tm_profile and succeed with ZERO insufficient_item_count!
+        let open1 = c.call(
+            "timeMachineTreasureBox.openBox",
+            vec![Value::Int(1)],
+            ts + 9,
+        );
+        assert!(open1.get_field("item").is_some() || open1.get_field("copper").is_some());
+        let open2 = c.call(
+            "timeMachineTreasureBox.openBox",
+            vec![Value::Int(2)],
+            ts + 10,
+        );
+        assert!(open2.get_field("item").is_some() || open2.get_field("copper").is_some());
+        let open3 = c.call(
+            "timeMachineTreasureBox.openBox",
+            vec![Value::Int(3)],
+            ts + 11,
+        );
+        assert!(open3.get_field("item").is_some() || open3.get_field("copper").is_some());
+        let open4 = c.call(
+            "timeMachineTreasureBox.openBox",
+            vec![Value::Int(4)],
+            ts + 12,
+        );
+        assert!(open4.get_field("item").is_some() || open4.get_field("copper").is_some());
+
+        // Verify Mainline has 0 stranded boxes left and TM has exact remaining counts (300, 0, 0, 0)
+        {
+            let guard = c.world.inner.lock();
+            let mp = guard.store.get_main_player(uid).expect("main");
+            for tid in [19_178, 19_179, 19_180, 19_181] {
+                assert_eq!(mp.inventory.count_by_template(tid), 0);
+            }
+            let tp = mp.tm_profile.as_deref().expect("tm");
+            assert_eq!(tp.inventory.count_by_template(19_178), 300);
+            assert_eq!(tp.inventory.count_by_template(19_179), 0);
+            assert_eq!(tp.inventory.count_by_template(19_180), 0);
+            assert_eq!(tp.inventory.count_by_template(19_181), 0);
+        }
+
+        // 3. Root-cause prevention: tmCrossGuild.sign grants [(19178,20),(19179,20),(19180,10),(19181,10)].
+        //    Must route directly into tm_profile.inventory (0 stranded in Mainline) so immediate openBox(2) succeeds!
+        let cr = c.call(
+            "tmCrossGuild.createGuild",
+            vec![Value::String("BoxCl".into())],
+            ts + 15,
+        );
+        assert_eq!(cr.get_field("ret").and_then(Value::as_str), Some("ok"));
+        let sign_res = c.call("tmCrossGuild.sign", vec![], ts + 16);
+        assert_eq!(sign_res, Value::String("ok".into()));
+        {
+            let guard = c.world.inner.lock();
+            let mp = guard.store.get_main_player(uid).expect("main");
+            for tid in [19_178, 19_179, 19_180, 19_181] {
+                assert_eq!(
+                    mp.inventory.count_by_template(tid),
+                    0,
+                    "tmCrossGuild.sign must never strand TM box {tid} in Mainline bag"
+                );
+            }
+            let tp = mp.tm_profile.as_deref().expect("tm");
+            assert_eq!(tp.inventory.count_by_template(19_178), 320);
+            assert_eq!(tp.inventory.count_by_template(19_179), 20);
+            assert_eq!(tp.inventory.count_by_template(19_180), 10);
+            assert_eq!(tp.inventory.count_by_template(19_181), 10);
+        }
+        // Immediately open the newly signed-in Box 2 (20 boxes) without relogging
+        let open2_again = c.call(
+            "timeMachineTreasureBox.openBox",
+            vec![Value::Int(2)],
+            ts + 17,
+        );
+        assert!(
+            open2_again.get_field("item").is_some() || open2_again.get_field("copper").is_some()
+        );
+
+        c.world.flush_persistence().expect("flush");
+        uid
+    };
+
+    // 4. Cold SQLite restart verifies exact box EXPs & TM inventory persist
+    {
+        let mut c2 = TestClient::open(cfg, mapi);
+        c2.call(
+            "user.login",
+            vec![vmap!("pid" => "pid_tm_box_260", "serverID" => "game2900161")],
+            ts + 60,
+        );
+        c2.call("user.userLogin", vec![Value::Int(uid as i32)], ts + 61);
+        c2.call("tmUser.enter", vec![], ts + 62);
+        let info = c2.call("timeMachineTreasureBox.getInfo", vec![], ts + 63);
+        let Value::Array { dense, .. } = info else {
+            panic!("expected 4-element array");
+        };
+        assert_eq!(dense.len(), 4);
+        assert_eq!(dense[0].get_field("exp").and_then(Value::as_i64), Some(250)); // 50 * 5
+        assert_eq!(dense[1].get_field("exp").and_then(Value::as_i64), Some(360)); // (40 + 20) * 6
+        assert_eq!(dense[2].get_field("exp").and_then(Value::as_i64), Some(300)); // 20 * 15
+        assert_eq!(dense[3].get_field("exp").and_then(Value::as_i64), Some(400));
+        // 20 * 20
+    }
+
+    let _ = std::fs::remove_dir_all(&tmp_dir);
+}

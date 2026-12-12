@@ -474,6 +474,17 @@ pub fn dispatch_gameplay_rpc(env: &mut GameplayDispatchEnv<'_>) -> GameplayDispa
         env.store.set_tm_scope(is_tm_realm);
     }
 
+    let (migrated_tm_box_pushes, replace_stale_tm_bag_push) =
+        helpers::migrate_stranded_tm_box_pushes(
+            env.store,
+            env.hydrated_revisions,
+            uid,
+            is_tm_realm,
+            env.has_tm_profile,
+            now_ts,
+            now_i64,
+        );
+
     let main_env = if outcome.response.err == "ok" {
         S2cEnvelope::ok_response(&req.callback_name, dto_to_amf3(&outcome.response.ret, true))
     } else {
@@ -482,7 +493,7 @@ pub fn dispatch_gameplay_rpc(env: &mut GameplayDispatchEnv<'_>) -> GameplayDispa
     .with_token(env.session_token.to_string())
     .with_time(now_i64);
 
-    let converted_pushes: Vec<S2cEnvelope> = {
+    let mut converted_pushes: Vec<S2cEnvelope> = {
         let (store, gameplay, hydrated_revisions) = (
             &mut *env.store,
             &mut *env.gameplay,
@@ -495,6 +506,9 @@ pub fn dispatch_gameplay_rpc(env: &mut GameplayDispatchEnv<'_>) -> GameplayDispa
             .client_pushes
             .into_iter()
             .filter_map(|cp| {
+                if replace_stale_tm_bag_push && cp.callback_name == "tmBag.update" {
+                    return None;
+                }
                 if matches!(
                     cp.callback_name.as_str(),
                     "user.updateUser" | "tmUser.updateUser"
@@ -558,6 +572,7 @@ pub fn dispatch_gameplay_rpc(env: &mut GameplayDispatchEnv<'_>) -> GameplayDispa
             })
             .collect()
     };
+    converted_pushes.extend(migrated_tm_box_pushes);
     let caller_envelopes =
         assemble_ordered_caller_envelopes_for_method(norm_world_method, main_env, converted_pushes);
 

@@ -7,7 +7,7 @@ use crate::models::PlayerProfile;
 
 use super::inventory_use::UseBagItemOutcome;
 
-const TM_BOX_ITEMS: [u32; 4] = [19_178, 19_179, 19_180, 19_181];
+pub(crate) const TM_BOX_ITEMS: [u32; 4] = [19_178, 19_179, 19_180, 19_181];
 const TM_BOX_EXP_PER_OPEN: [u64; 4] = [5, 6, 15, 20];
 const TM_BOX_DROP_BASES: [u32; 4] = [10_000, 11_000, 12_000, 13_000];
 const TM_BOX_LEVEL_EXPS: [u64; 10] = [
@@ -75,6 +75,15 @@ impl PlayerProfile {
             .collect();
         self.raffle_state
             .insert("tm_treasure_box".into(), JsonValue::Array(arr));
+    }
+
+    /// Returns `true` when this Mainline profile has a `tm_profile` AND holds stranded Time
+    /// Machine Treasure Box items (`19178..=19181`) in its Mainline bag.
+    pub fn has_stranded_tm_box_items(&self) -> bool {
+        self.tm_profile.is_some()
+            && TM_BOX_ITEMS
+                .iter()
+                .any(|&tid| self.inventory.count_by_template(tid) > 0)
     }
 
     /// Returns the 4-element `TreasureBoxData` array (`[{level, exp}, ...]`) expected by Lua.

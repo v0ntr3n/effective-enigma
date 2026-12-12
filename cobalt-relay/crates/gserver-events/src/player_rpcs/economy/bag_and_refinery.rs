@@ -409,6 +409,9 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
         "exchange.getOpenBoxInfo" => ctx.read_profile(|p| player_json_to_amf3(&p.get_open_box_info())),
 
         "timeMachineTreasureBox.getInfo" | "treasureBox.getInfo" => {
+            if ctx.is_tm {
+                let _ = ctx.store.migrate_stranded_tm_box_items(uid, now_ts);
+            }
             ctx.read_profile(|p| player_json_to_amf3(&p.get_tm_treasure_box_info()))
         }
 
@@ -423,17 +426,28 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 Ok(opt) => opt,
                 Err(code) => return rpc_err(code),
             };
+            let mut migrated_tm_deltas = BagDelta::new();
+            let mut extra_pushes = Vec::new();
+            if ctx.is_tm {
+                if let Ok((main_d, tm_d)) = ctx.store.migrate_stranded_tm_box_items(uid, now_ts) {
+                    if let Some(bp) = build_bag_delta_env(&main_d, false, ctx.now_i64) {
+                        extra_pushes.push(bp);
+                    }
+                    migrated_tm_deltas.merge(tm_d);
+                }
+            }
             let out = match ctx.store.mutate_player(uid, now_ts, |p| {
                 p.open_tm_treasure_box(box_index, req_count, now_ts)
             }) {
                 Ok(o) => o,
                 Err(e) => return rpc_err(map_player_err(e)),
             };
+            migrated_tm_deltas.merge(out.bag_deltas);
             ctx.finish_sync(
-                Some(&out.bag_deltas),
+                Some(&migrated_tm_deltas),
                 &out.summoned_hids,
                 true,
-                Vec::new(),
+                extra_pushes,
                 Vec::new(),
                 false,
                 |_| player_json_to_amf3(&out.drop),

@@ -222,6 +222,61 @@ impl PlayerStore {
         self.mutate_player_in_realm(uid, Realm::from_is_tm(self.tm_scope), now_ts, f)
     }
 
+    /// Atomically migrates any Time Machine Treasure Box items (`19178..=19181`) stranded in the
+    /// Mainline bag into `tm_profile.inventory`. Returns `(main_deltas, tm_deltas)` and is a zero-cost
+    /// no-op when `tm_profile` is absent or Mainline holds 0 stranded TM boxes.
+    pub fn migrate_stranded_tm_box_items(
+        &mut self,
+        uid: u64,
+        now_ts: u64,
+    ) -> Result<(crate::bag::BagDelta, crate::bag::BagDelta)> {
+        use crate::bag::BagDelta;
+        use crate::mutations::tm_treasure_box::TM_BOX_ITEMS;
+        if !self
+            .players
+            .get(&uid)
+            .is_some_and(PlayerProfile::has_stranded_tm_box_items)
+        {
+            return Ok((BagDelta::new(), BagDelta::new()));
+        }
+        let (moved, main_deltas) = self.mutate_player_in_realm(uid, Realm::Main, now_ts, |mp| {
+            let mut moved = Vec::new();
+            let mut deltas = BagDelta::new();
+            for &tid in &TM_BOX_ITEMS {
+                let qty = mp.inventory.count_by_template(tid).min(u64::from(u32::MAX)) as u32;
+                if qty > 0 {
+                    let (_, rm_d) = mp.remove_item_by_template_with_delta(tid, qty)?;
+                    deltas.merge(rm_d);
+                    moved.push((tid, qty));
+                }
+            }
+            Ok((moved, deltas))
+        })?;
+        if moved.is_empty() {
+            return Ok((main_deltas, BagDelta::new()));
+        }
+        match self.mutate_player_in_realm(uid, Realm::TimeMachine, now_ts, |tp| {
+            let mut deltas = BagDelta::new();
+            for &(tid, qty) in &moved {
+                let (_, add_d) = tp.add_item_with_delta(tid, qty, now_ts)?;
+                deltas.merge(add_d);
+            }
+            Ok(deltas)
+        }) {
+            Ok(tm_deltas) => Ok((main_deltas, tm_deltas)),
+            Err(err) => {
+                // Roll back Mainline removal so zero items can ever be lost on TM bag overflow.
+                let _ = self.mutate_player_in_realm(uid, Realm::Main, now_ts, |mp| {
+                    for &(tid, qty) in &moved {
+                        let _ = mp.add_item_with_delta(tid, qty, now_ts)?;
+                    }
+                    Ok(())
+                });
+                Err(err)
+            }
+        }
+    }
+
     pub fn mutate_two_players_in_realm<R, F>(
         &mut self,
         uid_a: u64,
