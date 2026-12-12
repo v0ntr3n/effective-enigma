@@ -17,6 +17,7 @@ mod bag_and_refinery;
 mod collection_and_champion;
 mod exchange_and_compose;
 mod ploy_and_great_seal;
+mod world_champion_ops;
 
 pub(super) fn try_handle_economy_bag_rpc(
     ctx: &mut RpcCtx<'_>,
@@ -28,6 +29,7 @@ pub(super) fn try_handle_economy_bag_rpc(
     }
     bag_and_refinery::try_handle(ctx, req, m)
         .or_else(|| exchange_and_compose::try_handle(ctx, req, m))
+        .or_else(|| world_champion_ops::try_handle(ctx, req, m))
         .or_else(|| collection_and_champion::try_handle(ctx, req, m))
         .or_else(|| ploy_and_great_seal::try_handle(ctx, req, m))
 }

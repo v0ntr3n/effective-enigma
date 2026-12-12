@@ -125,6 +125,15 @@ pub fn lookup_discount_offer(target_id: u32) -> Option<DiscountOffer> {
     DISCOUNT_OFFERS_MAP.get(&target_id).copied()
 }
 
+fn core_event_window(fid: &str, eff_day: i64, day_offset: i64, dur: u32) -> (u64, u64) {
+    if fid == "activity_time_machine" {
+        let t = EventScheduleDb::vn_day_start_ts(eff_day);
+        (t.saturating_sub(12 * 86_400), t.saturating_add(9 * 86_400))
+    } else {
+        EventScheduleDb::recurring_window(eff_day, day_offset, dur)
+    }
+}
+
 pub fn build_activity_conf_dto(now_ts: u64) -> DtoValue {
     let eff_day = EventScheduleDb::vn_day_bucket(now_ts);
     let catalog = &*BASE_OFFICIAL_EVENTS_CATALOG;
@@ -132,14 +141,13 @@ pub fn build_activity_conf_dto(now_ts: u64) -> DtoValue {
         .into_iter()
         .map(|(fid, fallback_csv)| {
             let dur = catalog.get(fid).map_or(7, |r| r.duration_days);
-            let (start_time, end_time) = EventScheduleDb::recurring_window(eff_day, 0, dur);
+            let (start_time, end_time) = core_event_window(fid, eff_day, 0, dur);
             let csv = if fid == "activity_time_machine" {
                 CSV_ACTIVITY_TIME_MACHINE
             } else {
                 catalog
                     .get(fid)
-                    .map(|r| r.csv_data.as_str())
-                    .unwrap_or(fallback_csv)
+                    .map_or(fallback_csv, |r| r.csv_data.as_str())
             };
             (
                 fid.to_owned(),
@@ -758,16 +766,13 @@ impl EventScheduleDb {
                 continue;
             }
             let (csv, dur) = if fid == "activity_time_machine" {
-                (
-                    CSV_ACTIVITY_TIME_MACHINE,
-                    self.catalog.get(fid).map_or(21, |r| r.duration_days),
-                )
+                (CSV_ACTIVITY_TIME_MACHINE, 21)
             } else if let Some(rec) = self.catalog.get(fid) {
                 (rec.csv_data.as_str(), rec.duration_days)
             } else {
                 (fallback_csv, 7)
             };
-            let (core_start, core_end) = Self::recurring_window(eff_day, self.day_offset, dur);
+            let (core_start, core_end) = core_event_window(fid, eff_day, self.day_offset, dur);
             arr_data.insert(
                 fid.to_owned(),
                 build_festival_entry(csv, core_start, core_end),

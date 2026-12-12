@@ -419,6 +419,68 @@ fn tivo_and_world_vng_playable_modes_and_cold_restart_e2e() {
         assert!(wc_p.get_field("playerLists").is_some());
         let wc_t = c.ok("worldChampion.getTempleInfo", vec![], ts + 106);
         assert!(wc_t.get_field("1").is_some());
+        let wc_info = c.ok("worldChampion.getInfo", vec![], ts + 107);
+        assert_eq!(wc_info.get_field("ret").and_then(Value::as_str), Some("ok"));
+        assert!(
+            wc_info
+                .get_field("begin_time")
+                .and_then(Value::as_i64)
+                .unwrap_or(0)
+                > 0
+        );
+        assert_eq!(
+            wc_info.get_field("can_challenge").and_then(Value::as_i64),
+            Some(1)
+        );
+        let wc_p1 = c.ok(
+            "worldChampion.getPageInfo",
+            vec![Value::Int(1), Value::Int(1)],
+            ts + 107,
+        );
+        for pos in 1..=8 {
+            let entry = wc_p1
+                .get_field(&pos.to_string())
+                .expect("worldChampion page 1 pedestal");
+            assert_eq!(entry.get_field("npc_id").and_then(Value::as_i64), Some(0));
+            let va = entry.get_field("va_info").expect("pedestal va_info");
+            assert!(va.get_field("name").and_then(Value::as_str).is_some());
+            let dr = va
+                .get_field("dress_id")
+                .and_then(Value::as_i64)
+                .unwrap_or(0);
+            assert!((1..=124).contains(&dr), "invalid dress_id {dr}");
+        }
+        assert!(c
+            .ok(
+                "worldChampion.getBattleDataOfUser",
+                vec![Value::Int(2_900_507), Value::Int(7_464_361)],
+                ts + 107,
+            )
+            .get_field("position")
+            .is_some());
+        assert!(c
+            .ok("worldChampion.updateFightInfo", vec![], ts + 108)
+            .get_field("fight_force")
+            .is_some());
+        let wc_atk = c.ok(
+            "worldChampion.challenge",
+            vec![
+                Value::Int(1),
+                Value::Int(2),
+                Value::Int(2_900_507),
+                Value::Int(7_464_361),
+                Value::Int(0),
+            ],
+            ts + 108,
+        );
+        assert_eq!(wc_atk.get_field("ret").and_then(Value::as_str), Some("ok"));
+        assert!(wc_atk.get_field("battleRecord").is_some());
+        c.ok("worldChampion.getAuditionRecord", vec![], ts + 108);
+        c.ok(
+            "worldChampion.support",
+            vec![Value::Int(1), Value::Int(3)],
+            ts + 109,
+        );
 
         // 4. Thế Giới modes: guildarmy, huntDeer, guildWar, clanRobGrain, crossServerRobGrain,
         //    crossClanBattle, countryWar
@@ -685,7 +747,179 @@ fn tivo_and_world_vng_playable_modes_and_cold_restart_e2e() {
             ga_u.get_field("va_score_reward"),
             Some(Value::Array { dense, .. }) if dense.len() == 1
         ));
+        let wc_cold = c.ok("worldChampion.getInfo", vec![], ts + 514);
+        assert_eq!(
+            wc_cold.get_field("support_pos").and_then(Value::as_i64),
+            Some(3)
+        );
     }
+
+    let _ = std::fs::remove_dir_all(&data_dir);
+}
+
+#[test]
+fn tm_world_champion_pedestals_and_ploy_gift_raw_args_push_e2e() {
+    let data_dir = std::env::temp_dir().join(format!(
+        "gserver_tm_wc_ploy_{}_{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos()
+    ));
+    let _ = std::fs::remove_dir_all(&data_dir);
+    let ts: u64 = 1_796_915_000;
+
+    let cfg = tivo_cfg(data_dir.clone());
+    let mapi = Arc::new(MapiService::new(HttpMapiConfig::default()));
+    let mut c = TivoClient::open(cfg, mapi);
+    let pid = "tm_wc_tester";
+    let _uid = c.login_new(pid, "TmWcTester", ts);
+
+    // Enter Time Machine and create isolated TM profile
+    c.ok("tmUser.createUser", vec![Value::Int(102)], ts + 5);
+    c.ok("tmUser.enter", vec![], ts + 6);
+
+    // 0. #289 regression: activity_time_machine window must satisfy WorldChampionData:contestIsOpen()
+    //    (start_time + 1d offset + 10d first_startTime <= now) AND active non-showcase phase (end_time - 5d > now)
+    let act_conf = c.ok("activity.getActivityConf", vec![], ts + 9);
+    let tm_act = act_conf
+        .get_field("arrData")
+        .and_then(|d| d.get_field("activity_time_machine"))
+        .expect("activity_time_machine entry");
+    let tm_act_start = tm_act
+        .get_field("start_time")
+        .and_then(Value::as_i64)
+        .unwrap_or(0) as u64;
+    let tm_act_end = tm_act
+        .get_field("end_time")
+        .and_then(Value::as_i64)
+        .unwrap_or(0) as u64;
+    assert!(
+        tm_act_start + 11 * 86_400 <= ts + 9,
+        "activity_time_machine start_time={tm_act_start} must be >= 11 days before now={} for WorldChampion contestIsOpen()",
+        ts + 9
+    );
+    assert!(
+        tm_act_end > ts + 9 + 5 * 86_400,
+        "activity_time_machine end_time={tm_act_end} must stay outside 5d ShowTime window"
+    );
+
+    // 1. #284 Bug #2: tmWorldChampion.getInfo must have active non-zero begin_time (no XX:XX:XX)
+    let info = c.ok("tmWorldChampion.getInfo", vec![], ts + 10);
+    assert_eq!(info.get_field("ret").and_then(Value::as_str), Some("ok"));
+    let begin_time = info
+        .get_field("begin_time")
+        .and_then(Value::as_i64)
+        .unwrap_or(0);
+    let end_time = info
+        .get_field("end_time")
+        .and_then(Value::as_i64)
+        .unwrap_or(0);
+    assert!(
+        begin_time > 0 && begin_time <= (ts + 10) as i64 && end_time > (ts + 10) as i64,
+        "expected live audition window, got begin={begin_time} end={end_time}"
+    );
+    assert_eq!(
+        info.get_field("can_challenge").and_then(Value::as_i64),
+        Some(1)
+    );
+
+    // 2. tmWorldChampion.getPageInfo(1, 1) and (1, 8) must return 8 valid pedestals with TM-safe utid/dress_id
+    for page in [1i32, 8i32] {
+        let pg = c.ok(
+            "tmWorldChampion.getPageInfo",
+            vec![Value::Int(1), Value::Int(page)],
+            ts + 11,
+        );
+        let start = (page - 1) * 8 + 1;
+        for pos in start..start + 8 {
+            let entry = pg
+                .get_field(&pos.to_string())
+                .unwrap_or_else(|| panic!("missing tmWorldChampion pos {pos}"));
+            assert_eq!(entry.get_field("npc_id").and_then(Value::as_i64), Some(0));
+            let va = entry.get_field("va_info").expect("va_info");
+            let utid = va.get_field("utid").and_then(Value::as_i64).unwrap_or(0);
+            let dress = va
+                .get_field("dress_id")
+                .and_then(Value::as_i64)
+                .unwrap_or(0);
+            assert!(
+                (1..=36).contains(&utid),
+                "TM heroReader only has protagonist utids 1..=36, got {utid}"
+            );
+            assert!(
+                (1..=110).contains(&dress),
+                "TM fashionReader only has dress_id 1..=110, got {dress}"
+            );
+            assert!(
+                va.get_field("fight_force")
+                    .and_then(Value::as_i64)
+                    .unwrap_or(0)
+                    > 0
+            );
+        }
+    }
+
+    // 3. #284 Bug #1 wire-shape verification: SDKUtil.lua:555 sends payload directly as raw_args map
+    let seq_cb = c.seq + 1;
+    c.seq = seq_cb;
+    let cb = format!("tmPay.instantBuy_{seq_cb}");
+    let raw_payload = Value::map([
+        ("pay_id", Value::Int(1865)),
+        ("pay_price", Value::Int(249_000)),
+        ("pay_type", Value::String("04".into())),
+        ("buy_type", Value::Int(26)),
+        ("item_id", Value::Int(1)),
+        (
+            "extra_data",
+            Value::dense_array(vec![Value::Int(26), Value::Int(1), Value::Int(1865)]),
+        ),
+    ]);
+    let mut req = RpcRequest::new(
+        "tmPay.instantBuy",
+        Vec::new(),
+        c.s.session_token.clone(),
+        cb.clone(),
+    );
+    req.raw_args = Some(raw_payload);
+    let handled = c.world.handle_rpc_at(&mut c.s, &req, ts + 20);
+    let main_idx = handled
+        .caller_envelopes
+        .iter()
+        .position(|e| e.callback_name.as_deref() == Some(cb.as_str()) && e.err == "ok")
+        .expect("tmPay.instantBuy ok");
+    let push_idx = handled
+        .caller_envelopes
+        .iter()
+        .position(|e| e.callback_name.as_deref() == Some("re.TMPloyGift.pushNormalPay"))
+        .expect("re.TMPloyGift.pushNormalPay push emitted");
+    assert!(
+        push_idx > main_idx,
+        "re.TMPloyGift.pushNormalPay must arrive after main reply"
+    );
+    let push_ret = &handled.caller_envelopes[push_idx].ret;
+    assert_eq!(push_ret.get_field("id").and_then(Value::as_i64), Some(1));
+    assert_eq!(
+        push_ret.get_field("voucherNum").and_then(Value::as_i64),
+        Some(0)
+    );
+    assert!(
+        push_ret
+            .get_field("vipExp")
+            .and_then(Value::as_i64)
+            .unwrap_or(0)
+            > 0
+    );
+    let pg_info = c.ok("tmPloyGift.getInfo", vec![], ts + 21);
+    assert_eq!(
+        pg_info
+            .get_field("buy_info")
+            .and_then(|m| m.get_field("1"))
+            .and_then(Value::as_i64),
+        Some(1)
+    );
+    let _ = pid;
 
     let _ = std::fs::remove_dir_all(&data_dir);
 }

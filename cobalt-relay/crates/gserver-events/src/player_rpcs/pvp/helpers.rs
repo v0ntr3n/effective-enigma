@@ -265,16 +265,16 @@ pub(super) fn ensure_guild_boss_entry(
     (fresh, true)
 }
 
-pub(super) struct TivoBattleResult {
-    pub(super) brid: u64,
-    pub(super) is_win: bool,
-    pub(super) fight_amf: Value,
-    pub(super) appraisal: String,
+pub(crate) struct TivoBattleResult {
+    pub(crate) brid: u64,
+    pub(crate) is_win: bool,
+    pub(crate) fight_amf: Value,
+    pub(crate) appraisal: String,
 }
 
 /// Runs a deterministic authentic battle against a local/cross-server/NPC opponent
 /// and records the battle replay on `ctx.gameplay.copy`.
-pub(super) fn run_tivo_battle(
+pub(crate) fn run_tivo_battle(
     ctx: &mut RpcCtx<'_>,
     target_uid_or_pid: u64,
     strongh_id: u32,
