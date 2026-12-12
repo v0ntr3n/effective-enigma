@@ -1415,15 +1415,14 @@ damage_array[2]then g.uiEffectUtil:playMoveToThenBack(a.img_win2,32,37,-a.img_wi
 lose.damage_array[2]then g.uiEffectUtil:playMoveToThenBack(a.img_lose2,32,37,a.img_lose2:getSize().width,0,2,20,0)end if a.
 _dto.win.damage_array[3]then g.uiEffectUtil:playMoveToThenBack(a.img_win3,34,39,-a.img_win3:getSize().width,0,2,-20,0)end if
 a._dto.lose.damage_array[3]then g.uiEffectUtil:playMoveToThenBack(a.img_lose3,34,39,a.img_lose3:getSize().width,0,2,20,0)end
-g.uiEffectUtil:playFadeIn(a.img_vs,44,51)local d=CCArray:create()d:addObject(CCDelayTime:create(56/60))local e=CCCallFunc:
+g.uiEffectUtil:playFadeIn(a.img_vs,44,51)local d=CCArray:create()d:addObject(CCDelayTime:create(g.uiEffectUtil.effSec(56)))local e=CCCallFunc:
 create(function()AudioEngine.playEffectByID(415)end)d:addObject(e)a:runAction(CCSequence:create(d))local f=
 "juntuanzhandouTX_jiesuan_sheng"local h=g.uiEffectUtil:playArmature(f,f,ccp(0,0),56,a.panel_win)local i=
 "juntuanzhandouTX_jiesuan_mianbanguang"g.uiEffectUtil:playArmature(i,i,ccp(0,0),70,a.panel_texiao2)local j=CCArray:create()j:
-addObject(CCDelayTime:create(91/60))local k=CCCallFunc:create(function()AudioEngine.playEffectByID(478)end)j:addObject(k)a:
-runAction(CCSequence:create(j))local l=function()local b=CCArray:create()local c=CCRotateBy:create(6/60,10)local d=CCRotateBy
-:create(3/60,5)b:addObject(c)b:addObject(d)a.img_loseEffect:runAction(CCSequence:create(b))end g.uiEffectUtil:playFadeIn(a.
-img_loseEffect,91,101,l)local m=function()a:setBlackBg(true)a:setOutSideClose(true)end g.uiEffectUtil:delayDoCallback(a,143,m
-)end function close(a)a._dto.backCb()end function dispose(a)g.assetManager:removeRes(LEGION_END_TITLE)g.assetManager:
+addObject(CCDelayTime:create(g.uiEffectUtil.effSec(91)))local k=CCCallFunc:create(function()AudioEngine.playEffectByID(478)end)j:addObject(k)a:
+runAction(CCSequence:create(j))local l=function()if a._didClose or not a.img_loseEffect or tolua.isnull(a.img_loseEffect)then return end local b=CCArray:create()local c=CCRotateBy:create(g.uiEffectUtil.effSec(6),10)local d=CCRotateBy
+:create(g.uiEffectUtil.effSec(3),5)b:addObject(c)b:addObject(d)a.img_loseEffect:runAction(CCSequence:create(b))end g.uiEffectUtil:playFadeIn(a.
+img_loseEffect,91,101,l)a:setBlackBg(true)a:setOutSideClose(true)end function close(a)if a._didClose then return end a._didClose=true if a.stopAllActions then pcall(a.stopAllActions,a)end if a._dto and a._dto.backCb then local cb=a._dto.backCb a._dto.backCb=nil cb()end end function dispose(a)g.assetManager:removeRes(LEGION_END_TITLE)g.assetManager:
 removeRes(LEGION_END)g.assetManager:removeRes(LEGION_WIN_LIGHT)g.assetManager:removeRes(LEGION_WINEFFECT)a._dto=nil super.
 dispose(a)end function getName(a)return g.panelNameConst.legionBattleEndPanel end end)_R(
 "game/modules/legionBattle/fight/manager/LegionBattleFightResManager",function(...)module(...,seeall("lib.Class"),_PS)_B(_M,

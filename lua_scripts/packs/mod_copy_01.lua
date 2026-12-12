@@ -23,10 +23,10 @@ COPY_DEGREE_TYPE_2=2 COPY_DEGREE_TYPE_3=3 end)_R("game/modules/copy/CopyEndGetFr
 _lastFragmentPos=g.layerManager.tipsLayer:convertToNodeSpace(a._lastFragmentPos)a:_initLayout(c.info)super.ctor(a)a:
 setBlackBg(true)AudioEngine.playEffectByID(452)a:_startMotion()end function _startMotion(a)local b=a._lastFragmentPos.x local
 c=a._lastFragmentPos.y local d=0.7 local e=(b-568)/489 local f=(c-271)/489 local g=0.3/489 local h=CCArray:create()local i=
-129 local j=10/60 c=c-i*f b=b-i*e d=d+i*g h:addObject(CCSpawn:createWithTwoActions(CCMoveTo:create(j,ccp(b,c)),CCScaleTo:
-create(j,d)))i=314 j=30/60 c=c-i*f b=b-i*e d=d+i*g h:addObject(CCSpawn:createWithTwoActions(CCMoveTo:create(j,ccp(b,c)),
-CCScaleTo:create(j,d)))i=46 j=10/60 c=c-i*f b=b-i*e d=d+i*g h:addObject(CCSpawn:createWithTwoActions(CCMoveTo:create(j,ccp(b,
-c)),CCScaleTo:create(j,d)))h:addObject(CCDelayTime:create(1.5))local k=function()if a._endCb then a._endCb()end end h:
+129 local j=g.uiEffectUtil.effSec(10)c=c-i*f b=b-i*e d=d+i*g h:addObject(CCSpawn:createWithTwoActions(CCMoveTo:create(j,ccp(b,c)),CCScaleTo:
+create(j,d)))i=314 j=g.uiEffectUtil.effSec(30)c=c-i*f b=b-i*e d=d+i*g h:addObject(CCSpawn:createWithTwoActions(CCMoveTo:create(j,ccp(b,c)),
+CCScaleTo:create(j,d)))i=46 j=g.uiEffectUtil.effSec(10)c=c-i*f b=b-i*e d=d+i*g h:addObject(CCSpawn:createWithTwoActions(CCMoveTo:create(j,ccp(b,
+c)),CCScaleTo:create(j,d)))h:addObject(CCDelayTime:create(g.uiEffectUtil.effDuration(1.5)))local k=function()if a._endCb then local cb=a._endCb a._endCb=nil cb()end end h:
 addObject(CCCallFunc:create(k))a._layout:runAction(CCSequence:create(h))end function _initLayout(a,b)a._layout=Layout:create(
 )g.layerManager.tipsLayer:addChild(a._layout)a._layout:setPosition(a._lastFragmentPos)a._layout:setScale(0.7)a._img=ImageView
 :create()a._img:setAnchorPoint(ccp(0.5,0.5))a._layout:addChild(a._img)a._img:loadTexture(string.format("%s%s.png",g.
@@ -714,10 +714,10 @@ _matchesDtoKeyList(CopyAccountDto,self._dto.type,HIDE_END_BTN_KEYS)end function 
 _heroIconMotion()self:_titleMotion()if self._dto.auto_close then g.uiEffectUtil:delayDoCallback(self._panel,4*60,function()
 self:_backHandler()end)end end function _blackBgMotion(self)g.uiEffectUtil:playFadeIn(self._blackBg,0,20)end function
 _heroIconMotion(self)self._heroIconPanel:setVisible(true)if self._dto.htid==nil then local md=(g and((rawget(_G,"IS_IN_TM")==true and g.mainData_TM)or g.mainData))self._dto.htid=md and md.userdata and md.userdata.utid end local armature=CCArmature:create("zhandoushibaiTX")local temp=armature:getAnimation()local isDongtaiEnd=false temp:
-setMovementEventCallFunc(function(_,evtType)if tonumber(evtType)==1 and not isDongtaiEnd then temp:play(
-"zhandoushibaiTX_changtai",-1,-1,1)isDongtaiEnd=true end end)temp:play("zhandoushibaiTX_dongtai",-1,-1,0)armature:
-setPosition(ccp(-50,95))self._heroIconPanel:addNode(armature)local arr=CCArray:create()arr:addObject(CCDelayTime:create(1/60)
-)arr:addObject(CCCallFunc:create(function()AudioEngine.playEffectByID(93)end))arr:addObject(CCDelayTime:create(34/60))arr:
+setMovementEventCallFunc(function(_,evtType)if tonumber(evtType)==1 and not isDongtaiEnd then temp:setSpeedScale(1)temp:play(
+"zhandoushibaiTX_changtai",-1,-1,1)isDongtaiEnd=true end end)temp:setSpeedScale(g.uiEffectUtil.getSpeedScale())temp:play("zhandoushibaiTX_dongtai",-1,-1,0)armature:
+setPosition(ccp(-50,95))self._heroIconPanel:addNode(armature)local arr=CCArray:create()arr:addObject(CCDelayTime:create(g.uiEffectUtil.effSec(1))
+)arr:addObject(CCCallFunc:create(function()AudioEngine.playEffectByID(93)end))arr:addObject(CCDelayTime:create(g.uiEffectUtil.effSec(34)))arr:
 addObject(CCCallFunc:create(function()self:_createHero()end))self._heroIconPanel:runAction(CCSequence:create(arr))g.
 uiEffectUtil:playArmature("zhandoushibaiTX_fazhen","zhandoushibaiTX_fazhen",ccp(-50,120),35,self._heroIconPanel,-2)end
 function _createHero(self)local hero=BaseCopyResultSprite.createHeroActionSprite(self._dto.htid,self._dto.dressId,self._dto.

@@ -345,11 +345,10 @@ panel_gift)end local c=function()if(a.haveGift)then AudioEngine.playEffectByID(4
 "tianfujiesuoTX","tianfujiesuoTX_dongtai",ccp(167,90),241,a.panel_gift,nil,b,c)end end function _creatImage(a)local b=
 JointSkillUtil:getZhuJiangHeroInfo(a.item["dbItem"])if b then local c=LihuiSprite:new()c:setId(b:getLihuiId())return c end
 end function addArmatureFirst(a)local b=a:_creatArmture()a.armature=b b:setPosition(ccp(170,-100))b:setScale(1.15)a.
-panel_hero:addChild(b)local c=function()b:setVisible(false)end local d=CCArray:create()d:addObject(CCDelayTime:create(62/60))
+panel_hero:addChild(b)local c=function()if b and not tolua.isnull(b)then b:setVisible(false)end end local d=CCArray:create()d:addObject(CCDelayTime:create(UIEffectUtil.effSec(62)))
 d:addObject(CCCallFunc:create(c))b:runAction(CCSequence:create(d))end function addArmature(a)local b=a:_creatImage()b:
-setPosition(ccp(170,-50))a.panel_hero:addChild(b)b:setVisible(false)local c=function()b:setVisible(true)b:setScale(0.52)end
-local d=CCArray:create()d:addObject(CCDelayTime:create(62/60))d:addObject(CCCallFunc:create(c))d:addObject(CCScaleTo:create(8
-/60,2))d:addObject(CCScaleTo:create(33/60,2.5))d:addObject(CCScaleTo:create(6/60,1))b:runAction(CCSequence:create(d))end _B(
+setPosition(ccp(170,-50))a.panel_hero:addChild(b)b:setVisible(false)local c=function()if b and not tolua.isnull(b)then b:setVisible(true)b:setScale(0.52)end end
+local d=CCArray:create()d:addObject(CCDelayTime:create(UIEffectUtil.effSec(62)))d:addObject(CCCallFunc:create(c))d:addObject(CCScaleTo:create(UIEffectUtil.effSec(8),2))d:addObject(CCScaleTo:create(UIEffectUtil.effSec(33),2.5))d:addObject(CCScaleTo:create(UIEffectUtil.effSec(6),1))b:runAction(CCSequence:create(d))end _B(
 _M,"playSkillAction",7939)function getName(a)return g.panelNameConst.jointSkillProgressOkPanel end _B(_M,"close",2271)end)_R(
 "game/modules/jointSkill/ext/component/JointSkillStrengthAttrs",function(...)module(...,_SU"BaseUI",_PS)
 JointSkillStrengthCell=_RM"jointSkill.ext.component.JointSkillStrengthCell"CELL_WIDTH=400 CELL_HEIGHT=30 _B(_M,

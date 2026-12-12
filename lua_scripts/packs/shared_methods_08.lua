@@ -1074,9 +1074,7 @@ end)end S[5884]=function(a)if a.rebornItem then a.rebornItem:removeIcons()a.rebo
 then a.refineryItem:removeIcons()a.refineryItem:setVisible(false)end if a.composeItem then a.composeItem:removeIcons()a.composeItem:setVisible(
 false)end end S[5885]=function(a)if g.mainData.nationalWarData.national_end then g.alertSuspend:showAlert(lang(
 "translate_2731"))return end if not g.mainData.nationalWarData:nationalWarIsOpen()then g.alertSuspend:showAlert(lang(
-"translate_2732"))return end g.moduleManager.open(g.sceneNameConst.nationalWarMapScene,nil,true)end S[5886]=function(a)
-local b=CCArray:create()b:addObject(CCDelayTime:create(154/FrameRate))local c=function()a:setOutSideClose(true,true)
-FormationTipUtil:showFcTip()end b:addObject(CCCallFunc:create(c))a:runAction(CCSequence:create(b))end S[5887]=function(a)
+"translate_2732"))return end g.moduleManager.open(g.sceneNameConst.nationalWarMapScene,nil,true)end S[5886]=function(a)a:setOutSideClose(true,true)if FormationTipUtil and FormationTipUtil.showFcTip then FormationTipUtil:showFcTip()end end S[5887]=function(a)
 local b=a._check_box:getSelectedState()local c=a._callback(not b,a._item,a._index)if not b then if c then a._check_box:setSelectedState(
 true)else a._check_box:setSelectedState(false)end else a._check_box:setSelectedState(false)end end S[5888]=function(a)
 local b=a.rateSegment if not b then return a.remainTime end local c=g.timeManager:getServerTime()local d=b.MarchRateEndTime

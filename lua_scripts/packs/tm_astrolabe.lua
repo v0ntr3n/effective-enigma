@@ -44,7 +44,7 @@ local c=a._infoMotionPanel if a._infoArmature then if a._infoArmature:getParent(
 true)end a._infoArmature=nil end c:removeAllChildrenWithCleanup(true)local d=CCArmature:create("tianmingjiesuoTX")d:setScale(
 2/3)local e=d:getAnimation()local f=false if a._isMoveEndSound then a._isMoveEndSound=false a._showInfoMotionEffectId=
 AudioEngine.playEffectByID(g.soundConst.SOUND_RAFFLE_SKILL)end e:setMovementEventCallFunc(function(a,c)if tonumber(c)==1
-and(not f)then if b then b()end e:play("tianmingjiesuoTX_changtai",-1,-1,1)f=true end end)e:play(
+and(not f)then if b then b()end e:setSpeedScale(1)e:play("tianmingjiesuoTX_changtai",-1,-1,1)f=true end end)e:setSpeedScale(g.uiEffectUtil.getSpeedScale())e:play(
 "tianmingjiesuoTX_dongtai",-1,-1,0)d:setPosition(ccp(130,60))c:addNode(d)a._infoArmature=d end function _moveEndCb(a)if
 a._playLightenScollingEndCb then local b=a._playLightenScollingEndCb a._playLightenScollingEndCb=nil b()return end if a._isAllLighten
 then a._infoPanel:setVisible(false)a._infoPanel2:setVisible(false)return end if a._isTheLastStar then local c=a._selectedDto.astrolabeIds[
@@ -101,7 +101,7 @@ local k=a._astrolabeListItemAdapter:getCellByIndex(j)a._isNewLastStar=(j==#a._se
 a._layout)end end proxy:lightNodeQuick(a._selectedId,c,nil,a._layout)end _BT(_M,"_changeHeroId",5343)function
 _playLightenCenterStarBoomMotion(a,b)local c="tianmingTX_bomb_down"g.uiEffectUtil:playArmatureOnce(c,c,ccp(0,0),1,a._centerStarImg,
 999)c="tianmingTX_bomb_up"g.uiEffectUtil:playArmatureOnce(c,c,ccp(0,0),1,a._centerStarImg,999)local d=a._layout local e=
-CCArray:create()e:addObject(CCDelayTime:create(60/60))local f=function()local c=function()g.loadingManager:hideBlankLoading()
+CCArray:create()e:addObject(CCDelayTime:create(g.uiEffectUtil.effSec(60)))local f=function()local c=function()g.loadingManager:hideBlankLoading()
 g.moduleManager.open(g.panelNameConst_TM.astrolabeAllStarLightenPanel,{dto=a._selectedDto,closeCb=b})g.util:shader(a._centerStarImg,
 0,false)if a._centerStarArmature1 then a._centerStarArmature1:setVisible(false)end a:_setAllStarLighten(true)end a:_playShake(
 c)end e:addObject(CCCallFunc:create(f))d:runAction(CCSequence:create(e))end _B(_M,"_playShake",2478,"_playFadeInFazhen2",

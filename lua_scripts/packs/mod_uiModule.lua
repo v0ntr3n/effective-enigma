@@ -43,34 +43,33 @@ AudioEngine.playEffectByID(10)UIEffectUtil:playArmatureOnce("chongwushengxingTX_
 "jinjiechenggong_hengfuguangTX_2",nil,ccp(0,0),140,a.title,-100)b:setScale(1.4)UIEffectUtil:playArmature(
 "jinengjiesuoTX","jinengjiesuoTX_dongtai",ccp(167,90),241,a.panel_gift,nil,function()end,function()end)if a.haveGift
 then UIEffectUtil:delayDoCallback(a.panel,253,function()a:playSkillAction()AudioEngine.playEffectByID(23)end)end end
-function buildSkillZoomSequence(a)local b=5/60 local c=CCArray:create()c:addObject(CCScaleTo:create(b,3.5))c:addObject(
-CCRotateTo:create(b,-90))local d=4/60 local e=CCArray:create()e:addObject(CCScaleTo:create(d,0.6))e:addObject(CCRotateTo:create(
-d,0))local f=CCArray:create()f:addObject(CCSpawn:create(c))f:addObject(CCSpawn:create(e))f:addObject(CCScaleTo:create(4/
-60,1))f:addObject(CCCallFunc:create(function()local b=function()AudioEngine.playEffectByID(492)end UIEffectUtil:playArmatureOnce(
+function buildSkillZoomSequence(a)local b=UIEffectUtil.effSec(5)local c=CCArray:create()c:addObject(CCScaleTo:create(b,3.5))c:addObject(
+CCRotateTo:create(b,-90))local d=UIEffectUtil.effSec(4)local e=CCArray:create()e:addObject(CCScaleTo:create(d,0.6))e:addObject(CCRotateTo:create(
+d,0))local f=CCArray:create()f:addObject(CCSpawn:create(c))f:addObject(CCSpawn:create(e))f:addObject(CCScaleTo:create(UIEffectUtil.effSec(4),1))f:addObject(CCCallFunc:create(function()if a._isClosing or not a.iconQuality or tolua.isnull(a.iconQuality)then return end local b=function()AudioEngine.playEffectByID(492)end UIEffectUtil:playArmatureOnce(
 "Bossxz_jinengming","Bossxz_jinengming",ccp(0,0),9,a.iconQuality,1,nil,b)end))return CCSequence:create(f)end function
-playSkillAction(a)a.iconQuality:runAction(buildSkillZoomSequence(a))end _B(_M,"runPanelAddRollAction",7713)function
+playSkillAction(a)if a._isClosing or not a.iconQuality or tolua.isnull(a.iconQuality)then return end a.iconQuality:runAction(buildSkillZoomSequence(a))end _B(_M,"runPanelAddRollAction",7713)function
 playActionAttr(a)UIEffectUtil:playFadeInAndMoveTo(a.panel_attr1,0,13,-40,nil,function()end)UIEffectUtil:playFadeInAndMoveTo(
 a.panel_attr2,8,21,-40)UIEffectUtil:playFadeInAndMoveTo(a.panel_attr3,16,29,-40)UIEffectUtil:playFadeInAndMoveTo(a.panel_attr4,
 24,37,-40)runPanelAddRollAction(a,37)end _B(_M,"clearAdditionComp",2)function dispose(a)a:clearAdditionComp()a:removeRes()
 super.dispose(a)end function createStatueBigPicIcon(a,b)local c=ImageView:create()local d=nil for e,f in ipairs(a.big_pic)
 do if f[1]==b+1 then d=f[2]end end c:loadTexture(string.format("%sstatue/%s.png",g.resPathConst.GameImage,d))return c
 end function runDelayedFirstArmature(a,b,c,d,e)a.armature=b b:setPosition(c)if d then b:setScale(d)end a.panel_hero:addChild(
-b)local f=CCArray:create()f:addObject(CCDelayTime:create(62/60))f:addObject(CCCallFunc:create(function()b:setVisible(
-false)if e then b:setPosition(e)end end))b:runAction(CCSequence:create(f))end function runStatueSecondArmature(a)local b
+b)local f=CCArray:create()f:addObject(CCDelayTime:create(UIEffectUtil.effSec(62)))f:addObject(CCCallFunc:create(function()if b and not tolua.isnull(b)then b:setVisible(
+false)if e then b:setPosition(e)end end end))b:runAction(CCSequence:create(f))end function runStatueSecondArmature(a)local b
 =a:_creatImage()b:setPosition(ccp(170,80))a.panel_hero:addChild(b)b:setVisible(false)local c=CCArray:create()c:addObject(
-CCDelayTime:create(62/60))c:addObject(CCCallFunc:create(function()b:setVisible(true)b:setScale(0.52)end))c:addObject(
-CCScaleTo:create(8/60,2))c:addObject(CCScaleTo:create(33/60,2.5))c:addObject(CCScaleTo:create(6/60,1))c:addObject(
-CCCallFunc:create(function()b:setVisible(false)local c=a:_creatImage()c:setPosition(ccp(160,100))a.panel_hero:addChild(c)
+CCDelayTime:create(UIEffectUtil.effSec(62)))c:addObject(CCCallFunc:create(function()if b and not tolua.isnull(b)then b:setVisible(true)b:setScale(0.52)end end))c:addObject(
+CCScaleTo:create(UIEffectUtil.effSec(8),2))c:addObject(CCScaleTo:create(UIEffectUtil.effSec(33),2.5))c:addObject(CCScaleTo:create(UIEffectUtil.effSec(6),1))c:addObject(
+CCCallFunc:create(function()if a._isClosing or not a.panel_hero or tolua.isnull(a.panel_hero)then return end if b and not tolua.isnull(b)then b:setVisible(false)end local c=a:_creatImage()c:setPosition(ccp(160,100))a.panel_hero:addChild(c)
 end))b:runAction(CCSequence:create(c))end function playStatueGiftEffect(a)if a.haveGift then if a.isSkill then
 UIEffectUtil:playArmature("jinengjiesuoTX","jinengjiesuoTX_dongtai",ccp(167,90),241,a.panel_gift)UIEffectUtil:delayDoCallback(
-a.panel,241,function()a:playSkillAction()AudioEngine.playEffectByID(23)end)else local b=function()UIEffectUtil:playArmature(
+a.panel,241,function()if not a._isClosing then a:playSkillAction()AudioEngine.playEffectByID(23)end end)else local b=function()if a._isClosing or not a.panel_gift or tolua.isnull(a.panel_gift)then return end UIEffectUtil:playArmature(
 "tianfujiesuoTX","tianfujiesuoTX_changtai",ccp(167,90),0,a.panel_gift)end local c=function()if a.haveGift then
 AudioEngine.playEffectByID(411)end end UIEffectUtil:playArmatureOnce("tianfujiesuoTX","tianfujiesuoTX_dongtai",ccp(167,
 90),241,a.panel_gift,nil,b,c)end end end function runSwapSecondArmature(a,b)local c=a:_creatImage()c:setPosition(b)a.panel_hero:addChild(
-c)c:setVisible(false)local d=CCArray:create()d:addObject(CCDelayTime:create(62/60))d:addObject(CCCallFunc:create(
-function()c:setVisible(true)c:setScale(0.4)end))d:addObject(CCScaleTo:create(3/60,1))d:addObject(CCScaleTo:create(43/60,
-1.3))d:addObject(CCScaleTo:create(4/60,0.4))d:addObject(CCCallFunc:create(function()c:setVisible(false)a.armature:setVisible(
-true)end))c:runAction(CCSequence:create(d))end function createSwapTemplateBigIcon(a,b)local c=a:new()c:setTemplateId(b)
+c)c:setVisible(false)local d=CCArray:create()d:addObject(CCDelayTime:create(UIEffectUtil.effSec(62)))d:addObject(CCCallFunc:create(
+function()if c and not tolua.isnull(c)then c:setVisible(true)c:setScale(0.4)end end))d:addObject(CCScaleTo:create(UIEffectUtil.effSec(3),1))d:addObject(CCScaleTo:create(UIEffectUtil.effSec(43),
+1.3))d:addObject(CCScaleTo:create(UIEffectUtil.effSec(4),0.4))d:addObject(CCCallFunc:create(function()if c and not tolua.isnull(c)then c:setVisible(false)end if a.armature and not tolua.isnull(a.armature)then a.armature:setVisible(
+true)end end))c:runAction(CCSequence:create(d))end function createSwapTemplateBigIcon(a,b)local c=a:new()c:setTemplateId(b)
 if c.icon then c.icon:setScale(0.8)end return c end end)_R("game/modules/uiModule/FirstFightVideoSoundPanel",function(
 ...)module(...,_SU"BasePanel",_PS)function getName(a)return g.panelNameConst.firstFightVideoSoundPanel end end)_R(
 "game/modules/uiModule/GainItemCell",function()return function(...)module(...,_SU"BaseListViewCell",_PS)_B(_M,"ctor",

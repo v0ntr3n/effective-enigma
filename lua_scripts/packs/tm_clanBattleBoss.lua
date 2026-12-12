@@ -32,15 +32,15 @@ then b()else g.moduleManager.backScene()end end end return b end _B(_M,"createTa
 _M,"getName",375)function dispose(a)a:removeNoter()a._proxy:clearWidgetTable(a._tempWidgetTable)a._tempWidgetTable=nil a:
 removeRes()super:dispose()end _B(_M,"xxxCallback",2,"refreshUI",8129)function _heroIconMotion(a,b,c,d,e)b:setVisible(true)
 local f local h local i local j if e then f=CCArmature:create("zhandoushengliTX")h="zhandoushengliTX_dongtai"i=f:
-getAnimation()j=false i:setMovementEventCallFunc(function(a,b)if tonumber(b)==1 and(not j)then i:play(
-"zhandoushengliTX_changtai",-1,-1,1)j=true end end)i:play(h,-1,-1,0)f:setPosition(ccp(100,120))b:addNode(f)g.uiEffectUtil:
+getAnimation()j=false i:setMovementEventCallFunc(function(a,b)if tonumber(b)==1 and(not j)then i:setSpeedScale(1)i:play(
+"zhandoushengliTX_changtai",-1,-1,1)j=true end end)i:setSpeedScale(g.uiEffectUtil.getSpeedScale())i:play(h,-1,-1,0)f:setPosition(ccp(100,120))b:addNode(f)g.uiEffectUtil:
 playArmature("zhandoushengliTX_fazhen","zhandoushengliTX_fazhen",ccp(100,120),35,b,-2)g.uiEffectUtil:playArmatureOnce(
 "zhandoushengliTX_hengfu_star","zhandoushengliTX_hengfu_star",ccp(100,120),46,b)else f=CCArmature:create("zhandoushibaiTX")h=
-"zhandoushibaiTX_dongtai"i=f:getAnimation()j=false i:setMovementEventCallFunc(function(a,b)if tonumber(b)==1 and(not j)then i
-:play("zhandoushibaiTX_changtai",-1,-1,1)j=true end end)i:play(h,-1,-1,0)f:setPosition(ccp(100,95))b:addNode(f)g.uiEffectUtil
+"zhandoushibaiTX_dongtai"i=f:getAnimation()j=false i:setMovementEventCallFunc(function(a,b)if tonumber(b)==1 and(not j)then i:setSpeedScale(1)i
+:play("zhandoushibaiTX_changtai",-1,-1,1)j=true end end)i:setSpeedScale(g.uiEffectUtil.getSpeedScale())i:play(h,-1,-1,0)f:setPosition(ccp(100,95))b:addNode(f)g.uiEffectUtil
 :playArmature("zhandoushibaiTX_fazhen","zhandoushibaiTX_fazhen",ccp(100,120),35,b,-2)end local k=CCArray:create()k:addObject(
-CCDelayTime:create(1/60))local l=CCCallFunc:create(function()AudioEngine.playEffectByID(87)end)k:addObject(l)k:addObject(
-CCDelayTime:create(34/60))local m=CCCallFunc:create(function()a:createHero(b,c,d,e)end)k:addObject(m)b:runAction(CCSequence:
+CCDelayTime:create(g.uiEffectUtil.effSec(1)))local l=CCCallFunc:create(function()AudioEngine.playEffectByID(87)end)k:addObject(l)k:addObject(
+CCDelayTime:create(g.uiEffectUtil.effSec(34)))local m=CCCallFunc:create(function()a:createHero(b,c,d,e)end)k:addObject(m)b:runAction(CCSequence:
 create(k))end _B(_M,"_playerInfoMotion",2,"_scoreInfoMotion",2,"createWidgetTable",3512)function loadRes(a)g.assetManager:
 loadRes("copy/zhandoushengliTX")g.assetManager:loadRes("copy/zhandoushengliTX_fazhen")g.assetManager:loadRes(
 "copy/zhandoushengliTX_hengfu_star")g.assetManager:loadRes("copy/zhandoushibaiTX")g.assetManager:loadRes(

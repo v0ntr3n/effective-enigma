@@ -88,7 +88,7 @@ local ud=CCUserDefault and CCUserDefault.sharedUserDefault and CCUserDefault:sha
 if not ud then return false end
 local mainLv=tonumber(g.mainData and g.mainData.userdata and g.mainData.userdata.level)or 0
 local tmLv=tonumber(g.mainData_TM and g.mainData_TM.userdata and g.mainData_TM.userdata.level)or 0
-local level_limit=math.max(mainLv,tmLv)>=(tonumber(cfgReader:getQuickenLevelLimit())or 0)
+local level_limit=(math.max(mainLv,tmLv)>=1)or(math.max(mainLv,tmLv)>=(tonumber(cfgReader:getQuickenLevelLimit())or 0))
 local setting_visble=not ud:getBoolForKey(tsqKey)
 return level_limit and setting_visble and(not self:_hasOverlayBlockingGear())end
 function _syncDockPos(self)local q=_getValidQuickenNode("quicken")if not q or q.move then return end local targetX=_isInTimeMachine()and 408 or 542 local targetY=math.min(WINSIZE.height-26,608)if not self._dockPos or self._dockPos.x~=targetX or self._dockPos.y~=targetY then self._dockPos=ccp(targetX,targetY)q:setPosition(self._dockPos)end end
@@ -111,7 +111,7 @@ a.quicken_lb_num=_getValidQuickenNode("quicken_lb_num")a.panel:addEvent(a:create
 a.panel:addTouchBeginSoundMap(a:createTabSound())
 local tsKey=_getPidNoteKey("NOTE_TIME_SCALE")
 a.speedNum=(tsKey and g.localDataManager and g.localDataManager:getNumber(tsKey))or 0
-a.speedNum=a.speedNum<=0 and(1+a.diff)or a.speedNum a:initNum()a:initBtn()end function initNum(a)local b=(a.speedNum-1)/
+a.speedNum=a.speedNum<=0 and(1+a.diff)or a.speedNum a:initNum()a:initBtn()a:initUiSpeedBtn()end function initUiSpeedBtn(a)if not a.btn_start or(tolua and tolua.isnull and tolua.isnull(a.btn_start))then return end local parent=a.btn_start:getParent()if not parent then return end local ub=a.btn_start:clone()ub:setName("Button_uiEffectSpeed")ub:setVisible(true)ub:setTouchEnabled(true)ub:setScale(0.86)local bx,by=a.btn_start:getPosition()local ch=a.panel:getUIByName("Image_choose")local cy=ch and ch:getPositionY()local ty=(cy and cy<by)and(cy-54)or(by-62)ub:setPosition(ccp(bx,ty))if ub.enableTitleStroke then ub:enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true)end ub:addTouchEventListener(function(_,ev)if ev==TOUCH_EVENT_ENDED then if AudioEngine and g.soundConst and g.soundConst.SOUND_UI_NORMAL_CLICK then pcall(AudioEngine.playEffectByID,g.soundConst.SOUND_UI_NORMAL_CLICK)end a:cycleUiEffectSpeed()end end)parent:addChild(ub,15)a.btn_uiEffectSpeed=ub a:_updateUiSpeedLabel()end function _updateUiSpeedLabel(a)if not a.btn_uiEffectSpeed or(tolua and tolua.isnull and tolua.isnull(a.btn_uiEffectSpeed))then return end local lbl=(g and g.uiEffectUtil and g.uiEffectUtil.getSpeedLabel and g.uiEffectUtil.getSpeedLabel())or"3x"a.btn_uiEffectSpeed:setTitleText("Hiệu ứng: "..lbl)end function cycleUiEffectSpeed(a)if g and g.uiEffectUtil and g.uiEffectUtil.cycleSpeedMode then g.uiEffectUtil.cycleSpeedMode()end a:_updateUiSpeedLabel()local lbl=(g and g.uiEffectUtil and g.uiEffectUtil.getSpeedLabel and g.uiEffectUtil.getSpeedLabel())or"3x"if g and g.alertSuspend and g.alertSuspend.showAlert then g.alertSuspend:showAlert("Tốc độ hiệu ứng UI: "..lbl)end end function initNum(a)local b=(a.speedNum-1)/
 a.diff a.lb_num=g.baseNumberImage:new(g.numberImageConst.QUICKEN_NUM,0)a.lb_num:setText("x"..math.ceil(b))a.lb_num:setGap(-10
 )a.panel_num:addChild(a.lb_num)end function initBtn(a)
 local qoKey=_getPidNoteKey("NOTE_QUICK_OPEN")
@@ -156,6 +156,6 @@ checkQuick(a)local tsqKey=_getPidNoteKey("NOTE_TIME_SCALE_QUICK")if not tsqKey t
 local b=CCUserDefault:sharedUserDefault():getBoolForKey(tsqKey)a.gou:
 setVisible(not b)CCUserDefault:sharedUserDefault():setBoolForKey(tsqKey,not b)CCUserDefault
 :sharedUserDefault():flush()local qNode=_getValidQuickenNode("quicken")if qNode then qNode:setVisible(not CCUserDefault:sharedUserDefault():
-getBoolForKey(tsqKey))end end function dispose(a)a.panel=nil
+getBoolForKey(tsqKey))end end function dispose(a)a.btn_uiEffectSpeed=nil a.panel=nil
 local qNode=_getValidQuickenNode("quicken")local tsqKey=_getPidNoteKey("NOTE_TIME_SCALE_QUICK")
 if qNode and tsqKey then qNode:setVisible(not CCUserDefault:sharedUserDefault():getBoolForKey(tsqKey))end end end)

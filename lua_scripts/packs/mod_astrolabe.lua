@@ -59,13 +59,11 @@ lvguangtiao)super.removeRes(a)end function initLayout(a)super.initLayout(a)local
 end function updateValue(a)a.labelName1:setText("")a.labelName2:setText("")a.panel_gift:setVisible(false)a.haveGift=
 false local b=g.baseJsonUI:new("UI_heroQualityUp_jiBan")a.view=b b:setPosition(ccp(275,80))a:addChild(b)local c=b:getUIByName(
 "Label_jiBanInfo")c:setVisible(false)c=b:getUIByName("Image_bg")c:setVisible(false)a._unionNum=a:updateUnion()or 0 a:playUnionAction()
-end function playAction12(a)local b=CCArray:create()b:addObject(CCDelayTime:create((391-(6-(a._unionNum or 0))*7)/
-FrameRate))local c=function()a:setBlackBg(true)a:setOutSideClose(true)end b:addObject(CCCallFunc:create(c))a:runAction(
-CCSequence:create(b))end function playAction(a)UIEffectUtil:playScaleToAndFadeIn(a.title,134,143,2.7)UIEffectUtil:playFadeIn(
+end function playAction12(a)a:setBlackBg(true)a:setOutSideClose(true)end function playAction(a)UIEffectUtil:playScaleToAndFadeIn(a.title,134,143,2.7)UIEffectUtil:playFadeIn(
 a.image_shadow,122,125)if(a.haveGift)then UIEffectUtil:playFadeIn(a.image_bg_des,316,321)UIEffectUtil:playFadeIn(a.label_unlock,
-316,321)local b=function()a._dialogLbl:setText(a.des)end UIEffectUtil:delayDoCallback(a.label_des,321,b)end UIEffectUtil:playFadeIn(
+316,321)local b=function()if a._isClosing or not a._dialogLbl then return end a._dialogLbl:setText(a.des)end UIEffectUtil:delayDoCallback(a.label_des,321,b)end UIEffectUtil:playFadeIn(
 a.image_bg_attr,146,175,nil)a.panel_attr1:setVisible(false)a.panel_attr2:setVisible(false)a.panel_attr3:setVisible(false)
-a.panel_attr4:setVisible(false)a.panel_add:setVisible(false)UIEffectUtil:delayDoCallback(a.panel,112,function()g.motionManager:shakeScreen(
+a.panel_attr4:setVisible(false)a.panel_add:setVisible(false)UIEffectUtil:delayDoCallback(a.panel,112,function()if a._isClosing or not a.panel or tolua.isnull(a.panel)then return end g.motionManager:shakeScreen(
 a.panel:getParent(),2,1,2/60,1,nil)end)end function updateUnion(a)local b=a.view for c=1,6 do local d=b:getUIByName(
 string.format("Label_jiBanName%s",c))d:setText(" ")end local e={}for f,h in ipairs(a.heroInfo["record_old"][
 "union_hero_id"])do e[h]=true end for i,j in ipairs(a.heroInfo["record_old"]["union_arm_id"])do for k=2,#j do e[j[k]]=
@@ -88,9 +86,7 @@ playEffect(a)AudioEngine.playEffectByID(10)UIEffectUtil:playArmatureOnce("jinjie
 /2,768/2),1,a.panel,1)UIEffectUtil:playArmatureOnce("jinjiechenggong_xuanwoTX_2",nil,ccp(g.config.fixSize.width/2-402,
 768/2-356),1,a.panel_hero,-1)UIEffectUtil:playArmatureOnce("baowuhuodeTX_up",nil,ccp(160,20),62,a.panel_up)UIEffectUtil:playArmatureOnce(
 "baowuhuodeTX_down",nil,ccp(160,50),122,a.panel_up)UIEffectUtil:playArmature("jinjiechenggong_guangTX",nil,ccp(160,100),
-120,a.panel_hero)end function playAction12(a)local b=CCArray:create()b:addObject(CCDelayTime:create(260/FrameRate))local
-c=function()a:setBlackBg(true)a:setOutSideClose(true)end b:addObject(CCCallFunc:create(c))a:runAction(CCSequence:create(
-b))end function getName(a)return g.panelNameConst.astrolabeOkPanel end function dispose(a)if a.args and a.args[2]then a.args[
+120,a.panel_hero)end function playAction12(a)a:setBlackBg(true)a:setOutSideClose(true)end function getName(a)return g.panelNameConst.astrolabeOkPanel end function dispose(a)if a.args and a.args[2]then a.args[
 2]()end g.assetManager:removeHeroRes(a._heroMotionId_astrolabe)super.dispose(a)end end)_R(
 "game/modules/astrolabe/AstrolabePanel",function(...)module(...,_SU"BasePanel",_PS)proxy=_RM("astrolabe.AstrolabeProxy"):ins()
 ListViewWithBaseCellAdapter=require"ui.ListViewWithBaseCellAdapter"AstrolabeTitleItem=_RM"astrolabe.AstrolabeTitleItem"

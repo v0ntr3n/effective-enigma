@@ -723,3 +723,92 @@ pub fn tm_hero_max_evolve_level(htid: u32) -> Option<u32> {
     let (_, curve_idx, _) = HERO_CURVES[pos];
     CURVES.get(curve_idx as usize).map(|c| c.len() as u32)
 }
+
+/// Looks up the exact Mainline hero evolve step (`hero_progress.db::hero_progress`) for
+/// `(htid, target_evolve_lv)` (`1..=25`), matching all 5,090 official rows across 312 heroes.
+pub fn mainline_hero_progress_step(htid: u32, target_evolve_lv: u32) -> Option<TmHeroProgressStep> {
+    let idx = target_evolve_lv.checked_sub(1)? as usize;
+    let pos = HERO_CURVES
+        .binary_search_by_key(&htid, |&(h, _, _)| h)
+        .ok()?;
+    let (_, curve_idx, frag_tid) = HERO_CURVES[pos];
+    let step = CURVES.get(curve_idx as usize)?.get(idx)?;
+    let (dup_hero_cnt, ml_item_tid, ml_item_cnt) = match curve_idx {
+        0 => (0, 0, 0),
+        1 | 5 | 11 => ((step.frag_cnt / 160) as u8, 0, 0),
+        2 | 4 => ((step.frag_cnt / 100) as u8, 0, 0),
+        3 | 10 => ((step.frag_cnt / 80) as u8, 0, 0),
+        6 => ((step.frag_cnt / 40) as u8, 0, 0),
+        7 | 8 => ((step.frag_cnt / 10) as u8, 0, 0),
+        9 | 13 => {
+            const C9_DUP: [u8; 12] = [0, 0, 0, 1, 1, 2, 2, 4, 6, 8, 8, 10];
+            (C9_DUP.get(idx).copied().unwrap_or(0), 0, 0)
+        }
+        12 => {
+            if step.frag_cnt > 0 {
+                (0, frag_tid, step.frag_cnt / 160)
+            } else {
+                (step.dup_hero_cnt, 0, 0)
+            }
+        }
+        _ => (step.dup_hero_cnt, 0, 0),
+    };
+    Some(TmHeroProgressStep {
+        req_lv: step.req_lv,
+        req_red: step.req_red,
+        req_awake: step.req_awake,
+        req_gold: step.req_gold,
+        pills_10010: step.pills_10010,
+        extra_10031: step.extra_10031,
+        dup_hero_cnt,
+        frag_tid: ml_item_tid,
+        frag_cnt: ml_item_cnt,
+    })
+}
+
+/// Returns the max evolve level defined in `hero_progress.db` for `htid`, if present.
+pub fn mainline_hero_max_evolve_level(htid: u32) -> Option<u32> {
+    tm_hero_max_evolve_level(htid)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn mainline_hero_progress_matches_official_hero_progress_db_curves() {
+        let p1 = mainline_hero_progress_step(1, 1).expect("protag +1");
+        assert_eq!((p1.req_lv, p1.pills_10010, p1.dup_hero_cnt), (1, 50, 0));
+        let p16 = mainline_hero_progress_step(1, 16).expect("protag +16");
+        assert_eq!(
+            (p16.req_lv, p16.pills_10010, p16.extra_10031),
+            (110, 48_000, 1_600)
+        );
+
+        let r1 = mainline_hero_progress_step(101, 1).expect("Q6 +1");
+        assert_eq!((r1.req_lv, r1.pills_10010, r1.dup_hero_cnt), (5, 150, 0));
+        let r4 = mainline_hero_progress_step(101, 4).expect("Q6 +4");
+        assert_eq!((r4.req_lv, r4.pills_10010, r4.dup_hero_cnt), (35, 1_500, 1));
+        let r6 = mainline_hero_progress_step(101, 6).expect("Q6 +6");
+        assert_eq!((r6.req_lv, r6.pills_10010, r6.dup_hero_cnt), (45, 4_500, 2));
+        let r18 = mainline_hero_progress_step(101, 18).expect("Q6 +18");
+        assert_eq!((r18.req_red, r18.req_awake, r18.req_gold), (6, 6, 1));
+
+        let m4 = mainline_hero_progress_step(901, 4).expect("DanhTuong +4");
+        assert_eq!((m4.frag_tid, m4.frag_cnt, m4.dup_hero_cnt), (19_081, 1, 0));
+        let m10 = mainline_hero_progress_step(901, 10).expect("DanhTuong +10");
+        assert_eq!((m10.frag_tid, m10.frag_cnt, m10.dup_hero_cnt), (0, 0, 2));
+
+        let c9 = mainline_hero_progress_step(1002, 12).expect("CURVE_9 +12");
+        assert_eq!(c9.dup_hero_cnt, 10);
+
+        for seed in 0..50u64 {
+            let f = crate::pick_authentic_raffle_hero_quality("famous", 3, seed).unwrap();
+            assert_eq!(f.quality, 3, "famous blue tail must never double-dip Q4/Q5");
+            let w3 = crate::pick_authentic_raffle_hero_quality("warrior", 3, seed).unwrap();
+            assert_eq!(w3.quality, 3);
+            let w2 = crate::pick_authentic_raffle_hero_quality("warrior", 2, seed).unwrap();
+            assert_eq!(w2.quality, 2);
+        }
+    }
+}

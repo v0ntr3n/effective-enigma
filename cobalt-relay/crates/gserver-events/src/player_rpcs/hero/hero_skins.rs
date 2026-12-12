@@ -19,9 +19,13 @@ fn hero_skin_item_exp(tid: u32) -> u64 {
 }
 
 /// Authentic `dress_hero.db::dress_hero.strength_item_use` EXP needed for `lv -> lv + 1`
-/// (`240, 264, 288, 312, ...` = `240 + 24 * lv`).
+/// across all 27 upgradeable skins (`Lv 0..=299`).
 fn hero_skin_level_need_exp(lv: u32) -> u64 {
-    240 + u64::from(lv) * 24
+    match lv {
+        0..=234 => 240 + u64::from(lv) * 24,
+        235..=294 => 5_856 + u64::from(lv - 234) * 48,
+        _ => 8_808 + u64::from(lv - 295) * 48,
+    }
 }
 
 fn hero_skin_total_exp_for_level(lv: u32, cur_exp: u64) -> u64 {

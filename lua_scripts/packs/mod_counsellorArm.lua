@@ -282,10 +282,10 @@ getUIByName("Panel_add")a.title:loadTexture(string.format("%s%s.png",g.resPathCo
 "word/public_word_shengxingchenggong"))a.star1=CounsellorAdvanceStarView:new()a.star2=CounsellorAdvanceStarView:new()a.star1:
 regUI(a.pl_star2,200)a.star2:regUI(a.pl_star1,200)end _B(_M,"parseArgs",936)function _creatImage(a)local b=BaseItemBigIcon:
 new()b:setItemInfo(a.item)return b end _B(_M,"addArmatureFirst",6828)function addArmature(a)local b=a:_creatImage()b:
-setPosition(ccp(170,80))a.panel_hero:addChild(b)b:setVisible(false)local c=function()b:setVisible(true)b:setScale(0.52)end
-local d=function()b:setVisible(false)local c=BaseItemBigIcon:new()c:setItemInfo(a.item)c:setScale(1.15)c:setPosition(ccp(160,
-100))a.panel_hero:addChild(c)end local e=CCArray:create()e:addObject(CCDelayTime:create(62/60))e:addObject(CCCallFunc:create(
-c))e:addObject(CCScaleTo:create(8/60,2))e:addObject(CCScaleTo:create(33/60,2.5))e:addObject(CCScaleTo:create(6/60,1))e:
+setPosition(ccp(170,80))a.panel_hero:addChild(b)b:setVisible(false)local c=function()if b and not tolua.isnull(b)then b:setVisible(true)b:setScale(0.52)end end
+local d=function()if a._isClosing or not a.panel_hero or tolua.isnull(a.panel_hero)then return end if b and not tolua.isnull(b)then b:setVisible(false)end local c=BaseItemBigIcon:new()c:setItemInfo(a.item)c:setScale(1.15)c:setPosition(ccp(160,
+100))a.panel_hero:addChild(c)end local e=CCArray:create()e:addObject(CCDelayTime:create(UIEffectUtil.effSec(62)))e:addObject(CCCallFunc:create(
+c))e:addObject(CCScaleTo:create(UIEffectUtil.effSec(8),2))e:addObject(CCScaleTo:create(UIEffectUtil.effSec(33),2.5))e:addObject(CCScaleTo:create(UIEffectUtil.effSec(6),1))e:
 addObject(CCCallFunc:create(d))b:runAction(CCSequence:create(e))end function updateValue(a)local b=a.item.advance_level local
 c=a.item.dbItem local d=g.databaseManager.affixReader a.star1:setStarNum(b-1)a.star2:setStarNum(b)local e local f=c.star_gift
 [b+1]if f and f~=0 then e={}e={type=1}e.gift_id=f else end if(e)then a.haveGift=true local h h=g.databaseManager.

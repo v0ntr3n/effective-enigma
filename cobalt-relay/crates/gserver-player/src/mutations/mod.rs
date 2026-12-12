@@ -28,14 +28,14 @@ pub use inventory_use::{
 pub use refinery::{RefineryDecomposeKind, RefineryOutcome, RefineryRebornKind};
 
 /// Authentic `fashion.db::fashion` single-level strengthen cost (`cur_lv -> cur_lv + 1`):
-/// returns `(fashion_essence_10015_qty, copper_cost)`.
+/// returns `(fashion_essence_10015_qty, copper_cost)` matching all 116 costumes (`Lv 1..=420`).
 pub fn dress_level_cost(cur_lv: u32) -> (u32, u64) {
     let lv = cur_lv.max(1);
     let essence = match lv {
         1..=5 => 10,
         6..=10 => 20,
-        11..=20 => 40,
-        _ => 60,
+        11..=100 => ((lv - 1) / 10 + 1) * 20,
+        _ => 220 + ((lv - 101) / 5) * 20,
     };
     (essence, u64::from(lv) * 5_000)
 }

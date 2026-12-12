@@ -401,13 +401,13 @@ playFadeIn(a.labelName1,160,166)UIEffectUtil:playFadeIn(a.labelName2,160,166)UIE
 175,182,-40,nil,function()AudioEngine.playEffectByID(413)end)UIEffectUtil:playFadeInAndMoveTo(a.panel_attr2,180,187,-40)
 UIEffectUtil:playFadeInAndMoveTo(a.panel_attr3,185,192,-40)UIEffectUtil:playFadeInAndMoveTo(a.panel_attr4,190,197,-40)a.
 panel_add:setVisible(false)local c,d=a.panel_add:getPosition()a.panel_add:setPosition(ccp(c,d-40))if a.attr_add then local e=
-function()a.panel_add:setVisible(true)if not a.label_dengji.no then a.label_dengji:setVisible(true)end if not a.
+function()if a._isClosing or not a.panel_add or tolua.isnull(a.panel_add)then return end a.panel_add:setVisible(true)if not a.label_dengji.no then a.label_dengji:setVisible(true)end if not a.
 label_lv_before.no then a.label_lv_before:setVisible(true)end if not a.label_lv_after.no then a.label_lv_after:setVisible(
-true)end end local f=CCArray:create()f:addObject(CCDelayTime:create(206/60))f:addObject(CCCallFunc:create(e))f:addObject(
-CCSpawn:createWithTwoActions(CCFadeIn:create(7/60),CCMoveBy:create(7/60,ccp(0,55))))f:addObject(CCMoveBy:create(5/60,ccp(0,-
-22)))f:addObject(CCMoveBy:create(3/60,ccp(0,7)))f:addObject(CCCallFunc:create(function()a:playLabelRoll()end))a.panel_add:
-runAction(CCSequence:create(f))end UIEffectUtil:delayDoCallback(a.panel,112,function()g.motionManager:shakeScreen(a.panel:
-getParent(),2,1,2/60,1,nil)end)end _B(_M,"close",2268)function getName(a)return g.panelNameConst.yanWuProgressOkPanel end end
+true)end end local f=CCArray:create()f:addObject(CCDelayTime:create(UIEffectUtil.effSec(206)))f:addObject(CCCallFunc:create(e))f:addObject(
+CCSpawn:createWithTwoActions(CCFadeIn:create(UIEffectUtil.effSec(7)),CCMoveBy:create(UIEffectUtil.effSec(7),ccp(0,55))))f:addObject(CCMoveBy:create(UIEffectUtil.effSec(5),ccp(0,-
+22)))f:addObject(CCMoveBy:create(UIEffectUtil.effSec(3),ccp(0,7)))f:addObject(CCCallFunc:create(function()if not a._isClosing then a:playLabelRoll()end end))a.panel_add:
+runAction(CCSequence:create(f))end UIEffectUtil:delayDoCallback(a.panel,112,function()if not a._isClosing and a.panel and not tolua.isnull(a.panel)then g.motionManager:shakeScreen(a.panel:
+getParent(),2,1,2/60,1,nil)end end)end _B(_M,"close",2268)function getName(a)return g.panelNameConst.yanWuProgressOkPanel end end
 )_R("game/modules/heroYanWu/component/YanWuRefineUIAdapter",function(...)module(...,seeall"lib.Class",_PS)YanWuProxy=_RM
 "heroYanWu.YanWuProxy"ListViewWithBaseCellAdapter=require"ui.ListViewWithBaseCellAdapter"YanWuAttCell=_RM
 "heroYanWu.component.YanWuAttCell"AdvancedCostCell=_RM"heroYanWu.component.AdvancedCostCell"FormationTipUtil=_RM

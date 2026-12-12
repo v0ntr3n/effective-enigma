@@ -635,15 +635,14 @@ playMoveToThenBack(a.img_win2,32,37,-a.img_win2:getSize().width,0,2,-20,0)g.uiEf
 a.img_win4,36,41,-a.img_win4:getSize().width,0,2,-20,0)g.uiEffectUtil:playMoveToThenBack(a.img_lose4,36,41,a.img_lose4:
 getSize().width,0,2,20,0)g.uiEffectUtil:playMoveToThenBack(a.img_win5,38,43,-a.img_win5:getSize().width,0,2,-20,0)g.
 uiEffectUtil:playMoveToThenBack(a.img_lose5,38,43,a.img_lose5:getSize().width,0,2,20,0)g.uiEffectUtil:playFadeIn(a.img_vs,44,
-51)local d=CCArray:create()d:addObject(CCDelayTime:create(56/60))local e=CCCallFunc:create(function()AudioEngine.
+51)local d=CCArray:create()d:addObject(CCDelayTime:create(g.uiEffectUtil.effSec(56)))local e=CCCallFunc:create(function()AudioEngine.
 playEffectByID(415)end)d:addObject(e)a:runAction(CCSequence:create(d))local f="juntuanzhandouTX_jiesuan_sheng"local h=g.
-uiEffectUtil:playArmature(f,f,ccp(0,0),56,a.panel_win)local i=CCArray:create()i:addObject(CCDelayTime:create(91/60))local j=
+uiEffectUtil:playArmature(f,f,ccp(0,0),56,a.panel_win)local i=CCArray:create()i:addObject(CCDelayTime:create(g.uiEffectUtil.effSec(91)))local j=
 CCCallFunc:create(function()AudioEngine.playEffectByID(478)end)i:addObject(j)a:runAction(CCSequence:create(i))local k=
-function()local b=CCArray:create()local c=CCRotateBy:create(6/60,10)local d=CCRotateBy:create(3/60,5)b:addObject(c)b:
-addObject(d)a.img_loseEffect:runAction(CCSequence:create(b))end g.uiEffectUtil:playFadeIn(a.img_loseEffect,91,101,k)local l=
-function()a:setBlackBg(true)a:setOutSideClose(true)end g.uiEffectUtil:delayDoCallback(a,143,l)a:setBlackBg(true)a:
-setOutSideClose(true)local m=function()if not tolua.isnull(a)and a.proxy.is_auto_ready then a:close()end end g.util:
-performWithDelay(a,m,.8)end function close(a)a:showRewardPanel()super.close(a)end function showRewardPanel(a)local b=a.proxy.
+function()if a._didClose or not a.img_loseEffect or tolua.isnull(a.img_loseEffect)then return end local b=CCArray:create()local c=CCRotateBy:create(g.uiEffectUtil.effSec(6),10)local d=CCRotateBy:create(g.uiEffectUtil.effSec(3),5)b:addObject(c)b:
+addObject(d)a.img_loseEffect:runAction(CCSequence:create(b))end g.uiEffectUtil:playFadeIn(a.img_loseEffect,91,101,k)a:setBlackBg(true)a:
+setOutSideClose(true)local m=function()if not a._didClose and not tolua.isnull(a)and a.proxy.is_auto_ready then a:close()end end g.util:
+performWithDelay(a,m,g.uiEffectUtil.effDuration(.8))end function close(a)if a._didClose then return end a._didClose=true if a.stopAllActions then pcall(a.stopAllActions,a)end a:showRewardPanel()super.close(a)end function showRewardPanel(a)local b=a.proxy.
 data_doneBattle local c=CopyAccountDto:new()c.type=CopyAccountDto.TYPE_WORLD_TEAM c.myInfo={name=a.name_best}c.lessNum=a.
 proxy.worldTeamInfo:getCurrentRewardNum()c.worldTeamRewardInfoArr={}local d={title=lang"world_team_10",rewardNum=b.point}
 local e={title=lang"world_team_11",rewardType=g.priceTypeConst.TEAM_COIN,rewardId=0,rewardNum=b.world_team_coin}if b.

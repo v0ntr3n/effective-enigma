@@ -791,117 +791,34 @@ impl PlayerProfile {
         Ok(new_evolve)
     }
 
+    /// Mainline hero evolve (`evolve.doEvolve` / `evolve.oneKeyEvolve`) using exact
+    /// `hero_progress.db::hero_progress` requirements (5,090 rows across 312 heroes).
     pub fn evolve_hero_vnsg2(
         &mut self,
         hid: u64,
         one_key: bool,
         now_ts: u64,
     ) -> Result<HeroEvolveVnsg2Outcome> {
-        let hero = self
-            .heroes
-            .get(&hid)
-            .ok_or(PlayerError::HeroNotFound(hid))?;
-        let (old_ev, target_htid, is_protag) =
-            (hero.evolve_level, hero.htid, hero.is_protagonist());
-        let (mut cur_ev, mut pills_used, mut copper_spent, mut del_hero_hids, mut bag_deltas) =
-            (old_ev, 0u32, 0u64, Vec::new(), BagDelta::new());
-
-        while cur_ev < 25 {
-            let step_pills = (cur_ev + 1) * 5;
-            let need_dup = usize::from(!is_protag && cur_ev >= 3);
-            let mut step_dups = Vec::new();
-            if need_dup > 0 {
-                step_dups.extend(
-                    self.heroes
-                        .iter()
-                        .filter(|(&cid, c)| {
-                            cid != hid
-                                && !del_hero_hids.contains(&cid)
-                                && c.htid == target_htid
-                                && !c.is_protagonist()
-                                && c.is_lock == 0
-                                && !self.formation.is_hero_deployed(cid)
-                        })
-                        .map(|(&cid, _)| cid)
-                        .take(need_dup),
-                );
-                if step_dups.len() < need_dup {
-                    if cur_ev == old_ev {
-                        return Err(PlayerError::InvalidParameter(format!("evolve_level {} -> {} requires {need_dup} unlocked undeployed duplicate hero(es) of htid={target_htid}", cur_ev, cur_ev + 1)));
-                    }
-                    break;
-                }
-            }
-            let avail_pills = self.inventory.count_by_template(10_010);
-            if avail_pills < u64::from(step_pills) {
-                if cur_ev == old_ev {
-                    return Err(PlayerError::InsufficientItemCount {
-                        template_id: 10_010,
-                        available: avail_pills,
-                        required: u64::from(step_pills),
-                    });
-                }
-                break;
-            }
-            let step_copper = u64::from(cur_ev + 1) * 10_000;
-            if self.currency(CurrencyType::Copper) < step_copper {
-                if cur_ev == old_ev {
-                    return Err(PlayerError::InsufficientCurrency {
-                        currency: "copper",
-                        available: self.currency(CurrencyType::Copper),
-                        required: step_copper,
-                    });
-                }
-                break;
-            }
-            self.consume_currency(CurrencyType::Copper, step_copper, now_ts)?;
-            copper_spent = copper_spent.saturating_add(step_copper);
-            bag_deltas.merge(
-                self.remove_item_by_template_with_delta(10_010, step_pills)?
-                    .1,
-            );
-            for dup_hid in step_dups {
-                self.heroes.remove(&dup_hid);
-                del_hero_hids.push(dup_hid);
-            }
-            cur_ev += 1;
-            pills_used += step_pills;
-            if !one_key {
-                break;
-            }
-        }
-
-        if cur_ev == old_ev {
-            return Err(PlayerError::InvalidParameter(
-                "hero has reached maximum evolve_level".into(),
-            ));
-        }
-        self.heroes.get_mut(&hid).expect("verified").evolve_level = cur_ev;
-        self.recalculate_fight_force();
-        self.bump_revision();
-        Ok(HeroEvolveVnsg2Outcome {
-            hid,
-            old_evolve_lv: old_ev,
-            new_evolve_lv: cur_ev,
-            del_hero_hids,
-            pills_used,
-            copper_spent,
-            bag_deltas,
-        })
+        self.evolve_hero_with_curve(hid, one_key, now_ts, false)
     }
 
-    /// Time Machine hero evolve (`tmEvolve.doEvolve` / `tmEvolve.oneKeyEvolve`).
-    ///
-    /// Unlike Mainline (`hero_progress.db`, which consumes duplicate whole heroes at `+4` and up),
-    /// Time Machine (`timeMachine_hero_up.db` / `timeMachine_hero_progress`) consumes hero soul
-    /// fragments (`progress_new_item_id`, e.g. `50302|160` in `bag[soul]`) alongside `10010`
-    /// advance pills (and `10031` for protagonist `+16..+25`), with duplicate heroes only for
-    /// the handful of special rows where `progress_hero_cost` is non-empty.
+    /// Time Machine hero evolve (`tmEvolve.doEvolve` / `tmEvolve.oneKeyEvolve`) using exact
+    /// `timeMachine_hero_up.db::timeMachine_hero_progress` requirements.
     pub fn evolve_hero_tm_vnsg2(
         &mut self,
         hid: u64,
         one_key: bool,
         now_ts: u64,
+    ) -> Result<HeroEvolveVnsg2Outcome> {
+        self.evolve_hero_with_curve(hid, one_key, now_ts, true)
+    }
+
+    fn evolve_hero_with_curve(
+        &mut self,
+        hid: u64,
+        one_key: bool,
+        _now_ts: u64,
+        is_tm: bool,
     ) -> Result<HeroEvolveVnsg2Outcome> {
         let hero = self
             .heroes
@@ -922,22 +839,27 @@ impl PlayerProfile {
             } else {
                 2
             }
-        } else if gserver_data::tm_hero_max_evolve_level(target_htid).is_some() {
+        } else if gserver_data::mainline_hero_max_evolve_level(target_htid).is_some() {
             target_htid
         } else if let Some(tpl) = gserver_data::hero_by_htid(target_htid) {
             tpl.htid
         } else {
             target_htid
         };
-        let has_tm_curve = gserver_data::tm_hero_max_evolve_level(lookup_htid).is_some();
+        let has_curve = gserver_data::mainline_hero_max_evolve_level(lookup_htid).is_some();
 
-        let (mut cur_ev, mut pills_used, mut copper_spent, mut del_hero_hids, mut bag_deltas) =
-            (old_ev, 0u32, 0u64, Vec::new(), BagDelta::new());
+        let (mut cur_ev, mut pills_used, mut del_hero_hids, mut bag_deltas) =
+            (old_ev, 0u32, Vec::new(), BagDelta::new());
 
         loop {
             let next_ev = cur_ev + 1;
-            let step = if has_tm_curve {
-                let Some(s) = gserver_data::tm_hero_progress_step(lookup_htid, next_ev) else {
+            let step = if has_curve {
+                let opt = if is_tm {
+                    gserver_data::tm_hero_progress_step(lookup_htid, next_ev)
+                } else {
+                    gserver_data::mainline_hero_progress_step(lookup_htid, next_ev)
+                };
+                let Some(s) = opt else {
                     break;
                 };
                 s
@@ -952,7 +874,7 @@ impl PlayerProfile {
                     req_gold: 0,
                     pills_10010: next_ev * 5,
                     extra_10031: 0,
-                    dup_hero_cnt: 0,
+                    dup_hero_cnt: u8::from(!is_tm && !is_protag && cur_ev >= 3),
                     frag_tid: 0,
                     frag_cnt: 0,
                 }
@@ -1062,19 +984,6 @@ impl PlayerProfile {
                 }
             }
 
-            let step_copper = u64::from(cur_ev + 1) * 10_000;
-            if self.currency(CurrencyType::Copper) < step_copper {
-                if cur_ev == old_ev {
-                    return Err(PlayerError::InsufficientCurrency {
-                        currency: "copper",
-                        available: self.currency(CurrencyType::Copper),
-                        required: step_copper,
-                    });
-                }
-                break;
-            }
-            self.consume_currency(CurrencyType::Copper, step_copper, now_ts)?;
-            copper_spent = copper_spent.saturating_add(step_copper);
             if step.pills_10010 > 0 {
                 bag_deltas.merge(
                     self.remove_item_by_template_with_delta(10_010, step.pills_10010)?

@@ -24,6 +24,7 @@ pub mod json;
 pub mod loader;
 pub mod open_carnival;
 pub mod templates;
+pub mod tm_box_drops;
 pub mod tm_hero_progress;
 
 const SNAPSHOT_ZLIB: &[u8] = include_bytes!("data/gserver_tables.bin.z");
@@ -271,10 +272,10 @@ pub use authentic_db::{
     authentic_discover_city, authentic_exp_curve, authentic_exp_curves, authentic_hero,
     authentic_heroes, authentic_item, authentic_items, authentic_mode, authentic_modes,
     authentic_raffle_pools, authentic_stage, authentic_stages, authentic_vip, authentic_vips,
-    parse_reward_triples, pick_authentic_raffle_hero, AuthenticChapterRow,
-    AuthenticDiscoverCityRow, AuthenticExpCurve, AuthenticHeroRow, AuthenticItemRow,
-    AuthenticModeRow, AuthenticRaffleEntry, AuthenticRewardTriple, AuthenticStageRow,
-    AuthenticVipRow,
+    parse_reward_triples, pick_authentic_raffle_hero, pick_authentic_raffle_hero_quality,
+    AuthenticChapterRow, AuthenticDiscoverCityRow, AuthenticExpCurve, AuthenticHeroRow,
+    AuthenticItemRow, AuthenticModeRow, AuthenticRaffleEntry, AuthenticRewardTriple,
+    AuthenticStageRow, AuthenticVipRow,
 };
 pub use bt_decrypt::{
     bt_decrypt, bt_decrypt_strict, bt_decrypt_vec, bt_encrypt_vec, clear_runtime_key_tables,
@@ -328,7 +329,10 @@ pub use templates::{
     HeroTemplate, ItemCategory, ItemTemplate, Kingdom, LevelExpCurveTemplate, ProtagonistTemplate,
     RewardCurrencyType, TownTemplate,
 };
-pub use tm_hero_progress::{tm_hero_max_evolve_level, tm_hero_progress_step, TmHeroProgressStep};
+pub use tm_hero_progress::{
+    mainline_hero_max_evolve_level, mainline_hero_progress_step, tm_hero_max_evolve_level,
+    tm_hero_progress_step, TmHeroProgressStep,
+};
 
 #[cfg(test)]
 mod tests {

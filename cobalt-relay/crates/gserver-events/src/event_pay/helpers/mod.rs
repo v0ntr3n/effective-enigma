@@ -8,7 +8,7 @@ mod tables_recharge;
 mod tables_week_gift;
 
 pub(crate) use builders::*;
-pub(crate) use eight_years_info::build_eight_years_info;
+pub(crate) use eight_years_info::{build_eight_years_info, handle_eight_years_buy_free_gift};
 pub(crate) use state_ops::*;
 pub(crate) use tables_daily::*;
 pub(crate) use tables_recharge::*;

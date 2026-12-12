@@ -573,9 +573,9 @@ a:_heroIconMotion()a:_titleMotion()a:_initStarBg()if a._data.auto_close then loc
 a._panel,b*60,function()a:_backHandler()end)end end _B(_M,"_blackBgMotion",1420)function _heroIconMotion(a)a._heroIconPanel:setVisible(
 true)if(a._data.htid==nil and(not a._data.htids))then a._data.htid=g.mainData_TM.userdata.utid end local b=
 "zhandoushengliTX_dongtai"local c=CCArmature:create("zhandoushengliTX")local d=c:getAnimation()local e=false d:setMovementEventCallFunc(
-function(a,b)if tonumber(b)==1 and(not e)then d:play("zhandoushengliTX_changtai",-1,-1,1)e=true end end)d:play(b,-1,-1,0)
-c:setPosition(ccp(-50,120))a._heroIconPanel:addNode(c)local f=CCArray:create()f:addObject(CCDelayTime:create(1/60))local
-h=CCCallFunc:create(function()AudioEngine.playEffectByID(87)end)f:addObject(h)f:addObject(CCDelayTime:create(34/60))
+function(a,b)if tonumber(b)==1 and(not e)then d:setSpeedScale(1)d:play("zhandoushengliTX_changtai",-1,-1,1)e=true end end)d:setSpeedScale(g.uiEffectUtil.getSpeedScale())d:play(b,-1,-1,0)
+c:setPosition(ccp(-50,120))a._heroIconPanel:addNode(c)local f=CCArray:create()f:addObject(CCDelayTime:create(g.uiEffectUtil.effSec(1)))local
+h=CCCallFunc:create(function()AudioEngine.playEffectByID(87)end)f:addObject(h)f:addObject(CCDelayTime:create(g.uiEffectUtil.effSec(34)))
 local i=CCCallFunc:create(function()a:_createHero()end)f:addObject(i)a._heroIconPanel:runAction(CCSequence:create(f))g.uiEffectUtil:playArmature(
 "zhandoushengliTX_fazhen","zhandoushengliTX_fazhen",ccp(-50,120),35,a._heroIconPanel,-2)g.uiEffectUtil:playArmatureOnce(
 "zhandoushengliTX_hengfu_star","zhandoushengliTX_hengfu_star",ccp(-50,120),46,a._heroIconPanel)end function _createHero(
@@ -588,10 +588,10 @@ motion_id=d}j.name=""local k=g.actionDisplayManager:getActionSprite(j)k:setPosit
 a._npcSpArr[c]=e if c==2 then e:setDirection(-1)e:setPositionX(-160)elseif c==3 then e:setPositionX(60)end a._heroIconPanel:addNode(
 e,-c)end else local f=b(a._data.htid,a._data.dressId)a._npcSpArr[1]=f a._heroIconPanel:addNode(f,-1)end end _B(_M,
 "_replayVictory",3617,"_titleMotion",2812)function _winTitleMotion(a)local b="zhandoushengliTX_hengfu_guang"local c=
-CCArray:create()c:addObject(CCDelayTime:create(48/60))local d=CCCallFunc:create(function()AudioEngine.playEffectByID(88)
+CCArray:create()c:addObject(CCDelayTime:create(g.uiEffectUtil.effSec(48)))local d=CCCallFunc:create(function()AudioEngine.playEffectByID(88)
 end)c:addObject(d)a:runAction(CCSequence:create(c))g.uiEffectUtil:playArmature(b,b,ccp(a._titleMask:getSize().width*.5,0),
 48,a._titleMask)end function _initStarBg(a)a._starBg:setVisible(false)local b=CCArray:create()b:addObject(CCDelayTime:create(
-49/60))local c=function()a:_startSpriteMotion()end b:addObject(CCCallFunc:create(c))b:addObject(CCDelayTime:create(12/60))
+g.uiEffectUtil.effSec(49)))local c=function()a:_startSpriteMotion()end b:addObject(CCCallFunc:create(c))b:addObject(CCDelayTime:create(g.uiEffectUtil.effSec(12)))
 a._starBg:runAction(CCSequence:create(b))end function _startSpriteMotion(a)a._successSprite=a:_createSuccessSprite(a._data.type)
 a._successSpritePanel:addChild(a._successSprite)a._successSprite:setMotionEndCb(a._dropsMotion,a)a._successSprite:setData(
 a._data)end function _dropsMotion(a)if not a._data.drop then a:_dropsMotionEnd()return end if a._data.is_legendCopy then

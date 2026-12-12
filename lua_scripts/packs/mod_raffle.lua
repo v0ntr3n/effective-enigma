@@ -32,7 +32,7 @@ ResourcesFreeCombineUI=require("game.modules.uiModule.ResourcesFreeCombineUI")Te
 "ui.LabelTyperDecorate")UIEffectUtil=require("ui.UIEffectUtil")RaffleTipsItem=require(
 "game.modules.raffle.RaffleTipsItem")ActRecruitmentProxy=require(
 "game.modules.activity.actRecruitment.ActRecruitmentProxy")RaffleMessageItem=require(
-"game.modules.raffle.raffleMessage.RaffleMessageItem")FrameRate=60 TagIdx=1 function addNoter(self)regNotification(g.noteConst.NOTE_RAFFLE_SUCESS,
+"game.modules.raffle.raffleMessage.RaffleMessageItem")FrameRate=200 TagIdx=1 function addNoter(self)regNotification(g.noteConst.NOTE_RAFFLE_SUCESS,
 self.sucessRaffle,self)regNotification(g.noteConst.NOTE_RAFFLE_REFRESH_PANEL,self.refreshPanel,self)regNotification(g.noteConst.NOTE_END_CD_TIME,
 self.timeendNoter,self)regNotification(g.noteConst.NOTE_END_RECOVERY_TIME,self.timeendNoter,self)regNotification(g.noteConst.NOTE_RAFFLE_SHOW_HERO,
 self.showSingleHero,self)regNotification(g.noteConst.RAFFLE_CHOOSECELLCALL,self.onChooseCall,self)regNotification(g.noteConst.NOTE_RAFFLE_LUCK_SUCESS,
@@ -140,11 +140,11 @@ self.title_tb[tagIdx]=pl_title hero_armature:setPosition(isLihui and ccp(g.confi
 hero_armature2:scanAndNameVisible(false)hero_armature2:setPosition(isLihui and ccp(g.config.visibleSize.width+60,50)or
 ccp(g.config.visibleSize.width-90,50))hero_armature2:setCurTid(curTid)hero_armature2:addTouch()self.hero_touch[tagIdx]=
 hero_armature2 self._panel:addChild(pl_title)self._panel:addChild(hero_armature2)local function runExitAndLoop()local
-arr_run2=CCArray:create()arr_run2:addObject(CCDelayTime:create(1))arr_run2:addObject(CCCallFunc:create(function()if
+arr_run2=CCArray:create()arr_run2:addObject(CCDelayTime:create(0.4))arr_run2:addObject(CCCallFunc:create(function()if
 isLihui then self:walkHeroToPosLiHui(hero_armature,pl_title,hero_armature2,ccp(-110,100),1,function()cleanupPreviewUnit(
 self,tagIdx,pl_title,hero_armature,hero_armature2)end)else hero_armature:setCallBack(function()end)self:walkHeroToPos(
 hero_armature,pl_title,hero_armature2,ccp(-10,150),function()cleanupPreviewUnit(self,tagIdx,pl_title,hero_armature,
-hero_armature2)end)end end))arr_run2:addObject(CCDelayTime:create(0.8))arr_run2:addObject(CCCallFunc:create(function()if
+hero_armature2)end)end end))arr_run2:addObject(CCDelayTime:create(0.35))arr_run2:addObject(CCCallFunc:create(function()if
 isLihui then self:playHeroReviewLihui()else self:playHeroReview()end end))hero_armature:runAction(CCSequence:create(
 arr_run2))end local function onEnterWalkDone()local arr_angry=CCArray:create()arr_angry:addObject(CCCallFunc:create(
 function()if isLihui then runExitAndLoop()else hero_armature:setCallBack(runExitAndLoop)hero_armature:playArmature(g.fightConst.SKILL_ANGRY_)
@@ -212,14 +212,14 @@ return end local cur_icon_type,template_id,hero_id cur_icon_type=g.priceTypeCons
 template_id=tonumber(k)hero_id=v end return cur_icon_type,template_id,hero_id end function playHeroEffect(self,topos,
 call_back)self:setAllChildPanelVisible(false)self.img_fazhen:setVisible(false)if self.firstbuy==false or self._raffle_id
 ==RaffleConst.RAFFLE_TROOPERS_ID then call_back()return else self:blackBg()self:playBgFade()end self.arm_juanzhou=
-CCArmature:create("choujiangTX_juanzhou")local temp=self.arm_juanzhou:getAnimation()AudioEngine.playEffectByID(g.soundConst.SOUND_RAFFLE_JUANZHOU)
+CCArmature:create("choujiangTX_juanzhou")local temp=self.arm_juanzhou:getAnimation()temp:setSpeedScale(3.5)AudioEngine.playEffectByID(g.soundConst.SOUND_RAFFLE_JUANZHOU)
 temp:setMovementEventCallFunc(function(key,type)if tonumber(type)==1 then self.img_fazhen:setVisible(true)if call_back
 then call_back()end end end)temp:playWithIndex(0)self._panel:addNode(self.arm_juanzhou)self.arm_juanzhou:setPosition(ccp(
 g.config.visibleSize.width/2,g.config.visibleSize.height/2))end function playHeroShadowAct(self,call_back)local arr_self
 =CCArray:create()arr_self:addObject(CCDelayTime:create(3/FrameRate))local callback_delay=function()self:playHeroShadowEffect(
 self.template_id)end arr_self:addObject(CCCallFunc:create(callback_delay))self:runAction(CCSequence:create(arr_self))if
 self.arm_juanzhou~=nil then self.arm_juanzhou:removeFromParentAndCleanup(true)self.arm_juanzhou=nil end AudioEngine.playEffectByID(
-g.soundConst.SOUND_ITEM_HECHENG)self.arm_shanxian=CCArmature:create("baowuhuodeTX_up")local temp_shanxian=self.arm_shanxian:getAnimation()
+g.soundConst.SOUND_ITEM_HECHENG)self.arm_shanxian=CCArmature:create("baowuhuodeTX_up")local temp_shanxian=self.arm_shanxian:getAnimation()temp_shanxian:setSpeedScale(3.5)
 temp_shanxian:setMovementEventCallFunc(function(key,type)if tonumber(type)==1 then self.arm_shanxian:removeFromParentAndCleanup(
 true)if call_back then self:setAllChildPanelVisible(true)self:btnTouchEnabld(true)if self and not tolua.isnull(self)and
 self._signal_hero then self._signal_hero:setVisible(false)end call_back()end end end)temp_shanxian:playWithIndex(0)self._panel:addNode(
@@ -250,7 +250,7 @@ CCFadeTo:create(8/FrameRate,1),CCScaleTo:create(8/FrameRate,7.1)))end arr_shadow
 callback_fadeout))local callback_visable=function()sp_single_hero_shadow:removeFromParentAndCleanup(true)end arr_shadow:addObject(
 CCCallFunc:create(callback_visable))sp_single_hero_shadow:runAction(CCSequence:create(arr_shadow))end function
 playDownSmoke(self)Logger.showInfo("playDownSmoke-----")AudioEngine.playEffectByID(g.soundConst.SOUND_TX_GET_HERO)self.arm_smoke
-=CCArmature:create("baowuhuodeTX_down")local temp_smoke=self.arm_smoke:getAnimation()temp_smoke:playWithIndex(0)self._panel:addNode(
+=CCArmature:create("baowuhuodeTX_down")local temp_smoke=self.arm_smoke:getAnimation()temp_smoke:setSpeedScale(3.5)temp_smoke:playWithIndex(0)self._panel:addNode(
 self.arm_smoke)self.arm_smoke:setZOrder(60)self.arm_smoke:setScale(1)self.arm_smoke:setPosition(ccp(g.config.visibleSize.width
 /2,g.config.visibleSize.height/2))end function shakeScreen(self)self.lay_bg_black=CCLayerColor:create(ccc4(0,0,0,255),g.config.designSize.width
 +500,g.config.designSize.height+1500)self.lay_bg_black:setColor(ccc3(0,0,0))self.lay_bg_black:setPosition(ccp(-100,-500))
@@ -272,7 +272,7 @@ hero_reader=g.databaseManager.heroReader:getInfoById(htid)local frag_tid=g.datab
 hero_reader["hero_fragment"])local item=TemplateItem:new()item:initData(frag_tid,1)local args={}args.isNotOpenOtherModule
 =false args.item=item g.moduleManager.open(g.panelNameConst.heroFragmentTips,args)end function walkHeroToPos(self,node,
 node_title,node_touch,disPos,moveCb)node:playArmature(g.fightConst.MOVE_)node:setScaleX(-1.5)local heroPos=ccp(node:getPositionX(),
-node:getPositionY());local changPos=ccpSub(disPos,heroPos);local distance=ccpDistance(disPos,heroPos);local moveTime=2
+node:getPositionY());local changPos=ccpSub(disPos,heroPos);local distance=ccpDistance(disPos,heroPos);local moveTime=0.8
 local function Callback1(spender)if moveCb then moveCb()end node:playArmature(g.fightConst.STAND_)end local
 callbackAction=CCCallFuncN:create(Callback1);local move=CCMoveBy:create(moveTime,changPos);local arr=CCArray:create()arr:addObject(
 move)arr:addObject(callbackAction)node:runAction(CCSequence:create(arr))local move_title=CCMoveBy:create(moveTime,ccp(
@@ -280,7 +280,7 @@ changPos.x,0));local arr_t=CCArray:create()arr_t:addObject(move_title)node_title
 local move_touch=CCMoveBy:create(moveTime,ccp(changPos.x,0));local arr_tou=CCArray:create()arr_tou:addObject(move_touch)
 node_touch:runAction(CCSequence:create(arr_tou))end function walkHeroToPosLiHui(self,node,node_title,node_touch,disPos,
 scaleto,moveCb)local heroPos=ccp(node:getPositionX(),node:getPositionY());local changPos=ccpSub(disPos,heroPos);local
-distance=ccpDistance(disPos,heroPos);local moveTime=4 local function Callback1(spender)if moveCb then moveCb()end end
+distance=ccpDistance(disPos,heroPos);local moveTime=1.2 local function Callback1(spender)if moveCb then moveCb()end end
 local callbackAction=CCCallFuncN:create(Callback1);local move=CCEaseInOut:create(CCMoveBy:create(moveTime,changPos),2);
 local arr=CCArray:create()arr:addObject(move)arr:addObject(callbackAction)node:runAction(CCSpawn:createWithTwoActions(
 CCScaleTo:create(moveTime,scaleto),CCSequence:create(arr)))local move_title=CCEaseInOut:create(CCMoveBy:create(moveTime,
@@ -303,7 +303,7 @@ do for k1,v1 in ipairs(startHeroIds)do if tonumber(k)==tonumber(v1)then return g
 end end end,true)_R("game/modules/raffle/RaffleGetPanelTen",function(...)module(...,_SU"BasePanel",_PS)RaffleProxy=_RM
 "raffle.RaffleProxy"RaffleConst=_RC"RaffleConst"RaffleNewHeroItem=_RM"raffle.RaffleNewHeroItem"RaffleHighHeroPanel=_RM
 "raffle.RaffleHighHeroPanel"RaffleHighHeroPanelRaffle=_RM"raffle.RaffleHighHeroPanelRaffle"UIEffectUtil=_RU
-"UIEffectUtil"RaffleTipsItem=_RM"raffle.RaffleTipsItem"FrameRate=60 function loadRes(a)g.assetManager:loadRes(
+"UIEffectUtil"RaffleTipsItem=_RM"raffle.RaffleTipsItem"FrameRate=200 function loadRes(a)g.assetManager:loadRes(
 "raffle/choujiangTX_juanzhou")g.assetManager:loadRes("raffle/choujiangTX_shilian_up")g.assetManager:loadRes(
 "raffle/choujiangTX_shilian_down")g.assetManager:loadRes("raffle/choujiangTX_beiguang")end function removeRes(a)g.assetManager:removeRes(
 "raffle/choujiangTX_juanzhou")g.assetManager:removeRes("raffle/choujiangTX_shilian_up")g.assetManager:removeRes(
@@ -329,7 +329,7 @@ function(b,c)if c==TOUCH_EVENT_ENDED then if a.bgCanTouch==true then Logger.show
 end end end)a:whiteBg()end _B(_M,"whiteBg",7162)function close(a)g.moduleManager.close(g.panelNameConst.raffleGetPanelTro)
 g.moduleManager.close(g.panelNameConst.raffleGetPanelGod)super.close(a)end _B(_M,"playWhiteBg",6403,"blackBg",7027,
 "playBgFade",6465)function playJuanzhouEffect(a,b,c)AudioEngine.playEffectByID(g.soundConst.SOUND_RAFFLE_JUANZHOU)a:setAllChildPanelVisible(
-false)a:blackBg()a:playBgFade()a.arm_juanzhou=CCArmature:create("choujiangTX_juanzhou")local d=a.arm_juanzhou:getAnimation()
+false)a:blackBg()a:playBgFade()a.arm_juanzhou=CCArmature:create("choujiangTX_juanzhou")local d=a.arm_juanzhou:getAnimation()d:setSpeedScale(4.0)
 d:setMovementEventCallFunc(function(b,c)if tonumber(c)==1 then a:playWhiteBg(function()a:playHero()a:setAllChildPanelVisible(
 true)end)AudioEngine.playEffectByID(g.soundConst.SOUND_RAFFLE_TEN)end end)d:playWithIndex(0)a._panel:addNode(a.arm_juanzhou)
 a.arm_juanzhou:setPosition(ccp(g.config.visibleSize.width/2,g.config.visibleSize.height/2))end function playLuckTip(a,b,
@@ -363,12 +363,11 @@ c)a._panel:addChild(c,50)a._cur_index=a._cur_index+1 if 0==(a._cur_index-1)%5 th
 =a._cur_pos.x+200 end a:setAllHeroItemVisible(true)c:setOpacity(0)c:runAction(CCFadeIn:create(5/60))end function
 playHeroEffect(a,b,c,d,e)local f=CCArray:create()f:addObject(CCDelayTime:create(1/60))f:addObject(CCCallFunc:create(
 function()AudioEngine.playEffectByID(g.soundConst.SOUND_RAFFLE_TEN_LIGHT)a:showMultileHero(e)end))a:runAction(CCSequence:create(
-f))local h=CCArmature:create("choujiangTX_shilian_down")a._panel:addNode(h)h:setZOrder(20)UIEffectUtil:delayDoCallback(a._panel,
-15,function()if c then a:setAllHeroItemVisible(true)c()end end)local i=h:getAnimation()if d==0 then i:play(
+f))local h=CCArmature:create("choujiangTX_shilian_down")a._panel:addNode(h)h:setZOrder(20)a._panel:runAction(CCSequence:createWithTwoActions(CCDelayTime:create(0.05),CCCallFunc:create(function()if c then a:setAllHeroItemVisible(true)c()end end)))local i=h:getAnimation()i:setSpeedScale(3.5)if d==0 then i:play(
 "choujiangTX_shilian_down_normal")else i:play("choujiangTX_shilian_down_super")end h:setPosition(b)local j=CCArmature:create(
-"choujiangTX_shilian_up")a._panel:addNode(j)j:setZOrder(60)local k=j:getAnimation()if d==0 then k:play(
+"choujiangTX_shilian_up")a._panel:addNode(j)j:setZOrder(60)local k=j:getAnimation()k:setSpeedScale(3.5)if d==0 then k:play(
 "choujiangTX_shilian_up_normal")else k:play("choujiangTX_shilian_up_super")end j:setPosition(b)if d~=0 then local l=
-CCArmature:create("choujiangTX_beiguang")l:setScale(0.8)a._panel:addNode(l)l:setZOrder(20)local m=l:getAnimation()l:setPosition(
+CCArmature:create("choujiangTX_beiguang")l:setScale(0.8)a._panel:addNode(l)l:setZOrder(20)local m=l:getAnimation()m:setSpeedScale(3.5)l:setPosition(
 ccp(b.x,b.y+50))m:playWithIndex(0)end end _B(_M,"setAllHeroItemVisible",3399,"removeSignalHero",3192,"removeAllItems",
 5152,"setAllBtnEnabled",36)function backHandler(a)Logger.showInfo("RaffleGetPanelTen backHandler")g.moduleManager.close(
 g.panelNameConst.raffleGetPanelTro)g.moduleManager.close(g.panelNameConst.raffleGetPanelGod)g.moduleManager.close(g.panelNameConst.raffleGetPanelTen)
@@ -394,14 +393,14 @@ a)a._panel=g.baseJsonUI:new("UI_card_hero")a:setSize(a._panel:getSize())a:addChi
 "clearArmature",4622)end)_R("game/modules/raffle/RaffleHighHeroPanel",function()return function(...)module(...,seeall(
 "ui.BasePanel"),package.seeall)RaffleNewHeroItem=require("game.modules.raffle.RaffleNewHeroItem")BaseSkillIcon=require(
 "game.struct.icon.BaseSkillIcon")BaseCountryIcon=require("game.struct.icon.BaseCountryIcon")LabelTyperDecorate=require(
-"ui.LabelTyperDecorate")UIEffectUtil=require("ui.UIEffectUtil")FrameRate=60 function loadRes(self)g.assetManager:addSpriteFrame(
+"ui.LabelTyperDecorate")UIEffectUtil=require("ui.UIEffectUtil")FrameRate=240 function loadRes(self)g.assetManager:addSpriteFrame(
 "jsonUI/uiSourcePkg/recuit")g.assetManager:loadRes("raffle/Bossxz_bomb")g.assetManager:loadRes(
 "raffle/Bossxz_jinengming")g.assetManager:loadRes("raffle/Bossxz_languang")g.assetManager:loadRes("raffle/Bossxz_lizi")g.assetManager:loadRes(
 "heroProgress/baowuhuodeTX_down")g.assetManager:loadRes("heroProgress/baowuhuodeTX_up")end function removeRes(self)g.assetManager:removeSpriteFrame(
 "jsonUI/uiSourcePkg/recuit")g.assetManager:removeRes("raffle/Bossxz_bomb")g.assetManager:removeRes(
 "raffle/Bossxz_jinengming")g.assetManager:removeRes("raffle/Bossxz_languang")g.assetManager:removeRes(
 "raffle/Bossxz_lizi")g.assetManager:removeRes("heroProgress/baowuhuodeTX_down")g.assetManager:removeRes(
-"heroProgress/baowuhuodeTX_up")end function dispose(self)g.guideManager:unregister(self)self._template_id=nil self._hero_id
+"heroProgress/baowuhuodeTX_up")end function dispose(self)self._didBack=true self:stopAllActions()if self._panel and not tolua.isnull(self._panel)then self._panel:stopAllActions()end if self._lbl then pcall(self._lbl.dispose,self._lbl)self._lbl=nil end if self.arm_fazhen and not tolua.isnull(self.arm_fazhen)then self.arm_fazhen:getAnimation():setMovementEventCallFunc(function()end)self.arm_fazhen:removeFromParentAndCleanup(true)self.arm_fazhen=nil end g.guideManager:unregister(self)self._template_id=nil self._hero_id
 =nil self.heroInfo=nil self:removeSignalHero()self:removeIcons()self:removeRes()super.dispose(self)end function
 removeSignalHero(self)if self._signal_hero then self._signal_hero:dispose()self._signal_hero:removeFromParentAndCleanup(
 true)end self._signal_hero=nil end function removeIcons(self)if self.Icon_skill then self.Icon_skill:dispose()self.Icon_skill:removeFromParentAndCleanup(
@@ -426,8 +425,8 @@ self.scaleFlag=-1 self._bg:setOpacity(0)end self._signal_effect_pos=ccp(self._pa
 +50)self.hero_reader=g.databaseManager.heroReader:getInfoById(self._template_id)self:blackBg()if self._mul==true then
 self:playHero()self:setAllChildPanelVisible(false)local call_back=function()self:showHeroInfo()end AudioEngine.playEffectByID(
 g.soundConst.SOUND_ITEM_HECHENG)self:playHeroShadowAct(call_back)else if self._type==true then self:setAllChildPanelVisible(
-false)self._img_deco:setVisible(false)self.lay_bg:runAction(CCFadeTo:create(60/60,0.85*255))UIEffectUtil:delayDoCallback(
-self._panel,60,function()AudioEngine.playEffectByID(g.soundConst.SOUND_FIGHT_RAFFLE_UI)self:playHero()self:showHeroInfo()
+false)self._img_deco:setVisible(false)self.lay_bg:runAction(CCFadeTo:create(0.12,0.85*255))UIEffectUtil:delayDoCallback(
+self._panel,6,function()AudioEngine.playEffectByID(g.soundConst.SOUND_FIGHT_RAFFLE_UI)self:playHero()self:showHeroInfo()
 self._img_deco:setVisible(true)self:setAllChildPanelVisible(true)end)else self:playHero()self:showHeroInfo()end end end
 function unshowRaffle(self)self._bg:setOpacity(0)end function showHeroInfo(self)local country=tonumber(self.hero_reader.country)
 self._hero_motion_id=self.hero_reader.motion_id local name=self.hero_reader.name local quality=self.hero_reader.init_quality
@@ -451,8 +450,8 @@ self.countryIcon)self.countryIcon:setIdOf3Icon(self.hero_reader.country)self.cou
 self.hero_reader.career)self.career_icon:setPosition(ccp(0,15))self.career_icon:setAnchorPoint(ccp(0,0))g.util.addLabelStrokeHex(
 self._tfd_hero_name,"000000")g.util.addLabelStrokeHex(self._tfd_des,"000000")g.util.addLabelStrokeHex(self._tfd_skillname,
 "000000")g.util.addLabelStrokeHex(self._tfd_des2,"000000")g.util.addLabelStrokeHex(self._panel_quality,"000000")g.util.addLabelStrokeHex(
-self._tfd_skill_des,"000000")self._bg:setTouchEnabled(false)self._bg:addTouchEventListener(function(sender,eventType)
-self:backHandler()end)self:playHeroEffect()local sound=self.hero_reader["progress_sound"]if(sound)then AudioEngine.playEffectByID(
+self._tfd_skill_des,"000000")self._bg:setTouchEnabled(true)self._bg:addTouchEventListener(function(sender,eventType)
+if eventType==TOUCH_EVENT_ENDED then self:backHandler()end end)self:showPointOutside()self:playHeroEffect()local sound=self.hero_reader["progress_sound"]if(sound)then AudioEngine.playEffectByID(
 sound)end end function playHero(self)if self.hero_reader["lh_id"]~=nil then self._signal_hero=g.spineSpriteManager:getLihuiSprite(
 self.hero_reader["lh_id"])self._signal_hero:setScaleX(-1)self._signal_hero:setAnchorPoint(ccp(0.5,0.5))self._signal_hero:setPosition(
 ccp(self._signal_effect_pos.x,self._signal_effect_pos.y-100))else self._signal_hero=RaffleNewHeroItem:new()self._signal_hero:setHeroData(
@@ -461,7 +460,7 @@ end self._signal_hero:setPosition(ccp(self._signal_effect_pos.x,self._signal_eff
 ccp(0.5,0.5))self._signal_hero:setZOrder(10)self._panel:addChild(self._signal_hero)end function playHeroShadowAct(self,
 call_back)local arr_self=CCArray:create()arr_self:addObject(CCDelayTime:create(3/FrameRate))local callback_delay=
 function()self:playHeroShadowEffect(self._template_id)end arr_self:addObject(CCCallFunc:create(callback_delay))self:runAction(
-CCSequence:create(arr_self))self.arm_shanxian=CCArmature:create("baowuhuodeTX_up")local temp_shanxian=self.arm_shanxian:getAnimation()
+CCSequence:create(arr_self))self.arm_shanxian=CCArmature:create("baowuhuodeTX_up")local temp_shanxian=self.arm_shanxian:getAnimation()temp_shanxian:setSpeedScale(3.5)
 temp_shanxian:setMovementEventCallFunc(function(key,type)if tonumber(type)==1 then self.arm_shanxian:removeFromParentAndCleanup(
 true)if call_back then self:setAllChildPanelVisible(true)self._signal_hero:setVisible(false)call_back()end end end)
 temp_shanxian:playWithIndex(0)self._panel:addNode(self.arm_shanxian)self.arm_shanxian:setZOrder(150)self.arm_shanxian:setPosition(
@@ -493,7 +492,7 @@ CCScaleTo:create(8/FrameRate,7.1)))end arr_shadow:addObject(CCCallFunc:create(ca
 function()sp_single_hero_shadow:removeFromParentAndCleanup(true)end arr_shadow:addObject(CCCallFunc:create(
 callback_visable))sp_single_hero_shadow:runAction(CCSequence:create(arr_shadow))end function playDownSmoke(self)
 AudioEngine.playEffectByID(g.soundConst.SOUND_TX_GET_HERO)self.arm_smoke=CCArmature:create("baowuhuodeTX_down")local
-temp_smoke=self.arm_smoke:getAnimation()temp_smoke:playWithIndex(0)self._panel:addNode(self.arm_smoke)self.arm_smoke:setZOrder(
+temp_smoke=self.arm_smoke:getAnimation()temp_smoke:setSpeedScale(3.5)temp_smoke:playWithIndex(0)self._panel:addNode(self.arm_smoke)self.arm_smoke:setZOrder(
 60)self.arm_smoke:setPosition(ccp(g.config.visibleSize.width/2,g.config.visibleSize.height/2))end function adjustmentPos(
 self,poxw)if poxw>0 then local posxl,posyl=self.img_lineL:getPosition()self.img_lineL:setPosition(ccp(posxl-poxw,posyl))
 self._tfd_des:setPosition(ccp(self._tfd_des:getPositionX()-poxw,self._tfd_des:getPositionY()))self._panel_dingwei:setPosition(
@@ -506,7 +505,7 @@ ccp(self._tfd_des2:getPositionX()-poxw,self._tfd_des2:getPositionY()))self._pane
 -poxw,self._panel_des2:getPositionY()))end end function createEventTable(self)local tab={}return tab end function
 createTabSound(self)local tab={}return tab end function _getHeroInfo(self,hid)return g.mainData.herosData:getHeroInfo(
 hid)end function _creatSkillIcon(self,id)local icon=BaseSkillIcon:new()icon:setSkillId(id,self._icon_size_w)return icon
-end function backHandler(self)g.guideManager:nextStep(self._guideDto)if self._cb~=nil then self._cb()end
+end function backHandler(self)if self._didBack then return end self._didBack=true if self._bg and not tolua.isnull(self._bg)then self._bg:setTouchEnabled(false)end g.guideManager:nextStep(self._guideDto)local cb=self._cb self._cb=nil if cb~=nil then cb()end
 sendNotification(g.noteConst.NOTE_RAFFLE_SHOW_HERO,nil)g.moduleManager.close(g.panelNameConst.raffleHighHeroPanel)end
 function getSkillDes(self,record)local lenth=#record["des_replace"]local des=record["short_des"]for index,str in ipairs(
 record["des_replace"])do local value=self:getSkillValue(str,record["id"])local pattern="%[data"..index.."%]"if des~=nil
@@ -524,7 +523,7 @@ self.lay_bg_black)self.lay_bg_black:setZOrder(-10)end function shakeScreen(self)
 scale=2.1 local time=2/60 local array=CCArray:create()array:addObject(CCEaseBounceOut:create(CCMoveBy:create(time,ccp(-
 10*scale,-10*scale))))array:addObject(CCEaseBounceOut:create(CCMoveBy:create(time*2,ccp(20*scale,20*scale))))array:addObject(
 CCEaseBounceOut:create(CCMoveBy:create(time,ccp(-10*scale,-10*scale))))self._panel:runAction(CCSequence:create(array))
-end function showPointOutside(self)local tipImg=ImageView:create()tipImg:setAnchorPoint(ccp(0.5,0))tipImg:loadTexture(
+end function showPointOutside(self)if self._pointTipShown then return end self._pointTipShown=true local tipImg=ImageView:create()tipImg:setAnchorPoint(ccp(0.5,0))tipImg:loadTexture(
 string.format("%s%s.png",g.resPathConst.PublicSource,"word/public_word_kongbai"))tipImg:setPosition(ccp(g.config.designSize.width
 *.5,5))tipImg:setZOrder(100)self:addChild(tipImg)g.util:adapterNodePosition(tipImg,false)local action1=CCFadeOut:create(
 1.5)local action2=CCFadeIn:create(1.5)local array=CCArray:create()array:addObject(action1)array:addObject(action2)tipImg:runAction(
@@ -536,10 +535,10 @@ function()self._signal_hero:setCallBack(function()self:resetSkillTimer()end)self
 local sound=self.hero_reader["progress_sound"]if(sound)and self._audio~=false then AudioEngine.playEffectByID(sound)end
 end arr:addObject(CCCallFunc:create(callback))self._signal_hero:runAction(CCSequence:create(arr))end function
 playHeroEffect(self)if self._type==true then self.arm_fazhen=CCArmature:create("Bossxz_bomb")self.arm_fazhen:setZOrder(
-999)local temp=self.arm_fazhen:getAnimation()temp:setMovementEventCallFunc(function(key,type)if tonumber(type)==1 then
-self:playHeroEffectGood()end end)temp:playWithIndex(0)self._panel:addNode(self.arm_fazhen)self.arm_fazhen:setPosition(
+999)local temp=self.arm_fazhen:getAnimation()temp:setSpeedScale(3.5)temp:setMovementEventCallFunc(function(key,type)if tonumber(type)==1 then
+if self._didBack or not self._signal_hero or not self.Icon_skill then return end self:playHeroEffectGood()end end)temp:playWithIndex(0)self._panel:addNode(self.arm_fazhen)self.arm_fazhen:setPosition(
 ccp(g.config.visibleSize.width/2+5,g.config.visibleSize.height/2))else self:playHeroEffectGood()AudioEngine.playEffectByID(
-g.soundConst.SOUND_RAFFLE_OUT)end end function playHeroEffectGood(self)self._signal_hero:setVisible(true)self.arm_lizi=
+g.soundConst.SOUND_RAFFLE_OUT)end end function playHeroEffectGood(self)if self._didBack or not self._signal_hero or not self.Icon_skill then return end self._signal_hero:setVisible(true)self.arm_lizi=
 CCArmature:create("Bossxz_lizi")local temp=self.arm_lizi:getAnimation()temp:playWithIndex(0)self._panel:addNode(self.arm_lizi)
 self.arm_lizi:setZOrder(100)self.arm_lizi:setPosition(ccp(g.config.visibleSize.width/2,g.config.visibleSize.height/2-80))
 local leftTime=10 local arr_des_name=CCArray:create()arr_des_name:addObject(CCFadeIn:create(8/FrameRate))self._panel_quality_text:runAction(
@@ -552,34 +551,34 @@ left_act(self._panel_des2)local arr_delay=CCArray:create()arr_delay:addObject(CC
 local callback_del=function()self:playHeroEffectGood_right()end arr_delay:addObject(CCCallFunc:create(callback_del))self:runAction(
 CCSequence:create(arr_delay))if self._type==true then self.lay_bg:setOpacity(0.85*255)else self:playBgFade()end end
 function playBgFade(self)local arr=CCArray:create()arr:addObject(CCFadeTo:create(30/FrameRate,0.7*255))self.lay_bg:runAction(
-CCSequence:create(arr))end function playHeroEffectGood_right(self)local function right_act(node)local arr_rightline=
-CCArray:create()local callback=function()node:setVisible(true)end arr_rightline:addObject(CCCallFunc:create(callback))
+CCSequence:create(arr))end function playHeroEffectGood_right(self)if self._didBack or not self._signal_hero or not self.Icon_skill then return end local function right_act(node)local arr_rightline=
+CCArray:create()local callback=function()if self._didBack or not self._signal_hero then return end node:setVisible(true)end arr_rightline:addObject(CCCallFunc:create(callback))
 arr_rightline:addObject(CCMoveBy:create(8/FrameRate,ccp(243,0)))arr_rightline:addObject(CCMoveBy:create(3/FrameRate,ccp(
--28,0)))local callback2=function()local cb=function()self:playSkillLine()end self._lbl=LabelTyperDecorate:new()self._lbl:regLabel(
+-28,0)))local callback2=function()if self._didBack or not self._signal_hero or not self.Icon_skill then return end local cb=function()self:playSkillLine()end self._lbl=LabelTyperDecorate:new()self._lbl:regLabel(
 self._tfd_des,cb)self._lbl:setText(self.hero_reader.brief)self._panel_dingwei:setVisible(true)self._panel_dingwei:runAction(
-CCMoveBy:create(8/FrameRate,ccp(52,0)))self.arm_languang=CCArmature:create("Bossxz_languang")local temp=self.arm_languang:getAnimation()
+CCMoveBy:create(8/FrameRate,ccp(52,0)))self.arm_languang=CCArmature:create("Bossxz_languang")local temp=self.arm_languang:getAnimation()temp:setSpeedScale(3.5)
 temp:playWithIndex(0)self._panel_dingwei:addNode(self.arm_languang)self.arm_languang:setPosition(ccp(0,0))end
 arr_rightline:addObject(CCCallFunc:create(callback2))node:runAction(CCSequence:create(arr_rightline))end right_act(self.img_line)
-end function playSkillLine(self)self.img_lineR:setVisible(true)local arr=CCArray:create()arr:addObject(CCMoveBy:create(5
+end function playSkillLine(self)if self._didBack or not self._signal_hero or not self.Icon_skill then return end self.img_lineR:setVisible(true)local arr=CCArray:create()arr:addObject(CCMoveBy:create(5
 /FrameRate,ccp(153,0)))local callback=function()self:playSkillImg()end arr:addObject(CCCallFunc:create(callback))self.img_lineR:runAction(
-CCSequence:create(arr))end function playSkillImg(self)AudioEngine.playEffectByID(g.soundConst.SOUND_LEVELUP_EFFECT)local
-arr_skill_img=CCArray:create()local callback_rotateandscale=function()self._img_skill:setVisible(true)end local
-callback_skill_shan=function()self.arm_skill=CCArmature:create("Bossxz_jinengming")local temp=self.arm_skill:getAnimation()
+CCSequence:create(arr))end function playSkillImg(self)if self._didBack or not self._signal_hero or not self.Icon_skill then return end AudioEngine.playEffectByID(g.soundConst.SOUND_LEVELUP_EFFECT)local
+arr_skill_img=CCArray:create()local callback_rotateandscale=function()if self._didBack or not self._signal_hero then return end self._img_skill:setVisible(true)end local
+callback_skill_shan=function()if self._didBack or not self._signal_hero then return end self.arm_skill=CCArmature:create("Bossxz_jinengming")local temp=self.arm_skill:getAnimation()temp:setSpeedScale(3.5)
 temp:playWithIndex(0)self._img_skill:addNode(self.arm_skill)self.arm_skill:setPosition(ccp(0,0))end arr_skill_img:addObject(
 CCRotateBy:create(1/FrameRate,180))arr_skill_img:addObject(CCCallFunc:create(callback_rotateandscale))arr_skill_img:addObject(
 CCSpawn:createWithTwoActions(CCRotateBy:create(8/FrameRate,-180),CCScaleTo:create(6/FrameRate,0.5*3.25)))arr_skill_img:addObject(
 CCCallFunc:create(callback_skill_shan))arr_skill_img:addObject(CCScaleTo:create(5/FrameRate,1))local callback_skill_name
 =function()self:playSkillName()end arr_skill_img:addObject(CCCallFunc:create(callback_skill_name))self._img_skill:runAction(
-CCSequence:create(arr_skill_img))end function playSkillName(self)local arr=CCArray:create()arr:addObject(CCSpawn:createWithTwoActions(
+CCSequence:create(arr_skill_img))end function playSkillName(self)if self._didBack or not self._signal_hero or not self.Icon_skill then return end local arr=CCArray:create()arr:addObject(CCSpawn:createWithTwoActions(
 CCMoveBy:create(6/FrameRate,ccp(69,0)),CCFadeIn:create(6/FrameRate)))arr:addObject(CCMoveBy:create(6/FrameRate,ccp(18,0)))
 local callback=function()self:playSkillDes()end arr:addObject(CCCallFunc:create(callback))self._tfd_skillname:runAction(
-CCSequence:create(arr))end function playSkillDes(self)local function cb()self:allActionOver()end self._tfd_skill_des:setVisible(
-true)self._tfd_skill_des:setText(self:getSkillDes(self.Icon_skill.record))cb()end function allActionOver(self)self._bg:setTouchEnabled(
+CCSequence:create(arr))end function playSkillDes(self)if self._didBack or not self._signal_hero or not self.Icon_skill then return end local function cb()self:allActionOver()end self._tfd_skill_des:setVisible(
+true)self._tfd_skill_des:setText(self:getSkillDes(self.Icon_skill.record))cb()end function allActionOver(self)if self._didBack or not self._bg or tolua.isnull(self._bg)then return end self._bg:setTouchEnabled(
 true)self:showPointOutside()end function getGuideName(self)return"RaffleHighHeroPanel"end function guideProcess(self,
 guideDto)self._guideDto=guideDto end function guideClear(self)self._guideDto=nil end end end,true)_R(
 "game/modules/raffle/RaffleHighHeroPanelRaffle",function(...)module(...,_SU"BasePanel",_PS)RaffleNewHeroItem=_RM
 "raffle.RaffleNewHeroItem"BaseSkillIcon=_RS"icon.BaseSkillIcon"BaseCountryIcon=_RS"icon.BaseCountryIcon"
-LabelTyperDecorate=require"ui.LabelTyperDecorate"UIEffectUtil=require"ui.UIEffectUtil"FrameRate=60 function dispose(a)g.guideManager:nextStep(
+LabelTyperDecorate=require"ui.LabelTyperDecorate"UIEffectUtil=require"ui.UIEffectUtil"FrameRate=240 function dispose(a)a._didBack=true a:stopAllActions()if a._panel and not tolua.isnull(a._panel)then a._panel:stopAllActions()end if a._lbl_dingwei_des then pcall(a._lbl_dingwei_des.dispose,a._lbl_dingwei_des)a._lbl_dingwei_des=nil end if a._lbl_skill_des then pcall(a._lbl_skill_des.dispose,a._lbl_skill_des)a._lbl_skill_des=nil end if a.arm_fazhen and not tolua.isnull(a.arm_fazhen)then a.arm_fazhen:getAnimation():setMovementEventCallFunc(function()end)a.arm_fazhen:removeFromParentAndCleanup(true)a.arm_fazhen=nil end g.guideManager:nextStep(
 a._guideDto)g.guideManager:unregister(a)a._template_id=nil a._hero_id=nil a.heroInfo=nil if a.effect then a.effect:dispose()
 a.effect:removeFromParentAndCleanup(true)a.effect=nil end if a._hero_lihui then a._hero_lihui:dispose()a._hero_lihui:removeFromParentAndCleanup(
 true)a._hero_lihui=nil end if a._drawSoundId then AudioEngine.stopEffect(a._drawSoundId)end a:removeSignalHero()a:removeIcons()
@@ -604,7 +603,7 @@ a._panel:getUIByName"Panel_pet":setVisible(true)a._img_name_bg=a._panel:getUIByN
 "Image_title":setVisible(false)a._panel:getUIByName"Image_zizhi":setVisible(false)else a.hero_reader=g.databaseManager.heroReader:getInfoById(
 a._template_id)end a:blackBg()a:playBgFade()a:showHeroInfo()local b=function()end AudioEngine.playEffectByID(g.soundConst.SOUND_ITEM_HECHENG)
 a:playHeroShadowAct(b)end _B(_M,"whiteBg",7162)function playWhiteBg(a,b)local c=CCArray:create()a.lay_bg:setOpacity(1*
-255)c:addObject(CCFadeOut:create(20/60))c:addObject(CCCallFunc:create(function()b()end))a.lay_bg:runAction(CCSequence:create(
+255)c:addObject(CCFadeOut:create(0.12))c:addObject(CCCallFunc:create(function()b()end))a.lay_bg:runAction(CCSequence:create(
 c))end function unshowRaffle(a)a._bg:setOpacity(0)end function showHeroInfo(a)local b=tonumber(a.hero_reader.country)a._hero_motion_id
 =a.hero_reader.motion_id local c=a.hero_reader.name local d=a.hero_reader.init_quality local e=a.hero_reader.brief if a._is_item
 ==true then d=a.hero_reader.quality end local f=ccc3(g.qualityColourConst.getColourByQualityId(d))local h=g.qualityColourConst.getColorNameById(
@@ -619,7 +618,7 @@ a._tfd_skillname:getPositionY()))a._tfd_skill_des:setText" "if a._is_item==true 
 a.countryIcon:setAnchorPoint(ccp(.5,0))a._panel_country:addChild(a.countryIcon)a.countryIcon:setIdOf3Icon(a.hero_reader.country)
 a.countryIcon:setVisible(false)end a._img_light_1:setOpacity(0)a._img_light_2:setOpacity(0)g.util.addLabelStrokeHex(a._tfd_dingwei,
 "000000")g.util.addLabelStrokeHex(a._tfd_dingwei_name,"000000")g.util.addLabelStrokeHex(a._tfd_skillname,"000000")g.util.addLabelStrokeHex(
-a._tfd_skill_des,"000000")a._bg:setTouchEnabled(false)a._bg:addTouchEventListener(function(b,c)a:backHandler()end)local
+a._tfd_skill_des,"000000")a._bg:setTouchEnabled(true)a._bg:addTouchEventListener(function(b,c)if c==TOUCH_EVENT_ENDED then a:backHandler()end end)local
 i=a.hero_reader.draw_sound if i then AudioEngine.playEffectByID(i)end end function playHero(a)a._signal_hero=
 RaffleNewHeroItem:new()a._signal_hero:setAnchorPoint(ccp(.5,.3))a._signal_hero:scanAndNameVisible(false)a._signal_hero:setZOrder(
 10)if a._is_item==true then a._signal_hero:setHeroDataPet(a._template_id,nil,a._audio)else a._signal_hero:setHeroData(a._template_id,
@@ -654,7 +653,7 @@ function()a:playHero()end)end _B(_M,"playDownSmoke",192,"createEventTable",533,"
 g.util:getColorBgPathByQuality(1))c:setSize(CCSize(80,80))c:setAnchorPoint(ccp(.5,.5))c:setPosition(ccp(-40,-40))local d
 =ImageView:create()d:ignoreContentAdaptWithSize(false)d:loadTexture(string.format("%s%s.png",g.resPathConst.Icon,b.icon))
 d:setSize(CCSize(80,80))d:setAnchorPoint(ccp(0,0))d:setPosition(ccp(0,0))c:addChild(d)return c end function backHandler(
-a)if a._cb~=nil then a._cb()end sendNotification(g.noteConst.NOTE_RAFFLE_SHOW_HERO,nil)if a._guideDto~=nil then g.guideManager:nextStep(
+a)if a._didBack then return end a._didBack=true if a._bg and not tolua.isnull(a._bg)then a._bg:setTouchEnabled(false)end local cb=a._cb a._cb=nil if cb~=nil then cb()end sendNotification(g.noteConst.NOTE_RAFFLE_SHOW_HERO,nil)if a._guideDto~=nil then g.guideManager:nextStep(
 a._guideDto)g.moduleManager.close(g.panelNameConst.raffleGetPanelGod)g.moduleManager.close(g.panelNameConst.raffleMainPanel)
 g.moduleManager.close(g.panelNameConst.raffleGetPanelGodResult)end g.moduleManager.close(g.panelNameConst.raffleHighHeroPanelRaffle)
 end _B(_M,"getSkillDes",6172,"getSkillValue",6094,"getName",464)function blackBg(a)a.lay_bg=CCLayerColor:create(ccc4(0,0,
@@ -662,8 +661,8 @@ end _B(_M,"getSkillDes",6172,"getSkillValue",6094,"getName",464)function blackBg
 a.lay_bg:setOpacity(0*255)else a.lay_bg:setOpacity(0*255)end a.lay_bg:setPosition(ccp(-1500,-1000))a.lay_bg:setAnchorPoint(
 ccp(0,0))a._bg:addNode(a.lay_bg)a.lay_bg:setZOrder(3)end _B(_M,"setAllChildPanelVisible",933,"blackBgDown",6994,
 "shakeScreen",7394,"showPointOutside",7455)function playHeroEffect(a)if a._type==true then a.arm_fazhen=CCArmature:create
-"Bossxz_bomb"a.arm_fazhen:setZOrder(999)local b=a.arm_fazhen:getAnimation()b:setMovementEventCallFunc(function(b,c)if
-tonumber(c)==1 then a:playHeroEffectGood()end end)b:playWithIndex(0)a._panel:addNode(a.arm_fazhen)a.arm_fazhen:setPosition(
+"Bossxz_bomb"a.arm_fazhen:setZOrder(999)local b=a.arm_fazhen:getAnimation()b:setSpeedScale(3.5)b:setMovementEventCallFunc(function(b,c)if
+tonumber(c)==1 then if a._didBack then return end a:playHeroEffectGood()end end)b:playWithIndex(0)a._panel:addNode(a.arm_fazhen)a.arm_fazhen:setPosition(
 ccp(g.config.visibleSize.width/2+5,g.config.visibleSize.height/2))else a:playHeroEffectGood()AudioEngine.playEffectByID(
 g.soundConst.SOUND_RAFFLE_OUT)end end _B(_M,"playHeroEffectGood",192)function playBgFade(a)a.lay_bg:setOpacity(.7*255)
 end function allActionOver(a)a._bg:setTouchEnabled(true)if a._is_item==true then else a._signal_hero:playSkill()end a:showPointOutside()
@@ -933,10 +932,10 @@ table.insert(a._items,c)a._panel:addChild(c,1)a._cur_index=a._cur_index+1 if 0==
 local d=2 local e=CCArmature:create("shilianchouTX_dandao")e:ignoreAnchorPointForPosition(false)e:setAnchorPoint(ccp(1,1))
 local f=e:getContentSize()local g=ccp(568,700)e:setPosition(g)local h=b.y-g.y local i=b.x-g.x local j=math.atan2(h,i)
 local k=-j/math.pi*180 local l=math.sqrt(h*h+i*i)local m=900 local n=e:getAnimation()e:setRotation(k)e:setScale(0)a._panel:addNode(
-e,d)n:playWithIndex(0)local o=f.width/l local p=0.3 local q=0.15 local r=CCArray:create()r:addObject(CCDelayTime:create(
+e,d)n:setSpeedScale(3.5)n:playWithIndex(0)local o=f.width/l local p=0.08 local q=0.03 local r=CCArray:create()r:addObject(CCDelayTime:create(
 q))r:addObject(CCCallFunc:create(function()e:setScale(1)end))local s=CCArray:create()s:addObject(CCSequence:create(r))s:addObject(
 CCMoveTo:create(p,b))local t=CCArray:create()t:addObject(CCSpawn:create(s))t:addObject(CCCallFunc:create(function()local
-d=CCArmature:create("shilianchouTX")d:setPosition(b)local f=d:getAnimation()local g=3 a._panel:addNode(d,g)f:playWithIndex(
+d=CCArmature:create("shilianchouTX")d:setPosition(b)local f=d:getAnimation()f:setSpeedScale(3.5)local g=3 a._panel:addNode(d,g)f:playWithIndex(
 0)f:setMovementEventCallFunc(function(a,b,c)if 1==b then a:removeFromParentAndCleanup(true)end end)e:removeFromParentAndCleanup(
 true)if c then c()end end))e:runAction(CCSequence:create(t))end _B(_M,"setAllHeroItemVisible",3399,"removeSignalHero",
 3192,"removeAllItems",5152)function setAllBtnEnabled(a,b)local c=nil local d=b if RaffleConst.RAFFLE_SIGNAL==a._panel_type
@@ -944,7 +943,7 @@ or RaffleConst.RAFFLE_MULTILE==a._panel_type then c=b else if b then c=not b d=n
 d)a._btn_again:setVisible(c)a._btn_again:setTouchEnabled(c)a._btn_sure:setVisible(c)a._btn_sure:setTouchEnabled(c)end
 function cdTimeUpdate(a)a._left_free_time=a._left_free_time-1 end function cdTimeFinished(a)g.timerManager:removeTimer(a._cd_timer)
 a:updateLayer()end function againRaffleNoter(a,b)if a.isAgain==false then return end a:readyPlayHero()local function c()
-a:playHero()end local d=CCCallFunc:create(c)local e=CCDelayTime:create(0.5)local f=CCSequence:createWithTwoActions(e,d)a:runAction(
+a:playHero()end local d=CCCallFunc:create(c)local e=CCDelayTime:create(0.05)local f=CCSequence:createWithTwoActions(e,d)a:runAction(
 f)end function backHandler(a)g.guideManager:nextStep(a._guideDto)if a._cur_raffle_id then sendNotification(g.noteConst.NOTE_RAFFLE_OPEN_ACTION,
 a._cur_raffle_id)end g.moduleManager.close(g.panelNameConst.raffleShowPanel)end function quitHandler(a)if RaffleConst.RAFFLE_MULTILE
 ==a._panel_type then a:removeSignalHero()if a._btn_quit then a._btn_quit:setVisible(false)a._btn_quit:setTouchEnabled(

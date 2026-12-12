@@ -138,15 +138,15 @@ else a.panel_gift:setVisible(false)end local i=a.item:getAttrAddCurrent()a:fillA
 [b]if c then return c[1],c[2]-i[c[1]],c[2]end return nil end,false)end function addArmatureFirst(a)local b=a:_creatArmture()b
 :setAnchorPoint(ccp(0.5,0.5))b.lbSkill:setText(a.item:getLastSkillDes())runDelayedFirstArmature(a,b,ccp(40+127,-20+174),nil,
 ccp(40+127,-20+174))end function addArmature(a)local b=a:_creatImage()b:setPosition(ccp(40+127,-220+174))b:setAnchorPoint(
-ccp(0.5,0.5))a.panel_hero:addChild(b)b:setVisible(false)local c=CCArray:create()c:addObject(CCDelayTime:create(62/60))c:
-addObject(CCCallFunc:create(function()b:setVisible(true)b:setScale(0.9)end))c:addObject(CCScaleTo:create(3/60,1))c:addObject(
-CCSpawn:createWithTwoActions(CCScaleTo:create(43/60,1.3),CCMoveBy:create(43/60,ccp(-40,0))))c:addObject(CCSpawn:
-createWithTwoActions(CCScaleTo:create(4/60,0.9),CCMoveBy:create(4/60,ccp(40,0))))c:addObject(CCCallFunc:create(function()b:
-setVisible(false)a.armature.lbSkill:setText(a.item:getSkillDes())a.armature:setVisible(true)end))b:runAction(CCSequence:
+ccp(0.5,0.5))a.panel_hero:addChild(b)b:setVisible(false)local c=CCArray:create()c:addObject(CCDelayTime:create(UIEffectUtil.effSec(62)))c:
+addObject(CCCallFunc:create(function()if b and not tolua.isnull(b)then b:setVisible(true)b:setScale(0.9)end end))c:addObject(CCScaleTo:create(UIEffectUtil.effSec(3),1))c:addObject(
+CCSpawn:createWithTwoActions(CCScaleTo:create(UIEffectUtil.effSec(43),1.3),CCMoveBy:create(UIEffectUtil.effSec(43),ccp(-40,0))))c:addObject(CCSpawn:
+createWithTwoActions(CCScaleTo:create(UIEffectUtil.effSec(4),0.9),CCMoveBy:create(UIEffectUtil.effSec(4),ccp(40,0))))c:addObject(CCCallFunc:create(function()if b and not tolua.isnull(b)then b:
+setVisible(false)end if a.armature and not tolua.isnull(a.armature)then a.armature.lbSkill:setText(a.item:getSkillDes())a.armature:setVisible(true)end end))b:runAction(CCSequence:
 create(c))end function _creatImage(a)local b=PloyIconEffect:new()b:setItem(a.item)b:setScale(0.9)a:addSpine(b)return b end
 function playAction(a)UIEffectUtil:playScaleToAndFadeIn(a.title,134,143,2.7)UIEffectUtil:playFadeIn(a.image_shadow,122,125)if
 a.haveGift then UIEffectUtil:playFadeIn(a.image_bg_des,316,321)UIEffectUtil:playFadeIn(a.label_unlock,316,321)UIEffectUtil:
-delayDoCallback(a.label_des,321,function()a._dialogLbl:setText(a.des)end)end UIEffectUtil:playFadeIn(a.image_bg_attr,146,175,
+delayDoCallback(a.label_des,321,function()if not a._isClosing and a._dialogLbl then a._dialogLbl:setText(a.des)end end)end UIEffectUtil:playFadeIn(a.image_bg_attr,146,175,
 nil)UIEffectUtil:playFadeIn(a.labelName1,160,166)UIEffectUtil:playFadeIn(a.labelName2,160,166)UIEffectUtil:
 playFadeInAndMoveTo(a.panel_attr1,175,182,-40,nil,function()AudioEngine.playEffectByID(413)end)UIEffectUtil:
 playFadeInAndMoveTo(a.panel_attr2,180,187,-40)UIEffectUtil:playFadeInAndMoveTo(a.panel_attr3,185,192,-40)UIEffectUtil:

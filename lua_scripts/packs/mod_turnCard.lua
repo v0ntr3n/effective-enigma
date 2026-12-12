@@ -16,19 +16,19 @@ setPosition(ccp(CARDCONST.x-CARDCONST.w/2+(i-1)*CARDCONST.xdiff,CARDCONST.y-CARD
 addTouchEventListener(function(sender,eventType)self:cardTouchHandler(sender,eventType,i)end)end TurnCardProxy.gainState=
 false self.bgPnl:addTouchEventListener(function(sender,eventType)end)end function cardTouchHandler(self,sender,eventType,
 cardId)if eventType==TOUCH_EVENT_ENDED then for i=1,3 do self.cards[i].card:setTouchEnabled(false)end self.cardOrder=1 self:
-turnCard(cardId,true)local arr=CCArray:create()local MotionFunc,t_motion t_motion=CCDelayTime:create(60/FrameRate)arr:
-addObject(t_motion)MotionFunc=function()for j=1,3 do if j~=cardId then self:turnCard(j)end end end t_motion=CCCallFunc:
-create(MotionFunc)arr:addObject(t_motion)t_motion=CCDelayTime:create(30/FrameRate)arr:addObject(t_motion)MotionFunc=function(
-)AudioEngine.playEffectByID(g.soundConst.SOUND_TURN_CARD_SHOW_INFO)self.lChooseLab:setVisible(false)self.continuePan:
-setVisible(true)self.bgPnl:addTouchEventListener(function(sender,eventType)if eventType==TOUCH_EVENT_ENDED then g.guideManager:register(self)if self.initData and self.initData.cb then self.initData.cb()else self:close()end end end)end t_motion=CCCallFunc:create(MotionFunc)arr:addObject(t_motion)self:
+turnCard(cardId,true)local arr=CCArray:create()local MotionFunc,t_motion t_motion=CCDelayTime:create(g.uiEffectUtil.effSec(24))arr:
+addObject(t_motion)MotionFunc=function()if self._didClose then return end for j=1,3 do if j~=cardId then self:turnCard(j)end end end t_motion=CCCallFunc:
+create(MotionFunc)arr:addObject(t_motion)t_motion=CCDelayTime:create(g.uiEffectUtil.effSec(14))arr:addObject(t_motion)MotionFunc=function(
+)if self._didClose then return end AudioEngine.playEffectByID(g.soundConst.SOUND_TURN_CARD_SHOW_INFO)self.lChooseLab:setVisible(false)self.continuePan:
+setVisible(true)end t_motion=CCCallFunc:create(MotionFunc)arr:addObject(t_motion)self.bgPnl:addTouchEventListener(function(sender,eventType)if eventType==TOUCH_EVENT_ENDED then if self._didClose then return end self._didClose=true if self.stopAllActions then pcall(self.stopAllActions,self)end g.guideManager:register(self)if self.initData and self.initData.cb then local cb=self.initData.cb self.initData.cb=nil cb()else self:close()end end end)self:
 runAction(CCSequence:create(arr))end end function turnCard(self,cardId,showTX)AudioEngine.playEffectByID(g.soundConst.
-SOUND_TURN_CARD)local arr=CCArray:create()local MotionFunc,t_motion t_motion=CCOrbitCamera:create(15/FrameRate,1,0,0,90,0,0)
-arr:addObject(t_motion)MotionFunc=function()if showTX then AudioEngine.playEffectByID(g.soundConst.SOUND_MISSION_GAIN)self:
+SOUND_TURN_CARD)local arr=CCArray:create()local MotionFunc,t_motion t_motion=CCOrbitCamera:create(g.uiEffectUtil.effSec(15),1,0,0,90,0,0)
+arr:addObject(t_motion)MotionFunc=function()if self._didClose or not self.cards or not self.cards[cardId]or tolua.isnull(self.cards[cardId].cardImg)then return end if showTX then AudioEngine.playEffectByID(g.soundConst.SOUND_MISSION_GAIN)self:
 addCardUpArm(cardId)self:addCardDownArm(cardId)end self.cards[cardId].cardImg:loadTexture(g.resPathConst.UI_TURNCARD..
 "turnCard_front.png")local data=(self.initData and self.initData.draw)or{}if self.cardOrder==1 then self:addItem(data.real,cardId)self.itemNameLab:setText(self.t_itemName or"")self.itemNameLab:setColor(self.t_itemColor or ccc3(255,255,255))elseif self.cardOrder==2 then self:addItem(data.show1,
 cardId)else self:addItem(data.show2,cardId)end self.cardOrder=self.cardOrder+1 end t_motion=CCCallFunc:create(MotionFunc)arr:
-addObject(t_motion)t_motion=CCOrbitCamera:create(15/FrameRate,1,0,-90,90,0,0)arr:addObject(t_motion)if showTX then MotionFunc
-=function()self:addCardDownCircleArm(cardId)end t_motion=CCCallFunc:create(MotionFunc)arr:addObject(t_motion)end self.cards[
+addObject(t_motion)t_motion=CCOrbitCamera:create(g.uiEffectUtil.effSec(15),1,0,-90,90,0,0)arr:addObject(t_motion)if showTX then MotionFunc
+=function()if not self._didClose then self:addCardDownCircleArm(cardId)end end t_motion=CCCallFunc:create(MotionFunc)arr:addObject(t_motion)end self.cards[
 cardId].cardBackPnl:runAction(CCSequence:create(arr))end function addItem(self,tb,cardId)local id,type,num local parsed=tb
 and g.util:parseDropsToTable(tb)or{}local t_reward=parsed[1]or{g.priceTypeConst.COPPER,0,500}self.cards[cardId].icon=g.
 priceIconFactory:createIconByTable(t_reward,g.priceTypeConst.TYPE_5,true,g.priceTypeConst.TIPS_TYPE_CLICK,false,true)self.
@@ -37,11 +37,11 @@ t_itemName=g.priceIconFactory:getNameByTable(t_reward)local quality=g.priceIconF
 self.cards[cardId].icon)self.cards[cardId].icon:setAnchorPoint(ccp(0.5,0.5))self.cards[cardId].icon:setPosition(ccp(ICONCONST
 .x,ICONCONST.y))self.cards[cardId].nameBg:setVisible(true)self.cards[cardId].cardItemInfo:setText(self.t_itemName)self.cards[
 cardId].cardItemInfo:setColor(self.t_itemColor)end function addCardUpArm(self,cardId)self.cards[cardId].cardUpArm=CCArmature:
-create(TURNCARD_UP_ARM)local temp=self.cards[cardId].cardUpArm:getAnimation()temp:setMovementEventCallFunc(function(key,type)
-if tonumber(type)==1 then self.cards[cardId].cardUpArm:removeFromParentAndCleanup(true)end end)temp:play(TURNCARD_UP_ARM)self
+create(TURNCARD_UP_ARM)g.uiEffectUtil.scaleArmatureOnce(self.cards[cardId].cardUpArm)local temp=self.cards[cardId].cardUpArm:getAnimation()temp:setMovementEventCallFunc(function(key,type)
+if tonumber(type)==1 and self.cards and self.cards[cardId]and self.cards[cardId].cardUpArm and not tolua.isnull(self.cards[cardId].cardUpArm)then self.cards[cardId].cardUpArm:removeFromParentAndCleanup(true)end end)temp:play(TURNCARD_UP_ARM)self
 .cards[cardId].cardImg:addNode(self.cards[cardId].cardUpArm)self.cards[cardId].cardUpArm:setPosition(ccp(0,0))end function
-addCardDownArm(self,cardId)self.cards[cardId].cardDownArm=CCArmature:create(TURNCARD_DOWN_ARM)local temp=self.cards[cardId].
-cardDownArm:getAnimation()temp:setMovementEventCallFunc(function(key,type)if tonumber(type)==1 then self.cards[cardId].
+addCardDownArm(self,cardId)self.cards[cardId].cardDownArm=CCArmature:create(TURNCARD_DOWN_ARM)g.uiEffectUtil.scaleArmatureOnce(self.cards[cardId].cardDownArm)local temp=self.cards[cardId].
+cardDownArm:getAnimation()temp:setMovementEventCallFunc(function(key,type)if tonumber(type)==1 and self.cards and self.cards[cardId]and self.cards[cardId].cardDownArm and not tolua.isnull(self.cards[cardId].cardDownArm)then self.cards[cardId].
 cardDownArm:removeFromParentAndCleanup(true)end end)temp:play(TURNCARD_DOWN_ARM)self.cards[cardId].cardBackPnl:addNode(self.
 cards[cardId].cardDownArm)self.cards[cardId].cardDownArm:setPosition(ccp(0,0))end function addCardDownCircleArm(self,cardId)
 self.cards[cardId].cardDownCircleArm=CCArmature:create(TURNCARD_DOWN_CIRCLE_ARM)local temp=self.cards[cardId].

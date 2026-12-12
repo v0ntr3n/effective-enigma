@@ -468,7 +468,7 @@ removeNotification(g.noteConst.NOTE_GODARM_RAFFLE_SUCCESS,a)removeNotification(g
 a)removeNotification(g.noteConst.BAG_DATA_CHANGE,a)end end)_R("game/modules/godArmRaffle/show/GodArmShowHighPanel",
 function(...)module(...,_SU"BasePanel",_PS)GodArmRaffleNewItem=_RM"godArmRaffle.item.GodArmRaffleNewItem"BaseSkillIcon=
 _RS"icon.BaseSkillIcon"LabelTyperDecorate=require"ui.LabelTyperDecorate"UIEffectUtil=require"ui.UIEffectUtil"FrameRate=
-60 function dispose(a)a._template_id=nil a._item_id=nil a.heroInfo=nil a:removeSignalGodArm()a:removeRes()super.dispose(
+60 function dispose(a)a._didBack=true if a.stopAllActions then pcall(a.stopAllActions,a)end if a._panel and not tolua.isnull(a._panel)then pcall(a._panel.stopAllActions,a._panel)end a._template_id=nil a._item_id=nil a.heroInfo=nil a._cb=nil a:removeSignalGodArm()a:removeRes()super.dispose(
 a)end function removeSignalGodArm(a)if a._signal_god_arm then a._signal_god_arm:dispose()a._signal_god_arm:removeFromParentAndCleanup(
 true)end a._signal_god_arm=nil end function ctor(a,b,c)super.ctor(a)if not c then if a.abortCtor then a:abortCtor()else
 a._closedDuringCtor=true end return end if c and type(c)=="table"then a._template_id=c[1]a._item_id=c[2]a._cb=c[3]a._type
@@ -497,13 +497,13 @@ ccp(a._lb_location:getPositionX()+200,a._lb_location:getPositionY()))a._img_des:
 a.img_line:getPositionY()))a._img_location:setPosition(ccp(a._img_location:getPositionX()-52,a._img_location:getPositionY()))
 a._img_location:setVisible(false)a._lb_des:setText(a._config.des)a._item_id=nil a._lb_item_name:setText(a._config.name)a._lb_item_name:setColor(
 e)a._lb_item_name:setPosition(ccp(a._lb_item_name:getPositionX()-35,a._lb_item_name:getPositionY()))local h=a._lb_item_name:getContentSize().width
-a._bg:setTouchEnabled(false)a._bg:addTouchEventListener(function(b,c)a:backHandler()end)a:playItemEffect()local i=a._config.progress_sound
+a._bg:setTouchEnabled(true)a._bg:addTouchEventListener(function(b,c)if c==TOUCH_EVENT_ENDED then a:backHandler()end end)a:playItemEffect()local i=a._config.progress_sound
 if i then AudioEngine.playEffectByID(i)end end function playShadowEffect(a,b,c)local d=a._signal_effect_pos if a._signal_god_arm
 ==nil then a._signal_god_arm=GodArmRaffleNewItem:new()a._panel:addChild(a._signal_god_arm)end a._signal_god_arm:setAnchorPoint(
 ccp(.5,.3))a._signal_god_arm:scanAndNameVisible(false)a._signal_god_arm:setTemplateId(b)a._signal_god_arm:setPosition(d)
 a._signal_god_arm:setScale(.7)a._signal_god_arm:setPosition(d)local e=g.itemFactory:getRecord(b)local f=CCArray:create()
-f:addObject(CCScaleTo:create(4/FrameRate,4*.5))f:addObject(CCScaleTo:create(32/FrameRate,4.2*.5))f:addObject(
-CCEaseBounceOut:create(CCScaleTo:create(4/FrameRate,1.2)))local h=function()a:shakeScreen()a:playDownSmoke()a._signal_god_arm:setScale(
+f:addObject(CCScaleTo:create(UIEffectUtil.effSec(4),4*.5))f:addObject(CCScaleTo:create(UIEffectUtil.effSec(32),4.2*.5))f:addObject(
+CCEaseBounceOut:create(CCScaleTo:create(UIEffectUtil.effSec(4),1.2)))local h=function()if a._didBack or not a._signal_god_arm or tolua.isnull(a._signal_god_arm)then return end a:shakeScreen()a:playDownSmoke()a._signal_god_arm:setScale(
 1.16*1.2)end f:addObject(CCCallFunc:create(h))a._signal_god_arm:runAction(CCSequence:create(f))end _B(_M,"playDownSmoke",
 192)function adjustmentPos(a,b)if b>0 then local c,d=a.img_lineL:getPosition()a.img_lineL:setPosition(ccp(c-b,d))a._lb_des:setPosition(
 ccp(a._lb_des:getPositionX()-b,a._lb_des:getPositionY()))a._img_location:setPosition(ccp(a._img_location:getPositionX()-
@@ -516,7 +516,7 @@ a._lb_location:getPositionX()-200)a._lb_location:setVisible(true)a._lb_location:
 a._img_des:getPositionX()-200)a._img_des:setVisible(true)a.img_line:setPositionX(a.img_line:getPositionX()+215)a.img_line:setVisible(
 true)a._img_location:setPositionX(a._img_location:getPositionX()+52)a._img_location:setVisible(true)a.lay_bg:setOpacity((
 a._type==true and.85 or.7)*255)a:allActionOver()if true then return end end _B(_M,"playEffectGood",192,"playBgFade",4492,
-"playEffectGoodRight",192,"allActionOver",1267)function backHandler(a)if a._cb~=nil then a._cb()end sendNotification(g.noteConst.NOTE_RAFFLE_SHOW_HERO,
+"playEffectGoodRight",192,"allActionOver",1267)function backHandler(a)if a._didBack then return end a._didBack=true local cb=a._cb a._cb=nil if cb~=nil then cb()end sendNotification(g.noteConst.NOTE_RAFFLE_SHOW_HERO,
 nil)a:close()end _B(_M,"createEventTable",533,"createTabSound",533)function getName(a)return g.panelNameConst.godArmShowHighPanel
 end function loadRes(a)g.assetManager:addSpriteFrame"jsonUI/uiSourcePkg/recuit"g.assetManager:loadRes
 "raffle/Bossxz_bomb"g.assetManager:loadRes"raffle/Bossxz_jinengming"g.assetManager:loadRes"raffle/Bossxz_languang"g.assetManager:loadRes

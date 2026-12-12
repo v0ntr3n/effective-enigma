@@ -940,10 +940,10 @@ i],g.priceTypeConst.TYPE_4,false,g.priceTypeConst.TIPS_TYPE_CLICK,false,true)j:s
 0,(h-1)*105))c:addChild(j)end return c end function startScroll(a,b)a.Button_luckdraw:setTouchEnabled(false)
 changeFruitCallBack=function(c)a:refreshLuckIcon()g.alertSuspend:showAlert(lang("translate_4440"))a.isStartScroll=false g.
 moduleManager.open(g.panelNameConst.actNineYearsLuckEggSettlementPanel,b)a.Button_luckdraw:setTouchEnabled(true)end for c=1,#
-a.scrollCells do a.scrollCells[c]:stopAllActions()a.scrollCells[c]:setPositionY(0)local d=2+(c-1)*0.3 local e=a.itemList[c].
+a.scrollCells do a.scrollCells[c]:stopAllActions()a.scrollCells[c]:setPositionY(0)local d=0.7+(c-1)*0.12 local e=a.itemList[c].
 prize_rewards local f=#e local h=(a.winNums[c]-2+2*f)*105 local i=CCMoveBy:create(d,ccp(0,-h))if a.proxy.passAction then a.
-scrollCells[c]:setPositionY(-h)else a.scrollCells[c]:runAction(CCEaseExponentialInOut:create(i))end end local j=3 if a.proxy.
-passAction then j=0.5 end local k=CCArray:create()local l=CCDelayTime:create(j)local m=CCCallFuncN:create(changeFruitCallBack
+scrollCells[c]:setPositionY(-h)else a.scrollCells[c]:runAction(CCEaseExponentialInOut:create(i))end end local j=0.95 if a.proxy.
+passAction then j=0.12 end local k=CCArray:create()local l=CCDelayTime:create(j)local m=CCCallFuncN:create(changeFruitCallBack
 )k:addObject(l)k:addObject(m)local n=CCSequence:create(k)a.panel:runAction(n)end function drawEggCallBack(a,b)if a.proxy:
 luckyTicket()<=0 then return g.alertSuspend:showAlert(lang("translate_4441"))end if a.isStartScroll then return end a.
 isStartScroll=true local c=function(b,c)a.winNums=b a.scrollSoundHandle=AudioEngine.playEffectByID(456)a:startScroll(c)end a.

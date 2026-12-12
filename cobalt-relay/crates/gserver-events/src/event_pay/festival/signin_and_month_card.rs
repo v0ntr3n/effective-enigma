@@ -241,23 +241,9 @@ pub(super) fn try_handle(
             })
         }
 
-        "activity8Years.buyFreeGift" => ctx.mutate_sync_ok(|p| {
-            let day_bucket = gserver_player::utc7_day_index(now_ts);
-            let ey = get_sub_obj(p, "eight_years");
-            let mut gi = obj_nested(&ey, "gift_info");
-            if obj_u64(&ey, "free_gift_day", u64::MAX) == day_bucket && obj_u64(&gi, "4", 0) > 0 {
-                return Err(PlayerError::InvalidParameter(
-                    "already_claimed_today".into(),
-                ));
-            }
-            let (d, _) = grant_triplets(p, &[(95, 0, 1), (2, 0, 188)], now_ts)?;
-            let mut ey2 = get_sub_obj(p, "eight_years");
-            gi.insert("4".into(), PlayerJson::from(1u32));
-            ey2.insert("free_gift_day".into(), PlayerJson::from(day_bucket));
-            ey2.insert("gift_info".into(), PlayerJson::Object(gi));
-            set_sub_obj(p, "eight_years", ey2);
-            Ok(d)
-        }),
+        "activity8Years.buyFreeGift" => {
+            crate::event_pay::helpers::handle_eight_years_buy_free_gift(ctx, req)
+        }
 
         "activity8Years.sign"
         | "activity8Years.supSign"

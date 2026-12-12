@@ -100,6 +100,7 @@ if not data then self:abortCtor()return end
 	self.initData = data
 	self:loadRes()
 	self:initPanel()
+	self:setOutSideClose(true)
 	self:startMotion()
 end
 function initPanel(self)

@@ -721,33 +721,49 @@ pub fn authentic_raffle_pools() -> &'static BTreeMap<String, Vec<AuthenticRaffle
     RAFFLE_DB.get().expect("RAFFLE_DB hydrated")
 }
 
+fn pick_raffle_from(
+    entries: &[AuthenticRaffleEntry],
+    seed: u64,
+    pred: impl Fn(&AuthenticRaffleEntry) -> bool,
+) -> Option<AuthenticRaffleEntry> {
+    let total: u64 = entries
+        .iter()
+        .filter(|e| pred(e))
+        .map(|e| u64::from(e.weight.max(1)))
+        .sum();
+    if total == 0 {
+        return None;
+    }
+    let mut roll = seed % total;
+    for &e in entries.iter().filter(|e| pred(e)) {
+        let w = u64::from(e.weight.max(1));
+        if roll < w {
+            return Some(e);
+        }
+        roll -= w;
+    }
+    entries.iter().rev().find(|e| pred(e)).copied()
+}
+
 pub fn pick_authentic_raffle_hero(
     pool_name: &str,
     country_filter: Option<u8>,
     seed: u64,
 ) -> Option<AuthenticRaffleEntry> {
     let entries = authentic_raffle_pools().get(pool_name)?;
-    let pick_from = |pred: &dyn Fn(&AuthenticRaffleEntry) -> bool| -> Option<AuthenticRaffleEntry> {
-        let total: u64 = entries
-            .iter()
-            .filter(|e| pred(e))
-            .map(|e| u64::from(e.weight.max(1)))
-            .sum();
-        if total == 0 {
-            return None;
-        }
-        let mut roll = seed % total;
-        for &e in entries.iter().filter(|e| pred(e)) {
-            let w = u64::from(e.weight.max(1));
-            if roll < w {
-                return Some(e);
-            }
-            roll -= w;
-        }
-        entries.last().copied()
-    };
-    pick_from(&|e| country_filter.is_none_or(|c| c == 0 || e.country == c))
-        .or_else(|| pick_from(&|_| true))
+    pick_raffle_from(entries, seed, |e| {
+        country_filter.is_none_or(|c| c == 0 || e.country == c)
+    })
+    .or_else(|| pick_raffle_from(entries, seed, |_| true))
+}
+
+pub fn pick_authentic_raffle_hero_quality(
+    pool_name: &str,
+    quality: u8,
+    seed: u64,
+) -> Option<AuthenticRaffleEntry> {
+    let entries = authentic_raffle_pools().get(pool_name)?;
+    pick_raffle_from(entries, seed, |e| e.quality == quality)
 }
 
 #[cfg(test)]

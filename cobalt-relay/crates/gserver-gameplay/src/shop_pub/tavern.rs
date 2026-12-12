@@ -398,16 +398,17 @@ impl TavernRaffleEngine {
             return gserver_data::pick_authentic_raffle_hero("pity_purple", None, seed)
                 .map_or_else(|| rng.pick(PURPLE_HEROES), |p| p.htid);
         }
+        // Official `raffle.db::raffle_probability` Chiến Tướng: Q4 7.5% / Q3 50.0% / Q2 42.5%.
         let r = rng.gen_below(1000);
         if r < 75 {
             gserver_data::pick_authentic_raffle_hero("pity_purple", None, seed)
                 .map_or_else(|| rng.pick(PURPLE_HEROES), |p| p.htid)
-        } else if let Some(pick) = gserver_data::pick_authentic_raffle_hero("warrior", None, seed) {
-            pick.htid
         } else if r < 575 {
-            rng.pick(BLUE_HEROES)
+            gserver_data::pick_authentic_raffle_hero_quality("warrior", 3, seed)
+                .map_or_else(|| rng.pick(BLUE_HEROES), |p| p.htid)
         } else {
-            rng.pick(GREEN_HEROES)
+            gserver_data::pick_authentic_raffle_hero_quality("warrior", 2, seed)
+                .map_or_else(|| rng.pick(GREEN_HEROES), |p| p.htid)
         }
     }
 
@@ -417,6 +418,7 @@ impl TavernRaffleEngine {
             return gserver_data::pick_authentic_raffle_hero("pity_orange", None, seed)
                 .map_or_else(|| rng.pick(ORANGE_HEROES), |p| p.htid);
         }
+        // Official `raffle.db::raffle_probability` Danh Tướng: Q5 4.8% / Q4 30.0% / Q3 65.2%.
         let r = rng.gen_below(1000);
         if r < 48 {
             gserver_data::pick_authentic_raffle_hero("pity_orange", None, seed)
@@ -424,10 +426,9 @@ impl TavernRaffleEngine {
         } else if r < 348 {
             gserver_data::pick_authentic_raffle_hero("pity_purple", None, seed)
                 .map_or_else(|| rng.pick(PURPLE_HEROES), |p| p.htid)
-        } else if let Some(pick) = gserver_data::pick_authentic_raffle_hero("famous", None, seed) {
-            pick.htid
         } else {
-            rng.pick(BLUE_HEROES)
+            gserver_data::pick_authentic_raffle_hero_quality("famous", 3, seed)
+                .map_or_else(|| rng.pick(BLUE_HEROES), |p| p.htid)
         }
     }
 

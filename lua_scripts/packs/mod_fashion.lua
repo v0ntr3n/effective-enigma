@@ -215,12 +215,12 @@ local i=a[string.format("label_attrBefore%s",f)]local j=a[string.format("label_a
 "label_num%s",f)]local l=a.record["grow_attr"][f]if(l)then local m=g.databaseManager.affixReader:getName(l[1])h:setText(m)i:
 setText(l[2]*(a.last_level and a.last_level or(a.level-1)))j:setText(l[2]*a.level)k:setText(l[2])end end end function
 addLihuiSprite(a)local b=LihuiSprite:new()b:setId(a.lh_id)a.panel_hero:addChild(b)b:setPosition(ccp(160,50))b:setAnchorPoint(
-ccp(0.5,0.5))b:setScale(0.75)local c=function()b:setVisible(false)end local d=CCArray:create()d:addObject(CCDelayTime:create(
-62/60))d:addObject(CCCallFunc:create(c))b:runAction(CCSequence:create(d))local e=LihuiSprite:new()e:setId(a.lh_id)a.
+ccp(0.5,0.5))b:setScale(0.75)local c=function()if b and not tolua.isnull(b)then b:setVisible(false)end end local d=CCArray:create()d:addObject(CCDelayTime:create(
+UIEffectUtil.effSec(62)))d:addObject(CCCallFunc:create(c))b:runAction(CCSequence:create(d))local e=LihuiSprite:new()e:setId(a.lh_id)a.
 panel_hero:addChild(e)e:setPosition(ccp(160,50))e:setAnchorPoint(ccp(0.5,0.5))e:setScale(0.8)a.armature=e e:setVisible(false)
-local f=CCArray:create()f:addObject(CCDelayTime:create(62/60))f:addObject(CCCallFunc:create(function()e:setVisible(true)end))
-f:addObject(CCDelayTime:create(8/60))f:addObject(CCScaleTo:create(3/60,1.5))f:addObject(CCScaleTo:create(45/60,2.5))f:
-addObject(CCMoveTo:create(4/60,ccp(160,150)))f:addObject(CCScaleTo:create(4/60,0.75))e:runAction(CCSequence:create(f))end
+local f=CCArray:create()f:addObject(CCDelayTime:create(UIEffectUtil.effSec(62)))f:addObject(CCCallFunc:create(function()if e and not tolua.isnull(e)then e:setVisible(true)end end))
+f:addObject(CCDelayTime:create(UIEffectUtil.effSec(8)))f:addObject(CCScaleTo:create(UIEffectUtil.effSec(3),1.5))f:addObject(CCScaleTo:create(UIEffectUtil.effSec(45),2.5))f:
+addObject(CCMoveTo:create(UIEffectUtil.effSec(4),ccp(160,150)))f:addObject(CCScaleTo:create(UIEffectUtil.effSec(4),0.75))e:runAction(CCSequence:create(f))end
 function getName(a)return g.panelNameConst.fashionUnlockGiftOkPanel end end)_R(
 "game/modules/fashion/component/FashionBookEmptyItem",function(...)module(...,_SU"BaseListViewCell",_PS)_B(_M,"ctor",152)
 function initLayout(a)a.panel=g.baseJsonUI:new("UI_fashion_handbook_empty")a:addChild(a.panel)a:setSize(CCSize(444,470))a.

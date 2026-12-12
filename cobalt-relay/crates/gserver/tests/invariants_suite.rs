@@ -302,7 +302,40 @@ fn invariant_1_claim_idempotency_cold_restart_and_utc7_rollover() {
         // --- Cross UTC+7 Midnight (Day D+1): daily claims reset, permanent claims STAY locked! ---
         c.ok("vipBenefit.makeAllDailyBenefit", vec![], day_d1 + 1);
         c.ok("activity8Years.recvLuckyDailyReward", vec![], day_d1 + 2);
-        c.ok("activity8Years.buyFreeGift", vargs![4], day_d1 + 3);
+        let (_, fg_envs) = c.ok_with_envs("activity8Years.buyFreeGift", vargs![4], day_d1 + 3);
+        assert!(
+            fg_envs.iter().any(|e| {
+                e.callback_name.as_deref() == Some("activity8Years.pushNormalPay")
+                    && e.ret.i64("id") == Some(4)
+                    && e.ret.i64("vipExp") == Some(0)
+            }),
+            "activity8Years.buyFreeGift must push activity8Years.pushNormalPay so client payCallback updates _giftRecord"
+        );
+        assert!(c
+            .err("activity8Years.buyFreeGift", vargs![4], day_d1 + 3)
+            .contains("over limit"));
+        // Dynamic gift_id tracking + UTC+7 rollover reset in both getInfo and buyFreeGift
+        let (_, fg13_envs) = c.ok_with_envs("activity8Years.buyFreeGift", vargs![13], day_d1 + 3);
+        assert!(fg13_envs.iter().any(|e| {
+            e.callback_name.as_deref() == Some("activity8Years.pushNormalPay")
+                && e.ret.i64("id") == Some(13)
+        }));
+        assert_eq!(
+            c.ok("activity8Years.getInfo", vec![], day_d1 + 3)
+                .get_field("gift_info")
+                .and_then(|g| g.i64("13")),
+            Some(1)
+        );
+        assert!(c
+            .err("activity8Years.buyFreeGift", vargs![13], day_d1 + 3)
+            .contains("over limit"));
+        assert_eq!(
+            c.ok("activity8Years.getInfo", vec![], day_d1 + 86_400 + 3)
+                .get_field("gift_info")
+                .and_then(|g| g.i64("13")),
+            Some(0),
+            "dynamic free gift key must reset to 0 on next UTC+7 day"
+        );
         c.ok("sign.signToday", vec![], day_d1 + 4);
 
         // Permanent claims remain locked on Day D+1
@@ -1510,4 +1543,81 @@ fn invariant_5_master_blind_test_fixes_regression() {
             "heroSkin.reborn must refund exact consumed 18235"
         );
     });
+
+    // #389 Official DB parity spot-checks:
+    // 1. fashion.db dress_level_cost across Lv 1..=420 & 1:1 dress_reborn_refund
+    assert_eq!(gserver_player::dress_level_cost(1), (10, 5_000));
+    assert_eq!(gserver_player::dress_level_cost(5), (10, 25_000));
+    assert_eq!(gserver_player::dress_level_cost(6), (20, 30_000));
+    assert_eq!(gserver_player::dress_level_cost(11), (40, 55_000));
+    assert_eq!(gserver_player::dress_level_cost(21), (60, 105_000));
+    assert_eq!(gserver_player::dress_level_cost(31), (80, 155_000));
+    assert_eq!(gserver_player::dress_level_cost(100), (200, 500_000));
+    assert_eq!(gserver_player::dress_level_cost(101), (220, 505_000));
+    assert_eq!(gserver_player::dress_level_cost(420), (1_480, 2_100_000));
+    let (e25, c25) = gserver_player::dress_reborn_refund(25);
+    assert_eq!(e25, 5 * 10 + 5 * 20 + 10 * 40 + 4 * 60);
+    assert_eq!(c25, (1..25u64).map(|l| l * 5_000).sum::<u64>());
+
+    // 2. Mainline evolve.doEvolve uses hero_progress.db (req_lv, exact 10010 pills, 0 copper!)
+    //    and HeroSkin Lv 235 -> 236 requires exact 5904 EXP (`dress_hero.db`)
+    let zhangliao_hid: u64 = {
+        let mut z_hid = 0u64;
+        mutate_db_offline(&dir.path, uid, ts + 80, |p| {
+            z_hid = p.summon_hero(101, 1)?; // Trương Liêu Lv1 (below req_lv=5 for +1)
+            p.add_item_with_delta(10_010, 200, ts + 80)?;
+            p.add_item_with_delta(19_109, 1, ts + 80)?; // 10_000 EXP HeroSkin stone
+                                                        // Set Skin #142 to Lv 235, cur_exp = 0 -> 1x 19109 (10000 EXP) must advance 235->236 (5904) with 4096 rem!
+            let mut skins = p
+                .va_config
+                .get("hero_skins")
+                .and_then(PlayerJson::as_object)
+                .cloned()
+                .unwrap_or_default();
+            let mut s142 = skins
+                .get("142")
+                .and_then(PlayerJson::as_object)
+                .cloned()
+                .unwrap_or_default();
+            s142.insert("lv".into(), PlayerJson::from(235u32));
+            s142.insert("cur_exp".into(), PlayerJson::from(0u32));
+            s142.remove("spent_items");
+            skins.insert("142".into(), PlayerJson::Object(s142));
+            p.va_config
+                .insert("hero_skins".into(), PlayerJson::Object(skins));
+            Ok(())
+        });
+        z_hid
+    };
+    {
+        let mut c = DirectWorldClient::open(cfg);
+        c.relogin(pid, uid, ts + 81);
+        // Trương Liêu Lv1 must be rejected for +1 (req_lv = 5)
+        assert!(c
+            .err("evolve.doEvolve", vargs![zhangliao_hid as f64], ts + 82)
+            .contains("below required level 5"));
+        // Protagonist Lv1 -> +1 costs exact 50 pills (10010) and 0 Copper!
+        let copper_before = c
+            .ok("user.getUser", vec![], ts + 83)
+            .i64("silver_num")
+            .unwrap();
+        let ev_p = c.ok("evolve.doEvolve", vargs![protag_hid as f64], ts + 84);
+        assert_eq!(ev_p.i64("newEvolvelv"), Some(1));
+        let copper_after = c
+            .ok("user.getUser", vec![], ts + 85)
+            .i64("silver_num")
+            .unwrap();
+        assert_eq!(
+            copper_after, copper_before,
+            "Mainline hero evolve must cost 0 Copper per hero_progress.db"
+        );
+        // HeroSkin #142 at Lv 235 + 10_000 EXP -> Lv 236 (5904 EXP) with 4096 remaining EXP
+        let up_hi = c.ok(
+            "heroSkin.upgrade",
+            vargs![142, tmap!("19109" => 1)],
+            ts + 86,
+        );
+        assert_eq!(up_hi.i64("lv"), Some(236));
+        assert_eq!(up_hi.i64("cur_exp"), Some(4_096));
+    }
 }

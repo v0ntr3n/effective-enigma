@@ -154,10 +154,10 @@ getUIByName(string.format("Label_attrBefore%s",1))a[string.format("label_attrAft
 "Panel_attr1")a.listViewAttr:pushBackCustomItem(d)end a.panel_add=a.panel:getUIByName("Panel_add")end function _creatImage(a)
 local b=ImageView:create()b:loadTexture(string.format("%s%s.png",g.resPathConst.Icon,a.arm.dbItem.main_icon))return b end _B(
 _M,"addArmatureFirst",6828)function addArmature(a)local b=a:_creatImage()b:setPosition(ccp(170,80))a.panel_hero:addChild(b)b:
-setVisible(false)local c=function()b:setVisible(true)b:setScale(0.52)end local d=function()b:setVisible(false)local c=a:
+setVisible(false)local c=function()if b and not tolua.isnull(b)then b:setVisible(true)b:setScale(0.52)end end local d=function()if a._isClosing or not a.panel_hero or tolua.isnull(a.panel_hero)then return end if b and not tolua.isnull(b)then b:setVisible(false)end local c=a:
 _creatImage()c:setScale(1.15)c:setPosition(ccp(160,100))a.panel_hero:addChild(c)end local e=CCArray:create()e:addObject(
-CCDelayTime:create(62/60))e:addObject(CCCallFunc:create(c))e:addObject(CCScaleTo:create(8/60,2))e:addObject(CCScaleTo:create(
-33/60,2.5))e:addObject(CCScaleTo:create(6/60,1))e:addObject(CCCallFunc:create(d))b:runAction(CCSequence:create(e))end
+CCDelayTime:create(UIEffectUtil.effSec(62)))e:addObject(CCCallFunc:create(c))e:addObject(CCScaleTo:create(UIEffectUtil.effSec(8),2))e:addObject(CCScaleTo:create(
+UIEffectUtil.effSec(33),2.5))e:addObject(CCScaleTo:create(UIEffectUtil.effSec(6),1))e:addObject(CCCallFunc:create(d))b:runAction(CCSequence:create(e))end
 function parseArgs(a,b)a.arm=b["item"]a.attrsBefore=b["oldAttr"]or{}a.attrsAfter=a.arm.attrList a.oldLevel=b.oldLevel or 0 a.
 newLevel=a.arm.reinforce_level a._gift_id=b.giftId end function updateValue(a)local b,c,d=g.qualityColourConst.
 getColourByQualityId(a.arm["dbItem"]["quality"])a.labelName1:setColor(ccc3(b,c,d))a.labelName2:setColor(ccc3(b,c,d))local e=0
@@ -178,18 +178,17 @@ if(a.attr_add and a.attr_add[b])then local c=a["label_num"..b]local d={["label"]
 databaseManager.affixReader:getShowValue(f,h)if string.find(i,"%%")then d.endNumber=d.endNumber/100 d.strfmt="%s%%"end g.
 numberUtil:numberMotion(d)end end end function playAction(a)UIEffectUtil:playScaleToAndFadeIn(a.title,134,143,2.7)
 UIEffectUtil:playFadeIn(a.image_shadow,122,125)if(a.haveGift)then UIEffectUtil:playFadeIn(a.image_bg_des,316,321)UIEffectUtil
-:playFadeIn(a.label_unlock,316,321)local b=function()a._dialogLbl:setText(a.des)end UIEffectUtil:delayDoCallback(a.label_des,
+:playFadeIn(a.label_unlock,316,321)local b=function()if not a._isClosing and a._dialogLbl then a._dialogLbl:setText(a.des)end end UIEffectUtil:delayDoCallback(a.label_des,
 321,b)end UIEffectUtil:playFadeIn(a.image_bg_attr,146,175,nil)UIEffectUtil:playFadeIn(a.image_arrow,146,175,nil)UIEffectUtil:
 playFadeIn(a.labelName1,160,166)UIEffectUtil:playFadeIn(a.labelName2,160,166)UIEffectUtil:playFadeInAndMoveTo(a.panel_attr1,
 175,182,-40,nil,function()AudioEngine.playEffectByID(413)end)for c=2,#a.attrsAfter do UIEffectUtil:playFadeInAndMoveTo(a[
 "panel_attr"..c],180,187,-40)end for d=1,#a.attrsAfter do a[string.format("panel_add%s",d)]:setVisible(false)local e,f=a[
 string.format("panel_add%s",d)]:getPosition()a[string.format("panel_add%s",d)]:setPosition(ccp(e,f-40))end if a.attr_add then
-local h=function()end for i=1,#a.attrsAfter do local j=CCArray:create()j:addObject(CCDelayTime:create(206/60))j:addObject(
-CCCallFunc:create(function()a["panel_add"..i]:setVisible(true)end))j:addObject(CCSpawn:createWithTwoActions(CCFadeIn:create(7
-/60),CCMoveBy:create(7/60,ccp(0,55))))j:addObject(CCMoveBy:create(5/60,ccp(0,-22)))j:addObject(CCMoveBy:create(3/60,ccp(0,7))
-)if i==#a.attrsAfter then j:addObject(CCCallFunc:create(function()a:playLabelRoll()end))end a["panel_add"..i]:runAction(
-CCSequence:create(j))end end UIEffectUtil:delayDoCallback(a.panel,112,function()g.motionManager:shakeScreen(a.panel:
-getParent(),2,1,2/60,1,nil)end)end end)_R("game/modules/generalBook/GeneralBookUpPanel",function(...)module(...,_SU
+local h=function()end for i=1,#a.attrsAfter do local j=CCArray:create()j:addObject(CCDelayTime:create(UIEffectUtil.effSec(206)))j:addObject(
+CCCallFunc:create(function()local p=a["panel_add"..i]if not a._isClosing and p and not tolua.isnull(p)then p:setVisible(true)end end))j:addObject(CCSpawn:createWithTwoActions(CCFadeIn:create(UIEffectUtil.effSec(7)),CCMoveBy:create(UIEffectUtil.effSec(7),ccp(0,55))))j:addObject(CCMoveBy:create(UIEffectUtil.effSec(5),ccp(0,-22)))j:addObject(CCMoveBy:create(UIEffectUtil.effSec(3),ccp(0,7))
+)if i==#a.attrsAfter then j:addObject(CCCallFunc:create(function()if not a._isClosing then a:playLabelRoll()end end))end a["panel_add"..i]:runAction(
+CCSequence:create(j))end end UIEffectUtil:delayDoCallback(a.panel,112,function()if not a._isClosing and a.panel and not tolua.isnull(a.panel)then g.motionManager:shakeScreen(a.panel:
+getParent(),2,1,2/60,1,nil)end end)end end)_R("game/modules/generalBook/GeneralBookUpPanel",function(...)module(...,_SU
 "BasePanel",_PS)UIEffectUtil=require"ui.UIEffectUtil"GeneralBookProxy=_RM"generalBook.GeneralBookProxy"GeneralBookAttrUpCell=
 _RM"generalBook.component.GeneralBookAttrUpCell"ProgressBarAdapter=require"ui.progressBar.ProgressBarAdapter"
 ListViewWithBaseCellAdapter=require"ui.ListViewWithBaseCellAdapter"ArmSucessEffectUtil=_RM"arm.ArmSucessEffectUtil"_B(_M,

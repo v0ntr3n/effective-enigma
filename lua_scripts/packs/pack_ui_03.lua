@@ -1022,11 +1022,9 @@ playFadeIn(a.labelName2,160,166)end local f=a._attrCount or 4 for h=1,f do local
 function()AudioEngine.playEffectByID(413)end or nil b:playFadeInAndMoveTo(a["panel_attr"..h],i,i+7,-40,nil,j)end a.
 panel_add:setVisible(false)local k,l=a.panel_add:getPosition()a.panel_add:setPosition(ccp(k,l-40))a:_playPanelAddBounce(
 206)b:delayDoCallback(a.panel,112,function()g.motionManager:shakeScreen(a.panel:getParent(),2,1,2/60,1,nil)end)end
-function playAction12(a)if not a._fixedAction12Frames then super.playAction12(a)return end local b=CCArray:create()b:
-addObject(CCDelayTime:create(a._fixedAction12Frames/(a.FrameRate or FrameRate)))b:addObject(CCCallFunc:create(function()
-a:setBlackBg(true)a:setOutSideClose(true)end))a:runAction(CCSequence:create(b))end function playLabelRoll(a)local b=a.
-_rollCount or 4 for c=1,b do if a.attr_add and a.attr_add[c]then g.numberUtil:numberMotion({["label"]=a["label_num"..c],
-["startNumber"]=0,["endNumber"]=a.attr_add[c],["motionTime"]=0.5,["motionSection"]=10,["maxScale"]=1.3,})end end end
+function playAction12(a)a:setBlackBg(true)a:setOutSideClose(true)end function playLabelRoll(a)if a._isClosing then return end local eff=a.UIEffectUtil or UIEffectUtil local inst=eff and eff.isInstant and eff.isInstant()local mt=math.max(0.05,0.5/((eff and eff.getSpeedScale and eff.getSpeedScale())or 3))local b=a.
+_rollCount or 4 for c=1,b do if a.attr_add and a.attr_add[c]then local lbl=a["label_num"..c]if lbl and not tolua.isnull(lbl)then if inst then lbl:setText(a.attr_add[c])else g.numberUtil:numberMotion({["label"]=lbl,
+["startNumber"]=0,["endNumber"]=a.attr_add[c],["motionTime"]=mt,["motionSection"]=10,["maxScale"]=1.3,})end end end end end
 function _playCommonSwirlEffects(a)local b=a.UIEffectUtil or UIEffectUtil AudioEngine.playEffectByID(10)b:
 playArmatureOnce("jinjiechenggong_xuanwoTX_1",nil,ccp(g.config.fixSize.width/2,768/2),1,a.panel,1)b:playArmatureOnce(
 "jinjiechenggong_xuanwoTX_2",nil,ccp(g.config.fixSize.width/2-402,768/2-356),1,a.panel_hero,-1)b:playArmatureOnce(
@@ -1044,15 +1042,15 @@ then return super._creatImage(a)elseif a._iconEffectKey then local b=a[a._iconEf
 b:setScaleIcon(0.7)return b elseif a._bigIconField then local c=a.BaseItemBigIcon:new()c:setItemInfo(a[a._bigIconField])
 return c end return super._creatImage(a)end function _creatArmture(a)if a._useHeroArmature then return super.
 _creatArmture(a)end return a:_creatImage()end function addArmatureFirst(a)if a._useHeroArmature then super.
-addArmatureFirst(a)return end local b=a:_creatArmture()a.armature=b if a._brochureArmatureMode then b:setPosition(ccp(
+addArmatureFirst(a)return end local eff=a.UIEffectUtil or UIEffectUtil local b=a:_creatArmture()a.armature=b if a._brochureArmatureMode then b:setPosition(ccp(
 300,240))b:setAnchorPoint(ccp(0.5,0.5))else b:setPosition(ccp(160,120))b:setScale(1.15)end a.panel_hero:addChild(b)local
-c=CCArray:create()c:addObject(CCDelayTime:create(62/60))c:addObject(CCCallFunc:create(function()b:setVisible(false)end))
+c=CCArray:create()c:addObject(CCDelayTime:create(eff.effSec(62)))c:addObject(CCCallFunc:create(function()if b and not tolua.isnull(b)then b:setVisible(false)end end))
 b:runAction(CCSequence:create(c))end function addArmatureShadow(a)if a._brochureArmatureMode then return end super.
-addArmatureShadow(a)end function addArmature(a)if not a._brochureArmatureMode then super.addArmature(a)return end local
+addArmatureShadow(a)end function addArmature(a)if not a._brochureArmatureMode then super.addArmature(a)return end local eff=a.UIEffectUtil or UIEffectUtil local
 b=a:_creatImage()b:setPosition(ccp(300,180))b:setAnchorPoint(ccp(0.5,0.5))a.panel_hero:addChild(b)b:setVisible(false)
-local c=CCArray:create()c:addObject(CCDelayTime:create(62/60))c:addObject(CCCallFunc:create(function()b:setVisible(true)
-b:setScale(0.52)end))c:addObject(CCScaleTo:create(3/60,1))c:addObject(CCScaleTo:create(43/60,1.3))c:addObject(CCScaleTo:
-create(4/60,0.52))c:addObject(CCCallFunc:create(function()b:setVisible(false)a.armature:setVisible(true)end))b:
+local c=CCArray:create()c:addObject(CCDelayTime:create(eff.effSec(62)))c:addObject(CCCallFunc:create(function()if b and not tolua.isnull(b)then b:setVisible(true)
+b:setScale(0.52)end end))c:addObject(CCScaleTo:create(eff.effSec(3),1))c:addObject(CCScaleTo:create(eff.effSec(43),1.3))c:addObject(CCScaleTo:
+create(eff.effSec(4),0.52))c:addObject(CCCallFunc:create(function()if b and not tolua.isnull(b)then b:setVisible(false)end if a.armature and not tolua.isnull(a.armature)then a.armature:setVisible(true)end end))b:
 runAction(CCSequence:create(c))end function dispose(a)if a._disposeStarsInDispose then a.star1:dispose()a.star2:dispose(
 )end super.dispose(a)end function close(a)if a._disposeStarsInClose then a.star1:dispose()a.star2:dispose()a.haveGift=
 nil super.close(a)return end if a.effect_bg then a.effect_bg:removeFromParentAndCleanup(true)a.effect_bg=nil end local b

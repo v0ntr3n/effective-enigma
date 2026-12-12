@@ -856,13 +856,13 @@ string.format("label_attrAfter%s",l)]local p=a[string.format("label_num%s",l)]lo
 local r=a[string.format("image_add%s",l)]local s=k[l]if(s)then local t=s[1]local u=s[2]*(b-1)local v=s[2]*b local w=d:getName(
 t)m:setText(w)n:setText(u)o:setText(v)p:setText(0)a.attr_add[l]=v-u else m:setVisible(false)n:setVisible(false)o:setVisible(
 false)p:setVisible(false)q:setVisible(false)r:setVisible(false)end end end function addArmatureFirst(a)local b=a:_creatArmture()
-a.armature=b b:setPosition(ccp(160,-120))b:setAnchorPoint(ccp(0.5,0.5))a.panel_hero:addChild(b)local c=function()b:setVisible(
-false)b:setPosition(ccp(160,-20))end local d=CCArray:create()d:addObject(CCDelayTime:create(62/60))d:addObject(
+a.armature=b b:setPosition(ccp(160,-120))b:setAnchorPoint(ccp(0.5,0.5))a.panel_hero:addChild(b)local c=function()if b and not tolua.isnull(b)then b:setVisible(
+false)b:setPosition(ccp(160,-20))end end local d=CCArray:create()d:addObject(CCDelayTime:create(UIEffectUtil.effSec(62)))d:addObject(
 CCCallFunc:create(c))b:runAction(CCSequence:create(d))end _B(_M,"addArmatureShadow",2)function addArmature(a)local b=a:_creatImage()
-b:setPosition(ccp(160,-120))b:setAnchorPoint(ccp(0.5,0.5))a.panel_hero:addChild(b)b:setVisible(false)local c=function()b:setVisible(
-true)b:setScale(0.52)end local d=function()b:setVisible(false)a.armature:setVisible(true)end local e=CCArray:create()e:addObject(
-CCDelayTime:create(62/60))e:addObject(CCCallFunc:create(c))e:addObject(CCScaleTo:create(3/60,1))e:addObject(CCScaleTo:create(
-43/60,1.3))e:addObject(CCScaleTo:create(4/60,0.52))e:addObject(CCCallFunc:create(d))b:runAction(CCSequence:create(e))end
+b:setPosition(ccp(160,-120))b:setAnchorPoint(ccp(0.5,0.5))a.panel_hero:addChild(b)b:setVisible(false)local c=function()if b and not tolua.isnull(b)then b:setVisible(
+true)b:setScale(0.52)end end local d=function()if b and not tolua.isnull(b)then b:setVisible(false)end if a.armature and not tolua.isnull(a.armature)then a.armature:setVisible(true)end end local e=CCArray:create()e:addObject(
+CCDelayTime:create(UIEffectUtil.effSec(62)))e:addObject(CCCallFunc:create(c))e:addObject(CCScaleTo:create(UIEffectUtil.effSec(3),1))e:addObject(CCScaleTo:create(
+UIEffectUtil.effSec(43),1.3))e:addObject(CCScaleTo:create(UIEffectUtil.effSec(4),0.52))e:addObject(CCCallFunc:create(d))b:runAction(CCSequence:create(e))end
 _B(_M,"_creatArmture",261)function _creatImage(a)local b=PetArmatureView:new()if(a.item["dbItem"]["lh_id"])then b:addLihui(
 a.item["dbItem"]["lh_id"])else b:addArmature(a.item["dbItem"]["motion_id"])end return b end function getName(a)return g.panelNameConst.godAnimalProgressOkPanel
 end end)_R("game/modules/godAnimal/component/GodAnimalProgressUIAdapter",function(...)module(...,seeall"lib.Class",_PS)

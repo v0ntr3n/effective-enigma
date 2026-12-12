@@ -590,14 +590,13 @@ function()if l then l:removeFromParentAndCleanup(true)end if m then m:removeFrom
 =1 end local o=a._armature_pos if not o then if c<=0 then o=ccp(a._size.width*0.5,a._size.height*0.5)else o=ccp(a._size.width
 *0.5,a._size.height*0.5+60)end end a._show_pos=o if b then AudioEngine.playEffectByID(g.soundConst.SOUND_LEVELUP_EFFECT)
 end local p=CCArmature:create("qianghuajinglianTX")p:setScale(0.9)p:setPosition(o)a._panel:addNode(p,h)local q=p:getAnimation()
-local r=CCUserDefault:sharedUserDefault():getBoolForKey(g.pid..g.noteConst.NOTE_QUICK_OPEN)q:setSpeedScale(a._speed_scale)
-if r then q:setSpeedScale(0.3)end q:play(b or"")q:setMovementEventCallFunc(function(a,b,c)if 1==b then p:removeFromParentAndCleanup(
+q:setSpeedScale((a._speed_scale or 1)*g.uiEffectUtil.getSpeedScale())q:play(b or"")q:setMovementEventCallFunc(function(a,b,c)if 1==b then p:removeFromParentAndCleanup(
 true)n()if e then e()end end end)a:playUpLevelEffect(c,h)end end function playUpLevelEffect(a,b,c)if b and b>0 and a._panel
 then c=c or 0 local d=g.baseNumberImage:new(g.numberImageConst.STRENGTH_LEVEL,0)d:setText(b)local e=1 if b>=10 then e=
 0.6 d:setGap(-10)d:setScale(e)end local f=CCArmature:create("tishengdengjiTX")f:setScale(0.9)a._show_pos=ccp(a._show_pos.x,
 a._show_pos.y-40)f:setPosition(a._show_pos)a._panel:addNode(f,c)local h=f:getBone("shuziceng")local i=d:getSize()local j
 =-i.width*e*0.5 local k=-i.height*e*0.5 d:setPosition(ccp(j,k))h:addDisplay(d,0)h:changeDisplayWithIndex(0,false)local l
-=f:getAnimation()l:setSpeedScale(a._speed_scale)l:playWithIndex(0)l:setMovementEventCallFunc(function(a,b,c)if 1==b then
+=f:getAnimation()l:setSpeedScale((a._speed_scale or 1)*g.uiEffectUtil.getSpeedScale())l:playWithIndex(0)l:setMovementEventCallFunc(function(a,b,c)if 1==b then
 f:removeFromParentAndCleanup(true)end end)end end function showAddAttPanel(a,b,c)if not b then return end if not a._panel
 then return end local d=g.resPathConst.PublicSource.."title/public_title_black_di.png"local e=ImageView:create()e:loadTexture(
 d)e:setScale9Enabled(true)e:ignoreContentAdaptWithSize(false)e:setAnchorPoint(ccp(0.5,0))e:setCapInsets(CCRect(78,14,2,2))
@@ -858,9 +857,9 @@ true)local f=function(b)a.btn_one_time:setTouchEnabled(true)if a.armExtMainPanel
 a._is_play_effect=nil a.armExtMainPanel:setIsPlayEffect()end a.armExtMainPanel:playShowGiftAndMaster(e,b,a._cur_click_tag,
 c)end local f=d:getReinforceAdd(e)a.armExtMainPanel:playStrengthSucessEffect(e,f,c)end a:addArm()end local h=function(b,
 c)AudioEngine.playEffectByID(g.soundConst.SOUND_TX_ARM_STRENGTH)local d=CCArmature:create("zhuangbeiQH_1")d:setPosition(
-ccp(310,300))a.panel:addNode(d,2)local e=d:getAnimation()e:playWithIndex(0)e:setMovementEventCallFunc(function(a,e,g)d:removeFromParentAndCleanup(
+ccp(310,300))a.panel:addNode(d,2)local e=d:getAnimation()e:setSpeedScale(3.0)e:playWithIndex(0)e:setMovementEventCallFunc(function(a,e,g)d:removeFromParentAndCleanup(
 true)if c<=0 then f(b)end end)if a.armExtMainPanel then local h=function()g.util:performWithDelay(a.panel,function()a.armExtMainPanel:playArmFloatEffect()
-end,0.5)end a.armExtMainPanel:playArmShakeEffect(h)end end local i=a._cur_click_tag a._chui_zi_is_speed=false if e>2
+end,0.2)end a.armExtMainPanel:playArmShakeEffect(h)end end local i=a._cur_click_tag a._chui_zi_is_speed=false if e>2
 then a._chui_zi_is_speed=true end a:playChuiZiEffect(h,i,e)if a.armExtMainPanel then a.armExtMainPanel:setIsPlayEffect(
 true)end end _B(_M,"playChuiZiEffect",8285)function onStrengthBtnHandler(a)a._proxy:sendRuneUpRequest(a._arm,true,
 function()a:updateUI()end)end function initCostIcons(a)a.iconCost1=BaseItemIcon:new()a.iconCost2=BaseItemIcon:new()a.imageCost1:addChild(
@@ -924,9 +923,9 @@ a._arm=b a:addArm()UIEffectUtil:delayDoCallback(a.panel,5/60,function()g.guideMa
 true)if a.armExtMainPanel then local c=function()local c=function()a._is_play_effect=nil a.armExtMainPanel:setIsPlayEffect()
 end a.armExtMainPanel:playShowGiftAndMaster(e,b,a._cur_click_tag,c)end local f=d:getReinforceAdd(e)a.armExtMainPanel:playStrengthSucessEffect(
 e,f,c)end a:addArm()end local h=function(b,c)AudioEngine.playEffectByID(g.soundConst.SOUND_TX_ARM_STRENGTH)local d=
-CCArmature:create("zhuangbeiQH_1")d:setPosition(ccp(310,300))a.panel:addNode(d,2)local e=d:getAnimation()e:playWithIndex(
+CCArmature:create("zhuangbeiQH_1")d:setPosition(ccp(310,300))a.panel:addNode(d,2)local e=d:getAnimation()e:setSpeedScale(3.0)e:playWithIndex(
 0)e:setMovementEventCallFunc(function(a,e,g)d:removeFromParentAndCleanup(true)if c<=0 then f(b)end end)if a.armExtMainPanel
-then local h=function()g.util:performWithDelay(a.panel,function()a.armExtMainPanel:playArmFloatEffect()end,0.5)end a.armExtMainPanel:playArmShakeEffect(
+then local h=function()g.util:performWithDelay(a.panel,function()a.armExtMainPanel:playArmFloatEffect()end,0.2)end a.armExtMainPanel:playArmShakeEffect(
 h)end end local i=a._cur_click_tag a._chui_zi_is_speed=false if e>2 then a._chui_zi_is_speed=true end a:playChuiZiEffect(
 h,i,e)if a.armExtMainPanel then a.armExtMainPanel:setIsPlayEffect(true)end end _B(_M,"playChuiZiEffect",8285)function
 onStrengthBtnHandler(a)if g.guideManager:getCurStepName()=="ArmStrengthUIAdapter"then a.btn_one_time:setTouchEnabled(
@@ -963,8 +962,8 @@ e[1],e[2])local h=e[3]if h then local i=(h-e[2])*a._up_level f["add_value"]=g.da
 1],i)local j=e[2]-i f["att_before"]=g.databaseManager.affixReader:getShowValue(e[1],j)end table.insert(c,f)end end
 return c end function addArmature(a)local b=a:_creatImage()b:setPosition(ccp(160,120))a.panel_hero:addChild(b)b:setVisible(
 false)local c=function()b:setVisible(true)b:setScale(0.4)end local d=function()b:setVisible(false)a.armature:setVisible(
-true)end local e=CCArray:create()e:addObject(CCDelayTime:create(62/60))e:addObject(CCCallFunc:create(c))e:addObject(
-CCScaleTo:create(3/60,1))e:addObject(CCScaleTo:create(43/60,1.3))e:addObject(CCScaleTo:create(4/60,0.4))e:addObject(
+true)end local e=CCArray:create()e:addObject(CCDelayTime:create(0.35))e:addObject(CCCallFunc:create(c))e:addObject(
+CCScaleTo:create(0.05,1))e:addObject(CCScaleTo:create(0.25,1.3))e:addObject(CCScaleTo:create(0.05,0.4))e:addObject(
 CCCallFunc:create(d))b:runAction(CCSequence:create(e))end function _creatImage(a)local b=BaseItemBigIcon:new()b:setItemInfo(
 a.arm)if b.icon then b.icon:setScale(0.8)end return b end _B(_M,"close",2269,"playFcTip",2)function getName(a)return g.panelNameConst.armUnlockGiftOkPanel
 end end)_R("game/modules/arm/component/ArmWashItemCell",function(...)module(...,_SU"BaseUI",_PS)_B(_M,"createInstance",

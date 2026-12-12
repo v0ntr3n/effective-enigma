@@ -205,13 +205,13 @@ AudioEngine.pauseMusic()local d=b d.backCb=c g.moduleManager.open(g.panelNameCon
 S[6825]=function(a)local b=a.dress_data_list[a.select_index]if(not b["is_have"])then g.moduleManager.open(g.panelNameConst.activityPanel,
 g.activityConst.ACTIVITY_22)elseif(a.heroInfo["dress_id"]==b["id"])then return else local c=function()AudioEngine.playEffectByID(
 428)a:update(a.select_index)end a.proxy:sendSetDress(a.heroInfo,b["id"],c)end end S[6826]=function(a)local b=a:_creatArmture()
-a.armature=b b:setPosition(ccp(170,50))b:setScale(1.15)a.panel_hero:addChild(b)local c=function()b:setVisible(false)end
-local d=CCArray:create()d:addObject(CCDelayTime:create(62/60))d:addObject(CCCallFunc:create(c))b:runAction(CCSequence:create(
+a.armature=b b:setPosition(ccp(170,50))b:setScale(1.15)a.panel_hero:addChild(b)local c=function()if b and not tolua.isnull(b)then b:setVisible(false)end end
+local d=CCArray:create()d:addObject(CCDelayTime:create(g.uiEffectUtil.effSec(62)))d:addObject(CCCallFunc:create(c))b:runAction(CCSequence:create(
 d))end S[6827]=function(a)local b=a:_creatArmture()a.armature=b b:setPosition(ccp(170,80))b:setScale(1.15)a.panel_hero:addChild(
-b)local c=function()b:setVisible(false)end local d=CCArray:create()d:addObject(CCDelayTime:create(62/60))d:addObject(
+b)local c=function()if b and not tolua.isnull(b)then b:setVisible(false)end end local d=CCArray:create()d:addObject(CCDelayTime:create(g.uiEffectUtil.effSec(62)))d:addObject(
 CCCallFunc:create(c))b:runAction(CCSequence:create(d))end S[6828]=function(a)local b=a:_creatImage()a.armature=b b:setPosition(
-ccp(170,80))b:setScale(1.15)a.panel_hero:addChild(b)local c=function()b:setVisible(false)end local d=CCArray:create()d:addObject(
-CCDelayTime:create(62/60))d:addObject(CCCallFunc:create(c))b:runAction(CCSequence:create(d))end S[6829]=function(a)local
+ccp(170,80))b:setScale(1.15)a.panel_hero:addChild(b)local c=function()if b and not tolua.isnull(b)then b:setVisible(false)end end local d=CCArray:create()d:addObject(
+CCDelayTime:create(g.uiEffectUtil.effSec(62)))d:addObject(CCCallFunc:create(c))b:runAction(CCSequence:create(d))end S[6829]=function(a)local
 b=g.databaseManager.fashionReader:getAllIds()a.sex=g.databaseManager.heroReader:getRowById(g.mainData.userdata.utid)[
 "sex"]a.fashion_reborn_use=g.databaseManager.currentConfigReader:getConfig()["fashion_reborn_use"]a.ids={}for c,d in
 ipairs(b)do if(not g.mainData.userdata.default_fashion_ids[d])then table.insert(a.ids,d)end end end S[6830]=function(a)

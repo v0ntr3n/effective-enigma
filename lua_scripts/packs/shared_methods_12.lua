@@ -1347,18 +1347,18 @@ string.format("%s%s.png",g.resPathConst.PublicSourceIcon,"public_icon_pu"))a._co
 p,CCSize(a._container:getSize().width-e-h,0),q)a._desclabel:setAnchorPoint(ccp(0,0))a._container:addChild(a._desclabel)c
 =c+a._desclabel:getTextHeight()+5 a._desclabel:setPosition(ccp(e,c))k:setPositionY(c-f/2)end S[8385]=function(a)
 UIEffectUtil:playScaleToAndFadeIn(a.title,134,143,2.7)UIEffectUtil:playFadeIn(a.image_shadow,122,125)if(a.haveGift)then
-UIEffectUtil:playFadeIn(a.image_bg_des,316,321)UIEffectUtil:playFadeIn(a.label_unlock,316,321)local b=function()a._dialogLbl:setText(
+UIEffectUtil:playFadeIn(a.image_bg_des,316,321)UIEffectUtil:playFadeIn(a.label_unlock,316,321)local b=function()if a._isClosing or not a._dialogLbl then return end a._dialogLbl:setText(
 a.des)end UIEffectUtil:delayDoCallback(a.label_des,321,b)end UIEffectUtil:playFadeIn(a.image_bg_attr,146,175,nil)
 UIEffectUtil:playFadeIn(a.labelName1,160,166)UIEffectUtil:playFadeIn(a.labelName2,160,166)UIEffectUtil:playFadeIn(a._image_point,
 160,166)UIEffectUtil:playFadeInAndMoveTo(a.panel_attr1,175,182,-40,nil,function()AudioEngine.playEffectByID(413)end)
 UIEffectUtil:playFadeInAndMoveTo(a.panel_attr2,180,187,-40)UIEffectUtil:playFadeInAndMoveTo(a.panel_attr3,185,192,-40)
 UIEffectUtil:playFadeInAndMoveTo(a.panel_attr4,190,197,-40)a.panel_add:setVisible(false)local c,d=a.panel_add:getPosition()
-a.panel_add:setPosition(ccp(c,d-40))if a.attr_add then local e=function()a.panel_add:setVisible(true)if not a.label_dengji.no
+a.panel_add:setPosition(ccp(c,d-40))if a.attr_add then local e=function()if a._isClosing or not a.panel_add or tolua.isnull(a.panel_add)then return end a.panel_add:setVisible(true)if not a.label_dengji.no
 then a.label_dengji:setVisible(true)end if not a.label_lv_before.no then a.label_lv_before:setVisible(true)end if not a.label_lv_after.no
-then a.label_lv_after:setVisible(true)end end local f=CCArray:create()f:addObject(CCDelayTime:create(206/60))f:addObject(
-CCCallFunc:create(e))f:addObject(CCSpawn:createWithTwoActions(CCFadeIn:create(7/60),CCMoveBy:create(7/60,ccp(0,55))))f:addObject(
-CCMoveBy:create(5/60,ccp(0,-22)))f:addObject(CCMoveBy:create(3/60,ccp(0,7)))f:addObject(CCCallFunc:create(function()a:playLabelRoll()
-end))a.panel_add:runAction(CCSequence:create(f))end UIEffectUtil:delayDoCallback(a.panel,112,function()g.motionManager:shakeScreen(
+then a.label_lv_after:setVisible(true)end end local f=CCArray:create()f:addObject(CCDelayTime:create(g.uiEffectUtil.effSec(206)))f:addObject(
+CCCallFunc:create(e))f:addObject(CCSpawn:createWithTwoActions(CCFadeIn:create(g.uiEffectUtil.effSec(7)),CCMoveBy:create(g.uiEffectUtil.effSec(7),ccp(0,55))))f:addObject(
+CCMoveBy:create(g.uiEffectUtil.effSec(5),ccp(0,-22)))f:addObject(CCMoveBy:create(g.uiEffectUtil.effSec(3),ccp(0,7)))f:addObject(CCCallFunc:create(function()if not a._isClosing then a:playLabelRoll()end
+end))a.panel_add:runAction(CCSequence:create(f))end UIEffectUtil:delayDoCallback(a.panel,112,function()if a._isClosing or not a.panel or tolua.isnull(a.panel)then return end g.motionManager:shakeScreen(
 a.panel:getParent(),2,1,2/60,1,nil)end)end S[8386]=function(a)a.panel=g.baseJsonUI:new("UI_jewel_gold_preview")a.panel:getUIByName(
 "Panel_2"):setTouchEnabled(false)a.panel:getUIByName("Image_bg2"):setTouchEnabled(true)a:addWidget(a.panel)a._lb_name=a.panel:getUIByName(
 "Label_jewelname")a.listView=a.panel:getUIByName("ListView_newjewel_des")a._panel_arm=a.panel:getUIByName("Panel_jewel")

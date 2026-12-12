@@ -44,9 +44,9 @@ UIEffectUtil:playFadeIn(a.label_attrAfter3,101,108)end if(a.attr_length>=4)then 
 label_attrName4,106,113,-40)UIEffectUtil:playFadeInAndMoveTo(a.label_attrBefore4,106,113,-40)UIEffectUtil:
 playFadeInAndMoveTo(a.image_point4,106,113,-40)UIEffectUtil:playFadeIn(a.label_attrAfter4,106,113)end a.panel_add:setVisible(
 false)local b,c=a.panel_add:getPosition()a.panel_add:setPosition(ccp(b,c-40))local d=function()a.panel_add:setVisible(true)
-end local e=CCArray:create()e:addObject(CCDelayTime:create(122/60))e:addObject(CCCallFunc:create(d))e:addObject(CCSpawn:
-createWithTwoActions(CCFadeIn:create(7/60),CCMoveBy:create(7/60,ccp(0,55))))e:addObject(CCMoveBy:create(5/60,ccp(0,-22)))e:
-addObject(CCMoveBy:create(3/60,ccp(0,7)))a.panel_add:runAction(CCSequence:create(e))end _B(_M,"playAction12",5886)function
+end local e=CCArray:create()e:addObject(CCDelayTime:create(UIEffectUtil.effSec(122)))e:addObject(CCCallFunc:create(d))e:addObject(CCSpawn:
+createWithTwoActions(CCFadeIn:create(UIEffectUtil.effSec(7)),CCMoveBy:create(UIEffectUtil.effSec(7),ccp(0,55))))e:addObject(CCMoveBy:create(UIEffectUtil.effSec(5),ccp(0,-22)))e:
+addObject(CCMoveBy:create(UIEffectUtil.effSec(3),ccp(0,7)))a.panel_add:runAction(CCSequence:create(e))end _B(_M,"playAction12",5886)function
 getName(a)return g.panelNameConst.armMasterOk end end)_R("game/modules/armMaster/ArmMasterPanel",function(...)module(...,_SU
 "BasePanel",_PS)ArmItem=_RM"armMaster.component.ArmItem"ArmConst=_RC"ArmConst"ListViewWithBaseCellAdapter=_RU
 "ListViewWithBaseCellAdapter"TabButtonList=_RU"TabButtonList"slot2Arm=_RC"HeroConst".slot2Arm des={lang("armMaster_9"),lang(

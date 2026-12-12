@@ -949,14 +949,13 @@ width,0,2,-20,0)g.uiEffectUtil:playMoveToThenBack(a.img_lose1,30,35,a.img_lose1:
 playMoveToThenBack(a.img_win2,32,37,-a.img_win2:getSize().width,0,2,-20,0)g.uiEffectUtil:playMoveToThenBack(a.img_lose2,32,37
 ,a.img_lose2:getSize().width,0,2,20,0)g.uiEffectUtil:playMoveToThenBack(a.img_win3,34,39,-a.img_win3:getSize().width,0,2,-20,
 0)g.uiEffectUtil:playMoveToThenBack(a.img_lose3,34,39,a.img_lose3:getSize().width,0,2,20,0)g.uiEffectUtil:playFadeIn(a.img_vs
-,44,51)local d=CCArray:create()d:addObject(CCDelayTime:create(56/60))local e=CCCallFunc:create(function()AudioEngine.
+,44,51)local d=CCArray:create()d:addObject(CCDelayTime:create(g.uiEffectUtil.effSec(56)))local e=CCCallFunc:create(function()AudioEngine.
 playEffectByID(415)end)d:addObject(e)a:runAction(CCSequence:create(d))local f="juntuanzhandouTX_jiesuan_sheng"local h=g.
-uiEffectUtil:playArmature(f,f,ccp(0,0),56,a.panel_win)local i=CCArray:create()i:addObject(CCDelayTime:create(91/60))local j=
+uiEffectUtil:playArmature(f,f,ccp(0,0),56,a.panel_win)local i=CCArray:create()i:addObject(CCDelayTime:create(g.uiEffectUtil.effSec(91)))local j=
 CCCallFunc:create(function()AudioEngine.playEffectByID(478)end)i:addObject(j)a:runAction(CCSequence:create(i))local k=
-function()local b=CCArray:create()local c=CCRotateBy:create(6/60,10)local d=CCRotateBy:create(3/60,5)b:addObject(c)b:
-addObject(d)a.img_loseEffect:runAction(CCSequence:create(b))end g.uiEffectUtil:playFadeIn(a.img_loseEffect,91,101,k)local l=
-function()a:setBlackBg(true)a:setOutSideClose(true)end g.uiEffectUtil:delayDoCallback(a,143,l)local m=function()if
-teamBattleCSProxy.isAutoProgress then a:close()end end g.uiEffectUtil:delayDoCallback(a,200,m)end function close(a)a:
+function()if a._didClose or not a.img_loseEffect or tolua.isnull(a.img_loseEffect)then return end local b=CCArray:create()local c=CCRotateBy:create(g.uiEffectUtil.effSec(6),10)local d=CCRotateBy:create(g.uiEffectUtil.effSec(3),5)b:addObject(c)b:
+addObject(d)a.img_loseEffect:runAction(CCSequence:create(b))end g.uiEffectUtil:playFadeIn(a.img_loseEffect,91,101,k)a:setBlackBg(true)a:setOutSideClose(true)local m=function()if not a._didClose and not tolua.isnull(a)and
+teamBattleCSProxy.isAutoProgress then a:close()end end g.uiEffectUtil:delayDoCallback(a,200,m)end function close(a)if a._didClose then return end a._didClose=true if a.stopAllActions then pcall(a.stopAllActions,a)end a:
 showRewardPanel()super.close(a)end function showRewardPanel(a)local b=teamBattleCSProxy.tmpData.score if a.dto.isReport then
 g.moduleManager.backScene()else local c=CopyAccountDto:new()c.type=CopyAccountDto.TYPE_TEAM_BATTLE_CS c.myInfo={name=a.
 name_best}c.rewardArray={}local d if b>0 then d="+"..b else d=tostring(b)end local e={title=lang("translate_1913"),rewardNum=

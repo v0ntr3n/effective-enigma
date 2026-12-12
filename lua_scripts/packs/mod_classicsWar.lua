@@ -494,14 +494,13 @@ playMoveToThenBack(a.img_lose2,32,37,a.img_lose2:getSize().width,0,2,20,0)g.uiEf
 0)g.uiEffectUtil:playMoveToThenBack(a.img_win4,36,41,-a.img_win4:getSize().width,0,2,-20,0)g.uiEffectUtil:playMoveToThenBack(
 a.img_lose4,36,41,a.img_lose4:getSize().width,0,2,20,0)g.uiEffectUtil:playMoveToThenBack(a.img_win5,38,43,-a.img_win5:
 getSize().width,0,2,-20,0)g.uiEffectUtil:playMoveToThenBack(a.img_lose5,38,43,a.img_lose5:getSize().width,0,2,20,0)g.
-uiEffectUtil:playFadeIn(a.Image_vs,44,51)local d=CCArray:create()d:addObject(CCDelayTime:create(56/60))local e=CCCallFunc:
+uiEffectUtil:playFadeIn(a.Image_vs,44,51)local d=CCArray:create()d:addObject(CCDelayTime:create(g.uiEffectUtil.effSec(56)))local e=CCCallFunc:
 create(function()AudioEngine.playEffectByID(415)end)d:addObject(e)a:runAction(CCSequence:create(d))local f=
 "juntuanzhandouTX_jiesuan_sheng"local h=g.uiEffectUtil:playArmature(f,f,ccp(0,0),56,a.Panel_win)local i=CCArray:create()i:
-addObject(CCDelayTime:create(91/60))local j=CCCallFunc:create(function()AudioEngine.playEffectByID(478)end)i:addObject(j)a:
-runAction(CCSequence:create(i))local k=function()local b=CCArray:create()local c=CCRotateBy:create(6/60,10)local d=CCRotateBy
-:create(3/60,5)b:addObject(c)b:addObject(d)a.img_loseEffect:runAction(CCSequence:create(b))end g.uiEffectUtil:playFadeIn(a.
-img_loseEffect,91,101,k)local l=function()a:setBlackBg(true)a:setOutSideClose(true)end l()g.uiEffectUtil:delayDoCallback(a,1,
-l)local m=function()if not a.dto or a.dto.isAutoResult then a:close()end end g.uiEffectUtil:delayDoCallback(a,10,m)end function showRewardPanel(a)if not a.dto then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end if a.dto.fightResult==a.dto.fight_result_win then g.moduleManager.open(g.panelNameConst.copySuccessPanel,{
+addObject(CCDelayTime:create(g.uiEffectUtil.effSec(91)))local j=CCCallFunc:create(function()AudioEngine.playEffectByID(478)end)i:addObject(j)a:
+runAction(CCSequence:create(i))local k=function()if not a.img_loseEffect or tolua.isnull(a.img_loseEffect)then return end local b=CCArray:create()local c=CCRotateBy:create(g.uiEffectUtil.effSec(6),10)local d=CCRotateBy
+:create(g.uiEffectUtil.effSec(3),5)b:addObject(c)b:addObject(d)a.img_loseEffect:runAction(CCSequence:create(b))end g.uiEffectUtil:playFadeIn(a.
+img_loseEffect,91,101,k)a:setBlackBg(true)a:setOutSideClose(true)local m=function()if not tolua.isnull(a)and(not a.dto or a.dto.isAutoResult)then a:close()end end g.uiEffectUtil:delayDoCallback(a,10,m)end function showRewardPanel(a)if not a.dto then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end if a.dto.fightResult==a.dto.fight_result_win then g.moduleManager.open(g.panelNameConst.copySuccessPanel,{
 dto=a.dto.copyAccountDto})else g.moduleManager.open(g.panelNameConst.copyFailPanel,{dto=a.dto.copyAccountDto})end end end)_R(
 "game/modules/classicsWar/formation/ClassicsDragHeroSprite",function(...)module(...,_SM
 "classicsWar.formation.ClassicsFormationHeroSprite",_PS)DragManager=require("game.manager.DragManager")

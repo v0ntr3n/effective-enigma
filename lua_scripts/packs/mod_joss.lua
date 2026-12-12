@@ -29,8 +29,8 @@ local o=a.jossInfo.record["arm_type"]local p=a.jossInfo.record["attr_key"]local 
 end n={o,p,q,r}end if(n)then local u=n[2]local v,w=n[3],n[4]local x=g.databaseManager.affixReader:getName(u)h:setText(x)i:
 setText(v)j:setText(w)k:setText(0)a.attr_add[f]=w-v else h:setVisible(false)i:setVisible(false)j:setVisible(false)k:
 setVisible(false)l:setVisible(false)m:setVisible(false)end end end function addArmatureFirst(a)local b=a:_creatArmture()a.
-armature=b b:setPosition(ccp(160,120))b:setScale(1.15)a.panel_hero:addChild(b)local c=function()b:setVisible(false)end local
-d=CCArray:create()d:addObject(CCDelayTime:create(62/60))d:addObject(CCCallFunc:create(c))b:runAction(CCSequence:create(d))end
+armature=b b:setPosition(ccp(160,120))b:setScale(1.15)a.panel_hero:addChild(b)local c=function()if b and not tolua.isnull(b)then b:setVisible(false)end end local
+d=CCArray:create()d:addObject(CCDelayTime:create(UIEffectUtil.effSec(62)))d:addObject(CCCallFunc:create(c))b:runAction(CCSequence:create(d))end
 function _creatImage(a)local b={}b.type=g.modelConst.MT_NORMALEFFECT b.motion_id=a.jossInfo.record["joss_effect"]b.path=
 "common/"local c=g.actionDisplayManager:getActionSprite(b)c:play()c:setScale(0.8)local d=Layout:create()d:addNode(c)return d
 end _B(_M,"_creatArmture",261,"close",2268)function getName(a)return g.panelNameConst.jossLevelUpPanel end end)_R(

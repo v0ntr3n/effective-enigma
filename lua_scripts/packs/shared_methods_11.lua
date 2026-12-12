@@ -92,9 +92,9 @@ a.label_level_before:setText(lang"translate_2094")else a.label_level_before:setT
 a.arm.gold_level))end a.label_level_after:setText""local b,c=a.arm:getGoldRankAndLevel()local d,e=a.arm:getNextGoldRankAndLevel()
 a.is_level_up=e>c for f=1,3 do if b>=f then a["image_rank"..f]:setVisible(false)else a["image_rank"..f]:setVisible(true)
 end end a:updateMidLayer()a:updateJieItem()a:updateMaterials()a:updateAttrValue()end S[7525]=function(a)local b=a:_creatImage()
-b:setPosition(ccp(170,0))a.panel_hero:addChild(b)b:setVisible(false)local c=function()b:setVisible(true)b:setScale(0.52)
-end local d=CCArray:create()d:addObject(CCDelayTime:create(62/60))d:addObject(CCCallFunc:create(c))d:addObject(CCScaleTo:create(
-8/60,2))d:addObject(CCScaleTo:create(33/60,2.5))d:addObject(CCScaleTo:create(6/60,1))b:runAction(CCSequence:create(d))
+b:setPosition(ccp(170,0))a.panel_hero:addChild(b)b:setVisible(false)local c=function()if b and not tolua.isnull(b)then b:setVisible(true)b:setScale(0.52)end
+end local d=CCArray:create()d:addObject(CCDelayTime:create(g.uiEffectUtil.effSec(62)))d:addObject(CCCallFunc:create(c))d:addObject(CCScaleTo:create(
+g.uiEffectUtil.effSec(8),2))d:addObject(CCScaleTo:create(g.uiEffectUtil.effSec(33),2.5))d:addObject(CCScaleTo:create(g.uiEffectUtil.effSec(6),1))b:runAction(CCSequence:create(d))
 end S[7526]=function(a,b)table.sort(b,function(a,b)if a.dbItem.quality~=b.dbItem.quality then return a.dbItem.quality>b.dbItem.quality
 end if a.progress_level~=b.progress_level then return a.progress_level>b.progress_level end if a.star_level~=b.star_level
 then return a.star_level>b.star_level end if a.reinforce_level~=b.reinforce_level then return a.reinforce_level>b.reinforce_level
@@ -873,10 +873,9 @@ end table.insert(b,h)end end end if a._list_adapter then a._list_adapter:resetDa
 f=c:objectAtIndex(e)local g,h,i=a._map:parseObjectConfig(f)local j=MapCoorDto:new(g,nil)local k=TileObjectDto:new(j,h,i)
 if k:isBigItemConfig()then local l=MapCoorDto:new(g,nil)local m=TileObjectDto:new(l,h,i)a.bigBuildDto:insertTileObject(m)
 end if not k:canInterface()and not k:isServerObject()then a.mapObjectsDto:insertTileObject(k)end end end S[7713]=
-function(a,b)if not a.attr_add then return end local c=CCArray:create()c:addObject(CCDelayTime:create(b/60))c:addObject(
-CCCallFunc:create(function()a.panel_add:setVisible(true)end))c:addObject(CCSpawn:createWithTwoActions(CCFadeIn:create(7/
-60),CCMoveBy:create(7/60,ccp(0,55))))c:addObject(CCMoveBy:create(5/60,ccp(0,-22)))c:addObject(CCMoveBy:create(3/60,ccp(0,
-7)))c:addObject(CCCallFunc:create(function()a:playLabelRoll()end))a.panel_add:runAction(CCSequence:create(c))end S[7714]
+function(a,b)if not a.attr_add then return end local c=CCArray:create()c:addObject(CCDelayTime:create(g.uiEffectUtil.effSec(b)))c:addObject(
+CCCallFunc:create(function()if a._isClosing or not a.panel_add or tolua.isnull(a.panel_add)then return end a.panel_add:setVisible(true)end))c:addObject(CCSpawn:createWithTwoActions(CCFadeIn:create(g.uiEffectUtil.effSec(7)),CCMoveBy:create(g.uiEffectUtil.effSec(7),ccp(0,55))))c:addObject(CCMoveBy:create(g.uiEffectUtil.effSec(5),ccp(0,-22)))c:addObject(CCMoveBy:create(g.uiEffectUtil.effSec(3),ccp(0,
+7)))c:addObject(CCCallFunc:create(function()if not a._isClosing then a:playLabelRoll()end end))a.panel_add:runAction(CCSequence:create(c))end S[7714]
 =function(a,b,c,d)if(b)then a._itemTemp[c]=(a._itemTemp[c]or 0)+1 if not a._indexTemp[c]then a._indexTemp[c]={}end table.insert(
 a._indexTemp[c],d)else a._itemTemp[c]=(a._itemTemp[c]or 0)-1 if a._itemTemp[c]<=0 then a._itemTemp[c]=nil a._indexTemp[c]
 =nil else local e=0 for f,g in pairs(a._indexTemp[c])do if g==d then e=f break end end if e>0 then table.remove(a._indexTemp[
@@ -2028,10 +2027,10 @@ local b=a:getGoldUpReader()local c,d=a:getGoldRankMax()local e=a.arm.dbItem.gold
 i:setData({},h)else if h==a.select_level then local l=k.attr local m=false if#l<=0 then l=k.attrs_all m=true end i:setData(
 l,h,m)i:setImageBallGray(true)else i:setData({},h)i:setImageBallGray(true)end end end local n=g.resPathConst.PublicSource
 .."bg/".."public_bg_chongwu_stone.png"a.image_five:loadTexture(n)end S[7957]=function(a)local b=a:_creatImage()b:setPosition(
-ccp(170,80))a.panel_hero:addChild(b)b:setVisible(false)local c=function()b:setVisible(true)b:setScale(0.52)end local d=
-function()b:setVisible(false)local c=BaseItemBigIcon:new()c:setItemInfo(a.arm)c:setScale(1.15)c:setPosition(ccp(160,100))
-a.panel_hero:addChild(c)end local e=CCArray:create()e:addObject(CCDelayTime:create(62/60))e:addObject(CCCallFunc:create(
-c))e:addObject(CCScaleTo:create(8/60,2))e:addObject(CCScaleTo:create(33/60,2.5))e:addObject(CCScaleTo:create(6/60,1))e:addObject(
+ccp(170,80))a.panel_hero:addChild(b)b:setVisible(false)local c=function()if b and not tolua.isnull(b)then b:setVisible(true)b:setScale(0.52)end end local d=
+function()if a._isClosing or not a.panel_hero or tolua.isnull(a.panel_hero)then return end if b and not tolua.isnull(b)then b:setVisible(false)end local c=BaseItemBigIcon:new()c:setItemInfo(a.arm)c:setScale(1.15)c:setPosition(ccp(160,100))
+a.panel_hero:addChild(c)end local e=CCArray:create()e:addObject(CCDelayTime:create(g.uiEffectUtil.effSec(62)))e:addObject(CCCallFunc:create(
+c))e:addObject(CCScaleTo:create(g.uiEffectUtil.effSec(8),2))e:addObject(CCScaleTo:create(g.uiEffectUtil.effSec(33),2.5))e:addObject(CCScaleTo:create(g.uiEffectUtil.effSec(6),1))e:addObject(
 CCCallFunc:create(d))b:runAction(CCSequence:create(e))end S[7959]=function(a,b)local c=0 local d=150 local e=#b for f=e,
 1,-1 do local h=b[f]local i,j="ecd7b7",ccc3(0xec,0xd7,0xb7)local k=g.databaseManager.herogiftReader:getRowById(h)local l
 =a:_creatLabelName(j,k["name"])a._container:addChild(l)local m=k.des or lang("heroFormation_2")local n=string.format(

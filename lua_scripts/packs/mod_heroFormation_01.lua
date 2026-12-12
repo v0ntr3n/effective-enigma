@@ -1774,23 +1774,23 @@ type=g.modelConst.MT_NPC,motion_id=b,npcData={},is_scale=a.heroInfo["record"]["i
 c)d:setAnchorPointToBodyPoint()return d end function _creatImage(a)local b=ImageView:create()local c=a.heroInfo.record[
 "all_pic"]local d=string.format("%s%s.png",g.resPathConst.GameImage,c)b:loadTexture(d)return b end function
 addLihuiSprite(a)local b=LihuiSprite:new()b:setId(a.heroInfo:getLihuiId())a.panel_hero:addChild(b)b:setPosition(ccp(160,
-50))b:setAnchorPoint(ccp(0.5,0.5))b:setScale(0.75)local c=function()b:setVisible(false)end local d=CCArray:create()d:addObject(
-CCDelayTime:create(62/60))d:addObject(CCCallFunc:create(c))b:runAction(CCSequence:create(d))local e=LihuiSprite:new()e:setId(
+50))b:setAnchorPoint(ccp(0.5,0.5))b:setScale(0.75)local c=function()if b and not tolua.isnull(b)then b:setVisible(false)end end local d=CCArray:create()d:addObject(
+CCDelayTime:create(UIEffectUtil.effSec(62)))d:addObject(CCCallFunc:create(c))b:runAction(CCSequence:create(d))local e=LihuiSprite:new()e:setId(
 a.heroInfo:getLihuiId())a.panel_hero:addChild(e)e:setPosition(ccp(160,50))e:setAnchorPoint(ccp(0.5,0.5))e:setScale(0.8)a.armature
-=e e:setVisible(false)local f=CCArray:create()f:addObject(CCDelayTime:create(62/60))f:addObject(CCCallFunc:create(
-function()e:setVisible(true)end))f:addObject(CCDelayTime:create(8/60))f:addObject(CCScaleTo:create(3/60,1.5))f:addObject(
-CCScaleTo:create(45/60,2.5))f:addObject(CCMoveTo:create(4/60,ccp(160,150)))f:addObject(CCScaleTo:create(4/60,0.75))e:runAction(
+=e e:setVisible(false)local f=CCArray:create()f:addObject(CCDelayTime:create(UIEffectUtil.effSec(62)))f:addObject(CCCallFunc:create(
+function()if e and not tolua.isnull(e)then e:setVisible(true)end end))f:addObject(CCDelayTime:create(UIEffectUtil.effSec(8)))f:addObject(CCScaleTo:create(UIEffectUtil.effSec(3),1.5))f:addObject(
+CCScaleTo:create(UIEffectUtil.effSec(45),2.5))f:addObject(CCMoveTo:create(UIEffectUtil.effSec(4),ccp(160,150)))f:addObject(CCScaleTo:create(UIEffectUtil.effSec(4),0.75))e:runAction(
 CCSequence:create(f))end function addArmatureFirst(a)local b=a:_creatArmture()a.armature=b b:setPosition(ccp(160,120))b:setScale(
-1.15)a.panel_hero:addNode(b)local c=function()b:setVisible(false)end local d=CCArray:create()d:addObject(CCDelayTime:create(
-62/60))d:addObject(CCCallFunc:create(c))b:runAction(CCSequence:create(d))end function addArmatureShadow(a)local b=a:_creatImage()
-b:setPosition(ccp(160,120))b:setOpacity(255*0.6)a.panel_hero:addChild(b)b:setVisible(false)local c=function()b:setVisible(
-true)b:setScale(0.52)end local d=CCArray:create()d:addObject(CCDelayTime:create(62/60))d:addObject(CCCallFunc:create(c))
-d:addObject(CCDelayTime:create(10/60))d:addObject(CCScaleTo:create(2/60,1.26))d:addObject(CCScaleTo:create(41/60,2.3))d:addObject(
-CCSpawn:createWithTwoActions(CCFadeOut:create(4/60),CCScaleTo:create(4/60,3)))b:runAction(CCSequence:create(d))end
+1.15)a.panel_hero:addNode(b)local c=function()if b and not tolua.isnull(b)then b:setVisible(false)end end local d=CCArray:create()d:addObject(CCDelayTime:create(
+UIEffectUtil.effSec(62)))d:addObject(CCCallFunc:create(c))b:runAction(CCSequence:create(d))end function addArmatureShadow(a)local b=a:_creatImage()
+b:setPosition(ccp(160,120))b:setOpacity(255*0.6)a.panel_hero:addChild(b)b:setVisible(false)local c=function()if b and not tolua.isnull(b)then b:setVisible(
+true)b:setScale(0.52)end end local d=CCArray:create()d:addObject(CCDelayTime:create(UIEffectUtil.effSec(62)))d:addObject(CCCallFunc:create(c))
+d:addObject(CCDelayTime:create(UIEffectUtil.effSec(10)))d:addObject(CCScaleTo:create(UIEffectUtil.effSec(2),1.26))d:addObject(CCScaleTo:create(UIEffectUtil.effSec(41),2.3))d:addObject(
+CCSpawn:createWithTwoActions(CCFadeOut:create(UIEffectUtil.effSec(4)),CCScaleTo:create(UIEffectUtil.effSec(4),3)))b:runAction(CCSequence:create(d))end
 function addArmature(a)local b=a:_creatImage()b:setPosition(ccp(160,120))a.panel_hero:addChild(b)b:setVisible(false)
-local c=function()b:setVisible(true)b:setScale(0.52)end local d=function()b:setVisible(false)a.armature:setVisible(true)
-end local e=CCArray:create()e:addObject(CCDelayTime:create(62/60))e:addObject(CCCallFunc:create(c))e:addObject(CCScaleTo:create(
-3/60,1))e:addObject(CCScaleTo:create(43/60,1.3))e:addObject(CCScaleTo:create(4/60,0.52))e:addObject(CCCallFunc:create(d))
+local c=function()if b and not tolua.isnull(b)then b:setVisible(true)b:setScale(0.52)end end local d=function()if b and not tolua.isnull(b)then b:setVisible(false)end if a.armature and not tolua.isnull(a.armature)then a.armature:setVisible(true)end
+end local e=CCArray:create()e:addObject(CCDelayTime:create(UIEffectUtil.effSec(62)))e:addObject(CCCallFunc:create(c))e:addObject(CCScaleTo:create(
+UIEffectUtil.effSec(3),1))e:addObject(CCScaleTo:create(UIEffectUtil.effSec(43),1.3))e:addObject(CCScaleTo:create(UIEffectUtil.effSec(4),0.52))e:addObject(CCCallFunc:create(d))
 b:runAction(CCSequence:create(e))end _B(_M,"onPlayVictoryFinish",2341)function addSound(a)AudioEngine.playEffectByID(g.soundConst.SOUND_HERO_PROGRESS)
 UIEffectUtil:delayDoCallback(a.panel,134,function()AudioEngine.playEffectByID(6)end)end function playEffect(a)
 AudioEngine.playEffectByID(10)UIEffectUtil:playArmatureOnce("jinjiechenggong_xuanwoTX_1",nil,ccp(g.config.fixSize.width/
@@ -1803,25 +1803,23 @@ function()UIEffectUtil:playArmature("tianfujiesuoTX","tianfujiesuoTX_changtai",c
 function()if(a.haveGift)then AudioEngine.playEffectByID(411)end end UIEffectUtil:playArmatureOnce("tianfujiesuoTX",
 "tianfujiesuoTX_dongtai",ccp(167,90),241,a.panel_gift,nil,c,d)end function playAction(a)UIEffectUtil:playScaleToAndFadeIn(
 a.title,134,143,2.7)UIEffectUtil:playFadeIn(a.image_shadow,122,125)if(a.haveGift)then UIEffectUtil:playFadeIn(a.image_bg_des,
-316,321)UIEffectUtil:playFadeIn(a.label_unlock,316,321)local b=function()a._dialogLbl:setText(a.des)end UIEffectUtil:delayDoCallback(
+316,321)UIEffectUtil:playFadeIn(a.label_unlock,316,321)local b=function()if a._isClosing or not a._dialogLbl then return end a._dialogLbl:setText(a.des)end UIEffectUtil:delayDoCallback(
 a.label_des,321,b)end UIEffectUtil:playFadeIn(a.image_bg_attr,146,175,nil)UIEffectUtil:playFadeIn(a.labelName1,160,166)
 UIEffectUtil:playFadeIn(a.labelName2,160,166)UIEffectUtil:playFadeInAndMoveTo(a.panel_attr1,175,182,-40,nil,function()
 AudioEngine.playEffectByID(413)end)UIEffectUtil:playFadeInAndMoveTo(a.panel_attr2,180,187,-40)UIEffectUtil:playFadeInAndMoveTo(
 a.panel_attr3,185,192,-40)UIEffectUtil:playFadeInAndMoveTo(a.panel_attr4,190,197,-40)a.panel_add:setVisible(false)local
-c,d=a.panel_add:getPosition()a.panel_add:setPosition(ccp(c,d-40))if a.attr_add then local e=function()a.panel_add:setVisible(
-true)end local f=CCArray:create()f:addObject(CCDelayTime:create(206/60))f:addObject(CCCallFunc:create(e))f:addObject(
-CCSpawn:createWithTwoActions(CCFadeIn:create(7/60),CCMoveBy:create(7/60,ccp(0,55))))f:addObject(CCMoveBy:create(5/60,ccp(
-0,-22)))f:addObject(CCMoveBy:create(3/60,ccp(0,7)))f:addObject(CCCallFunc:create(function()a:playLabelRoll()end))a.panel_add:runAction(
-CCSequence:create(f))end UIEffectUtil:delayDoCallback(a.panel,112,function()g.motionManager:shakeScreen(a.panel:getParent(),
-2,1,2/60,1,nil)end)end function playLabelRoll(a)for b=1,4 do if(a.attr_add and a.attr_add[b])then local c=a["label_num"
-..b]local d={["label"]=c,["startNumber"]=0,["endNumber"]=a.attr_add[b],["motionTime"]=0.5,["motionSection"]=10,[
-"maxScale"]=1.3}g.numberUtil:numberMotion(d)end end end function playAction12(a)local b=CCArray:create()local c=0 if a.attr_add
-then c=391 else c=260 end b:addObject(CCDelayTime:create(c/FrameRate))local d=function()a:setBlackBg(true)a:setOutSideClose(
-true)end b:addObject(CCCallFunc:create(d))a:runAction(CCSequence:create(b))end function getName(a)return g.panelNameConst.heroProgressOk
-end function close(a)if g.guideManager:getCurStepName()=="HeroProgressOkPanel"then g.guideManager:nextStep(a._guideDto)g.moduleManager.close(
+c,d=a.panel_add:getPosition()a.panel_add:setPosition(ccp(c,d-40))if a.attr_add then local e=function()if a._isClosing or not a.panel_add or tolua.isnull(a.panel_add)then return end a.panel_add:setVisible(
+true)end local f=CCArray:create()f:addObject(CCDelayTime:create(UIEffectUtil.effSec(206)))f:addObject(CCCallFunc:create(e))f:addObject(
+CCSpawn:createWithTwoActions(CCFadeIn:create(UIEffectUtil.effSec(7)),CCMoveBy:create(UIEffectUtil.effSec(7),ccp(0,55))))f:addObject(CCMoveBy:create(UIEffectUtil.effSec(5),ccp(
+0,-22)))f:addObject(CCMoveBy:create(UIEffectUtil.effSec(3),ccp(0,7)))f:addObject(CCCallFunc:create(function()if not a._isClosing then a:playLabelRoll()end end))a.panel_add:runAction(
+CCSequence:create(f))end UIEffectUtil:delayDoCallback(a.panel,112,function()if a._isClosing or not a.panel or tolua.isnull(a.panel)then return end g.motionManager:shakeScreen(a.panel:getParent(),
+2,1,2/60,1,nil)end)end function playLabelRoll(a)if a._isClosing then return end local inst=UIEffectUtil.isInstant()local mt=math.max(0.05,0.5/UIEffectUtil.getSpeedScale())for b=1,4 do if(a.attr_add and a.attr_add[b])then local c=a["label_num"
+..b]if c and not tolua.isnull(c)then if inst then c:setText(a.attr_add[b])else local d={["label"]=c,["startNumber"]=0,["endNumber"]=a.attr_add[b],["motionTime"]=mt,["motionSection"]=10,[
+"maxScale"]=1.3}g.numberUtil:numberMotion(d)end end end end end function playAction12(a)a:setBlackBg(true)a:setOutSideClose(true)end function getName(a)return g.panelNameConst.heroProgressOk
+end function close(a)if a._isClosing then return end a._isClosing=true if a.stopAllActions then pcall(a.stopAllActions,a)end if a.panel and not tolua.isnull(a.panel)then pcall(a.panel.stopAllActions,a.panel)end if a.panel_add and not tolua.isnull(a.panel_add)then pcall(a.panel_add.stopAllActions,a.panel_add)end if a.label_des and not tolua.isnull(a.label_des)then pcall(a.label_des.stopAllActions,a.label_des)end if g.guideManager:getCurStepName()=="HeroProgressOkPanel"then g.guideManager:nextStep(a._guideDto)g.moduleManager.close(
 g.panelNameConst.formationHeroDetail)g.moduleManager.open(g.sceneNameConst.mainScene)end super.close(a)end function
-clear(a)g.numberUtil:killAllMotions()a:playFcTip()a._dialogLbl:dispose()if a.armature.class_name=="LihuiSprite"then a.armature:dispose()
-end a.heroInfo=nil g.guideManager:unregister(a)end function playFcTip(a)a.FormationTipUtil:showFcTip()end function
+clear(a)a._isClosing=true if a.stopAllActions then pcall(a.stopAllActions,a)end if a.panel and not tolua.isnull(a.panel)then pcall(a.panel.stopAllActions,a.panel)end if a.panel_add and not tolua.isnull(a.panel_add)then pcall(a.panel_add.stopAllActions,a.panel_add)end if a.label_des and not tolua.isnull(a.label_des)then pcall(a.label_des.stopAllActions,a.label_des)end g.numberUtil:killAllMotions()a:playFcTip()if a._dialogLbl then pcall(a._dialogLbl.dispose,a._dialogLbl)a._dialogLbl=nil end if a.armature and a.armature.class_name=="LihuiSprite"then pcall(a.armature.dispose,a.armature)
+end a.armature=nil a.heroInfo=nil g.guideManager:unregister(a)end function playFcTip(a)a.FormationTipUtil:showFcTip()end function
 getGuideName(a)return"HeroProgressOkPanel"end _B(_M,"guideProcess",556,"guideClear",108)end)_R(
 "game/modules/heroFormation/component/HeroProgressUIAdapter",function(...)module(...,seeall("lib.Class"),_PS)
 HeroProgressItemSlot=_RM"heroFormation.component.HeroProgressItemSlot"HeroProgressHeroSlot=_RM
@@ -2056,9 +2054,9 @@ a:updateStarLayout()return end local b=function()j=j+1 if d>j then if not m then
 "Image_staron"..k)b:setVisible(true)end k=k+1 if k>g.heroConst.HERO_STAR_MAX then for c=1,g.heroConst.HERO_STAR_MAX do
 local e=a.panel:getUIByName("Image_staron"..c)e:setVisible(false)end k=1 end p()end end local c=a.panel:getUIByName(
 string.format("Image_star%d",k))if d>1 then local e=CCArmature:create("zhanxingTX_bomb")c:addNode(e)local f=e:getAnimation()
-f:setSpeedScale(2)f:playWithIndex(0)f:setMovementEventCallFunc(function(a,b,c)if 1==b then e:removeFromParentAndCleanup(
+f:setSpeedScale(3.5)f:playWithIndex(0)f:setMovementEventCallFunc(function(a,b,c)if 1==b then e:removeFromParentAndCleanup(
 true)end end)AudioEngine.playEffectByID(g.soundConst.SOUND_TX_HERO_STAR_TEN)else AudioEngine.playEffectByID(g.soundConst.SOUND_TX_HERO_STAR)
-UIEffectUtil:playArmatureOnce("zhanxingTX_bomb",nil,ccp(0,0),0,c,1)end g.util:performWithDelay(a.panel,b,0.5)if k==g.heroConst.HERO_STAR_MAX
+UIEffectUtil:playArmatureOnce("zhanxingTX_bomb",nil,ccp(0,0),0,c,1)end g.util:performWithDelay(a.panel,b,0.18)if k==g.heroConst.HERO_STAR_MAX
 then AudioEngine.playEffectByID(g.soundConst.SOUND_TX_HERO_STAR_SKILL)local i,o=a:getCareerEffectName()UIEffectUtil:playArmatureOnce(
 i,o,ccp(0,0),0,a._img_bg,1)local q={}q["is_percent"]=true q["attr"]=h:getLevelUpAddBasisAttrsByPos(k)a:calclulateAllAdd(
 1,q)else local r=h:getLevelUpAddAttrsByPos(k)a:calclulateAllAdd(1,r)end if d-j==1 then n()end end p()end function

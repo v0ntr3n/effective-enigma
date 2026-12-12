@@ -246,14 +246,14 @@ local d=g.databaseManager.skillPetReader:getRowById(c)a:buildSkillIconQuality(d)
 function(b)local c=a.item.attrMap[b]if c then return c[1],c[2]-e[b][2],c[2]end return nil end,false)end function
 addArmatureFirst(a)local b=a:_creatArmture()b:setAnchorPoint(ccp(0.5,0.5))runDelayedFirstArmature(a,b,ccp(160,-120),nil,
 ccp(160,-20))end function addArmature(a)local b=a:_creatImage()b:setPosition(ccp(160,-120))b:setAnchorPoint(ccp(0.5,0.5))
-a.panel_hero:addChild(b)b:setVisible(false)local c=CCArray:create()c:addObject(CCDelayTime:create(62/60))c:addObject(
-CCCallFunc:create(function()b:setVisible(true)b:setScale(0.52)end))c:addObject(CCScaleTo:create(3/60,1))c:addObject(
-CCScaleTo:create(43/60,1.3))c:addObject(CCScaleTo:create(4/60,0.52))c:addObject(CCCallFunc:create(function()b:setVisible(
-false)a.armature:setVisible(true)end))b:runAction(CCSequence:create(c))end function _creatImage(a)local b=
+a.panel_hero:addChild(b)b:setVisible(false)local c=CCArray:create()c:addObject(CCDelayTime:create(UIEffectUtil.effSec(62)))c:addObject(
+CCCallFunc:create(function()if b and not tolua.isnull(b)then b:setVisible(true)b:setScale(0.52)end end))c:addObject(CCScaleTo:create(UIEffectUtil.effSec(3),1))c:addObject(
+CCScaleTo:create(UIEffectUtil.effSec(43),1.3))c:addObject(CCScaleTo:create(UIEffectUtil.effSec(4),0.52))c:addObject(CCCallFunc:create(function()if b and not tolua.isnull(b)then b:setVisible(
+false)end if a.armature and not tolua.isnull(a.armature)then a.armature:setVisible(true)end end))b:runAction(CCSequence:create(c))end function _creatImage(a)local b=
 PetArmatureView:new()if a.item["dbItem"]["lh_id"]then b:addLihui(a.item["dbItem"]["lh_id"])else b:addArmature(a.item[
 "dbItem"]["motion_id"])end return b end function playAction(a)UIEffectUtil:playScaleToAndFadeIn(a.title,134,143,2.7)if a.haveGift
 then UIEffectUtil:playFadeIn(a.image_bg_des,316,321)UIEffectUtil:playFadeIn(a.label_unlock,316,321)UIEffectUtil:delayDoCallback(
-a.label_des,321,function()a._dialogLbl:setText(a.des)end)end UIEffectUtil:playFadeIn(a.image_bg_attr,146,175,nil)
+a.label_des,321,function()if not a._isClosing and a._dialogLbl then a._dialogLbl:setText(a.des)end end)end UIEffectUtil:playFadeIn(a.image_bg_attr,146,175,nil)
 UIEffectUtil:playFadeIn(a.labelName1,160,166)a.pl_star2:setVisible(false)a.img_pointBig:setVisible(false)a.pl_star1_out:setVisible(
 false)UIEffectUtil:delayDoCallback(a.pl_star2,160,function()a.pl_star2:setVisible(true)local b=function()UIEffectUtil:playArmatureOnce(
 "chongwushengxingTX_bomb",nil,ccp(0,-10),23,a.pl_star1_out)UIEffectUtil:playScaleTo2(a.pl_star1_out,0.1,2.7,1,0,12,24)

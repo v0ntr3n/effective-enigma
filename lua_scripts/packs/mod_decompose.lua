@@ -689,8 +689,8 @@ lang("ui_216"))end end _B(_M,"clearRefineryItemIcon",2022,"clearIcon",3471,"onSh
 l)local n=CCRotateBy:create(c,360*d)local o=CCScaleTo:create(c,e)local p=CCArray:create()p:addObject(m)p:addObject(n)p:addObject(
 o)local q=CCSpawn:create(p)local r=CCArray:create()r:addObject(q)r:addObject(CCCallFunc:create(i))local s=CCSequence:create(
 r)k:runAction(s)end end end _B(_M,"composeEndEffect",7292)function composeEffect(a,b)local c=a:getCopyIcons()local d=a:addItemEffect(
-c)local e local f=15/60 local h=1 local i=1 local j=function()for a,b in ipairs(c)do b:removeFromParentAndCleanup(true)
-end end local k=CCDelayTime:create(15/60)local l=CCCallFunc:create(j)local m=CCSequence:createWithTwoActions(k,l)a:runAction(
+c)local e local f=g.uiEffectUtil.effSec(15)local h=1 local i=1 local j=function()for a,b in ipairs(c)do if b and not tolua.isnull(b)then b:removeFromParentAndCleanup(true)end
+end end local k=CCDelayTime:create(g.uiEffectUtil.effSec(15))local l=CCCallFunc:create(j)local m=CCSequence:createWithTwoActions(k,l)a:runAction(
 m)local n=function()local c=ccp(a.panel_armMove:getPosition())local d=function()a:composeEndEffect(e,c,b)end a:moveEffect(
 e,f,h,i,c,d)end g.util:armaturesPlayBackCall(d,function()e=a:addBallEffect(d)n()end)AudioEngine.playEffectByID(g.soundConst.SOUND_TX_WUJIANGLIANHUA_CL)
 end _B(_M,"removeIcons",1075,"dispose",4532)function getGuideName(a)return"ComposeItemPanel"end _B(_M,"unregGuide",635,
@@ -827,8 +827,8 @@ not g.spendManager:checkIsEnoughByInfo(a.currentSelectedItemPriceType,a.currentS
 end e=function()a.proxy:rebornTopAnimalInterFace(c[1].id)end end d=a.proxy:getRebornCheck(c,a.currentSelectedButton,b)f={
 type=a.currentSelectedButton,quality=a.proxy:checkHasHighQuality(),hasMoney={type=a.currentSelectedItemPriceType,price=a.currentSelectedItemPriceMoney}}
 g.moduleManager.open(g.panelNameConst.getRewardTip,{d,e,f})end function rebornEffect(a,b)local c="wujianglianhua_down"
-local d=CCArmature:create(c)d.name=c a.panel_effect:addNode(d)local e="wujianglianhua_up"local f=CCArmature:create(e)f.name
-=e f:setPosition(ccp(a.img_addPlus:getSize().width/2,a.img_addPlus:getSize().height/2))a.img_addPlus:addNode(f)a:clearIcon()
+local d=CCArmature:create(c)d.name=c g.uiEffectUtil.scaleArmatureOnce(d)a.panel_effect:addNode(d)local e="wujianglianhua_up"local f=CCArmature:create(e)f.name
+=e g.uiEffectUtil.scaleArmatureOnce(f)f:setPosition(ccp(a.img_addPlus:getSize().width/2,a.img_addPlus:getSize().height/2))a.img_addPlus:addNode(f)a:clearIcon()
 local h=function()b()end g.util:armaturesPlayBackCall({d,f},h)a.shakeScreen()end function onShowTip(a,b)local c=b.data
 and b.data.no_hero_destiny local d=a.proxy:rebornCheck(a.proxy:getSelectedItemsTb(),a.currentSelectedButton,c)
 AudioEngine.playEffectByID(g.soundConst.SOUND_TX_DECOMPOSE)a:rebornEffect(function()a:clearIcon()g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,
@@ -1234,7 +1234,7 @@ DecomposeConst.BUTTON_REFINERY_SPIRIT then b=lang"decompose_orange_spirit"elseif
 then b=lang"ui_1794"elseif a.currentSelectedButton==DecomposeConst.BUTTON_REFINERY_GOD_ANIMAL then b=lang"ui_2058"elseif
 a.currentSelectedButton==DecomposeConst.BUTTON_REFINERY_BROCHURE then b=lang"ui_2492"elseif a.currentSelectedButton==
 DecomposeConst.BUTTON_REFINERY_YANWU then b=lang"ui_4018"end g.alertSuspend:showAlert(string.format(lang
-"decompose_not_enough",b))end end function getEffectByName(a,b)local c=CCArmature:create(b)c.name=b return c end
+"decompose_not_enough",b))end end function getEffectByName(a,b)local c=CCArmature:create(b)c.name=b g.uiEffectUtil.scaleArmatureOnce(c)return c end
 function addEffect(a,b)local c={}for d,e in pairs(b)do local f=a:getEffectByName"wujianglianhua_down"local g=a:getEffectByName
 "wujianglianhua_up"table.insert(c,f)table.insert(c,g)f:setScale(a.iconScale)g:setScale(a.iconScale)if d<=a.num then a[
 "img_itemLight"..d]:addNode(f)a["img_add"..d]:addNode(g)g:setPosition(ccp(a["img_add"..d]:getContentSize().width/2,a[

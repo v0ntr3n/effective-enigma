@@ -32,20 +32,20 @@ f,h)if string.find(i,"%%")then d.endNumber=d.endNumber/100 d.strfmt="%d%%"end g.
 _M,"getSkillDes",6262,"getSkillValue",4143,"playEffect",7581,"playSkillAction",7939)function getName(a)return g.panelNameConst.furnaceAdvanceOkPanel
 end _B(_M,"close",2271)function _creatImage(a)local b=FurnaceIconEffect:new()b:setDbInfo(a.arm.dbItem)b:setScale(0.8)
 return b end function addArmature(a)local b=a:_creatImage()b:setPosition(ccp(170,80))a.panel_hero:addChild(b)b:setVisible(
-false)local c=function()b:setVisible(true)b:setScale(0.52*0.8)end local d=function()b:setVisible(false)local c=
+false)local c=function()if b and not tolua.isnull(b)then b:setVisible(true)b:setScale(0.52*0.8)end end local d=function()if a._isClosing or not a.panel_hero or tolua.isnull(a.panel_hero)then return end if b and not tolua.isnull(b)then b:setVisible(false)end local c=
 FurnaceIconEffect:new()c:setDbInfo(a.arm.dbItem,true)c:setScale(1.15*0.8)c:setPosition(ccp(160,100))a.panel_hero:addChild(
-c)end local e=CCArray:create()e:addObject(CCDelayTime:create(62/60))e:addObject(CCCallFunc:create(c))e:addObject(
-CCScaleTo:create(8/60,2))e:addObject(CCScaleTo:create(33/60,2.5))e:addObject(CCScaleTo:create(6/60,1))e:addObject(
+c)end local e=CCArray:create()e:addObject(CCDelayTime:create(UIEffectUtil.effSec(62)))e:addObject(CCCallFunc:create(c))e:addObject(
+CCScaleTo:create(UIEffectUtil.effSec(8),2))e:addObject(CCScaleTo:create(UIEffectUtil.effSec(33),2.5))e:addObject(CCScaleTo:create(UIEffectUtil.effSec(6),1))e:addObject(
 CCCallFunc:create(d))b:runAction(CCSequence:create(e))end function playAction(a)UIEffectUtil:playScaleToAndFadeIn(a.title,
 134,143,2.7)UIEffectUtil:playFadeIn(a.image_shadow,122,125)if(a.haveGift)then UIEffectUtil:playFadeIn(a.image_bg_des,316,
-321)UIEffectUtil:playFadeIn(a.label_unlock,316,321)local b=function()a._dialogLbl:setText(a.des)end UIEffectUtil:delayDoCallback(
+321)UIEffectUtil:playFadeIn(a.label_unlock,316,321)local b=function()if not a._isClosing and a._dialogLbl then a._dialogLbl:setText(a.des)end end UIEffectUtil:delayDoCallback(
 a.label_des,321,b)end UIEffectUtil:playFadeIn(a.image_bg_attr,146,175,nil)UIEffectUtil:playFadeIn(a.labelName1,160,166)
 UIEffectUtil:playFadeIn(a.labelName2,160,166)a.panel_add:setVisible(false)a.listView:setVisible(false)local c,d=a.listView:getPosition()
-a.listView:setPosition(ccp(c,d-40))if a.attr_add then local e=function()a.listView:setVisible(true)end local f=CCArray:create()
-f:addObject(CCDelayTime:create(206/60))f:addObject(CCCallFunc:create(e))f:addObject(CCSpawn:createWithTwoActions(
-CCFadeIn:create(7/60),CCMoveBy:create(7/60,ccp(0,55))))f:addObject(CCMoveBy:create(5/60,ccp(0,-22)))f:addObject(CCMoveBy:create(
-3/60,ccp(0,7)))f:addObject(CCCallFunc:create(function()a:playLabelRoll()end))a.listView:runAction(CCSequence:create(f))
-end UIEffectUtil:delayDoCallback(a.panel,112,function()g.motionManager:shakeScreen(a.panel:getParent(),2,1,2/60,1,nil)
+a.listView:setPosition(ccp(c,d-40))if a.attr_add then local e=function()if not a._isClosing and a.listView and not tolua.isnull(a.listView)then a.listView:setVisible(true)end end local f=CCArray:create()
+f:addObject(CCDelayTime:create(UIEffectUtil.effSec(206)))f:addObject(CCCallFunc:create(e))f:addObject(CCSpawn:createWithTwoActions(
+CCFadeIn:create(UIEffectUtil.effSec(7)),CCMoveBy:create(UIEffectUtil.effSec(7),ccp(0,55))))f:addObject(CCMoveBy:create(UIEffectUtil.effSec(5),ccp(0,-22)))f:addObject(CCMoveBy:create(
+UIEffectUtil.effSec(3),ccp(0,7)))f:addObject(CCCallFunc:create(function()if not a._isClosing then a:playLabelRoll()end end))a.listView:runAction(CCSequence:create(f))
+end UIEffectUtil:delayDoCallback(a.panel,112,function()if not a._isClosing and a.panel and not tolua.isnull(a.panel)then g.motionManager:shakeScreen(a.panel:getParent(),2,1,2/60,1,nil)end
 end)end end)_R("game/modules/furnace/FurnaceAdvancePanel",function(...)module(...,_SU"BasePanel",_PS)FurnaceIconEffect=
 _RM"furnace.component.FurnaceIconEffect"FurnaceProxy=_RM"furnace.FurnaceProxy"UIEffectUtil=_RU"UIEffectUtil"
 HeroGoldJieItem=_RM"heroGold.HeroGoldJieItem"ArmJiBanCell=_RU"itemsTipsUI.arm.components.ArmJiBanCell"

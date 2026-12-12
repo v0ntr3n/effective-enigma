@@ -40,12 +40,19 @@ return a._timerId==-1
 end
 function playTimerAction(a)
 a._curTextIndex=0;
+if not a._label or(tolua and tolua.isnull and tolua.isnull(a._label))then return end
+local uiEff=g and g.uiEffectUtil
+if uiEff and uiEff.isInstant and uiEff.isInstant()then
+a:quickShowEnd()
+return
+end
+local scale=(uiEff and uiEff.getSpeedScale and uiEff.getSpeedScale())or 1
 a._label:setText(" ")
-local b=CCDelayTime:create((a._typerGap or 4)/60)
+local b=CCDelayTime:create(math.max(0.005,(a._typerGap or 4)/(60*scale)))
 local c=CCCallFunc:create(function()
 a:_showNextText()
 if(a._curTextIndex>=#a._text)then
-a._label:stopAllActions()
+if a._label and not(tolua and tolua.isnull and tolua.isnull(a._label))then a._label:stopAllActions()end
 a:_typerEnd()
 end
 end)
@@ -54,8 +61,16 @@ end
 function _startTyper(a)
 a:clearTimer();
 a._curTextIndex=0;
+if not a._label or(tolua and tolua.isnull and tolua.isnull(a._label))then return end
+local uiEff=g and g.uiEffectUtil
+if uiEff and uiEff.isInstant and uiEff.isInstant()then
+a:quickShowEnd()
+return
+end
+local scale=(uiEff and uiEff.getSpeedScale and uiEff.getSpeedScale())or 1
 a._label:setText(" ")
-a._timerId=g.timerManager:addMsTimer(function()a:_showNextText()end,(a._typerGap or 4)*1000/60)
+local ms=math.max(8,((a._typerGap or 4)*1000)/(60*scale))
+a._timerId=g.timerManager:addMsTimer(function()a:_showNextText()end,ms)
 end
 function _getStringByIndex(a,b)
 local c=""
@@ -103,8 +118,10 @@ a._timerId=-1
 end
 function quickShowEnd(a)
 a:clearTimer()
+if a._text and a._label and not(tolua and tolua.isnull and tolua.isnull(a._label))then
 local b=a:_getStringByIndex(#a._text)
-a._label:setText(b)
+if a._label.setText then a._label:setText(b)end
+end
 a:_typerEnd()
 end
 function dispose(a)

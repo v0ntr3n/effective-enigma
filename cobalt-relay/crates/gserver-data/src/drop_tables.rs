@@ -421,7 +421,7 @@ const ARM_Q4: &[u32] = &[
     114_001, 114_002, 114_003, 124_001, 124_002, 124_003, 134_001, 134_002, 134_003, 144_001,
     144_002, 144_003,
 ];
-const ARM_Q5: &[u32] = &[
+pub(crate) const ARM_Q5: &[u32] = &[
     115_001, 115_002, 115_003, 115_004, 125_001, 125_002, 125_003, 125_004, 135_001, 135_002,
     135_003, 135_004, 145_001, 145_002, 145_003, 145_004,
 ];
@@ -433,7 +433,7 @@ const ARM_FRAG_Q4: &[u32] = &[
     3_114_001, 3_114_002, 3_114_003, 3_124_001, 3_124_002, 3_124_003, 3_134_001, 3_134_002,
     3_134_003, 3_144_001, 3_144_002, 3_144_003,
 ];
-const ARM_FRAG_Q5: &[u32] = &[
+pub(crate) const ARM_FRAG_Q5: &[u32] = &[
     3_115_001, 3_115_002, 3_115_003, 3_115_004, 3_125_001, 3_125_002, 3_125_003, 3_125_004,
     3_135_001, 3_135_002, 3_135_003, 3_135_004, 3_145_001, 3_145_002, 3_145_003, 3_145_004,
 ];
@@ -441,7 +441,7 @@ const ARM_FRAG_Q5: &[u32] = &[
 const TREASURE_Q4: &[u32] = &[
     184_001, 184_002, 184_003, 184_004, 194_001, 194_002, 194_003, 194_004,
 ];
-const TREASURE_Q5: &[u32] = &[
+pub(crate) const TREASURE_Q5: &[u32] = &[
     185_001, 185_002, 185_003, 185_004, 195_001, 195_002, 195_003, 195_004,
 ];
 const TREASURE_FRAG_Q4: &[u32] = &[
@@ -454,7 +454,7 @@ const TREASURE_FRAG_Q4: &[u32] = &[
     400_194_003,
     400_194_004,
 ];
-const TREASURE_FRAG_Q5: &[u32] = &[
+pub(crate) const TREASURE_FRAG_Q5: &[u32] = &[
     400_185_001,
     400_185_002,
     400_185_003,
@@ -533,7 +533,7 @@ const BROCHURE_FRAG_Q4: &[u32] = &[3_803_001, 3_803_002, 3_803_003, 3_803_004];
 const BROCHURE_FRAG_Q5: &[u32] = &[3_804_001, 3_804_002, 3_804_003, 3_804_004];
 const BROCHURE_FRAG_Q6: &[u32] = &[3_805_001, 3_805_002, 3_805_003, 3_805_004];
 
-fn push_items(
+pub(crate) fn push_items(
     out: &mut Vec<WeightedDropEntry>,
     tids: &[u32],
     min_qty: u64,
@@ -598,221 +598,10 @@ fn simple_spec(drop_id: u32, entries: Vec<WeightedDropEntry>) -> DropTableSpec {
     }
 }
 
-const TM_HERO_SOUL_Q4: &[u32] = &[
-    50_121, 50_122, 50_123, 50_124, 50_125, 50_126, 50_220, 50_221, 50_222, 50_223, 50_224, 50_225,
-    50_226, 50_227, 50_320, 50_321, 50_322, 50_323, 50_324, 50_325, 50_326, 50_419, 50_420, 50_421,
-    50_422, 50_423, 50_424, 50_425, 50_426,
-];
-const TM_HERO_SOUL_Q5: &[u32] = &[
-    50_103, 50_104, 50_105, 50_106, 50_107, 50_108, 50_109, 50_110, 50_203, 50_204, 50_205, 50_206,
-    50_207, 50_208, 50_209, 50_210, 50_303, 50_304, 50_305, 50_306, 50_307, 50_308, 50_309, 50_310,
-    50_403, 50_404, 50_405, 50_406, 50_407, 50_408, 50_409, 50_410,
-];
-const TM_HERO_SOUL_Q6: &[u32] = &[
-    50_101, 50_102, 50_201, 50_202, 50_301, 50_302, 50_401, 50_402,
-];
-
-const TM_ARM_Q6: &[u32] = &[
-    116_001, 116_002, 116_003, 116_004, 126_001, 126_002, 126_003, 126_004, 136_001, 136_002,
-    136_003, 136_004, 146_001, 146_002, 146_003, 146_004,
-];
-const TM_TREASURE_Q6: &[u32] = &[
-    186_001, 186_002, 186_003, 186_004, 196_001, 196_002, 196_003, 196_004,
-];
-const TM_JEWEL_Q4: &[u32] = &[
-    304_001, 304_002, 304_003, 304_004, 304_005, 304_006, 304_007, 304_008,
-];
-const TM_JEWEL_Q5: &[u32] = &[
-    305_010, 305_020, 305_101, 305_102, 305_103, 305_104, 305_105, 305_106,
-];
-const TM_JEWEL_Q6: &[u32] = &[
-    315_010, 315_020, 315_101, 315_102, 315_103, 315_104, 315_105, 315_106,
-];
-const TM_JEWEL_FRAG_Q4: &[u32] = &[
-    3_304_001, 3_304_002, 3_304_003, 3_304_004, 3_304_005, 3_304_006, 3_304_007, 3_304_008,
-];
-const TM_JEWEL_FRAG_Q5: &[u32] = &[
-    3_305_010, 3_305_020, 3_305_101, 3_305_102, 3_305_103, 3_305_104, 3_305_105, 3_305_106,
-];
-const TM_GODARM_Q4: &[u32] = &[
-    500_201, 500_202, 500_203, 500_204, 500_205, 500_206, 500_207, 500_208,
-];
-const TM_GODARM_Q5: &[u32] = &[
-    500_301, 500_302, 500_303, 500_304, 500_305, 500_306, 500_307, 500_308,
-];
-const TM_GODARM_Q6: &[u32] = &[
-    500_501, 500_502, 500_503, 500_504, 500_505, 500_506, 500_507, 500_508,
-];
-
-const TM_QUAL_RED: &[u32] = &[
-    10_029, 19_006, 10_031, 10_021, 10_022, 10_023, 10_024, 10_025, 10_026, 10_027, 10_028, 19_008,
-];
-const TM_QUAL_GOLD: &[u32] = &[
-    18_201, 18_202, 18_209, 18_210, 18_211, 18_215, 18_216, 18_219, 18_220, 18_221, 18_222, 18_223,
-    18_224,
-];
-const TM_QUAL_DARK_GOLD: &[u32] = &[
-    18_234, 18_235, 18_236, 18_239, 18_240, 19_032, 19_038, 19_039, 19_040, 19_041, 19_042, 19_043,
-];
-const TM_QUAL_PURPLE_GOLD: &[u32] = &[
-    19_062, 19_063, 19_071, 19_075, 19_076, 19_077, 19_078, 19_079, 19_083, 19_084, 19_087,
-];
-
-fn build_tm_treasure_box_table(drop_id: u32) -> Option<DropTableSpec> {
-    let (kind, lv) = match drop_id {
-        10_001..=10_010 => (1u8, (drop_id - 10_000) as u64),
-        11_001..=11_010 => (2u8, (drop_id - 11_000) as u64),
-        12_001..=12_010 => (3u8, (drop_id - 12_000) as u64),
-        13_001..=13_010 => (4u8, (drop_id - 13_000) as u64),
-        _ => return None,
-    };
-    let mut entries = Vec::new();
-    let mut pity = Vec::new();
-    match kind {
-        // Box 1 — Rương Nguyên Liệu (19178):
-        // "Mở nhận nguyên liệu bồi dưỡng Tướng, Trang Bị và Bạc." (NO gold/NB in Time Machine)
-        1 => {
-            let exp_book_tid = if lv >= 6 {
-                17_004 // Sách EXP-Cực
-            } else if lv >= 3 {
-                17_003 // Sách EXP-Cao
-            } else {
-                17_002 // Sách EXP-Trung
-            };
-            let refine_stone_tid = if lv >= 6 {
-                10_204 // Đá Luyện Cam
-            } else if lv >= 3 {
-                10_203 // Đá Tinh Luyện Tím
-            } else {
-                10_202 // Đá Tinh Luyện Lam
-            };
-            entries.push(WeightedDropEntry::currency(1, 25_000 * lv, 2_200));
-            entries.push(WeightedDropEntry::item(10_010, 6 + lv * 4, 2_200)); // Tiến Cấp Đơn
-            entries.push(WeightedDropEntry::item(exp_book_tid, 2 + lv, 1_800)); // Sách EXP
-            entries.push(WeightedDropEntry::item(refine_stone_tid, 3 + lv * 2, 1_400)); // Đá Tinh Luyện
-            entries.push(WeightedDropEntry::item(10_012, 3 + lv * 2, 1_000)); // Đá Luyện Trang Sức
-            entries.push(WeightedDropEntry::item(10_014, 3 + lv * 2, 800)); // Đá Tiến Cấp Bảo Vật
-            entries.push(WeightedDropEntry::item(19_007, 3 + lv * 2, 600)); // Đá Luyện Thần Binh
-            pity.push(WeightedDropEntry::item(17_004, 4 + lv * 2, 4_000));
-            pity.push(WeightedDropEntry::item(10_204, 6 + lv * 3, 3_000));
-            pity.push(WeightedDropEntry::item(10_010, 30 + lv * 10, 3_000));
-        }
-        // Box 2 — Rương Tăng Phẩm Chất (19179):
-        // "Mở nhận nguyên liệu tăng phẩm chất Tướng, Trang Bị."
-        2 => {
-            let (red_w, gold_w, dark_w, purple_w) = match lv {
-                1..=2 => (10_000u32, 0u32, 0u32, 0u32),
-                3..=5 => (5_500, 4_500, 0, 0),
-                6..=7 => (3_000, 4_000, 3_000, 0),
-                _ => (1_800, 3_000, 3_200, 2_000),
-            };
-            push_items(&mut entries, TM_QUAL_RED, 2 + lv, 4 + lv * 2, red_w);
-            push_items(&mut entries, TM_QUAL_GOLD, 1 + lv / 2, 3 + lv, gold_w);
-            push_items(
-                &mut entries,
-                TM_QUAL_DARK_GOLD,
-                1 + lv / 3,
-                2 + lv / 2,
-                dark_w,
-            );
-            push_items(&mut entries, TM_QUAL_PURPLE_GOLD, 1, 1 + lv / 4, purple_w);
-
-            let pity_pool = match lv {
-                1..=2 => TM_QUAL_RED,
-                3..=5 => TM_QUAL_GOLD,
-                6..=7 => TM_QUAL_DARK_GOLD,
-                _ => TM_QUAL_PURPLE_GOLD,
-            };
-            push_items(&mut pity, pity_pool, 3 + lv / 2, 5 + lv, 10_000);
-        }
-        // Box 3 — Rương Tướng (19180):
-        // "Mở có thể nhận Mảnh Võ Tướng." (Hero soul fragments 50xxx, NOT whole heroes)
-        3 => {
-            let (q4_w, q5_w, q6_w) = match lv {
-                1..=2 => (5_500u32, 4_000u32, 500u32),
-                3..=5 => (3_000, 5_200, 1_800),
-                6..=7 => (1_500, 5_000, 3_500),
-                _ => (500, 4_500, 5_000),
-            };
-            push_items(&mut entries, TM_HERO_SOUL_Q4, 3 + lv / 2, 5 + lv, q4_w);
-            push_items(&mut entries, TM_HERO_SOUL_Q5, 2 + lv / 2, 4 + lv / 2, q5_w);
-            push_items(&mut entries, TM_HERO_SOUL_Q6, 1 + lv / 4, 2 + lv / 3, q6_w);
-            if lv >= 4 {
-                push_items(&mut pity, TM_HERO_SOUL_Q6, 2 + lv / 3, 4 + lv / 2, 10_000);
-            } else {
-                push_items(&mut pity, TM_HERO_SOUL_Q5, 4 + lv, 6 + lv, 10_000);
-            }
-        }
-        // Box 4 — Rương Thần Binh (19181):
-        // "Mở nhận Thần Binh, Bảo Vật, Trang Sức, Trang Bị."
-        _ => {
-            let godarm_frag_q4: Vec<u32> = (1..=8).map(|s| 3_500_200 + s).collect();
-            let godarm_frag_q5: Vec<u32> = (1..=8).map(|s| 3_500_300 + s).collect();
-            let godarm_frag_q6: Vec<u32> = (1..=8).map(|s| 3_500_500 + s).collect();
-
-            // ~88% stackable fragments across all 4 categories + ~12% rare full pieces.
-            if lv <= 3 {
-                push_items(&mut entries, &godarm_frag_q4, 2, 4, 1_500);
-                push_items(&mut entries, &godarm_frag_q5, 1, 2, 700);
-                push_items(&mut entries, ARM_FRAG_Q4, 2, 4, 1_500);
-                push_items(&mut entries, ARM_FRAG_Q5, 1, 2, 700);
-                push_items(&mut entries, TREASURE_FRAG_Q4, 2, 4, 1_500);
-                push_items(&mut entries, TREASURE_FRAG_Q5, 1, 2, 700);
-                push_items(&mut entries, TM_JEWEL_FRAG_Q4, 2, 4, 1_500);
-                push_items(&mut entries, TM_JEWEL_FRAG_Q5, 1, 2, 700);
-                push_items(&mut entries, TM_GODARM_Q4, 1, 1, 300);
-                push_items(&mut entries, ARM_Q4, 1, 1, 300);
-                push_items(&mut entries, TREASURE_Q4, 1, 1, 300);
-                push_items(&mut entries, TM_JEWEL_Q4, 1, 1, 300);
-                push_items(&mut pity, TM_GODARM_Q5, 1, 1, 2_500);
-                push_items(&mut pity, ARM_Q5, 1, 1, 2_500);
-                push_items(&mut pity, TREASURE_Q5, 1, 1, 2_500);
-                push_items(&mut pity, TM_JEWEL_Q5, 1, 1, 2_500);
-            } else if lv <= 6 {
-                push_items(&mut entries, &godarm_frag_q5, 2, 4, 1_600);
-                push_items(&mut entries, &godarm_frag_q6, 1, 2, 600);
-                push_items(&mut entries, ARM_FRAG_Q5, 2, 4, 2_200);
-                push_items(&mut entries, TREASURE_FRAG_Q5, 2, 4, 2_200);
-                push_items(&mut entries, TM_JEWEL_FRAG_Q5, 2, 4, 2_200);
-                push_items(&mut entries, TM_GODARM_Q5, 1, 1, 300);
-                push_items(&mut entries, ARM_Q5, 1, 1, 300);
-                push_items(&mut entries, TREASURE_Q5, 1, 1, 300);
-                push_items(&mut entries, TM_JEWEL_Q5, 1, 1, 300);
-                push_items(&mut pity, TM_GODARM_Q6, 1, 1, 2_500);
-                push_items(&mut pity, TM_ARM_Q6, 1, 1, 2_500);
-                push_items(&mut pity, TM_TREASURE_Q6, 1, 1, 2_500);
-                push_items(&mut pity, TM_JEWEL_Q6, 1, 1, 2_500);
-            } else {
-                push_items(&mut entries, &godarm_frag_q5, 2, 4, 900);
-                push_items(&mut entries, &godarm_frag_q6, 1 + lv / 5, 3, 1_300);
-                push_items(&mut entries, ARM_FRAG_Q5, 3, 5, 2_200);
-                push_items(&mut entries, TREASURE_FRAG_Q5, 3, 5, 2_200);
-                push_items(&mut entries, TM_JEWEL_FRAG_Q5, 3, 5, 2_200);
-                push_items(&mut entries, TM_GODARM_Q6, 1, 1, 300);
-                push_items(&mut entries, TM_ARM_Q6, 1, 1, 300);
-                push_items(&mut entries, TM_TREASURE_Q6, 1, 1, 300);
-                push_items(&mut entries, TM_JEWEL_Q6, 1, 1, 300);
-                push_items(&mut pity, TM_GODARM_Q6, 1, 1, 2_500);
-                push_items(&mut pity, TM_ARM_Q6, 1, 1, 2_500);
-                push_items(&mut pity, TM_TREASURE_Q6, 1, 1, 2_500);
-                push_items(&mut pity, TM_JEWEL_Q6, 1, 1, 2_500);
-            }
-        }
-    }
-    Some(DropTableSpec {
-        drop_id,
-        roll_count_min: 1,
-        roll_count_max: 1,
-        pity_interval: 10,
-        pity_entries: pity,
-        entries,
-    })
-}
-
 /// Look up the complete weighted drop table for any authentic `drop_id`
 /// (`item_randgift`, `activity.db::box`, or `timeMachine_treasureBox_level`).
 pub fn lookup_drop_table(drop_id: u32) -> Option<DropTableSpec> {
-    if let Some(tm_box) = build_tm_treasure_box_table(drop_id) {
+    if let Some(tm_box) = crate::tm_box_drops::build_tm_treasure_box_table(drop_id) {
         return Some(tm_box);
     }
     let mut e = Vec::new();
@@ -1453,18 +1242,32 @@ mod tests {
                 "TM Box 2 lv={lv} must only drop quality-promotion materials"
             );
 
-            // Box 3 (Rương Tướng): hero soul fragments (50001..=60000), NEVER whole heroes (ptype == 6)
+            // Box 3 (Rương Tướng): ONLY Orange Q5 & Red Q6 hero soul fragments (zero Purple Q4!)
             let b3 = lookup_drop_table(12_000 + lv).unwrap();
             assert!(
-                b3.entries
-                    .iter()
-                    .chain(&b3.pity_entries)
-                    .all(|e| e.ptype == 4 && (50_001..=60_000).contains(&e.tid)),
-                "TM Box 3 lv={lv} must only drop hero soul fragments (50xxx)"
+                b3.entries.iter().chain(&b3.pity_entries).all(|e| {
+                    e.ptype == 4
+                        && (crate::tm_box_drops::TM_HERO_SOUL_Q5.contains(&e.tid)
+                            || crate::tm_box_drops::TM_HERO_SOUL_Q6.contains(&e.tid))
+                }),
+                "TM Box 3 lv={lv} must only drop authentic Q5/Q6 hero souls (no Q4 Purple)"
             );
 
-            // Box 4 (Rương Thần Binh): covers all 4 categories (GodArm, Arm, Treasure, Jewel)
+            // Box 4 (Rương Thần Binh): covers all 4 categories (GodArm, Arm, Treasure, Jewel) with ZERO Q4 Purple!
             let b4 = lookup_drop_table(13_000 + lv).unwrap();
+            assert!(
+                b4.entries.iter().chain(&b4.pity_entries).all(|e| {
+                    !ARM_Q4.contains(&e.tid)
+                        && !ARM_FRAG_Q4.contains(&e.tid)
+                        && !TREASURE_Q4.contains(&e.tid)
+                        && !TREASURE_FRAG_Q4.contains(&e.tid)
+                        && !(304_001..=304_999).contains(&e.tid)
+                        && !(3_304_001..=3_304_999).contains(&e.tid)
+                        && !(500_201..=500_208).contains(&e.tid)
+                        && !(3_500_201..=3_500_208).contains(&e.tid)
+                }),
+                "TM Box 4 lv={lv} must not drop Purple Q4 gear/fragments"
+            );
             let has_godarm = b4.entries.iter().any(|e| {
                 (3_500_001..=3_600_000).contains(&e.tid) || (500_001..=600_000).contains(&e.tid)
             });
