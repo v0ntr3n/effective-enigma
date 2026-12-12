@@ -339,6 +339,9 @@ pub fn assemble_ordered_caller_envelopes_for_method(
                     | "re.activityAllServerGift.buyGift"
                     | "halidomCollection.pushNormalPay"
                     | "activityTopAnimalRecharge.update"
+                    | "re.worldTrinity.refreshTeam"
+                    | "push.worldteam.startMatch"
+                    | "push.worldteam.doneBattle"
             )
         ) {
             post_pushes.push(p);

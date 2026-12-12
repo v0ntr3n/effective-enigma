@@ -11,12 +11,15 @@ mod clan_boss;
 mod fragseize_rob;
 mod guild_army_ops;
 mod helpers;
+mod rob_grain_ops;
 mod tivo_solo_modes;
 mod tivo_team_modes;
 mod trial_road;
+mod twins_battle_ops;
 mod world_arena_ops;
 mod world_rank_ops;
 mod world_territory_modes;
+mod world_trinity_and_team_ops;
 mod world_war_and_rob;
 
 pub(crate) use helpers::*;
@@ -41,7 +44,10 @@ pub(super) fn try_handle_pvp_cross_modes_rpc(
         .or_else(|| world_rank_ops::try_handle(ctx, req, m))
         .or_else(|| tivo_solo_modes::try_handle(ctx, req, m))
         .or_else(|| tivo_team_modes::try_handle(ctx, req, m))
+        .or_else(|| twins_battle_ops::try_handle(ctx, req, m))
+        .or_else(|| world_trinity_and_team_ops::try_handle(ctx, req, m))
         .or_else(|| guild_army_ops::try_handle(ctx, req, m))
         .or_else(|| world_territory_modes::try_handle(ctx, req, m))
+        .or_else(|| rob_grain_ops::try_handle(ctx, req, m))
         .or_else(|| world_war_and_rob::try_handle(ctx, req, m))
 }

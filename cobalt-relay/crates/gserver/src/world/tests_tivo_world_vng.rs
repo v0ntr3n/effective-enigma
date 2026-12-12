@@ -1429,3 +1429,599 @@ fn wave1_guild_point_grain_and_five_solo_tivo_modes_e2e() {
 
     let _ = std::fs::remove_dir_all(&data_dir);
 }
+
+#[test]
+fn wave2_team_tivo_and_world_modes_e2e() {
+    let data_dir = std::env::temp_dir().join(format!(
+        "gserver_wave2_tivo_world_{}_{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos()
+    ));
+    let _ = std::fs::remove_dir_all(&data_dir);
+    let ts = 1_797_250_000u64;
+    let pid = "wave2_tivo_world_pid";
+    let uid: u64;
+
+    {
+        let cfg = tivo_cfg(data_dir.clone());
+        let mapi = Arc::new(MapiService::new(HttpMapiConfig::default()));
+        let mut c = TivoClient::open(cfg, mapi);
+        uid = c.login_new(pid, "Wave2Hero", ts);
+
+        // --- 1. survival (#309) ---
+        let sv_en = c.ok("survival.getEnemyInfo", vec![], ts + 1);
+        assert!(sv_en
+            .get_field("player")
+            .and_then(|p| p.get_field("1"))
+            .is_some());
+        assert!(sv_en
+            .get_field("special")
+            .and_then(|s| s.get_field("1"))
+            .is_some());
+        let sv_atk = c.ok(
+            "survival.challenge",
+            vec![
+                Value::Int(1),
+                Value::Int(7_300_031),
+                Value::Int(3),
+                Value::Int(1),
+            ],
+            ts + 2,
+        );
+        assert!(matches!(sv_atk.get_field("result"), Some(Value::Bool(_))));
+        assert!(matches!(
+            sv_atk.get_field("battle"),
+            Some(Value::ByteArray(b)) if !b.is_empty()
+        ));
+        assert_eq!(
+            sv_atk
+                .get_field("enemy")
+                .and_then(|e| e.get_field("1"))
+                .and_then(|u| u.get_field("area"))
+                .and_then(Value::as_i64),
+            Some(3),
+            "survival.challenge must read areaId from arg[2]"
+        );
+        assert!(matches!(
+            sv_atk.get_field("buff"),
+            Some(Value::Array { dense, assoc }) if dense.is_empty() && assoc.is_empty()
+        ));
+        let sv_upd = c.ok("survival.updateFmt", vec![], ts + 3);
+        assert_eq!(
+            sv_upd.get_field("result").and_then(Value::as_str),
+            Some("OK")
+        );
+        assert!(sv_upd.get_field("update_fmt_time").is_some());
+        let sv_buf = c.ok("survival.getBuff", vec![], ts + 4);
+        assert_eq!(sv_buf.get_field("result"), Some(&Value::Bool(true)));
+        assert_eq!(
+            c.ok("survival.register", vec![], ts + 5)
+                .get_field("user")
+                .and_then(|u| u.get_field("is_register"))
+                .and_then(Value::as_i64),
+            Some(1)
+        );
+
+        // --- 2. worldperson (#309) ---
+        let wp0 = c.ok("worldperson.getInfo", vec![], ts + 10);
+        assert_eq!(
+            wp0.get_field("stage").and_then(Value::as_str),
+            Some("attack")
+        );
+        if let Some(Value::Array { dense, .. }) = wp0.get_field("enemies") {
+            assert_eq!(
+                dense[0].get_field("defeat"),
+                Some(&Value::Bool(false)),
+                "worldperson enemies[].defeat must be boolean false for Lua getAutoPos"
+            );
+        }
+        let wp_atk = c.ok("worldperson.attack", vec![Value::Int(0)], ts + 11);
+        let wp_delta = wp_atk
+            .get_field("score")
+            .and_then(Value::as_i64)
+            .unwrap_or(0);
+        assert!(
+            wp_delta == 50 || wp_delta == 15,
+            "delta score expected: {wp_delta}"
+        );
+        assert!(matches!(
+            wp_atk.get_field("battle_record"),
+            Some(Value::ByteArray(b)) if !b.is_empty()
+        ));
+        assert!(matches!(
+            wp_atk.get_field("data").and_then(|d| d.get_field("battle_record")),
+            Some(Value::ByteArray(b)) if !b.is_empty()
+        ));
+        let wp_box1 = c.ok("worldperson.receiveBox", vec![], ts + 12);
+        assert!(wp_box1.get_field("enemies").is_some());
+        // receiveBox is repeatable and resets defeated mask
+        let wp_box2 = c.ok("worldperson.receiveBox", vec![], ts + 13);
+        assert!(wp_box2.get_field("enemies").is_some());
+        assert_eq!(
+            c.ok("worldperson.fetchWinReward", vec![Value::Int(3)], ts + 14)
+                .as_str(),
+            Some("ok")
+        );
+        let wp1 = c.ok("worldperson.getInfo", vec![], ts + 15);
+        assert_eq!(
+            wp1.get_field("fetch_win_reward_info")
+                .and_then(|m| m.get_field("3")),
+            Some(&Value::Bool(true)),
+            "fetch_win_reward_info must be map {{ [need_num_str] = true }} for Lua pairs()"
+        );
+
+        // --- 3. twinsBattle (#309) ---
+        let tb_ct = c.ok("twinsBattle.createTeam", vec![], ts + 20);
+        assert_eq!(tb_ct.get_field("tid").and_then(Value::as_i64), Some(10_001));
+        assert!(tb_ct.get_field("va_team").is_some());
+        let tb_rob = c.ok("twinsBattle.autoInviteRobot", vec![], ts + 21);
+        assert!(tb_rob
+            .get_field("va_team")
+            .and_then(|t| t.get_field("2"))
+            .is_some());
+        assert_eq!(
+            c.ok("twinsBattle.ready", vec![], ts + 22).as_str(),
+            Some("ok")
+        );
+        let tb_reg = c.ok("twinsBattle.regTeam", vec![], ts + 23);
+        assert!(tb_reg.get_field("heroes").is_some() && tb_reg.get_field("formation").is_some());
+        let tb_atk = c.ok("twinsBattle.attack", vec![Value::Int(1)], ts + 24);
+        assert!(matches!(
+            tb_atk.get_field("battleRecord"),
+            Some(Value::ByteArray(b)) if !b.is_empty()
+        ));
+        assert!(tb_atk.get_field("point").is_some());
+        assert!(c
+            .ok("twinsBattle.sweep", vec![Value::Int(1)], ts + 25)
+            .get_field("reward")
+            .is_some());
+        assert!(c
+            .ok("twinsBattle.useItem", vec![Value::Int(1)], ts + 26)
+            .get_field("localItem")
+            .is_some());
+        assert!(c
+            .ok("twinsBattle.refreshBattleInfo", vec![], ts + 27)
+            .get_field("heroes")
+            .is_some());
+        let tb_brid = tb_atk
+            .get_field("brid")
+            .and_then(Value::as_i64)
+            .unwrap_or(0) as i32;
+        assert!(matches!(
+            c.ok("twinsBattle.getReportByBrid", vec![Value::Int(tb_brid)], ts + 28),
+            Value::ByteArray(b) if !b.is_empty()
+        ));
+        assert_eq!(
+            c.ok("twinsBattle.invite", vec![Value::Int(1)], ts + 29)
+                .as_str(),
+            Some("ok")
+        );
+        assert_eq!(
+            c.ok(
+                "twinsBattle.chat",
+                vec![Value::String("hi".into())],
+                ts + 29
+            )
+            .as_str(),
+            Some("ok")
+        );
+        assert!(c
+            .ok("twinsBattle.leaveTeamAfterReg", vec![], ts + 30)
+            .get_field("isReg")
+            .is_some());
+
+        // --- 4. worldTrinity (#309) ---
+        let wt_ct = c.ok("worldTrinity.createTeam", vec![], ts + 40);
+        assert!(wt_ct.get_field("1").is_some());
+        // autoInviteRobot must push re.worldTrinity.refreshTeam after main reply
+        let wt_rob_req = RpcRequest::new(
+            "worldTrinity.autoInviteRobot",
+            vec![],
+            c.s.session_token.clone(),
+            "wt_rob_cb",
+        );
+        let wt_rob_out = c.world.handle_rpc_at(&mut c.s, &wt_rob_req, ts + 41);
+        let wt_main = wt_rob_out
+            .caller_envelopes
+            .iter()
+            .position(|e| e.callback_name.as_deref() == Some("wt_rob_cb") && e.err == "ok")
+            .expect("worldTrinity.autoInviteRobot ok");
+        let wt_push = wt_rob_out
+            .caller_envelopes
+            .iter()
+            .position(|e| e.callback_name.as_deref() == Some("re.worldTrinity.refreshTeam"))
+            .expect("re.worldTrinity.refreshTeam push emitted");
+        assert!(wt_push > wt_main, "refreshTeam push must follow main reply");
+        assert!(wt_rob_out.caller_envelopes[wt_push]
+            .ret
+            .get_field("member")
+            .and_then(|m| m.get_field("3"))
+            .is_some());
+        let wt_reg = c.ok("worldTrinity.register", vec![], ts + 42);
+        assert_eq!(
+            wt_reg.get_field("tid").and_then(Value::as_i64),
+            Some(20_001)
+        );
+        assert!(c
+            .ok("worldTrinity.getTeamFormation", vec![], ts + 43)
+            .get_field("3")
+            .is_some());
+        let wt_m = c.ok("worldTrinity.matchEnemy", vec![], ts + 44);
+        assert!(wt_m
+            .get_field("br")
+            .and_then(|b| b.get_field("battleRecord"))
+            .is_some());
+        assert!(wt_m
+            .get_field("enemy")
+            .and_then(|e| e.get_field("va_member"))
+            .is_some());
+        c.ok("worldTrinity.getInviteList", vec![], ts + 45);
+        c.ok("worldTrinity.updateBattleInfo", vec![], ts + 45);
+        c.ok("worldTrinity.changeFormation", vec![], ts + 45);
+        c.ok("worldTrinity.getPromotionReport", vec![], ts + 45);
+        assert_eq!(
+            c.ok(
+                "worldTrinity.teamChat",
+                vec![Value::String("go".into())],
+                ts + 45
+            )
+            .as_str(),
+            Some("ok")
+        );
+
+        // --- 5. worldteam (#309) ---
+        let wtm0 = c.ok("worldteam.getWorldTeamInfo", vec![], ts + 50);
+        assert!(wtm0
+            .get_field("time_config")
+            .and_then(|t| t.get_field("attack_end_time"))
+            .is_some());
+        let wtm_ct = c.ok("worldteam.createTeam", vec![], ts + 51);
+        assert_eq!(
+            wtm_ct.get_field("tid").and_then(Value::as_i64),
+            Some(30_001)
+        );
+        assert!(wtm_ct.get_field("team_info").is_some());
+        let wtm_inv = c.ok("worldteam.oneKeyInvite", vec![], ts + 52);
+        assert!(wtm_inv.get_field("team_info").is_some());
+        // worldteam.start must push startMatch + doneBattle after main reply
+        let wtm_start_req = RpcRequest::new(
+            "worldteam.start",
+            vec![],
+            c.s.session_token.clone(),
+            "wtm_start_cb",
+        );
+        let wtm_out = c.world.handle_rpc_at(&mut c.s, &wtm_start_req, ts + 53);
+        let wtm_main = wtm_out
+            .caller_envelopes
+            .iter()
+            .position(|e| e.callback_name.as_deref() == Some("wtm_start_cb") && e.err == "ok")
+            .expect("worldteam.start ok");
+        let wtm_p1 = wtm_out
+            .caller_envelopes
+            .iter()
+            .position(|e| e.callback_name.as_deref() == Some("push.worldteam.startMatch"))
+            .expect("push.worldteam.startMatch emitted");
+        let wtm_p2 = wtm_out
+            .caller_envelopes
+            .iter()
+            .position(|e| e.callback_name.as_deref() == Some("push.worldteam.doneBattle"))
+            .expect("push.worldteam.doneBattle emitted");
+        assert!(wtm_p1 > wtm_main && wtm_p2 > wtm_main);
+        c.ok("worldteam.stop", vec![], ts + 54);
+        c.ok("worldteam.buyRewardNum", vec![Value::Int(1)], ts + 54);
+        c.ok("worldteam.setOpenStatus", vec![Value::Int(1)], ts + 54);
+        c.ok("worldteam.getGuildMember", vec![], ts + 54);
+
+        // --- 6. huntDeer (#311) ---
+        let hd0 = c.ok("huntDeer.getInfo", vec![], ts + 60);
+        assert_eq!(
+            hd0.get_field("chase_num").and_then(Value::as_i64),
+            Some(0),
+            "huntDeer chase_num is USED count (must start at 0, not 5)"
+        );
+        c.ok("huntDeer.buyChaseNum", vec![Value::Int(2)], ts + 61);
+        let hd1 = c.ok("huntDeer.getInfo", vec![], ts + 62);
+        assert_eq!(
+            hd1.get_field("buy_chase_num").and_then(Value::as_i64),
+            Some(2)
+        );
+        assert_eq!(
+            hd1.get_field("chase_num").and_then(Value::as_i64),
+            Some(0),
+            "buyChaseNum must NOT increment used chase_num"
+        );
+        let hd_city = c.ok("huntDeer.enterCity", vec![Value::Int(3)], ts + 63);
+        assert!(hd_city
+            .get_field("page_info")
+            .and_then(|m| m.get_field("1"))
+            .is_some());
+        let hd_pos = c.ok(
+            "huntDeer.getPositionInfo",
+            vec![Value::Int(3), Value::Int(1)],
+            ts + 64,
+        );
+        assert!(
+            hd_pos.get_field("ret").is_none(),
+            "getPositionInfo must be direct pos->user map"
+        );
+        assert!(hd_pos
+            .get_field("1")
+            .and_then(|u| u.get_field("uname"))
+            .is_some());
+        let hd_en = c.ok("huntDeer.getEnemyInfo", vec![], ts + 65);
+        assert!(hd_en.get_field("pid").is_some() && hd_en.get_field("city_id").is_some());
+        let hd_atk = c.ok(
+            "huntDeer.attack",
+            vec![Value::Int(1), Value::Int(1), Value::Int(3), Value::Int(2)],
+            ts + 66,
+        );
+        assert!(matches!(hd_atk.get_field("result"), Some(Value::Bool(_))));
+        assert_eq!(
+            hd_atk.get_field("is_chase"),
+            Some(&Value::Bool(false)),
+            "huntDeer.attack is_chase must be boolean false (0 is truthy in Lua)"
+        );
+        assert!(matches!(
+            hd_atk.get_field("br"),
+            Some(Value::ByteArray(b)) if !b.is_empty()
+        ));
+        assert!(hd_atk.get_field("newEnemy").is_some());
+        let hd_sw = c.ok("huntDeer.sweepEnemy", vec![], ts + 67);
+        assert!(hd_sw.get_field("old_score").is_some() && hd_sw.get_field("pid").is_some());
+
+        // --- 7. clanRobGrain (#311) ---
+        let crg_map = c.ok("clanRobGrain.getMapData", vec![], ts + 70);
+        assert!(
+            matches!(crg_map.get_field("cars"), Some(Value::Array { dense, .. }) if dense.len() >= 3)
+        );
+        let crg_ref = c.ok("clanRobGrain.refreshMap", vec![], ts + 71);
+        assert!(matches!(crg_ref, Value::Array { dense, .. } if dense.len() >= 3));
+        let crg_call = c.ok("clanRobGrain.callCar", vec![], ts + 72);
+        assert_eq!(
+            crg_call.get_field("car_tid").and_then(Value::as_i64),
+            Some(4)
+        );
+        let crg_dep = c.ok("clanRobGrain.depart", vec![], ts + 73);
+        assert!(crg_dep.get_field("myCart").is_some());
+        let crg_rob = c.ok("clanRobGrain.robGrain", vec![], ts + 74);
+        assert!(matches!(crg_rob.get_field("result"), Some(Value::Bool(_))));
+        assert!(matches!(
+            crg_rob.get_field("battleRecord"),
+            Some(Value::ByteArray(b)) if !b.is_empty()
+        ));
+        assert_eq!(
+            crg_rob.get_field("loss_rate").and_then(Value::as_i64),
+            Some(2_000)
+        );
+        assert!(c
+            .ok(
+                "clanRobGrain.getCarInfo",
+                vec![Value::Int(800_101)],
+                ts + 75
+            )
+            .get_field("car_id")
+            .is_some());
+        assert!(
+            matches!(c.ok("clanRobGrain.canOfferListSearch", vec![Value::Int(1)], ts + 75), Value::Array { dense, .. } if !dense.is_empty())
+        );
+        assert_eq!(
+            c.ok("clanRobGrain.offer", vec![Value::Int(800_201)], ts + 75)
+                .as_str(),
+            Some("ok")
+        );
+
+        // --- 8. crossServerRobGrain (#311) ---
+        let cs_q = c.ok("crossServerRobGrain.refreshCartQuality", vec![], ts + 80);
+        assert_eq!(
+            cs_q.get_field("data")
+                .and_then(|d| d.get_field("quality"))
+                .and_then(Value::as_i64),
+            Some(5)
+        );
+        let cs_map = c.ok("crossServerRobGrain.refreshMapInfo", vec![], ts + 81);
+        assert!(matches!(
+            cs_map.get_field("data").and_then(|d| d.get_field("self_cart")),
+            Some(Value::Array { dense, .. }) if dense.len() >= 2
+        ));
+        let cs_dep = c.ok("crossServerRobGrain.departSelfCart", vec![], ts + 82);
+        assert!(cs_dep
+            .get_field("data")
+            .and_then(|d| d.get_field("cart_id"))
+            .is_some());
+        let cs_rob = c.ok("crossServerRobGrain.robSelfCart", vec![], ts + 83);
+        assert!(matches!(
+            cs_rob.get_field("data").and_then(|d| d.get_field("battle_record")),
+            Some(Value::ByteArray(b)) if !b.is_empty()
+        ));
+        let cs_mrob = c.ok("crossServerRobGrain.robMultipleCart", vec![], ts + 84);
+        assert!(cs_mrob
+            .get_field("data")
+            .and_then(|d| d.get_field("winnerTeam"))
+            .is_some());
+        assert!(c
+            .ok(
+                "crossServerRobGrain.getCartInfo",
+                vec![Value::Int(900_101)],
+                ts + 85
+            )
+            .get_field("data")
+            .is_some());
+        assert!(c
+            .ok("crossServerRobGrain.checkDepart", vec![], ts + 85)
+            .get_field("data")
+            .is_some());
+        assert!(c
+            .ok("crossServerRobGrain.robMultipleCartCheck", vec![], ts + 85)
+            .get_field("data")
+            .is_some());
+        assert!(c
+            .ok("crossServerRobGrain.callTreasureCart", vec![], ts + 85)
+            .get_field("data")
+            .is_some());
+        assert!(c
+            .ok("crossServerRobGrain.checkTreasureCart", vec![], ts + 85)
+            .get_field("data")
+            .is_some());
+        assert!(c
+            .ok(
+                "crossServerRobGrain.refreshTreasureCartReward",
+                vec![],
+                ts + 85
+            )
+            .get_field("data")
+            .is_some());
+        assert!(c
+            .ok(
+                "crossServerRobGrain.getselfBattleDataByRecordId",
+                vec![Value::Int(0)],
+                ts + 85
+            )
+            .get_field("data")
+            .and_then(|d| d.get_field("battle_record"))
+            .is_some());
+        c.ok(
+            "crossServerRobGrain.getBattleFormation",
+            vec![Value::Int(1), Value::Int(1)],
+            ts + 85,
+        );
+
+        // --- 9. crossClanBattle (#311) ---
+        let ccb0 = c.ok(
+            "crossClanBattle.getMyInfo",
+            vec![Value::Int(uid as i32)],
+            ts + 90,
+        );
+        assert_eq!(ccb0.get_field("round").and_then(Value::as_i64), Some(1));
+        assert_eq!(ccb0.get_field("status").and_then(Value::as_i64), Some(1));
+        let ccb_reg = c.ok("crossClanBattle.register", vec![], ts + 91);
+        assert!(
+            ccb_reg
+                .get_field("register_time")
+                .and_then(Value::as_i64)
+                .unwrap_or(0)
+                >= ts as i64
+        );
+        assert_eq!(
+            c.ok("crossClanBattle.buyStreak", vec![], ts + 92).as_str(),
+            Some("ok")
+        );
+        assert_eq!(
+            c.ok("crossClanBattle.inspirate", vec![Value::Int(2)], ts + 93)
+                .as_str(),
+            Some("ok")
+        );
+        assert_eq!(
+            c.ok("crossClanBattle.getBetNum", vec![], ts + 94)
+                .get_field("num")
+                .and_then(Value::as_i64),
+            Some(0)
+        );
+        c.ok("crossClanBattle.getHisPromotionInfo", vec![], ts + 94);
+        c.ok("crossClanBattle.getGuildMemberInfo", vec![], ts + 94);
+        c.ok("crossClanBattle.saveCombatants", vec![], ts + 94);
+        c.ok("crossClanBattle.getPromotionTeamList", vec![], ts + 94);
+        c.ok("crossClanBattle.getPromotionBtl", vec![], ts + 94);
+        assert!(
+            matches!(c.ok("crossClanBattle.getRecordById", vec![Value::Int(0)], ts + 94), Value::ByteArray(b) if !b.is_empty())
+        );
+        c.ok("crossClanBattle.getCrashById", vec![Value::Int(1)], ts + 94);
+
+        // --- 10. countryWar (#311) ---
+        let cw_move = c.ok("countryWar.adjustPosition", vec![Value::Int(7)], ts + 100);
+        assert_eq!(
+            cw_move.as_str(),
+            Some("ok"),
+            "adjustPosition must return string ok"
+        );
+        let cw_city = c.ok("countryWar.getCityInfo", vec![Value::Int(7)], ts + 101);
+        assert!(cw_city.get_field("user_def").is_some() && cw_city.get_field("user_atk").is_some());
+        let cw_ua = c.ok(
+            "countryWar.userAttack",
+            vec![Value::Int(1), Value::Int(750_001)],
+            ts + 102,
+        );
+        assert!(
+            matches!(cw_ua, Value::ByteArray(b) if !b.is_empty()),
+            "userAttack returns raw bytes"
+        );
+        c.ok(
+            "countryWar.getFormationInfo",
+            vec![Value::Int(1), Value::Int(750_001)],
+            ts + 103,
+        );
+        let cw_msg = c.ok(
+            "countryWar.sendWorldMessage",
+            vec![Value::String("xung phong".into())],
+            ts + 103,
+        );
+        assert_eq!(
+            cw_msg.get_field("error_code").and_then(Value::as_i64),
+            Some(10_000)
+        );
+        assert_eq!(
+            c.ok("countryWar.receiveTaskRewardOneKey", vec![], ts + 104)
+                .as_str(),
+            Some("ok")
+        );
+        assert!(c
+            .err("countryWar.receiveTaskRewardOneKey", vec![], ts + 105)
+            .contains("already_claimed"));
+        let cw_tasks = c.ok("countryWar.getTaskInfo", vec![], ts + 106);
+        if let Value::Array { dense, .. } = cw_tasks {
+            assert!(!dense.is_empty());
+            assert_eq!(
+                dense[0].get_field("state").and_then(Value::as_i64),
+                Some(3),
+                "claimed countryWar task (1001..=1018) must emit state=3"
+            );
+        } else {
+            panic!("countryWar.getTaskInfo must return array");
+        }
+    }
+
+    // Cold SQLite restart verification across Wave 2 modes
+    {
+        let cfg = tivo_cfg(data_dir.clone());
+        let mapi = Arc::new(MapiService::new(HttpMapiConfig::default()));
+        let mut c = TivoClient::open(cfg, mapi);
+        c.relogin(pid, uid, ts + 400);
+
+        let hd = c.ok("huntDeer.getInfo", vec![], ts + 401);
+        assert_eq!(
+            hd.get_field("buy_chase_num").and_then(Value::as_i64),
+            Some(2)
+        );
+        assert_eq!(hd.get_field("chase_num").and_then(Value::as_i64), Some(1));
+        let ccb = c.ok(
+            "crossClanBattle.getMyInfo",
+            vec![Value::Int(uid as i32)],
+            ts + 402,
+        );
+        assert_eq!(
+            ccb.get_field("buy_streak_num").and_then(Value::as_i64),
+            Some(1)
+        );
+        assert_eq!(ccb.get_field("ins_num").and_then(Value::as_i64), Some(1));
+        assert!(
+            ccb.get_field("register_time")
+                .and_then(Value::as_i64)
+                .unwrap_or(0)
+                >= ts as i64
+        );
+        let crg = c.ok("clanRobGrain.getMyInfo", vec![], ts + 403);
+        assert_eq!(crg.get_field("car_tid").and_then(Value::as_i64), Some(4));
+        assert!(crg.get_field("myCart").is_some());
+        let cw = c.ok("countryWar.getInfo", vec![], ts + 404);
+        assert_eq!(
+            cw.get_field("user")
+                .and_then(|u| u.get_field("city_id"))
+                .and_then(Value::as_i64),
+            Some(7)
+        );
+    }
+
+    let _ = std::fs::remove_dir_all(&data_dir);
+}
