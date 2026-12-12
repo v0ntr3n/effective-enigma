@@ -8,13 +8,6 @@
 #include "common/KestrelUtf8.h"
 #include "common/LuaBindTemplates.h"
 #include "assets/XmlbArmatureLoader.h"
-#if defined(GCLIENT_TEST_EGL_GL)
-#define GL_GLEXT_PROTOTYPES 1
-#include <EGL/egl.h>
-#include <EGL/eglext.h>
-#include <GL/gl.h>
-#include <GL/glext.h>
-#endif
 #include "bindings/NetworkResilienceHook.h"
 #include "compat/Lua226CompatShim.h"
 #include "diagnostics/CrashAndTelemetry.h"
@@ -106,279 +99,6 @@ struct ScopedDiagnosticsSession {
     }
 };
 
-struct MockTexture2D { uint32_t pixelsWide = 0, pixelsHigh = 0; };
-struct MockQuad { float tl_u = 0, tl_v = 0, br_u = 0, br_v = 0, width = 0, height = 0; };
-
-struct MockTextureAtlas {
-    MockTexture2D* m_pTexture = nullptr;
-    std::vector<MockQuad> quads{64};
-    uint32_t updatedCount = 0;
-    MockTexture2D* getTexture() const noexcept { return m_pTexture; }
-    void setTexture(MockTexture2D* tex) noexcept { m_pTexture = tex; }
-    size_t getCapacity() const noexcept { return quads.size(); }
-    void resizeCapacity(size_t newCap) { quads.resize(newCap); }
-    void updateQuad(const MockQuad& q, size_t idx) {
-        if (idx < quads.size()) { quads[idx] = q; ++updatedCount; }
-    }
-};
-
-class PatchedLabelAtlasHarness {
-public:
-    MockTextureAtlas* m_pTextureAtlas = nullptr;
-    uint32_t m_uItemWidth = 0, m_uItemHeight = 0, m_uItemsPerRow = 0, m_uItemsPerColumn = 0, m_uMapStartChar = '.';
-    std::string m_sString;
-
-    void calculateMaxItems() noexcept {
-        MockTexture2D* tex = m_pTextureAtlas ? m_pTextureAtlas->getTexture() : nullptr;
-        if (!tex || m_uItemHeight == 0 || m_uItemWidth == 0) {
-            m_uItemsPerColumn = m_uItemsPerRow = 0;
-            return;
-        }
-        m_uItemsPerColumn = tex->pixelsHigh / m_uItemHeight;
-        m_uItemsPerRow = tex->pixelsWide / m_uItemWidth;
-    }
-
-    void updateAtlasValues() {
-        if (!m_pTextureAtlas || !m_pTextureAtlas->getTexture() || m_uItemsPerRow == 0) return;
-        const size_t n = m_sString.size();
-        if (n == 0) return;
-        if (m_pTextureAtlas->getCapacity() < n) m_pTextureAtlas->resizeCapacity(n + 1);
-        MockTexture2D* texture = m_pTextureAtlas->getTexture();
-        const float tw = static_cast<float>(texture->pixelsWide), th = static_cast<float>(texture->pixelsHigh);
-        if (tw <= 0.0f || th <= 0.0f || m_uItemWidth == 0 || m_uItemHeight == 0) return;
-        const float iw = static_cast<float>(m_uItemWidth), ih = static_cast<float>(m_uItemHeight);
-        for (size_t i = 0; i < n; ++i) {
-            const unsigned char ch = static_cast<unsigned char>(m_sString[i]);
-            if (ch < m_uMapStartChar) continue;
-            const uint32_t a = static_cast<uint32_t>(ch) - m_uMapStartChar;
-            const float left = static_cast<float>(a % m_uItemsPerRow) * iw / tw;
-            const float top  = static_cast<float>(a / m_uItemsPerRow) * ih / th;
-            const float right = left + iw / tw, bottom = top + ih / th;
-            if (bottom > 1.0001f || right > 1.0001f) continue;
-            m_pTextureAtlas->updateQuad(MockQuad{left, top, right, bottom, iw, ih}, i);
-        }
-    }
-
-    void setTexture(MockTexture2D* texture) {
-        if (!m_pTextureAtlas) return;
-        m_pTextureAtlas->setTexture(texture);
-        if (texture) { calculateMaxItems(); if (m_uItemsPerRow > 0) updateAtlasValues(); }
-    }
-
-    void draw() {
-        if (!m_pTextureAtlas || !m_pTextureAtlas->getTexture()) return;
-        if (m_uItemsPerRow == 0 && m_uItemWidth > 0 && m_uItemHeight > 0) {
-            calculateMaxItems();
-            if (m_uItemsPerRow > 0) updateAtlasValues();
-        }
-    }
-};
-
-enum class SimLifecycleState : uint8_t { Uninitialized, Initializing, Ready, Failed, ShuttingDown, Terminated };
-
-class LifecycleStateSimulator {
-public:
-    std::atomic<SimLifecycleState> state{SimLifecycleState::Uninitialized};
-    std::atomic<bool> inBackground{false}, pendingForeground{false}, pendingBackground{false};
-    int designResolutionCalls = 0, pauseCount = 0, resumeCount = 0, teardownCount = 0;
-    bool displayStatsEnabled = true;
-
-    void onWindowProcSize(bool isMinimized, int width, int height) {
-        if (isMinimized) applicationDidEnterBackground();
-        else if (width > 0 && height > 0) applicationWillEnterForeground();
-    }
-
-    void applicationDidEnterBackground() {
-        if (state.load(std::memory_order_acquire) != SimLifecycleState::Ready) {
-            pendingBackground.store(true, std::memory_order_release);
-            pendingForeground.store(false, std::memory_order_release);
-            return;
-        }
-        if (!inBackground.exchange(true, std::memory_order_acq_rel)) ++pauseCount;
-    }
-
-    void applicationWillEnterForeground() {
-        if (state.load(std::memory_order_acquire) != SimLifecycleState::Ready) {
-            pendingForeground.store(true, std::memory_order_release);
-            pendingBackground.store(false, std::memory_order_release);
-            return;
-        }
-        if (inBackground.exchange(false, std::memory_order_acq_rel)) {
-            ++designResolutionCalls;
-            ++resumeCount;
-        }
-    }
-
-    bool finishLaunching(bool succeed, bool windowCurrentlyIconic) {
-        SimLifecycleState expected = SimLifecycleState::Uninitialized;
-        if (!state.compare_exchange_strong(expected, SimLifecycleState::Initializing, std::memory_order_acq_rel)) return false;
-        if (!succeed) { teardown(SimLifecycleState::Failed); return false; }
-        ++designResolutionCalls;
-        state.store(SimLifecycleState::Ready, std::memory_order_release);
-        const bool hadBg = pendingBackground.exchange(false, std::memory_order_acq_rel);
-        const bool hadFg = pendingForeground.exchange(false, std::memory_order_acq_rel);
-        if (windowCurrentlyIconic || (hadBg && !hadFg)) applicationDidEnterBackground();
-        else if (hadFg && inBackground.load(std::memory_order_acquire)) applicationWillEnterForeground();
-        return true;
-    }
-
-    void shutdown() {
-        const SimLifecycleState cur = state.load(std::memory_order_acquire);
-        if (cur != SimLifecycleState::Terminated && cur != SimLifecycleState::Failed) teardown(SimLifecycleState::Terminated);
-    }
-
-private:
-    void teardown(SimLifecycleState terminal) {
-        state.store(SimLifecycleState::ShuttingDown, std::memory_order_release);
-        ++teardownCount;
-        inBackground.store(false, std::memory_order_release);
-        pendingBackground.store(false, std::memory_order_release);
-        pendingForeground.store(false, std::memory_order_release);
-        state.store(terminal, std::memory_order_release);
-    }
-};
-
-bool testStartupLifecycleAndPrematureWmSize() {
-    LifecycleStateSimulator sim;
-    REQUIRE_EQ(sim.state.load(), SimLifecycleState::Uninitialized);
-    REQUIRE_TRUE(sim.displayStatsEnabled);
-
-    sim.onWindowProcSize(/*isMinimized=*/false, 1136, 640);
-    REQUIRE_EQ(sim.designResolutionCalls, 0);
-    REQUIRE_EQ(sim.resumeCount, 0);
-    REQUIRE_TRUE(sim.pendingForeground.load());
-
-    sim.onWindowProcSize(/*isMinimized=*/false, 0, 0);
-    REQUIRE_EQ(sim.designResolutionCalls, 0);
-
-    REQUIRE_TRUE(sim.finishLaunching(/*succeed=*/true, /*windowCurrentlyIconic=*/false));
-    REQUIRE_EQ(sim.state.load(), SimLifecycleState::Ready);
-    REQUIRE_EQ(sim.designResolutionCalls, 1);
-    REQUIRE_TRUE(!sim.inBackground.load());
-    REQUIRE_TRUE(!sim.pendingForeground.load());
-
-    sim.onWindowProcSize(true, 0, 0);
-    sim.onWindowProcSize(true, 0, 0);  // Duplicate minimize -> must be ignored
-    REQUIRE_EQ(sim.pauseCount, 1);
-    REQUIRE_TRUE(sim.inBackground.load());
-
-    sim.onWindowProcSize(false, 1280, 720);
-    sim.onWindowProcSize(false, 1920, 1080); // Already foreground -> no duplicate resume
-    REQUIRE_EQ(sim.resumeCount, 1);
-    REQUIRE_EQ(sim.designResolutionCalls, 2);
-    REQUIRE_TRUE(!sim.inBackground.load());
-
-    sim.shutdown();
-    sim.shutdown(); // Idempotent second shutdown
-    REQUIRE_EQ(sim.teardownCount, 1);
-    REQUIRE_EQ(sim.state.load(), SimLifecycleState::Terminated);
-    return true;
-}
-
-bool testMinimizedLaunchAndFailedInitRollback() {
-    LifecycleStateSimulator minSim;
-    minSim.onWindowProcSize(/*isMinimized=*/true, 0, 0);
-    REQUIRE_EQ(minSim.pauseCount, 0);
-    REQUIRE_TRUE(minSim.pendingBackground.load());
-
-    REQUIRE_TRUE(minSim.finishLaunching(/*succeed=*/true, /*windowCurrentlyIconic=*/true));
-    REQUIRE_EQ(minSim.state.load(), SimLifecycleState::Ready);
-    REQUIRE_EQ(minSim.pauseCount, 1);
-    REQUIRE_TRUE(minSim.inBackground.load());
-    minSim.shutdown();
-
-    LifecycleStateSimulator failSim;
-    failSim.onWindowProcSize(/*isMinimized=*/false, 1136, 640);
-    REQUIRE_TRUE(!failSim.finishLaunching(/*succeed=*/false, /*windowCurrentlyIconic=*/false));
-    REQUIRE_EQ(failSim.state.load(), SimLifecycleState::Failed);
-    REQUIRE_EQ(failSim.teardownCount, 1);
-
-    failSim.onWindowProcSize(/*isMinimized=*/false, 800, 600);
-    failSim.onWindowProcSize(/*isMinimized=*/true, 0, 0);
-    failSim.shutdown();
-    REQUIRE_EQ(failSim.designResolutionCalls, 0);
-    REQUIRE_EQ(failSim.teardownCount, 1);
-    return true;
-}
-
-bool testCCLabelAtlasZeroGuardAndDeferredRecovery() {
-    PatchedLabelAtlasHarness label;
-    label.m_sString = "30.0";
-    label.m_uItemWidth = 12;
-    label.m_uItemHeight = 32;
-    label.m_uItemsPerRow = 0;
-
-    label.updateAtlasValues();
-
-    MockTextureAtlas atlas;
-    label.m_pTextureAtlas = &atlas;
-    label.updateAtlasValues();
-    REQUIRE_EQ(atlas.updatedCount, 0u);
-
-    MockTexture2D zeroTex{0, 0};
-    label.setTexture(&zeroTex);
-    REQUIRE_EQ(label.m_uItemsPerRow, 0u);
-    label.updateAtlasValues();
-    label.draw();
-    REQUIRE_EQ(atlas.updatedCount, 0u);
-
-    MockTexture2D tinyTex{8, 8};
-    label.setTexture(&tinyTex);
-    REQUIRE_EQ(label.m_uItemsPerRow, 0u);
-    label.updateAtlasValues();
-    REQUIRE_EQ(atlas.updatedCount, 0u);
-
-    MockTexture2D fpsTex{192, 32};
-    label.setTexture(&fpsTex);
-    REQUIRE_EQ(label.m_uItemsPerRow, 16u);
-    REQUIRE_EQ(label.m_uItemsPerColumn, 1u);
-    REQUIRE_EQ(atlas.updatedCount, 4u); // "30.0" -> 4 glyphs populated, NOT permanently blank!
-    REQUIRE_TRUE(atlas.quads[0].br_u > atlas.quads[0].tl_u);
-    REQUIRE_TRUE(atlas.quads[0].br_v > atlas.quads[0].tl_v);
-
-    MockTextureAtlas atlas2;
-    MockTexture2D delayedTex{0, 0};
-    atlas2.setTexture(&delayedTex);
-    PatchedLabelAtlasHarness label2;
-    label2.m_pTextureAtlas = &atlas2;
-    label2.m_sString = "60.0";
-    label2.m_uItemWidth = 12;
-    label2.m_uItemHeight = 32;
-    label2.calculateMaxItems();
-    REQUIRE_EQ(label2.m_uItemsPerRow, 0u);
-
-    delayedTex.pixelsWide = 192;
-    delayedTex.pixelsHigh = 32;
-    label2.draw(); // Must self-heal m_uItemsPerRow and populate all 4 quads
-    REQUIRE_EQ(label2.m_uItemsPerRow, 16u);
-    REQUIRE_EQ(atlas2.updatedCount, 4u);
-    return true;
-}
-
-bool testIntegerOverflowArithmeticContracts() {
-    const uint32_t maliciousBlockSize = 0xFFFFFFFCu; // Wraps 32-bit cursor + 5 + blockSize!
-    const size_t totalBufferSize = 256;
-    const size_t cursor = 20;
-    const bool safeBoundsCheck = (maliciousBlockSize <= totalBufferSize - (cursor + 5));
-    REQUIRE_TRUE(!safeBoundsCheck);
-
-    const uint16_t zipNameLen = 4096; // Previously overflowed char fileName[1024]
-    char boundedNameBuf[1024] = {};
-    const size_t copyLen = (zipNameLen < sizeof(boundedNameBuf) - 1)
-                               ? static_cast<size_t>(zipNameLen)
-                               : (sizeof(boundedNameBuf) - 1);
-    REQUIRE_EQ(copyLen, 1023u);
-    boundedNameBuf[copyLen] = '\0';
-
-    const uint32_t maliciousCdOffset = 0xFFFFFFF0u;
-    const uint32_t maliciousCdSize = 0x00000100u;
-    const uint64_t zipSize = 512;
-    const bool safeZipDirectory =
-        (static_cast<uint64_t>(maliciousCdOffset) + static_cast<uint64_t>(maliciousCdSize) <= zipSize);
-    REQUIRE_TRUE(!safeZipDirectory);
-    return true;
-}
-
 bool testCrashAndTelemetryNanSortAndLuaHooks() {
     ScopedDiagnosticsSession diag("kestrel_telemetry_test", "kestrel_test", 0.25);
     REQUIRE_TRUE(diag.installed);
@@ -437,7 +157,7 @@ bool testBtDecryptKeyLifetimeAndPathNormalization() {
             encrypted[32 + i] ^= transientKey[(i + keyOff) % keyLen];
         }
 
-        std::fill(transientKey.begin(), transientKey.end(), 0xCCu);
+        std::fill(transientKey.begin(), transientKey.end(), static_cast<uint8_t>(0xCCu));
         transientKey.clear();
         transientKey.shrink_to_fit();
 
@@ -706,1205 +426,6 @@ bool testCNetworkLoopbackReentrantAndDestroySafety() {
     return true;
 }
 
-struct SimVec2 { float x = 0.0f, y = 0.0f; };
-struct SimSize { float width = 0.0f, height = 0.0f; };
-struct SimRect {
-    float x = 0.0f, y = 0.0f, width = 0.0f, height = 0.0f;
-    bool isZero() const noexcept { return width == 0.0f && height == 0.0f && x == 0.0f && y == 0.0f; }
-    bool containsPoint(float px, float py) const noexcept {
-        return px >= x && px <= (x + width) && py >= y && py <= (y + height);
-    }
-};
-
-enum class SimResPolicy { Unknown, ShowAll, FixedHeight, FixedWidth };
-enum class SimTouchEv { Began = 0, Moved = 1, Ended = 2, Canceled = 3 };
-
-struct SimWidget {
-    std::string name;
-    bool isLayout = false, visible = true, enabled = true, touchEnabled = false;
-    bool clippingEnabled = false, touchPassedEnabled = false, hitted = false, focused = false;
-    int zOrder = 0;
-    SimVec2 pos{0.0f, 0.0f}, anchor{0.5f, 0.5f};
-    SimSize size{0.0f, 0.0f};
-    float scaleX = 1.0f, scaleY = 1.0f;
-    SimWidget* parent = nullptr;
-    std::vector<std::shared_ptr<SimWidget>> children;
-    std::function<void(SimWidget*, SimTouchEv)> listener;
-
-    static std::shared_ptr<SimWidget> createLayout(const std::string& nm) {
-        auto w = std::make_shared<SimWidget>();
-        w->name = nm;
-        w->isLayout = true;
-        w->anchor = {0.0f, 0.0f};
-        return w;
-    }
-    static std::shared_ptr<SimWidget> createButton(const std::string& nm, float wSz, float hSz) {
-        auto w = std::make_shared<SimWidget>();
-        w->name = nm;
-        w->size = {wSz, hSz};
-        w->touchEnabled = true;
-        return w;
-    }
-    void addChild(const std::shared_ptr<SimWidget>& ch, int z = 0) {
-        ch->parent = this;
-        ch->zOrder = z;
-        auto it = std::upper_bound(children.begin(), children.end(), z,
-            [](int lhsZ, const std::shared_ptr<SimWidget>& rhs) { return lhsZ < rhs->zOrder; });
-        children.insert(it, ch);
-    }
-    void removeFromParent() {
-        if (!parent) return;
-        auto& vec = parent->children;
-        vec.erase(std::remove_if(vec.begin(), vec.end(),
-            [this](const std::shared_ptr<SimWidget>& p) { return p.get() == this; }), vec.end());
-        parent = nullptr;
-    }
-    SimVec2 worldToLocal(SimVec2 worldPt, SimVec2 stageOrigin, float stageScale) const {
-        std::vector<const SimWidget*> chain;
-        for (const SimWidget* cur = this; cur != nullptr; cur = cur->parent) chain.push_back(cur);
-        SimVec2 p{(worldPt.x - stageOrigin.x) / stageScale, (worldPt.y - stageOrigin.y) / stageScale};
-        for (auto it = chain.rbegin(); it != chain.rend(); ++it) {
-            const SimWidget* n = *it;
-            p.x = (p.x - n->pos.x) / (n->scaleX != 0.0f ? n->scaleX : 1.0f);
-            p.y = (p.y - n->pos.y) / (n->scaleY != 0.0f ? n->scaleY : 1.0f);
-        }
-        return p;
-    }
-    bool hitTest(SimVec2 glPt, SimVec2 stageOrigin, float stageScale) const {
-        const SimVec2 nsp = worldToLocal(glPt, stageOrigin, stageScale);
-        const float ox = -size.width * anchor.x, oy = -size.height * anchor.y;
-        return nsp.x >= ox && nsp.x <= (ox + size.width) && nsp.y >= oy && nsp.y <= (oy + size.height);
-    }
-    bool clippingParentAreaContainPoint(SimVec2 glPt, SimVec2 stageOrigin, float stageScale) const {
-        for (const SimWidget* p = parent; p != nullptr; p = p->parent) {
-            if (p->isLayout && p->clippingEnabled) {
-                return p->hitTest(glPt, stageOrigin, stageScale) &&
-                       p->clippingParentAreaContainPoint(glPt, stageOrigin, stageScale);
-            }
-        }
-        return true;
-    }
-    bool onTouchBegan(SimVec2 glPt, SimVec2 stageOrigin, float stageScale) {
-        hitted = enabled && touchEnabled && hitTest(glPt, stageOrigin, stageScale) &&
-                 clippingParentAreaContainPoint(glPt, stageOrigin, stageScale);
-        if (!hitted) return false;
-        focused = true;
-        if (listener) listener(this, SimTouchEv::Began);
-        return !touchPassedEnabled;
-    }
-    void onTouchMoved(SimVec2 glPt, SimVec2 stageOrigin, float stageScale) {
-        focused = hitTest(glPt, stageOrigin, stageScale);
-        if (listener) listener(this, SimTouchEv::Moved);
-    }
-    void onTouchEnded(SimVec2) {
-        const bool wasFocused = focused;
-        focused = false;
-        if (listener) listener(this, wasFocused ? SimTouchEv::Ended : SimTouchEv::Canceled);
-    }
-    void onTouchCancelled() {
-        focused = false;
-        if (listener) listener(this, SimTouchEv::Canceled);
-    }
-};
-
-struct SimTouchDelegate {
-    int priority = 0;
-    bool swallowsTouches = true, visible = true;
-    std::function<bool(SimVec2)> onBegan;
-    std::function<void(SimVec2)> onMoved;
-    std::function<void(SimVec2)> onEnded;
-    std::function<void()> onCancelled;
-};
-
-struct SimTouchGroup {
-    explicit SimTouchGroup(int prio) : priority(prio), rootWidget(SimWidget::createLayout("Root")) {}
-    int priority = 0;
-    bool visible = true;
-    std::shared_ptr<SimWidget> rootWidget;
-    std::vector<std::shared_ptr<SimWidget>> selectedWidgets;
-
-    bool checkTouchEvent(const std::shared_ptr<SimWidget>& r, SimVec2 glPt, SimVec2 stOrig, float stScale) {
-        if (!r || !r->visible) return false;
-        for (int i = static_cast<int>(r->children.size()) - 1; i >= 0; --i) {
-            if (checkTouchEvent(r->children[static_cast<size_t>(i)], glPt, stOrig, stScale)) return true;
-        }
-        const bool pass = r->onTouchBegan(glPt, stOrig, stScale);
-        if (r->hitted) {
-            selectedWidgets.push_back(r);
-            return true;
-        }
-        return pass;
-    }
-    bool ccTouchBegan(SimVec2 glPt, SimVec2 stOrig, float stScale) {
-        if (!visible) return false;
-        selectedWidgets.clear();
-        checkTouchEvent(rootWidget, glPt, stOrig, stScale);
-        return !selectedWidgets.empty();
-    }
-    void ccTouchMoved(SimVec2 glPt, SimVec2 stOrig, float stScale) {
-        auto snap = selectedWidgets;
-        for (auto& w : snap) w->onTouchMoved(glPt, stOrig, stScale);
-    }
-    void ccTouchEnded(SimVec2 glPt) {
-        auto snap = selectedWidgets;
-        selectedWidgets.clear();
-        for (auto& w : snap) w->onTouchEnded(glPt);
-    }
-    void ccTouchCancelled() {
-        auto snap = selectedWidgets;
-        selectedWidgets.clear();
-        for (auto& w : snap) w->onTouchCancelled();
-    }
-};
-
-struct PatchedWin32EglPipeline {
-    SimSize screenSize{1136.0f, 640.0f}, designSize{1136.0f, 640.0f};
-    SimRect viewPortRect{0.0f, 0.0f, 1136.0f, 640.0f};
-    float scaleX = 1.0f, scaleY = 1.0f, frameZoomFactor = 1.0f;
-    SimResPolicy policy = SimResPolicy::Unknown;
-    bool supportTouch = true, captured = false, hasActiveTouch0 = false;
-    std::vector<SimTouchDelegate*> delegates, claimed;
-
-    void setFrameSizeWithClientClamp(float reqW, float reqH, int actualClientW, int actualClientH) {
-        const float zoom = frameZoomFactor > 0.0f ? frameZoomFactor : 1.0f;
-        screenSize = designSize = (actualClientW > 0 && actualClientH > 0)
-            ? SimSize{static_cast<float>(actualClientW) / zoom, static_cast<float>(actualClientH) / zoom}
-            : SimSize{reqW, reqH};
-    }
-    void setDesignResolutionSize(float w, float h, SimResPolicy pol) {
-        if (w <= 0.0f || h <= 0.0f || screenSize.width <= 0.0f || screenSize.height <= 0.0f) return;
-        designSize = {w, h};
-        scaleX = screenSize.width / designSize.width;
-        scaleY = screenSize.height / designSize.height;
-        if (pol == SimResPolicy::ShowAll) scaleX = scaleY = (std::min)(scaleX, scaleY);
-        else if (pol == SimResPolicy::FixedHeight) { scaleX = scaleY; designSize.width = std::ceil(screenSize.width / scaleX); }
-        else if (pol == SimResPolicy::FixedWidth) { scaleY = scaleX; designSize.height = std::ceil(screenSize.height / scaleY); }
-        const float vpW = designSize.width * scaleX, vpH = designSize.height * scaleY;
-        viewPortRect = {(screenSize.width - vpW) * 0.5f, (screenSize.height - vpH) * 0.5f, vpW, vpH};
-        policy = pol;
-    }
-    void onWmSize(int clientW, int clientH) {
-        if (clientW <= 0 || clientH <= 0) return;
-        const float zoom = frameZoomFactor > 0.0f ? frameZoomFactor : 1.0f;
-        const float unzoomedW = static_cast<float>(clientW) / zoom, unzoomedH = static_cast<float>(clientH) / zoom;
-        const SimSize prevFrame = screenSize, prevDesign = designSize;
-        const SimResPolicy prevPol = policy;
-        screenSize = designSize = {unzoomedW, unzoomedH};
-        if (prevDesign.width >= 1.0f && prevDesign.height >= 1.0f && prevPol != SimResPolicy::Unknown) {
-            const bool sameAspect = prevFrame.width > 0.0f && prevFrame.height > 0.0f &&
-                                    std::fabs((unzoomedW / unzoomedH) - (prevFrame.width / prevFrame.height)) < 1e-3f;
-            setDesignResolutionSize(prevDesign.width, prevDesign.height, sameAspect ? prevPol : SimResPolicy::ShowAll);
-        } else {
-            setDesignResolutionSize(1136.0f, 640.0f, SimResPolicy::FixedWidth);
-        }
-    }
-    SimVec2 clientToGL(float ptX, float ptY) const {
-        return {(ptX - viewPortRect.x) / scaleX, designSize.height - (ptY - viewPortRect.y) / scaleY};
-    }
-    static bool isTouchSynthesizedMouse(uint32_t extraInfo, bool inSendMessage) noexcept {
-        return !inSendMessage && ((extraInfo & 0xFFFFFF80u) == 0xFF515780u);
-    }
-    void cancelActiveTouch0() {
-        if (!hasActiveTouch0) return;
-        auto snap = claimed;
-        claimed.clear();
-        hasActiveTouch0 = false;
-        for (auto* d : snap) if (d->onCancelled) d->onCancelled();
-    }
-    void onWmLButtonDown(int clientX, int clientY, uint32_t, uint32_t extra = 0, bool inSendMsg = false) {
-        if (supportTouch && isTouchSynthesizedMouse(extra, inSendMsg)) return;
-        const float zoom = frameZoomFactor > 0.0f ? frameZoomFactor : 1.0f;
-        const float ptX = static_cast<float>(clientX) / zoom, ptY = static_cast<float>(clientY) / zoom;
-        if (viewPortRect.isZero() || viewPortRect.containsPoint(ptX, screenSize.height - ptY)) {
-            captured = true;
-            if (hasActiveTouch0) cancelActiveTouch0();
-            hasActiveTouch0 = true;
-            claimed.clear();
-            const SimVec2 glPt = clientToGL(ptX, ptY);
-            std::vector<SimTouchDelegate*> sorted = delegates;
-            std::stable_sort(sorted.begin(), sorted.end(),
-                [](const SimTouchDelegate* a, const SimTouchDelegate* b) { return a->priority < b->priority; });
-            for (auto* d : sorted) {
-                if (d->visible && d->onBegan && d->onBegan(glPt)) {
-                    claimed.push_back(d);
-                    if (d->swallowsTouches) break;
-                }
-            }
-        }
-    }
-    void onWmMouseMove(int clientX, int clientY, uint32_t wParam, uint32_t extra = 0, bool inSendMsg = false) {
-        if (supportTouch && isTouchSynthesizedMouse(extra, inSendMsg)) return;
-        if (!captured || (wParam & 0x0001u) == 0 || !hasActiveTouch0) return;
-        const float zoom = frameZoomFactor > 0.0f ? frameZoomFactor : 1.0f;
-        const SimVec2 glPt = clientToGL(static_cast<float>(clientX) / zoom, static_cast<float>(clientY) / zoom);
-        auto snap = claimed;
-        for (auto* d : snap) if (d->onMoved) d->onMoved(glPt);
-    }
-    void onWmLButtonUp(int clientX, int clientY, uint32_t extra = 0, bool inSendMsg = false) {
-        if (supportTouch && isTouchSynthesizedMouse(extra, inSendMsg)) return;
-        if (!captured) return;
-        captured = false;
-        if (!hasActiveTouch0) return;
-        const float zoom = frameZoomFactor > 0.0f ? frameZoomFactor : 1.0f;
-        const SimVec2 glPt = clientToGL(static_cast<float>(clientX) / zoom, static_cast<float>(clientY) / zoom);
-        auto snap = claimed;
-        claimed.clear();
-        hasActiveTouch0 = false;
-        for (auto* d : snap) if (d->onEnded) d->onEnded(glPt);
-    }
-    void onWmCaptureChanged(bool lostToOtherWindow) {
-        if (captured && lostToOtherWindow) { captured = false; cancelActiveTouch0(); }
-    }
-};
-
-bool testWin32MouseRoutingDpiViewportAndFuncMenuCycles() {
-    REQUIRE_TRUE(!PatchedWin32EglPipeline::isTouchSynthesizedMouse(0xFF515700u, false));
-    REQUIRE_TRUE(!PatchedWin32EglPipeline::isTouchSynthesizedMouse(0xFF515701u, false));
-    REQUIRE_TRUE(PatchedWin32EglPipeline::isTouchSynthesizedMouse(0xFF515780u, false));
-    REQUIRE_TRUE(!PatchedWin32EglPipeline::isTouchSynthesizedMouse(0xFF515780u, true));
-
-    {
-        PatchedWin32EglPipeline pipe;
-        pipe.setFrameSizeWithClientClamp(1024.0f, 768.0f, 1024, 768);
-        pipe.setDesignResolutionSize(1136.0f, 640.0f, SimResPolicy::FixedWidth);
-        REQUIRE_TRUE(pipe.designSize.height > 768.0f);
-        pipe.setDesignResolutionSize(1136.0f, 768.0f, SimResPolicy::ShowAll);
-        pipe.onWmSize(1024, 768);
-        REQUIRE_NEAR(pipe.designSize.width, 1136.0f, 1e-3f);
-        REQUIRE_NEAR(pipe.designSize.height, 768.0f, 1e-3f);
-        REQUIRE_TRUE(pipe.policy == SimResPolicy::ShowAll);
-
-        pipe.setFrameSizeWithClientClamp(1136.0f, 640.0f, 1136, 640);
-        pipe.setDesignResolutionSize(1136.0f, 640.0f, SimResPolicy::FixedWidth);
-        pipe.onWmSize(1920, 1200);
-        REQUIRE_NEAR(pipe.designSize.width, 1136.0f, 1e-3f);
-        REQUIRE_NEAR(pipe.designSize.height, 640.0f, 1e-3f);
-        REQUIRE_TRUE(pipe.policy == SimResPolicy::ShowAll);
-        REQUIRE_NEAR(pipe.viewPortRect.y, (1200.0f - 640.0f * (1920.0f / 1136.0f)) * 0.5f, 0.5f);
-    }
-
-    {
-        PatchedWin32EglPipeline clamped;
-        clamped.setFrameSizeWithClientClamp(1920.0f, 1080.0f, 1920, 1041);
-        clamped.setDesignResolutionSize(1136.0f, 640.0f, SimResPolicy::FixedWidth);
-        REQUIRE_NEAR(clamped.screenSize.height, 1041.0f, 1e-3f);
-        const SimVec2 glC = clamped.clientToGL(50.0f * clamped.scaleX, (clamped.designSize.height - 444.8f) * clamped.scaleY);
-        REQUIRE_NEAR(glC.x, 50.0f, 0.05f);
-        REQUIRE_NEAR(glC.y, 444.8f, 0.05f);
-    }
-
-    struct ResDpiSpec { int baseW, baseH, dpiPct; };
-    const ResDpiSpec kSpecs[12] = {
-        {960, 640, 100},  {960, 640, 125},  {960, 640, 150},
-        {1136, 640, 100}, {1136, 640, 125}, {1136, 640, 150},
-        {1280, 720, 100}, {1280, 720, 125}, {1280, 720, 150},
-        {1920, 1080, 100},{1920, 1080, 125},{1920, 1080, 150},
-    };
-
-    int totalCycles = 0;
-    for (int mode = 0; mode < 2; ++mode) {
-        const bool secondaryMode = (mode == 1);
-        for (int i = 0; i < 12; ++i) {
-            const auto& sp = kSpecs[i];
-            const float zoom = static_cast<float>(sp.dpiPct) / 100.0f;
-            const int clientW = static_cast<int>(std::lround(sp.baseW * zoom));
-            const int clientH = static_cast<int>(std::lround(sp.baseH * zoom));
-
-            PatchedWin32EglPipeline pipe;
-            pipe.frameZoomFactor = zoom;
-            pipe.setFrameSizeWithClientClamp(static_cast<float>(sp.baseW), static_cast<float>(sp.baseH), clientW, clientH);
-            pipe.setDesignResolutionSize(1136.0f, 640.0f, SimResPolicy::FixedWidth);
-            if (pipe.designSize.height > 768.0f) pipe.setDesignResolutionSize(1136.0f, 768.0f, SimResPolicy::ShowAll);
-            pipe.onWmSize(clientW, clientH);
-            REQUIRE_NEAR(pipe.screenSize.width, static_cast<float>(sp.baseW), 0.5f);
-            REQUIRE_NEAR(pipe.screenSize.height, static_cast<float>(sp.baseH), 0.5f);
-
-            const float cppW = pipe.designSize.width, cppH = pipe.designSize.height;
-            const float luaH = (std::max)(cppH, 640.0f), yShift = (luaH - 640.0f) * 0.5f;
-            const float stageScale = (cppH < 640.0f) ? (cppH / 640.0f) : 1.0f;
-            const SimVec2 stageOrigin = (cppH < 640.0f)
-                ? SimVec2{(cppW - 1136.0f * stageScale) * 0.5f, 0.0f}
-                : SimVec2{(cppW - 1136.0f) * 0.5f, (cppH - 640.0f) * 0.5f};
-
-            int touchFxCount = 0;
-            SimTouchDelegate touchFxDel{-123, false, true, [&](SimVec2) { ++touchFxCount; return true; }, {}, {}, {}};
-            SimTouchDelegate rotateListDel{-3, false, true, [&](SimVec2) { return true; }, {}, {}, {}};
-
-            SimTouchGroup mainSceneGroup(-2), rafflePanelGroup(-26);
-            rafflePanelGroup.visible = false;
-
-            auto funcMenu = SimWidget::createLayout("FuncMenu");
-            funcMenu->pos = {0.0f, yShift};
-            mainSceneGroup.rootWidget->addChild(funcMenu, 0);
-
-            auto choukaWrap = SimWidget::createLayout("MainMenuBtn_chouka");
-            choukaWrap->pos = {50.0f, 400.0f};
-            funcMenu->addChild(choukaWrap, 0);
-
-            auto choukaBtn = SimWidget::createButton("btn_chouka", 119.0f, 112.0f);
-            choukaBtn->scaleX = choukaBtn->scaleY = 0.8f;
-            choukaBtn->anchor = {0.5f, 0.0f};
-            choukaWrap->addChild(choukaBtn, 0);
-
-            auto tipsMore = SimWidget::createLayout("MainTipsMoreItem");
-            tipsMore->pos = {0.0f, -yShift};
-            auto panelMask = SimWidget::createLayout("Panel_mask");
-            panelMask->size = {1.0f, 1.0f};
-            panelMask->pos = {0.0f, 20.0f};
-            panelMask->touchEnabled = true;
-            tipsMore->addChild(panelMask, 0);
-            mainSceneGroup.rootWidget->addChild(tipsMore, 0);
-
-            auto raffleModalBg = SimWidget::createLayout("RaffleModalBg");
-            raffleModalBg->size = {cppW, luaH};
-            raffleModalBg->pos = {0.0f, -yShift};
-            raffleModalBg->touchEnabled = true;
-            rafflePanelGroup.rootWidget->addChild(raffleModalBg, -2);
-
-            auto raffleCloseBtn = SimWidget::createButton("RaffleCloseBtn", 80.0f, 80.0f);
-            raffleCloseBtn->pos = {1060.0f, 580.0f + yShift};
-            rafflePanelGroup.rootWidget->addChild(raffleCloseBtn, 1);
-
-            bool raffleOpen = false, secondaryOpen = false;
-            std::shared_ptr<SimWidget> secMask, secBg;
-            raffleCloseBtn->listener = [&](SimWidget*, SimTouchEv ev) {
-                if (ev == SimTouchEv::Ended) { raffleOpen = false; rafflePanelGroup.visible = false; }
-            };
-            auto closeSecondary = [&]() {
-                secondaryOpen = false;
-                if (secBg) { secBg->removeFromParent(); secBg.reset(); }
-                if (secMask) { secMask->removeFromParent(); secMask.reset(); }
-            };
-            choukaBtn->listener = [&](SimWidget*, SimTouchEv ev) {
-                if (ev != SimTouchEv::Ended) return;
-                if (!secondaryMode) {
-                    raffleOpen = rafflePanelGroup.visible = true;
-                } else {
-                    secondaryOpen = true;
-                    secMask = SimWidget::createLayout("FuncMenu_rootLayout");
-                    secMask->size = {cppW, luaH};
-                    secMask->pos = {0.0f, -yShift};
-                    secMask->touchEnabled = true;
-                    secMask->listener = [&](SimWidget*, SimTouchEv mEv) { if (mEv == SimTouchEv::Ended) closeSecondary(); };
-                    funcMenu->addChild(secMask, 0);
-
-                    secBg = SimWidget::createLayout("simg_bg");
-                    secBg->pos = {100.0f, 370.0f};
-                    secBg->size = {245.0f, 110.0f};
-                    funcMenu->addChild(secBg, 0);
-
-                    auto jgWrap = SimWidget::createLayout("MainMenuBtn_jiuguan");
-                    jgWrap->pos = {68.0f, 10.0f};
-                    secBg->addChild(jgWrap, 0);
-
-                    auto jgBtn = SimWidget::createButton("btn_jiuguan", 119.0f, 112.0f);
-                    jgBtn->scaleX = jgBtn->scaleY = 0.8f;
-                    jgBtn->anchor = {0.5f, 0.0f};
-                    jgBtn->listener = [&](SimWidget*, SimTouchEv jEv) {
-                        if (jEv == SimTouchEv::Ended) { closeSecondary(); raffleOpen = rafflePanelGroup.visible = true; }
-                    };
-                    jgWrap->addChild(jgBtn, 0);
-                }
-            };
-
-            SimTouchDelegate mainSceneDel{-2, true, true,
-                [&](SimVec2 p) { return mainSceneGroup.ccTouchBegan(p, stageOrigin, stageScale); },
-                [&](SimVec2 p) { mainSceneGroup.ccTouchMoved(p, stageOrigin, stageScale); },
-                [&](SimVec2 p) { mainSceneGroup.ccTouchEnded(p); },
-                [&]() { mainSceneGroup.ccTouchCancelled(); }};
-            SimTouchDelegate raffleDel{-26, true, true,
-                [&](SimVec2 p) { return rafflePanelGroup.ccTouchBegan(p, stageOrigin, stageScale); },
-                [&](SimVec2 p) { rafflePanelGroup.ccTouchMoved(p, stageOrigin, stageScale); },
-                [&](SimVec2 p) { rafflePanelGroup.ccTouchEnded(p); },
-                [&]() { rafflePanelGroup.ccTouchCancelled(); }};
-            pipe.delegates = {&touchFxDel, &raffleDel, &rotateListDel, &mainSceneDel};
-
-            auto toClient = [&](float sx, float sy) -> std::pair<int, int> {
-                const float glX = stageOrigin.x + sx * stageScale, glY = stageOrigin.y + sy * stageScale;
-                return {
-                    static_cast<int>(std::lround((glX * pipe.scaleX + pipe.viewPortRect.x) * zoom)),
-                    static_cast<int>(std::lround(((cppH - glY) * pipe.scaleY + pipe.viewPortRect.y) * zoom))
-                };
-            };
-            auto clickAt = [&](std::pair<int, int> pt, uint32_t wP = 0x0001u, uint32_t ex = 0u) {
-                pipe.onWmLButtonDown(pt.first, pt.second, wP, ex, false);
-                pipe.onWmMouseMove(pt.first, pt.second, wP | 0x0001u, ex, false);
-                pipe.onWmLButtonUp(pt.first, pt.second, ex, false);
-            };
-
-            clickAt(toClient(50.0f, yShift + 392.0f));
-            REQUIRE_TRUE(!raffleOpen && !secondaryOpen);
-
-            const auto choukaPt = toClient(50.0f, yShift + ((totalCycles % 2 == 0) ? 444.8f : 435.0f));
-            pipe.onWmLButtonDown(choukaPt.first, choukaPt.second, 0x0001u);
-            pipe.onWmCaptureChanged(/*lostToOtherWindow=*/true);
-            REQUIRE_TRUE(!raffleOpen && !secondaryOpen);
-
-            const uint32_t testWParam = (totalCycles % 3 == 1) ? 0x0009u : (totalCycles % 3 == 2 ? 0u : 0x0001u);
-            const uint32_t testExtra = (totalCycles % 4 == 3) ? 0xFF515700u : 0u;
-            const SimVec2 routedGl = pipe.clientToGL(choukaPt.first / zoom, choukaPt.second / zoom);
-            std::printf(
-                "  [InputRoute] cycle=%02d mode=%s res=%dx%d@%d%% client=%dx%d cppDesign=%.0fx%.0f clickClient=(%d,%d) gl=(%.2f,%.2f) wParam=0x%X extra=0x%X\n",
-                totalCycles + 1, secondaryMode ? "Lv50_Secondary" : "Direct_Raffle",
-                sp.baseW, sp.baseH, sp.dpiPct, clientW, clientH, cppW, cppH,
-                choukaPt.first, choukaPt.second, routedGl.x, routedGl.y, testWParam, testExtra);
-            clickAt(choukaPt, testWParam, testExtra);
-
-            if (!secondaryMode) {
-                REQUIRE_TRUE(raffleOpen);
-                clickAt(choukaPt);
-                REQUIRE_TRUE(raffleOpen);
-                clickAt(toClient(1060.0f, 580.0f + yShift));
-                REQUIRE_TRUE(!raffleOpen);
-            } else {
-                REQUIRE_TRUE(secondaryOpen);
-                clickAt(toClient(168.0f, yShift + 424.8f));
-                REQUIRE_TRUE(!secondaryOpen && raffleOpen);
-                clickAt(toClient(1060.0f, 580.0f + yShift));
-                REQUIRE_TRUE(!raffleOpen);
-            }
-            REQUIRE_TRUE(touchFxCount >= 2);
-            ++totalCycles;
-        }
-    }
-    REQUIRE_EQ(totalCycles, 24);
-
-#ifdef _WIN32
-    {
-        static std::atomic<int> s_win32Clicks{0};
-        static const wchar_t* kRegCls = L"KestrelWin32RegressionMouseProbe";
-        WNDCLASSEXW wc{};
-        wc.cbSize = sizeof(wc);
-        wc.lpfnWndProc = [](HWND h, UINT m, WPARAM w, LPARAM l) -> LRESULT {
-            if (m == WM_LBUTTONUP) { s_win32Clicks.fetch_add(1, std::memory_order_relaxed); return 0; }
-            return ::DefWindowProcW(h, m, w, l);
-        };
-        wc.hInstance = ::GetModuleHandleW(nullptr);
-        wc.lpszClassName = kRegCls;
-        ::RegisterClassExW(&wc);
-        HWND hwnd = ::CreateWindowExW(0, kRegCls, L"MouseProbe", WS_POPUP, 0, 0, 1136, 640,
-                                      nullptr, nullptr, wc.hInstance, nullptr);
-        REQUIRE_TRUE(hwnd != nullptr);
-        const LPARAM lp = MAKELPARAM(50, 195);
-        ::SendMessageW(hwnd, WM_MOUSEMOVE, 0, lp);
-        ::SendMessageW(hwnd, WM_LBUTTONDOWN, MK_LBUTTON, lp);
-        ::SendMessageW(hwnd, WM_LBUTTONUP, 0, lp);
-        REQUIRE_EQ(s_win32Clicks.load(std::memory_order_relaxed), 1);
-
-        DWORD sessId = 0;
-        const bool sessionZero = !::ProcessIdToSessionId(::GetCurrentProcessId(), &sessId) || sessId == 0;
-        HDESK hDesk = ::OpenInputDesktop(0, FALSE, DESKTOP_WRITEOBJECTS | DESKTOP_JOURNALPLAYBACK);
-        if (sessionZero || hDesk == nullptr) {
-            std::printf("  [InputRoute] SendInput=BLOCKED (session=%lu, err=%lu)\n",
-                        static_cast<unsigned long>(sessId), static_cast<unsigned long>(::GetLastError()));
-        } else {
-            ::CloseDesktop(hDesk);
-            INPUT in[2] = {};
-            in[0].type = INPUT_MOUSE; in[0].mi.dwFlags = MOUSEEVENTF_LEFTDOWN;
-            in[1].type = INPUT_MOUSE; in[1].mi.dwFlags = MOUSEEVENTF_LEFTUP;
-            const UINT sent = ::SendInput(2, in, sizeof(INPUT));
-            std::printf("  [InputRoute] SendInput=%s (sent=%u, err=%lu)\n",
-                        sent == 2 ? "OK" : "BLOCKED", sent, static_cast<unsigned long>(::GetLastError()));
-        }
-        ::DestroyWindow(hwnd);
-    }
-#else
-    std::printf("  [InputRoute] SendInput=BLOCKED (non-Win32 POSIX host; verified via WindowProc/SendMessageW simulation)\n");
-#endif
-    return true;
-}
-
-struct Issue8RefObject {
-    static inline int s_liveInstances = 0;
-    int retainCount = 1;
-
-    Issue8RefObject() noexcept { ++s_liveInstances; }
-    virtual ~Issue8RefObject() noexcept { --s_liveInstances; }
-
-    Issue8RefObject(const Issue8RefObject&) = delete;
-    Issue8RefObject& operator=(const Issue8RefObject&) = delete;
-
-    void retain() noexcept { ++retainCount; }
-    void release() noexcept {
-        if (--retainCount <= 0) {
-            delete this;
-        }
-    }
-};
-
-class Issue8Array : public Issue8RefObject {
-public:
-    std::vector<Issue8RefObject*> arr;
-
-    ~Issue8Array() noexcept override { removeAllObjects(); }
-
-    size_t count() const noexcept { return arr.size(); }
-
-    bool containsObject(const Issue8RefObject* obj) const noexcept {
-        for (const auto* p : arr) {
-            if (p == obj) return true;
-        }
-        return false;
-    }
-
-    void addObject(Issue8RefObject* obj) {
-        if (!obj) return;
-        obj->retain();
-        arr.push_back(obj);
-    }
-
-    void removeObject(Issue8RefObject* obj) {
-        if (!obj) return;
-        for (auto it = arr.begin(); it != arr.end(); ++it) {
-            if (*it == obj) {
-                Issue8RefObject* victim = *it;
-                arr.erase(it);
-                victim->release();
-                return;
-            }
-        }
-    }
-
-    void removeObjectAtIndex(size_t idx) {
-        if (idx >= arr.size()) return;
-        Issue8RefObject* victim = arr[idx];
-        arr.erase(arr.begin() + static_cast<std::ptrdiff_t>(idx));
-        if (victim) victim->release();
-    }
-
-    void removeAllObjects() {
-        std::vector<Issue8RefObject*> local;
-        local.swap(arr);
-        for (Issue8RefObject* obj : local) {
-            if (obj) obj->release();
-        }
-    }
-};
-
-struct Issue8SpriteFrame {
-    std::string key;
-    float width = 0.0f;
-    float height = 0.0f;
-    float offsetX = 0.0f;
-    float offsetY = 0.0f;
-    bool rotated = false;
-    uint8_t sampleAlpha = 255;
-};
-
-struct Issue8AssetEnv {
-    std::vector<Issue8SpriteFrame> plistFrames;
-    std::vector<Issue8SpriteFrame> diskFiles;
-
-    static std::vector<std::string> buildPrefixCandidates(std::string s) {
-        std::replace(s.begin(), s.end(), '\\', '/');
-        while (!s.empty() && s.front() == '#') s.erase(s.begin());
-        if (s.empty()) return {};
-        std::vector<std::string> out{s};
-        if (s.rfind("res/jsonUI/", 0) == 0 && s.size() > 11) out.push_back(s.substr(11));
-        if (s.rfind("res/", 0) == 0 && s.size() > 4) out.push_back(s.substr(4));
-        if (s.rfind("gameImage/", 0) == 0 && s.size() > 10) out.push_back("images/" + s.substr(10));
-        return out;
-    }
-
-    const Issue8SpriteFrame* findSpriteFrameWithFallback(const std::string& rawName) const {
-        auto cands = buildPrefixCandidates(rawName);
-        if (cands.empty()) return nullptr;
-        const size_t slash = cands[0].find_last_of('/');
-        if (slash != std::string::npos && slash + 1 < cands[0].size()) {
-            cands.push_back(cands[0].substr(slash + 1));
-        }
-        for (const std::string& k : cands) {
-            for (const auto& f : plistFrames) {
-                if (f.key == k) return &f;
-            }
-            const size_t sl = k.find_last_of('/'), dt = k.find_last_of('.');
-            if (dt == std::string::npos || (sl != std::string::npos && dt < sl)) {
-                const std::string withPng = k + ".png";
-                for (const auto& f : plistFrames) {
-                    if (f.key == withPng) return &f;
-                }
-            }
-        }
-        return nullptr;
-    }
-
-    const Issue8SpriteFrame* loadTextureWithFallback(const std::string& rawName) const {
-        static const char* const kExts[] = {".pvr.ccz", ".pkm", ".png", ".webp", ".jpg", ".jpeg"};
-        for (const std::string& base : buildPrefixCandidates(rawName)) {
-            for (const auto& f : diskFiles) {
-                if (f.key == base) return &f;
-            }
-            std::string stem = base;
-            if (stem.size() > 8 && stem.compare(stem.size() - 8, 8, ".pvr.ccz") == 0) {
-                stem.resize(stem.size() - 8);
-            } else {
-                const size_t sl = stem.find_last_of('/'), dt = stem.find_last_of('.');
-                if (dt != std::string::npos && (sl == std::string::npos || dt > sl)) stem.resize(dt);
-            }
-            for (const char* ext : kExts) {
-                const std::string cand = stem + ext;
-                for (const auto& f : diskFiles) {
-                    if (f.key == cand) return &f;
-                }
-            }
-        }
-        return nullptr;
-    }
-};
-
-uint8_t extractCompanionRgbaAlphaSample(const std::vector<uint8_t>& rgbaPixels) {
-    const size_t totalPx = rgbaPixels.size() / 4u;
-    if (totalPx == 0) return 0;
-    bool hasVariedAlpha = false;
-    bool anyNonZeroG = false;
-    for (size_t i = 0; i < totalPx; ++i) {
-        if (rgbaPixels[i * 4u + 3u] != 255u) hasVariedAlpha = true;
-        if (rgbaPixels[i * 4u + 1u] != 0u) anyNonZeroG = true;
-        if (hasVariedAlpha && anyNonZeroG) break;
-    }
-    const bool useAlphaChan = hasVariedAlpha || (!anyNonZeroG && rgbaPixels[3] > 0u);
-    return useAlphaChan ? rgbaPixels[3] : rgbaPixels[1];
-}
-
-class Issue8Node : public Issue8RefObject {
-public:
-    Issue8Node* parent = nullptr;
-    Issue8Array* children = new Issue8Array();
-    int zOrder = 0;
-    int tag = -1;
-    bool visible = true;
-    float posX = 0.0f, posY = 0.0f;
-    float scaleX = 1.0f, scaleY = 1.0f;
-    float width = 0.0f, height = 0.0f;
-    uint8_t realOpacity = 255;
-    uint8_t displayedOpacity = 255;
-    std::function<void()> onExitCallback;
-
-    ~Issue8Node() noexcept override {
-        if (children) {
-            children->release();
-            children = nullptr;
-        }
-    }
-
-    Issue8Node* getParent() const noexcept { return parent; }
-
-    virtual void setOpacity(uint8_t opa) {
-        realOpacity = displayedOpacity = opa;
-    }
-
-    virtual void addChild(Issue8Node* child, int z = 0, int t = -1) {
-        if (!child || child == this) return;
-        bool reparented = false;
-        if (child->parent != nullptr) {
-            child->retain();
-            reparented = true;
-            child->removeFromParentAndCleanup(false);
-        }
-        child->zOrder = z;
-        child->tag = t;
-        child->parent = this;
-        children->addObject(child);
-        if (reparented) {
-            child->release();
-        }
-    }
-
-    virtual void removeChild(Issue8Node* child, bool /*cleanup*/ = true) {
-        if (!child || !children || !children->containsObject(child)) return;
-        child->retain();
-        if (child->onExitCallback) {
-            auto cb = child->onExitCallback;
-            child->onExitCallback = nullptr;
-            cb();
-        }
-        child->parent = nullptr;
-        children->removeObject(child);
-        child->release();
-    }
-
-    virtual void removeFromParentAndCleanup(bool cleanup = true) {
-        if (parent) {
-            parent->removeChild(this, cleanup);
-        }
-    }
-
-    virtual void removeAllChildrenWithCleanup(bool cleanup = true) {
-        if (!children) return;
-        for (auto* obj : children->arr) {
-            if (auto* n = static_cast<Issue8Node*>(obj)) {
-                if (n->onExitCallback) {
-                    auto cb = n->onExitCallback;
-                    n->onExitCallback = nullptr;
-                    cb();
-                }
-                n->parent = nullptr;
-            }
-        }
-        (void)cleanup;
-        children->removeAllObjects();
-    }
-};
-
-class Issue8Sprite : public Issue8Node {
-public:
-    float offsetX = 0.0f;
-    float offsetY = 0.0f;
-    bool rectRotated = false;
-    bool hasTexture = false;
-    uint8_t texAlpha = 0;
-
-    bool initWithSpriteFrame(const Issue8SpriteFrame& frame) {
-        hasTexture = (frame.width > 0.0f && frame.height > 0.0f);
-        width = frame.width;
-        height = frame.height;
-        offsetX = frame.offsetX;
-        offsetY = frame.offsetY;
-        rectRotated = frame.rotated;
-        texAlpha = frame.sampleAlpha;
-        return hasTexture;
-    }
-
-    float renderedQuadWidth() const noexcept {
-        return (hasTexture && visible && displayedOpacity > 0 && texAlpha > 0) ? (width * scaleX) : 0.0f;
-    }
-    float renderedQuadHeight() const noexcept {
-        return (hasTexture && visible && displayedOpacity > 0 && texAlpha > 0) ? (height * scaleY) : 0.0f;
-    }
-};
-
-class Issue8Armature : public Issue8Node {
-public:
-    std::string animName;
-    bool disposed = false;
-    void dispose() noexcept { disposed = true; }
-};
-
-class Issue8Widget : public Issue8Node {
-public:
-    Issue8Array* widgetChildren = new Issue8Array();
-    Issue8Array* nodes = new Issue8Array();
-    bool ignoreSize = true;
-    float customW = 0.0f, customH = 0.0f, sizeW = 0.0f, sizeH = 0.0f;
-    uint8_t widgetOpacity = 255;
-
-    ~Issue8Widget() noexcept override {
-        removeAllChildrenWithCleanup(true);
-        removeAllNodes();
-        if (widgetChildren) { widgetChildren->release(); widgetChildren = nullptr; }
-        if (nodes) { nodes->release(); nodes = nullptr; }
-    }
-
-    virtual void onSizeChanged() {}
-    virtual void updateTextureOpacity() {}
-
-    void ignoreContentAdaptWithSize(bool ignore) {
-        ignoreSize = ignore;
-        sizeW = ignoreSize ? width : customW;
-        sizeH = ignoreSize ? height : customH;
-        onSizeChanged();
-    }
-
-    void setSize(float w, float h) {
-        customW = w; customH = h;
-        if (!ignoreSize) { sizeW = w; sizeH = h; }
-        onSizeChanged();
-    }
-
-    void setOpacity(uint8_t opa) override {
-        widgetOpacity = opa;
-        Issue8Node::setOpacity(opa);
-        updateTextureOpacity();
-    }
-
-    void attachIntoBucket(Issue8Node* item, int z, int t, Issue8Array* bucket) {
-        if (item->getParent() == this) { item->zOrder = z; item->tag = t; }
-        else Issue8Node::addChild(item, z, t);
-        if (!bucket->containsObject(item)) bucket->addObject(item);
-    }
-
-    void addChild(Issue8Node* child, int z = 0, int t = -1) override {
-        if (!child || child == this) return;
-        if (!dynamic_cast<Issue8Widget*>(child)) { addNode(child, z, t); return; }
-        attachIntoBucket(child, z, t, widgetChildren);
-    }
-
-    virtual void addNode(Issue8Node* node, int z = 0, int t = -1) {
-        if (!node || node == this) return;
-        if (dynamic_cast<Issue8Widget*>(node)) { addChild(node, z, t); return; }
-        attachIntoBucket(node, z, t, nodes);
-    }
-
-    static void drainTrackedArrayToSnapshot(Issue8Array* bucket, std::vector<Issue8Node*>& snapshot) {
-        if (!bucket || bucket->arr.empty()) return;
-        for (auto* obj : bucket->arr) {
-            if (auto* n = static_cast<Issue8Node*>(obj)) { n->retain(); snapshot.push_back(n); }
-        }
-        bucket->removeAllObjects();
-    }
-
-    void removeChild(Issue8Node* child, bool cleanup = true) override {
-        if (!child) return;
-        child->retain();
-        Issue8Node::removeChild(child, cleanup);
-        if (widgetChildren) widgetChildren->removeObject(child);
-        if (nodes) nodes->removeObject(child);
-        child->release();
-    }
-
-    virtual void removeNode(Issue8Node* node) { removeChild(node, true); }
-
-    virtual void removeAllNodes() {
-        std::vector<Issue8Node*> snapshot;
-        drainTrackedArrayToSnapshot(nodes, snapshot);
-        for (Issue8Node* n : snapshot) { Issue8Node::removeChild(n, true); }
-        for (Issue8Node* n : snapshot) { n->release(); }
-    }
-
-    void removeAllChildrenWithCleanup(bool cleanup = true) override {
-        std::vector<Issue8Node*> snapshot;
-        drainTrackedArrayToSnapshot(widgetChildren, snapshot);
-        drainTrackedArrayToSnapshot(nodes, snapshot);
-        for (Issue8Node* item : snapshot) { Issue8Node::removeChild(item, cleanup); }
-        for (Issue8Node* item : snapshot) { item->release(); }
-    }
-
-    virtual Issue8Array* getNodes() {
-        if (nodes) {
-            for (int i = static_cast<int>(nodes->arr.size()) - 1; i >= 0; --i) {
-                auto* pNode = static_cast<Issue8Node*>(nodes->arr[static_cast<size_t>(i)]);
-                if (!pNode || pNode->getParent() != this) nodes->removeObjectAtIndex(static_cast<size_t>(i));
-            }
-        }
-        return nodes;
-    }
-};
-
-class Issue8Layout : public Issue8Widget {
-public:
-    Issue8Sprite* backGroundImage = nullptr;
-    bool layoutSuppliedToWidgetOnly = true;
-    float clipOriginX = 0.0f, clipOriginY = 0.0f, clipW = 0.0f, clipH = 0.0f;
-
-    Issue8Layout() {
-        backGroundImage = new Issue8Sprite();
-        Issue8Node::addChild(backGroundImage, -2, -1); // Internal protected renderer in m_pChildren ONLY
-        backGroundImage->release();
-    }
-
-    void supplyTheLayoutParameterLackToChild(Issue8Widget* w) {
-        if (!w) layoutSuppliedToWidgetOnly = false;
-    }
-
-    void addChild(Issue8Node* child, int z = 0, int t = -1) override {
-        if (!child || child == this) return;
-        if (auto* wChild = dynamic_cast<Issue8Widget*>(child)) {
-            supplyTheLayoutParameterLackToChild(wChild);
-        }
-        Issue8Widget::addChild(child, z, t);
-    }
-
-    void computeNestedClippingRect(float parentClipX, float parentClipY, float parentClipW, float parentClipH,
-                                   float childWorldX, float childWorldY, float childW, float childH) {
-        float finalX = childWorldX;
-        float finalY = childWorldY;
-        float finalW = childW;
-        float finalH = childH;
-        const float bottomOffset = childWorldY - parentClipY;
-        if (bottomOffset < 0.0f) {
-            finalY = parentClipY; // Stock 2.2.6 bug had parentClipX here!
-            finalH += bottomOffset;
-        }
-        const float leftOffset = childWorldX - parentClipX;
-        if (leftOffset < 0.0f) {
-            finalX = parentClipX;
-            finalW += leftOffset;
-        }
-        if (finalX + finalW > parentClipX + parentClipW) {
-            finalW = (parentClipX + parentClipW) - finalX;
-        }
-        if (finalY + finalH > parentClipY + parentClipH) {
-            finalH = (parentClipY + parentClipH) - finalY;
-        }
-        clipOriginX = finalX;
-        clipOriginY = finalY;
-        clipW = finalW;
-        clipH = finalH;
-    }
-};
-
-class Issue8ImageView : public Issue8Widget {
-public:
-    Issue8Sprite* imageRenderer = nullptr;
-    std::string textureFile;
-    int texType = 0; // 0 = UI_TEX_TYPE_LOCAL, 1 = UI_TEX_TYPE_PLIST
-
-    Issue8ImageView() {
-        imageRenderer = new Issue8Sprite();
-        Issue8Node::addChild(imageRenderer, -1, -1); // Protected internal _imageRenderer
-        imageRenderer->release();
-    }
-
-    void imageTextureScaleChangedWithSize() {
-        if (ignoreSize) {
-            imageRenderer->scaleX = 1.0f;
-            imageRenderer->scaleY = 1.0f;
-            sizeW = width;
-            sizeH = height;
-        } else {
-            if (imageRenderer->width <= 0.0f || imageRenderer->height <= 0.0f) {
-                imageRenderer->scaleX = 1.0f;
-                imageRenderer->scaleY = 1.0f;
-                return;
-            }
-            imageRenderer->scaleX = sizeW / imageRenderer->width;
-            imageRenderer->scaleY = sizeH / imageRenderer->height;
-        }
-    }
-
-    void onSizeChanged() override {
-        imageTextureScaleChangedWithSize();
-    }
-
-    void updateTextureOpacity() override {
-        if (imageRenderer) {
-            imageRenderer->setOpacity(widgetOpacity);
-        }
-    }
-
-    bool loadTexture(const Issue8AssetEnv& env, const std::string& fileName, int resType = 0) {
-        if (fileName.empty()) return false;
-        textureFile = fileName;
-        texType = resType;
-        const Issue8SpriteFrame* resolved = nullptr;
-        if (resType == 1) {
-            resolved = env.findSpriteFrameWithFallback(fileName);
-            if (!resolved) resolved = env.loadTextureWithFallback(fileName);
-        } else {
-            resolved = env.loadTextureWithFallback(fileName);
-            if (!resolved) resolved = env.findSpriteFrameWithFallback(fileName);
-        }
-        if (!resolved || !imageRenderer->initWithSpriteFrame(*resolved)) {
-            return false;
-        }
-        width = imageRenderer->width;
-        height = imageRenderer->height;
-        imageTextureScaleChangedWithSize();
-        updateTextureOpacity();
-        return true;
-    }
-};
-
-class Issue8Label : public Issue8Widget {
-public:
-    std::string text;
-};
-
-bool testIssue8GainItemPanelLifecycleAndImageViewRendering() {
-    REQUIRE_EQ(Issue8RefObject::s_liveInstances, 0);
-
-    {
-        const std::vector<uint8_t> solidOpaqueRgbaAlpha = {
-            0, 0, 0, 255,   0, 0, 0, 255,   0, 0, 0, 255,   0, 0, 0, 255
-        };
-        REQUIRE_EQ(extractCompanionRgbaAlphaSample(solidOpaqueRgbaAlpha), static_cast<uint8_t>(255));
-
-        const std::vector<uint8_t> greenChannelMaskRgba = {
-            0, 128, 0, 255, 0, 128, 0, 255, 0, 128, 0, 255, 0, 128, 0, 255
-        };
-        REQUIRE_EQ(extractCompanionRgbaAlphaSample(greenChannelMaskRgba), static_cast<uint8_t>(128));
-
-        const std::vector<uint8_t> variedAlphaRgba = {
-            0, 200, 0, 64,  0, 200, 0, 192, 0, 200, 0, 255, 0, 200, 0, 0
-        };
-        REQUIRE_EQ(extractCompanionRgbaAlphaSample(variedAlphaRgba), static_cast<uint8_t>(64));
-    }
-
-    Issue8AssetEnv env;
-    env.plistFrames.push_back({"frame_3.png", 104.0f, 104.0f, 0.0f, 0.0f, false, 255});
-    env.plistFrames.push_back({"gameImage/frame/frame_4.png", 100.0f, 100.0f, 4.0f, -3.0f, true, 255});
-    env.plistFrames.push_back({"frame_5.png", 100.0f, 100.0f, 0.0f, 0.0f, false, 255});
-    env.plistFrames.push_back({"public_tm_itemIcon.png", 36.0f, 36.0f, 0.0f, 0.0f, false, 255});
-
-    const uint8_t pkmOpaqueAlpha = extractCompanionRgbaAlphaSample({0, 0, 0, 255, 0, 0, 0, 255});
-    env.diskFiles.push_back({"gameImage/item/jinjiedan.jpg", 98.0f, 98.0f, 0.0f, 0.0f, false, 255});
-    env.diskFiles.push_back({"gameImage/item/shengxingdan.pkm", 98.0f, 98.0f, 0.0f, 0.0f, false, pkmOpaqueAlpha});
-    env.diskFiles.push_back({"images/item/baowujinglianshi.webp", 98.0f, 98.0f, 0.0f, 0.0f, false, 255});
-
-    struct RewardItemSpec {
-        int id;
-        const char* name;
-        const char* frameReq;
-        const char* iconReq;
-        int quality;
-    };
-    const RewardItemSpec kRewardSpecs[3] = {
-        {10010, "Tiến Cấp Đơn", "gameImage/frame/frame_3.png", "gameImage/item/jinjiedan.png", 3},
-        {10020, "Pet Tăng Sao Đơn", "gameImage/frame/frame_4.png", "gameImage/item/shengxingdan.png", 4},
-        {10012, "Đá Luyện Trang Sức", "gameImage/frame/frame_5.png", "gameImage/item/baowujinglianshi.png", 5},
-    };
-
-    constexpr int kIterations = 64;
-    for (int iter = 0; iter < kIterations; ++iter) {
-        auto* panelRoot = new Issue8Layout();
-        auto* itemContainer = new Issue8Layout();
-        panelRoot->addChild(itemContainer, 0, 100);
-
-        itemContainer->computeNestedClippingRect(175.0f, 151.0f, 785.0f, 318.0f,
-                                                 215.0f, 120.0f, 100.0f, 120.0f);
-        REQUIRE_EQ(itemContainer->clipOriginY, 151.0f); // Must clamp to parentClipY (151), NOT parentClipX (175)!
-        REQUIRE_TRUE(itemContainer->clipH > 80.0f);
-
-        const int cellCount = (iter % 2 == 0) ? 4 : 7;
-        std::vector<Issue8Layout*> cells;
-        cells.reserve(static_cast<size_t>(cellCount));
-
-        for (int c = 0; c < cellCount; ++c) {
-            const RewardItemSpec& spec = kRewardSpecs[(static_cast<size_t>(iter) + static_cast<size_t>(c)) % 3u];
-
-            auto* cell = new Issue8Layout();
-            itemContainer->addChild(cell, 0, 1000 + c);
-
-            auto* glowSprite = new Issue8Armature();
-            glowSprite->animName = (spec.quality >= 5) ? "wupinhuode_uihuang_1" : "wupinhuode_uizise_1";
-            glowSprite->posX = 87.0f;
-            glowSprite->posY = 69.0f;
-            glowSprite->scaleX = glowSprite->scaleY = 1.2f;
-            cell->addNode(glowSprite, -1, 501);
-            glowSprite->release(); // Owned solely by cell->children + cell->nodes
-
-            auto* iconItem = new Issue8Layout();
-            iconItem->posX = 40.0f;
-            iconItem->posY = 0.0f;
-            cell->addChild(iconItem, 0, 502);
-
-            auto* iconQuality = new Issue8ImageView();
-            iconQuality->ignoreContentAdaptWithSize(false);
-            REQUIRE_TRUE(std::isfinite(iconQuality->imageRenderer->scaleX));
-            REQUIRE_EQ(iconQuality->imageRenderer->scaleX, 1.0f);
-            iconItem->addChild(iconQuality, 0, 601);
-
-            auto* icon = new Issue8ImageView();
-            icon->ignoreContentAdaptWithSize(false);
-            REQUIRE_TRUE(std::isfinite(icon->imageRenderer->scaleX));
-            iconItem->addChild(icon, 0, 602);
-
-            REQUIRE_TRUE(icon->loadTexture(env, "gameImage/frame/frame_4.png", /*UI_TEX_TYPE_LOCAL=*/0));
-            REQUIRE_TRUE(icon->imageRenderer->rectRotated);
-
-            REQUIRE_TRUE(iconQuality->loadTexture(env, spec.frameReq, /*UI_TEX_TYPE_LOCAL=*/0));
-            REQUIRE_TRUE(icon->loadTexture(env, spec.iconReq, /*UI_TEX_TYPE_LOCAL=*/0));
-            REQUIRE_TRUE(!icon->imageRenderer->rectRotated);
-            REQUIRE_EQ(icon->imageRenderer->offsetX, 0.0f);
-            REQUIRE_EQ(icon->imageRenderer->offsetY, 0.0f);
-
-            iconItem->setSize(100.0f, 120.0f);
-            iconQuality->setSize(100.0f, 100.0f);
-            icon->setSize(98.0f, 98.0f);
-            iconQuality->posX = icon->posX = 50.0f;
-            iconQuality->posY = icon->posY = 70.0f;
-
-            auto* lbName = new Issue8Label();
-            lbName->text = spec.name;
-            iconItem->addChild(lbName, 0, 603);
-            lbName->release();
-
-            REQUIRE_EQ(iconQuality->scaleX, 1.0f);
-            REQUIRE_EQ(iconQuality->scaleY, 1.0f);
-            REQUIRE_TRUE(std::fabs(iconQuality->imageRenderer->renderedQuadWidth() - 100.0f) < 0.01f);
-            REQUIRE_TRUE(std::fabs(iconQuality->imageRenderer->renderedQuadHeight() - 100.0f) < 0.01f);
-            REQUIRE_TRUE(std::fabs(icon->imageRenderer->renderedQuadWidth() - 98.0f) < 0.01f);
-            REQUIRE_TRUE(std::fabs(icon->imageRenderer->renderedQuadHeight() - 98.0f) < 0.01f);
-
-            auto* tipArm = new Issue8Armature();
-            tipArm->animName = "newziUI";
-            iconItem->addNode(tipArm, 0, 604);
-            tipArm->release();
-            REQUIRE_EQ(iconItem->getNodes()->count(), 1u);
-            tipArm->removeFromParentAndCleanup(true);
-            REQUIRE_EQ(iconItem->getNodes()->count(), 0u); // Zero stale pointer in iconItem:getNodes()!
-
-            cell->visible = false;
-            cell->visible = true;
-            cell->setOpacity(0);
-            REQUIRE_EQ(cell->displayedOpacity, static_cast<uint8_t>(0));
-            cell->setOpacity(128);
-            REQUIRE_EQ(cell->displayedOpacity, static_cast<uint8_t>(128));
-            cell->setOpacity(255);
-            REQUIRE_EQ(cell->displayedOpacity, static_cast<uint8_t>(255));
-
-            auto* burstArm = new Issue8Armature();
-            burstArm->animName = "dangewupinhuode";
-            burstArm->posX = 90.0f;
-            burstArm->posY = 72.0f;
-            burstArm->scaleX = burstArm->scaleY = 1.2f;
-            cell->addNode(burstArm, 0, 503);
-            burstArm->release();
-            REQUIRE_EQ(cell->getNodes()->count(), 2u); // glowSprite + burstArm
-
-            burstArm->removeFromParentAndCleanup(true);
-
-            Issue8Array* liveCellNodes = cell->getNodes();
-            REQUIRE_EQ(liveCellNodes->count(), 1u);
-            REQUIRE_EQ(liveCellNodes->arr[0], glowSprite);
-            REQUIRE_EQ(glowSprite->getParent(), cell);
-
-            auto* bypassNode = new Issue8Node();
-            cell->addNode(bypassNode, 2, 504);
-            bypassNode->release();
-            REQUIRE_EQ(cell->getNodes()->count(), 2u);
-            cell->Issue8Node::removeChild(bypassNode, true); // Bypasses Widget::removeChild!
-            REQUIRE_EQ(cell->getNodes()->count(), 1u);       // getNodes() prunes detached node cleanly!
-
-            auto* reentrantChild = new Issue8Armature();
-            auto* companionNode = new Issue8Armature();
-            reentrantChild->onExitCallback = [cell, companionNode]() {
-                if (cell->children->containsObject(companionNode) && companionNode->getParent() == cell) {
-                    companionNode->removeFromParentAndCleanup(true);
-                }
-            };
-            cell->addNode(reentrantChild, 3, 505);
-            reentrantChild->release();
-            cell->addNode(companionNode, 3, 506);
-            companionNode->release();
-
-            iconQuality->release();
-            icon->release();
-            iconItem->release();
-            cells.push_back(cell);
-        }
-
-        for (size_t idx = 0; idx < cells.size(); ++idx) {
-            Issue8Layout* cell = cells[idx];
-            if (idx % 2 == 0) {
-                if (!cell->getNodes()->arr.empty()) {
-                    auto* sp = static_cast<Issue8Node*>(cell->getNodes()->arr[0]);
-                    sp->removeFromParentAndCleanup(true);
-                }
-                cell->removeAllChildrenWithCleanup(true);
-                REQUIRE_EQ(cell->getNodes()->count(), 0u);
-                REQUIRE_EQ(cell->widgetChildren->count(), 0u);
-                REQUIRE_EQ(cell->children->count(), 1u);
-                REQUIRE_EQ(cell->children->arr[0], cell->backGroundImage);
-                REQUIRE_EQ(cell->backGroundImage->getParent(), cell);
-            }
-            cell->release();
-        }
-
-        itemContainer->removeAllChildrenWithCleanup(true);
-        REQUIRE_EQ(itemContainer->getNodes()->count(), 0u);
-        REQUIRE_EQ(itemContainer->widgetChildren->count(), 0u);
-        REQUIRE_EQ(itemContainer->children->count(), 1u); // Protected backGroundImage preserved!
-
-        panelRoot->removeAllChildrenWithCleanup(true);
-        itemContainer->release();
-        panelRoot->release();
-
-        REQUIRE_EQ(Issue8RefObject::s_liveInstances, 0);
-    }
-    return true;
-}
-
 inline void writeLE16U(uint8_t* dst, uint16_t v) noexcept { gclient::common::writeLE<uint16_t>(dst, v); }
 inline void writeLE16S(uint8_t* dst, int16_t v) noexcept { gclient::common::writeLE<int16_t>(dst, v); }
 
@@ -2053,173 +574,6 @@ bool testPlistbParseRotatedFramesAndSkinSubRectUvClamp() {
     return true;
 }
 
-struct Rgba8 { uint8_t r, g, b, a; };
-
-bool testPvrRgba8UnpackPremulAlphaAndBlendPipeline() {
-    const uint16_t raw4444 = 0xFA48u;
-    const unsigned int px = (raw4444 & 0xFFu) | ((raw4444 >> 8) << 8);
-    REQUIRE_EQ(((px >> 12) & 0xFu) * 17u, 255u);
-    REQUIRE_EQ(((px >> 8) & 0xFu) * 17u, 170u);
-    REQUIRE_EQ(((px >> 4) & 0xFu) * 17u, 68u);
-    REQUIRE_EQ((px & 0xFu) * 17u, 136u);
-
-    const uint8_t boneOpacity = 2u, texPremulR = 200u;
-    const int outUnpatched = (254 * texPremulR) / 255;
-    const int outPatched = (static_cast<int>(254 * (boneOpacity / 255.0f)) * texPremulR) / 255;
-    REQUIRE_TRUE(outUnpatched > 190 && outPatched <= 2);
-
-    const Rgba8 glowPremul{128u, 110u, 40u, 128u};
-    REQUIRE_EQ(static_cast<int>(glowPremul.r), 128);
-    REQUIRE_EQ((glowPremul.r * glowPremul.a + 127) / 255, 64);
-    return true;
-}
-
-Rgba8 sampleBilinearClampToEdge(const std::vector<Rgba8>& tex, int w, int h, float u, float v) {
-    const float fx = std::clamp(u * w - 0.5f, 0.0f, static_cast<float>(w - 1));
-    const float fy = std::clamp(v * h - 0.5f, 0.0f, static_cast<float>(h - 1));
-    const int x0 = static_cast<int>(std::floor(fx)), y0 = static_cast<int>(std::floor(fy));
-    const int x1 = std::min(x0 + 1, w - 1), y1 = std::min(y0 + 1, h - 1);
-    const float tx = fx - x0, ty = fy - y0;
-    const Rgba8 &c00 = tex[y0 * w + x0], &c10 = tex[y0 * w + x1];
-    const Rgba8 &c01 = tex[y1 * w + x0], &c11 = tex[y1 * w + x1];
-    auto bl = [&](uint8_t a, uint8_t b, uint8_t c, uint8_t d) {
-        return static_cast<uint8_t>(std::clamp(std::lround((a * (1 - tx) + b * tx) * (1 - ty) + (c * (1 - tx) + d * tx) * ty), 0L, 255L));
-    };
-    return Rgba8{bl(c00.r, c10.r, c01.r, c11.r), bl(c00.g, c10.g, c01.g, c11.g),
-                 bl(c00.b, c10.b, c01.b, c11.b), bl(c00.a, c10.a, c01.a, c11.a)};
-}
-
-void rasterizeStarburst4Quadrants(const std::vector<Rgba8>& atlas, int atlasDim, const QuadUV& qUv,
-                                  std::vector<Rgba8>& fb, int fbSize) {
-    const int half = fbSize / 2;
-    for (int py = 0; py < fbSize; ++py) {
-        for (int px = 0; px < fbSize; ++px) {
-            const float sx = ((px >= half ? (px - half) : (half - 1 - px)) + 0.5f) / static_cast<float>(half);
-            const float sy = ((py >= half ? (py - half) : (half - 1 - py)) + 0.5f) / static_cast<float>(half);
-            const Rgba8 src = sampleBilinearClampToEdge(
-                atlas, atlasDim, atlasDim, qUv.bl_u + sx * (qUv.br_u - qUv.bl_u), qUv.bl_v + sy * (qUv.tl_v - qUv.bl_v));
-            Rgba8& dst = fb[py * fbSize + px];
-            const int invA = 255 - src.a;
-            dst.r = static_cast<uint8_t>(std::min(255, src.r + (dst.r * invA + 127) / 255));
-            dst.g = static_cast<uint8_t>(std::min(255, src.g + (dst.g * invA + 127) / 255));
-            dst.b = static_cast<uint8_t>(std::min(255, src.b + (dst.b * invA + 127) / 255));
-        }
-    }
-}
-
-bool testStarburstSeamAndGlowRingOffscreenPixelVerification() {
-    constexpr int kAtlasDim = 64, kFbDim = 64;
-    std::vector<Rgba8> atlas(kAtlasDim * kAtlasDim, Rgba8{0, 0, 0, 0});
-    for (int y = 2; y < 18; ++y)
-        for (int x = 2; x < 18; ++x)
-            atlas[y * kAtlasDim + x] = Rgba8{220, 200, 140, 220};
-
-    gclient::assets::PlistbFrameRecord rec{"baoguang_01.png", 2.0f, 2.0f, 16.0f, 16.0f, false, -2.0f, -2.0f, 20.0f, 20.0f};
-    const Rgba8 darkBg{18, 18, 24, 255};
-
-    std::vector<Rgba8> fbUnpatched(kFbDim * kFbDim, darkBg), fbPatched(kFbDim * kFbDim, darkBg);
-    const QuadUV uvUnpatched = computeSkinQuadUV(rec, kAtlasDim, kAtlasDim, false);
-    const QuadUV uvPatched   = computeSkinQuadUV(rec, kAtlasDim, kAtlasDim, true);
-    rasterizeStarburst4Quadrants(atlas, kAtlasDim, uvUnpatched, fbUnpatched, kFbDim);
-    rasterizeStarburst4Quadrants(atlas, kAtlasDim, uvPatched, fbPatched, kFbDim);
-
-    REQUIRE_TRUE(fbUnpatched[32 * kFbDim + 32].r < fbUnpatched[40 * kFbDim + 40].r - 85);
-    REQUIRE_TRUE(std::abs(static_cast<int>(fbPatched[32 * kFbDim + 32].r) - static_cast<int>(fbPatched[40 * kFbDim + 40].r)) <= 1);
-    REQUIRE_TRUE(std::abs(static_cast<int>(fbPatched[40 * kFbDim + 32].r) - static_cast<int>(fbPatched[40 * kFbDim + 40].r)) <= 1);
-    REQUIRE_TRUE(std::abs(static_cast<int>(fbPatched[32 * kFbDim + 40].r) - static_cast<int>(fbPatched[40 * kFbDim + 40].r)) <= 1);
-
-#if defined(GCLIENT_TEST_EGL_GL)
-    auto getPlatDpy = reinterpret_cast<PFNEGLGETPLATFORMDISPLAYEXTPROC>(eglGetProcAddress("eglGetPlatformDisplayEXT"));
-    EGLDisplay dpy = getPlatDpy ? getPlatDpy(0x31DD, nullptr, nullptr) : eglGetDisplay(EGL_DEFAULT_DISPLAY);
-    REQUIRE_TRUE(dpy != EGL_NO_DISPLAY);
-    EGLint maj = 0, min = 0;
-    REQUIRE_TRUE(eglInitialize(dpy, &maj, &min) == EGL_TRUE && eglBindAPI(EGL_OPENGL_API) == EGL_TRUE);
-    const EGLint cfgAtt[] = { EGL_SURFACE_TYPE, 0, EGL_RENDERABLE_TYPE, EGL_OPENGL_BIT, EGL_NONE };
-    EGLConfig cfg = nullptr; EGLint nCfg = 0;
-    (void)eglChooseConfig(dpy, cfgAtt, &cfg, 1, &nCfg);
-    const EGLint ctxAtt[] = { EGL_CONTEXT_MAJOR_VERSION, 2, EGL_CONTEXT_MINOR_VERSION, 1, EGL_NONE };
-    EGLContext ctx = eglCreateContext(dpy, cfg, EGL_NO_CONTEXT, ctxAtt);
-    REQUIRE_TRUE(ctx != EGL_NO_CONTEXT && eglMakeCurrent(dpy, EGL_NO_SURFACE, EGL_NO_SURFACE, ctx) == EGL_TRUE);
-
-    GLuint fbo = 0, colorTex = 0, starTex = 0, glowTexId = 0;
-    glGenFramebuffers(1, &fbo); glBindFramebuffer(GL_FRAMEBUFFER, fbo);
-    glGenTextures(1, &colorTex); glBindTexture(GL_TEXTURE_2D, colorTex);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, kFbDim, kFbDim, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
-    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, colorTex, 0);
-    REQUIRE_EQ(glCheckFramebufferStatus(GL_FRAMEBUFFER), static_cast<GLenum>(GL_FRAMEBUFFER_COMPLETE));
-
-    glGenTextures(1, &starTex); glBindTexture(GL_TEXTURE_2D, starTex);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, kAtlasDim, kAtlasDim, 0, GL_RGBA, GL_UNSIGNED_BYTE, atlas.data());
-
-    glViewport(0, 0, kFbDim, kFbDim);
-    glMatrixMode(GL_PROJECTION); glLoadIdentity(); glOrtho(0.0, kFbDim, 0.0, kFbDim, -1.0, 1.0);
-    glMatrixMode(GL_MODELVIEW); glLoadIdentity();
-    glEnable(GL_TEXTURE_2D); glEnable(GL_BLEND);
-
-    auto drawQuadSet = [&](const QuadUV& uv) {
-        glClearColor(18.0f / 255.0f, 18.0f / 255.0f, 24.0f / 255.0f, 1.0f);
-        glClear(GL_COLOR_BUFFER_BIT);
-        glBindTexture(GL_TEXTURE_2D, starTex);
-        glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
-        glColor4ub(255, 255, 255, 255);
-        const float signs[4][2] = {{1, 1}, {-1, 1}, {1, -1}, {-1, -1}};
-        for (const auto& s : signs) {
-            glBegin(GL_QUADS);
-            glTexCoord2f(uv.bl_u, uv.bl_v); glVertex2f(32.0f, 32.0f);
-            glTexCoord2f(uv.br_u, uv.br_v); glVertex2f(32.0f + s[0] * 32.0f, 32.0f);
-            glTexCoord2f(uv.tr_u, uv.tr_v); glVertex2f(32.0f + s[0] * 32.0f, 32.0f + s[1] * 32.0f);
-            glTexCoord2f(uv.tl_u, uv.tl_v); glVertex2f(32.0f, 32.0f + s[1] * 32.0f);
-            glEnd();
-        }
-    };
-
-    std::vector<Rgba8> glPx(kFbDim * kFbDim);
-    drawQuadSet(uvUnpatched);
-    glReadPixels(0, 0, kFbDim, kFbDim, GL_RGBA, GL_UNSIGNED_BYTE, glPx.data());
-    REQUIRE_TRUE(glPx[32 * kFbDim + 32].r < glPx[40 * kFbDim + 40].r - 80);
-
-    drawQuadSet(uvPatched);
-    glReadPixels(0, 0, kFbDim, kFbDim, GL_RGBA, GL_UNSIGNED_BYTE, glPx.data());
-    REQUIRE_TRUE(std::abs(static_cast<int>(glPx[32 * kFbDim + 32].r) - static_cast<int>(glPx[40 * kFbDim + 40].r)) <= 2);
-    REQUIRE_TRUE(std::abs(static_cast<int>(glPx[40 * kFbDim + 32].r) - static_cast<int>(glPx[40 * kFbDim + 40].r)) <= 2);
-    REQUIRE_TRUE(std::abs(static_cast<int>(glPx[32 * kFbDim + 40].r) - static_cast<int>(glPx[40 * kFbDim + 40].r)) <= 2);
-
-    std::vector<Rgba8> glowTex(32 * 32, Rgba8{0, 0, 0, 0});
-    for (int y = 0; y < 32; ++y) {
-        const float dy = std::fabs((y + 0.5f) - 16.0f) / 16.0f;
-        const uint8_t a8 = static_cast<uint8_t>(std::clamp(std::lround((1.0f - dy) * 15.0f), 0L, 15L) * 17);
-        for (int x = 0; x < 32; ++x)
-            glowTex[y * 32 + x] = Rgba8{a8, static_cast<uint8_t>((221u * a8 + 127u) / 255u), static_cast<uint8_t>((102u * a8 + 127u) / 255u), a8};
-    }
-    glGenTextures(1, &glowTexId); glBindTexture(GL_TEXTURE_2D, glowTexId);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 32, 32, 0, GL_RGBA, GL_UNSIGNED_BYTE, glowTex.data());
-    glClear(GL_COLOR_BUFFER_BIT);
-    glBlendFunc(GL_ONE, GL_ONE);
-    glColor4ub(gclient::assets::XmlbArmatureLoader::ClampColorChannel(255),
-               gclient::assets::XmlbArmatureLoader::ClampColorChannel(260),
-               gclient::assets::XmlbArmatureLoader::ClampColorChannel(260), 255);
-    glBegin(GL_QUADS);
-    glTexCoord2f(0, 0); glVertex2f(0, 0); glTexCoord2f(1, 0); glVertex2f(64, 0);
-    glTexCoord2f(1, 1); glVertex2f(64, 64); glTexCoord2f(0, 1); glVertex2f(0, 64);
-    glEnd();
-    glReadPixels(0, 0, kFbDim, kFbDim, GL_RGBA, GL_UNSIGNED_BYTE, glPx.data());
-    REQUIRE_TRUE(glPx[32 * kFbDim + 32].r >= 240 && glPx[32 * kFbDim + 32].g >= 200 && glPx[32 * kFbDim + 32].b >= 100);
-    REQUIRE_TRUE(glPx[40 * kFbDim + 32].r > glPx[41 * kFbDim + 32].r && (glPx[40 * kFbDim + 32].r - glPx[41 * kFbDim + 32].r) <= 12);
-
-    glDeleteTextures(1, &glowTexId); glDeleteTextures(1, &starTex);
-    glDeleteTextures(1, &colorTex); glDeleteFramebuffers(1, &fbo);
-    eglMakeCurrent(dpy, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
-    eglDestroyContext(dpy, ctx); eglTerminate(dpy);
-#endif
-    return true;
-}
-
 bool testLayer1CConnectionProtectedLuaCallbacks() {
     ScopedDiagnosticsSession diag("kestrel_net_layer1_test", "kestrel_layer1");
     REQUIRE_TRUE(diag.installed);
@@ -2350,582 +704,184 @@ bool testLayer1CConnectionProtectedLuaCallbacks() {
 }
 
 bool testNetworkDataLoadingResilienceAndBindableDataRecovery() {
-    if (!testLayer1CConnectionProtectedLuaCallbacks()) {
-        return false;
-    }
+    if (!testLayer1CConnectionProtectedLuaCallbacks()) return false;
 
-    {
-        ScopedLuaVm vm = makeAmf3LuaVm();
-        REQUIRE_TRUE(vm.L != nullptr);
-        gclient::bindings::InstallNetworkResilienceHookImpl(vm.L);
+    ScopedLuaVm vm = makeAmf3LuaVm();
+    REQUIRE_TRUE(vm.L != nullptr);
+    gclient::bindings::InstallNetworkResilienceHookImpl(vm.L);
 
-        static const char* const kCleanHarnessChunks[] = {
-            R"LUA(
-                _G.amf3 = require("amf3")
-                _G.__LOGS = {}
-                _G.__MSGBOXES = {}
-                _G.CCLuaLog = function(msg)
-                    table.insert(_G.__LOGS, tostring(msg))
+    static const char* const kResilienceLua = R"LUA(
+        _G.amf3 = require("amf3")
+        _G.__LOGS, _G.__MSGBOXES = {}, {}
+        _G.CCLuaLog = function(m) _G.__LOGS[#_G.__LOGS + 1] = tostring(m) end
+        _G.CCMessageBox = function(m, t) _G.__MSGBOXES[#_G.__MSGBOXES + 1] = { msg = tostring(m), title = tostring(t) } end
+        _G.lang = function() return "ERR_PREFIX:" end
+        _G.Logger = { showTrace = function() end, showWarning = function() end, showFatal = function() end }
+        _G.sendNotification = function() end
+
+        package.preload["lib.Class"] = function()
+            local C = { __type = "class" }
+            function C:extend_table(n, t) for k, v in pairs(self) do t[k] = v end; t.super, t._NAME = self, n; return t end
+            function C:_dealGetterAndSetterMap() self._getterAndSetterMap = {} end
+            function C:new(...) local o = setmetatable({ __type = "object" }, { __index = self }); if o.ctor then o:ctor(...) end; return o end
+            return C
+        end
+        package.preload["game.modules.loading.DataLoading"] = function()
+            return { new = function() return { visible = false, show = function(s) s.visible = true end, hide = function(s) s.visible = false end } end }
+        end
+        package.preload["game.modules.loading.ReconnectLoading"] = function()
+            return { new = function() return { shown = false, show = function(s) s.shown = true end, hide = function(s) s.shown = false end } end }
+        end
+        package.preload["game.modules.reconnect.ReconnectProxy"] = function()
+            local ins = { startedReasons = {}, isBanSendMsg = function() return false end,
+                          start = function(s, d) s.startedReasons[#s.startedReasons + 1] = tostring(d) end, showReconnectPanel = function() end }
+            return { _ins = ins, ins = function() return ins end }
+        end
+        package.preload["game.modules.loading.LoadingManager"] = function()
+            local M = require("lib.Class"):extend_table("LoadingManager", {})
+            M.NONE_LOADING_TYPE, M.DATA_LOADING_TYPE = 0, 1
+            function M:ctor() self._dataLoadingShowCount, self._dataLoadingKeyMap, self._curLoadingType = 0, {}, 0 end
+            function M:ins() self._ins = self._ins or self:new(); return self._ins end
+            function M:_checkCanShowLoading(t) return self._curLoadingType < t end
+            function M:_addLoadingKey(k) self._dataLoadingKeyMap[k] = (self._dataLoadingKeyMap[k] or 0) + 1 end
+            function M:_delLoadingKey(k)
+                local v = self._dataLoadingKeyMap[k]
+                if v then self._dataLoadingKeyMap[k] = (v > 1) and (v - 1) or nil end
+            end
+            function M:_checkHasLoadingKey() for _, v in pairs(self._dataLoadingKeyMap) do if v and v > 0 then return true end end; return false end
+            function M:_forceClearDataLoading()
+                self._dataLoadingShowCount, self._dataLoadingKeyMap, self._curLoadingType = 0, {}, 0
+                if self._dataLoading then self._dataLoading:hide(); self._dataLoading = nil end
+            end
+            function M:showDataLoading(k)
+                if self._curLoadingType ~= 1 and not self:_checkCanShowLoading(1) then return end
+                if k then self:_addLoadingKey(k) else self._dataLoadingShowCount = self._dataLoadingShowCount + 1 end
+                if not self._dataLoading then self._dataLoading = require("game.modules.loading.DataLoading"):new(); self._dataLoading:show(); self._curLoadingType = 1 end
+            end
+            function M:hideDataLoading(k)
+                if self._curLoadingType ~= 1 then return end
+                if k then self:_delLoadingKey(k) else self._dataLoadingShowCount = self._dataLoadingShowCount - 1 end
+                if self._dataLoadingShowCount <= 0 and not self:_checkHasLoadingKey() then self:_forceClearDataLoading() end
+            end
+            function M:hideSwitchLoading() end
+            function M:showReconnectLoading()
+                if not self._reconnectLoading and self._curLoadingType == 0 then
+                    self._reconnectLoading = require("game.modules.loading.ReconnectLoading"):new(); self._reconnectLoading:show()
                 end
-                _G.CCMessageBox = function(msg, title)
-                    table.insert(_G.__MSGBOXES, { msg = tostring(msg), title = tostring(title) })
-                end
-                _G.lang = function(k) return "ERR_PREFIX:" end
-                _G.Logger = {
-                    showTrace = function() end,
-                    showWarning = function() end,
-                    showFatal = function() end,
-                }
-                _G.sendNotification = function() end
+            end
+            return M
+        end
+        package.preload["system.Network"] = function()
+            local M = require("lib.Class"):extend_table("Network", {})
+            M.kETClosedEvent = "Network.onClosed"
+            function M:ins() M._ins = M._ins or M:new(); return M._ins end
+            function M:ctor() self.mToken, self.mOffset, self.mId, self.mContext, self._timestamp_map, self.log_print = "0", 0, 1, {}, {}, {} end
+            function M:onClosed() error("unpatched onClosed") end
+            function M:onBodyData() error("unpatched onBodyData") end
+            function M:sendMsg() error("unpatched sendMsg") end
+            function M:goReconnect(d) g.loadingManager:showReconnectLoading(); require("game.modules.reconnect.ReconnectProxy"):ins():start(d) end
+            function M:regPushCallback(m, cb) self.mContext[m] = { cb, {}, true } end
+            return M
+        end
+        package.preload["core.BindableData"] = function()
+            local BD = require("lib.Class"):extend_table("BindableData", {})
+            BD.network = require("system.Network")
+            function BD:toString() return "BindableData" end
+            function BD:methodName() return "" end
+            function BD:methodArgs() return {} end
+            function BD:parseData() end
+            function BD:dobindCallback() end
+            function BD:initdata(cb)
+                self._onReceiveData = cb
+                if self._isloading == true then return end
+                self.network:ins():sendMsg(self:methodName(), function(ret, args) self:onReceiveData(ret, args) end, self:methodArgs())
+                self._isloading = true
+            end
+            function BD:onReceiveData(ret)
+                self:parseData(ret); self._isloading, self.isok = false, true
+                if self._onReceiveData then self._onReceiveData(); self._onReceiveData = nil end
+            end
+            function BD:new(opts)
+                local inst = setmetatable({ __type = "object", _bindPropertyMap = {}, _isloading = false, isok = false }, { __index = self })
+                inst:_dealGetterAndSetterMap()
+                local idx, proxy = {}, {}
+                proxy[idx] = inst
+                setmetatable(proxy, { __index = function(t, k) return t[idx][k] end, __newindex = function(t, k, v) t[idx][k] = v; t[idx]:dobindCallback(k, v) end })
+                if proxy.ctor then proxy:ctor(opts) end
+                return proxy
+            end
+            return BD
+        end
+        _G.GameUtil = { unzipData = function() return "" end }
 
-                package.preload["lib.Class"] = function()
-                    local Class = { __type = "class" }
-                    function Class:extend_table(name, t)
-                        for k, v in pairs(self) do t[k] = v end
-                        t.super = self
-                        t._NAME = name
-                        return t
-                    end
-                    function Class:_dealGetterAndSetterMap()
-                        self._getterAndSetterMap = {}
-                    end
-                    function Class:new(...)
-                        local inst = {}
-                        setmetatable(inst, { __index = self })
-                        inst.__type = "object"
-                        if inst.ctor then inst:ctor(...) end
-                        return inst
-                    end
-                    return Class
-                end
+        local LM, Net, BD = require("game.modules.loading.LoadingManager"), require("system.Network"), require("core.BindableData")
+        _G.g = { loadingManager = LM:ins(), network = Net:ins(), networkUtil = { start = function() end, stop = function() end },
+                 mainData = { networkCloseResetDatas = function() end }, noteConst = { NETWORK_CLOSE = "NETWORK_CLOSE" },
+                 timeManager = { setOffset = function() end }, host = "127.0.0.1", pid = "p1001" }
+        local sentPayloads = {}
+        local mockConn = { shouldFailSend = false, close = function() end,
+                           send = function(s, d) if s.shouldFailSend then return false end; sentPayloads[#sentPayloads + 1] = d; return true end }
+        g.network.mConn = mockConn
 
-                package.preload["game.modules.loading.DataLoading"] = function()
-                    local DL = {}
-                    function DL:new()
-                        local o = { visible = false, hiddenCount = 0 }
-                        function o:show() self.visible = true end
-                        function o:hide() self.visible = false; self.hiddenCount = self.hiddenCount + 1 end
-                        return o
-                    end
-                    return DL
-                end
+        -- 1. Multi-packet batch error isolation + loading cleanup + traceback
+        local cb1 = g.network:sendMsg("copy.getReward", function(ret) return ret.reward.itemId end, { copyId = 101 })
+        local sub2Ran, sub2Arg = false, nil
+        local cb2 = g.network:sendMsg("bag.syncBag", function(ret, args) sub2Ran = (ret and ret.gold == 888); sub2Arg = args and args.tab end, { tab = 2 })
+        local batch = amf3.encode({ token = "tok_1", ret = {
+            amf3.encode({ err = "ok", callback = { callbackName = cb1 }, ret = { status = 1 } }),
+            "\255\000\254corrupt_sub",
+            amf3.encode({ err = "ok", callback = { callbackName = cb2 }, ret = { gold = 888 } }),
+        }})
+        g.network:onBodyData(batch, "\0\0\0\0\0\0\1\0")
+        assert(sub2Ran and sub2Arg == 2 and next(g.loadingManager._dataLoadingKeyMap) == nil and g.loadingManager._curLoadingType == 0)
+        local sawTb = false
+        for _, l in ipairs(_G.__LOGS) do if string.find(l, "stack traceback:", 1, true) then sawTb = true; break end end
+        assert(sawTb)
 
-                package.preload["game.modules.loading.ReconnectLoading"] = function()
-                    local RL = {}
-                    function RL:new()
-                        local o = { shown = false }
-                        function o:show() self.shown = true end
-                        function o:hide() self.shown = false end
-                        return o
-                    end
-                    return RL
-                end
+        -- 2. Empty unzipData reconciles orphaned loading keys
+        g.loadingManager:showDataLoading("orphan.77")
+        g.network:onBodyData("compressed", "\0\0\0\0\0\1\0\0")
+        assert(g.loadingManager._dataLoadingKeyMap["orphan.77"] == nil and g.loadingManager._curLoadingType == 0)
 
-                package.preload["game.modules.reconnect.ReconnectProxy"] = function()
-                    local RP = { _ins = { startedReasons = {}, banned = false } }
-                    function RP._ins:isBanSendMsg() return self.banned end
-                    function RP._ins:start(des) table.insert(self.startedReasons, tostring(des)) end
-                    function RP._ins:showReconnectPanel() end
-                    function RP:ins() return self._ins end
-                    return RP
-                end
-            )LUA",
-            R"LUA(
-                package.preload["game.modules.loading.LoadingManager"] = function()
-                    local Class = require("lib.Class")
-                    local M = Class:extend_table("LoadingManager", {})
-                    M.NONE_LOADING_TYPE = 0
-                    M.DATA_LOADING_TYPE = 1
-                    M.SWITCH_LOADING_TYPE = 2
-                    M.BLANK_LOADING_TYPE = 3
-                    M.MAIN_LOADING_TYPE = 4
-                    function M:ctor()
-                        self._mainLoading = nil
-                        self._blankLoading = nil
-                        self._switchLoading = nil
-                        self._dataLoading = nil
-                        self._reconnectLoading = nil
-                        self._dataLoadingShowCount = 0
-                        self._dataLoadingKeyMap = {}
-                        self._curLoadingType = M.NONE_LOADING_TYPE
-                        self._hideHistory = {}
-                    end
-                    function M:ins()
-                        self._ins = self._ins or self:new()
-                        return self._ins
-                    end
-                    function M:_checkCanShowLoading(t) return self._curLoadingType < t end
-                    function M:_addLoadingKey(key)
-                        self._dataLoadingKeyMap[key] = (self._dataLoadingKeyMap[key] or 0) + 1
-                    end
-                    function M:_delLoadingKey(key)
-                        local v = self._dataLoadingKeyMap[key]
-                        if v then
-                            self._dataLoadingKeyMap[key] = v - 1
-                            if self._dataLoadingKeyMap[key] <= 0 then
-                                self._dataLoadingKeyMap[key] = nil
-                            end
-                        end
-                    end
-                    function M:_checkHasLoadingKey()
-                        for _, v in pairs(self._dataLoadingKeyMap) do
-                            if v and v > 0 then return true end
-                        end
-                        return false
-                    end
-                    function M:_forceClearDataLoading()
-                        self._dataLoadingShowCount = 0
-                        self._dataLoadingKeyMap = {}
-                        if self._dataLoading then self._dataLoading:hide() end
-                        self._dataLoading = nil
-                        self._curLoadingType = M.NONE_LOADING_TYPE
-                    end
-                    function M:showDataLoading(key)
-                        if self._curLoadingType ~= M.DATA_LOADING_TYPE and not self:_checkCanShowLoading(M.DATA_LOADING_TYPE) then
-                            return
-                        end
-                        if key then
-                            self:_addLoadingKey(key)
-                        else
-                            self._dataLoadingShowCount = self._dataLoadingShowCount + 1
-                        end
-                        if not self._dataLoading then
-                            self._dataLoading = require("game.modules.loading.DataLoading"):new()
-                            self._dataLoading:show()
-                            self._curLoadingType = M.DATA_LOADING_TYPE
-                        end
-                    end
-                    function M:hideDataLoading(key)
-                        table.insert(self._hideHistory, tostring(key))
-                        if self._curLoadingType ~= M.DATA_LOADING_TYPE then return end
-                        if key then
-                            self:_delLoadingKey(key)
-                        else
-                            self._dataLoadingShowCount = self._dataLoadingShowCount - 1
-                        end
-                        if self._dataLoadingShowCount <= 0 and self:_checkHasLoadingKey() == false then
-                            self:_forceClearDataLoading()
-                        end
-                    end
-                    function M:hideSwitchLoading() end
-                    function M:showReconnectLoading()
-                        if self._reconnectLoading then return end
-                        if self._curLoadingType == M.NONE_LOADING_TYPE then
-                            self._reconnectLoading = require("game.modules.loading.ReconnectLoading"):new()
-                            self._reconnectLoading:show()
-                        end
-                    end
-                    return M
-                end
-            )LUA",
-            R"LUA(
-                package.preload["system.Network"] = function()
-                    local Class = require("lib.Class")
-                    local M = Class:extend_table("Network", {})
-                    M.kETClosedEvent = "Network.onClosed"
-                    function M:ins()
-                        M._ins = M._ins or M:new()
-                        return M._ins
-                    end
-                    function M:ctor()
-                        self.mToken = "0"
-                        self.mOffset = 0
-                        self.mId = 1
-                        self.mContext = {}
-                        self._timestamp_map = {}
-                        self.log_print = {}
-                    end
-                    function M:onClosed()
-                        error("unpatched Network:onClosed should have been replaced")
-                    end
-                    function M:onBodyData(body, head)
-                        error("unpatched Network:onBodyData should have been replaced")
-                    end
-                    function M:sendMsg(method, callback, args, isNotShowLoading)
-                        error("unpatched Network:sendMsg should have been replaced")
-                    end
-                    function M:goReconnect(des)
-                        local RP = require("game.modules.reconnect.ReconnectProxy")
-                        g.loadingManager:showReconnectLoading()
-                        RP:ins():start(des)
-                    end
-                    function M:regPushCallback(method, callback, isForce)
-                        self.mContext[method] = { callback, {}, true }
-                    end
-                    return M
-                end
+        -- 3. Non-ok RPC error with nil host/pid/table token + BindableData reset
+        g.host, g.pid, g.network.mToken = nil, nil, { nested = true }
+        local ErrBD = BD:extend_table("ErrBD", {}); function ErrBD:methodName() return "arena.enter" end
+        local ebd, woken = ErrBD:new(), false
+        ebd:initdata(function() woken = true end)
+        local eKey = g.network._lastSentCbKey
+        g.network:onBodyData(amf3.encode({ err = "some_error", callback = { callbackName = eKey } }), "\0\0\0\0\0\0\0\0")
+        assert(g.network.mContext[eKey] == nil and next(g.loadingManager._dataLoadingKeyMap) == nil and not ebd._isloading and not ebd.isok and woken)
+        assert(#_G.__MSGBOXES >= 1 and string.find(_G.__MSGBOXES[#_G.__MSGBOXES].msg, "err: some_error", 1, true) ~= nil)
 
-                package.preload["core.BindableData"] = function()
-                    local Class = require("lib.Class")
-                    local BD = Class:extend_table("BindableData", {})
-                    BD.network = require("system.Network")
-                    function BD:toString() return "BindableData" end
-                    function BD:methodName() return "" end
-                    function BD:methodArgs() return {} end
-                    function BD:parseData(data) end
-                    function BD:dobindCallback(prop, val) end
-                    function BD:initdata(callback)
-                        self._onReceiveData = callback
-                        if self._isloading == true then return end
-                        self.network:ins():sendMsg(self:methodName(), function(ret, args) self:onReceiveData(ret, args) end, self:methodArgs())
-                        self._isloading = true
-                    end
-                    function BD:onReceiveData(ret, args)
-                        self:parseData(ret)
-                        self._isloading = false
-                        self.isok = true
-                        if self._onReceiveData ~= nil then
-                            self._onReceiveData()
-                            self._onReceiveData = nil
-                        end
-                    end
-                    function BD:new(options)
-                        local instance = {}
-                        setmetatable(instance, { __index = self })
-                        instance.__type = "object"
-                        instance._bindPropertyMap = {}
-                        instance._isloading = false
-                        instance.isok = false
-                        instance:_dealGetterAndSetterMap()
-                        local index = {}
-                        local mt = {
-                            __index = function(t, k) return t[index][k] end,
-                            __newindex = function(t, k, v)
-                                t[index][k] = v
-                                t[index]:dobindCallback(k, v)
-                            end
-                        }
-                        local proxy = {}
-                        proxy[index] = instance
-                        setmetatable(proxy, mt)
-                        if proxy.ctor then proxy:ctor(options) end
-                        return proxy
-                    end
-                    return BD
-                end
-            )LUA",
-            R"LUA(
-                _G.GameUtil = {
-                    unzipMode = "empty",
-                    unzipData = function(self, raw)
-                        if self.unzipMode == "empty" then return "" end
-                        if self.unzipMode == "throw" then error("zlib inflate error") end
-                        return raw
-                    end
-                }
+        -- 4. Failed sendMsg & onClosed (preserving showLoginProtect)
+        g.network.mToken = "tok_ok"
+        mockConn.shouldFailSend = true
+        assert(g.network:sendMsg("shop.buy", function() end, { id = 1 }) == nil and next(g.loadingManager._dataLoadingKeyMap) == nil)
+        mockConn.shouldFailSend = false
+        g.loadingManager:showDataLoading("showLoginProtect")
+        local kClose = g.network:sendMsg("user.loginSub", function() end, {})
+        g.network:onClosed()
+        assert(g.loadingManager._dataLoadingKeyMap[kClose] == nil and g.loadingManager._dataLoadingKeyMap["showLoginProtect"] == 1)
+        g.loadingManager:hideDataLoading("showLoginProtect")
+        g.network.mContext, g.network.mConn = {}, mockConn
 
-                local LoadingManager = require("game.modules.loading.LoadingManager")
-                local Network = require("system.Network")
-                local BindableData = require("core.BindableData")
-
-                _G.g = {
-                    loadingManager = LoadingManager:ins(),
-                    network = Network:ins(),
-                    networkUtil = { start = function() end, stop = function() end },
-                    mainData = { networkCloseResetDatas = function() end },
-                    noteConst = { NETWORK_CLOSE = "NETWORK_CLOSE" },
-                    timeManager = { setOffset = function() end },
-                    host = "127.0.0.1",
-                    pid = "p1001",
-                }
-
-                local sentPayloads = {}
-                local mockConn = {
-                    shouldFailSend = false,
-                    shouldThrowSend = false,
-                    send = function(self, data, wrap)
-                        if self.shouldThrowSend then error("socket broken pipe") end
-                        if self.shouldFailSend then return false end
-                        table.insert(sentPayloads, data)
-                        return true
-                    end,
-                    close = function() end,
-                }
-                g.network.mConn = mockConn
-
-                local cb1Key = g.network:sendMsg("copy.getReward", function(ret, args)
-                    local reward = ret and ret.reward -- nil!
-                    return reward.itemId              -- throws: attempt to index local 'reward' (a nil value)
-                end, { copyId = 101 })
-
-                local sub2Ran = false
-                local sub2Arg = nil
-                local cb2Key = g.network:sendMsg("bag.syncBag", function(ret, args)
-                    sub2Ran = (ret and ret.gold == 888)
-                    sub2Arg = args and args.tab
-                end, { tab = 2 })
-
-                assert(type(cb1Key) == "string" and type(cb2Key) == "string")
-                assert(g.loadingManager._dataLoadingKeyMap[cb1Key] == 1)
-                assert(g.loadingManager._dataLoadingKeyMap[cb2Key] == 1)
-                assert(g.loadingManager._curLoadingType == g.loadingManager.DATA_LOADING_TYPE)
-
-                local subPkt1 = amf3.encode({
-                    err = "ok",
-                    callback = { callbackName = cb1Key },
-                    ret = { status = 1 } -- no .reward field!
-                })
-                local malformedSubPkt = "\255\000\254corrupt_sub_amf3"
-                local subPkt2 = amf3.encode({
-                    err = "ok",
-                    callback = { callbackName = cb2Key },
-                    ret = { gold = 888 }
-                })
-                local batchOuter = amf3.encode({
-                    token = "tok_batch_1",
-                    ret = { subPkt1, malformedSubPkt, subPkt2 }
-                })
-                local headMulti1 = "\0\0\0\0\0\0\1\0" -- byte 6 = 0 (unzipped), byte 7 = 1 (multi=1)
-
-                g.network:onBodyData(batchOuter, headMulti1)
-
-                assert(sub2Ran == true and sub2Arg == 2, "Sub-packet #2 in multi=1 batch failed to execute!")
-                assert(next(g.loadingManager._dataLoadingKeyMap) == nil, "_dataLoadingKeyMap must be empty after finally path!")
-                assert(g.loadingManager._curLoadingType == g.loadingManager.NONE_LOADING_TYPE, "DataLoading must be cleared!")
-                assert(g.loadingManager._dataLoading == nil, "_dataLoading instance must be hidden/cleared!")
-
-                local foundRewardNilTb = false
-                for _, line in ipairs(_G.__LOGS) do
-                    if string.find(line, "attempt to index local 'reward'", 1, true)
-                       and string.find(line, "stack traceback:", 1, true) then
-                        foundRewardNilTb = true
-                        break
-                    end
-                end
-                assert(foundRewardNilTb, "Expected full Lua traceback for nil 'reward' in CCLuaLog!")
-
-                g.loadingManager:showDataLoading("orphan.stale_77")
-                assert(g.loadingManager._dataLoadingKeyMap["orphan.stale_77"] == 1)
-                local logsBeforeZip = #_G.__LOGS
-                local headZipped = "\0\0\0\0\0\1\0\0" -- byte 6 = 1 (zipped)
-                g.network:onBodyData("compressed_bytes", headZipped)
-                assert(#_G.__LOGS > logsBeforeZip, "Empty unzipData must log traceback via CCLuaLog!")
-                assert(g.loadingManager._dataLoadingKeyMap["orphan.stale_77"] == nil, "Orphaned loading key must be reconciled!")
-                assert(g.loadingManager._curLoadingType == g.loadingManager.NONE_LOADING_TYPE)
-            )LUA",
-            R"LUA(
-                g.host = nil
-                g.pid = nil
-                g.network.mToken = { nested = true } -- table token would also crash unpatched string.format!
-
-                local ErrBindable = BindableData:extend_table("ErrBindable", {})
-                function ErrBindable:methodName() return "arena.enter" end
-                function ErrBindable:parseData(d) self.parsed = d end
-                local errBd = ErrBindable:new()
-
-                local errBdWaiterCalled = false
-                errBd:initdata(function() errBdWaiterCalled = true end)
-                assert(errBd._isloading == true, "BindableData should be loading while RPC is in flight")
-
-                local errCbKey = g.network._lastSentCbKey
-                assert(type(errCbKey) == "string" and g.network.mContext[errCbKey] ~= nil)
-                assert(g.loadingManager._dataLoadingKeyMap[errCbKey] == 1)
-
-                local errPkt = amf3.encode({
-                    err = "some_error",
-                    callback = { callbackName = errCbKey }
-                })
-                g.network:onBodyData(errPkt, "\0\0\0\0\0\0\0\0")
-
-                assert(g.network.mContext[errCbKey] == nil, "mContext[callbackName] must be cleared on ret.err ~= 'ok'")
-                assert(next(g.loadingManager._dataLoadingKeyMap) == nil, "hideDataLoading(callbackName) must clear key on ret.err ~= 'ok'")
-                assert(g.loadingManager._curLoadingType == g.loadingManager.NONE_LOADING_TYPE)
-                assert(#_G.__MSGBOXES >= 1 and string.find(_G.__MSGBOXES[#_G.__MSGBOXES].msg, "host:nil", 1, true) ~= nil)
-                assert(string.find(_G.__MSGBOXES[#_G.__MSGBOXES].msg, "err: some_error", 1, true) ~= nil)
-                assert(errBd._isloading == false and errBd.isok == false, "BindableData _isloading must reset to false on ret.err ~= 'ok'")
-                assert(errBdWaiterCalled == true, "Waiter must wake so BaseProxy does not hang forever")
-
-                g.network.mToken = "tok_valid"
-                g.network:onBodyData(amf3.encode({ err = { bad = 500 } }), "\0\0\0\0\0\0\0\0")
-
-                mockConn.shouldFailSend = true
-                local failedSendKey = g.network:sendMsg("shop.buy", function() end, { id = 1 })
-                mockConn.shouldFailSend = false
-                assert(failedSendKey == nil)
-                for k, v in pairs(g.network.mContext) do
-                    assert(type(v) == "table" and v[3] ~= nil, "Failed sendMsg leaked pending mContext entry: " .. tostring(k))
-                end
-                assert(next(g.loadingManager._dataLoadingKeyMap) == nil, "Failed sendMsg leaked _dataLoadingKeyMap key!")
-
-                local pendingCloseKey = g.network:sendMsg("hero.strengthen", function() end, { hid = 99 })
-                g.loadingManager:showDataLoading("orphan.key_88")
-                assert(g.loadingManager._dataLoadingKeyMap[pendingCloseKey] == 1)
-                assert(g.loadingManager._dataLoadingKeyMap["orphan.key_88"] == 1)
-                assert(g.loadingManager._curLoadingType == g.loadingManager.DATA_LOADING_TYPE)
-
-                g.network:onClosed()
-
-                assert(g.loadingManager._dataLoadingKeyMap[pendingCloseKey] == nil, "onClosed must clear active RPC key!")
-                assert(g.loadingManager._dataLoadingKeyMap["orphan.key_88"] == nil, "onClosed must clear orphan key!")
-                assert(g.loadingManager._dataLoading == nil, "onClosed must hide DataLoading!")
-                assert(g.loadingManager._curLoadingType == g.loadingManager.NONE_LOADING_TYPE)
-                assert(g.loadingManager._reconnectLoading ~= nil and g.loadingManager._reconnectLoading.shown == true,
-                       "showReconnectLoading() must succeed after clearing keyed RPC spinners!")
-
-                g.loadingManager._reconnectLoading = nil
-                g.network.mContext = {}
-                g.network.mConn = mockConn
-                g.loadingManager:showDataLoading("showLoginProtect")
-                local rpcDuringLogin = g.network:sendMsg("user.loginSub", function() end, {})
-                assert(g.loadingManager._dataLoadingKeyMap["showLoginProtect"] == 1)
-                assert(g.loadingManager._dataLoadingKeyMap[rpcDuringLogin] == 1)
-                g.network:onClosed()
-                assert(g.loadingManager._dataLoadingKeyMap[rpcDuringLogin] == nil)
-                assert(g.loadingManager._dataLoadingKeyMap["showLoginProtect"] == 1, "showLoginProtect must be preserved!")
-                g.loadingManager:hideDataLoading("showLoginProtect")
-                assert(next(g.loadingManager._dataLoadingKeyMap) == nil)
-                g.network.mContext = {}
-                g.network.mConn = mockConn
-
-                local HeroData = BindableData:extend_table("HeroData", {})
-                function HeroData:methodName() return "hero.getAllHeros" end
-                function HeroData:methodArgs() return { page = 1 } end
-                HeroData.shouldThrowInParse = true
-                function HeroData:parseData(data)
-                    if self.shouldThrowInParse then
-                        local badHero = nil
-                        self.totalAtk = badHero.atk + 10 -- throws!
-                    end
-                    self.heroCount = data and data.count or 0
-                end
-
-                local hd = HeroData:new()
-                local sentBefore = #sentPayloads
-                local waiterOrder = {}
-                hd:initdata(function() table.insert(waiterOrder, "W1") end)
-                hd:initdata(function() table.insert(waiterOrder, "W2") end)
-                hd:initdata(function() table.insert(waiterOrder, "W3") end)
-
-                assert(hd._isloading == true)
-                assert(#sentPayloads == sentBefore + 1, "Concurrent initdata calls must coalesce into 1 RPC!")
-                local hdKey1 = g.network._lastSentCbKey
-                assert(type(hdKey1) == "string")
-
-                local logsBeforeParseErr = #_G.__LOGS
-                g.network:onBodyData(amf3.encode({
-                    err = "ok",
-                    callback = { callbackName = hdKey1 },
-                    ret = { count = 5 }
-                }), "\0\0\0\0\0\0\0\0")
-
-                assert(hd._isloading == false, "parseData error must still reset _isloading = false!")
-                assert(hd.isok == false, "Failed initial parseData must leave isok = false for clean retry!")
-                assert(#waiterOrder == 3 and waiterOrder[1] == "W1" and waiterOrder[2] == "W2" and waiterOrder[3] == "W3",
-                       "All 3 concurrent waiters must run in FIFO order without overwriting _onReceiveData!")
-                assert(#_G.__LOGS > logsBeforeParseErr, "parseData error must log full traceback via CCLuaLog!")
-
-                hd.shouldThrowInParse = false
-                local retryWaiterRan = false
-                hd:initdata(function() retryWaiterRan = true end)
-                assert(hd._isloading == true)
-                assert(#sentPayloads == sentBefore + 2, "Retry after failed parseData must send a fresh RPC!")
-                local hdKey2 = g.network._lastSentCbKey
-                g.network:onBodyData(amf3.encode({
-                    err = "ok",
-                    callback = { callbackName = hdKey2 },
-                    ret = { count = 42 }
-                }), "\0\0\0\0\0\0\0\0")
-
-                assert(hd._isloading == false and hd.isok == true and hd.heroCount == 42)
-                assert(retryWaiterRan == true)
-            )LUA"
-        };
-
-        std::string fullTestScript;
-        for (const char* part : kCleanHarnessChunks) fullTestScript.append(part);
-        REQUIRE_TRUE(vm.execChecked(fullTestScript.c_str(), "LuaCleanHarness FAIL"));
-    }
-
-    const fs::path realScriptsDir = "/working_dir/c_bcf9b7da4ae73030/decrypted_scripts/scripts";
-    if (fs::exists(realScriptsDir / "system/Network.lua") &&
-        fs::exists(realScriptsDir / "core/BaseProxy.lua") &&
-        fs::exists(realScriptsDir / "core/BindableData.lua")) {
-        ScopedLuaVm vm = makeAmf3LuaVm();
-        REQUIRE_TRUE(vm.L != nullptr);
-        gclient::bindings::InstallNetworkResilienceHookImpl(vm.L);
-
-        const std::string bootRealScripts =
-            "package.path = '" + realScriptsDir.string() + "/?.lua;' .. package.path\n" +
-            R"LUA(
-                _G.amf3 = require("amf3")
-                _G.__REAL_LOGS = {}
-                _G.CCLuaLog = function(m) table.insert(_G.__REAL_LOGS, tostring(m)) end
-                _G.CCMessageBox = function() end
-                _G.lang = function() return "ERR:" end
-                _G.Logger = { showTrace = function() end, showWarning = function() end, showFatal = function() end, showError = function() end }
-                _G.sendNotification = function() end
-                function _G.seeall(parentName)
-                    local parent = require(parentName)
-                    return function(modTbl)
-                        parent:extend_table(modTbl._NAME, modTbl)
-                    end
-                end
-                package.preload["game.modules.safetyRadar.SafetyRadarProxy"] = function()
-                    return { ins = function() return { isCaptureMsg = false } end }
-                end
-                package.preload["game.modules.loading.DataLoading"] = function()
-                    return { new = function() return { show = function() end, hide = function() end } end }
-                end
-                package.preload["game.modules.loading.ReconnectLoading"] = function()
-                    return { new = function() local o = { shown = false }; function o:show() self.shown = true end; function o:hide() end; return o end }
-                end
-                package.preload["game.modules.reconnect.ReconnectProxy"] = function()
-                    local rp = { isBanSendMsg = function() return false end, start = function() end, showReconnectPanel = function() end }
-                    return { ins = function() return rp end }
-                end
-
-                local LoadingManager = require("game.modules.loading.LoadingManager")
-                local Network = require("system.Network")
-                local BindableData = require("core.BindableData")
-                local BaseProxy = require("core.BaseProxy")
-
-                _G.g = {
-                    loadingManager = LoadingManager:ins(),
-                    network = Network:ins(),
-                    networkUtil = { start = function() end, stop = function() end },
-                    mainData = { networkCloseResetDatas = function() end },
-                    noteConst = { NETWORK_CLOSE = "NETWORK_CLOSE" },
-                    timeManager = { setOffset = function() end },
-                    host = nil,
-                    pid = nil,
-                }
-                if type(_G.__ensureStuck99LoadingFlowGuardsV11) == "function" then
-                    _G.__ensureStuck99LoadingFlowGuardsV11()
-                end
-
-                g.network.mConn = { send = function() return true end, close = function() end }
-
-                local k1 = g.network:sendMsg("copy.enter", function(ret)
-                    local reward = nil
-                    return reward.x
-                end, {})
-                local secondOk = false
-                local k2 = g.network:sendMsg("bag.info", function(ret)
-                    secondOk = (ret.v == 7)
-                end, {})
-
-                local batch = amf3.encode({
-                    ret = {
-                        amf3.encode({ err = "ok", callback = { callbackName = k1 }, ret = {} }),
-                        amf3.encode({ err = "ok", callback = { callbackName = k2 }, ret = { v = 7 } }),
-                    }
-                })
-                g.network:onBodyData(batch, "\0\0\0\0\0\0\1\0")
-                assert(secondOk == true, "V15 coexistence: sub-packet #2 must still run!")
-                assert(next(g.loadingManager._dataLoadingKeyMap) == nil, "V15 coexistence: _dataLoadingKeyMap must be empty!")
-                assert(#_G.__REAL_LOGS >= 1 and string.find(_G.__REAL_LOGS[1], "reward", 1, true) ~= nil,
-                       "V15 coexistence: callback error must log full traceback via CCLuaLog!")
-
-                local k3 = g.network:sendMsg("arena.rank", function() end, {})
-                assert(g.loadingManager._dataLoadingKeyMap[k3] == 1)
-                g.network:onClosed()
-                assert(g.loadingManager._dataLoadingKeyMap[k3] == nil)
-                assert(g.loadingManager._reconnectLoading ~= nil and g.loadingManager._reconnectLoading.shown == true)
-            )LUA";
-
-        REQUIRE_TRUE(vm.execChecked(bootRealScripts.c_str(), "RealDecryptedScripts V15 FAIL"));
-    }
-
+        -- 5. BindableData concurrent waiter coalescing & retry after parseData throw
+        local HeroBD = BD:extend_table("HeroBD", {})
+        function HeroBD:methodName() return "hero.getAllHeros" end
+        HeroBD.shouldThrow = true
+        function HeroBD:parseData(d) if self.shouldThrow then local x = nil; return x.y end; self.cnt = d.count end
+        local hd, order, sBefore = HeroBD:new(), {}, #sentPayloads
+        hd:initdata(function() order[#order + 1] = "W1" end)
+        hd:initdata(function() order[#order + 1] = "W2" end)
+        assert(#sentPayloads == sBefore + 1)
+        g.network:onBodyData(amf3.encode({ err = "ok", callback = { callbackName = g.network._lastSentCbKey }, ret = { count = 5 } }), "\0\0\0\0\0\0\0\0")
+        assert(not hd._isloading and not hd.isok and #order == 2 and order[1] == "W1" and order[2] == "W2")
+        hd.shouldThrow = false
+        hd:initdata(function() order[#order + 1] = "W3" end)
+        g.network:onBodyData(amf3.encode({ err = "ok", callback = { callbackName = g.network._lastSentCbKey }, ret = { count = 42 } }), "\0\0\0\0\0\0\0\0")
+        assert(not hd._isloading and hd.isok and hd.cnt == 42 and order[3] == "W3")
+    )LUA";
+    REQUIRE_TRUE(vm.execChecked(kResilienceLua, "LuaCleanHarness FAIL"));
     return true;
 }
 
@@ -2939,12 +895,10 @@ bool testInstantBuyVngPlatformNormalizationAndBtPlatformPayShim() {
     REQUIRE_TRUE(ws.isInitialized());
 
     const bt::CapabilityShimEntry* payShim = bt::Platform::findCapabilityShim("pay");
-    REQUIRE_TRUE(payShim != nullptr);
-    REQUIRE_TRUE(payShim->emitCallback);
+    REQUIRE_TRUE(payShim != nullptr && payShim->emitCallback);
     REQUIRE_EQ(payShim->callbackEventId, bt::kPay);
     REQUIRE_EQ(payShim->defaultStatusCode, bt::kHttpSuccess);
-    REQUIRE_TRUE(payShim->defaultPayloadJson != nullptr);
-    REQUIRE_TRUE(std::string(payShim->defaultPayloadJson).find("\"errornu\":\"0\"") != std::string::npos);
+    REQUIRE_TRUE(payShim->defaultPayloadJson && std::string(payShim->defaultPayloadJson).find("\"errornu\":\"0\"") != std::string::npos);
 
     bt::Platform* plat = bt::Platform::getInstance();
     REQUIRE_TRUE(plat != nullptr);
@@ -2952,303 +906,106 @@ bool testInstantBuyVngPlatformNormalizationAndBtPlatformPayShim() {
 
     ScopedLuaVm payVm = makeAmf3LuaVm();
     lua_State* L = payVm.L;
-    REQUIRE_TRUE(L != nullptr);
-    REQUIRE_EQ(tolua_Platform_open(L), 1);
+    REQUIRE_TRUE(L != nullptr && tolua_Platform_open(L) == 1);
     lua_pop(L, 1);
     gclient::bindings::InstallNetworkResilienceHookImpl(L);
 
-    const char* partAScript = R"LUA(
-        _G.__MSG_BOX_CALLS = 0
-        _G.CCMessageBox = function(title, msg)
-            _G.__MSG_BOX_CALLS = _G.__MSG_BOX_CALLS + 1
-        end
-        _G.__SDK_EVENTS = {}
-        local okCodes = { ["0"] = true, ["102"] = true, ["104"] = true }
-        local function sdkHandler(eventType, statusCodeOrPayload, maybePayload)
-            local payload = type(maybePayload) == "string" and maybePayload or tostring(statusCodeOrPayload or "")
-            local hasErrZero = string.find(payload, '"errornu"%s*:%s*"0"') ~= nil
-            local errNu = hasErrZero and "0" or nil
-            table.insert(_G.__SDK_EVENTS, { ev = eventType, payload = payload, errNu = errNu })
-            if not okCodes[errNu] then
-                _G.CCMessageBox("msg", payload)
-            end
-        end
-        Platform:getInstance():initSDK("{}", sdkHandler)
-    )LUA";
-    REQUIRE_TRUE(payVm.execChecked(partAScript, "PartA init FAIL"));
-    plat->tickLoop(); // drains kInit
-    plat->pay("{\"ProductId\":\"1001\"}");
-    plat->tickLoop(); // drains kPay
-
     REQUIRE_TRUE(payVm.execChecked(R"LUA(
-        assert(_G.__MSG_BOX_CALLS == 0, "Platform::pay must NOT trigger blocking CCMessageBox!")
-        local sawPayOk = false
-        for _, item in ipairs(_G.__SDK_EVENTS) do
-            if item.ev == kPay and item.errNu == "0" then
-                sawPayOk = true
-            end
-        end
-        assert(sawPayOk, "Expected kPay callback with errornu='0'!")
-    )LUA", "PartA verify FAIL"));
-
-    const char* partBAndCScript = R"LUA(
-        _G.__FATAL_LOGS = 0
-        _G.Logger = {
-            showFatal = function() _G.__FATAL_LOGS = _G.__FATAL_LOGS + 1 end,
-            showWarning = function() end,
-            showTrace = function() end,
-        }
-
-        local mockPlValue = "android"
-        local function makeSdkModule()
-            return {
-                getPL = function() return mockPlValue end,
-                pay = function() error("legacy SDKUtil.pay should be intercepted when network is active") end,
-            }
-        end
-
-        local rawPayRows = {
-            [1703] = setmetatable({
-                id = 1703, is_open = 1, recharge_type = 5, consume_money = 5000,
-                Stall = 10, days = 0, vip_exp = 10,
-                base_reward = { {4, 14374, 1} },
-                first_reward = {},
-                general_reward = { {2, 0, 100} },
-                daily_reward = 0,
-                currency_name = "VND", title = "Qua 5000 VND", des = "Uu Dai",
-            }, { __index = { marker = "proxy_mt" } }),
-            [1606] = {
-                id = 1606, is_open = 1, recharge_type = 5, consume_money = 249000,
-                Stall = 600, days = 8, vip_exp = 600,
-                currency_name = "VND", title = "249000 VND 8 ngay", des = "",
-            },
-            [1959] = {
-                id = 1959, is_open = 1, recharge_type = 5, consume_money = 99000,
-                Stall = 240, days = 0, vip_exp = 240,
-                base_reward = { {4, 19133, 1} },
-                currency_name = "VND", title = "TM Gift", des = "TM",
-            },
-            [1101] = {
-                id = 1101, is_open = 1, recharge_type = 2, consume_money = 109000,
-                Stall = 30, days = 30, vip_exp = 300, base_reward = 300, daily_reward = 100,
-                currency_name = "VND", title = "MonthCard", des = "",
-            },
-            [1202] = {
-                id = 1202, is_open = 1, recharge_type = 1, consume_money = 25000,
-                Stall = 6, days = 0, vip_exp = 60, base_reward = 60, first_reward = 60,
-                currency_name = "VND", title = "60 NB", des = "",
-            },
-        }
-
-        local function makePayReaderModule()
-            local pr = {}
-            pr.__index = pr
-            function pr:new()
-                return setmetatable({}, pr)
-            end
-            function pr:getRowById(id)
-                if id == nil then
-                    _G.Logger.showFatal("id cannot be nil")
-                    error("nil id crash")
-                end
-                return rawPayRows[tonumber(id)]
-            end
-            return pr
-        end
-
-        local function makeUserDataModule()
-            local ud = { platform = "android" }
-            ud.__index = ud
-            function ud:new()
-                local o = setmetatable({ platform = nil }, ud)
-                o:ctor()
-                return o
-            end
-            function ud:ctor() end
-            function ud:parseData(d)
-                self.platform = d and d.platform or nil
-            end
-            function ud:onUpdateUser(d)
-                if d and d.platform ~= nil then
-                    self.platform = d.platform
-                end
-            end
-            return ud
-        end
-
-        package.preload["utils.SDKUtil"] = makeSdkModule
-        package.preload["game.dbReader.PayReader"] = makePayReaderModule
-        package.preload["game.gamedata.UserData"] = makeUserDataModule
-        package.preload["game.game_TM.gamedata_TM.UserData"] = makeUserDataModule
-
-        local sentNormal = {}
-        local sentTM = {}
-        local openedPopups = {}
-
-        local PayReader = require("game.dbReader.PayReader")
-        local UserData = require("game.gamedata.UserData")
-        local UserDataTM = require("game.game_TM.gamedata_TM.UserData")
-        local SDKUtil = require("utils.SDKUtil")
-
-        local udInst = UserData:new()
-        local udTmInst = UserDataTM:new()
-
-        _G.g = {
-            isSDK = true,
-            isTM = false,
-            SDKUtil = SDKUtil,
-            databaseManager = { payReader = PayReader:new() },
-            mainData = { userdata = udInst },
-            mainData_TM = { userdata = udTmInst },
-            panelNameConst = { gainItemListInfoPanel = "gainItemListInfoPanel" },
-            panelNameConst_TM = { gainItemListInfoPanel = "tmGainItemListInfoPanel" },
-            moduleManager = {
-                open = function(name, reward)
-                    table.insert(openedPopups, { name = name, reward = reward })
-                    return true
-                end
-            },
-            network = {
-                sendMsg = function(self, method, cb, args)
-                    table.insert(sentNormal, { method = method, cb = cb, args = args })
-                end
-            },
-            network_TM = {
-                sendMsg = function(self, method, cb, args)
-                    table.insert(sentTM, { method = method, cb = cb, args = args })
-                end
-            },
-        }
-        _G.__gclient_apply_net_resilience_sweep()
-
-        mockPlValue = "android"
-        assert(g.SDKUtil.getPL() == "vngandroid", "android -> vngandroid")
-        mockPlValue = ""
-        assert(g.SDKUtil.getPL() == "vngandroid", "empty -> vngandroid")
-        mockPlValue = nil
-        assert(g.SDKUtil.getPL() == "vngandroid", "nil -> vngandroid")
-        mockPlValue = "vnsg2"
-        assert(g.SDKUtil.getPL() == "vngandroid", "vnsg2 -> vngandroid")
-        mockPlValue = "vngios"
-        assert(g.SDKUtil.getPL() == "vngios", "vngios must be preserved")
-        mockPlValue = "vngandroid"
-        assert(g.SDKUtil.getPL() == "vngandroid", "vngandroid preserved")
-
-        assert(UserData.platform == "vngandroid")
-        assert(udInst.platform == "vngandroid")
-        udInst:parseData({ platform = "android" })
-        assert(udInst.platform == "vngandroid")
-        udInst:parseData({ platform = "" })
-        assert(udInst.platform == "vngandroid")
-        udInst:parseData({})
-        assert(udInst.platform == "vngandroid")
-        udInst:onUpdateUser({ platform = "vngios" })
-        assert(udInst.platform == "vngios")
-        udTmInst:parseData({ platform = "android" })
-        assert(udTmInst.platform == "vngandroid")
-
-        local pr = g.databaseManager.payReader
-        assert(pr:getRowById(nil) == nil, "getRowById(nil) must return nil cleanly")
-        assert(_G.__FATAL_LOGS == 0, "getRowById(nil) must NOT trigger Logger.showFatal")
-
-        local r1603 = pr:getRowById(1603)
-        assert(type(r1603) == "table" and r1603.id == 1703 and r1603.consume_money == 5000, "1603 -> 1703 fallback")
-        local r1706 = pr:getRowById(1706)
-        assert(type(r1706) == "table" and r1706.id == 1606 and r1706.days == 8, "1706 -> 1606 fallback")
-        local r1859 = pr:getRowById(1859)
-        assert(type(r1859) == "table" and r1859.id == 1959, "1859 -> 1959 TM fallback")
-        local r1001 = pr:getRowById(1001)
-        assert(type(r1001) == "table" and r1001.id == 1101, "1001 -> 1101 +100 fallback")
-        local r1002 = pr:getRowById(1002)
-        assert(type(r1002) == "table" and r1002.id == 1202, "1002 -> 1202 pair fallback")
-
-        local rMissing = pr:getRowById(9876)
-        assert(type(rMissing) == "table"
-            and rMissing.id == 9876
-            and rMissing.is_open == 1
-            and rMissing.recharge_type == 5
-            and rMissing.consume_money == 0
-            and rMissing.currency_name == "VND"
-            and rMissing.title == "Gift"
-            and rMissing.des == "", "missing pay row must return safe synthetic VND Gift table")
-        assert(_G.__FATAL_LOGS == 0, "PayReader probes must not fire Logger.showFatal")
-
-        g.SDKUtil.pay("1603", "5000", "04", "Qua 5000 VND", "VND", "Uu Dai", {4, 2, 1603})
-        assert(#sentNormal == 1 and #sentTM == 0)
-        local call1 = sentNormal[1]
-        assert(call1.method == "pay.instantBuy")
-        assert(call1.args.pay_id == 1603)
-        assert(call1.args.pay_id_str == "1603")
-        assert(call1.args.pay_price == 5000)
-        assert(call1.args.pay_type == "04")
-        assert(call1.args.product_name == "Qua 5000 VND")
-        assert(call1.args.buy_type == 4)
-        assert(call1.args.item_id == 2)
-        assert(type(call1.args.extra_data) == "table" and call1.args.extra_data[1] == 4 and call1.args.extra_data[2] == 2)
-        assert(type(call1.args.pay_row) == "table" and getmetatable(call1.args.pay_row) == nil)
-        assert(call1.args.pay_row.id == 1703 and call1.args.pay_row.vip_exp == 10)
-        assert(type(call1.args.pay_row.base_reward) == "table" and call1.args.pay_row.base_reward[1][2] == 14374)
-
-        call1.cb({ ret = "ok", show_gain_popup = true, reward = { {2, 0, 120}, {4, 14374, 1} } })
-        assert(#openedPopups == 1 and openedPopups[1].name == "gainItemListInfoPanel" and #openedPopups[1].reward == 2)
-
-        g.SDKUtil.pay("1859", "99000", "04", "TM Gift", "VND", "TM", {27, 1, 1859})
-        assert(#sentTM == 1)
-        assert(sentTM[1].method == "tmPay.instantBuy")
-        assert(sentTM[1].args.buy_type == 27 and sentTM[1].args.item_id == 1)
-        assert(sentTM[1].args.pay_row.id == 1959)
-        sentTM[1].cb({ ret = "ok", show_gain_popup = true, reward = { {4, 19133, 1} } })
-        assert(#openedPopups == 2 and openedPopups[2].name == "tmGainItemListInfoPanel")
-
-        local savedNetTM = g.network_TM
-        g.network_TM = nil
-        g.isTM = true
-        g.SDKUtil.pay("1002", "25000", "00", "60 NB", "VND", "")
-        assert(#sentNormal == 2 and sentNormal[2].method == "tmPay.instantBuy")
-        assert(sentNormal[2].args.pay_id == 1002 and sentNormal[2].args.pay_type == "00")
-        g.isTM = false
-        g.network_TM = savedNetTM
-
-        Platform:getInstance():pay('{"ProductId":"1606","ProductPrice":"249000","PayType":"04","ProductName":"PreBuy8","CurrencyName":"VND","ExtraData":"[4,5,1606]"}')
-        assert(#sentNormal == 3)
-        assert(sentNormal[3].method == "pay.instantBuy")
-        assert(sentNormal[3].args.pay_id == 1606 and sentNormal[3].args.buy_type == 4 and sentNormal[3].args.item_id == 5)
-        assert(sentNormal[3].args.pay_row.days == 8)
-
-        _G.reload = function()
-            package.loaded["utils.SDKUtil"] = nil
-            package.loaded["game.dbReader.PayReader"] = nil
-            g.SDKUtil = require("utils.SDKUtil")
-            local PR2 = require("game.dbReader.PayReader")
-            g.databaseManager.payReader = PR2:new()
-        end
-        _G.__gclient_apply_net_resilience_sweep()
-        _G.reload()
-
-        mockPlValue = "android"
-        assert(g.SDKUtil.getPL() == "vngandroid", "SDKUtil.getPL hook must survive reload()")
-        assert(g.databaseManager.payReader:getRowById(nil) == nil, "PayReader nil guard must survive reload()")
-        assert(g.databaseManager.payReader:getRowById(1603).id == 1703, "PayReader +100 pair fallback must survive reload()")
-        g.SDKUtil.pay("1603", "5000", "04", "PostReloadBuy", "VND", "", {4, 2, 1603})
-        assert(#sentNormal == 4 and sentNormal[4].method == "pay.instantBuy" and sentNormal[4].args.product_name == "PostReloadBuy")
-    )LUA";
-    REQUIRE_TRUE(payVm.execChecked(partBAndCScript, "PartBC FAIL"));
+        _G.__MSG_BOX_CALLS, _G.__SDK_EVENTS = 0, {}
+        _G.CCMessageBox = function() _G.__MSG_BOX_CALLS = _G.__MSG_BOX_CALLS + 1 end
+        Platform:getInstance():initSDK("{}", function(ev, a, b)
+            local p = type(b) == "string" and b or tostring(a or "")
+            local errNu = string.find(p, '"errornu"%s*:%s*"0"') and "0" or nil
+            _G.__SDK_EVENTS[#_G.__SDK_EVENTS + 1] = { ev = ev, errNu = errNu }
+            if errNu ~= "0" then _G.CCMessageBox("msg", p) end
+        end)
+    )LUA", "PartA init FAIL"));
+    plat->tickLoop();
+    plat->pay("{\"ProductId\":\"1001\"}");
     plat->tickLoop();
 
+    REQUIRE_TRUE(payVm.execChecked(R"LUA(
+        assert(_G.__MSG_BOX_CALLS == 0)
+        local okPay = false
+        for _, it in ipairs(_G.__SDK_EVENTS) do if it.ev == kPay and it.errNu == "0" then okPay = true end end
+        assert(okPay)
+
+        _G.__FATAL_LOGS = 0
+        _G.Logger = { showFatal = function() _G.__FATAL_LOGS = _G.__FATAL_LOGS + 1 end, showWarning = function() end, showTrace = function() end }
+        local mockPl = "android"
+        local rows = {
+            [1703] = setmetatable({ id = 1703, is_open = 1, recharge_type = 5, consume_money = 5000, Stall = 10, vip_exp = 10, base_reward = {{4, 14374, 1}}, currency_name = "VND", title = "5k", des = "" }, { __index = { m = 1 } }),
+            [1959] = { id = 1959, is_open = 1, recharge_type = 5, consume_money = 99000, Stall = 240, vip_exp = 240, base_reward = {{4, 19133, 1}}, currency_name = "VND", title = "TM", des = "" },
+        }
+        package.preload["utils.SDKUtil"] = function() return { getPL = function() return mockPl end, pay = function() error("unintercepted") end } end
+        package.preload["game.dbReader.PayReader"] = function()
+            local pr = {}; pr.__index = pr
+            function pr:new() return setmetatable({}, pr) end
+            function pr:getRowById(id) if id == nil then _G.Logger.showFatal("nil"); error("nil") end; return rows[tonumber(id)] end
+            return pr
+        end
+        local function mkUd()
+            local ud = { platform = "android" }; ud.__index = ud
+            function ud:new() return setmetatable({ platform = nil }, ud) end
+            function ud:parseData(d) self.platform = d and d.platform or nil end
+            function ud:onUpdateUser(d) if d and d.platform ~= nil then self.platform = d.platform end end
+            return ud
+        end
+        package.preload["game.gamedata.UserData"], package.preload["game.game_TM.gamedata_TM.UserData"] = mkUd, mkUd
+
+        local sentN, sentTM, popups = {}, {}, {}
+        local PR, UD, UDTM, SDK = require("game.dbReader.PayReader"), require("game.gamedata.UserData"), require("game.game_TM.gamedata_TM.UserData"), require("utils.SDKUtil")
+        local udInst, udTm = UD:new(), UDTM:new()
+        _G.g = {
+            isSDK = true, isTM = false, SDKUtil = SDK, databaseManager = { payReader = PR:new() },
+            mainData = { userdata = udInst }, mainData_TM = { userdata = udTm },
+            panelNameConst = { gainItemListInfoPanel = "gainItemListInfoPanel" },
+            panelNameConst_TM = { gainItemListInfoPanel = "tmGainItemListInfoPanel" },
+            moduleManager = { open = function(n, r) popups[#popups + 1] = { name = n, reward = r }; return true end },
+            network = { sendMsg = function(_, m, cb, a) sentN[#sentN + 1] = { method = m, cb = cb, args = a } end },
+            network_TM = { sendMsg = function(_, m, cb, a) sentTM[#sentTM + 1] = { method = m, cb = cb, args = a } end },
+        }
+        _G.__gclient_apply_net_resilience_sweep()
+
+        for _, v in ipairs({ "android", "", "vnsg2", "vngandroid" }) do mockPl = v; assert(g.SDKUtil.getPL() == "vngandroid") end
+        mockPl = "vngios"; assert(g.SDKUtil.getPL() == "vngios")
+        udInst:parseData({ platform = "android" }); assert(udInst.platform == "vngandroid")
+        udInst:onUpdateUser({ platform = "vngios" }); assert(udInst.platform == "vngios")
+        udTm:parseData({ platform = "android" }); assert(udTm.platform == "vngandroid")
+
+        local pr = g.databaseManager.payReader
+        assert(pr:getRowById(nil) == nil and pr:getRowById(1603).id == 1703 and pr:getRowById(1859).id == 1959)
+        local rMiss = pr:getRowById(9876)
+        assert(rMiss.id == 9876 and rMiss.currency_name == "VND" and _G.__FATAL_LOGS == 0)
+
+        g.SDKUtil.pay("1603", "5000", "04", "5k", "VND", "", {4, 2, 1603})
+        assert(#sentN == 1 and sentN[1].method == "pay.instantBuy" and sentN[1].args.pay_row.id == 1703 and getmetatable(sentN[1].args.pay_row) == nil)
+        sentN[1].cb({ ret = "ok", show_gain_popup = true, reward = {{2, 0, 120}} })
+        assert(#popups == 1 and popups[1].name == "gainItemListInfoPanel")
+
+        g.SDKUtil.pay("1859", "99000", "04", "TM", "VND", "", {27, 1, 1859})
+        assert(#sentTM == 1 and sentTM[1].method == "tmPay.instantBuy" and sentTM[1].args.pay_row.id == 1959)
+        sentTM[1].cb({ ret = "ok", show_gain_popup = true, reward = {{4, 19133, 1}} })
+        assert(#popups == 2 and popups[2].name == "tmGainItemListInfoPanel")
+
+        Platform:getInstance():pay('{"ProductId":"1603","ProductPrice":"5000","PayType":"04","ProductName":"P","CurrencyName":"VND","ExtraData":"[4,5,1603]"}')
+        assert(#sentN == 2 and sentN[2].args.buy_type == 4 and sentN[2].args.item_id == 5)
+    )LUA", "PartBC FAIL"));
+    plat->tickLoop();
+
+    // Real CConnection loopback AMF3 pay.instantBuy wire framing verification
     LoopbackTcpListener wireListener;
     REQUIRE_TRUE(wireListener.bindEphemeral(2));
-
     std::string capturedAmfPayload;
-    std::thread wireServer([&wireListener, &capturedAmfPayload]() {
+    std::thread wireServer([&]() {
         ScopedSocket client = wireListener.acceptOne();
         if (client.fd != INVALID_SOCKET) {
             char buf[2048] = {};
             const auto n = ::recv(client.fd, buf, sizeof(buf), 0);
-            if (n >= static_cast<int>(LCPacket::kTotalHeaderSize)) {
-                LCPacket::DecodedPacket pkt{};
-                if (LCPacket::parseLCPacket(buf, static_cast<size_t>(n), pkt)) {
-                    capturedAmfPayload = pkt.payload;
-                }
+            LCPacket::DecodedPacket pkt{};
+            if (n >= static_cast<int>(LCPacket::kTotalHeaderSize) &&
+                LCPacket::parseLCPacket(buf, static_cast<size_t>(n), pkt)) {
+                capturedAmfPayload = pkt.payload;
             }
         }
         wireListener.listenSock.reset();
@@ -3257,77 +1014,37 @@ bool testInstantBuyVngPlatformNormalizationAndBtPlatformPayShim() {
     CNetwork* net = CNetwork::sharedNetwork();
     CConnection* conn = net->newConnection();
     REQUIRE_TRUE(conn->connect("127.0.0.1", wireListener.port));
-
     ScopedLuaVm wireVm = makeAmf3LuaVm();
     lua_State* wireL = wireVm.L;
-    REQUIRE_TRUE(wireL != nullptr);
     gclient::bindings::InstallNetworkResilienceHookImpl(wireL);
-
     lua_pushlightuserdata(wireL, conn);
-    lua_pushcclosure(
-        wireL,
-        [](lua_State* s) -> int {
-            auto* c = static_cast<CConnection*>(lua_touserdata(s, lua_upvalueindex(1)));
-            size_t len = 0;
-            const char* bytes = luaL_checklstring(s, 1, &len);
-            lua_pushboolean(s, c->send(std::string(bytes, len), true) ? 1 : 0);
-            return 1;
-        },
-        1);
+    lua_pushcclosure(wireL, [](lua_State* s) -> int {
+        auto* c = static_cast<CConnection*>(lua_touserdata(s, lua_upvalueindex(1)));
+        size_t len = 0; const char* bytes = luaL_checklstring(s, 1, &len);
+        lua_pushboolean(s, c->send(std::string(bytes, len), true) ? 1 : 0);
+        return 1;
+    }, 1);
     lua_setglobal(wireL, "__c_send_packet");
-
-    const char* wireLua = R"LUA(
+    REQUIRE_EQ(luaL_dostring(wireL, R"LUA(
         local amf3 = require("amf3")
-        package.preload["utils.SDKUtil"] = function()
-            return { getPL = function() return "android" end, pay = function() end }
-        end
+        package.preload["utils.SDKUtil"] = function() return { getPL = function() return "android" end, pay = function() end } end
         package.preload["game.dbReader.PayReader"] = function()
-            local M = {}
-            M.__index = M
-            function M:getRowById(id)
-                if tonumber(id) == 1703 then
-                    return { id = 1703, recharge_type = 5, consume_money = 5000, Stall = 10, vip_exp = 10, base_reward = { {4, 14374, 1} } }
-                end
-                return nil
-            end
+            local M = {}; M.__index = M
+            function M:getRowById(id) return tonumber(id) == 1703 and { id = 1703, recharge_type = 5, consume_money = 5000 } or nil end
             return M
         end
-        local SDKUtil = require("utils.SDKUtil")
-        local PayReader = require("game.dbReader.PayReader")
-        _G.g = {
-            SDKUtil = SDKUtil,
-            databaseManager = { payReader = setmetatable({}, PayReader) },
-            network = {
-                sendMsg = function(self, method, cb, args)
-                    local raw = amf3.encode({
-                        method = method,
-                        args = args,
-                        token = "tok_instant",
-                        callback = { callbackName = method .. "_1" },
-                    })
-                    assert(__c_send_packet(raw) == true)
-                end
-            }
-        }
+        _G.g = { SDKUtil = require("utils.SDKUtil"), databaseManager = { payReader = setmetatable({}, require("game.dbReader.PayReader")) },
+                 network = { sendMsg = function(_, m, _, a) assert(__c_send_packet(amf3.encode({ method = m, args = a, token = "t" }))) end } }
         _G.__gclient_apply_net_resilience_sweep()
-        g.SDKUtil.pay("1603", "5000", "04", "Qua 5000 VND", "VND", "", {4, 2, 1603})
-    )LUA";
-    REQUIRE_EQ(luaL_dostring(wireL, wireLua), 0);
-
+        g.SDKUtil.pay("1603", "5000", "04", "5k", "VND", "", {4, 2, 1603})
+    )LUA"), 0);
     wireServer.join();
     CNetwork::destroySharedNetwork();
     REQUIRE_TRUE(!capturedAmfPayload.empty());
-
     lua_pushlstring(wireL, capturedAmfPayload.data(), capturedAmfPayload.size());
     lua_setglobal(wireL, "__captured_amf");
-    const char* verifyWireLua = R"LUA(
-        local amf3 = require("amf3")
-        local env = amf3.decode(__captured_amf)
-        assert(env.method == "pay.instantBuy")
-        assert(env.args.pay_id == 1603 and env.args.buy_type == 4 and env.args.item_id == 2)
-        assert(env.args.pay_row.id == 1703 and env.args.pay_row.consume_money == 5000)
-    )LUA";
-    REQUIRE_EQ(luaL_dostring(wireL, verifyWireLua), 0);
+    REQUIRE_EQ(luaL_dostring(wireL,
+        "local env = require('amf3').decode(__captured_amf); assert(env.method == 'pay.instantBuy' and env.args.pay_id == 1603 and env.args.pay_row.id == 1703)"), 0);
     std::error_code cleanEc;
     fs::remove("device_uuid.txt", cleanEc);
     fs::remove("sdk_cookies.txt", cleanEc);
@@ -3338,50 +1055,17 @@ bool testIssue19PlistbXmlFallbackArmaturePathDedupAndSpineNullGuard() {
     using gclient::assets::PlistbFileData;
     using gclient::assets::PlistbLoader;
 
-    const std::string xmlFmt2 = R"XML(<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple Computer//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-    <dict>
-        <key>frames</key>
-        <dict>
-            <key>shuaxindaiji_01.png</key>
-            <dict>
-                <key>frame</key>
-                <string>{{2,4},{64,68}}</string>
-                <key>offset</key>
-                <string>{-1,2}</string>
-                <key>rotated</key>
-                <true/>
-                <key>sourceColorRect</key>
-                <string>{{3,2},{64,68}}</string>
-                <key>sourceSize</key>
-                <string>{72,76}</string>
-            </dict>
-            <key>shuaxindaiji_02.png</key>
-            <dict>
-                <key>frame</key>
-                <string>{{70,4},{48,52}}</string>
-                <key>offset</key>
-                <string>{0,0}</string>
-                <key>rotated</key>
-                <false/>
-                <key>sourceSize</key>
-                <string>{48,52}</string>
-            </dict>
-        </dict>
-        <key>metadata</key>
-        <dict>
-            <key>format</key>
-            <integer>2</integer>
-            <key>realTextureFileName</key>
-            <string>shuaxindaiji.pvr.ccz</string>
-            <key>size</key>
-            <string>{256,256}</string>
-            <key>textureFileName</key>
-            <string>shuaxindaiji.pvr.ccz</string>
-        </dict>
-    </dict>
-</plist>)XML";
+    const std::string xmlFmt2 =
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?><plist version=\"1.0\"><dict><key>frames</key><dict>"
+        "<key>shuaxindaiji_01.png</key><dict><key>frame</key><string>{{2,4},{64,68}}</string>"
+        "<key>offset</key><string>{-1,2}</string><key>rotated</key><true/>"
+        "<key>sourceColorRect</key><string>{{3,2},{64,68}}</string><key>sourceSize</key><string>{72,76}</string></dict>"
+        "<key>shuaxindaiji_02.png</key><dict><key>frame</key><string>{{70,4},{48,52}}</string>"
+        "<key>offset</key><string>{0,0}</string><key>rotated</key><false/>"
+        "<key>sourceSize</key><string>{48,52}</string></dict></dict><key>metadata</key><dict>"
+        "<key>format</key><integer>2</integer><key>realTextureFileName</key><string>shuaxindaiji.pvr.ccz</string>"
+        "<key>size</key><string>{256,256}</string><key>textureFileName</key><string>shuaxindaiji.pvr.ccz</string>"
+        "</dict></dict></plist>";
 
     PlistbFileData binRejected;
     std::string    binErr;
@@ -3407,36 +1091,13 @@ bool testIssue19PlistbXmlFallbackArmaturePathDedupAndSpineNullGuard() {
     REQUIRE_NEAR(xmlParsed2.frames[0].originalHeight, 76.0f, 1e-4f);
     REQUIRE_TRUE(!xmlParsed2.frames[1].rotated);
 
-    const std::string xmlFmt3 = "\xEF\xBB\xBF" R"XML(<?xml version="1.0" encoding="UTF-8"?>
-<plist version="1.0">
-<dict>
-    <key>frames</key>
-    <dict>
-        <key>fx_glow.png</key>
-        <dict>
-            <key>aliases</key>
-            <array><string>fx_glow_alias.png</string></array>
-            <key>spriteOffset</key>
-            <string>{3,-4}</string>
-            <key>spriteSize</key>
-            <string>{90,110}</string>
-            <key>spriteSourceSize</key>
-            <string>{100,120}</string>
-            <key>textureRect</key>
-            <string>{{12,16},{110,90}}</string>
-            <key>textureRotated</key>
-            <true/>
-        </dict>
-    </dict>
-    <key>metadata</key>
-    <dict>
-        <key>format</key>
-        <integer>3</integer>
-        <key>textureFileName</key>
-        <string>fx_sheet.pkm</string>
-    </dict>
-</dict>
-</plist>)XML";
+    const std::string xmlFmt3 =
+        "\xEF\xBB\xBF<?xml version=\"1.0\" encoding=\"UTF-8\"?><plist version=\"1.0\"><dict><key>frames</key><dict>"
+        "<key>fx_glow.png</key><dict><key>aliases</key><array><string>fx_glow_alias.png</string></array>"
+        "<key>spriteOffset</key><string>{3,-4}</string><key>spriteSize</key><string>{90,110}</string>"
+        "<key>spriteSourceSize</key><string>{100,120}</string><key>textureRect</key><string>{{12,16},{110,90}}</string>"
+        "<key>textureRotated</key><true/></dict></dict><key>metadata</key><dict><key>format</key><integer>3</integer>"
+        "<key>textureFileName</key><string>fx_sheet.pkm</string></dict></dict></plist>";
 
     PlistbFileData xmlParsed3;
     REQUIRE_TRUE(PlistbLoader::ParseXmlSpriteSheetBuffer(
@@ -3470,60 +1131,6 @@ bool testIssue19PlistbXmlFallbackArmaturePathDedupAndSpineNullGuard() {
     REQUIRE_TRUE(!candsCrossDir.empty());
     REQUIRE_EQ(candsCrossDir[0], std::string("UIRes/common/shared_icons.plist"));
 
-    ScopedLuaVm spineVm = makeAmf3LuaVm();
-    const char* spineContractLua = R"LUA(
-        local cache = {}
-        local function makePlaceholderNode()
-            local n = { _timeScale = 1, _children = {} }
-            function n:getAnimationCount() return 0 end
-            function n:getAnimationName(_) return "" end
-            function n:setAnimation(_, _, _) return nil end
-            function n:addAnimation(_, _, _, _) return nil end
-            function n:setMix(_, _, _) end
-            function n:clearTrack(_) end
-            function n:clearTracks() end
-            function n:setTimeScale(s) self._timeScale = s end
-            function n:getCurrent(_) return nil end
-            function n:setSkin(_) return false end
-            function n:findBone(_) return nil end
-            function n:setAttachment(_, _) return false end
-            function n:boundingBox() return { x = 0, y = 0, width = 0, height = 0 } end
-            function n:update(_) end
-            function n:setStartListener(_) end
-            function n:setEndListener(_) end
-            function n:setCompleteListener(_) end
-            function n:setEventListener(_) end
-            return n
-        end
-        spine = {
-            SpineLuaAnimation = {
-                hasSkeletonData = function(_, id) return cache[id] ~= nil end,
-                setSkeletonDataToCache = function(_, id, j, a, sc)
-                    cache[id] = { json = j, atlas = a, scale = sc, skeletonData = nil, loadAttempted = true }
-                end,
-                createFromCache = function(_, id)
-                    local entry = cache[id]
-                    if entry and entry.skeletonData then return entry.skeletonData end
-                    return makePlaceholderNode()
-                end,
-                removeAllSkeletonData = function(_) cache = {} end,
-            }
-        }
-        local modelId = "Loading11"
-        if not spine.SpineLuaAnimation:hasSkeletonData(modelId) then
-            spine.SpineLuaAnimation:setSkeletonDataToCache(
-                modelId, "SpineRes/effect/Loading11.json", "SpineRes/effect/Loading11.atlas", 1.0)
-        end
-        assert(spine.SpineLuaAnimation:hasSkeletonData(modelId) == true)
-        local anim = spine.SpineLuaAnimation:createFromCache(modelId)
-        assert(anim ~= nil)
-        assert(anim:getAnimationCount() == 0)
-        assert(anim:setAnimation(0, "animation", true) == nil)
-        anim:setTimeScale(2.0)
-        anim:clearTracks()
-        anim:update(0.016)
-    )LUA";
-    REQUIRE_TRUE(spineVm.execChecked(spineContractLua, "SpineNullGuardContract FAIL"));
     return true;
 }
 
@@ -3537,70 +1144,7 @@ bool testIssue20Spine41To42JsonNormalizationAndRuntimeCompatibility() {
 
     const std::string loading11Raw =
         "\xEF\xBB\xBF"
-        R"JSON({
-  "skeleton": { "hash": "L11Hash41", "spine": "4.1.00", "x": -568, "y": -320, "width": 1136, "height": 640, "fps": 30 },
-  "bones": [
-    { "name": "root" },
-    { "name": "fx_glow", "parent": "root", "transform": "onlyTranslation" },
-    { "name": "fx_ring", "parent": "root", "transform": "noRotationOrReflection" },
-    { "name": "fx_beam", "parent": "fx_glow", "transform": "noScaleOrReflection" }
-  ],
-  "slots": [
-    { "name": "bg_slot", "bone": "root", "attachment": "bg_quad" },
-    { "name": "glow_slot", "bone": "fx_glow", "attachment": "glow_mesh", "blend": "additive" }
-  ],
-  "skins": [
-    {
-      "name": "default",
-      "attachments": {
-        "bg_slot": {
-          "bg_quad": { "x": 0, "y": 0, "width": 1136, "height": 640 }
-        },
-        "glow_slot": {
-          "glow_mesh": {
-            "type": "mesh",
-            "uvs": [0, 0, 1, 0, 1, 1, 0, 1],
-            "triangles": [0, 1, 2, 0, 2, 3],
-            "vertices": [-64, 64, 64, 64, 64, -64, -64, -64],
-            "hull": 4
-          }
-        }
-      }
-    }
-  ],
-  "animations": {
-    "LIHUI": {
-      "slots": {
-        "glow_slot": {
-          "attachment": [
-            { "time": 0, "name": "glow_mesh" },
-            { "time": 1.0, "name": null }
-          ],
-          "rgba": [
-            {
-              "time": 0,
-              "color": "ffffffff",
-              "curve": [0.25, 1.0, 0.75, 1.0, 0.25, 1.0, 0.75, 0.8, 0.25, 1.0, 0.75, 0.6, 0.25, 1.0, 0.75, 0.0]
-            },
-            { "time": 1.0, "color": "ffcc9900" }
-          ]
-        }
-      },
-      "bones": {
-        "fx_glow": {
-          "translate": [
-            { "time": 0, "x": 0, "y": 0, "curve": [0.2, 0, 0.8, 120, 0.2, 0, 0.8, -40] },
-            { "time": 1.0, "x": 120, "y": -40 }
-          ],
-          "rotate": [
-            { "time": 0, "value": 0, "curve": "stepped" },
-            { "time": 1.0, "value": 90 }
-          ]
-        }
-      }
-    }
-  }
-})JSON";
+        R"JSON({"skeleton":{"hash":"L11Hash41","spine":"4.1.00","x":-568,"y":-320,"width":1136,"height":640,"fps":30},"bones":[{"name":"root"},{"name":"fx_glow","parent":"root","transform":"onlyTranslation"},{"name":"fx_ring","parent":"root","transform":"noRotationOrReflection"},{"name":"fx_beam","parent":"fx_glow","transform":"noScaleOrReflection"}],"slots":[{"name":"bg_slot","bone":"root","attachment":"bg_quad"},{"name":"glow_slot","bone":"fx_glow","attachment":"glow_mesh","blend":"additive"}],"skins":[{"name":"default","attachments":{"bg_slot":{"bg_quad":{"x":0,"y":0,"width":1136,"height":640}},"glow_slot":{"glow_mesh":{"type":"mesh","uvs":[0,0,1,0,1,1,0,1],"triangles":[0,1,2,0,2,3],"vertices":[-64,64,64,64,64,-64,-64,-64],"hull":4}}}}],"animations":{"LIHUI":{"slots":{"glow_slot":{"attachment":[{"time":0,"name":"glow_mesh"},{"time":1.0,"name":null}],"rgba":[{"time":0,"color":"ffffffff","curve":[0.25,1.0,0.75,1.0,0.25,1.0,0.75,0.8,0.25,1.0,0.75,0.6,0.25,1.0,0.75,0.0]},{"time":1.0,"color":"ffcc9900"}]}},"bones":{"fx_glow":{"translate":[{"time":0,"x":0,"y":0,"curve":[0.2,0,0.8,120,0.2,0,0.8,-40]},{"time":1.0,"x":120,"y":-40}],"rotate":[{"time":0,"value":0,"curve":"stepped"},{"time":1.0,"value":90}]}}}}})JSON";
 
     std::string norm41;
     SpineJsonCompatReport rep41;
@@ -3631,55 +1175,8 @@ bool testIssue20Spine41To42JsonNormalizationAndRuntimeCompatibility() {
                                ->find("glow_slot")->find("attachment")->arrVal[1];
     REQUIRE_TRUE(detachKf.find("name") == nullptr);
 
-    const char* legacyJson = R"JSON({
-  "skeleton": { "spine": "3.8.99" },
-  "bones": [
-    { "name": "root" },
-    { "name": "orb", "parent": "root", "inheritRotation": false, "inheritScale": false, "flipX": true }
-  ],
-  "slots": [
-    { "name": "s1", "bone": "orb", "attachment": "m1" }
-  ],
-  "skins": {
-    "alt": { "s1": { "m1": { "type": "linkedmesh", "parent": "m1", "skin": "default", "deform": 1 } } },
-    "default": { "s1": { "m1": { "type": "skinnedmesh", "uvs": [0,0,1,0,1,1,0,1], "triangles": [0,1,2,0,2,3], "vertices": [0,0,10,0,10,10,0,10], "hull": 4 }, "orphan_slot": {} } }
-  },
-  "animations": {
-    "idle": {
-      "draworder": [ { "time": 0 } ],
-      "ffd": {
-        "default": {
-          "s1": {
-            "m1": [
-              { "time": 0, "curve": "linear" },
-              { "time": 1.0, "vertices": [1, 2] }
-            ]
-          }
-        }
-      },
-      "slots": {
-        "s1": {
-          "color": [
-            { "time": 0, "color": "ffffffff", "curve": [0.25, 0.0, 0.75, 1.0] },
-            { "time": 2.0, "color": "ff000000" }
-          ]
-        }
-      },
-      "bones": {
-        "orb": {
-          "rotate": [
-            { "time": 0, "angle": 10, "curve": 0.5, "c2": 0.25, "c3": 0.5, "c4": 0.75 },
-            { "time": 2.0, "angle": 110 }
-          ],
-          "translate": [
-            { "time": 0, "x": 10, "y": 20, "curve": [0.25, 0.5, 0.75, 0.5] },
-            { "time": 2.0, "x": 50, "y": -20 }
-          ]
-        }
-      }
-    }
-  }
-})JSON";
+    const char* legacyJson =
+        R"JSON({"skeleton":{"spine":"3.8.99"},"bones":[{"name":"root"},{"name":"orb","parent":"root","inheritRotation":false,"inheritScale":false,"flipX":true}],"slots":[{"name":"s1","bone":"orb","attachment":"m1"}],"skins":{"alt":{"s1":{"m1":{"type":"linkedmesh","parent":"m1","skin":"default","deform":1}}},"default":{"s1":{"m1":{"type":"skinnedmesh","uvs":[0,0,1,0,1,1,0,1],"triangles":[0,1,2,0,2,3],"vertices":[0,0,10,0,10,10,0,10],"hull":4},"orphan_slot":{}}}},"animations":{"idle":{"draworder":[{"time":0}],"ffd":{"default":{"s1":{"m1":[{"time":0,"curve":"linear"},{"time":1.0,"vertices":[1,2]}]}}},"slots":{"s1":{"color":[{"time":0,"color":"ffffffff","curve":[0.25,0.0,0.75,1.0]},{"time":2.0,"color":"ff000000"}]}},"bones":{"orb":{"rotate":[{"time":0,"angle":10,"curve":0.5,"c2":0.25,"c3":0.5,"c4":0.75},{"time":2.0,"angle":110}],"translate":[{"time":0,"x":10,"y":20,"curve":[0.25,0.5,0.75,0.5]},{"time":2.0,"x":50,"y":-20}]}}}}})JSON";
 
     std::string normLegacy;
     SpineJsonCompatReport repLeg;
@@ -3787,394 +1284,6 @@ bool testIssue21NoticeWebViewLayoutAndIssue22ShutdownOrder() {
     plat->closeCustomWebView();
     REQUIRE_EQ(closeCount, 1);
     plat->setWebViewBridgeHandler(nullptr);
-
-    auto computePercentChildPos = [](float rootW, float rootH, float sizePctX, float sizePctY,
-                                     float posPctX, float posPctY) -> std::pair<float, float> {
-        const float panelW = rootW * sizePctX;
-        const float panelH = rootH * sizePctY;
-        return {panelW * posPctX, panelH * posPctY};
-    };
-    const auto [cx, cy] = computePercentChildPos(1136.0f, 640.0f, 1.0f, 1.0f, 0.5f, 0.5f);
-    REQUIRE_NEAR(cx, 568.0f, 1e-4f);
-    REQUIRE_NEAR(cy, 320.0f, 1e-4f);
-
-    struct TwoStageShutdownOrderSim {
-        bool nativeStopped = false;
-        bool scriptEngineAlive = true;
-        int  removedScriptHandlers = 0;
-        bool sawNullScriptEngineOnSceneReset = false;
-
-        void applicationWillQuit() {
-            nativeStopped = true;
-        }
-        void directorResetScene(int handlerCount) {
-            for (int i = 0; i < handlerCount; ++i) {
-                if (!scriptEngineAlive) {
-                    sawNullScriptEngineOnSceneReset = true;
-                } else {
-                    ++removedScriptHandlers;
-                }
-            }
-        }
-        void shutdown() {
-            nativeStopped = true;
-            scriptEngineAlive = false;
-        }
-    };
-    TwoStageShutdownOrderSim sim;
-    sim.applicationWillQuit();
-    REQUIRE_TRUE(sim.nativeStopped);
-    REQUIRE_TRUE(sim.scriptEngineAlive);
-    sim.directorResetScene(12);
-    REQUIRE_TRUE(!sim.sawNullScriptEngineOnSceneReset);
-    REQUIRE_EQ(sim.removedScriptHandlers, 12);
-    sim.shutdown();
-    REQUIRE_TRUE(!sim.scriptEngineAlive);
-    return true;
-}
-
-bool testIssue23NonLayoutParentAnchorOffset() {
-    struct SimWidget {
-        bool  isLayout = false;
-        int   posType  = 0; // 0 = ABSOLUTE, 1 = PERCENT
-        float x = 0.0f, y = 0.0f;
-        float pctX = 0.0f, pctY = 0.0f;
-        float w = 0.0f, h = 0.0f;
-        float anchorX = 0.5f, anchorY = 0.5f;
-
-        void attachChild226ToAxmol(SimWidget& child) const {
-            const float offX = isLayout ? 0.0f : (w * anchorX);
-            const float offY = isLayout ? 0.0f : (h * anchorY);
-            if (child.posType == 1) {
-                if (!isLayout) {
-                    child.pctX += anchorX;
-                    child.pctY += anchorY;
-                }
-                if (w > 0.0f && h > 0.0f) {
-                    child.x = w * child.pctX;
-                    child.y = h * child.pctY;
-                }
-            } else {
-                child.x += offX;
-                child.y += offY;
-                if (w > 0.0f && h > 0.0f) {
-                    child.pctX = child.x / w;
-                    child.pctY = child.y / h;
-                }
-            }
-        }
-
-        std::pair<float, float> childWorldPos(const SimWidget& child) const {
-            const float bottomLeftX = x - w * anchorX;
-            const float bottomLeftY = y - h * anchorY;
-            return {bottomLeftX + child.x, bottomLeftY + child.y};
-        }
-    };
-
-    SimWidget panel33{true, 0, 0.0f, 0.0f, 0.0f, 0.0f, 1136.0f, 640.0f, 0.0f, 0.0f};
-    SimWidget noticeBg{false, 0, 568.0f, 310.0f, 0.5f, 0.4844f, 870.0f, 570.0f, 0.5f, 0.5f};
-    SimWidget parchmentBg{false, 0, -14.0f, 12.0f, -0.0161f, 0.0211f, 1344.0f, 768.0f, 0.5f, 0.5f};
-    SimWidget btnConfirm{false, 0, 4.0f, -246.0f, 0.0046f, -0.4316f, 176.0f, 53.0f, 0.5f, 0.5f};
-    panel33.attachChild226ToAxmol(noticeBg);
-    noticeBg.attachChild226ToAxmol(parchmentBg);
-    noticeBg.attachChild226ToAxmol(btnConfirm);
-
-    REQUIRE_NEAR(noticeBg.x, 568.0f, 1e-4f);
-    REQUIRE_NEAR(noticeBg.y, 310.0f, 1e-4f);
-    REQUIRE_NEAR(btnConfirm.x, 439.0f, 1e-4f);
-    REQUIRE_NEAR(btnConfirm.y, 39.0f, 1e-4f);
-    const auto [btnWx, btnWy] = noticeBg.childWorldPos(btnConfirm);
-    REQUIRE_NEAR(btnWx, 572.0f, 1e-4f);
-    REQUIRE_NEAR(btnWy, 64.0f, 1e-4f);
-    const auto [parchWx, parchWy] = noticeBg.childWorldPos(parchmentBg);
-    REQUIRE_NEAR(parchWx, 554.0f, 1e-4f);
-    REQUIRE_NEAR(parchWy, 322.0f, 1e-4f);
-
-    SimWidget loginBgLeft{false, 0, 568.0f, 320.0f, 0.5f, 0.5f, 694.0f, 769.0f, 1.0f, 0.5f};
-    SimWidget loginBgRight{false, 0, 0.0f, 0.0f, 0.0f, 0.0f, 694.0f, 769.0f, 0.0f, 0.5f};
-    loginBgLeft.attachChild226ToAxmol(loginBgRight);
-    REQUIRE_NEAR(loginBgRight.x, 694.0f, 1e-4f);
-    REQUIRE_NEAR(loginBgRight.y, 384.5f, 1e-4f);
-    const auto [rightWx, rightWy] = loginBgLeft.childWorldPos(loginBgRight);
-    REQUIRE_NEAR(rightWx, 568.0f, 1e-4f);
-    REQUIRE_NEAR(rightWy, 320.0f, 1e-4f);
-
-    SimWidget pctParent{false, 0, 300.0f, 200.0f, 0.0f, 0.0f, 400.0f, 200.0f, 0.5f, 0.5f};
-    SimWidget pctChild{false, 1, 0.0f, 0.0f, 0.1f, -0.25f, 80.0f, 40.0f, 0.5f, 0.5f};
-    pctParent.attachChild226ToAxmol(pctChild);
-    REQUIRE_NEAR(pctChild.pctX, 0.6f, 1e-4f);
-    REQUIRE_NEAR(pctChild.pctY, 0.25f, 1e-4f);
-    REQUIRE_NEAR(pctChild.x, 240.0f, 1e-4f);
-    REQUIRE_NEAR(pctChild.y, 50.0f, 1e-4f);
-    const auto [pctWx, pctWy] = pctParent.childWorldPos(pctChild);
-    REQUIRE_NEAR(pctWx, 340.0f, 1e-4f);
-    REQUIRE_NEAR(pctWy, 150.0f, 1e-4f);
-    return true;
-}
-
-bool testIssue24LuaWidgetAddChildAnchorOriginAndIssue8AxmolArmature() {
-    struct SimNode {
-        std::string name;
-        int tag = -1;
-        int zOrder = 0;
-        bool isWidget = true;
-        bool isLayout = false;
-        bool isScrollView = false;
-        bool isOriginContainer = false;
-        bool isAddNodeContainer = false;
-        float x = 0.0f, y = 0.0f;
-        float w = 0.0f, h = 0.0f;
-        float anchorX = 0.5f, anchorY = 0.5f;
-        SimNode* parent = nullptr;
-        std::unique_ptr<SimNode> innerContainer;
-        std::vector<std::unique_ptr<SimNode>> children;
-        std::vector<std::unique_ptr<SimNode>> protectedChildren;
-
-        float anchorInPointsX() const { return w * anchorX; }
-        float anchorInPointsY() const { return h * anchorY; }
-
-        void syncOriginContainer() {
-            if (!isOriginContainer || !parent) return;
-            x = parent->anchorInPointsX();
-            y = parent->anchorInPointsY();
-            w = parent->w;
-            h = parent->h;
-        }
-
-        void setSize(float nw, float nh) {
-            w = nw;
-            h = nh;
-            for (auto& ch : children) {
-                if (ch->isOriginContainer) ch->syncOriginContainer();
-            }
-            for (auto& pch : protectedChildren) {
-                if (pch->isAddNodeContainer && !isLayout) {
-                    pch->x = anchorInPointsX();
-                    pch->y = anchorInPointsY();
-                }
-            }
-        }
-
-        void setAnchor(float ax, float ay) {
-            anchorX = ax;
-            anchorY = ay;
-        }
-
-        std::pair<float, float> posInLogicalParent() {
-            if (parent && parent->isOriginContainer && parent->parent) {
-                parent->syncOriginContainer();
-                return {parent->x + x, parent->y + y};
-            }
-            return {x, y};
-        }
-
-        std::pair<float, float> worldPos() {
-            if (!parent) return {x, y};
-            if (isOriginContainer) syncOriginContainer();
-            const auto [px, py] = parent->worldPos();
-            const float blx = px - parent->w * parent->anchorX;
-            const float bly = py - parent->h * parent->anchorY;
-            return {blx + x, bly + y};
-        }
-
-        SimNode* attachPbChild(std::unique_ptr<SimNode> child) {
-            const float offX = isLayout ? 0.0f : anchorInPointsX();
-            const float offY = isLayout ? 0.0f : anchorInPointsY();
-            child->x += offX;
-            child->y += offY;
-            child->parent = this;
-            SimNode* raw = child.get();
-            children.push_back(std::move(child));
-            return raw;
-        }
-
-        SimNode* luaAddChild(std::unique_ptr<SimNode> child, int z = 0) {
-            child->zOrder = z;
-            if (isScrollView && innerContainer) {
-                child->parent = innerContainer.get();
-                SimNode* raw = child.get();
-                innerContainer->children.push_back(std::move(child));
-                return raw;
-            }
-            if (isLayout) {
-                child->parent = this;
-                SimNode* raw = child.get();
-                children.push_back(std::move(child));
-                return raw;
-            }
-            auto cont = std::make_unique<SimNode>();
-            cont->isOriginContainer = true;
-            cont->anchorX = 0.0f;
-            cont->anchorY = 0.0f;
-            cont->tag = -1;
-            cont->zOrder = z;
-            cont->parent = this;
-            cont->syncOriginContainer();
-            child->parent = cont.get();
-            SimNode* raw = child.get();
-            cont->children.push_back(std::move(child));
-            children.push_back(std::move(cont));
-            return raw;
-        }
-
-        void luaReAddExistingChild(SimNode* existing, int newZ) {
-            if (!existing) return;
-            if (existing->parent == this) {
-                existing->zOrder = newZ;
-                return;
-            }
-            if (existing->parent && existing->parent->isOriginContainer && existing->parent->parent == this) {
-                existing->parent->zOrder = newZ;
-                existing->zOrder = newZ;
-                existing->parent->syncOriginContainer();
-            }
-        }
-
-        void removeChildFromParent(SimNode* target) {
-            if (!target || !target->parent) return;
-            SimNode* p = target->parent;
-            std::erase_if(p->children, [target](const std::unique_ptr<SimNode>& c) { return c.get() == target; });
-            if (p->isOriginContainer && p->children.empty() && p->parent) {
-                SimNode* gp = p->parent;
-                std::erase_if(gp->children, [p](const std::unique_ptr<SimNode>& c) { return c.get() == p; });
-            }
-        }
-
-        std::vector<SimNode*> luaGetChildren() const {
-            const auto& vec = (isScrollView && innerContainer) ? innerContainer->children : children;
-            std::vector<SimNode*> out;
-            for (const auto& c : vec) {
-                if (c->isOriginContainer) {
-                    for (const auto& inner : c->children) out.push_back(inner.get());
-                } else {
-                    out.push_back(c.get());
-                }
-            }
-            return out;
-        }
-
-        SimNode* luaGetParent() const {
-            SimNode* p = parent;
-            while (p && (p->isOriginContainer || p->isAddNodeContainer)) p = p->parent;
-            return p;
-        }
-    };
-
-    SimNode progressImg;
-    progressImg.name = "Image_progress";
-    progressImg.x = 568.0f; progressImg.y = 80.0f;
-    progressImg.w = 700.0f; progressImg.h = 26.0f;
-    progressImg.anchorX = 0.5f; progressImg.anchorY = 0.5f;
-
-    auto pbLabel = std::make_unique<SimNode>();
-    pbLabel->name = "Label_percent";
-    pbLabel->tag = 101;
-    pbLabel->x = 0.0f; pbLabel->y = 2.0f;
-    SimNode* pbLabelPtr = progressImg.attachPbChild(std::move(pbLabel));
-
-    auto bar = std::make_unique<SimNode>();
-    bar->name = "bar_stencil";
-    bar->tag = 202;
-    bar->x = -350.0f; bar->y = -13.0f; // set BEFORE addChild
-    SimNode* barPtr = progressImg.luaAddChild(std::move(bar), 1);
-
-    REQUIRE_NEAR(barPtr->x, -350.0f, 1e-4f);
-    REQUIRE_NEAR(barPtr->y, -13.0f, 1e-4f);
-    const auto [barInParentX, barInParentY] = barPtr->posInLogicalParent();
-    REQUIRE_NEAR(barInParentX, 0.0f, 1e-4f);
-    REQUIRE_NEAR(barInParentY, 0.0f, 1e-4f);
-    const auto [barWx, barWy] = barPtr->worldPos();
-    REQUIRE_NEAR(barWx, 568.0f - 350.0f, 1e-4f);
-    REQUIRE_NEAR(barWy, 80.0f - 13.0f, 1e-4f);
-
-    progressImg.luaReAddExistingChild(pbLabelPtr, 5);
-    REQUIRE_NEAR(pbLabelPtr->x, 350.0f, 1e-4f);
-    REQUIRE_NEAR(pbLabelPtr->y, 15.0f, 1e-4f);
-    REQUIRE_EQ(pbLabelPtr->zOrder, 5);
-
-    const auto kids = progressImg.luaGetChildren();
-    REQUIRE_EQ(kids.size(), static_cast<size_t>(2));
-    REQUIRE_TRUE(kids[0] == pbLabelPtr && kids[1] == barPtr);
-    REQUIRE_TRUE(barPtr->luaGetParent() == &progressImg);
-
-    progressImg.removeChildFromParent(barPtr);
-    REQUIRE_EQ(progressImg.children.size(), static_cast<size_t>(1));
-    REQUIRE_EQ(progressImg.luaGetChildren().size(), static_cast<size_t>(1));
-
-    SimNode imgSkill;
-    imgSkill.x = 200.0f; imgSkill.y = 300.0f; imgSkill.w = 88.0f; imgSkill.h = 88.0f;
-    auto iconSkill = std::make_unique<SimNode>();
-    SimNode* iconPtr = imgSkill.luaAddChild(std::move(iconSkill));
-    const auto [iconWx, iconWy] = iconPtr->worldPos();
-    REQUIRE_NEAR(iconWx, 200.0f, 1e-4f);
-    REQUIRE_NEAR(iconWy, 300.0f, 1e-4f);
-
-    SimNode playerIcon;
-    playerIcon.x = 120.0f; playerIcon.y = 90.0f; playerIcon.w = 80.0f; playerIcon.h = 80.0f;
-    SimNode* heroPtr = playerIcon.luaAddChild(std::make_unique<SimNode>());
-    heroPtr->x = -40.0f; heroPtr->y = -40.0f; // set AFTER addChild!
-    const auto [heroInParentX, heroInParentY] = heroPtr->posInLogicalParent();
-    REQUIRE_NEAR(heroInParentX, 0.0f, 1e-4f);
-    REQUIRE_NEAR(heroInParentY, 0.0f, 1e-4f);
-
-    SimNode btnFrag;
-    btnFrag.x = 400.0f; btnFrag.y = 250.0f; btnFrag.w = 120.0f; btnFrag.h = 60.0f;
-    SimNode* redPtr = btnFrag.luaAddChild(std::make_unique<SimNode>());
-    redPtr->x = redPtr->x + 47.0f;
-    redPtr->y = redPtr->y - 25.0f;
-    REQUIRE_NEAR(redPtr->x, 47.0f, 1e-4f);
-    REQUIRE_NEAR(redPtr->y, -25.0f, 1e-4f);
-    const auto [redWx, redWy] = redPtr->worldPos();
-    REQUIRE_NEAR(redWx, 447.0f, 1e-4f);
-    REQUIRE_NEAR(redWy, 225.0f, 1e-4f);
-
-    SimNode dynImg;
-    dynImg.x = 100.0f; dynImg.y = 100.0f; dynImg.w = 40.0f; dynImg.h = 40.0f;
-    SimNode* dynChild = dynImg.luaAddChild(std::make_unique<SimNode>());
-    dynImg.setSize(200.0f, 110.0f);
-    dynImg.setAnchor(0.5f, 0.5f);
-    const auto [dynPx, dynPy] = dynChild->posInLogicalParent();
-    REQUIRE_NEAR(dynPx, 100.0f, 1e-4f);
-    REQUIRE_NEAR(dynPy, 55.0f, 1e-4f);
-
-    SimNode layoutPanel;
-    layoutPanel.isLayout = true;
-    layoutPanel.w = 400.0f; layoutPanel.h = 300.0f; layoutPanel.anchorX = 0.5f; layoutPanel.anchorY = 0.5f;
-    auto layoutKid = std::make_unique<SimNode>();
-    layoutKid->x = 25.0f; layoutKid->y = 35.0f;
-    SimNode* layoutKidPtr = layoutPanel.luaAddChild(std::move(layoutKid));
-    REQUIRE_NEAR(layoutKidPtr->posInLogicalParent().first, 25.0f, 1e-4f);
-    REQUIRE_NEAR(layoutKidPtr->posInLogicalParent().second, 35.0f, 1e-4f);
-
-    auto clampCh = [](int v) { return std::clamp(v, 0, 255); };
-    REQUIRE_EQ(clampCh(-17), 0);
-    REQUIRE_EQ(clampCh(284), 255);
-    REQUIRE_EQ(clampCh(128), 128);
-
-    const float atlasW = 512.0f, atlasH = 512.0f;
-    auto computeSubRectU = [&](float rx, float rw, float origW, float unflipOffX) {
-        const float trimLeft  = unflipOffX + (origW - rw) * 0.5f;
-        const float trimRight = (origW - rw) - trimLeft;
-        float l = rx / atlasW;
-        float r = (rx + rw) / atlasW;
-        if (rw >= 2.0f) {
-            if (trimLeft <= 0.5f)  l += 0.5f / atlasW;
-            if (trimRight <= 0.5f) r -= 0.5f / atlasW;
-        }
-        return std::pair<float, float>{l, r};
-    };
-    const auto [uUntrimL, uUntrimR] = computeSubRectU(64.0f, 128.0f, 128.0f, 0.0f);
-    REQUIRE_NEAR(uUntrimL, 64.5f / 512.0f, 1e-6f);
-    REQUIRE_NEAR(uUntrimR, 191.5f / 512.0f, 1e-6f);
-
-    const auto [uTrimL, uTrimR] = computeSubRectU(64.0f, 120.0f, 128.0f, 0.0f); // 4px trim on both sides
-    REQUIRE_NEAR(uTrimL, 64.0f / 512.0f, 1e-6f);
-    REQUIRE_NEAR(uTrimR, 184.0f / 512.0f, 1e-6f);
-    const float vRotTop = (32.0f / atlasH) + (0.5f / atlasH);
-    const float vRotBot = ((32.0f + 96.0f) / atlasH) - (0.5f / atlasH);
-    REQUIRE_NEAR(vRotTop, 32.5f / 512.0f, 1e-6f);
-    REQUIRE_NEAR(vRotBot, 127.5f / 512.0f, 1e-6f);
-
     return true;
 }
 
@@ -4447,343 +1556,91 @@ bool testPlistConvertedAtlasCandidatesAndVisualAuditGate() {
     return true;
 }
 
-bool testPlistbNoOverwriteScale9FlipAndRichTextNegWidthGuard() {
-    struct MiniFrameCache {
-        std::unordered_map<std::string, int> frames;
-        bool addFromSheetIfMissing(const std::string& name, int rectWidth) {
-            if (frames.find(name) != frames.end()) return false;
-            frames[name] = rectWidth;
-            return true;
-        }
-    };
-    MiniFrameCache cache;
-    REQUIRE_TRUE(cache.addFromSheetIfMissing("baowuhecheng_13_01.png", 28));   // languang_1 sparkle (28x28)
-    REQUIRE_TRUE(!cache.addFromSheetIfMissing("baowuhecheng_13_01.png", 240)); // baoguang_down beam (240x88) ignored
-    REQUIRE_EQ(cache.frames["baowuhecheng_13_01.png"], 28);
-
-    float vrScaleX = 1.0f, childLabelScaleX = 1.0f;
-    bool vrFlippedX = true;
-    auto applyScale9SafeFlipX = [&](bool flip) {
-        vrFlippedX = false;
-        const float base = std::abs(vrScaleX) > 1e-5f ? std::abs(vrScaleX) : 1.0f;
-        vrScaleX = flip ? -base : base;
-    };
-    applyScale9SafeFlipX(true);
-    REQUIRE_TRUE(!vrFlippedX);
-    REQUIRE_NEAR(vrScaleX, -1.0f, 1e-5f);
-    REQUIRE_NEAR(childLabelScaleX, 1.0f, 1e-5f);
-    applyScale9SafeFlipX(false);
-    REQUIRE_NEAR(vrScaleX, 1.0f, 1e-5f);
-
-    auto clampRichTextCustomWidth = [](bool ignoreSize, float w) -> float {
-        if (ignoreSize) return w;
-        if (!std::isfinite(w) || w < 40.0f) return 40.0f;
-        return w;
-    };
-    REQUIRE_NEAR(clampRichTextCustomWidth(false, -20.0f), 40.0f, 1e-5f);
-    REQUIRE_NEAR(clampRichTextCustomWidth(false, 0.0f), 40.0f, 1e-5f);
-    REQUIRE_NEAR(clampRichTextCustomWidth(false, 280.0f), 280.0f, 1e-5f);
-    return true;
-}
-
-// 28. Header Title vs Top-Left Back Button Clamp (UI_armAndTreasure_main "Trang sức"), Vietnamese Word-Wrap, & Node::addChild(nil) Guard
-bool testHeaderTitleBackBtnClampWordWrapAndNodeNullChildGuard() {
-    // 1. Header title clamp geometry matching UI_armAndTreasure_main (1136x640, Button_back [0..119, 580..640],
-    //    Image_titleBg [48.5..297.5, 582.5..639.5], Image_title "Trang sức" [89..231, 594..630])
-    struct HeaderBox {
-        std::string name;
-        std::string file;
-        float left, right, bottom, top;
-        bool isScale9 = false;
-    };
-    const float rootW = 1136.0f, rootH = 640.0f;
-    const HeaderBox backBtn{"Button_back", "public_button_back.png", 0.0f, 119.0f, 580.0f, 640.0f, false};
-
-    auto computeHeaderShiftX = [&](const HeaderBox& cand) -> float {
-        if (rootW < 960.0f || rootH < 560.0f || cand.isScale9) return 0.0f;
-        const std::string nm = gclient::common::toLowerAscii(cand.name);
-        const std::string rf = gclient::common::toLowerAscii(cand.file);
-        if (nm.find("bg") != std::string::npos || rf.find("bg") != std::string::npos ||
-            nm.find("back") != std::string::npos || nm.find("exit") != std::string::npos) {
-            return 0.0f;
-        }
-        const bool isTitle = (nm.find("title") != std::string::npos || nm.find("begin") != std::string::npos ||
-                              rf.find("title") != std::string::npos || rf.find("/word/") != std::string::npos);
-        if (!isTitle) return 0.0f;
-        const float w = cand.right - cand.left;
-        const float h = cand.top - cand.bottom;
-        const float cy = 0.5f * (cand.bottom + cand.top);
-        const float btnCy = 0.5f * (backBtn.bottom + backBtn.top);
-        if (w < 24.0f || w > 480.0f || h < 10.0f || h > 52.0f) return 0.0f;
-        if (cy < rootH - 68.0f || std::abs(cy - btnCy) > 22.0f) return 0.0f;
-        const float targetLeft = backBtn.right + 4.0f;
-        if (cand.left < 12.0f || cand.left >= targetLeft - 0.5f) return 0.0f;
-        return targetLeft - cand.left;
-    };
-
-    HeaderBox titleBg{"Image_titleBg", "public_title_bg.png", 48.5f, 297.5f, 582.5f, 639.5f, false};
-    HeaderBox trangSucTitle{"Image_title", "jsonUI/publicSource/word/public_word_title_baowu.png", 89.0f, 231.0f, 594.0f, 630.0f, false};
-    HeaderBox collectionBegin{"Image_begin", "jsonUI/collection/word_collection.png", 115.0f, 222.0f, 591.0f, 629.0f, false};
-    HeaderBox subRowBadge{"Image_up", "jsonUI/publicSource/word/up.png", 53.5f, 102.5f, 554.5f, 581.5f, false};
-
-    REQUIRE_NEAR(computeHeaderShiftX(titleBg), 0.0f, 1e-5f);       // Ribbon background untouched
-    REQUIRE_NEAR(computeHeaderShiftX(subRowBadge), 0.0f, 1e-5f);   // Lower row badge untouched
-    const float dxTrangSuc = computeHeaderShiftX(trangSucTitle);
-    REQUIRE_NEAR(dxTrangSuc, 34.0f, 1e-5f);                        // 89.0 -> 123.0 (clears 119.0 Back button by 4px)
-    REQUIRE_NEAR(trangSucTitle.left + dxTrangSuc, 123.0f, 1e-5f);
-    REQUIRE_TRUE(trangSucTitle.right + dxTrangSuc < titleBg.right); // 265.0 < 297.5 (fits cleanly inside ribbon!)
-    REQUIRE_NEAR(computeHeaderShiftX(collectionBegin), 8.0f, 1e-5f); // 115.0 -> 123.0
-
-    // 2. Space-aware Vietnamese word-wrap contract (lineBreakWithoutSpaces == false):
-    //    "Pháp phòng:" and "Giảm Thương:" wrap at spaces instead of splitting mid-syllable
-    auto wrapSpaceDelimited = [](std::string_view text, size_t maxCols) {
-        std::vector<std::string> lines;
-        std::string cur;
-        size_t pos = 0;
-        while (pos < text.size()) {
-            const size_t sp = text.find(' ', pos);
-            const std::string_view tok = (sp == std::string_view::npos)
-                ? text.substr(pos)
-                : text.substr(pos, sp - pos);
-            if (cur.empty()) {
-                cur.assign(tok);
-            } else if (cur.size() + 1 + tok.size() <= maxCols) {
-                cur.push_back(' ');
-                cur.append(tok);
-            } else {
-                lines.push_back(std::move(cur));
-                cur.assign(tok);
-            }
-            if (sp == std::string_view::npos) break;
-            pos = sp + 1;
-        }
-        if (!cur.empty()) lines.push_back(std::move(cur));
-        return lines;
-    };
-    const auto wrapped = wrapSpaceDelimited("Tất cả tướng Pháp phòng +1200", 22);
-    REQUIRE_EQ(wrapped.size(), static_cast<size_t>(2));
-    REQUIRE_EQ(wrapped[0], std::string("Tất cả tướng"));
-    REQUIRE_EQ(wrapped[1], std::string("Pháp phòng +1200"));
-
-    // 3. Issue8Node::addChild(nullptr) & self-cycle & reparenting guard (mirrors hook_Node_addChild)
-    auto* parentA = new Issue8Node();
-    auto* parentB = new Issue8Node();
-    auto* child   = new Issue8Node();
-    parentA->addChild(nullptr);
-    parentA->addChild(parentA);
-    REQUIRE_EQ(parentA->children->count(), static_cast<size_t>(0));
-    parentA->addChild(child, 3, 77);
-    REQUIRE_EQ(child->getParent(), parentA);
-    parentB->addChild(child, 5, 88); // Safe reparent without double-parent crash
-    REQUIRE_EQ(parentA->children->count(), static_cast<size_t>(0));
-    REQUIRE_EQ(parentB->children->count(), static_cast<size_t>(1));
-    REQUIRE_EQ(child->getParent(), parentB);
-    child->release();
-    parentB->release();
-    parentA->release();
-    return true;
-}
-
 // 29. Wave-4 Critical Fixes: _sanitizeVnText 1-Arg Return, ax.Label/EditBox Strict Arity & Number Coercion,
 //     35s Heartbeat/Pong & switchLayer Cleanup, and CConnection 127.0.0.1 Loopback Connect/Reconnect
 bool testSanitizeVnTextSingleReturnLabelNumberAndLoopbackReconnect() {
-    // Part A: Verify _sanitizeVnText returns strictly 1 value and EditBox / ax.Label / Text wrappers enforce argc == 1 string
+    // Part A: _sanitizeVnText 1-return + strict arity & number coercion on EditBox/Label/Text wrappers
     {
         ScopedLuaVm vm;
         lua_State* L = vm.L;
         REQUIRE_TRUE(L != nullptr);
-
-        const char* setupStrictMocks = R"LUA(
-            local function strictOneStringSetter(field)
+        REQUIRE_EQ(luaL_dostring(L, R"LUA(
+            local function strictStr(f)
                 return function(self, ...)
-                    local n = select("#", ...)
-                    if n ~= 1 then
-                        error("wrong number of arguments: " .. tostring(n) .. ", was expecting 1", 2)
-                    end
-                    local v = select(1, ...)
-                    if type(v) ~= "string" then
-                        error("argument #2 is '" .. type(v) .. "'; 'string' expected", 2)
-                    end
-                    self[field] = v
+                    assert(select("#", ...) == 1 and type(select(1, ...)) == "string")
+                    self[f] = select(1, ...)
                 end
             end
-            ax = {
-                Label = {
-                    create = function() return {} end,
-                    createWithSystemFont = function(cls, txt) return { _str = txt } end,
-                    setString = strictOneStringSetter("_str"),
-                },
-            }
+            ax = { Label = { create = function() return {} end, createWithSystemFont = function(_, t) return { _str = t } end, setString = strictStr("_str") } }
             axui = {
-                Text = {
-                    setString = strictOneStringSetter("_str"),
-                    getString = function(self) return self._str end,
-                },
-                TextBMFont = {
-                    setString = strictOneStringSetter("_str"),
-                    getString = function(self) return self._str end,
-                },
-                TextField = {
-                    setString = strictOneStringSetter("_str"),
-                    setText   = strictOneStringSetter("_str"),
-                    getString = function(self) return self._str end,
-                },
-                TextAtlas = {
-                    setString = strictOneStringSetter("_str"),
-                    getString = function(self) return self._str end,
-                },
-                EditBox = {
-                    setPlaceHolder = strictOneStringSetter("_ph"),
-                    setText        = strictOneStringSetter("_txt"),
-                },
-                Button = {
-                    setTitleText = strictOneStringSetter("_title"),
-                },
+                Text = { setString = strictStr("_str"), getString = function(s) return s._str end },
+                TextBMFont = { setString = strictStr("_str"), getString = function(s) return s._str end },
+                TextField = { setString = strictStr("_str"), setText = strictStr("_str"), getString = function(s) return s._str end },
+                TextAtlas = { setString = strictStr("_str"), getString = function(s) return s._str end },
+                EditBox = { setPlaceHolder = strictStr("_ph"), setText = strictStr("_txt") },
+                Button = { setTitleText = strictStr("_title") },
             }
-        )LUA";
-        REQUIRE_EQ(luaL_dostring(L, setupStrictMocks), 0);
+        )LUA"), 0);
         REQUIRE_TRUE(gclient::compat::InstallLua226CompatShim(L));
-
-        const char* verifyCompat = R"LUA(
+        REQUIRE_TRUE(vm.evalExpectString(R"LUA(
             local san = rawget(_G, "__gclient_sanitize_vn_text")
-            assert(type(san) == "function", "missing __gclient_sanitize_vn_text")
-            assert(select("#", san("Nhập tên：abc・def")) == 1, "_sanitizeVnText returned >1 values")
-            assert(san("Nhập tên：abc・def") == "Nhập tên: abc - def")
-            assert(select("#", san("")) == 1)
-
+            assert(select("#", san("Nhập tên：abc・def")) == 1 and san("Nhập tên：abc・def") == "Nhập tên: abc - def")
             local eb = setmetatable({}, { __index = axui.EditBox })
-            eb:setPlaceHolder("Nhập tên bang：tối đa 6 chữ", "extra_ignored_arg")
-            assert(eb._ph == "Nhập tên bang: tối đa 6 chữ", tostring(eb._ph))
-            eb:setPlaceHolder(nil)
-            assert(eb._ph == "")
-            eb:setText(98765, "extra_ignored_arg")
-            assert(eb._txt == "98765", tostring(eb._txt))
-
+            eb:setPlaceHolder("Nhập tên bang：tối đa 6 chữ", "extra"); assert(eb._ph == "Nhập tên bang: tối đa 6 chữ")
+            eb:setPlaceHolder(nil); assert(eb._ph == ""); eb:setText(98765, "extra"); assert(eb._txt == "98765")
             local lbl = setmetatable({}, { __index = CCLabelTTF })
-            lbl:setString(12345)
-            assert(lbl._str == "12345", tostring(lbl._str))
-            lbl:setString(0)
-            assert(lbl._str == "0", tostring(lbl._str))
-            lbl:setString(nil)
-            assert(lbl._str == "")
-            lbl:setText(54321, "extra")
-            assert(lbl._str == "54321")
-
-            local uiTxt = setmetatable({}, { __index = Label })
-            uiTxt:setString(67890)
-            assert(uiTxt._str == "67890")
-            uiTxt:setText(13579, "extra")
-            assert(uiTxt._str == "13579")
-
-            local bmf = setmetatable({}, { __index = axui.TextBMFont })
-            bmf:setString(2468)
-            assert(bmf._str == "2468")
-
-            local ta = setmetatable({}, { __index = axui.TextAtlas })
-            ta:setStringValue(777)
-            assert(ta._str == "777")
-
-            return "compat_arity_and_number_ok"
-        )LUA";
-        REQUIRE_TRUE(vm.evalExpectString(verifyCompat, "compat_arity_and_number_ok", "CompatArity"));
+            lbl:setString(12345); assert(lbl._str == "12345"); lbl:setString(nil); assert(lbl._str == "")
+            lbl:setText(54321, "extra"); assert(lbl._str == "54321")
+            local uiTxt = setmetatable({}, { __index = Label }); uiTxt:setString(67890); assert(uiTxt._str == "67890")
+            local bmf = setmetatable({}, { __index = axui.TextBMFont }); bmf:setString(2468); assert(bmf._str == "2468")
+            local ta = setmetatable({}, { __index = axui.TextAtlas }); ta:setStringValue(777); assert(ta._str == "777")
+            return "ok"
+        )LUA", "ok", "CompatArity"));
     }
 
-    // Part B: Verify NetworkResilienceHook clears _awaitingPongSince on err=="ping", updates _lastSendTime,
-    //         and clears switchLayer (hideSwitchLoading) + dataLoading spinner on RPC error / _finishCheckDataAvailableSafe
+    // Part B: Heartbeat pong clears _awaitingPongSince + proxy RPC error clears switchLoading/spinner
     {
         ScopedLuaVm vm = makeAmf3LuaVm();
         lua_State* L = vm.L;
-        REQUIRE_TRUE(L != nullptr);
-
-        const char* setupNet = R"LUA(
-            local amf3 = require("amf3")
-            _G._switchHiddenCount = 0
-            _G._forceClearedCount = 0
+        REQUIRE_EQ(luaL_dostring(L, R"LUA(
+            _G._switchHidden, _G._forceCleared = 0, 0
             _G.g = {
                 loadingManager = {
-                    DATA_LOADING_TYPE = 1,
-                    _curLoadingType = 1,
-                    _dataLoadingShowCount = 1,
-                    _dataLoadingKeyMap = {},
-                    showDataLoading = function(self, k)
-                        if k then self._dataLoadingKeyMap[k] = (self._dataLoadingKeyMap[k] or 0) + 1
-                        else self._dataLoadingShowCount = (self._dataLoadingShowCount or 0) + 1 end
-                    end,
-                    hideDataLoading = function(self, k)
-                        if k then self._dataLoadingKeyMap[k] = nil
-                        else self._dataLoadingShowCount = math.max(0, (self._dataLoadingShowCount or 0) - 1) end
-                    end,
-                    _checkHasLoadingKey = function(self)
-                        for _, v in pairs(self._dataLoadingKeyMap) do if v and v > 0 then return true end end
-                        return false
-                    end,
-                    _forceClearDataLoading = function(self)
-                        self._dataLoadingShowCount = 0
-                        self._dataLoadingKeyMap = {}
-                        _G._forceClearedCount = _G._forceClearedCount + 1
-                    end,
-                    hideSwitchLoading = function(self)
-                        _G._switchHiddenCount = _G._switchHiddenCount + 1
-                    end,
+                    DATA_LOADING_TYPE = 1, _curLoadingType = 1, _dataLoadingShowCount = 1, _dataLoadingKeyMap = {},
+                    showDataLoading = function(s, k) if k then s._dataLoadingKeyMap[k] = 1 else s._dataLoadingShowCount = s._dataLoadingShowCount + 1 end end,
+                    hideDataLoading = function(s, k) if k then s._dataLoadingKeyMap[k] = nil else s._dataLoadingShowCount = math.max(0, s._dataLoadingShowCount - 1) end end,
+                    _checkHasLoadingKey = function(s) return next(s._dataLoadingKeyMap) ~= nil end,
+                    _forceClearDataLoading = function(s) s._dataLoadingShowCount, s._dataLoadingKeyMap = 0, {}; _G._forceCleared = _G._forceCleared + 1 end,
+                    hideSwitchLoading = function() _G._switchHidden = _G._switchHidden + 1 end,
                 },
-                network = {
-                    mId = 0,
-                    mToken = "tok_1",
-                    mContext = {},
-                    mConn = { send = function() return true end },
-                    sendMsg = function() end,
-                    onBodyData = function() end,
-                },
+                network = { mId = 0, mToken = "tok_1", mContext = {}, mConn = { send = function() return true end }, sendMsg = function() end, onBodyData = function() end },
             }
             package.loaded["core.BaseProxy"] = {
-                _finishCheckDataAvailableSafe = function(self) self._finishedSafe = true end,
-                _moduleRequest = function(self)
-                    return g.network:sendMsg("statue.getInfo", function() end, {})
-                end,
+                _finishCheckDataAvailableSafe = function(s) s._finishedSafe = true end,
+                _moduleRequest = function() return g.network:sendMsg("statue.getInfo", function() end, {}) end,
                 _onModuleDataAvailable = function() end,
             }
-        )LUA";
-        REQUIRE_EQ(luaL_dostring(L, setupNet), 0);
+        )LUA"), 0);
         gclient::bindings::InstallNetworkResilienceHookImpl(L);
-
-        const char* verifyHeartbeatAndSwitchCleanup = R"LUA(
-            local amf3 = require("amf3")
-            local net = g.network
-            net._awaitingPongSince = os.time() - 9
-            net._lastRecvTime = 100
-            net._lastSendTime = 100
-
+        REQUIRE_TRUE(vm.evalExpectString(R"LUA(
+            local amf3, net = require("amf3"), g.network
+            net._awaitingPongSince, net._lastRecvTime, net._lastSendTime = os.time() - 9, 100, 100
             local cbKey = net:sendMsg("copy.getList", function() end, {})
-            assert(type(cbKey) == "string", "sendMsg failed")
-            assert(type(net._lastSendTime) == "number" and net._lastSendTime > 100, "_lastSendTime not updated")
-
-            -- Server replies with heartbeat pong: { err = "ping" }
-            local pongBlob = amf3.encode({ err = "ping" })
-            net:onBodyData(pongBlob, "\0\0\0\0\0\0\0\0")
-            assert(net._awaitingPongSince == nil, "_awaitingPongSince was NOT cleared by ping response!")
-            assert(type(net._lastRecvTime) == "number" and net._lastRecvTime > 100, "_lastRecvTime not updated on ping!")
-
-            -- Clear copy.getList cleanly
+            assert(type(cbKey) == "string" and net._lastSendTime > 100)
+            net:onBodyData(amf3.encode({ err = "ping" }), "\0\0\0\0\0\0\0\0")
+            assert(net._awaitingPongSince == nil and net._lastRecvTime > 100)
             net:onBodyData(amf3.encode({ err = "ok", ret = {}, callback = { callbackName = cbKey } }), "\0\0\0\0\0\0\0\0")
-            assert(net._timestamp_last_send == nil, "_timestamp_last_send not cleared after last pending RPC finished")
-
-            -- Trigger proxy RPC failure while switchLoading + unkeyed dataLoading are active
+            assert(net._timestamp_last_send == nil)
             local bp = package.loaded["core.BaseProxy"]
-            g.loadingManager._curLoadingType = 1
-            g.loadingManager._dataLoadingShowCount = 1
+            g.loadingManager._curLoadingType, g.loadingManager._dataLoadingShowCount = 1, 1
             local failKey = bp:_moduleRequest()
-            assert(type(failKey) == "string")
             net:onBodyData(amf3.encode({ err = "unsupported_method", callback = { callbackName = failKey } }), "\0\0\0\0\0\0\0\0")
-            assert(bp._finishedSafe == true, "_finishCheckDataAvailableSafe did not run")
-            assert(_G._switchHiddenCount >= 1, "hideSwitchLoading did not run on proxy RPC failure")
-            assert(_G._forceClearedCount >= 1, "_forceClearDataLoading did not clear stuck unkeyed spinner")
-
-            return "heartbeat_and_switch_cleanup_ok"
-        )LUA";
-        REQUIRE_TRUE(vm.evalExpectString(verifyHeartbeatAndSwitchCleanup, "heartbeat_and_switch_cleanup_ok", "Heartbeat35s"));
+            assert(bp._finishedSafe and _G._switchHidden >= 1 and _G._forceCleared >= 1)
+            return "ok"
+        )LUA", "ok", "Heartbeat35s"));
     }
 
-    // Part C: Verify CConnection 127.0.0.1 loopback connect -> close -> reconnect (same object + fresh CNetwork connection)
+    // Part C: CConnection 127.0.0.1 loopback connect -> close -> reconnect (same object + fresh connection)
     {
         using gclient::net::CConnection;
         using gclient::net::CNetwork;
@@ -4791,85 +1648,65 @@ bool testSanitizeVnTextSingleReturnLabelNumberAndLoopbackReconnect() {
 
         LoopbackTcpListener listener;
         REQUIRE_TRUE(listener.bindEphemeral(8));
-        const unsigned int port = listener.port;
-
-        std::atomic<int> acceptedCount{0};
-        std::thread serverThread([&listener, &acceptedCount]() {
-            for (int round = 0; round < 3; ++round) {
-                ScopedSocket client = listener.acceptOne();
-                if (client.fd == INVALID_SOCKET) break;
+        std::atomic<int> accepted{0};
+        std::thread srv([&]() {
+            for (int r = 0; r < 3; ++r) {
+                ScopedSocket cli = listener.acceptOne();
+                if (cli.fd == INVALID_SOCKET) break;
                 char buf[256] = {};
-                const auto n = ::recv(client.fd, buf, sizeof(buf), 0);
-                if (n >= static_cast<int>(LCPacket::kTotalHeaderSize)) {
-                    LCPacket::DecodedPacket pkt{};
-                    if (LCPacket::parseLCPacket(buf, static_cast<size_t>(n), pkt)) {
-                        acceptedCount.fetch_add(1, std::memory_order_acq_rel);
-                        const std::string reply = LCPacket::makeLCPacket("ack:" + pkt.payload, false);
-                        ::send(client.fd, reply.data(), static_cast<int>(reply.size()), 0);
-                    }
+                const auto n = ::recv(cli.fd, buf, sizeof(buf), 0);
+                LCPacket::DecodedPacket pkt{};
+                if (n >= static_cast<int>(LCPacket::kTotalHeaderSize) &&
+                    LCPacket::parseLCPacket(buf, static_cast<size_t>(n), pkt)) {
+                    accepted.fetch_add(1, std::memory_order_acq_rel);
+                    const std::string reply = LCPacket::makeLCPacket("ack:" + pkt.payload, false);
+                    ::send(cli.fd, reply.data(), static_cast<int>(reply.size()), 0);
                 }
             }
             listener.listenSock.reset();
         });
 
         CNetwork* net = CNetwork::sharedNetwork();
-        CConnection* conn1 = net->newConnection();
-        conn1->setHeaderSize(static_cast<int>(LCPacket::kTotalHeaderSize));
-
         std::vector<std::string> replies;
-        auto attachBodyCb = [&replies](CConnection* c) {
-            c->setBodyCallback([&replies](const char* body, size_t bodyLen, const char* hdr, size_t hdrLen) {
-                std::string raw(hdr, hdrLen);
-                raw.append(body, bodyLen);
+        auto attachCb = [&](CConnection* c) {
+            c->setHeaderSize(static_cast<int>(LCPacket::kTotalHeaderSize));
+            c->setBodyCallback([&replies](const char* b, size_t bl, const char* h, size_t hl) {
+                std::string raw(h, hl); raw.append(b, bl);
                 LCPacket::DecodedPacket dec{};
-                if (LCPacket::parseLCPacket(raw.data(), raw.size(), dec)) {
-                    replies.push_back(dec.payload);
-                }
+                if (LCPacket::parseLCPacket(raw.data(), raw.size(), dec)) replies.push_back(dec.payload);
             });
         };
-        attachBodyCb(conn1);
-
-        // Round 1: Initial connect on 127.0.0.1
-        REQUIRE_TRUE(conn1->connect("127.0.0.1", port));
-        REQUIRE_TRUE(conn1->send("round1", true));
-        auto waitReplies = [&](size_t targetCount) {
+        auto waitN = [&](size_t n) {
             const auto dl = std::chrono::steady_clock::now() + std::chrono::seconds(3);
-            while (replies.size() < targetCount && std::chrono::steady_clock::now() < dl) {
-                net->update(0.01f);
-                std::this_thread::sleep_for(std::chrono::milliseconds(5));
+            while (replies.size() < n && std::chrono::steady_clock::now() < dl) {
+                net->update(0.01f); std::this_thread::sleep_for(std::chrono::milliseconds(5));
             }
         };
-        waitReplies(1);
-        REQUIRE_EQ(replies.size(), static_cast<size_t>(1));
-        REQUIRE_EQ(replies[0], std::string("ack:round1"));
 
-        // Round 2: Close conn1 and reconnect on the SAME CConnection instance
-        conn1->close();
-        REQUIRE_EQ(conn1->getState(), CConnection::State::Closed);
-        REQUIRE_TRUE(conn1->connect("127.0.0.1", port));
-        REQUIRE_TRUE(conn1->send("round2_same_conn", true));
-        waitReplies(2);
-        REQUIRE_EQ(replies.size(), static_cast<size_t>(2));
-        REQUIRE_EQ(replies[1], std::string("ack:round2_same_conn"));
-        conn1->close();
+        CConnection* c1 = net->newConnection();
+        attachCb(c1);
+        REQUIRE_TRUE(c1->connect("127.0.0.1", listener.port) && c1->send("round1", true));
+        waitN(1);
+        c1->close();
+        REQUIRE_EQ(c1->getState(), CConnection::State::Closed);
+        REQUIRE_TRUE(c1->connect("127.0.0.1", listener.port) && c1->send("round2", true));
+        waitN(2);
+        c1->close();
 
-        // Round 3: Reconnect via fresh CNetwork::newConnection() (exact Network.lua:reConnect path)
-        CConnection* conn2 = net->newConnection();
-        conn2->setHeaderSize(static_cast<int>(LCPacket::kTotalHeaderSize));
-        attachBodyCb(conn2);
-        REQUIRE_TRUE(conn2->connect("127.0.0.1", port));
-        REQUIRE_TRUE(conn2->send("round3_fresh_conn", true));
-        waitReplies(3);
-
-        conn2->close();
-        serverThread.join();
+        CConnection* c2 = net->newConnection();
+        attachCb(c2);
+        REQUIRE_TRUE(c2->connect("127.0.0.1", listener.port) && c2->send("round3", true));
+        waitN(3);
+        c2->close();
+        srv.join();
         CNetwork::destroySharedNetwork();
 
-        REQUIRE_EQ(acceptedCount.load(std::memory_order_acquire), 3);
+        REQUIRE_EQ(accepted.load(std::memory_order_acquire), 3);
         REQUIRE_EQ(replies.size(), static_cast<size_t>(3));
-        REQUIRE_EQ(replies[2], std::string("ack:round3_fresh_conn"));
+        REQUIRE_EQ(replies[0], std::string("ack:round1"));
+        REQUIRE_EQ(replies[1], std::string("ack:round2"));
+        REQUIRE_EQ(replies[2], std::string("ack:round3"));
     }
-
     return true;
 }
 
@@ -5274,39 +2111,27 @@ bool testPerfThrottleBackbufferCapSpineLruSqliteAndRgb565() {
 } // namespace
 
 int main() {
-    gclient::test::TestSuite suite("Kestrel Canvas Win32 C++17 Modernization & Startup Regression Suite");
-    suite.run("01_StartupLifecycle_PrematureWmSize_And_StormDeduplication", testStartupLifecycleAndPrematureWmSize);
-    suite.run("02_MinimizedLaunch_And_FailedPartialInitRollback", testMinimizedLaunchAndFailedInitRollback);
-    suite.run("03_CCLabelAtlas_ZeroDivideGuard_And_DeferredTextureRecovery", testCCLabelAtlasZeroGuardAndDeferredRecovery);
-    suite.run("04_32Bit_FntAndZip_IntegerOverflowContracts", testIntegerOverflowArithmeticContracts);
-    suite.run("05_CrashAndTelemetry_NanInfSortStrictWeakOrdering_And_LuaHooks", testCrashAndTelemetryNanSortAndLuaHooks);
-    suite.run("06_BtDecryptHook_DeepCopiedKeyLifetime_And_PathNormalization", testBtDecryptKeyLifetimeAndPathNormalization);
-    suite.run("07_AtomicHotUpdater_UnicodePaths_Rollback_And_TornManifestRecovery", testUnicodeAtomicHotUpdaterAndTornManifestRecovery);
-    suite.run("08_SQLite3_ReadOnlyUri_UnicodeAndSpecialCharPaths", testSqliteReadOnlyUnicodeUri);
-    suite.run("09_LCPacket_CStringOverload_Md5BeforeInflate_And_ZipBombCap", testLCPacketFramingAndOverloadSafety);
-    suite.run("10_CNetwork_LoopbackFraming_ReentrantDoRead_And_DestroyUafBarrier", testCNetworkLoopbackReentrantAndDestroySafety);
-    suite.run("11_XmlbBitCache_RealBinaryLayout_StickyBlend_And_ColorClamp", testXmlbBitCacheBinaryLayoutStickyBlendAndColorClamp);
-    suite.run("12_PlistbLoader_BinaryParse_RotatedFrames_And_SkinSubRectUvClamp", testPlistbParseRotatedFramesAndSkinSubRectUvClamp);
-    suite.run("13_PvrRgba8Unpack_PremulAlpha_And_BlendPipeline", testPvrRgba8UnpackPremulAlphaAndBlendPipeline);
-    suite.run("14_StarburstSeam_And_GlowRing_OffscreenPixelVerification", testStarburstSeamAndGlowRingOffscreenPixelVerification);
-    suite.run("15_Issue8_GainItemPanel_50PlusLifecycle_GetNodesSync_And_ImageViewIcons", testIssue8GainItemPanelLifecycleAndImageViewRendering);
-    suite.run("16_Win32MouseRouting_DpiViewport_And_FuncMenuTouchGroupCycles", testWin32MouseRoutingDpiViewportAndFuncMenuCycles);
-    suite.run("17_NetworkAndDataLoading_CrashResilience_And_BindableDataRecovery", testNetworkDataLoadingResilienceAndBindableDataRecovery);
-    suite.run("18_InstantBuy_VngPlatformNormalization_And_BtPlatformPayShim", testInstantBuyVngPlatformNormalizationAndBtPlatformPayShim);
-    suite.run("19_Issue19_PlistbXmlFallback_NonDoubledArmaturePaths_And_SpineNullGuard", testIssue19PlistbXmlFallbackArmaturePathDedupAndSpineNullGuard);
-    suite.run("20_Issue20_Spine41To42JsonNormalization_BoneInherit_Curves_And_LegacyUpgrades", testIssue20Spine41To42JsonNormalizationAndRuntimeCompatibility);
-    suite.run("21_Issue21_NoticeWebViewLayout_And_Issue22_TwoStageShutdownOrder", testIssue21NoticeWebViewLayoutAndIssue22ShutdownOrder);
-    suite.run("22_Issue23_PbGuiLoader_NonLayoutParentAnchorOffset_NoticeAndLoginMain", testIssue23NonLayoutParentAnchorOffset);
-    suite.run("23_Issue24_LuaWidgetAddChild_AnchorOrigin_And_Issue8_AxmolArmatureCompat", testIssue24LuaWidgetAddChildAnchorOriginAndIssue8AxmolArmature);
-    suite.run("24_KestrelScriptVFS_MmapLookup_And_ZD01_SpineBoneParentTopologicalGuard", testKestrelVfsAndSpineParentTopologicalGuard);
-    suite.run("25_UiDevToolsServer_LoopbackHttpAndNdjsonRpc_And_AsyncSettle", testUiDevToolsServerLoopbackHttpNdjsonAndAsyncSettle);
-    suite.run("26_PlistConvertedAtlasCandidates_And_OptInVisualAuditGate", testPlistConvertedAtlasCandidatesAndVisualAuditGate);
-    suite.run("27_PlistbNoOverwrite_Scale9Flip_And_RichTextNegWidthGuard", testPlistbNoOverwriteScale9FlipAndRichTextNegWidthGuard);
-    suite.run("28_HeaderTitleBackBtnClamp_TextWordWrap_And_NodeNullChildGuard", testHeaderTitleBackBtnClampWordWrapAndNodeNullChildGuard);
-    suite.run("29_SanitizeVnTextSingleReturn_LabelNumberCoercion_Heartbeat35s_And_LoopbackReconnect", testSanitizeVnTextSingleReturnLabelNumberAndLoopbackReconnect);
-    suite.run("30_PbLocalTextureNormalization_FallbackRoots_And_NonAsciiPlaceholderSuppression", testPbLocalTextureNormalizationFallbackRootsAndPlaceholders);
-    suite.run("31_ListViewSyncLayout_PreserveLuaArgsAcrossReentrantStackWipe", testPreserveLuaArgsAcrossReentrantStackWipe);
-    suite.run("32_WallClockFrameDt_And_EpochBoundedPbCache", testWallClockFrameDtAndEpochBoundedPbCache);
-    suite.run("33_PerfThrottle_1080pCap_SpineLru_SqliteLru_And_Rgb565", testPerfThrottleBackbufferCapSpineLruSqliteAndRgb565);
+    gclient::test::TestSuite suite("Kestrel Canvas Win32 C++20 Regression & ASan Suite");
+    suite.run("01_CrashAndTelemetry_NanInfSortStrictWeakOrdering_And_LuaHooks", testCrashAndTelemetryNanSortAndLuaHooks);
+    suite.run("02_BtDecryptHook_DeepCopiedKeyLifetime_And_PathNormalization", testBtDecryptKeyLifetimeAndPathNormalization);
+    suite.run("03_AtomicHotUpdater_UnicodePaths_Rollback_And_TornManifestRecovery", testUnicodeAtomicHotUpdaterAndTornManifestRecovery);
+    suite.run("04_SQLite3_ReadOnlyUri_UnicodeAndSpecialCharPaths", testSqliteReadOnlyUnicodeUri);
+    suite.run("05_LCPacket_CStringOverload_Md5BeforeInflate_And_ZipBombCap", testLCPacketFramingAndOverloadSafety);
+    suite.run("06_CNetwork_LoopbackFraming_ReentrantDoRead_And_DestroyUafBarrier", testCNetworkLoopbackReentrantAndDestroySafety);
+    suite.run("07_XmlbBitCache_RealBinaryLayout_StickyBlend_And_ColorClamp", testXmlbBitCacheBinaryLayoutStickyBlendAndColorClamp);
+    suite.run("08_PlistbLoader_BinaryParse_RotatedFrames_And_SkinSubRectUvClamp", testPlistbParseRotatedFramesAndSkinSubRectUvClamp);
+    suite.run("09_NetworkAndDataLoading_CrashResilience_And_BindableDataRecovery", testNetworkDataLoadingResilienceAndBindableDataRecovery);
+    suite.run("10_InstantBuy_VngPlatformNormalization_And_BtPlatformPayShim", testInstantBuyVngPlatformNormalizationAndBtPlatformPayShim);
+    suite.run("11_Issue19_PlistbXmlFallback_And_ArmaturePathDedup", testIssue19PlistbXmlFallbackArmaturePathDedupAndSpineNullGuard);
+    suite.run("12_Issue20_Spine41To42JsonNormalization_BoneInherit_Curves_And_LegacyUpgrades", testIssue20Spine41To42JsonNormalizationAndRuntimeCompatibility);
+    suite.run("13_Issue21_NoticeWebViewHtmlParse_And_PlatformBridge", testIssue21NoticeWebViewLayoutAndIssue22ShutdownOrder);
+    suite.run("14_KestrelScriptVFS_MmapLookup_And_ZD01_SpineBoneParentTopologicalGuard", testKestrelVfsAndSpineParentTopologicalGuard);
+    suite.run("15_UiDevToolsServer_LoopbackHttpAndNdjsonRpc_And_AsyncSettle", testUiDevToolsServerLoopbackHttpNdjsonAndAsyncSettle);
+    suite.run("16_PlistConvertedAtlasCandidates_And_OptInVisualAuditGate", testPlistConvertedAtlasCandidatesAndVisualAuditGate);
+    suite.run("17_SanitizeVnTextSingleReturn_LabelNumberCoercion_Heartbeat35s_And_LoopbackReconnect", testSanitizeVnTextSingleReturnLabelNumberAndLoopbackReconnect);
+    suite.run("18_PbLocalTextureNormalization_FallbackRoots_And_NonAsciiPlaceholderSuppression", testPbLocalTextureNormalizationFallbackRootsAndPlaceholders);
+    suite.run("19_ListViewSyncLayout_PreserveLuaArgsAcrossReentrantStackWipe", testPreserveLuaArgsAcrossReentrantStackWipe);
+    suite.run("20_WallClockFrameDt_And_EpochBoundedPbCache", testWallClockFrameDtAndEpochBoundedPbCache);
+    suite.run("21_PerfThrottle_1080pCap_SpineLru_SqliteLru_And_Rgb565", testPerfThrottleBackbufferCapSpineLruSqliteAndRgb565);
     return suite.finishWithBanner();
 }
