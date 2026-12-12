@@ -259,7 +259,7 @@ NOTE_CHAT_RECEIVE_MAIN_MSG,{data=b,delete=d})else table.insert(a.privateData,b)a
 nationalWarConst.NOTE_NATIONALWARCHAT_MSG_CHANGE,{data=b,delete=d})end function getWorldLastMsgs(a,b)local c=function(c,d)a.
 worldData=c b(c)end g.network:sendMsg(g.netConst.CS_NATIONAL_WAR_GETWORLDLASTMSGS,c)end function sendWorldMessage(a,b,c,d,e)
 if a.canSend~=true then g.alertSuspend:showAlert(lang"chat_30")return end local f=function(b,c)if b.error_code==10000 then a:
-restartTimer()if e then e(b)end elseif b.error_code==11111 then ptint(b.ban_end_time)end end g.network:sendMsg(g.netConst.
+restartTimer()if e then e(b)end elseif b.error_code==11111 then print(b.ban_end_time)end end g.network:sendMsg(g.netConst.
 CS_NATIONAL_WAR_SENDWORLDMESSAGE,f,{b,c,d})end function sendPersonMessage(a,b,c,d,e,f,h,i)if a.canSend~=true then g.
 alertSuspend:showAlert(lang"chat_30")return end local j=false local k=function(e,g)a:onSendPersonMessage(e,g,b,c,d,f,h)i(e)
 end g.network:sendMsg(g.netConst.CS_NATIONAL_WAR_SENDPERSONMESSAGE,k,{b,c,d,e,true})end function onSendPersonMessage(a,b,c,d,

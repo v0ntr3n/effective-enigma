@@ -306,16 +306,14 @@ false)else a.fightCDLab:setVisible(true)a.fightCDTimer:setLessTime(d)end d=b.las
 onRefreshPlayerList(a)a:setRankAndRewardData()local b=ArenaCsProxy._mainData.playerData local c=#b*174+607-a.LVSize.height a.
 playerLVA:setDataAndJumpToPercent(b,(ArenaCsProxy._mainData.myTablePos*174-174)/c*100)end function onReset(a,b)local c=
 ArenaCsProxy._mainData g.alertSuspend:showAlert(lang"arenaCs_7")AudioEngine.playEffectByID(g.soundConst.SOUND_MISSION_GAIN)a.
-sResetNum:setText(string.format(lang"arenaCs_5",ArenaCsData._configData.silver_reset_cost[1][1]-c.silver_reset_num))a.
-playerLVA:changeDataAtIndex(c.myTablePos,b.data)end function onResetNumChg(a,b)a.sResetNum:setText(string.format(lang
+sResetNum:setText(string.format(lang"arenaCs_5",ArenaCsData._configData.silver_reset_cost[1][1]-c.silver_reset_num))if c.myTablePos then a.playerLVA:changeDataAtIndex(c.myTablePos,b.data)end end function onResetNumChg(a,b)a.sResetNum:setText(string.format(lang
 "arenaCs_5",ArenaCsData._configData.silver_reset_cost[1][1]-ArenaCsProxy._mainData.silver_reset_num))end function
 playExchangePlayerMotion(a,b)a.motionTouchPanel1:setTouchEnabled(false)a.motionTouchPanel2:setTouchEnabled(false)oldUtid=b
 and b.data and b.data.utid local c=a.playerLVA and a.playerLVA:getCellByIndex(ArenaCsProxy._mainData.myTablePos)if c and
 oldUtid then c:playPlayerChangeTX(oldUtid)end end function setRecoverTimer(a,b)local c=b.data if c==0 then a.recoverTimeLab:
 setVisible(false)else a.recoverTimeLab:setVisible(true)end a.recoverTimer:setLessTime(c)end function onGetMsg(a,b)a.msgLVA:
 resetData(ArenaCsProxy._msgData)if a.autoMove==true then a.msgLVA:scrollToPercent(100,.5,false)end end function onBeDefeated(
-a,b)a.reportRedP:setVisible(true)end _B(_M,"playFirstVoice",5506)function setRankAndRewardData(a)local b=ArenaCsProxy.
-_mainData.playerData[ArenaCsProxy._mainData.myTablePos].pos local c=ArenaCsData._configData.pos_rank_reward local d,e,f d,e=
+a,b)a.reportRedP:setVisible(true)end _B(_M,"playFirstVoice",5506)function setRankAndRewardData(a)local md=ArenaCsProxy._mainData local mp=md and md.myTablePos and md.playerData and md.playerData[md.myTablePos]if not mp then return end local b=mp.pos local c=ArenaCsData._configData.pos_rank_reward local d,e,f d,e=
 ArenaCsProxy:getRewardByRank(b,c)if d==1 then f=e else f=c[d-1]end a.rank:setText(b)a.rankReward:setText(g.util.
 dealNumToWanStr(g.priceIconFactory:getIconNumByType(e[2][1],e[2][3])))a.rankReward2:setText(g.util.dealNumToWanStr(g.
 priceIconFactory:getIconNumByType(e[3][1],e[3][3])))a.rankT:setText(f[1])a.rankTReward:setText(g.util.dealNumToWanStr(g.
@@ -484,36 +482,34 @@ protect_time then g.alertSuspend:showAlert(lang("arenaCs_26"))elseif data.b_canA
 lang("arenaCs_27"))elseif data.self==1 then g.alertSuspend:showAlert(lang("arenaCs_28"))elseif self:getAttackCD()~=0 then g.
 alertSuspend:showAlert(lang("arenaCs_29"))elseif self._mainData.atk_num==0 then g.alertSuspend:showAlert(lang("arenaCs_30"))
 else g.network:sendMsg(g.netConst.CS_ARENACS_ATTACK,function(ret,args)self:onAttack(ret,data)end,{data.server_id,data.pid,
-self.bPassFight})end end function onAttack(self,ret,data)if ret.ret=="ok"then local mainData=self._mainData local myData=self
-._mainData.playerData[self._mainData.myTablePos]local oldData={pos=myData.pos,cur_conti_num=self._mainData.cur_conti_num,}
-mainData.last_recover_time=ret.last_recover_time self:setAtkCount(ret.atk_num)if self.bPassFight==1 then self:
-fightEndProcess()else BarrageProxy:showBarrageLayer(false)FightProxy:decodeFightReport(ret.fightRet)FightProxy:
+self.bPassFight})end end function onAttack(self,ret,data)if ret.ret=="ok"then local mainData=self._mainData local myData=(self._mainData.myTablePos and self._mainData.playerData and self._mainData.playerData[self._mainData.myTablePos])or{pos=1}local oldData={pos=myData.pos,cur_conti_num=self._mainData.cur_conti_num,}
+mainData.last_recover_time=ret.last_recover_time self:setAtkCount(ret.atk_num)if self.bPassFight==1 then local ud=g.mainData.userdata local mh=g.mainData.herosData and g.mainData.herosData:getMajorHeroInfo()local myFightData={myInfo={name=myData.uname or ud.uname or"",quality=myData.quality or(mh and mh:getQuality())or 4,fc=myData.fight_force or ud.fight_force or 0,htid=ud.utid or 1,dress_id=myData.dress_id or ud.dress_id or 0,},oppoInfo={name=(data and data.uname)or"",quality=(data and data.quality)or 4,fc=(data and data.fight_force)or 0,htid=(data and data.utid)or 1,dress_id=(data and data.dress_id)or 0,},}local bRes=1 if ret.result==0 or ret.result==false or ret.appraisal=="E"or ret.appraisal=="F"then bRes=0 end self:fightEndProcess(bRes,ret,myFightData,oldData,true)else BarrageProxy:showBarrageLayer(false)FightProxy:decodeFightReport(ret.fightRet)FightProxy:
 setFightOperateType({1})local fightInfo=FightProxy:getUserInfo()local myInfo=fightInfo["1"]local oppoInfo=fightInfo["2"]local
 myFightData={myInfo={name=myInfo.uname,quality=myInfo.quality,fc=myInfo.fight_force,htid=g.mainData.userdata.utid,dress_id=
 myInfo.dress_id,},oppoInfo={name=oppoInfo.uname,quality=oppoInfo.quality,fc=oppoInfo.fight_force,htid=data.utid,dress_id=
-oppoInfo.dress_id,},}self._mainData.battleCB=function(battleRes)self:fightEndProcess(battleRes,ret,myFightData,oldData)end g.
+oppoInfo.dress_id,},}self._mainData.battleCB=function(battleRes)self:fightEndProcess(battleRes,ret,myFightData,oldData,false)end g.
 battleManager:creatFight(g.fightConst.ARENA_CS_FIGHT,myFightData)end elseif ret.ret=="out_range"then g.alertSuspend:
 showAlert(lang("arenaCs_31"))self:processPlayerList(ret.player,ret.topPlayer)sendNotification(g.noteConst.
 ARENACS_PLAYERLIST_CHANGED)elseif ret.ret=="protect"then g.alertSuspend:showAlert(lang("arenaCs_32"))end end function
-fightEndProcess(self,battleRes,ret,fightData,oldData)local mainData=self._mainData mainData.kill_num=ret.kill_num mainData.
-cur_conti_num=ret.cur_conti_num mainData.max_conti_num=ret.max_conti_num mainData.last_attack_time=ret.last_attack_time self:
-processPlayerList(ret.player,ret.topPlayer)local myData=self._mainData.playerData[self._mainData.myTablePos]local rewardData=
-ret.reward if rewardData.lose_reward then g.rewardManager:addRewardsByFixTb(rewardData.lose_reward,false)end if rewardData.
+fightEndProcess(self,battleRes,ret,fightData,oldData,isSkip)if type(ret)~="table"then return end local mainData=self._mainData mainData.kill_num=ret.kill_num or mainData.kill_num mainData.
+cur_conti_num=ret.cur_conti_num or 0 mainData.max_conti_num=ret.max_conti_num or mainData.max_conti_num mainData.last_attack_time=ret.last_attack_time or mainData.last_attack_time self:
+processPlayerList(ret.player,ret.topPlayer)local myData=(self._mainData.myTablePos and self._mainData.playerData and self._mainData.playerData[self._mainData.myTablePos])or{pos=(oldData and oldData.pos)or 1}local rewardData=
+ret.reward or{}if rewardData.lose_reward then g.rewardManager:addRewardsByFixTb(rewardData.lose_reward,false)end if rewardData.
 win_reward then g.rewardManager:addRewardsByFixTb(rewardData.win_reward,false)end if rewardData.conti_reward then g.
 rewardManager:addRewardsByFixTb(rewardData.conti_reward,false)end if rewardData.terminal_conti_reward then g.rewardManager:
 addRewardsByFixTb(rewardData.terminal_conti_reward,false)end sendNotification(g.noteConst.ARENACS_MYINFO_CHANGED
 )sendNotification(g.noteConst.ARENACS_PLAYERLIST_CHANGED)local dto=CopyAccountDto:new()dto.type=CopyAccountDto.TYPE_ARENACS
-local oppoName="oppoName"local oppoUtid=1 dto.myInfo=fightData.myInfo dto.friendInfo=fightData.oppoInfo dto.fightReportId=ret
-.brid dto.fightReport=ret.fightRet dto.fightResultHtmlArr={}local t_CBData={}t_CBData.oldRank=oldData.pos t_CBData.rank=
+local oppoUtid=(fightData and fightData.oppoInfo and fightData.oppoInfo.htid)or 1 dto.myInfo=fightData and fightData.myInfo dto.friendInfo=fightData and fightData.oppoInfo dto.fightReportId=ret
+.brid dto.fightReport=ret.fightRet dto.fightResultHtmlArr={}local t_CBData={}t_CBData.oldRank=(oldData and oldData.pos)or myData.pos t_CBData.rank=
 myData.pos if battleRes==1 then dto.resource=rewardData.win_reward t_CBData.continNum=self._mainData.cur_conti_num t_CBData.
-reward=rewardData.conti_reward t_CBData.recover_rate=ret.recover_rate dto.backCb=function()g.moduleManager.backScene()if(
+reward=rewardData.conti_reward t_CBData.recover_rate=ret.recover_rate or 0 dto.backCb=function()if not isSkip then g.moduleManager.backScene()end if(
 t_CBData.oldRank-t_CBData.rank)>0 then sendNotification(g.noteConst.ARENACS_EXCHANGE_PLAYER_MOTION,{utid=oppoUtid})end if
 t_CBData.reward then require("game.modules.arenaCs.ArenaCsRankUpUI"):new(t_CBData)end end dto.fightResultHtmlArr[1]=string.
 format(lang("arenaCs_33"),t_CBData.oldRank-t_CBData.rank)dto.fightResultHtmlArr[2]=string.format(lang("arenaCs_34"),t_CBData.
 continNum)if t_CBData.recover_rate~=0 then dto.fightResultHtmlArr[3]=string.format(lang("arenaCs_35"),t_CBData.recover_rate)
-end g.moduleManager.open(g.panelNameConst.copySuccessPanel,{dto=dto})else dto.resource=rewardData.lose_reward dto.
+end g.moduleManager.open(g.panelNameConst.copySuccessPanel,{dto=dto})else dto.resource=rewardData.lose_reward if isSkip then dto.backCb=function()end end dto.
 fightResultHtmlArr[1]=string.format(lang("arenaCs_36"),t_CBData.rank)dto.fightResultHtmlArr[2]=string.format(lang(
-"arenaCs_37"),oldData.cur_conti_num)g.moduleManager.open(g.panelNameConst.copyFailPanel,{dto=dto})end end function
+"arenaCs_37"),(oldData and oldData.cur_conti_num)or 0)g.moduleManager.open(g.panelNameConst.copyFailPanel,{dto=dto})end end function
 fightDataProcess(self,ret)end function sendBuyAtkNum(self,num)if ArenaCsData:getNowStage()~="attack"then g.alertSuspend:
 showAlert(lang("arenaCs_38"))else local price_totle,bEnough=self:getPriceStatus(num)if not bEnough then g.alertSuspend:
 showAlert(lang("arenaCs_39"))elseif num+self._mainData.buy_atk_num>ArenaCsData._configData.buy_num[1][1]then g.alertSuspend:
