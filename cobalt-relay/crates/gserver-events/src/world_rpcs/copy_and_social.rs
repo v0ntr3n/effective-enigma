@@ -357,7 +357,11 @@ pub(super) fn try_handle(env: &mut WorldRpcEnv<'_>) -> Option<WorldRpcOutput> {
                 .unwrap_or(50)
                 .clamp(1, 100) as usize;
             let tivo = crate::tivo_world_snapshot::TivoWorldSnapshot::global();
-            let mut ret_val = if !tivo.world_rank_rows().is_empty() {
+            let mut ret_val = if env.bxh_snapshot.has_world_fight_force_rows() {
+                let locals = collect_all_persisted_profiles(env.store);
+                env.bxh_snapshot
+                    .build_world_fight_force_paginated(&locals, uid, offset, limit)
+            } else if !tivo.world_rank_rows().is_empty() {
                 let locals = collect_all_persisted_profiles(env.store);
                 let json = tivo.build_world_fight_force_rank(&locals, uid, offset, limit);
                 player_json_to_amf3(&json)

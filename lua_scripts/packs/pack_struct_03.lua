@@ -791,20 +791,20 @@ quality=tonumber(b.quality or 1)a.vip=b.vip a.dress_id=b.dress_id a.avatar_id=b.
 0 a.htid=b.htid a.utid=b.utid a.level=b.level a.fight_force_max=b.fight_force a.fighting=b.fight_force a.praised_num=b.
 praised_num or 0 a.legion_id=b.guild_id a.legion_name=b.guild_name a.legion_level=b.guild_level a.legion_fighting=b.
 guild_fight_force a.legion_grain=b.grain_num a.legion_icon=b.guild_icon a.legion_week_exp=b.week_exp or 0 a.star_number=
-b.star_normal a.copy_id=b.normal a.fortress_id=b.normal_id if a.fortress_id and a.fortress_id~=0 then local f=g.
-databaseManager.copyReader:getRowById(a.fortress_id)if f["at_copy_id"]then local h=g.databaseManager.copyChapterReader:
-getRowById(f["at_copy_id"])a.fortress_name=lang("ui_71")..h.copy_count..lang("translate_986").." "..f.name else a.
-fortress_name=f.name end else a.fortress_name=lang("nothing")end if a.copy_id and a.copy_id~=0 then local i=g.
-databaseManager.copyChapterReader:getCopyChapterInfoById(a.copy_id)a.copy_name=i.name else a.copy_name=lang("nothing")
+b.star_normal a.copy_id=b.normal a.fortress_id=b.normal_id if a.fortress_id and a.fortress_id~=0 then local okf,f=pcall(g.
+databaseManager.copyReader.getRowById,g.databaseManager.copyReader,a.fortress_id)if okf and f then if f["at_copy_id"]then local okh,h=pcall(g.databaseManager.copyChapterReader.
+getRowById,g.databaseManager.copyChapterReader,f["at_copy_id"])if okh and h then a.fortress_name=lang("ui_71")..h.copy_count..lang("translate_986").." "..f.name else a.fortress_name=f.name or lang("nothing")end else a.
+fortress_name=f.name or lang("nothing")end else a.fortress_name=lang("nothing")end else a.fortress_name=lang("nothing")end if a.copy_id and a.copy_id~=0 then local oki,i=pcall(g.
+databaseManager.copyChapterReader.getCopyChapterInfoById,g.databaseManager.copyChapterReader,a.copy_id)a.copy_name=(oki and i and i.name)or lang("nothing")else a.copy_name=lang("nothing")
 end a.normal_layer=b.normal_layer a.atk_damage=g.util.dealNumToWanStr(tonumber(b.atk_damage or 0))a.copy_far_id=b.
 copy_far_id a.fight_force=g.util.dealNumToWanStr(tonumber(b.fight_force or 0))a.atk_hp=g.util.dealNumToWanStr(tonumber(b
 .atk_hp or 0))a.rebel_damage=g.util.dealNumToWanStr(tonumber(b.damage or 0))a.rebel_max_damage=g.util.dealNumToWanStr(
 tonumber(b.max_damage or 0))a.server_name=b.server_name a.server_id=b.server_id a.kill_num=b.kill_num a.max_conti_num=b.
 max_conti_num a.pass_city_layer=b.max_layer a.score=b.score if a.server_id then a.serverName=string.format(".s%s",b.
 server_id%10000)else a.serverName=""end a.king_road_star_num=b.star_num or 0 local j=b.current_strongh if j and j~=0
-then local k=g.databaseManager.copyReader:getRowById(j)if k["at_copy_id"]then local l=g.databaseManager.
-kingRoadCopyChapterReader:getRowById(k["at_copy_id"])a.king_road_copy_name=l["chapter"].." "..k["name"]else a.
-king_road_copy_name=k.name end else a.king_road_copy_name=lang("nothing")end a.score=tonumber(b.score or 0)a.tabIndex=e
+then local okk,k=pcall(g.databaseManager.copyReader.getRowById,g.databaseManager.copyReader,j)if okk and k then if k["at_copy_id"]then local okl,l=pcall(g.databaseManager.
+kingRoadCopyChapterReader.getRowById,g.databaseManager.kingRoadCopyChapterReader,k["at_copy_id"])a.king_road_copy_name=(okl and l and(l["chapter"].." "..k["name"]))or k.name or lang("nothing")else a.
+king_road_copy_name=k.name or lang("nothing")end else a.king_road_copy_name=lang("nothing")end else a.king_road_copy_name=lang("nothing")end a.score=tonumber(b.score or 0)a.tabIndex=e
 end end)_R("game/struct/redDot/ChessRedTree",function(...)module(...,_SM"chess.chessRed.node.RedDotBaseTree",_PS)_ins=
 nil _B(_M,"ins",951)function _addNotes(a)regNotification(g.noteConst.NOTE_CHESS_BAG_CHANGE,a.freshState,a)end function
 dataReady(a)a:freshState()end function getRootNodeKey(a)return g.redDotNodeConst.RED_CHESS end function

@@ -1628,3 +1628,159 @@ fn invariant_5_master_blind_test_fixes_regression() {
         assert_eq!(up_hi.i64("cur_exp"), Some(4_096));
     }
 }
+
+// ============================================================================
+// INVARIANT 6: Embedded Official VNG BXH Snapshot End-to-End Wiring (#447)
+// ============================================================================
+#[test]
+fn invariant_6_embedded_official_bxh_snapshot_end_to_end() {
+    let dir = TempDirGuard::new("inv6_official_bxh");
+    let mut cfg = direct_cfg(dir.path.clone());
+    // Nonexistent override path -> automatically loads embedded `official_bxh.json.zlib`
+    cfg.bxh_snapshot_path = Some(dir.path.join("no_override_official_bxh.json"));
+    let ts: u64 = 1_797_400_000;
+    let mut c = DirectWorldClient::open(cfg);
+    c.login_new("inv6_bxh_pid", "BxhTester", ts);
+
+    // 1. All 7 top.get tabs + paginated top.getWorldFightForceRank
+    for tab in [
+        "fight_force_max",
+        "level",
+        "guild_fight_force",
+        "star_normal",
+        "arena",
+        "tower",
+        "passCity",
+    ] {
+        let r = c.ok("top.get", vargs![tab], ts + 1);
+        assert!(r.get_field("rank").is_some(), "top.get({tab}) missing rank");
+        assert!(r.get_field("self").is_some(), "top.get({tab}) missing self");
+    }
+    let wff = c.ok("top.getWorldFightForceRank", vargs![0, 20], ts + 2);
+    assert!(wff
+        .get_field("rank")
+        .and_then(|r| r.get_field("1"))
+        .is_some());
+    assert!(wff
+        .get_field("rank")
+        .and_then(|r| r.get_field("20"))
+        .is_some());
+    assert!(wff
+        .get_field("rank")
+        .and_then(|r| r.get_field("21"))
+        .is_none());
+
+    // 2. Guild presidents (nested vs flat) & 55 official formations (local + cross-server)
+    let gp_nested = c.ok("top.getGuildPresidentInfo", vargs![19_522], ts + 3);
+    assert!(gp_nested.get_field("190318").is_some());
+    let gp_flat = c.ok("top.getCrossGuildPresidentInfo", vargs![19_522], ts + 4);
+    assert_eq!(gp_flat.i64("uid"), Some(190_318));
+    let f_local = c.ok("top.getFormation", vargs![83_281], ts + 5);
+    assert!(f_local.get_field("position").is_some());
+    let f_world = c.ok(
+        "top.getWorldFormation",
+        vargs![2_900_507, "7464361"],
+        ts + 6,
+    );
+    assert!(f_world.get_field("position").is_some());
+
+    // 3. Time Machine BXH tabs enriched with official 50 rows + required schema keys
+    let tm_copy = c.ok("tmTop.getWorldCopyStarRank", vargs![0, 50], ts + 7);
+    let tm_c1 = tm_copy
+        .get_field("rank")
+        .and_then(|r| r.get_field("1"))
+        .expect("tm copy rank 1");
+    assert_eq!(tm_c1.i64("star_normal"), Some(4_500));
+    assert_eq!(tm_c1.i64("normal"), Some(1_150));
+    assert_eq!(tm_c1.i64("normal_id"), Some(115_010));
+    assert!(tm_c1.i64("server_id").unwrap_or(0) > 0);
+    // Regression (#452 P0 Bug #2): every TM copy star row must stay within timeMachine_copy.db
+    // bounds (`1001..=1150` and `chap*100+1..=10`) so `CopyChapterReader` never hits `copy_elite`.
+    for rank_idx in 1..=50 {
+        let key = rank_idx.to_string();
+        let row = tm_copy
+            .get_field("rank")
+            .and_then(|r| r.get_field(&key))
+            .unwrap_or_else(|| panic!("tm copy rank {rank_idx} missing"));
+        let chap = row.i64("normal").unwrap_or(0);
+        let stage = row.i64("normal_id").unwrap_or(0);
+        assert!(
+            (1_001..=1_150).contains(&chap),
+            "TM copy rank {rank_idx} normal={chap} outside timeMachine_copy 1001..=1150"
+        );
+        assert_eq!(
+            stage / 100,
+            chap,
+            "TM copy rank {rank_idx} normal_id={stage} must match chapter {chap}"
+        );
+        assert!(
+            (1..=10).contains(&(stage % 100)),
+            "TM copy rank {rank_idx} stage index {} outside 1..=10",
+            stage % 100
+        );
+        let uname = row.str_f("uname").unwrap_or("");
+        assert!(
+            !uname.contains(".s1"),
+            "TM copy rank {rank_idx} uname {uname:?} must strip trailing .sNNN suffix"
+        );
+    }
+
+    let tm_dota = c.ok("tmTop.getWorldDotaLayerRank", vargs![0, 20], ts + 8);
+    let tm_d1 = tm_dota
+        .get_field("rank")
+        .and_then(|r| r.get_field("1"))
+        .expect("tm dota rank 1");
+    assert!(tm_d1.i64("max_layer").unwrap_or(0) > 0);
+    assert_eq!(tm_d1.i64("max_layer"), tm_d1.i64("normal_layer"));
+
+    let tm_guild = c.ok("tmTop.getTMCrossGuildFightForceRank", vargs![0, 20], ts + 9);
+    let tm_g1 = tm_guild
+        .get_field("rank")
+        .and_then(|r| r.get_field("1"))
+        .expect("tm guild rank 1");
+    assert!(tm_g1.i64("cross_guild_id").unwrap_or(0) > 0);
+    assert!(tm_g1.i64("guild_sid").unwrap_or(0) > 0);
+    assert!(tm_guild
+        .get_field("rank")
+        .and_then(|r| r.get_field("20"))
+        .is_some());
+    // Regression (#452 P2 Bug #3): no guild_name carries trailing `.sNNN` or `.sNNN.sNNN`.
+    let mut saw_galaxy = false;
+    for rank_idx in 1..=20 {
+        let key = rank_idx.to_string();
+        let row = tm_guild
+            .get_field("rank")
+            .and_then(|r| r.get_field(&key))
+            .unwrap_or_else(|| panic!("tm guild rank {rank_idx} missing"));
+        let gname = row.str_f("guild_name").unwrap_or("");
+        assert!(
+            !gname.contains(".s1"),
+            "TM guild rank {rank_idx} guild_name {gname:?} still has .sNNN suffix"
+        );
+        if gname == "Galaxy" {
+            saw_galaxy = true;
+            assert_eq!(row.i64("guild_sid"), Some(2_900_163));
+        }
+    }
+    assert!(
+        saw_galaxy,
+        "expected cleaned official guild 'Galaxy' in top 20"
+    );
+
+    // 4. Extra sub-leaderboards (`worldChampion_1..6`, `kingRoad`, `brochureCopy`, `guildcopy_1..3`)
+    for (rpc, args) in [
+        ("worldChampion.getFightForceRank", vargs![1]),
+        ("worldChampion.getFightForceRank", vargs![6]),
+        ("kingRoad.getRank", vec![]),
+        ("brochureCopy.getRank", vec![]),
+        ("guildcopy.getAtkRank", vargs![1]),
+        ("guildcopy.getAtkRank", vargs![3]),
+    ] {
+        let r = c.ok(rpc, args, ts + 10);
+        assert!(
+            matches!(r.get_field("rank"), Some(Value::Array { dense, .. }) if !dense.is_empty()),
+            "{rpc} must serve non-empty official extra rank"
+        );
+        assert!(r.get_field("self").is_some(), "{rpc} must inject self");
+    }
+}

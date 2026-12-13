@@ -1,13 +1,16 @@
-//! Official BXH & Arena Snapshot Loader (`official_bxh_snapshot.json`).
+//! Official BXH & Arena Snapshot Loader (`official_bxh.json.zlib` / `official_bxh_snapshot.json`).
 //!
 //! Loads public leaderboard snapshots captured from the official server (`top.get`,
-//! `top.getWorldFightForceRank`, `arena.enterArena`, and `formation.getOtherPositionInfo`)
-//! and pre-normalizes + pre-converts rank tables, player profiles, and formations into AMF3
-//! [`Value`]s + O(1) `pid -> uid` indexes at load time.
+//! `top.getWorldFightForceRank`, `arena.enterArena`, `formation.getOtherPositionInfo`,
+//! `world_formations`, `guild_presidents`, and `extra_ranks`) and pre-normalizes + pre-converts
+//! rank tables, player profiles, and formations into AMF3 [`Value`]s + O(1) lookup indexes.
+
+pub(crate) mod world_and_extras;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs;
 use std::path::Path;
+use std::sync::OnceLock;
 
 use bytes::Bytes;
 use gserver_player::json::JsonValue as PlayerJson;
@@ -17,19 +20,29 @@ use rustc_hash::FxHashMap;
 
 use gserver_gameplay::state_sync::player_json_to_amf3;
 
-const DEFAULT_SNAPSHOT_SERVER_ID: u32 = 2_900_161;
+pub(crate) const DEFAULT_SNAPSHOT_SERVER_ID: u32 = 2_900_161;
+
+static EMBEDDED_BXH_SNAPSHOT: OnceLock<BxhSnapshot> = OnceLock::new();
 
 /// Pre-indexed, pre-converted snapshot of official leaderboard & top player formations.
 #[derive(Clone, Debug, Default)]
 pub struct BxhSnapshot {
-    top_tab_ranks_amf3: FxHashMap<String, Value>,
-    top_tab_ranks_bytes: FxHashMap<String, Bytes>,
-    world_fight_force_rank_amf3: Option<Value>,
-    formations_amf3: FxHashMap<u64, Value>,
-    formations_bytes: FxHashMap<u64, Bytes>,
-    players_amf3_by_uid: FxHashMap<u64, Value>,
-    uid_by_pid: FxHashMap<String, u64>,
-    arena_players: Vec<SnapshotArenaPlayer>,
+    pub(super) top_tab_ranks_amf3: FxHashMap<String, Value>,
+    pub(super) top_tab_ranks_bytes: FxHashMap<String, Bytes>,
+    pub(super) top_tab_ranks_json: FxHashMap<String, Vec<PlayerJson>>,
+    pub(super) world_fight_force_rank_amf3: Option<Value>,
+    pub(super) world_fight_force_rows: Vec<PlayerJson>,
+    pub(super) formations_amf3: FxHashMap<u64, Value>,
+    pub(super) formations_bytes: FxHashMap<u64, Bytes>,
+    pub(super) world_formations_by_uid: FxHashMap<u64, Value>,
+    pub(super) world_formations_by_srv_pid: FxHashMap<(u32, String), Value>,
+    pub(super) world_formations_by_pid: FxHashMap<String, Value>,
+    pub(super) guild_presidents_nested: FxHashMap<u64, Value>,
+    pub(super) guild_presidents_flat: FxHashMap<u64, Value>,
+    pub(super) extra_ranks_amf3: FxHashMap<String, Value>,
+    pub(super) players_amf3_by_uid: FxHashMap<u64, Value>,
+    pub(super) uid_by_pid: FxHashMap<String, u64>,
+    pub(super) arena_players: Vec<SnapshotArenaPlayer>,
 }
 
 /// Summary of an arena opponent extracted from the snapshot for seeding `ArenaService`.
@@ -44,6 +57,17 @@ pub struct SnapshotArenaPlayer {
 }
 
 impl BxhSnapshot {
+    /// Loads the compiled-in official VNG BXH snapshot (`official_bxh.json.zlib`),
+    /// cached in a process-wide [`OnceLock`].
+    pub fn load_embedded() -> Self {
+        EMBEDDED_BXH_SNAPSHOT
+            .get_or_init(|| {
+                let raw = gserver_data::decode_official_bxh_json();
+                Self::from_json_str(&raw).expect("valid embedded official_bxh.json.zlib")
+            })
+            .clone()
+    }
+
     /// Loads a snapshot JSON file if present; returns an empty snapshot when missing.
     pub fn load_optional(path: &Path) -> Result<Self, String> {
         if !path.exists() {
@@ -54,27 +78,38 @@ impl BxhSnapshot {
         Self::from_json_str(&raw)
     }
 
+    /// Loads a disk hot-override snapshot JSON file if present; otherwise loads the
+    /// embedded official VNG BXH snapshot (`official_bxh.json.zlib`).
+    pub fn load_optional_or_embedded(path: &Path) -> Result<Self, String> {
+        if path.exists() {
+            let raw = fs::read_to_string(path)
+                .map_err(|e| format!("failed to read BXH snapshot {:?}: {e}", path))?;
+            Self::from_json_str(&raw)
+        } else {
+            Ok(Self::load_embedded())
+        }
+    }
+
     pub fn from_json_str(raw: &str) -> Result<Self, String> {
         let root = PlayerJson::parse(raw).map_err(|e| format!("invalid BXH snapshot JSON: {e}"))?;
         let mut snap = Self::default();
         let mut raw_players_by_uid: HashMap<u64, PlayerJson> = HashMap::new();
+        let default_sid = json_as_u64(root.get("server_id"))
+            .unwrap_or(u64::from(DEFAULT_SNAPSHOT_SERVER_ID)) as u32;
 
         if let Some(top_obj) = root.get("top").and_then(PlayerJson::as_object) {
             for (tab, tab_val) in top_obj {
+                let mut rows_vec = Vec::new();
                 let mut index_player_entry = |entry: &PlayerJson| {
+                    let normalized = ensure_row_server_id(entry, default_sid);
+                    rows_vec.push(normalized.clone());
                     if let Some(uid) = json_as_u64(entry.get("uid")) {
-                        if let Some(pid) = entry
-                            .get("pid")
-                            .and_then(PlayerJson::as_str)
-                            .filter(|s| !s.is_empty())
-                        {
-                            snap.uid_by_pid.entry(pid.to_string()).or_insert(uid);
+                        if let Some(pid) = json_as_pid_string(entry.get("pid")) {
+                            snap.uid_by_pid.entry(pid).or_insert(uid);
                         }
                         if let std::collections::hash_map::Entry::Vacant(vac) =
                             raw_players_by_uid.entry(uid)
                         {
-                            let normalized =
-                                ensure_row_server_id(entry, DEFAULT_SNAPSHOT_SERVER_ID);
                             snap.players_amf3_by_uid
                                 .insert(uid, player_json_to_amf3(&normalized));
                             vac.insert(normalized);
@@ -83,7 +118,12 @@ impl BxhSnapshot {
                 };
 
                 if let Some(rank_map) = tab_val.get("rank").and_then(PlayerJson::as_object) {
-                    for entry in rank_map.values() {
+                    let mut keyed: Vec<(u64, &PlayerJson)> = rank_map
+                        .iter()
+                        .map(|(k, v)| (k.parse::<u64>().unwrap_or(u64::MAX), v))
+                        .collect();
+                    keyed.sort_by_key(|&(k, _)| k);
+                    for (_, entry) in keyed {
                         index_player_entry(entry);
                     }
                 } else if let Some(rank_arr) = tab_val.get("rank").and_then(PlayerJson::as_array) {
@@ -93,27 +133,33 @@ impl BxhSnapshot {
                 }
 
                 let rank_amf3 = match tab_val.get("rank") {
-                    Some(rank_val) => player_json_to_amf3(&ensure_rank_rows_server_id(
-                        rank_val,
-                        DEFAULT_SNAPSHOT_SERVER_ID,
-                    )),
+                    Some(rank_val) => {
+                        player_json_to_amf3(&ensure_rank_rows_server_id(rank_val, default_sid))
+                    }
                     None => Value::empty_array(),
                 };
-                if let Ok(raw) = amf3::encode(&rank_amf3) {
+                if let Ok(raw_bytes) = amf3::encode(&rank_amf3) {
                     snap.top_tab_ranks_bytes
-                        .insert(tab.clone(), Bytes::from(raw));
+                        .insert(tab.clone(), Bytes::from(raw_bytes));
                 }
                 snap.top_tab_ranks_amf3.insert(tab.clone(), rank_amf3);
+                snap.top_tab_ranks_json.insert(tab.clone(), rows_vec);
             }
         }
 
         if let Some(wf) = root.get("world_fight_force") {
             if !matches!(wf, PlayerJson::Null) {
                 let rank_amf3 = match wf.get("rank") {
-                    Some(rank_val) => player_json_to_amf3(&ensure_rank_rows_server_id(
-                        rank_val,
-                        DEFAULT_SNAPSHOT_SERVER_ID,
-                    )),
+                    Some(rank_val) => {
+                        let norm = ensure_rank_rows_server_id(rank_val, default_sid);
+                        world_and_extras::collect_rank_rows_vec(
+                            &norm,
+                            &mut snap.world_fight_force_rows,
+                            &mut snap.uid_by_pid,
+                            &mut snap.players_amf3_by_uid,
+                        );
+                        player_json_to_amf3(&norm)
+                    }
                     None => Value::empty_array(),
                 };
                 snap.world_fight_force_rank_amf3 = Some(rank_amf3);
@@ -125,13 +171,17 @@ impl BxhSnapshot {
                 if let Ok(uid) = uid_str.parse::<u64>() {
                     let sanitized = sanitize_snapshot_formation(fval);
                     let amf_val = player_json_to_amf3(&sanitized);
-                    if let Ok(raw) = amf3::encode(&amf_val) {
-                        snap.formations_bytes.insert(uid, Bytes::from(raw));
+                    if let Ok(raw_bytes) = amf3::encode(&amf_val) {
+                        snap.formations_bytes.insert(uid, Bytes::from(raw_bytes));
                     }
                     snap.formations_amf3.insert(uid, amf_val);
                 }
             }
         }
+
+        world_and_extras::load_world_formations(&root, default_sid, &mut snap);
+        world_and_extras::load_guild_presidents(&root, default_sid, &mut snap);
+        world_and_extras::load_extra_ranks(&root, default_sid, &mut snap);
 
         snap.arena_players = extract_arena_players_from_json(&root, &raw_players_by_uid);
         Ok(snap)
@@ -140,8 +190,10 @@ impl BxhSnapshot {
     pub fn is_loaded(&self) -> bool {
         !self.top_tab_ranks_amf3.is_empty()
             || !self.formations_amf3.is_empty()
+            || !self.world_formations_by_uid.is_empty()
             || !self.arena_players.is_empty()
             || self.world_fight_force_rank_amf3.is_some()
+            || !self.extra_ranks_amf3.is_empty()
     }
 
     #[inline]
@@ -271,15 +323,17 @@ impl BxhSnapshot {
         self.players_amf3_by_uid.get(&target_uid).cloned()
     }
 
-    /// Finds a captured snapshot player's `uid` by `pid` in O(1) (used by `top.getFullPlatFormation` / `tmTop.getFormation`).
+    /// Finds a captured snapshot player's `uid` by `pid` in O(1).
     pub fn find_uid_by_pid(&self, pid: &str) -> Option<u64> {
         self.uid_by_pid.get(pid).copied()
     }
 
-    /// Serves `formation.getOtherPositionInfo(uid)` / `top.getFormation` from the pre-sanitized
-    /// and pre-converted snapshot in O(1).
+    /// Serves `formation.getOtherPositionInfo(uid)` / `top.getFormation` in O(1).
     pub fn get_other_formation(&self, target_uid: u64) -> Option<Value> {
-        self.formations_amf3.get(&target_uid).cloned()
+        self.formations_amf3
+            .get(&target_uid)
+            .or_else(|| self.world_formations_by_uid.get(&target_uid))
+            .cloned()
     }
 
     /// Returns arena ladder entries extracted at load time from `top.arena` or `arena.res.top10`.
@@ -300,7 +354,7 @@ where
     sorted
 }
 
-fn compose_rank_and_self_amf3(
+pub(super) fn compose_rank_and_self_amf3(
     rank_amf3: Value,
     self_profile: Option<&PlayerProfile>,
     self_rank: Option<u32>,
@@ -387,7 +441,7 @@ fn build_snapshot_arena_player(
     }
 }
 
-fn json_as_u64(v: Option<&PlayerJson>) -> Option<u64> {
+pub(super) fn json_as_u64(v: Option<&PlayerJson>) -> Option<u64> {
     match v? {
         PlayerJson::UInt(n) => Some(*n),
         PlayerJson::Int(n) if *n >= 0 => Some(*n as u64),
@@ -397,7 +451,16 @@ fn json_as_u64(v: Option<&PlayerJson>) -> Option<u64> {
     }
 }
 
-fn ensure_row_server_id(row: &PlayerJson, default_server_id: u32) -> PlayerJson {
+pub(super) fn json_as_pid_string(v: Option<&PlayerJson>) -> Option<String> {
+    match v? {
+        PlayerJson::Str(s) if !s.is_empty() => Some(s.clone()),
+        PlayerJson::UInt(n) if *n > 0 => Some(n.to_string()),
+        PlayerJson::Int(n) if *n > 0 => Some(n.to_string()),
+        _ => None,
+    }
+}
+
+pub(super) fn ensure_row_server_id(row: &PlayerJson, default_server_id: u32) -> PlayerJson {
     let mut cloned = row.clone();
     if let PlayerJson::Object(ref mut m) = cloned {
         if json_as_u64(m.get("server_id")).is_none() {
@@ -407,7 +470,10 @@ fn ensure_row_server_id(row: &PlayerJson, default_server_id: u32) -> PlayerJson 
     cloned
 }
 
-fn ensure_rank_rows_server_id(rank_val: &PlayerJson, default_server_id: u32) -> PlayerJson {
+pub(super) fn ensure_rank_rows_server_id(
+    rank_val: &PlayerJson,
+    default_server_id: u32,
+) -> PlayerJson {
     match rank_val {
         PlayerJson::Object(map) => {
             let mut out = BTreeMap::new();
@@ -433,7 +499,7 @@ fn empty_subslot_json(count: u8) -> PlayerJson {
     PlayerJson::Object(m)
 }
 
-fn sanitize_snapshot_formation(fval: &PlayerJson) -> PlayerJson {
+pub(super) fn sanitize_snapshot_formation(fval: &PlayerJson) -> PlayerJson {
     let mut cloned = fval.clone();
     let PlayerJson::Object(ref mut root) = cloned else {
         return cloned;
@@ -573,101 +639,4 @@ pub fn build_self_rank_entry(p: &PlayerProfile, rank: Option<u32>) -> PlayerJson
     m.insert("normal_layer".to_string(), PlayerJson::from(0u32));
     m.insert("max_layer".to_string(), PlayerJson::from(0u32));
     PlayerJson::Object(m)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use gserver_player::StarterPackConfig;
-
-    #[test]
-    fn snapshot_preindexes_pid_amf3_and_skips_local_scan_on_cached_tabs() {
-        let raw = r#"{
-            "top": {
-                "fight_force_max": {
-                    "rank": {
-                        "1": { "uid": 700001, "pid": "pid_snap_top1", "uname": "TopHero", "level": 120, "fight_force": 999999, "utid": 1 }
-                    }
-                },
-                "arena": {
-                    "rank": {
-                        "1": { "uid": 700001, "pid": "pid_snap_top1", "uname": "TopHero", "level": 120, "fight_force": 999999, "htid": 201 }
-                    }
-                }
-            },
-            "formations": {
-                "700001": {
-                    "position": [70000101, 0, 0, 0, 0, 0],
-                    "allHeros": {
-                        "70000101": { "hid": 70000101, "htid": 1, "level": 120, "heroAttr": { "1": 50000 } }
-                    }
-                }
-            }
-        }"#;
-        let snap = BxhSnapshot::from_json_str(raw).expect("parse BXH snapshot");
-        assert!(snap.is_loaded());
-        assert_eq!(snap.find_uid_by_pid("pid_snap_top1"), Some(700001));
-        assert_eq!(snap.find_uid_by_pid("missing_pid"), None);
-
-        let uinfo = snap.get_user_info(700001).expect("cached user info");
-        assert_eq!(
-            uinfo.get_field("server_id").and_then(Value::as_i64),
-            Some(2_900_161)
-        );
-
-        let form = snap.get_other_formation(700001).expect("cached formation");
-        assert_eq!(
-            form.get_field("position")
-                .and_then(|p| p.get_field("1"))
-                .and_then(Value::as_i64),
-            Some(70000101)
-        );
-        assert!(form
-            .get_field("allHeros")
-            .and_then(|h| h.get_field("70000101"))
-            .and_then(|h| h.get_field("heroAttr"))
-            .and_then(|a| a.get_field("hpBase"))
-            .is_some());
-
-        let caller = PlayerProfile::new_character(
-            800_001,
-            "pid_caller",
-            "2900161",
-            1,
-            "CallerVN",
-            1_795_500_000,
-            &StarterPackConfig::default(),
-        )
-        .expect("new_character");
-
-        // Cached tab MUST NOT invoke local_profiles_fn
-        let reply = snap.build_top_get_reply_with(
-            "fight_force_max",
-            Some(&caller),
-            || -> std::slice::Iter<'_, PlayerProfile> {
-                panic!("local_profiles_fn must not be invoked when snapshot serves tab");
-            },
-        );
-        assert!(reply
-            .get_field("rank")
-            .and_then(|r| r.get_field("1"))
-            .is_some());
-        assert_eq!(
-            reply
-                .get_field("self")
-                .and_then(|s| s.get_field("uid"))
-                .and_then(Value::as_i64),
-            Some(800_001)
-        );
-
-        // Uncached tab computes self rank directly
-        let local_list = [caller.clone()];
-        let self_only =
-            snap.build_top_self_reply_with("level", Some(&caller), || local_list.iter());
-        assert_eq!(self_only.get_field("rank").and_then(Value::as_i64), Some(1));
-        assert_eq!(
-            self_only.get_field("uid").and_then(Value::as_i64),
-            Some(800_001)
-        );
-    }
 }

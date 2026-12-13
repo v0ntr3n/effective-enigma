@@ -377,23 +377,6 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
             )
         }
 
-        "guildcopy.getAtkRank" => ctx.read_profile(|p| {
-            let st = get_mode_state(p, "guild_copy_state");
-            let dmg = st_u64(&st, "total_damage", 0);
-            if dmg == 0 {
-                Value::empty_array()
-            } else {
-                Value::dense_array(vec![vmap!(
-                    "uid" => u64_to_amf3(p.uid),
-                    "uname" => p.uname.as_str(),
-                    "utid" => p.utid.max(1) as i32,
-                    "level" => p.level as i32,
-                    "damage" => u64_to_amf3(dmg),
-                    "rank" => 1,
-                )])
-            }
-        }),
-
         _ => None,
     }
 }

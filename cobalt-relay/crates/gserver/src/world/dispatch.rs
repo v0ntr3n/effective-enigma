@@ -257,12 +257,23 @@ impl ServerWorld {
                         });
                         if let Some(target_uid) = arg0 {
                             let tuid = target_uid as u64;
-                            if !is_other_srv {
-                                if let Some(snap_form) =
-                                    self.bxh_snapshot.load().get_other_formation(tuid)
-                                {
-                                    return Self::ok_reply(req, session, snap_form, now_i64);
-                                }
+                            let bxh_guard = self.bxh_snapshot.load();
+                            let bxh_form = if is_other_srv {
+                                let pid_str = req.args.get(1).and_then(|v| {
+                                    v.as_str()
+                                        .map(str::to_string)
+                                        .or_else(|| v.as_i64().map(|n| n.to_string()))
+                                });
+                                bxh_guard.get_world_formation(
+                                    Some(tuid as u32),
+                                    pid_str.as_deref(),
+                                    None,
+                                )
+                            } else {
+                                bxh_guard.get_other_formation(tuid)
+                            };
+                            if let Some(snap_form) = bxh_form {
+                                return Self::ok_reply(req, session, snap_form, now_i64);
                             }
                             let tivo_form =
                                 gserver_events::tivo_world_snapshot::TivoWorldSnapshot::global()

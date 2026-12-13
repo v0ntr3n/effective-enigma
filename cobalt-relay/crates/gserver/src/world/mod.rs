@@ -164,12 +164,12 @@ impl ServerWorld {
         };
 
         let bxh_snapshot = if let Some(ref snap_path) = config.bxh_snapshot_path {
-            BxhSnapshot::load_optional(snap_path).unwrap_or_else(|e| {
+            BxhSnapshot::load_optional_or_embedded(snap_path).unwrap_or_else(|e| {
                 eprintln!(
                     "[gserver] warning: ignoring BXH snapshot {:?}: {e}",
                     snap_path
                 );
-                BxhSnapshot::default()
+                BxhSnapshot::load_embedded()
             })
         } else {
             BxhSnapshot::default()

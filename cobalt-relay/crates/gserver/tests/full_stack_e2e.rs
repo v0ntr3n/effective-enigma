@@ -19,6 +19,7 @@ fn full_stack_bootstrap_multiplayer_gm_gameplay_and_restart_recovery() {
         tcp_bind: "127.0.0.1:0".into(),
         public_host: "127.0.0.1".into(),
         data_dir: tmp.path.clone(),
+        bxh_snapshot_path: None,
         compress_s2c_threshold: 256,
         ..DaemonConfig::default()
     };

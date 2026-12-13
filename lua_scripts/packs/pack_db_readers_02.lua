@@ -444,9 +444,9 @@ d=a:getInfoById(c)return d[b]end function getDataByStr(a,b,c)local d=a:getInfoBy
 getInfoById(c[d])if not b[e.type]then b[e.type]={}end table.insert(b[e.type],e)end return b end end)_R(
 "game/game_TM/dbReader_TM/CopyChapterReader",function(...)module(...,seeall("game.dbReader.BaseDBReader"),_PS)
 CopyChapterDto=_RS"copy.CopyChapterDto"CommonDbReader=_RB"CommonDbReader"_B(_M,"ctor",7226)function
-getCopyChapterInfoById(a,b)if a._dtoTb[b]then return a._dtoTb[b]end local c=nil if a._normalChapterTb[b]then c=a:
-getRowById(b)if c.copy_type~=1 then Logger.showWarning("普通副本表copy中含有非普通副本的数据，ID是"..b)end else c=a._eliteDbReader:
-getRowById(b)if c.copy_type~=2 then Logger.showWarning("精英副本表copy_elite中含有非普通副本的数据，ID是"..b)end end local d=
+getCopyChapterInfoById(a,b)if not a._dtoTb then a._dtoTb={}end if not a._normalChapterTb then a._normalChapterTb={}local ids=a:getAllIds()or{}for _,id in ipairs(ids)do a._normalChapterTb[id]=true end end if a._dtoTb[b]then return a._dtoTb[b]end local c=nil if a._normalChapterTb[b]then c=a:
+getRowById(b)if c and c.copy_type~=1 then Logger.showWarning("普通副本表copy中含有非普通副本的数据，ID是"..b)end elseif a._eliteChapterTb and a._eliteChapterTb[b]then c=a._eliteDbReader:
+getRowById(b)if c and c.copy_type~=2 then Logger.showWarning("精英副本表copy_elite中含有非普通副本的数据，ID是"..b)end end if not c then return nil end local d=
 CopyChapterDto:new()d:parseDB2Dto(c)a._dtoTb[b]=d return d end _B(_M,"getAllChaptersByType",3110,"isCacheData",8)
 function getDBNameConfig(a)return{databaseName="timeMachine_copy",tableName="timeMachine_copy"}end end)_R(
 "game/game_TM/dbReader_TM/CopyReader",function(...)module(...,seeall("game.dbReader.CopyReader"),_PS)CopyDto=require(

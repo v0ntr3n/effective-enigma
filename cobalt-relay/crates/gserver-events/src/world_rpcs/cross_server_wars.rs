@@ -17,6 +17,12 @@ pub(super) fn try_handle(env: &mut WorldRpcEnv<'_>) -> Option<WorldRpcOutput> {
                 .and_then(Value::as_i64)
                 .filter(|&n| n >= 0)
                 .unwrap_or(0) as u64;
+            let flat = norm_world_method != "top.getGuildPresidentInfo";
+            if target_gid > 0 {
+                if let Some(pres) = env.bxh_snapshot.get_guild_president(target_gid, flat) {
+                    return Some(ok_reply(req, env.session_token, pres, now_i64));
+                }
+            }
             let local_profiles = collect_all_persisted_profiles(env.store);
             let cg_opt = env.gameplay.cross_guild.all_guilds().get(&target_gid);
             let leader_profile = cg_opt

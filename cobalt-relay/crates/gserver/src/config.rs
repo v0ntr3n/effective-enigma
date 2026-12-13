@@ -172,6 +172,7 @@ impl DaemonConfig {
             tcp_bind: "127.0.0.1:0".to_string(),
             public_host: "127.0.0.1".to_string(),
             data_dir,
+            bxh_snapshot_path: None,
             compress_s2c_threshold: 256,
             ..Self::default()
         };
