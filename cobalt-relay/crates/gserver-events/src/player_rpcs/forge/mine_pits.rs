@@ -163,7 +163,8 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                         })
                         .unwrap_or_default();
                     if !opened.contains(&tech_id) {
-                        p.consume_currency(CurrencyType::Copper, 10_000, now_ts)?;
+                        // Authentic mine.db::mine_tech.cost = 2|200 (200 Gold)
+                        p.consume_currency(CurrencyType::Gold, 200, now_ts)?;
                         opened.push(tech_id);
                         opened.sort_unstable();
                     }

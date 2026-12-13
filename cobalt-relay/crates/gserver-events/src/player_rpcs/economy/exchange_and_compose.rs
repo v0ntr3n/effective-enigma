@@ -333,8 +333,30 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                     let mut steps = 0u32;
                     let mut total_copper = 0u64;
                     let mut avail_copper = p.currency(CurrencyType::Copper);
+                    let mut avail_21 = p.inventory.count_by_template(10_021);
+                    let mut avail_22 = p.inventory.count_by_template(10_022);
                     for s in 0..target_step {
                         let c = u64::from(cur_lv + s + 1) * 10_000;
+                        if avail_21 < 15 {
+                            if steps == 0 {
+                                return Err(PlayerError::InsufficientItemCount {
+                                    template_id: 10_021,
+                                    required: 15,
+                                    available: avail_21,
+                                });
+                            }
+                            break;
+                        }
+                        if avail_22 < 5 {
+                            if steps == 0 {
+                                return Err(PlayerError::InsufficientItemCount {
+                                    template_id: 10_022,
+                                    required: 5,
+                                    available: avail_22,
+                                });
+                            }
+                            break;
+                        }
                         if avail_copper < c {
                             if steps == 0 {
                                 return Err(PlayerError::InsufficientCurrency {
@@ -345,10 +367,15 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                             }
                             break;
                         }
+                        avail_21 -= 15;
+                        avail_22 -= 5;
                         avail_copper -= c;
                         total_copper = total_copper.saturating_add(c);
                         steps += 1;
                     }
+                    let mut delta = BagDelta::new();
+                    delta.merge(p.remove_item_by_template_with_delta(10_021, steps * 15)?.1);
+                    delta.merge(p.remove_item_by_template_with_delta(10_022, steps * 5)?.1);
                     if total_copper > 0 {
                         p.consume_currency(CurrencyType::Copper, total_copper, now_ts)?;
                     }
@@ -373,7 +400,8 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                             .insert("star_level".into(), PlayerJson::from(next_lv));
                     }
                     p.recalculate_fight_force();
-                    Ok((bag_delta_from_upserted(ups), next_lv as i32))
+                    delta.merge(bag_delta_from_upserted(ups));
+                    Ok((delta, next_lv as i32))
                 },
                 |_, new_lv| Value::Int(new_lv),
             )

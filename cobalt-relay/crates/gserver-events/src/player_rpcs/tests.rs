@@ -331,6 +331,13 @@ fn costume_chests_both_realms_and_categories_emit_s2c_pushes_and_equip() {
         );
     }
 
+    let unlocked_hdress = store
+        .get_player(uid)
+        .unwrap()
+        .dress_hero_info
+        .first()
+        .copied()
+        .expect("g_hdress must unlock a companion dress");
     let hd_res = call(
         &mut store,
         &mut gameplay,
@@ -339,14 +346,20 @@ fn costume_chests_both_realms_and_categories_emit_s2c_pushes_and_equip() {
         now_ts + 200,
         200,
         "dressHero.setDress",
-        vec![Value::Int(companion_hid as i32), Value::Int(103)],
+        vec![
+            Value::Int(companion_hid as i32),
+            Value::Int(unlocked_hdress as i32),
+        ],
     )
     .expect("dressHero.setDress ok");
     assert_eq!(hd_res.ret, Value::String("ok".into()));
     let first_frame = {
         let main_p = store.get_player(uid).unwrap();
         assert_ne!(main_p.dress_id, companion_hid as u32);
-        assert_eq!(main_p.heroes.get(&companion_hid).unwrap().dress_id, 103);
+        assert_eq!(
+            main_p.heroes.get(&companion_hid).unwrap().dress_id,
+            unlocked_hdress
+        );
         assert!(!main_p.va_avatar.is_empty());
         main_p.va_avatar[0]
     };

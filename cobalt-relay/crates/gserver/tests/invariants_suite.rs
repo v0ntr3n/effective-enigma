@@ -1420,15 +1420,17 @@ fn invariant_5_master_blind_test_fixes_regression() {
             .contains("invalid_trial_target"));
         c.ok("trialRoad.attack", vargs![4, 1], ts + 8);
 
-        // 2. guildcopy.* + guild.upgradeBuild (#361 P0)
+        // 2. guildcopy.* + guild.upgradeBuild (#361 P0 + #505 exp deduction)
         assert_eq!(
             c.ok("guild.createGuild", vargs!["FixCln", 1, 2], ts + 10)
                 .str_f("ret"),
             Some("ok")
         );
-        let upg_b = c.ok("guild.upgradeBuild", vargs![1], ts + 11);
-        assert_eq!(upg_b.str_f("ret"), Some("ok"));
-        assert_eq!(upg_b.i64("guild_level"), Some(2));
+        assert_eq!(
+            c.ok("guild.upgradeBuild", vargs![1], ts + 10).as_str(),
+            Some("not_enough_exp"),
+            "guild.upgradeBuild must reject when guild.curr_exp < 80_000"
+        );
         assert_eq!(
             c.ok("guildcopy.choiceCopy", vargs![1], ts + 12)
                 .str_f("ret"),
@@ -2137,6 +2139,335 @@ fn invariant_7_mystery_shop_destiny_and_copy_first_clear() {
             mp.inventory.count_by_template(12_004),
             0,
             "cold restart after persisted first_pass_claimed=true must NOT re-grant 12004"
+        );
+    });
+}
+
+// ============================================================================
+// INVARIANT 8: Strict Upgrade / Advance Material & Currency Deductions (Main + TM)
+// ============================================================================
+#[test]
+fn invariant_8_upgrade_material_deductions() {
+    let dir = TempDirGuard::new("inv8_material_deductions");
+    let cfg = direct_cfg(dir.path.clone());
+    let ts: u64 = 1_797_100_000;
+    let pid = "inv8_mat_deduct_pid";
+
+    let mut c = DirectWorldClient::open(cfg.clone());
+    let uid = c.login_new(pid, "DeductHero", ts);
+    let _ = c.ok("tmUser.createUser", vargs![10002], ts + 1);
+    c.flush();
+
+    // Seed Copper/Gold + test equipment items (Arm, Pet, GodAnimal, Spirit, GodArm) + clean bags.
+    let (
+        protag_hid,
+        tm_protag_hid,
+        arm_id,
+        arm2_id,
+        pet_id,
+        ga_id,
+        spirit_id,
+        godarm_id,
+        godarm2_id,
+    ) = {
+        let mut ids = (0u64, 0u64, 0u64, 0u64, 0u64, 0u64, 0u64, 0u64, 0u64);
+        mutate_db_offline(&dir.path, uid, ts + 2, |p| {
+            p.grant_currency(CurrencyType::Copper, 50_000_000, ts + 2);
+            p.grant_currency(CurrencyType::Gold, 10_000, ts + 2);
+            p.consume_currency(
+                CurrencyType::HeroSoul,
+                p.currency(CurrencyType::HeroSoul),
+                ts + 2,
+            )?;
+            p.consume_currency(
+                CurrencyType::TowerCoin,
+                p.currency(CurrencyType::TowerCoin),
+                ts + 2,
+            )?;
+            // Drain any starter 10031/10030/10015/10021/10022/15103 so negative assertions start at 0
+            for tid in [
+                10_031u32, 10_030, 10_015, 10_021, 10_022, 15_103, 18_201, 18_219, 18_234,
+            ] {
+                let n = p.inventory.count_by_template(tid) as u32;
+                if n > 0 {
+                    let _ = p.remove_item_by_template_with_delta(tid, n);
+                }
+            }
+            ids.0 = p.protagonist_hid;
+            ids.2 = p.add_item(116_001, 1, ts + 2)?[0].item_id;
+            ids.3 = p.add_item(116_001, 1, ts + 2)?[0].item_id;
+            ids.4 = p.add_item(420_001, 1, ts + 2)?[0].item_id;
+            ids.5 = p.add_item(601_001, 1, ts + 2)?[0].item_id;
+            ids.6 = p.add_item(204_001, 1, ts + 2)?[0].item_id;
+            ids.7 = p.add_item(501_001, 1, ts + 2)?[0].item_id;
+            ids.8 = p.add_item(501_001, 1, ts + 2)?[0].item_id;
+            // Give 10_015 Fashion Essence ONLY (must NOT substitute for hero.awake 10_031!)
+            p.add_item(10_015, 30, ts + 2)?;
+            Ok(())
+        });
+        mutate_db_realm_offline(&dir.path, uid, Realm::TimeMachine, ts + 2, |tm| {
+            tm.grant_currency(CurrencyType::Copper, 10_000_000, ts + 2);
+            ids.1 = tm.protagonist_hid;
+            Ok(())
+        });
+        ids
+    };
+    drop(c);
+
+    // Reopen client to load mutated DB
+    let mut c = DirectWorldClient::open(cfg.clone());
+    c.relogin(pid, uid, ts + 5);
+
+    // 1. NEGATIVE CHECKS — EVERY upgrade MUST fail without authentic materials!
+    assert_eq!(
+        c.err("heroGold.promote", vargs![protag_hid as i32], ts + 6),
+        "insufficient_item_count"
+    );
+    assert_eq!(
+        c.err("darkGold.promote", vargs![protag_hid as i32], ts + 6),
+        "insufficient_item_count"
+    );
+    assert_eq!(
+        c.err("tmHeroGold.promote", vargs![tm_protag_hid as i32], ts + 6),
+        "insufficient_item_count"
+    );
+    assert_eq!(
+        c.err("forge.toGoldArm", vargs![arm_id as i32], ts + 6),
+        "insufficient_item_count"
+    );
+    assert!(c
+        .err("forge.addColorGoldGift", vargs![arm_id as i32, 1], ts + 6)
+        .contains("insufficient_gift_points"));
+    assert_eq!(
+        c.err("forge.armEvolve", vargs![arm_id as i32], ts + 6),
+        "insufficient_item_count"
+    );
+    assert_eq!(
+        c.err("forge.upgradeStar", vargs![arm_id as i32], ts + 6),
+        "insufficient_item_count"
+    );
+    assert_eq!(
+        c.err("forge.oneKeyUpgradeStar", vargs![arm_id as i32], ts + 6),
+        "insufficient_item_count"
+    );
+    assert_eq!(
+        c.err("forge.reinforcePet", vargs![pet_id as i32, 1], ts + 6),
+        "insufficient_item_count"
+    );
+    assert_eq!(
+        c.err("forge.upgradePet", vargs![pet_id as i32], ts + 6),
+        "insufficient_item_count"
+    );
+    assert_eq!(
+        c.err("forge.breakPet", vargs![pet_id as i32], ts + 6),
+        "insufficient_item_count"
+    );
+    assert_eq!(
+        c.err("forge.upgradeGodAnimal", vargs![ga_id as i32, 1], ts + 6),
+        "insufficient_item_count"
+    );
+    assert_eq!(
+        c.err("forge.upgradeStarGodAnimal", vargs![ga_id as i32], ts + 6),
+        "insufficient_item_count"
+    );
+    assert_eq!(
+        c.err("forge.upgradeSpirit", vargs![spirit_id as i32], ts + 6),
+        "insufficient_item_count"
+    );
+    assert_eq!(
+        c.err("forge.godArmUpgrade", vargs![godarm_id as i32], ts + 6),
+        "insufficient_item_count"
+    );
+    assert_eq!(
+        c.err("forge.godArmWash", vargs![godarm_id as i32], ts + 6),
+        "insufficient_item_count"
+    );
+    assert_eq!(
+        c.err("forge.armWashRefresh", vargs![arm_id as i32, 0, 0], ts + 6),
+        "insufficient_item_count"
+    );
+    assert_eq!(
+        c.err("hero.awake", vargs![protag_hid as i32], ts + 6),
+        "insufficient_item_count"
+    );
+    assert_eq!(
+        c.err("wash.doWash", vargs![protag_hid as i32, 0, 0], ts + 6),
+        "insufficient_item_count"
+    );
+    assert!(c
+        .err("starSoul.upgradeStarSoul", vargs![10101], ts + 6)
+        .contains("insufficient_currency:star_soul"));
+    assert!(c
+        .err("dress.strengthen", vargs![999], ts + 6)
+        .contains("dress_not_owned"));
+    assert_eq!(
+        c.err("job.upgrade", vec![], ts + 6),
+        "insufficient_item_count"
+    );
+    assert_eq!(
+        c.err("statue.light", vargs![1], ts + 6),
+        "insufficient_item_count"
+    );
+    assert_eq!(
+        c.err("beauty.upgradeReel", vargs![1], ts + 6),
+        "insufficient_item_count"
+    );
+    assert_eq!(
+        c.err("ploy.getPloy", vargs![1], ts + 6),
+        "insufficient_item_count"
+    );
+    assert_eq!(
+        c.err("greatSeal.compose", vargs![1], ts + 6),
+        "insufficient_item_count"
+    );
+    assert_eq!(
+        c.err("halidom.composeHaildom", vargs![1], ts + 6),
+        "insufficient_item_count"
+    );
+    c.flush();
+    drop(c);
+
+    // 2. SEED EXACT MATERIALS (Mainline + TM), then verify POSITIVE DEDUCTIONS + BagDelta!
+    mutate_db_offline(&dir.path, uid, ts + 10, |p| {
+        for (tid, qty) in [
+            (18_201u32, 40u32),
+            (18_219, 50),
+            (10_021, 95),
+            (10_022, 25),
+            (10_020, 250),
+            (420_001, 1),
+            (18_005, 400),
+            (19_005, 2),
+            (19_008, 360),
+            (19_007, 10),
+            (15_103, 1),
+            (10_031, 5),
+            (10_030, 1),
+            (19_066, 25),
+            (19_049, 1),
+            (15_200, 10),
+            (5_310_001, 50),
+            (5_600_001, 100),
+            (900_001, 20),
+        ] {
+            p.add_item(tid, qty, ts + 10)?;
+        }
+        p.va_config
+            .insert("_ext_star_soul".into(), PlayerJson::from(50u64));
+        p.dress_info.insert(7, 1);
+        Ok(())
+    });
+    mutate_db_realm_offline(&dir.path, uid, Realm::TimeMachine, ts + 10, |tm| {
+        tm.add_item(18_201, 40, ts + 10)?;
+        tm.add_item(15_005, 20, ts + 10)?;
+        Ok(())
+    });
+
+    let mut c = DirectWorldClient::open(cfg);
+    c.relogin(pid, uid, ts + 12);
+
+    // Group A: heroGold.promote, tmHeroGold.promote, forge.toGoldArm, forge.resetColorGoldGift (200 Gold)
+    let (_, envs) = c.ok_with_envs("heroGold.promote", vargs![protag_hid as i32], ts + 13);
+    assert!(envs
+        .iter()
+        .any(|e| e.callback_name.as_deref() == Some("bag.update")));
+    let (_, envs) = c.ok_with_envs("tmHeroGold.promote", vargs![tm_protag_hid as i32], ts + 13);
+    assert!(envs
+        .iter()
+        .any(|e| e.callback_name.as_deref() == Some("tmBag.update")));
+    let (_, envs) = c.ok_with_envs("forge.toGoldArm", vargs![arm_id as i32], ts + 13);
+    assert!(envs
+        .iter()
+        .any(|e| e.callback_name.as_deref() == Some("bag.update")));
+
+    // Group B: armEvolve, upgradeStar, oneKeyUpgradeStar, upgradePet, breakPet, upgradeStarGodAnimal, upgradeSpirit, godArmUpgrade/Wash/Swap, armWash/Transfer
+    let (_, envs) = c.ok_with_envs("forge.armEvolve", vargs![arm_id as i32], ts + 14);
+    assert!(envs
+        .iter()
+        .any(|e| e.callback_name.as_deref() == Some("bag.update")));
+    c.ok("forge.upgradeStar", vargs![arm_id as i32], ts + 14);
+    c.ok("forge.oneKeyUpgradeStar", vargs![arm_id as i32], ts + 14);
+    c.ok("forge.upgradePet", vargs![pet_id as i32], ts + 14);
+    c.ok("forge.breakPet", vargs![pet_id as i32], ts + 14);
+    c.ok("forge.upgradeStarGodAnimal", vargs![ga_id as i32], ts + 14);
+    c.ok("forge.upgradeSpirit", vargs![spirit_id as i32], ts + 14);
+    c.ok("forge.godArmUpgrade", vargs![godarm_id as i32], ts + 14);
+    c.ok("forge.godArmWash", vargs![godarm_id as i32], ts + 14);
+    let g_pre_swaps = c
+        .ok("user.getUser", vec![], ts + 14)
+        .i64("gold_num")
+        .unwrap();
+    c.ok(
+        "forge.godArmRealWashSwap",
+        vargs![godarm_id as i32, godarm2_id as i32],
+        ts + 14,
+    );
+    c.ok("forge.armWashRefresh", vargs![arm_id as i32, 0, 0], ts + 14);
+    c.ok(
+        "forge.armWashTransfer",
+        vargs![arm_id as i32, arm2_id as i32],
+        ts + 14,
+    );
+    c.ok("forge.resetColorGoldGift", vargs![arm_id as i32], ts + 14);
+    c.ok("mine.openTech", vargs![1], ts + 14);
+    let g_post_swaps = c
+        .ok("user.getUser", vec![], ts + 14)
+        .i64("gold_num")
+        .unwrap();
+    // 100 (godArmRealWashSwap) + 50 (armWashTransfer) + 200 (resetColorGoldGift) + 200 (mine.openTech) = 550 Gold
+    assert_eq!(g_pre_swaps - g_post_swaps, 550);
+
+    // Group C: hero.awake, wash.doWash, starSoul upgrade + reset refund, dress.strengthen, progression RPCs, tmHeroStar camelCase routing
+    c.ok("hero.awake", vargs![protag_hid as i32], ts + 15);
+    c.ok("wash.doWash", vargs![protag_hid as i32, 0, 0], ts + 15);
+    c.ok("starSoul.upgradeStarSoul", vargs![10101], ts + 15);
+    c.ok("starSoul.resetStarSoul", vec![], ts + 15);
+    c.ok("dress.strengthen", vargs![7], ts + 15);
+    c.ok("job.upgrade", vec![], ts + 15);
+    c.ok("statue.light", vargs![1], ts + 15);
+    c.ok("beauty.upgradeReel", vargs![1], ts + 15);
+    c.ok("ploy.getPloy", vargs![1], ts + 15);
+    c.ok("greatSeal.compose", vargs![1], ts + 15);
+    c.ok("halidom.composeHaildom", vargs![1], ts + 15);
+    // TM camelCase normalization: tmHeroStar.levelUp -> herostar.levelUp
+    c.ok("tmHeroStar.levelUp", vargs![tm_protag_hid as i32], ts + 15);
+    c.flush();
+
+    read_db_offline(&dir.path, |store| {
+        let mp = store.get_main_player(uid).expect("main player");
+        for tid in [
+            18_201u32, 18_219, 10_021, 10_022, 10_020, 18_005, 19_005, 19_008, 15_103, 10_031,
+            10_030, 19_066, 19_049, 15_200, 5_310_001, 5_600_001, 900_001,
+        ] {
+            assert_eq!(
+                mp.inventory.count_by_template(tid),
+                0,
+                "mainline material tid={tid} must be fully deducted"
+            );
+        }
+        // StarSoul refund after 1 upgrade (50) + reset must restore exact 50 StarSoul!
+        assert_eq!(
+            mp.va_config
+                .get("_ext_star_soul")
+                .and_then(PlayerJson::as_u64),
+            Some(50),
+            "starSoul.resetStarSoul must refund spent StarSoul (not 0)"
+        );
+        // dress.strengthen leveled dress 7 from 1 -> 2 and deducted 10 Fashion Essence (30 -> 20)
+        assert_eq!(mp.dress_info.get(&7).copied(), Some(2));
+        assert_eq!(mp.inventory.count_by_template(10_015), 20);
+
+        let tm = store
+            .get_player_in_realm(uid, Realm::TimeMachine)
+            .expect("tm player");
+        assert_eq!(
+            tm.inventory.count_by_template(18_201),
+            0,
+            "TM heroGold.promote must deduct 18_201"
+        );
+        assert!(
+            tm.inventory.count_by_template(15_005) < 20,
+            "tmHeroStar.levelUp must route & deduct 15_005 in TM realm"
         );
     });
 }

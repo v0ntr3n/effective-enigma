@@ -293,14 +293,24 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                         .and_then(PlayerJson::as_u64)
                         .unwrap_or(0) as u32
                 })?;
+                let mut delta = BagDelta::new();
+                for (tid, qty) in [(10_021u32, 50u32), (10_022, 10)] {
+                    let avail = p.inventory.count_by_template(tid);
+                    if avail < u64::from(qty) {
+                        return Err(PlayerError::InsufficientItemCount {
+                            template_id: tid,
+                            required: u64::from(qty),
+                            available: avail,
+                        });
+                    }
+                }
                 p.consume_currency(
                     CurrencyType::Copper,
                     20_000u64.saturating_mul(u64::from(cur_ev + 1)),
                     now_ts,
                 )?;
-                let mut delta = BagDelta::new();
-                if p.inventory.count_by_template(10_012) >= 5 {
-                    delta.merge(p.remove_item_by_template_with_delta(10_012, 5)?.1);
+                for (tid, qty) in [(10_021u32, 50u32), (10_022, 10)] {
+                    delta.merge(p.remove_item_by_template_with_delta(tid, qty)?.1);
                 }
                 let mut ups = Vec::new();
                 let evolve_it = |it: &mut BagItem| {
@@ -362,14 +372,24 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 if cur_lv >= 30 {
                     return Err(PlayerError::InvalidParameter("already_max_star".into()));
                 }
+                for (tid, qty) in [(10_021u32, 15u32), (10_022, 5)] {
+                    let avail = p.inventory.count_by_template(tid);
+                    if avail < u64::from(qty) {
+                        return Err(PlayerError::InsufficientItemCount {
+                            template_id: tid,
+                            required: u64::from(qty),
+                            available: avail,
+                        });
+                    }
+                }
                 p.consume_currency(
                     CurrencyType::Copper,
                     10_000u64.saturating_mul(u64::from(cur_lv + 1)),
                     now_ts,
                 )?;
                 let mut delta = BagDelta::new();
-                if p.inventory.count_by_template(10_012) >= 2 {
-                    delta.merge(p.remove_item_by_template_with_delta(10_012, 2)?.1);
+                for (tid, qty) in [(10_021u32, 15u32), (10_022, 5)] {
+                    delta.merge(p.remove_item_by_template_with_delta(tid, qty)?.1);
                 }
                 delta.merge(bag_delta_from_upserted(bump_item_va_u32_anywhere(
                     p,

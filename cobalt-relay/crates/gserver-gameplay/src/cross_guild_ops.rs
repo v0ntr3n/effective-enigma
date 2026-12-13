@@ -182,13 +182,22 @@ impl CrossGuildEngine {
             return Ok((DtoValue::from("max_level"), Vec::new()));
         }
         let cost = 20_000i64.saturating_mul(i64::from(cur_lv + 1));
+        let contri_cost = 500u64.saturating_mul(u64::from(cur_lv + 1));
         if player.copper < cost {
             return Err("not_enough_copper");
         }
+        if player.clan_contri < contri_cost {
+            return Err("not_enough_clan_contri");
+        }
         player.copper -= cost;
+        player.clan_contri -= contri_cost;
         let ret = self.tech_level_up(player.uid, tech_id);
         let pushes = vec![PlayerState::build_user_update_push(
-            [("copper", DtoValue::from(player.copper))],
+            [
+                ("copper", DtoValue::from(player.copper)),
+                ("guild_point", DtoValue::from(player.clan_contri)),
+                ("clan_contri", DtoValue::from(player.clan_contri)),
+            ],
             now_ts,
         )];
         Ok((ret, pushes))

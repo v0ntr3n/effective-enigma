@@ -107,8 +107,36 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
             ctx.mutate_sync(
                 |p| {
                     if !explicit_sac_hids.is_empty() {
+                        let cur_ev = p
+                            .heroes
+                            .get(&(hid as u64))
+                            .ok_or(PlayerError::HeroNotFound(hid as u64))?
+                            .evolve_level;
+                        for &shid in &explicit_sac_hids {
+                            let sh = p.heroes.get(&shid).ok_or(PlayerError::HeroNotFound(shid))?;
+                            if sh.is_lock != 0 {
+                                return Err(PlayerError::InvalidParameter(
+                                    "locked hero cannot be sacrificed".into(),
+                                ));
+                            }
+                            if p.formation.is_hero_deployed(shid) {
+                                return Err(PlayerError::InvalidParameter(
+                                    "deployed hero cannot be sacrificed".into(),
+                                ));
+                            }
+                        }
+                        let need_pills = cur_ev.saturating_add(1).saturating_mul(20);
+                        let avail_pills = p.inventory.count_by_template(10_010);
+                        if avail_pills < u64::from(need_pills) {
+                            return Err(PlayerError::InsufficientItemCount {
+                                template_id: 10_010,
+                                available: avail_pills,
+                                required: u64::from(need_pills),
+                            });
+                        }
                         let ev = p.evolve_hero(hid as u64, &explicit_sac_hids, 5_000, now_ts)?;
-                        Ok((BagDelta::new(), (ev, explicit_sac_hids)))
+                        let (_, d) = p.remove_item_by_template_with_delta(10_010, need_pills)?;
+                        Ok((d, (ev, explicit_sac_hids)))
                     } else if is_tm {
                         let out = p.evolve_hero_tm_vnsg2(hid as u64, one_key, now_ts)?;
                         Ok((out.bag_deltas, (out.new_evolve_lv, out.del_hero_hids)))
@@ -271,14 +299,23 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
             };
             ctx.mutate_sync_user(
                 |p| {
+                    let owns_skin = p
+                        .va_config
+                        .get("hero_skins")
+                        .and_then(PlayerJson::as_object)
+                        .is_some_and(|m| m.contains_key(&dress_id.to_string()));
+                    if dress_id > 0
+                        && !p.dress_hero_info.contains(&dress_id)
+                        && !p.dress_info.contains_key(&dress_id)
+                        && !owns_skin
+                    {
+                        return Err(PlayerError::InvalidParameter("dress_not_owned".into()));
+                    }
                     let hero = p
                         .heroes
                         .get_mut(&(hid as u64))
                         .ok_or(PlayerError::HeroNotFound(hid as u64))?;
                     hero.dress_id = dress_id;
-                    if dress_id > 0 && !p.dress_hero_info.contains(&dress_id) {
-                        p.dress_hero_info.push(dress_id);
-                    }
                     p.recalculate_fight_force();
                     Ok(())
                 },
@@ -309,9 +346,21 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                     let mut delta = BagDelta::new();
                     let mut out = (0u32, 0u64);
                     match m {
-                        "dress.setAttrDress" => p.attr_dress_id = dress_id,
-                        "dress.reinforce" | "dress.reinforceOneKey" => {
-                            let cur_lv = (*p.dress_info.get(&dress_id).unwrap_or(&1)).max(1);
+                        "dress.setAttrDress" => {
+                            if dress_id > 0 && !p.dress_info.contains_key(&dress_id) {
+                                return Err(PlayerError::InvalidParameter(
+                                    "dress_not_owned".into(),
+                                ));
+                            }
+                            p.attr_dress_id = dress_id;
+                        }
+                        "dress.reinforce" | "dress.strengthen" | "dress.reinforceOneKey" => {
+                            let Some(&raw_lv) = p.dress_info.get(&dress_id) else {
+                                return Err(PlayerError::InvalidParameter(
+                                    "dress_not_owned".into(),
+                                ));
+                            };
+                            let cur_lv = raw_lv.max(1);
                             if cur_lv >= 100 {
                                 return Err(PlayerError::InvalidParameter(
                                     "dress_max_level".into(),
@@ -327,9 +376,11 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                                 need_copper = need_copper.saturating_add(c);
                             }
                             if p.inventory.count_by_template(10_015) < u64::from(need_essence) {
-                                return Err(PlayerError::InvalidParameter(
-                                    "insufficient_fashion_essence".into(),
-                                ));
+                                return Err(PlayerError::InsufficientItemCount {
+                                    template_id: 10_015,
+                                    available: p.inventory.count_by_template(10_015),
+                                    required: u64::from(need_essence),
+                                });
                             }
                             p.consume_currency(CurrencyType::Copper, need_copper, now_ts)?;
                             let (_, d) =
@@ -340,12 +391,19 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                             out = (step, need_copper);
                         }
                         "dress.set" => {
-                            p.dress_id = dress_id;
-                            if dress_id > 0 {
-                                p.dress_info.entry(dress_id).or_insert(1);
+                            if dress_id > 0 && !p.dress_info.contains_key(&dress_id) {
+                                return Err(PlayerError::InvalidParameter(
+                                    "dress_not_owned".into(),
+                                ));
                             }
+                            p.dress_id = dress_id;
                         }
                         _ => {
+                            if dress_id > 0 && !p.dress_info.contains_key(&dress_id) {
+                                return Err(PlayerError::InvalidParameter(
+                                    "dress_not_owned".into(),
+                                ));
+                            }
                             p.dress_id = dress_id;
                             p.attr_dress_id = dress_id;
                         }
@@ -404,21 +462,26 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                         .get(&point_id.to_string())
                         .and_then(PlayerJson::as_u64)
                         .unwrap_or(0) as u32;
+                    let ss_cost = 50 + u64::from(cur_lv) * 50;
+                    let cur_ss = p
+                        .va_config
+                        .get("_ext_star_soul")
+                        .and_then(PlayerJson::as_u64)
+                        .unwrap_or(0);
+                    if cur_ss < ss_cost {
+                        return Err(PlayerError::InsufficientCurrency {
+                            currency: "star_soul",
+                            available: cur_ss,
+                            required: ss_cost,
+                        });
+                    }
                     p.consume_currency(
                         CurrencyType::Copper,
                         30_000 + u64::from(cur_lv) * 10_000,
                         now_ts,
                     )?;
-                    let ss_cost = 50 + u64::from(cur_lv) * 50;
-                    if let Some(cur_ss) = p
-                        .va_config
-                        .get("_ext_star_soul")
-                        .and_then(PlayerJson::as_u64)
-                        .filter(|&s| s >= ss_cost)
-                    {
-                        p.va_config
-                            .insert("_ext_star_soul".into(), PlayerJson::from(cur_ss - ss_cost));
-                    }
+                    p.va_config
+                        .insert("_ext_star_soul".into(), PlayerJson::from(cur_ss - ss_cost));
                     pts.insert(
                         point_id.to_string(),
                         PlayerJson::from(cur_lv.saturating_add(1)),
@@ -466,13 +529,21 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 if let Some(pages) = st.get("pages").and_then(PlayerJson::as_object) {
                     for pv in pages.values() {
                         if let Some(pm) = pv.as_object() {
-                            for v in pm.values() {
-                                refund_ss = refund_ss
-                                    .saturating_add(v.as_u64().unwrap_or(0).saturating_mul(500));
+                            if let Some(ss_map) =
+                                pm.get("star_soul").and_then(PlayerJson::as_object)
+                            {
+                                for v in ss_map.values() {
+                                    let lv = v.as_u64().unwrap_or(0);
+                                    refund_ss = refund_ss
+                                        .saturating_add(50 * lv.saturating_mul(lv + 1) / 2);
+                                }
+                            } else {
+                                for v in pm.values() {
+                                    let lv = v.as_u64().unwrap_or(0);
+                                    refund_ss = refund_ss
+                                        .saturating_add(50 * lv.saturating_mul(lv + 1) / 2);
+                                }
                             }
-                        } else {
-                            refund_ss = refund_ss
-                                .saturating_add(pv.as_u64().unwrap_or(0).saturating_mul(500));
                         }
                     }
                 }

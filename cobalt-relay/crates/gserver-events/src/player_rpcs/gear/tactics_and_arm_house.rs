@@ -1,5 +1,40 @@
 use super::*;
 
+fn return_old_tid_to_bag(
+    p: &mut gserver_player::PlayerProfile,
+    old_tid: Option<u64>,
+    now_ts: u64,
+    delta: &mut BagDelta,
+) {
+    if let Some(t) = old_tid.filter(|&t| t > 0) {
+        if let Ok((_, ret_d)) = p.add_item_with_delta(t as u32, 1, now_ts) {
+            delta.merge(ret_d);
+        }
+    }
+}
+
+fn swap_bag_item_into_map(
+    p: &mut gserver_player::PlayerProfile,
+    map: &mut BTreeMap<String, PlayerJson>,
+    key: String,
+    raw_id: u32,
+    require_gem: bool,
+    now_ts: u64,
+    delta: &mut BagDelta,
+) -> Result<(), PlayerError> {
+    let gid = resolve_bag_gid(p, u64::from(raw_id))
+        .ok_or_else(|| PlayerError::ItemNotFound(raw_id.to_string()))?;
+    if require_gem && gserver_player::BagType::from_gid(gid) != Some(gserver_player::BagType::Gem) {
+        return Err(PlayerError::InvalidParameter("not_a_gem".into()));
+    }
+    let (taken, rm_d) = p.remove_item_by_gid_with_delta(gid, 1)?;
+    delta.merge(rm_d);
+    let old = map.get(&key).and_then(PlayerJson::as_u64);
+    return_old_tid_to_bag(p, old, now_ts, delta);
+    map.insert(key, PlayerJson::from(taken.item_template_id));
+    Ok(())
+}
+
 pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> RpcResult {
     let uid = ctx.uid;
     let now_ts = ctx.now_ts;
@@ -245,8 +280,9 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
             let hid = arg_i64(req, 0).unwrap_or(1).max(1) as u32;
             let a1 = arg_i64(req, 1).unwrap_or(1).max(1) as u32;
             let a2 = arg_i64(req, 2).unwrap_or(0).max(0) as u32;
-            ctx.mutate_sync_user(
+            ctx.mutate_sync(
                 |p| {
+                    let mut delta = BagDelta::new();
                     let mut st = p.va_config.get("halidom_state").and_then(PlayerJson::as_object).cloned().unwrap_or_default();
                     let mut info = st.get("halidomInfo").and_then(PlayerJson::as_object).cloned().unwrap_or_default();
                     let hk = hid.to_string();
@@ -301,12 +337,13 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                         }
                         "halidom.addGem" => {
                             let mut gm = entry.get("va_gem").and_then(PlayerJson::as_object).cloned().unwrap_or_default();
-                            gm.insert(a1.to_string(), PlayerJson::from(a2.max(1)));
+                            swap_bag_item_into_map(p, &mut gm, a1.to_string(), a2, true, now_ts, &mut delta)?;
                             entry.insert("va_gem".into(), PlayerJson::Object(gm));
                         }
                         "halidom.removeGem" => {
                             let mut gm = entry.get("va_gem").and_then(PlayerJson::as_object).cloned().unwrap_or_default();
-                            gm.remove(&a1.to_string());
+                            let old = gm.remove(&a1.to_string()).and_then(|v| v.as_u64());
+                            return_old_tid_to_bag(p, old, now_ts, &mut delta);
                             entry.insert("va_gem".into(), PlayerJson::Object(gm));
                         }
                         _ => {}
@@ -316,7 +353,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                     st.insert("halidomInfo".into(), PlayerJson::Object(info));
                     p.va_config.insert("halidom_state".into(), PlayerJson::Object(st));
                     p.recalculate_fight_force();
-                    Ok(out)
+                    Ok((delta, out))
                 },
                 |_, out| match m {
                     "halidom.washHalidom" => out.get("wash_attr").map(player_json_to_amf3).unwrap_or_else(Value::empty_array),
@@ -336,23 +373,26 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
             let a0 = arg_i64(req, 0).unwrap_or(1).max(0) as u32;
             let a1 = arg_i64(req, 1).unwrap_or(0).max(0) as u32;
             let a2 = arg_i64(req, 2).unwrap_or(0).max(0) as u32;
-            ctx.mutate_sync_user(
+            ctx.mutate_sync(
                 |p| {
+                    let mut delta = BagDelta::new();
                     let mut st = p.va_config.get("counsellor_state").and_then(PlayerJson::as_object).cloned().unwrap_or_default();
                     let mut slots = st.get("slots").and_then(PlayerJson::as_object).cloned().unwrap_or_default();
                     let mut equips = st.get("equips").and_then(PlayerJson::as_object).cloned().unwrap_or_default();
                     match m {
                         "counsellor.add" => {
-                            slots.insert(a0.to_string(), PlayerJson::from(a1));
+                            swap_bag_item_into_map(p, &mut slots, a0.to_string(), a1, false, now_ts, &mut delta)?;
                         }
                         "counsellor.remove" => {
-                            slots.remove(&a0.to_string());
+                            let old = slots.remove(&a0.to_string()).and_then(|v| v.as_u64());
+                            return_old_tid_to_bag(p, old, now_ts, &mut delta);
                         }
                         "counsellor.addEquip" => {
-                            equips.insert(format!("{a0}_{a1}"), PlayerJson::from(a2));
+                            swap_bag_item_into_map(p, &mut equips, format!("{a0}_{a1}"), a2, false, now_ts, &mut delta)?;
                         }
                         "counsellor.removeEquip" => {
-                            equips.remove(&format!("{a0}_{a1}"));
+                            let old = equips.remove(&format!("{a0}_{a1}")).and_then(|v| v.as_u64());
+                            return_old_tid_to_bag(p, old, now_ts, &mut delta);
                         }
                         "counsellor.transferEquip" => {
                             let k0 = format!("{a0}_{a1}");
@@ -368,7 +408,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                     st.insert("equips".into(), PlayerJson::Object(equips));
                     p.va_config.insert("counsellor_state".into(), PlayerJson::Object(st));
                     p.recalculate_fight_force();
-                    Ok(())
+                    Ok((delta, ()))
                 },
                 |_, ()| Value::String("ok".into()),
             )
@@ -422,7 +462,10 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
         "protection.open" => ctx.mutate_sync_user(
             |p| {
                 let slot = arg_i64(req, 0).unwrap_or(1).max(1) as u8;
-                p.formation.protection.entry(slot).or_insert(None);
+                if !p.formation.protection.contains_key(&slot) {
+                    p.consume_currency(CurrencyType::Gold, 200, now_ts)?;
+                    p.formation.protection.insert(slot, None);
+                }
                 Ok(())
             },
             |_, ()| Value::String("ok".into()),

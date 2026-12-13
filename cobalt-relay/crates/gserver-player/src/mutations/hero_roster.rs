@@ -817,7 +817,7 @@ impl PlayerProfile {
         &mut self,
         hid: u64,
         one_key: bool,
-        _now_ts: u64,
+        now_ts: u64,
         is_tm: bool,
     ) -> Result<HeroEvolveVnsg2Outcome> {
         let hero = self
@@ -850,6 +850,8 @@ impl PlayerProfile {
 
         let (mut cur_ev, mut pills_used, mut del_hero_hids, mut bag_deltas) =
             (old_ev, 0u32, Vec::new(), BagDelta::new());
+        let copper_spent = 0u64;
+        let _ = now_ts;
 
         loop {
             let next_ev = cur_ev + 1;
@@ -984,6 +986,7 @@ impl PlayerProfile {
                 }
             }
 
+            // Authentic hero_progress.db / timeMachine_hero_progress have progress_copper_cost = 0 across all rows.
             if step.pills_10010 > 0 {
                 bag_deltas.merge(
                     self.remove_item_by_template_with_delta(10_010, step.pills_10010)?
@@ -1027,7 +1030,7 @@ impl PlayerProfile {
             new_evolve_lv: cur_ev,
             del_hero_hids,
             pills_used,
-            copper_spent: 0,
+            copper_spent,
             bag_deltas,
         })
     }
@@ -1116,14 +1119,16 @@ impl PlayerProfile {
             return Err(PlayerError::HeroNotFound(hid));
         }
         let mut delta = BagDelta::new();
-        if self.inventory.count_by_template(10_031) >= 5 {
-            delta.merge(self.remove_item_by_template_with_delta(10_031, 5)?.1);
-        } else if self.inventory.count_by_template(10_015) >= 5 {
-            delta.merge(self.remove_item_by_template_with_delta(10_015, 5)?.1);
-        } else {
-            self.consume_currency(CurrencyType::AwakeArmCoin, 100, now_ts)?;
+        let avail_10031 = self.inventory.count_by_template(10_031);
+        if avail_10031 < 5 {
+            return Err(PlayerError::InsufficientItemCount {
+                template_id: 10_031,
+                available: avail_10031,
+                required: 5,
+            });
         }
         self.consume_currency(CurrencyType::Copper, 10_000, now_ts)?;
+        delta.merge(self.remove_item_by_template_with_delta(10_031, 5)?.1);
 
         let h = self.heroes.get_mut(&hid).expect("verified");
         h.awake_level += 1;

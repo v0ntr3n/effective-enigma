@@ -154,7 +154,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 return rpc_err("item_not_found");
             };
             ctx.mutate_sync(
-                |p| Ok((p.godarm_real_wash_swap(src_id, dst_id)?, ())),
+                |p| Ok((p.godarm_real_wash_swap(src_id, dst_id, now_ts)?, ())),
                 |_, ()| Value::String("ok".into()),
             )
         }
@@ -170,7 +170,12 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
             }
             let slot_idx = arg_i64(req, 2).unwrap_or(1).max(1) as u32;
             ctx.mutate_sync(
-                |p| Ok((p.godarm_attach_gem(item_id, gem_id as u64, slot_idx)?, ())),
+                |p| {
+                    Ok((
+                        p.godarm_attach_gem(item_id, gem_id as u64, slot_idx, now_ts)?,
+                        (),
+                    ))
+                },
                 |_, ()| Value::String("ok".into()),
             )
         }

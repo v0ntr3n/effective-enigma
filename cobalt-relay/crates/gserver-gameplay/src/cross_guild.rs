@@ -752,6 +752,13 @@ impl CrossGuildEngine {
         if guild.guild_level >= 30 {
             return DtoValue::from("max_level");
         }
+        // Authentic clan.db::clan_build.building_up_score (scaled per guild level)
+        let exp_cost = 80_000u64
+            .saturating_add(u64::from(guild.guild_level.saturating_sub(1)).saturating_mul(50_000));
+        if guild.curr_exp < exp_cost {
+            return DtoValue::from("not_enough_exp");
+        }
+        guild.curr_exp -= exp_cost;
         let next_lv = guild.guild_level.saturating_add(1).min(30);
         guild.guild_level = next_lv;
         let actor_name = guild

@@ -317,8 +317,9 @@ fn strict_all_12_domains_gameplay_security_and_wal_recovery() {
         "deployed_hero_cannot_sacrifice",
     );
 
-    // Unset fodder_hid from squad slot 4, then sacrifice succeeds!
+    // Unset fodder_hid from squad slot 4, seed 10_010 evolve pills, then sacrifice succeeds!
     client_a.ok("formation.unsetHeroFromPosition", vargs![4]);
+    client_a.ok("chat.sendWorld", vargs!["/item 10010 50"]);
     let ok_ev = client_a.ok(
         "evolve.doEvolve",
         vargs![composed_hid as i32, tdense![fodder_hid]],
@@ -462,6 +463,7 @@ fn strict_all_12_domains_gameplay_security_and_wal_recovery() {
             auto_rf
         );
     }
+    client_a.ok("chat.sendWorld", vargs!["/item 10201 20"]);
     let bag_rf = client_a.ok("forge.upgradeArm", vargs![crafted_arm_gid, 3]);
     assert_eq!(bag_rf.i64("reinforce_level"), Some(4));
 
@@ -1385,6 +1387,7 @@ fn strict_all_security_hardening_user_login_ownership_and_adjacent_quantities() 
     );
 
     // Verify omitted / null optional defaults & valid positive quantities still succeed cleanly
+    victim_a.ok("chat.sendWorld", vargs!["/item 10201 10"]);
     victim_a.ok_all(&[
         ("bag.useItem", vargs![gid_22102]),
         ("bag.useItem", vargs![gid_22102, Value::Null]),

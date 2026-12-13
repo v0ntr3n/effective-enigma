@@ -1,4 +1,30 @@
 use super::*;
+use gserver_player::PlayerProfile;
+
+fn deduct_item_copper(
+    p: &mut PlayerProfile,
+    tid: u32,
+    qty: u32,
+    copper: u64,
+    now_ts: u64,
+    delta: &mut BagDelta,
+) -> Result<(), PlayerError> {
+    let avail = p.inventory.count_by_template(tid);
+    if avail < u64::from(qty) {
+        return Err(PlayerError::InsufficientItemCount {
+            template_id: tid,
+            available: avail,
+            required: u64::from(qty),
+        });
+    }
+    if copper > 0 {
+        p.consume_currency(CurrencyType::Copper, copper, now_ts)?;
+    }
+    if qty > 0 {
+        delta.merge(p.remove_item_by_template_with_delta(tid, qty)?.1);
+    }
+    Ok(())
+}
 
 pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> RpcResult {
     let uid = ctx.uid;
@@ -9,8 +35,15 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
     match m {
         "generalBook.levelUpUseItem" | "generalBook.levelUpByStar" => {
             let book_id = arg_i64(req, 0).unwrap_or(1).clamp(1, 3) as u32;
-            ctx.mutate_sync_user(
+            let cost_tid = if m == "generalBook.levelUpUseItem" {
+                15_005u32
+            } else {
+                10_010u32
+            };
+            ctx.mutate_sync(
                 |p| {
+                    let mut delta = BagDelta::new();
+                    deduct_item_copper(p, cost_tid, 10, 10_000, now_ts, &mut delta)?;
                     let mut books = p
                         .va_config
                         .get("general_book")
@@ -41,7 +74,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                     p.va_config
                         .insert("general_book".into(), PlayerJson::Object(books));
                     p.recalculate_fight_force();
-                    Ok((next_lv, next_exp))
+                    Ok((delta, (next_lv, next_exp)))
                 },
                 |_, (lv, exp)| {
                     vmap!(
@@ -92,8 +125,9 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
         | "job.unLoad" | "job.resetSkill" => {
             let a0 = arg_i64(req, 0).unwrap_or(1).max(1) as u32;
             let a1 = arg_i64(req, 1).unwrap_or(1).max(1) as u32;
-            ctx.mutate_sync_user(
+            ctx.mutate_sync(
                 |p| {
+                    let mut delta = BagDelta::new();
                     let mut st = p
                         .va_config
                         .get("job_state")
@@ -112,6 +146,8 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                                 .and_then(PlayerJson::as_i64)
                                 .unwrap_or(0)
                                 .max(0) as u32;
+                            let need = 25u32.saturating_add(lv.saturating_mul(5));
+                            deduct_item_copper(p, 19_066, need, 20_000, now_ts, &mut delta)?;
                             lv += 1;
                             if lv >= 3 && job_id < 87 {
                                 job_id += 1;
@@ -133,6 +169,12 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                             let k = a0.to_string();
                             let cur =
                                 sk.get(&k).and_then(PlayerJson::as_i64).unwrap_or(0).max(0) as u32;
+                            let frag_tid = if a0 >= 1_800_001 {
+                                1_850_001 + (a0 - 1_800_001).min(999)
+                            } else {
+                                1_850_001
+                            };
+                            deduct_item_copper(p, frag_tid, (cur + 1) * 50, 0, now_ts, &mut delta)?;
                             sk.insert(k, PlayerJson::from(cur + 1));
                             st.insert("va_skill".into(), PlayerJson::Object(sk));
                         }
@@ -155,6 +197,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                             st.insert("va_equip".into(), PlayerJson::Object(eq));
                         }
                         _ => {
+                            p.consume_currency(CurrencyType::Gold, 50, now_ts)?;
                             let mut sk = st
                                 .get("va_skill")
                                 .and_then(PlayerJson::as_object)
@@ -167,7 +210,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                     p.va_config
                         .insert("job_state".into(), PlayerJson::Object(st));
                     p.recalculate_fight_force();
-                    Ok(())
+                    Ok((delta, ()))
                 },
                 |_, ()| Value::String("ok".into()),
             )
@@ -208,8 +251,9 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
 
         "halidom.leave" | "halidom.composeHaildom" => {
             let hid = arg_i64(req, 0).unwrap_or(1).max(1) as u32;
-            ctx.mutate_sync_user(
+            ctx.mutate_sync(
                 |p| {
+                    let mut delta = BagDelta::new();
                     let mut st = p
                         .va_config
                         .get("halidom_state")
@@ -219,6 +263,8 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                     if m == "halidom.leave" {
                         st.insert("current".into(), PlayerJson::from(hid));
                     } else {
+                        let frag_tid = 900_000 + hid.min(999);
+                        deduct_item_copper(p, frag_tid, 20, 0, now_ts, &mut delta)?;
                         let mut info = st
                             .get("halidomInfo")
                             .and_then(PlayerJson::as_object)
@@ -239,7 +285,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                     p.va_config
                         .insert("halidom_state".into(), PlayerJson::Object(st));
                     p.recalculate_fight_force();
-                    Ok(())
+                    Ok((delta, ()))
                 },
                 |_, ()| Value::String("ok".into()),
             )
@@ -254,8 +300,9 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
 
         "statue.light" | "statue.break" | "statue.upgrade" => {
             let sid = arg_i64(req, 0).unwrap_or(1).max(1) as u32;
-            ctx.mutate_sync_user(
+            ctx.mutate_sync(
                 |p| {
+                    let mut delta = BagDelta::new();
                     let mut st = p
                         .va_config
                         .get("statue_state")
@@ -274,23 +321,27 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                                 ("star".into(), PlayerJson::from(0u32)),
                             ])
                         });
+                    let frag_tid = 1_610_000 + sid.min(999);
                     if m == "statue.upgrade" {
                         let star = row
                             .get("star")
                             .and_then(PlayerJson::as_i64)
                             .unwrap_or(0)
                             .max(0) as u32;
-                        p.consume_currency(
-                            CurrencyType::Copper,
-                            u64::from(star + 1).saturating_mul(15_000),
+                        deduct_item_copper(
+                            p,
+                            frag_tid,
+                            (star + 1) * 50,
+                            u64::from(star + 1) * 15_000,
                             now_ts,
+                            &mut delta,
                         )?;
                         row.insert(
                             "star".into(),
                             PlayerJson::from(star.saturating_add(1).min(10)),
                         );
                     } else if m == "statue.light" {
-                        p.consume_currency(CurrencyType::Copper, 10_000, now_ts)?;
+                        deduct_item_copper(p, 19_049, 1, 10_000, now_ts, &mut delta)?;
                         let lv = row
                             .get("level")
                             .and_then(PlayerJson::as_i64)
@@ -313,10 +364,13 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                             .and_then(PlayerJson::as_i64)
                             .unwrap_or(0)
                             .max(0) as u32;
-                        p.consume_currency(
-                            CurrencyType::Copper,
-                            u64::from(lv + 1).saturating_mul(20_000),
+                        deduct_item_copper(
+                            p,
+                            frag_tid,
+                            (lv + 1) * 50,
+                            u64::from(lv + 1) * 20_000,
                             now_ts,
+                            &mut delta,
                         )?;
                         row.insert(
                             "level".into(),
@@ -328,7 +382,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                     p.va_config
                         .insert("statue_state".into(), PlayerJson::Object(st));
                     p.recalculate_fight_force();
-                    Ok(out_json)
+                    Ok((delta, out_json))
                 },
                 |_, out_json| player_json_to_amf3(&out_json),
             )
@@ -378,8 +432,9 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
         | "beauty.star"
         | "beauty.quality" => {
             let id_arg = arg_i64(req, 0).unwrap_or(1).max(1) as u32;
-            ctx.mutate_sync_user(
+            ctx.mutate_sync(
                 |p| {
+                    let mut delta = BagDelta::new();
                     let mut st = p
                         .va_config
                         .get("beauty_state")
@@ -396,10 +451,13 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                                 .unwrap_or_default();
                             let cur =
                                 sub.get(&k).and_then(PlayerJson::as_i64).unwrap_or(0).max(0) as u32;
-                            p.consume_currency(
-                                CurrencyType::Copper,
-                                u64::from(cur + 1).saturating_mul(10_000),
+                            deduct_item_copper(
+                                p,
+                                15_200,
+                                (cur + 1) * 10,
+                                u64::from(cur + 1) * 10_000,
                                 now_ts,
+                                &mut delta,
                             )?;
                             sub.insert(k, PlayerJson::from(cur + 1));
                             st.insert("va_reel".into(), PlayerJson::Object(sub));
@@ -412,10 +470,13 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                                 .unwrap_or_default();
                             let cur =
                                 sub.get(&k).and_then(PlayerJson::as_i64).unwrap_or(0).max(0) as u32;
-                            p.consume_currency(
-                                CurrencyType::Copper,
-                                u64::from(cur + 1).saturating_mul(10_000),
+                            deduct_item_copper(
+                                p,
+                                15_200,
+                                (cur + 1) * 10,
+                                u64::from(cur + 1) * 10_000,
                                 now_ts,
+                                &mut delta,
                             )?;
                             sub.insert(k, PlayerJson::from(cur + 1));
                             st.insert("va_skill".into(), PlayerJson::Object(sub));
@@ -459,10 +520,13 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                                 .and_then(PlayerJson::as_i64)
                                 .unwrap_or(0)
                                 .max(0) as u32;
-                            p.consume_currency(
-                                CurrencyType::Copper,
-                                u64::from(cur + 1).saturating_mul(10_000),
+                            deduct_item_copper(
+                                p,
+                                15_306,
+                                (cur + 1) * 5,
+                                u64::from(cur + 1) * 10_000,
                                 now_ts,
+                                &mut delta,
                             )?;
                             item.insert(field.into(), PlayerJson::from(cur + 1));
                             ks.insert(k, PlayerJson::Object(item));
@@ -472,7 +536,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                     p.va_config
                         .insert("beauty_state".into(), PlayerJson::Object(st));
                     p.recalculate_fight_force();
-                    Ok(())
+                    Ok((delta, ()))
                 },
                 |_, ()| Value::String("ok".into()),
             )

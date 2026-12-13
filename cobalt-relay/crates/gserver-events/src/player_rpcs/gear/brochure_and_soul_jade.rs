@@ -106,8 +106,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                         }
                     }
                     if exp_gain == 0 {
-                        p.consume_currency(CurrencyType::Copper, 2_000, now_ts)?;
-                        exp_gain = 100;
+                        return Err(PlayerError::InvalidParameter("no_brochure_materials".into()));
                     }
                     let ((lv, exp), d) = mutate_item_anywhere(p, item_id, |it| {
                         let next_exp = va_u32_p(it, "reinforce_exp", 0).saturating_add(exp_gain);
@@ -174,11 +173,21 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                     let mut st = p.va_config.get("brochure_strategy").and_then(PlayerJson::as_object).cloned().unwrap_or_default();
                     if m == "brochureStrategy.upgrade" {
                         let lv = st.get("brochure_strategy_level").and_then(PlayerJson::as_u64).unwrap_or(1) as u32;
+                        if lv >= 100 {
+                            return Err(PlayerError::InvalidParameter("strategy_max_level".into()));
+                        }
+                        let cost = 150u64.saturating_add(u64::from(lv.saturating_sub(1)) * 65);
+                        p.consume_currency(CurrencyType::Strategy, cost, now_ts)?;
                         st.insert("brochure_strategy_level".into(), PlayerJson::from(lv.saturating_add(1).min(100)));
                     } else {
                         let mut map = st.get("va_brochure_strategy").and_then(PlayerJson::as_object).cloned().unwrap_or_default();
                         let cur = map.get(&idx.to_string()).and_then(PlayerJson::as_u64).unwrap_or(0) as u32;
-                        let step = if m == "brochureStrategy.oneKeyEvolve" { 5 } else { 1 };
+                        if cur >= 50 {
+                            return Err(PlayerError::InvalidParameter("strategy_max_evolve".into()));
+                        }
+                        let step = (if m == "brochureStrategy.oneKeyEvolve" { 5 } else { 1 }).min(50 - cur);
+                        p.consume_currency(CurrencyType::Strategy, u64::from(step) * 10, now_ts)?;
+                        p.consume_currency(CurrencyType::Copper, u64::from(step) * 5_000, now_ts)?;
                         map.insert(idx.to_string(), PlayerJson::from(cur.saturating_add(step).min(50)));
                         st.insert("va_brochure_strategy".into(), PlayerJson::Object(map));
                     }
@@ -364,12 +373,29 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 Ok(id) => id,
                 Err(code) => return rpc_err(code),
             };
+            let req_tid = arg_i64(req, 1).filter(|&v| v > 0).map(|v| v as u32);
+            let default_tid = if m.contains("Jade") { 19_135u32 } else { 19_125u32 };
             ctx.mutate_sync_ok(|p| {
+                let (snap, _) = p.peek_item_anywhere(item_id)?;
+                if va_u32_p(&snap, "wash_pos_num", 2) >= 6 {
+                    return Err(PlayerError::InvalidParameter("wash_pos_max".into()));
+                }
+                let cost_tid = req_tid.unwrap_or(default_tid);
+                let avail = p.inventory.count_by_template(cost_tid);
+                if avail < 1 {
+                    return Err(PlayerError::InsufficientItemCount {
+                        template_id: cost_tid,
+                        available: avail,
+                        required: 1,
+                    });
+                }
+                let mut delta = p.remove_item_by_template_with_delta(cost_tid, 1)?.1;
                 let (_, d) = mutate_item_anywhere(p, item_id, |it| {
                     let next = va_u32_p(it, "wash_pos_num", 2).saturating_add(1).min(6);
                     it.va_item_text.insert("wash_pos_num".into(), PlayerJson::from(next));
                 })?;
-                Ok(d)
+                delta.merge(d);
+                Ok(delta)
             })
         }
 
@@ -379,7 +405,29 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 Err(code) => return rpc_err(code),
             };
             let gift_id = arg_i64(req, 1).unwrap_or(1).max(1).to_string();
+            let qi_key = if m.contains("Jade") { "soul_jade_qi" } else { "soul_power" };
             ctx.mutate_sync_ok(|p| {
+                let (snap, _) = p.peek_item_anywhere(item_id)?;
+                let cur_lv = snap
+                    .va_item_text
+                    .get("qi_gift")
+                    .and_then(PlayerJson::as_object)
+                    .and_then(|g| g.get(&gift_id))
+                    .and_then(PlayerJson::as_u64)
+                    .unwrap_or(0) as u32;
+                if cur_lv >= 20 {
+                    return Err(PlayerError::InvalidParameter("qi_gift_max".into()));
+                }
+                let need_qi = cur_lv.saturating_add(1).saturating_mul(50);
+                let cur_qi = va_u32_p(&snap, qi_key, 0);
+                if cur_qi < need_qi {
+                    return Err(PlayerError::InsufficientCurrency {
+                        currency: qi_key,
+                        available: u64::from(cur_qi),
+                        required: u64::from(need_qi),
+                    });
+                }
+                p.consume_currency(CurrencyType::Copper, 10_000, now_ts)?;
                 let (_, d) = mutate_item_anywhere(p, item_id, |it| {
                     let mut g = it
                         .va_item_text
@@ -387,9 +435,9 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                         .and_then(PlayerJson::as_object)
                         .cloned()
                         .unwrap_or_default();
-                    let cur = g.get(&gift_id).and_then(PlayerJson::as_u64).unwrap_or(0) as u32;
-                    g.insert(gift_id, PlayerJson::from(cur.saturating_add(1).min(20)));
+                    g.insert(gift_id, PlayerJson::from(cur_lv.saturating_add(1).min(20)));
                     it.va_item_text.insert("qi_gift".into(), PlayerJson::Object(g));
+                    it.va_item_text.insert(qi_key.into(), PlayerJson::from(cur_qi - need_qi));
                 })?;
                 Ok(d)
             })

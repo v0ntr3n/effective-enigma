@@ -14,9 +14,16 @@ impl PlayerProfile {
         item_id: u64,
         gem_id_or_gid: u64,
         slot_idx: u32,
+        now_ts: u64,
     ) -> Result<BagDelta> {
-        self.require_item_class(item_id, ItemClass::GodArm, "godarm_attach_gem")?;
+        let godarm_snap =
+            self.require_item_class(item_id, ItemClass::GodArm, "godarm_attach_gem")?;
         let gem_gid = self.resolve_bag_gid_by_id_or_gid(gem_id_or_gid)?;
+        if BagType::from_gid(gem_gid) != Some(BagType::Gem) {
+            return Err(PlayerError::InvalidParameter(format!(
+                "item gid={gem_gid} is not a Gem"
+            )));
+        }
         let gem_snap = self
             .inventory
             .get_by_gid(gem_gid)
@@ -28,8 +35,20 @@ impl PlayerProfile {
                 gem_snap.item_id
             )));
         }
-        let mut bag_deltas = self.remove_item_by_gid_with_delta(gem_gid, 1)?.1;
         let slot_key = slot_idx.max(1).to_string();
+        let prev_gem_tid = godarm_snap
+            .va_item_text
+            .get("godArm_va_gem")
+            .and_then(JsonValue::as_object)
+            .and_then(|m| m.get(&slot_key))
+            .and_then(JsonValue::as_u64)
+            .unwrap_or(0) as u32;
+        let mut bag_deltas = self.remove_item_by_gid_with_delta(gem_gid, 1)?.1;
+        if prev_gem_tid > 0 {
+            if let Ok((_, ret_delta)) = self.add_item_with_delta(prev_gem_tid, 1, now_ts) {
+                bag_deltas.merge(ret_delta);
+            }
+        }
         self.mutate_item_and_finish(item_id, &mut bag_deltas, |it| {
             let mut gem_map = it
                 .va_item_text
@@ -73,35 +92,58 @@ impl PlayerProfile {
         let mut spent_19007 = 0u32;
         match action {
             GodArmAction::Upgrade => {
-                let need_19008 = (cur_up + 1).saturating_mul(360);
-                if !is_ten && self.inventory.count_by_template(19_008) >= u64::from(need_19008) {
-                    bag_deltas.merge(
-                        self.remove_item_by_template_with_delta(19_008, need_19008)?
-                            .1,
-                    );
-                } else {
-                    self.consume_currency(CurrencyType::GodarmCoin, u64::from(steps) * 50, now_ts)?;
+                let need_19008: u32 = (0..steps)
+                    .map(|s| cur_up.saturating_add(s + 1).saturating_mul(360))
+                    .fold(0u32, u32::saturating_add);
+                let avail = self.inventory.count_by_template(19_008);
+                if avail < u64::from(need_19008) {
+                    return Err(PlayerError::InsufficientItemCount {
+                        template_id: 19_008,
+                        available: avail,
+                        required: u64::from(need_19008),
+                    });
                 }
                 self.consume_currency(CurrencyType::Copper, u64::from(steps) * 5_000, now_ts)?;
+                bag_deltas.merge(
+                    self.remove_item_by_template_with_delta(19_008, need_19008)?
+                        .1,
+                );
             }
             GodArmAction::Evolve => {
-                if va_u32(&snap, "progress_level", 0) >= 20 {
+                let cur_prog = va_u32(&snap, "progress_level", 0);
+                if cur_prog >= 20 {
                     return Err(PlayerError::InvalidParameter("godarm_evolve_max".into()));
                 }
-                self.consume_currency(CurrencyType::GodarmCoin, 200, now_ts)?;
+                let need_19008 = cur_prog.saturating_add(1).saturating_mul(200);
+                let avail = self.inventory.count_by_template(19_008);
+                if avail < u64::from(need_19008) {
+                    return Err(PlayerError::InsufficientItemCount {
+                        template_id: 19_008,
+                        available: avail,
+                        required: u64::from(need_19008),
+                    });
+                }
                 self.consume_currency(CurrencyType::Copper, 25_000, now_ts)?;
+                bag_deltas.merge(
+                    self.remove_item_by_template_with_delta(19_008, need_19008)?
+                        .1,
+                );
             }
             GodArmAction::Wash => {
                 let need_19007 = godarm_wash_stone_cost(cur_up).saturating_mul(steps);
-                if self.inventory.count_by_template(19_007) >= u64::from(need_19007) {
-                    bag_deltas.merge(
-                        self.remove_item_by_template_with_delta(19_007, need_19007)?
-                            .1,
-                    );
-                    spent_19007 = need_19007;
-                } else {
-                    self.consume_currency(CurrencyType::GodarmCoin, u64::from(steps) * 20, now_ts)?;
+                let avail = self.inventory.count_by_template(19_007);
+                if avail < u64::from(need_19007) {
+                    return Err(PlayerError::InsufficientItemCount {
+                        template_id: 19_007,
+                        available: avail,
+                        required: u64::from(need_19007),
+                    });
                 }
+                bag_deltas.merge(
+                    self.remove_item_by_template_with_delta(19_007, need_19007)?
+                        .1,
+                );
+                spent_19007 = need_19007;
             }
             GodArmAction::ReplaceWash => {}
         }
@@ -201,18 +243,12 @@ impl PlayerProfile {
             bag_deltas.merge(self.remove_item_by_template_with_delta(19_007, spent)?.1);
             (ds, spent)
         } else {
-            let avail_coin_steps =
-                (self.currency(CurrencyType::GodarmCoin) / 20).min(u64::from(u32::MAX)) as u32;
-            if avail_coin_steps == 0 {
-                return Err(PlayerError::InsufficientItemCount {
-                    template_id: 19_007,
-                    available: u64::from(avail_19007),
-                    required: u64::from(per_step),
-                });
-            }
-            let ds = need_steps.min(avail_coin_steps).max(1);
-            self.consume_currency(CurrencyType::GodarmCoin, u64::from(ds) * 20, now_ts)?;
-            (ds, 0)
+            let _ = now_ts;
+            return Err(PlayerError::InsufficientItemCount {
+                template_id: 19_007,
+                available: u64::from(avail_19007),
+                required: u64::from(per_step),
+            });
         };
 
         let next_v = self.mutate_item_and_finish(item_id, &mut bag_deltas, |it| {
@@ -319,7 +355,12 @@ impl PlayerProfile {
         Ok(bag_deltas)
     }
 
-    pub fn godarm_real_wash_swap(&mut self, src_id: u64, dst_id: u64) -> Result<BagDelta> {
+    pub fn godarm_real_wash_swap(
+        &mut self,
+        src_id: u64,
+        dst_id: u64,
+        now_ts: u64,
+    ) -> Result<BagDelta> {
         if src_id == dst_id {
             return Err(PlayerError::InvalidParameter(
                 "godarm_real_wash_swap requires two distinct GodArm items".into(),
@@ -329,6 +370,8 @@ impl PlayerProfile {
             self.require_item_class(src_id, ItemClass::GodArm, "godarm_real_wash_swap")?;
         let dst_snap =
             self.require_item_class(dst_id, ItemClass::GodArm, "godarm_real_wash_swap")?;
+        // Authentic godarm_realwash.db::godarm_realwash_config.realwash_change_use = 2|0|100
+        self.consume_currency(CurrencyType::Gold, 100, now_ts)?;
         let src_rw = read_godarm_quad(&src_snap.va_item_text, "godArm_real_wash");
         let dst_rw = read_godarm_quad(&dst_snap.va_item_text, "godArm_real_wash");
         let mut bag_deltas = BagDelta::new();

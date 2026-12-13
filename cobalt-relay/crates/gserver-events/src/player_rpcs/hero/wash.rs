@@ -130,16 +130,25 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                             cost_pt = 4;
                             cost_tid = 10_030;
                             cost_qty += 1;
+                        } else if p.inventory.count_by_template(19_070) >= 1 {
+                            delta.merge(p.remove_item_by_template_with_delta(19_070, 1)?.1);
+                            cost_pt = 4;
+                            cost_tid = 19_070;
+                            cost_qty += 1;
                         } else if p.currency(CurrencyType::HeroSoul) >= soul_per {
                             p.consume_currency(CurrencyType::HeroSoul, soul_per, now_ts)?;
                             cost_pt = 15;
                             cost_tid = 0;
                             cost_qty += soul_per;
                         } else {
-                            p.consume_currency(CurrencyType::Copper, 5_000, now_ts)?;
-                            cost_pt = 1;
-                            cost_tid = 0;
-                            cost_qty += 5_000;
+                            if wash_num == 0 {
+                                return Err(PlayerError::InsufficientItemCount {
+                                    template_id: 10_030,
+                                    available: p.inventory.count_by_template(10_030),
+                                    required: 1,
+                                });
+                            }
+                            break;
                         }
                         let h = p.heroes.get_mut(&(hid as u64)).expect("verified");
                         h.wash_times = h.wash_times.saturating_add(1);

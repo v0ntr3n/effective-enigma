@@ -353,6 +353,15 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                         .and_then(PlayerJson::as_i64)
                         .unwrap_or(0)
                         .max(0) as u32;
+                    // Authentic soul_generals.db::soul_generals_config.refresh_cost
+                    let gold_cost = if buy_used < 5 {
+                        50
+                    } else if buy_used < 15 {
+                        75
+                    } else {
+                        100
+                    };
+                    p.consume_currency(CurrencyType::Gold, gold_cost, now_ts)?;
                     st.insert("buy_refresh_num".into(), PlayerJson::from(buy_used + 1));
                 }
                 st.insert("current_id".into(), PlayerJson::from(next_id));
@@ -377,6 +386,11 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                         .and_then(PlayerJson::as_i64)
                         .unwrap_or(0)
                         .max(0) as u32;
+                    // Authentic soul_generals.db::soul_generals_config.fight_cost = 100..300 Gold
+                    let gold_cost: u64 = (0..add_n)
+                        .map(|i| (100 + u64::from(prev.saturating_add(i)) * 50).min(300))
+                        .sum();
+                    p.consume_currency(CurrencyType::Gold, gold_cost, now_ts)?;
                     st.insert("buy_attack_num".into(), PlayerJson::from(prev.saturating_add(add_n)));
                     p.va_config.insert("soul_general".into(), PlayerJson::Object(st));
                     Ok(())

@@ -856,13 +856,17 @@ impl PlayerProfile {
         if !apply_replace {
             let locked = lock_mask.count_ones();
             if use_gold || locked > 0 {
-                self.consume_currency(CurrencyType::Gold, 10 + u64::from(locked) * 5, now_ts)?;
+                self.consume_currency(CurrencyType::Gold, 50 + u64::from(locked) * 5, now_ts)?;
             } else if self.inventory.count_by_template(15_103) >= 1 {
                 bag_deltas.merge(self.remove_item_by_template_with_delta(15_103, 1)?.1);
-            } else if self.inventory.count_by_template(10_018) >= 2 {
-                bag_deltas.merge(self.remove_item_by_template_with_delta(10_018, 2)?.1);
+            } else if self.currency(CurrencyType::TowerCoin) >= 500 {
+                self.consume_currency(CurrencyType::TowerCoin, 500, now_ts)?;
             } else {
-                self.consume_currency(CurrencyType::Copper, 500, now_ts)?;
+                return Err(PlayerError::InsufficientItemCount {
+                    template_id: 15_103,
+                    available: self.inventory.count_by_template(15_103),
+                    required: 1,
+                });
             }
         }
         let rev = self.revision;
@@ -939,23 +943,27 @@ impl PlayerProfile {
             .unwrap_or(0);
         for step in 0..20u32 {
             if use_gold {
-                if self.currency(CurrencyType::Gold) < 10 {
+                if self.currency(CurrencyType::Gold) < 50 {
                     if rolls == 0 {
-                        self.consume_currency(CurrencyType::Gold, 10, now_ts)?;
+                        self.consume_currency(CurrencyType::Gold, 50, now_ts)?;
                     }
                     break;
                 }
-                self.consume_currency(CurrencyType::Gold, 10, now_ts)?;
-                spent_gold = spent_gold.saturating_add(10);
+                self.consume_currency(CurrencyType::Gold, 50, now_ts)?;
+                spent_gold = spent_gold.saturating_add(50);
             } else if self.inventory.count_by_template(15_103) >= 1 {
                 bag_deltas.merge(self.remove_item_by_template_with_delta(15_103, 1)?.1);
                 spent_15103 = spent_15103.saturating_add(1);
-            } else if self.currency(CurrencyType::Copper) >= 500 {
-                self.consume_currency(CurrencyType::Copper, 500, now_ts)?;
+            } else if self.currency(CurrencyType::TowerCoin) >= 500 {
+                self.consume_currency(CurrencyType::TowerCoin, 500, now_ts)?;
                 spent_copper = spent_copper.saturating_add(500);
             } else {
                 if rolls == 0 {
-                    self.consume_currency(CurrencyType::Copper, 500, now_ts)?;
+                    return Err(PlayerError::InsufficientItemCount {
+                        template_id: 15_103,
+                        available: self.inventory.count_by_template(15_103),
+                        required: 1,
+                    });
                 }
                 break;
             }
@@ -1020,7 +1028,7 @@ impl PlayerProfile {
         Ok(bag_deltas)
     }
 
-    pub fn arm_wash_transfer(&mut self, src_id: u64, dst_id: u64) -> Result<BagDelta> {
+    pub fn arm_wash_transfer(&mut self, src_id: u64, dst_id: u64, now_ts: u64) -> Result<BagDelta> {
         if src_id == dst_id {
             return Err(PlayerError::InvalidParameter(
                 "arm_wash_transfer requires two distinct Arm items".into(),
@@ -1028,6 +1036,7 @@ impl PlayerProfile {
         }
         let src_snap = self.require_item_class(src_id, ItemClass::Arm, "arm_wash_transfer")?;
         let dst_snap = self.require_item_class(dst_id, ItemClass::Arm, "arm_wash_transfer")?;
+        self.consume_currency(CurrencyType::Gold, 50, now_ts)?;
         const WASH_KEYS: [&str; 3] = ["wash", "currentWashId", "washNum"];
         let extract = |it: &BagItem| WASH_KEYS.map(|k| (k, it.va_item_text.get(k).cloned()));
         let (src_fields, dst_fields) = (extract(&src_snap), extract(&dst_snap));
@@ -1070,24 +1079,23 @@ impl PlayerProfile {
         }
         let next = cur.saturating_add(1);
         let mut bag_deltas = BagDelta::new();
-        if let Some((cost_tid, cost_num)) = gserver_data::equip_progression::rune_arm_cost(next) {
-            if cost_tid > 0 && cost_num > 0 {
-                let avail = self.inventory.count_by_template(cost_tid);
-                if avail < u64::from(cost_num) {
-                    return Err(PlayerError::InsufficientItemCount {
-                        template_id: cost_tid,
-                        available: avail,
-                        required: u64::from(cost_num),
-                    });
-                }
-                bag_deltas.merge(
-                    self.remove_item_by_template_with_delta(cost_tid, cost_num)?
-                        .1,
-                );
+        let (cost_tid, cost_num) =
+            gserver_data::equip_progression::rune_arm_cost(next).unwrap_or((19_030, 50));
+        if cost_tid > 0 && cost_num > 0 {
+            let avail = self.inventory.count_by_template(cost_tid);
+            if avail < u64::from(cost_num) {
+                return Err(PlayerError::InsufficientItemCount {
+                    template_id: cost_tid,
+                    available: avail,
+                    required: u64::from(cost_num),
+                });
             }
-        } else {
-            self.consume_currency(CurrencyType::Copper, 5_000, now_ts)?;
+            bag_deltas.merge(
+                self.remove_item_by_template_with_delta(cost_tid, cost_num)?
+                    .1,
+            );
         }
+        let _ = now_ts;
         self.mutate_item_and_finish(item_id, &mut bag_deltas, |it| {
             it.va_item_text
                 .insert("rune_id".into(), JsonValue::from(next));
@@ -1095,202 +1103,6 @@ impl PlayerProfile {
                 .insert("runeId".into(), JsonValue::from(next));
         })?;
         Ok((next, bag_deltas))
-    }
-    pub fn reinforce_pet_vnsg2(
-        &mut self,
-        item_id: u64,
-        num: u32,
-        now_ts: u64,
-    ) -> Result<(u32, u64, BagDelta)> {
-        let snap = self.require_item_class(item_id, ItemClass::Pet, "reinforce_pet_vnsg2")?;
-        let cur_lv = va_u32(&snap, "reinforce_level", 1);
-        if cur_lv >= 200 {
-            return Err(PlayerError::InvalidParameter("pet_max_level".into()));
-        }
-        let cost = 1_000u64.saturating_mul(u64::from(cur_lv));
-        self.step_item_exp_with_copper(
-            item_id,
-            ItemClass::Pet,
-            "reinforce_pet_vnsg2",
-            num,
-            cost,
-            "exp",
-            "reinforce_level",
-            1,
-            now_ts,
-        )
-    }
-    pub fn upgrade_pet_vnsg2(&mut self, item_id: u64, now_ts: u64) -> Result<(u32, BagDelta)> {
-        let snap = self.require_item_class(item_id, ItemClass::Pet, "upgrade_pet_vnsg2")?;
-        let cur_prog = va_u32(&snap, "progress_level", 0);
-        if cur_prog >= 50 {
-            return Err(PlayerError::InvalidParameter("pet_progress_max".into()));
-        }
-        let cost = 5_000u64.saturating_mul(u64::from(cur_prog + 1));
-        self.step_item_field_with_copper(
-            item_id,
-            ItemClass::Pet,
-            "upgrade_pet_vnsg2",
-            "progress_level",
-            0,
-            cost,
-            now_ts,
-        )
-    }
-    pub fn break_pet_vnsg2(&mut self, item_id: u64, now_ts: u64) -> Result<(u32, BagDelta)> {
-        let snap = self.require_item_class(item_id, ItemClass::Pet, "break_pet_vnsg2")?;
-        let cur_break = va_u32(&snap, "break_level", 0);
-        let max_break =
-            gserver_data::equip_progression::pet_break_cap(snap.item_template_id).unwrap_or(10);
-        let after_id = gserver_data::equip_progression::next_evolution_tid(
-            snap.item_template_id,
-            gserver_data::equip_progression::EquipTransition::PetBreak,
-        );
-        if cur_break >= max_break && after_id.is_none() {
-            return Err(PlayerError::InvalidParameter("pet_break_max".into()));
-        }
-        self.consume_currency(
-            CurrencyType::Copper,
-            10_000u64.saturating_mul(u64::from(cur_break + 1)),
-            now_ts,
-        )?;
-        let mut bag_deltas = BagDelta::new();
-        let next = self.mutate_item_and_finish(item_id, &mut bag_deltas, |it| {
-            let next_break = cur_break.saturating_add(1);
-            if next_break >= max_break {
-                if let Some(new_tid) = after_id {
-                    it.item_template_id = new_tid;
-                    it.va_item_text
-                        .insert("break_level".into(), JsonValue::from(0u32));
-                    return 0;
-                }
-            }
-            it.va_item_text
-                .insert("break_level".into(), JsonValue::from(next_break));
-            next_break
-        })?;
-        Ok((next, bag_deltas))
-    }
-    pub fn reinforce_god_animal_vnsg2(
-        &mut self,
-        item_id: u64,
-        num: u32,
-        now_ts: u64,
-    ) -> Result<(u32, u64, BagDelta)> {
-        let snap =
-            self.require_item_class(item_id, ItemClass::GodAnimal, "reinforce_god_animal_vnsg2")?;
-        if va_u32(&snap, "reinforce_level", 1) >= 200 {
-            return Err(PlayerError::InvalidParameter("god_animal_max_level".into()));
-        }
-        self.step_item_exp_with_copper(
-            item_id,
-            ItemClass::GodAnimal,
-            "reinforce_god_animal_vnsg2",
-            num,
-            1_000,
-            "exp",
-            "reinforce_level",
-            1,
-            now_ts,
-        )
-    }
-    pub fn upgrade_god_animal_vnsg2(
-        &mut self,
-        item_id: u64,
-        mat_pairs: &[(u64, u32)],
-        num: u32,
-        now_ts: u64,
-    ) -> Result<(u32, u64, BagDelta)> {
-        let snap =
-            self.require_item_class(item_id, ItemClass::GodAnimal, "upgrade_god_animal_vnsg2")?;
-        if va_u32(&snap, "progress_level", 0) >= 50 {
-            return Err(PlayerError::InvalidParameter(
-                "god_animal_progress_max".into(),
-            ));
-        }
-        if !mat_pairs.is_empty() {
-            let mut gids_to_consume: Vec<(u32, u32, u64)> = Vec::new();
-            for &(mid, cnt) in mat_pairs {
-                if cnt == 0 {
-                    continue;
-                }
-                if let Ok(gid) = self.resolve_bag_gid_by_id_or_gid(mid) {
-                    if let Some(mat) = self.inventory.get_by_gid(gid) {
-                        if mat.item_num < cnt {
-                            return Err(PlayerError::InsufficientItemCount {
-                                template_id: mat.item_template_id,
-                                available: u64::from(mat.item_num),
-                                required: u64::from(cnt),
-                            });
-                        }
-                        let unit_exp = match mat.item_template_id {
-                            18_006 => 10,
-                            18_007 => 50,
-                            18_008 => 200,
-                            _ => 50,
-                        };
-                        gids_to_consume.push((gid, cnt, unit_exp));
-                    }
-                }
-            }
-            if !gids_to_consume.is_empty() {
-                let mut bag_deltas = BagDelta::new();
-                let mut added_exp = 0u64;
-                for (gid, cnt, unit_exp) in gids_to_consume {
-                    bag_deltas.merge(self.remove_item_by_gid_with_delta(gid, cnt)?.1);
-                    added_exp = added_exp.saturating_add(unit_exp.saturating_mul(u64::from(cnt)));
-                }
-                let (new_lv, new_exp) =
-                    self.mutate_item_and_finish(item_id, &mut bag_deltas, |it| {
-                        let cur_exp = va_u64(it, "progress_exp", 0);
-                        let next_exp = cur_exp.saturating_add(added_exp);
-                        let next_lv = va_u32(it, "progress_level", 0)
-                            .max(((next_exp / 100) as u32).min(50))
-                            .min(50);
-                        it.va_item_text
-                            .insert("progress_exp".into(), JsonValue::from(next_exp));
-                        it.va_item_text
-                            .insert("progress_level".into(), JsonValue::from(next_lv));
-                        (next_lv, next_exp)
-                    })?;
-                return Ok((new_lv, new_exp, bag_deltas));
-            }
-        }
-        self.step_item_exp_with_copper(
-            item_id,
-            ItemClass::GodAnimal,
-            "upgrade_god_animal_vnsg2",
-            num,
-            2_000,
-            "progress_exp",
-            "progress_level",
-            0,
-            now_ts,
-        )
-    }
-    pub fn upgrade_star_god_animal_vnsg2(
-        &mut self,
-        item_id: u64,
-        now_ts: u64,
-    ) -> Result<(u32, BagDelta)> {
-        let snap = self.require_item_class(
-            item_id,
-            ItemClass::GodAnimal,
-            "upgrade_star_god_animal_vnsg2",
-        )?;
-        let cur_star = va_u32(&snap, "star_level", 0);
-        if cur_star >= 10 {
-            return Err(PlayerError::InvalidParameter("god_animal_star_max".into()));
-        }
-        self.step_item_field_with_copper(
-            item_id,
-            ItemClass::GodAnimal,
-            "upgrade_star_god_animal_vnsg2",
-            "star_level",
-            0,
-            5_000u64.saturating_mul(u64::from(cur_star + 1)),
-            now_ts,
-        )
     }
 
     pub fn exchange_awake_vnsg2(
@@ -1477,15 +1289,21 @@ impl PlayerProfile {
     }
 
     fn is_virgin_dup(&self, it: &crate::bag::BagItem, skip_id: u64, tid: u32) -> bool {
+        let base_prog = if matches!(classify_template_id(tid), Ok((ItemClass::Pet, _))) {
+            1
+        } else {
+            0
+        };
         it.item_template_id == tid
             && it.item_id != skip_id
             && !it.is_locked()
             && !self.formation.is_item_equipped(it.item_id)
             && va_u32(it, "reinforce_level", 1) <= 1
-            && va_u32(it, "progress_level", 0) == 0
+            && va_u32(it, "progress_level", base_prog) <= base_prog
+            && va_u32(it, "break_level", 0) == 0
     }
 
-    fn resolve_dup_tid(&self, skip_id: u64, tid: u32, need: u32) -> u32 {
+    pub(super) fn resolve_dup_tid(&self, skip_id: u64, tid: u32, need: u32) -> u32 {
         let base = gserver_data::equip_progression::base_progress_material_tid(tid);
         if base != tid
             && self.count_unequipped_dups(skip_id, base) < need
@@ -1497,7 +1315,7 @@ impl PlayerProfile {
         }
     }
 
-    fn count_unequipped_dups(&self, skip_id: u64, tid: u32) -> u32 {
+    pub(super) fn count_unequipped_dups(&self, skip_id: u64, tid: u32) -> u32 {
         classify_template_id(tid)
             .ok()
             .and_then(|(_, bt)| self.inventory.bags.get(&bt))
@@ -1508,7 +1326,12 @@ impl PlayerProfile {
             })
     }
 
-    fn consume_unequipped_dups(&mut self, skip_id: u64, tid: u32, need: u32) -> Result<BagDelta> {
+    pub(super) fn consume_unequipped_dups(
+        &mut self,
+        skip_id: u64,
+        tid: u32,
+        need: u32,
+    ) -> Result<BagDelta> {
         if need == 0 {
             return Ok(BagDelta::new());
         }
@@ -1735,136 +1558,6 @@ impl PlayerProfile {
             level,
             exp,
             total_exp,
-            bag_deltas,
-        })
-    }
-
-    pub fn upgrade_spirit_vnsg2(&mut self, item_id: u64, now_ts: u64) -> Result<(u32, BagDelta)> {
-        let snap = self.require_item_class(item_id, ItemClass::Spirit, "upgrade_spirit_vnsg2")?;
-        let cur_p = va_u32(&snap, "progress_level", 0);
-        if cur_p >= 50 {
-            return Err(PlayerError::InvalidParameter("spirit_progress_max".into()));
-        }
-        let copper_cost = u64::from(cur_p + 1) * 5_000;
-        self.consume_currency(CurrencyType::Copper, copper_cost, now_ts)?;
-        let mut bag_deltas = BagDelta::new();
-        let next_p = self.mutate_item_and_finish(item_id, &mut bag_deltas, |it| {
-            let next = cur_p.saturating_add(1).min(50);
-            it.va_item_text
-                .insert("progress_level".into(), JsonValue::from(next));
-            next
-        })?;
-        Ok((next_p, bag_deltas))
-    }
-
-    pub fn upgrade_awake_vnsg2(
-        &mut self,
-        item_id: u64,
-        one_key: bool,
-        now_ts: u64,
-    ) -> Result<AwakeUpgradeOutcome> {
-        let snap = self.require_item_class(item_id, ItemClass::Awake, "upgrade_awake_vnsg2")?;
-        let quality = gserver_data::AuthenticGameDb::global()
-            .equips
-            .get(&snap.item_template_id)
-            .map_or(5, |r| r.quality);
-        let cur_p = va_u32(&snap, "progress_level", 0);
-        let Some((first_dup, first_stone, first_copper)) =
-            gserver_data::equip_progression::awake_progress_cost(quality, cur_p)
-        else {
-            return Err(PlayerError::InvalidParameter("awake_progress_max".into()));
-        };
-
-        let stone_tid = 10_014u32;
-        let dup_tid = self.resolve_dup_tid(item_id, snap.item_template_id, first_dup);
-        let mut avail_stone = self.inventory.count_by_template(stone_tid);
-        let mut avail_copper = self.currency(CurrencyType::Copper);
-        let mut avail_dups = self.count_unequipped_dups(item_id, dup_tid);
-        let mut avail_awake_coin = self.currency(CurrencyType::AwakeArmCoin);
-        let step_limit = if one_key { 10u32 } else { 1u32 };
-
-        let (mut steps, mut total_stones, mut total_dups, mut total_copper, mut total_awake_coin) =
-            (0u32, 0u32, 0u32, 0u64, 0u64);
-        for offset in 0..step_limit {
-            let Some((need_dup, need_stone, need_copper)) =
-                gserver_data::equip_progression::awake_progress_cost(quality, cur_p + offset)
-            else {
-                break;
-            };
-            if avail_copper < need_copper {
-                if steps == 0 {
-                    return Err(PlayerError::InsufficientCurrency {
-                        currency: CurrencyType::Copper.vnsg2_key(),
-                        available: avail_copper,
-                        required: first_copper,
-                    });
-                }
-                break;
-            }
-            if avail_stone >= u64::from(need_stone) && avail_dups >= need_dup {
-                avail_copper -= need_copper;
-                avail_stone -= u64::from(need_stone);
-                avail_dups -= need_dup;
-                total_copper = total_copper.saturating_add(need_copper);
-                total_stones = total_stones.saturating_add(need_stone);
-                total_dups = total_dups.saturating_add(need_dup);
-                steps += 1;
-            } else if avail_awake_coin >= 100 {
-                avail_copper -= need_copper;
-                avail_awake_coin -= 100;
-                total_copper = total_copper.saturating_add(need_copper);
-                total_awake_coin = total_awake_coin.saturating_add(100);
-                steps += 1;
-            } else {
-                if steps == 0 {
-                    if avail_stone < u64::from(need_stone) {
-                        return Err(PlayerError::InsufficientItemCount {
-                            template_id: stone_tid,
-                            available: avail_stone,
-                            required: u64::from(first_stone),
-                        });
-                    }
-                    return Err(PlayerError::InsufficientItemCount {
-                        template_id: dup_tid,
-                        available: u64::from(avail_dups),
-                        required: u64::from(first_dup),
-                    });
-                }
-                break;
-            }
-        }
-
-        if total_copper > 0 {
-            self.consume_currency(CurrencyType::Copper, total_copper, now_ts)?;
-        }
-        if total_awake_coin > 0 {
-            self.consume_currency(CurrencyType::AwakeArmCoin, total_awake_coin, now_ts)?;
-        }
-        let mut bag_deltas = BagDelta::new();
-        if total_stones > 0 {
-            bag_deltas.merge(
-                self.remove_item_by_template_with_delta(stone_tid, total_stones)?
-                    .1,
-            );
-        }
-        if total_dups > 0 {
-            bag_deltas.merge(self.consume_unequipped_dups(item_id, dup_tid, total_dups)?);
-        }
-
-        let (reinforce_level, progress_level) =
-            self.mutate_item_and_finish(item_id, &mut bag_deltas, |it| {
-                let p_lv = cur_p.saturating_add(steps);
-                let r_lv = va_u32(it, "reinforce_level", 1).max(p_lv);
-                it.va_item_text
-                    .insert("reinforce_level".into(), JsonValue::from(r_lv));
-                it.va_item_text
-                    .insert("progress_level".into(), JsonValue::from(p_lv));
-                (r_lv, p_lv)
-            })?;
-        Ok(AwakeUpgradeOutcome {
-            item_id,
-            reinforce_level,
-            progress_level,
             bag_deltas,
         })
     }

@@ -319,6 +319,19 @@ pub fn normalize_player_method(method: &str) -> (String, bool) {
     if let Some(rest) = method.strip_prefix("fragSeize.") {
         return (format!("fragseize.{rest}"), false);
     }
+    for (tm_prefix, canon_prefix) in [
+        ("tmBingFu.", "bingfu."),
+        ("tmBingShu.", "bingshu."),
+        ("tmGodAnimal.", "godanimal."),
+        ("tmTopAnimal.", "topanimal."),
+        ("tmGodArm.", "godarm."),
+        ("tmHeroStar.", "herostar."),
+        ("tmHeroBook.", "book."),
+    ] {
+        if let Some(rest) = method.strip_prefix(tm_prefix) {
+            return (format!("{canon_prefix}{rest}"), true);
+        }
+    }
     if let Some(rest) = method.strip_prefix("tm") {
         let mut chars = rest.chars();
         if let Some(first) = chars.next().filter(char::is_ascii_uppercase) {

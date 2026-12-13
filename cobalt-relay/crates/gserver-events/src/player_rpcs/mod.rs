@@ -7,6 +7,7 @@ pub(crate) mod mine;
 pub(crate) mod mine_settle;
 mod pvp;
 mod quality_tier;
+mod quality_tier_costs;
 #[cfg(test)]
 mod tests;
 

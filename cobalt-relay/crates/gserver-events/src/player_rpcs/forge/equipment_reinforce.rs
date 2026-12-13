@@ -186,7 +186,17 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                     if cur_lv >= max_lv {
                         return Err(PlayerError::InvalidParameter("already_max_level".into()));
                     }
+                    let need_stones = levels.saturating_mul(2);
+                    let avail_stones = p.inventory.count_by_template(10_201);
+                    if avail_stones < u64::from(need_stones) {
+                        return Err(PlayerError::InsufficientItemCount {
+                            template_id: 10_201,
+                            required: u64::from(need_stones),
+                            available: avail_stones,
+                        });
+                    }
                     p.consume_currency(CurrencyType::Copper, cost_copper, now_ts)?;
+                    let mut delta = p.remove_item_by_template_with_delta(10_201, need_stones)?.1;
                     let mut new_lv = cur_lv;
                     let mut upserted = Vec::new();
                     let mut found = false;
@@ -242,7 +252,8 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                         }
                     }
                     p.recalculate_fight_force();
-                    Ok((bag_delta_from_upserted(upserted), new_lv))
+                    delta.merge(bag_delta_from_upserted(upserted));
+                    Ok((delta, new_lv))
                 },
                 |updated, lv| {
                     vmap!(
@@ -280,7 +291,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
             }) else {
                 return rpc_err("item_not_found");
             };
-            ctx.mutate_sync_ok(|p| p.arm_wash_transfer(src_id, dst_id))
+            ctx.mutate_sync_ok(|p| p.arm_wash_transfer(src_id, dst_id, now_ts))
         }
 
         "forge.armOneKeyWash" => {
@@ -396,18 +407,39 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 Ok(id) => id,
                 Err(code) => return rpc_err(code),
             };
-            let num = match parse_optional_nonneg_u32(arg_val(req, 1), "invalid_reinforce_count") {
-                Ok(Some(n)) => n.clamp(1, 50),
-                Ok(None) => 1,
-                Err(code) => return rpc_err(code),
+            let mut mat_pairs: Vec<(u64, u32)> = Vec::new();
+            let num = match arg_val(req, 1) {
+                Some(v @ (Value::Array { .. } | Value::Object(_))) => {
+                    for entry in &value_as_list(v) {
+                        let parts = value_as_list(entry);
+                        if parts.len() >= 2 {
+                            let mid = val_as_i64_loose(parts[0]).unwrap_or(0).max(0) as u64;
+                            let cnt = val_as_i64_loose(parts[1]).unwrap_or(1).max(1) as u32;
+                            if mid > 0 {
+                                mat_pairs.push((mid, cnt));
+                            }
+                        } else {
+                            let mid = val_as_i64_loose(entry).unwrap_or(0).max(0) as u64;
+                            if mid > 0 {
+                                mat_pairs.push((mid, 1));
+                            }
+                        }
+                    }
+                    1
+                }
+                other => match parse_optional_nonneg_u32(other, "invalid_reinforce_count") {
+                    Ok(Some(n)) => n.clamp(1, 50),
+                    Ok(None) => 1,
+                    Err(code) => return rpc_err(code),
+                },
             };
             let is_pet = m == "forge.reinforcePet";
             ctx.mutate_sync(
                 |p| {
                     let (lv, exp, d) = if is_pet {
-                        p.reinforce_pet_vnsg2(item_id, num, now_ts)?
+                        p.reinforce_pet_vnsg2(item_id, &mat_pairs, num, now_ts)?
                     } else {
-                        p.reinforce_god_animal_vnsg2(item_id, num, now_ts)?
+                        p.reinforce_god_animal_vnsg2(item_id, &mat_pairs, num, now_ts)?
                     };
                     Ok((d, (lv, exp)))
                 },

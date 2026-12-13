@@ -1,4 +1,5 @@
 mod bag_expand;
+mod forge_companions;
 mod forge_furnace;
 mod forge_godarm;
 mod hero_pill;
@@ -604,72 +605,6 @@ impl PlayerProfile {
         self.recalculate_fight_force();
         self.bump_revision();
         Ok(out)
-    }
-
-    pub(super) fn step_item_field_with_copper(
-        &mut self,
-        item_id: u64,
-        expected: ItemClass,
-        fn_name: &str,
-        key: &str,
-        def_val: u32,
-        copper_cost: u64,
-        now_ts: u64,
-    ) -> Result<(u32, BagDelta)> {
-        self.require_item_class(item_id, expected, fn_name)?;
-        self.consume_currency(CurrencyType::Copper, copper_cost, now_ts)?;
-        let mut bag_deltas = BagDelta::new();
-        let next = self.mutate_item_and_finish(item_id, &mut bag_deltas, |it| {
-            let next = va_u32(it, key, def_val) + 1;
-            it.va_item_text.insert(key.into(), JsonValue::from(next));
-            next
-        })?;
-        Ok((next, bag_deltas))
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    pub(super) fn step_item_exp_with_copper(
-        &mut self,
-        item_id: u64,
-        expected: ItemClass,
-        fn_name: &str,
-        num: u32,
-        copper_per_step: u64,
-        exp_key: &str,
-        lv_key: &str,
-        base_lv: u32,
-        now_ts: u64,
-    ) -> Result<(u32, u64, BagDelta)> {
-        self.require_item_class(item_id, expected, fn_name)?;
-        let steps = num.max(1);
-        self.consume_currency(
-            CurrencyType::Copper,
-            u64::from(steps) * copper_per_step,
-            now_ts,
-        )?;
-        let mut bag_deltas = BagDelta::new();
-        let (new_lv, new_exp) = self.mutate_item_and_finish(item_id, &mut bag_deltas, |it| {
-            let cur_exp = if matches!(exp_key, "exp" | "reinforce_exp") {
-                va_u64(it, "reinforce_exp", 0).max(va_u64(it, "exp", 0))
-            } else {
-                va_u64(it, exp_key, 0)
-            };
-            let next_exp = cur_exp.saturating_add(u64::from(steps) * 100);
-            let next_lv = va_u32(it, lv_key, base_lv).max(base_lv + (next_exp / 100) as u32);
-            if matches!(exp_key, "exp" | "reinforce_exp") {
-                it.va_item_text
-                    .insert("reinforce_exp".into(), JsonValue::from(next_exp));
-                it.va_item_text
-                    .insert("exp".into(), JsonValue::from(next_exp));
-            } else {
-                it.va_item_text
-                    .insert(exp_key.into(), JsonValue::from(next_exp));
-            }
-            it.va_item_text
-                .insert(lv_key.into(), JsonValue::from(next_lv));
-            (next_lv, next_exp)
-        })?;
-        Ok((new_lv, new_exp, bag_deltas))
     }
 
     pub fn set_user_config(&mut self, key: impl Into<String>, value: JsonValue) -> Result<()> {
