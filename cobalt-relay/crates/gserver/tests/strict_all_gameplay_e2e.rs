@@ -192,14 +192,14 @@ fn strict_all_12_domains_gameplay_security_and_wal_recovery() {
     let expand_resp = client_a.ok("bag.openGridByGold", vargs![5, "arm"]);
     assert_eq!(expand_resp.as_str(), Some("ok"));
 
-    // Inspect bagInfo to verify expanded `gridMaxNum.arm` (200 + 10 = 210) and locate gids for `22102` & `16012`
+    // Inspect bagInfo to verify expanded `gridMaxNum.arm` (5_000 + 5*10 = 5_050) and locate gids for `22102` & `16012`
     let bag_info = client_a.call_rpc("bag.bagInfo", vargs![], false).ret;
     assert_eq!(
         bag_info
             .get_field("gridMaxNum")
             .and_then(|gm| gm.get_field("arm"))
             .and_then(Value::as_i64),
-        Some(250)
+        Some(5_050)
     );
     let item_bag = bag_info.get_field("item").expect("item sub-bag");
     let mut gid_22102 = 0i32;

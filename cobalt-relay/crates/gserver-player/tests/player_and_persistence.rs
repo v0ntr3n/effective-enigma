@@ -1033,3 +1033,80 @@ fn test_phase1_realm_scoped_mutate_preserves_opposite_realm_and_rollback() {
 
     store.flush_sync().expect("flush");
 }
+
+#[test]
+fn test_raised_bag_and_hero_capacities_and_legacy_save_upgrade() {
+    use gserver_player::InventoryState;
+
+    // 1. Fresh profiles get 5_000 grids on equipment/treasure/awake/etc. bags and 2_000 hero slots.
+    let mut prof = PlayerProfile::new_character(
+        99001,
+        "pid_cap",
+        "2900161",
+        1,
+        "CapHero",
+        1_796_220_000,
+        &StarterPackConfig::default(),
+    )
+    .expect("new_character");
+    for bt in [
+        BagType::Arm,
+        BagType::Treasure,
+        BagType::Spirit,
+        BagType::Pet,
+        BagType::GodArm,
+        BagType::Gem,
+        BagType::YanWuSoul,
+        BagType::Counsellor,
+        BagType::CounsellorEquip,
+        BagType::Awake,
+        BagType::GodAnimal,
+        BagType::TopAnimal,
+    ] {
+        assert_eq!(bt.default_max_grids(), 5_000, "{bt:?}");
+        assert_eq!(prof.inventory.grid_max_num.get(&bt).copied(), Some(5_000));
+    }
+    assert_eq!(prof.max_hero_capacity(), 2_000);
+
+    // 2. Mass-adding 1_200 non-stackable equipment items succeeds without hitting bag_full:arm.
+    for _ in 0..1_200 {
+        prof.add_item_with_delta(111_001, 1, 1_796_220_000)
+            .expect("add non-stackable arm");
+    }
+    assert!(
+        prof.inventory
+            .bags
+            .get(&BagType::Arm)
+            .map_or(0, std::collections::BTreeMap::len)
+            >= 1_200
+    );
+
+    // 3. Legacy saved JSON with old 200/100 capacities automatically upgrades to >= 5_000
+    //    while preserving prior purchased grid expansions.
+    let legacy_json = JsonValue::parse(
+        r#"{
+            "daily_use": {},
+            "grid_max_num": { "arm": 200, "awake": 100, "treasure": 220, "spirit": 5500 },
+            "grid_open_times": { "treasure": 2 },
+            "bags": {}
+        }"#,
+    )
+    .expect("parse legacy json");
+    let upgraded = InventoryState::from_storage_json(&legacy_json).expect("load legacy inventory");
+    assert_eq!(
+        upgraded.grid_max_num.get(&BagType::Arm).copied(),
+        Some(5_000)
+    );
+    assert_eq!(
+        upgraded.grid_max_num.get(&BagType::Awake).copied(),
+        Some(5_000)
+    );
+    assert_eq!(
+        upgraded.grid_max_num.get(&BagType::Treasure).copied(),
+        Some(5_020)
+    );
+    assert_eq!(
+        upgraded.grid_max_num.get(&BagType::Spirit).copied(),
+        Some(5_500)
+    );
+}

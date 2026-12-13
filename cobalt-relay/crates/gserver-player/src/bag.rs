@@ -146,8 +146,10 @@ impl BagType {
             | Self::Gem
             | Self::YanWuSoul
             | Self::Counsellor
-            | Self::CounsellorEquip => 200,
-            Self::Awake | Self::GodAnimal | Self::TopAnimal => 100,
+            | Self::CounsellorEquip
+            | Self::Awake
+            | Self::GodAnimal
+            | Self::TopAnimal => 5_000,
             _ => 10_000,
         }
     }
@@ -1270,17 +1272,22 @@ impl InventoryState {
                 state.daily_use.insert(tid, num);
             }
         }
-        for (field, dest) in [
-            ("grid_max_num", &mut state.grid_max_num),
-            ("grid_open_times", &mut state.grid_open_times),
-        ] {
+        for (field, is_max) in [("grid_open_times", false), ("grid_max_num", true)] {
             if let Some(obj) = r.opt_obj(field)? {
                 for (k, v) in obj {
                     if let (Some(bt), Some(n)) = (
                         BagType::from_key(k),
                         v.as_u64().and_then(|x| u32::try_from(x).ok()),
                     ) {
-                        dest.insert(bt, n);
+                        if is_max {
+                            let extra = state.grid_open_times.get(&bt).copied().unwrap_or(0)
+                                * bt.buy_storage_step().unwrap_or(0);
+                            let cap = bt.grid_end() - bt.grid_start() + 1;
+                            let floor = bt.default_max_grids().saturating_add(extra).min(cap);
+                            state.grid_max_num.insert(bt, n.max(floor));
+                        } else {
+                            state.grid_open_times.insert(bt, n);
+                        }
                     }
                 }
             }
