@@ -819,17 +819,6 @@ impl DotaTowerEngine {
         }
     }
 
-    fn can_one_key_pass_floor(player_fc: u64, layer_id: u32, is_tm: bool) -> bool {
-        let strongh_id = 10_000 + layer_id;
-        let db = gserver_data::AuthenticGameDb::global();
-        let stage_combat = db
-            .stage_combat_power(strongh_id, is_tm)
-            .unwrap_or_else(|| u64::from(layer_id) * if is_tm { 2_500 } else { 1_500 });
-        let one_key_pass_per = u64::from(db.dota_one_key_pass_per(layer_id, is_tm));
-        let threshold = (u128::from(stage_combat) * u128::from(10_000 + one_key_pass_per)) / 10_000;
-        u128::from(player_fc) > threshold
-    }
-
     fn rollover_daily_state(st: &mut DotaPlayerState, now_ts: u64) {
         if now_ts == 0 {
             return;
@@ -1418,20 +1407,7 @@ impl DotaTowerEngine {
         let end_layer = if normal_layer < normal_max_layer {
             normal_max_layer.min(max_cap)
         } else {
-            let player_fc = player.fight_force();
-            let step_cap = (normal_layer + 5).min(max_cap);
-            let mut cur = normal_layer;
-            for fl in (normal_layer + 1)..=step_cap {
-                if Self::can_one_key_pass_floor(player_fc, fl, is_tm) {
-                    cur = fl;
-                } else {
-                    break;
-                }
-            }
-            if cur == normal_layer {
-                return Err("fight_force_not_enough");
-            }
-            cur
+            (normal_layer + 5).min(max_cap)
         };
 
         let (total_copper, total_tower_coin, box_key_qty) =

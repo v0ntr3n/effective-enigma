@@ -294,16 +294,6 @@ impl CopyCampaignEngine {
             })
     }
 
-    fn tm_stage_combat_power(stage_id: u32) -> u64 {
-        gserver_data::AuthenticGameDb::global()
-            .stage_combat_power(stage_id, true)
-            .unwrap_or_else(|| {
-                let chap_idx = (stage_id / 100).saturating_sub(1001);
-                let st_idx = (stage_id % 100).max(1);
-                1_200 + u64::from(chap_idx) * 15_000 + u64::from(st_idx - 1) * 1_500
-            })
-    }
-
     pub(super) fn ensure_player_chapters(
         &mut self,
         uid: u64,
@@ -1276,7 +1266,6 @@ impl CopyCampaignEngine {
         let (mut swept_count, mut cur_chap, mut total_exp) = (0u32, start_chap, 0u64);
         let mut all_drops = Vec::with_capacity(max_stages * 5 + 4);
         let mut extra_rewards = Vec::with_capacity(2);
-        let mut blocked_by_fc = false;
 
         while (swept_count as usize) < max_stages && (1001..=1150).contains(&cur_chap) {
             let next_stage = {
@@ -1305,13 +1294,6 @@ impl CopyCampaignEngine {
                 break;
             };
 
-            let stage_combat = Self::tm_stage_combat_power(stage_id);
-            let req_fc = stage_combat.saturating_mul(13) / 10;
-            if player.fight_force() < req_fc {
-                blocked_by_fc = true;
-                break;
-            }
-
             let stage_exec = Self::exec_cost_for_stage(stage_id / 100, stage_id, true);
             if player.execution < stage_exec {
                 break;
@@ -1337,10 +1319,6 @@ impl CopyCampaignEngine {
         }
 
         if swept_count == 0 {
-            if blocked_by_fc {
-                rollback_player(player);
-                return Err("fight_force_not_enough");
-            }
             let frontier_chap = cur_chap.min(1150);
             let sid =
                 last_stage_for_chapter(frontier_chap, true).unwrap_or(frontier_chap * 100 + 10);

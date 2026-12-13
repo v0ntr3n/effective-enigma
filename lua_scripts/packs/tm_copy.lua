@@ -839,14 +839,14 @@ _M,"addNoter",2,"removeNoter",2,"updateGuide",2)function _initLayout(a)a._jsonUI
 a._nameLbl)a._headPanel=a._jsonUI:getUIByName("Panel_army")a._headImg=ImageView:create()a._headPanel:addChild(a._headImg)
 a._swordPanel=a._jsonUI:getUIByName("Panel_sword")a._starPanel=a._jsonUI:getUIByName("Panel_star")a._image_shadow=a._jsonUI:getUIByName(
 "Image_shadow")a.lb_combat_num=a._jsonUI:getUIByName("Label_combat_num")a._headImg:setTouchEnabled(true)a._headImg:addTouchEventListener(
-function(b,c)if c==TOUCH_EVENT_BEGAN then a:_runHeadClickAction()elseif c==TOUCH_EVENT_ENDED then if a._dto.levelLimit>g.mainData.userdata.level
+function(b,c)if c==TOUCH_EVENT_BEGAN then a:_runHeadClickAction()elseif c==TOUCH_EVENT_ENDED then if a._dto.levelLimit>g.mainData_TM.userdata.level
 then g.alertSuspend:showAlert(string.format(lang("shen_60"),a._dto.levelLimit))return end a:_runHeadNormalAction()a:_backupFragmentPos()
 if a._proxy:isFirstFight(a._copyId)and a._dto.dialogPrefight then if not a._proxy:checkFightByIdCondition(a._copyId)then
 return end local function d()a._proxy:fightById(a._copyId,nil,true,true)end if a:checkOneKeyPass()then local function e()
 a._proxy:oneKeyPass()end local f={cancelCb=d,sureCb=e,tip1=lang("translate_4427"),tip2=lang("translate_4428"),spendNum=0,
-title=lang("friend_20"),cancelBtnText=lang("ui_474"),sureBtnText=lang("translate_4429")}g.moduleManager.open(g.panelNameConst.spendGoldPanel,
-f)else d()end else g.moduleManager.open(g.panelNameConst.copyInfo,{copyId=a._copyId})end elseif c==TOUCH_EVENT_CANCELED
-then a:_runHeadNormalAction()end end)end function setData(a,b)a:_showNodes(false)a._copyId=b a._dto=g.databaseManager.copyReader:getCopyInfoById(
+title=lang("friend_20"),cancelBtnText=lang("ui_474"),sureBtnText=lang("translate_4429")}g.moduleManager.open(g.panelNameConst_TM.spendGoldPanel,
+f)else d()end else g.moduleManager.open(g.panelNameConst_TM.copyInfo,{copyId=a._copyId})end elseif c==TOUCH_EVENT_CANCELED
+then a:_runHeadNormalAction()end end)end function setData(a,b)a:_showNodes(false)a._copyId=b a._dto=g.databaseManager_TM.copyReader:getCopyInfoById(
 b)a:_initFragmantLayout()a._nameLbl:setText(a._dto.name)local _lblCombatTitle=a._jsonUI and(UIHelper:seekWidgetByName(a._jsonUI,
 "Label_combat")or UIHelper:seekWidgetByName(a._jsonUI,"Label_combat_des"))if _lblCombatTitle and _lblCombatTitle.setText
 then _lblCombatTitle:setAnchorPoint(ccp(0.5,0.5))_lblCombatTitle:setPositionX(0)_lblCombatTitle:setFontSize(16)
@@ -857,9 +857,9 @@ elseif a._dto.stronghType==2 then a._nameLbl:setColor(ccc3(0x25,0xa5,0xEF))else 
 end local c=a._headHeight+a._headImg:getPositionY()+40 a._nameLbl:setPositionY(c)a._starPanel:setPositionY(c+15)a._swordPanel:setPositionY(
 a._nameLbl:getPositionY()+80)a:_headImageRunAction()end function dispose(a)a:_clearFragmentRes()g.assetManager:removeRes(
 "common/fubenrenchuxianTX")a:_clearCopyDialog()a:_clearSwordArmature()a._headImg:stopAllActions()a._jsonUI=nil a:removeNoter()
-super.dispose(a)end function checkOneKeyPass(a)local b=g.databaseManager.copyReader:getCopyInfoById(a._copyId)local c=b.combat
-or 0 local d=g.mainData.heroFormationData:getFc()local e=g.databaseManager.currentConfigReader:getOneKeyPassPer(1)/10000
-if d>c*(1+e)and not g.mainData.copyData:checkCopyIsFighted(a._copyId)then return true end return false end end)_R(
+super.dispose(a)end function checkOneKeyPass(a)local b=g.databaseManager_TM.copyReader:getCopyInfoById(a._copyId)local c=b.combat
+or 0 local d=g.mainData_TM.heroFormationData:getFc()local e=g.databaseManager_TM.currentConfigReader:getOneKeyPassPer(1)/10000
+if d>c*(1+e)and not g.mainData_TM.copyData:checkCopyIsFighted(a._copyId)then return true end return false end end)_R(
 "game/game_TM/modules_TM/copy/copyPanel/CopyRoadSprite",function(...)module(...,_SM"copy.copyPanel.CopyRoadSprite",_PS)
 CopyPointItem=_RT"copy.copyPanel.CopyPointItem"CopyProxy=_RT"copy.CopyProxy"end)_R(
 "game/game_TM/modules_TM/copy/copyPanel/CopyStarInfo",function()return function(...)module(...,seeall("lib.Class"),_PS)
