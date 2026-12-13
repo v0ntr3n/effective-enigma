@@ -2697,31 +2697,31 @@ bagGemMap)elseif b==BagConsts.BAG_YANWU_SOUL then return#a:mapToTable(a.bagYanWu
 BAG_COUNSELLOR then return#a:mapToTable(a.bagCounsellorMap)elseif b==BagConsts.BAG_COUNSELLOR_ARM then return#a:
 mapToTable(a.bagCounsellorArmMap)elseif b==BagConsts.BAG_SOUL_SKILL then return#a:mapToTable(a.bagSoulSkillMap)elseif b
 ==BagConsts.BAG_TOP_ANIMAL then return#a:mapToTable(a.bagTopAnimalMap)else Logger.showFatal(string.format("此背包为无限 %s",
-BagConsts.BAGNAMEMAP[b]))end end function getGridMaxNum(a,b)local c=0 local d=nil local e=g.mainData.userdata.vip if b==
+BagConsts.BAGNAMEMAP[b]))end end function getGridMaxNum(a,b)local c=0 local d=nil local e=g.mainData.userdata.vip local s=0 if b==
 BagConsts.BAG_ARM then d=g.databaseManager.bagDBReader:getBagById(BagConsts.DB_BAG_ARM)c=d.buy_storage*a.
-bagArmGridOpenTimes+d.base_bag_storage+g.databaseManager.vipReader:getArmStorage(e)elseif b==BagConsts.BAG_TREASURE then
+bagArmGridOpenTimes+d.base_bag_storage+g.databaseManager.vipReader:getArmStorage(e)s=a.bagArmMaxNum elseif b==BagConsts.BAG_TREASURE then
 d=g.databaseManager.bagDBReader:getBagById(BagConsts.DB_BAG_TREASURE)c=d.buy_storage*a.bagTreasureGridOpenTimes+d.
-base_bag_storage+g.databaseManager.vipReader:getTreasureStorage(e)elseif b==BagConsts.BAG_SOUL then c=g.mainData.
+base_bag_storage+g.databaseManager.vipReader:getTreasureStorage(e)s=a.bagTreasureMaxNum elseif b==BagConsts.BAG_SOUL then c=g.mainData.
 herosData:getMaxNum()elseif b==BagConsts.BAG_AWAKE then d=g.databaseManager.bagDBReader:getBagById(BagConsts.
-DB_BAG_AWAKE)c=d.buy_storage*a.bagAwakeGridOpenTimes+d.base_bag_storage+g.databaseManager.vipReader:getAwakeStorage(e)
+DB_BAG_AWAKE)c=d.buy_storage*a.bagAwakeGridOpenTimes+d.base_bag_storage+g.databaseManager.vipReader:getAwakeStorage(e)s=a.bagAwakeMaxNum
 elseif b==BagConsts.BAG_SPIRIT then d=g.databaseManager.bagDBReader:getBagById(BagConsts.DB_BAG_SPIRIT)c=d.buy_storage*a
-.bagSpiritGridOpenTimes+d.base_bag_storage+g.databaseManager.vipReader:getSpiritStorage(e)elseif b==BagConsts.BAG_PET
+.bagSpiritGridOpenTimes+d.base_bag_storage+g.databaseManager.vipReader:getSpiritStorage(e)s=a.bagSpiritMaxNum elseif b==BagConsts.BAG_PET
 then d=g.databaseManager.bagDBReader:getBagById(BagConsts.DB_BAG_PET)c=d.buy_storage*a.bagPetGridOpenTimes+d.
-base_bag_storage+g.databaseManager.vipReader:getPetStorage(e)elseif b==BagConsts.BAG_GOD then d=g.databaseManager.
+base_bag_storage+g.databaseManager.vipReader:getPetStorage(e)s=a.bagPetMaxNum elseif b==BagConsts.BAG_GOD then d=g.databaseManager.
 bagDBReader:getBagById(BagConsts.DB_BAG_GOD)c=d.buy_storage*a.bagGodGridOpenTimes+d.base_bag_storage+g.databaseManager.
-vipReader:getGodStorage(e)elseif b==BagConsts.BAG_GOD_ANIMAL then d=g.databaseManager.bagDBReader:getBagById(BagConsts.
+vipReader:getGodStorage(e)s=a.bagGodMaxNum elseif b==BagConsts.BAG_GOD_ANIMAL then d=g.databaseManager.bagDBReader:getBagById(BagConsts.
 DB_BAG_GOD_ANIMAL)c=d.buy_storage*a.bagGodAnimalGridOpenTimes+d.base_bag_storage+g.databaseManager.vipReader:
-getGodAnimalStorage(e)elseif b==BagConsts.BAG_GEM then d=g.databaseManager.bagDBReader:getBagById(BagConsts.DB_BAG_GEM)c
-=d.buy_storage*a.bagGemGridOpenTimes+d.base_bag_storage+g.databaseManager.vipReader:getGemStorage(e)elseif b==BagConsts.
+getGodAnimalStorage(e)s=a.bagGodAnimalMaxNum elseif b==BagConsts.BAG_GEM then d=g.databaseManager.bagDBReader:getBagById(BagConsts.DB_BAG_GEM)c
+=d.buy_storage*a.bagGemGridOpenTimes+d.base_bag_storage+g.databaseManager.vipReader:getGemStorage(e)s=a.bagGemMaxNum elseif b==BagConsts.
 BAG_YANWU_SOUL then d=g.databaseManager.bagDBReader:getBagById(BagConsts.DB_BAG_YANWU_SOUL)c=d.buy_storage*a.
-bagYanWuSoulGridOpenTimes+d.base_bag_storage+g.databaseManager.vipReader:getYanWuSoulStorage(e)elseif b==BagConsts.
+bagYanWuSoulGridOpenTimes+d.base_bag_storage+g.databaseManager.vipReader:getYanWuSoulStorage(e)s=a.bagYanWuSoulMaxNum elseif b==BagConsts.
 BAG_COUNSELLOR then d=g.databaseManager.bagDBReader:getBagById(BagConsts.DB_BAG_COUNSELLOR)c=d.base_bag_storage elseif b
 ==BagConsts.BAG_COUNSELLOR_ARM then d=g.databaseManager.bagDBReader:getBagById(BagConsts.DB_BAG_COUNSELLOR_ARM)c=d.
-buy_storage*a.bagCounsellorArmGridOpenTimes+d.base_bag_storage+g.databaseManager.vipReader:getCounsellorArmStorage(e)
+buy_storage*a.bagCounsellorArmGridOpenTimes+d.base_bag_storage+g.databaseManager.vipReader:getCounsellorArmStorage(e)s=a.bagCounsellorArmMaxNum
 elseif b==BagConsts.BAG_SOUL_SKILL then d=g.databaseManager.bagDBReader:getBagById(BagConsts.DB_SOUL_SKILL)c=d.
 base_bag_storage elseif b==BagConsts.BAG_TOP_ANIMAL then d=g.databaseManager.bagDBReader:getBagById(BagConsts.
 DB_BAG_TOP_ANIMAL)c=d.buy_storage*a.bagTopAnimalGridOpenTimes+d.base_bag_storage+g.databaseManager.vipReader:
-getTopAnimalStorage(e)else Logger.showFatal(string.format("此背包为无限 %s",BagConsts.BAGNAMEMAP[b]))end return c end function
+getTopAnimalStorage(e)s=a.bagTopAnimalMaxNum else Logger.showFatal(string.format("此背包为无限 %s",BagConsts.BAGNAMEMAP[b]))end return math.max(c,tonumber(s)or 0)end function
 checkBagIsFullByTid(a,b)local c=g.itemFactory:getItemTypeByTid(b)if c==g.itemConsts.ITEM_TYPE_ARM then return a:
 bagIsFullByBagType(BagConsts.BAG_ARM)elseif c==g.itemConsts.ITEM_TYPE_TREASURE then return a:bagIsFullByBagType(
 BagConsts.BAG_TREASURE)elseif c==g.itemConsts.ITEM_TYPE_AWAKE then return a:bagIsFullByBagType(BagConsts.BAG_AWAKE)

@@ -1483,7 +1483,7 @@ end _B(_M,"clearNewHeroInfoMap",3819)function getProgressHeroNum(a,b)local c=0 f
 ==b and e:isProgressCost()then c=c+1 end end return c end function delHeroInfo(a,b)for c,d in ipairs(b)do local e=a.heroInfoMap[
 d]a.heroInfoMap[d]=nil a.newHeroInfoMap[d]=nil a:updateHtidMap(e.htid,-1)a:updateNum(-1)end a.dataChangeFlag=true a:checkRedPoint()
 sendNotification(g.noteConst_TM.HERO_DEL)end _B(_M,"setMajorHeroInfo",582,"getMajorHeroInfo",91)function getMaxNum(a)
-return 1000 end function isNumMax(a)return a.num>=a:getMaxNum()end _BT(_M,"getRefierySlotNum",3605)function
+return 2000 end function isNumMax(a)return a.num>=a:getMaxNum()end _BT(_M,"getRefierySlotNum",3605)function
 checkHeroRefinery(a)if not g.mainData_TM.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_49)then return false end
 local b=0 local c=g.mainData_TM.userdata.level>=50 and g.itemQualityConst.ITEN_QUALITY_PURPLE or g.itemQualityConst.ITEN_QUALITY_BLUE
 local d=a:getRefierySlotNum()for e,f in pairs(a.heroInfoMap)do if not f:isOnFormation()then if f:getQuality()<=c then b=

@@ -2529,9 +2529,9 @@ if(e["htid"]==b and e:isProgressCost())then c=c+1 end end return c end function 
 )do local e=a.heroInfoMap[d]a.heroInfoMap[d]=nil a.newHeroInfoMap[d]=nil if e then a:updateHtidMap(e["htid"],-1)a:
 updateNum(-1)end end a.dataChangeFlag=true a:checkRedPoint()sendNotification(g.noteConst.HERO_DEL)end _B(_M,
 "setMajorHeroInfo",582,"getMajorHeroInfo",91)function getHeroInfo(a,b)b=tonumber(b)local c=a.heroInfoMap[b]return c end
-function getMaxNum(a)local b=g.databaseManager.bagDBReader:getBagById(BagConsts.DB_BAG_HERO)local c=g.mainData.userdata[
-"hero_bag_buy_times"]local d=b.buy_storage*c+b.base_bag_storage+g.databaseManager.vipReader:getIncreaseHeroStorage(g.
-mainData.userdata.vip)return d end _B(_M,"getNum",93)function isNumMax(a)return a.num>=a:getMaxNum()end _B(_M,
+function getMaxNum(a)local b=g.databaseManager.bagDBReader:getBagById(BagConsts.DB_BAG_HERO)local c=tonumber(g.mainData.userdata[
+"hero_bag_buy_times"])or 0 local d=b.buy_storage*c+b.base_bag_storage+g.databaseManager.vipReader:getIncreaseHeroStorage(g.
+mainData.userdata.vip)return math.max(d,2000+10*c)end _B(_M,"getNum",93)function isNumMax(a)return a.num>=a:getMaxNum()end _B(_M,
 "getRefierySlotNum",3605)function checkHeroRefinery(a)if not g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.
 NODE_49)then return false end local b=0 local c=g.mainData.userdata.level>=50 and g.itemQualityConst.ITEN_QUALITY_PURPLE
 or g.itemQualityConst.ITEN_QUALITY_BLUE for d,e in pairs(a.heroInfoMap)do if not e:isOnFormation()then if e:getQuality()
