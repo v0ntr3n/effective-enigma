@@ -438,7 +438,7 @@ id=self._data.id,num=self._data.num,select_max_num=self._data.dbItem.select_max_
 ==g.itemConsts.ITEM_TYPE_RANDGIFT then if self:checkIsDelay(self._data)then return end if self:checkBagIsFullByTable(
 self._data.dbItem.use_bag_ids)==false and self:randGiftUseLevel(self._data.dbItem.use_level_min,self._data.dbItem.use_level_max)
 and self:checkRequireIds(self._data.dbItem.require_ids)then if self._data.num>1 then g.moduleManager.open(g.panelNameConst.baseItemBatchUsePanel,{
-data=self._data,use_max=100,cb=function(currentNum)local callback=function()g.moduleManager.close(g.panelNameConst.baseItemBatchUsePanel)
+data=self._data,use_max=1000,cb=function(currentNum)local callback=function()g.moduleManager.close(g.panelNameConst.baseItemBatchUsePanel)
 end self.proxy:useGoods(self._data.id,currentNum,{},true,callback)end})else self.proxy:useGoods(self._data.id,1,{})end
 end elseif self._data.tempItemType==g.itemConsts.ITEM_TYPE_NORMAL then if self._data.dbItem.type==g.itemConsts.NORMAL_ENVELOPE
 then g.moduleManager.open(g.panelNameConst.envelopeSendPanel,self._data)else g.linkTargetManager:linkById(self._data.dbItem.link_target_id,
@@ -1272,7 +1272,7 @@ tab["Button_return"]=g.soundConst.SOUND_UI_NORMAL_CLOSE return tab end function 
 function getName(self)return g.panelNameConst.bagAwakeTipPanel end end)_R(
 "game/modules/bag/components/bagItemBatchUse/BagItemBatchUsePanel",function(...)module(...,seeall("ui.BasePanel"),
 package.seeall)PageNavigator=require("ui.PageNavigatorUI")BaseItemIcon=require("game.struct.itemIcon.BaseItemIcon")
-BagItemProxy=require("game.modules.bag.bagItem.BagItemProxy")USEMAX=50 function ctor(self,options,...)super.ctor(self,
+BagItemProxy=require("game.modules.bag.bagItem.BagItemProxy")USEMAX=1000 function ctor(self,options,...)super.ctor(self,
 options,...)self.proxy=BagItemProxy:ins()local arg={...}if type(arg[1])~="table"then if self.abortCtor then self:abortCtor()
 else self._closedDuringCtor=true end return end self._data=arg[1]self:init()end function init(self)self.panel=g.baseJsonUI:new(
 "UI_Bag_ItemUsePanel")self.img_icon=self.panel:getUIByName("Image_icon")self.lb_name=self.panel:getUIByName("Label_name")
