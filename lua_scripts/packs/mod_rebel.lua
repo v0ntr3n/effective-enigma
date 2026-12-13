@@ -436,7 +436,7 @@ return _data end function sortRebel(self,_data)local len=#_data table.insert(_da
 for i=1,add do _data[5-i]={}end end end
 local n=ctor
 function ctor(a,...)if n then n(a,...)end if a._skipFightScene==nil then a._skipFightScene=(_G.__GLOBAL_ZERO_SCENE_SKIP~=false)end if a._autoRebel==nil then a._autoRebel=false end end
-_B(_M,"isSkipFightScene",2730)
+function isSkipFightScene(a)return a._skipFightScene~=false end
 function setSkipFightScene(a,b)a._skipFightScene=(b~=false)if a._skipFightScene then _G.__GLOBAL_ZERO_SCENE_SKIP=true end a:syncAutoRebelBtnUI()end
 function syncAutoRebelBtnUI(a)pcall(function()local a=g.moduleManager and g.moduleManager.moduleManagerController and(g.moduleManager.moduleManagerController.curScene or(g.moduleManager.moduleManagerController.sceneManager and g.moduleManager.moduleManagerController.sceneManager:getCurrentScene()))if a and a._updateAutoRebelBtn then a:_updateAutoRebelBtn()end end)end
 function onFetchAllDamageReward(a,b,c)a._isFetchingAllDamage=false if a._tmpData and a._tmpData.enableOrders then for d,e in ipairs(a._tmpData.enableOrders)do if RebelData.damageRewardData and RebelData.damageRewardData[e]then RebelData.damageRewardData[e][2]=1 end end end if c and#c>0 then g.rewardManager:addRewardsByFixTb(c,false)if a._autoRebel or a:isSkipFightScene()then pcall(function()g.rewardListInfoManager:showInfo(c)end)else g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,c)end end RebelData:rewardDataSort()RebelData._redPoint.damageReward:clearState()sendNotification(g.noteConst.REBEL_GET_DAMAGE_REWARD)sendNotification(g.noteConst.REBEL_DAMAGE_REWARD_RP)end

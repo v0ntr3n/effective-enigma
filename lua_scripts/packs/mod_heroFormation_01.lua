@@ -429,13 +429,13 @@ motion_id)["motion_effect"]end if is_dress then body_effect_list=nil end local d
 motion_id,npcData={},is_scale=self.heroInfo["record"]["is_scale"],body_effect=body_effect_list,motion_effect=
 motion_effect}self.armature=g.actionDisplayManager:creatActionSprite(data)self.armature_x=160 self.armature:setPosition(
 ccp(self.armature_x,-80))self.armature:setScale(1.38)self.panel_hero:addNode(self.armature)self:playSkill()if(self.petArmatrueView)
-then self.petArmatrueView:setVisible(true)end end function playSkill(self)if not self.formationScene then return end
+then self.petArmatrueView:setVisible(true)end end function playSkill(self)if not self.formationScene or not self.heroInfo or not self.armature or tolua.isnull(self.armature)then return end
 self.formationScene.playSkillMap=self.formationScene.playSkillMap or{}if(self.formationScene.playSkillMap[self.heroInfo[
 "hid"]])then return end self.formationScene.playSkillMap[self.heroInfo["hid"]]=true local arr=CCArray:create()arr:addObject(
-CCDelayTime:create(1))local callback=function()self.armature:setCallBack(function()self:onPlaySkillFinish()end)if self.heroInfo[
-"record"]["skill_show"]then self.armature:playArmature(g.fightConst.SKILL_ZHANSHI_)else self.armature:playArmature(g.fightConst.SKILL_ANGRY_)
+CCDelayTime:create(1))local callback=function()if not self.armature or tolua.isnull(self.armature)or not self.heroInfo then return end self.armature:setCallBack(function()self:onPlaySkillFinish()end)if self.heroInfo[
+"record"]and self.heroInfo["record"]["skill_show"]then self.armature:playArmature(g.fightConst.SKILL_ZHANSHI_)elseif self.heroInfo.getIsDress and self.heroInfo:getIsDress()then self.armature:playArmature(g.fightConst.SKILL_ATTACK_)else self.armature:playArmature(g.fightConst.SKILL_ANGRY_)
 end end arr:addObject(CCCallFunc:create(callback))self.armature:runAction(CCSequence:create(arr))end function
-onPlaySkillFinish(self)self.armature:setCallBack(nil)self.armature:playArmature(g.fightConst.STAND_)end function
+onPlaySkillFinish(self)if not self.armature or tolua.isnull(self.armature)then return end self.armature:setCallBack(nil)self.armature:playArmature(g.fightConst.STAND_)end function
 _addDefaultArmature(self)self.armature=ImageView:create()self.armature:setAnchorPoint(CCPoint(0,0))self.armature_x=-35
 self.armature:setPosition(ccp(self.armature_x,-80))self.armature:loadTexture(
 "jsonUI/uiSource/heroFormation/heroFormation_sketch.png")self.panel_hero:addChild(self.armature)end function

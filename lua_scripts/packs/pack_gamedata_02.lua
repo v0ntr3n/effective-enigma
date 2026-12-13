@@ -392,19 +392,19 @@ module(...,_SC"BindableData",_PS)friendInvite=nil dailyShare=nil isFirstOpenDail
 ,b)if type(b)~="table"then return end a.dailyShare=b["va_rec_share"]a.friendInvite=b["va_rec_invite"]a:
 push2FixedTimeRefreshData()end _B(_M,"updateAchievementCompleteNum",5827)function getShareStateByShareId(a,b)if a.
 dailyShare[tostring(b)]then if g.timeUtil:checkTimeIsToday(a.dailyShare[tostring(b)])then return 2 end end local c=g.
-mainData.configData:getConfig("shareTimeList")if c["daily"]then if g.timeUtil:checkTimeIsToday(c["daily"])then return 3
+mainData.configData:getConfig("shareTimeList")if type(c)=="table"and c["daily"]then if g.timeUtil:checkTimeIsToday(c["daily"])then return 3
 end else return 0 end return 1 end function setShareStateByShareId(a,b)if not a.dailyShare[tostring(b)]or not g.timeUtil
 :checkTimeIsToday(a.dailyShare[tostring(b)])then a.dailyShare[tostring(b)]=g.timeManager:getServerTime()end end function
-setShareConfigState(a)local b=g.mainData.configData:getConfig("shareTimeList")b["daily"]=g.timeManager:getServerTime()g.
+setShareConfigState(a)local b=g.mainData.configData:getConfig("shareTimeList")if type(b)~="table"then b={}end b["daily"]=g.timeManager:getServerTime()g.
 mainData.configData:setConfig("shareTimeList",b)end function setInviteStateByInviteId(a,b)if not a.friendInvite[
 tostring(b)]or not g.timeUtil:checkTimeIsToday(a.friendInvite[tostring(b)])then a.friendInvite[tostring(b)]=g.
 timeManager:getServerTime()sendNotification(g.noteConst.FRIEND_SHOW_RED_POINT)end end function getInviteStateByInviteId(
 a,b)if not a.friendInvite[tostring(b)]then return false end return g.timeUtil:checkTimeIsToday(a.friendInvite[tostring(b
 )])end _B(_M,"getRpState",6)function getDailyShareRpState(a)if a.dailyShare then for b,c in pairs(a.dailyShare)do if g.
-timeUtil:checkTimeIsToday(c)then return false end end local d=g.mainData.configData:getConfig("shareTimeList")if d[
+timeUtil:checkTimeIsToday(c)then return false end end local d=g.mainData.configData:getConfig("shareTimeList")if not d then return false end if d[
 "daily"]and g.timeUtil:checkTimeIsToday(d["daily"])then return true end end return false end function getInviteRpState(a
 )if a.friendInvite then for b,c in pairs(a.friendInvite)do if g.timeUtil:checkTimeIsToday(c)then return false end end
-local d=a:getInvitedFaceBookDB()local e=g.mainData.configData:getConfig("invitedIdList")if e["idList"]and#e["idList"]==
+local d=a:getInvitedFaceBookDB()local e=g.mainData.configData:getConfig("invitedIdList")if type(e)=="table"and e["idList"]and d and#e["idList"]==
 tonumber(d["quantity"])then return true end end return false end function getInvitedFaceBookDB(a)if a.dbData then return
 a.dbData end a.dbData={}local b=g.databaseManager.actShareInviteReader:getAllIds()for c,d in ipairs(b)do local e=g.
 databaseManager.actShareInviteReader:getRowById(d)if e.type==1 then a.dbData=e end end return a.dbData end _B(_M,
