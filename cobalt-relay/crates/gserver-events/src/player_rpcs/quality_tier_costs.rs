@@ -467,7 +467,12 @@ pub(super) fn promote_item_quality_tier_anywhere(
             .and_then(PlayerJson::as_i64)
             .unwrap_or(0)
             .max(0) as u32;
-        if cur_rank >= max_rank {
+        let has_pending_tid_evolution =
+            transition_for_forge_tag(spec.forge_tag).is_some_and(|tr| {
+                gserver_data::equip_progression::next_evolution_tid(snap.item_template_id, tr)
+                    .is_some()
+            });
+        if cur_rank >= max_rank && !has_pending_tid_evolution {
             return Err(PlayerError::InvalidParameter("max_rank_reached".into()));
         }
         let cur_level = snap
