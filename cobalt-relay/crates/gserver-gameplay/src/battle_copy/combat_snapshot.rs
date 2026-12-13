@@ -122,6 +122,8 @@ pub(super) struct CombatPlayerSnapshot {
     pub(super) level: u32,
     pub(super) vip: u32,
     pub(super) dress_id: u32,
+    pub(super) avatar_id: u32,
+    pub(super) title_id: u32,
     pub(super) formation: [u64; 6],
     pub(super) formation_heroes: Vec<HeroInstance>,
     pub(super) squad_base: Option<std::sync::Arc<gserver_data::SquadCalcInput>>,
@@ -147,6 +149,8 @@ impl CombatPlayerSnapshot {
             level: p.level,
             vip: p.vip,
             dress_id: p.dress_id,
+            avatar_id: p.avatar_id,
+            title_id: p.title_id,
             formation: p.roster.formation,
             formation_heroes,
             squad_base: p.roster.squad_base_arc(),
@@ -166,6 +170,8 @@ impl CombatPlayerSnapshot {
         self.level = p.level;
         self.vip = p.vip;
         self.dress_id = p.dress_id;
+        self.avatar_id = p.avatar_id;
+        self.title_id = p.title_id;
         self.squad_base = p.roster.squad_base_arc();
         self.formation = p.roster.formation;
         self.formation_heroes.clear();

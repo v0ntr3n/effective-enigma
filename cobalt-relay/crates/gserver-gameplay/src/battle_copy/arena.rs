@@ -39,23 +39,6 @@ impl ArenaCompetitor {
             ),
         ])
     }
-
-    fn to_tm_dto(&self, rank: u32, server_num: u32) -> DtoValue {
-        DtoValue::map([
-            ("rank", DtoValue::from(rank)),
-            ("server_id", DtoValue::from(server_num)),
-            ("uid", DtoValue::from(self.uid)),
-            ("pid", DtoValue::from(format!("pid_{}", self.uid))),
-            ("utid", DtoValue::from(self.protagonist_utid())),
-            ("uname", DtoValue::from(self.uname.as_str())),
-            ("level", DtoValue::from(self.level)),
-            ("fight_force", DtoValue::from(self.fight_force)),
-            ("avatar_id", DtoValue::from(self.lead_htid.max(1))),
-            ("quality", DtoValue::from(5u32)),
-            ("title_id", DtoValue::from(0u32)),
-            ("guild_name", DtoValue::from("")),
-        ])
-    }
 }
 
 #[derive(Debug, Clone)]
@@ -75,6 +58,7 @@ pub struct ArenaEngine {
     pub(super) tm_rec_day: BTreeMap<u64, u32>,
     pub(super) tm_rec_challenge: BTreeMap<u64, u32>,
     pub(super) tm_defend_num: BTreeMap<u64, u32>,
+    pub(super) tm_peak_fc: BTreeMap<u64, u64>,
     pub(super) tm_last_match_refresh: BTreeMap<u64, u64>,
     pub(super) tm_claimed_rank_days: BTreeMap<u64, BTreeSet<u64>>,
     pub(super) tm_day_bucket: BTreeMap<u64, u64>,
@@ -132,6 +116,7 @@ impl ArenaEngine {
             tm_rec_day: BTreeMap::new(),
             tm_rec_challenge: BTreeMap::new(),
             tm_defend_num: BTreeMap::new(),
+            tm_peak_fc: BTreeMap::new(),
             tm_last_match_refresh: BTreeMap::new(),
             tm_claimed_rank_days: BTreeMap::new(),
             tm_day_bucket: BTreeMap::new(),
@@ -209,7 +194,11 @@ impl ArenaEngine {
         }
     }
 
-    fn ensure_registered_with_fc(&mut self, player: &PlayerState, player_fc: u64) -> u32 {
+    pub(super) fn ensure_registered_with_fc(
+        &mut self,
+        player: &PlayerState,
+        player_fc: u64,
+    ) -> u32 {
         self.sync_player_snapshot(player);
         let lead_htid = Self::resolve_player_lead_htid(player);
         let utid = normalize_protagonist_utid(player.utid, player.uid);
@@ -712,19 +701,23 @@ impl ArenaEngine {
 
     pub fn tm_get_info_with_time(&mut self, player: &PlayerState, now_ts: u64) -> DtoValue {
         self.ensure_tm_day(player.uid, now_ts);
-        let _ = self.ensure_registered(player);
+        let my_fc = player.fight_force();
+        let _ = self.ensure_registered_with_fc(player, my_fc);
+        self.record_tm_peak_fc(player.uid, my_fc);
+        self.ensure_tm_podium_for_player(player.uid);
         let server_num = parse_server_id_num(&player.server_id);
         let mut top_info = Vec::with_capacity(3);
         for (&rank, c) in self.ladder.range(1..=3) {
-            top_info.push(c.to_tm_dto(rank, server_num));
+            top_info.push(self.build_tm_competitor_dto(c, rank, server_num, None));
         }
+        let cur_stage = self.tm_stage_of(player.uid);
         DtoValue::map([
             ("err", DtoValue::from("ok")),
             (
                 "atkNum",
                 DtoValue::from(self.tm_atk_num.get(&player.uid).copied().unwrap_or(0)),
             ),
-            ("curStage", DtoValue::from(1u32)),
+            ("curStage", DtoValue::from(cur_stage)),
             (
                 "isRecDay",
                 DtoValue::from(self.tm_rec_day.get(&player.uid).copied().unwrap_or(0)),
@@ -750,11 +743,8 @@ impl ArenaEngine {
             vec![DtoValue::map([
                 ("activityDay", DtoValue::from(yesterday_ts)),
                 ("defendNum", DtoValue::from(defend)),
-                (
-                    "rank",
-                    DtoValue::from(self.uid_to_pos.get(&uid).copied().unwrap_or(1).max(1)),
-                ),
-                ("teamType", DtoValue::from(1u32)),
+                ("rank", DtoValue::from(self.tm_defend_rank_of(uid))),
+                ("teamType", DtoValue::from(self.tm_stage_of(uid))),
                 (
                     "isRewardRec",
                     DtoValue::from(claimed_days.is_some_and(|s| s.contains(&yesterday_ts))),
@@ -786,7 +776,7 @@ impl ArenaEngine {
         let mut player_info = Vec::with_capacity(4);
         for (&rank, c) in &self.ladder {
             if c.uid != player.uid {
-                player_info.push(c.to_tm_dto(rank, server_num));
+                player_info.push(self.build_tm_competitor_dto(c, rank, server_num, None));
                 if player_info.len() == 4 {
                     break;
                 }
@@ -978,6 +968,8 @@ impl ArenaEngine {
 
         let brid = copy_engine.alloc_brid();
         let (t1, my_fc) = extract_player_combat_units_with_fc(player);
+        let _ = self.ensure_registered_with_fc(player, my_fc);
+        self.record_tm_peak_fc(player.uid, my_fc);
         let u1 = build_user_battle_dto(
             player.uid,
             &player.uname,
@@ -986,17 +978,20 @@ impl ArenaEngine {
             my_fc,
             player.dress_id,
         );
-        let sim = {
+        let (sim, defender_uid) = {
             let (t_uid, t_name, t_level, t_fc, _, t2) =
                 self.resolve_tm_target(target_pid, player.level, all_players);
-            simulate_battle(
-                brid,
-                true,
-                &t1,
-                &t2,
-                u1,
-                build_user_battle_dto(t_uid, t_name, t_level, 0, t_fc, 0),
-                &[],
+            (
+                simulate_battle(
+                    brid,
+                    true,
+                    &t1,
+                    &t2,
+                    u1,
+                    build_user_battle_dto(t_uid, t_name, t_level, 0, t_fc, 0),
+                    &[],
+                ),
+                t_uid,
             )
         };
         let (blob, is_win) = (sim.to_amf3_report_bytes(), sim.is_win);
@@ -1038,6 +1033,15 @@ impl ArenaEngine {
         *self.tm_atk_num.entry(player.uid).or_insert(0) += 1;
         if is_win {
             *self.tm_defend_num.entry(player.uid).or_insert(0) += 1;
+            let server_num = parse_server_id_num(&player.server_id);
+            self.promote_tm_winner_on_podium(
+                player.uid,
+                defender_uid,
+                server_num,
+                now_ts,
+                all_players,
+                &mut pushes,
+            );
         }
         Ok((Self::tm_battle_dto(brid, is_win, blob), pushes))
     }
@@ -1087,22 +1091,14 @@ impl ArenaEngine {
     ) -> DtoValue {
         let my_fc = player.fight_force();
         let _ = self.ensure_registered_with_fc(player, my_fc);
+        self.record_tm_peak_fc(player.uid, my_fc);
+        self.ensure_tm_podium_for_player(player.uid);
         let server_num = parse_server_id_num(&player.server_id);
-
-        let mut sort_keys: Vec<(u32, u32)> = Vec::with_capacity(self.ladder.len());
-        for (&pos, comp) in &self.ladder {
-            let defend_num = if comp.is_npc {
-                0
-            } else {
-                self.tm_defend_num.get(&comp.uid).copied().unwrap_or(0)
-            };
-            sort_keys.push((defend_num, pos));
-        }
-        sort_keys.sort_unstable_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
+        let sort_keys = self.tm_sorted_ladder_keys();
 
         let mut self_rank = 0u32;
         let mut rank_list = Vec::with_capacity(sort_keys.len().min(50));
-        for (idx, (defend_num, pos)) in sort_keys.into_iter().take(50).enumerate() {
+        for (idx, (defend_num, _, pos)) in sort_keys.into_iter().take(50).enumerate() {
             let comp = &self.ladder[&pos];
             let uid = comp.uid;
             let r = (idx + 1) as u32;
@@ -1151,9 +1147,10 @@ impl ArenaEngine {
         }
 
         let p_utid = normalize_protagonist_utid(player.utid, player.uid);
+        let team_type = self.tm_stage_of(player.uid);
         let mut self_row = Vec::with_capacity(11);
         self_row.extend_from_slice(&[
-            ("teamType", DtoValue::from(1u32)),
+            ("teamType", DtoValue::from(team_type)),
             ("uname", DtoValue::from(player.uname.as_str())),
             ("guild_name", DtoValue::from("")),
             (
@@ -1512,6 +1509,7 @@ impl ArenaEngine {
         let tm_day = self.tm_rec_day.get(&uid).copied().unwrap_or(0);
         let tm_chal = self.tm_rec_challenge.get(&uid).copied().unwrap_or(0);
         let tm_defend = self.tm_defend_num.get(&uid).copied().unwrap_or(0);
+        let tm_peak = self.tm_peak_fc.get(&uid).copied().unwrap_or(0);
         let tm_day_bkt = self.tm_day_bucket.get(&uid).copied().unwrap_or(0);
         let tm_rank_days: Vec<DtoValue> = self
             .tm_claimed_rank_days
@@ -1534,6 +1532,7 @@ impl ArenaEngine {
             && tm_day == 0
             && tm_chal == 0
             && tm_defend == 0
+            && tm_peak == 0
             && tm_rank_days.is_empty()
         {
             return None;
@@ -1564,6 +1563,7 @@ impl ArenaEngine {
             ("tm_day", DtoValue::from(tm_day)),
             ("tm_chal", DtoValue::from(tm_chal)),
             ("tm_defend", DtoValue::from(tm_defend)),
+            ("tm_peak_fc", DtoValue::from(tm_peak)),
             ("tm_day_bucket", DtoValue::from(tm_day_bkt)),
             ("tm_rank_days", DtoValue::Array(tm_rank_days)),
             ("comp", comp_dto),
@@ -1580,6 +1580,11 @@ impl ArenaEngine {
                 }
             }
             if let Some(comp_m) = m.get("comp").and_then(DtoValue::as_map) {
+                let comp_fc = comp_m
+                    .get("fight_force")
+                    .and_then(DtoValue::as_u64)
+                    .unwrap_or(1000);
+                self.record_tm_peak_fc(uid, comp_fc);
                 let comp = ArenaCompetitor {
                     uid,
                     uname: comp_m
@@ -1588,10 +1593,7 @@ impl ArenaEngine {
                         .unwrap_or("")
                         .to_owned(),
                     level: comp_m.get("level").and_then(DtoValue::as_u32).unwrap_or(1),
-                    fight_force: comp_m
-                        .get("fight_force")
-                        .and_then(DtoValue::as_u64)
-                        .unwrap_or(1000),
+                    fight_force: comp_fc,
                     position: pos,
                     is_npc: false,
                     utid: comp_m.get("utid").and_then(DtoValue::as_u32).map_or_else(
@@ -1643,6 +1645,13 @@ impl ArenaEngine {
             .filter(|&v| v > 0)
         {
             self.rank_reward_claimed_day.insert(uid, v);
+        }
+        if let Some(v) = m
+            .get("tm_peak_fc")
+            .and_then(DtoValue::as_u64)
+            .filter(|&v| v > 0)
+        {
+            self.record_tm_peak_fc(uid, v);
         }
         if let Some(v) = m
             .get("tm_day_bucket")

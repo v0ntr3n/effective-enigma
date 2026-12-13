@@ -41,6 +41,7 @@ impl GameplayEngine {
         self.copy.rollover_daily(uid, is_tm);
 
         let arena_rank = if is_tm {
+            let tm_rank = self.tm_arena.tm_defend_rank_of(uid);
             self.tm_raffle.rollover_daily(uid, now_ts);
             self.tm_secondary_raffle.rollover_daily(uid, now_ts);
             self.trader_shop.rollover_daily(uid, now_ts);
@@ -49,7 +50,7 @@ impl GameplayEngine {
             self.tm_arena.rollover_daily(uid, true, now_ts);
             self.tm_sign_online.rollover_daily(uid, now_ts);
             self.tm_daily_task.rollover_daily(uid, now_ts);
-            self.tm_arena.current_rank_for_rollover(uid)
+            tm_rank
         } else {
             self.raffle.rollover_daily(uid, now_ts);
             self.secondary_raffle.rollover_daily(uid, now_ts);
