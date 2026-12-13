@@ -6,19 +6,21 @@ use crate::drop_tables::{
     TREASURE_Q5,
 };
 
-/// All 69 authentic named Orange Q5 (`hero_quality` 10/12) hero souls from `timeMachine_hero.db::timeMachine_item_soul`
-/// (excluding Tư chất 8 / `Dự Bị` / `Test` placeholders).
+/// Exact 24 authentic Time Machine Orange Q5 (Tư chất 12, 6 per faction) hero souls
+/// from `timeMachine_item.db::timeMachine_item_direct[20005]` (`Túi Chọn Mảnh Võ Tướng`).
 pub(crate) const TM_HERO_SOUL_Q5: &[u32] = &[
-    50_103, 50_104, 50_105, 50_106, 50_107, 50_108, 50_109, 50_110, 50_111, 50_112, 50_113, 50_114,
-    50_115, 50_116, 50_117, 50_118, 50_119, 50_120, 50_203, 50_204, 50_205, 50_206, 50_207, 50_208,
-    50_209, 50_210, 50_211, 50_212, 50_213, 50_214, 50_215, 50_216, 50_217, 50_218, 50_303, 50_304,
-    50_305, 50_306, 50_307, 50_308, 50_309, 50_310, 50_311, 50_312, 50_313, 50_314, 50_315, 50_316,
-    50_317, 50_318, 50_319, 50_403, 50_404, 50_405, 50_406, 50_407, 50_408, 50_409, 50_410, 50_411,
-    50_412, 50_413, 50_414, 50_415, 50_416, 50_417, 50_418, 50_429, 50_430,
+    50_103, 50_104, 50_106, 50_107, 50_109, 50_116, // Ngụy
+    50_203, 50_204, 50_205, 50_206, 50_207, 50_208, // Thục
+    50_303, 50_304, 50_305, 50_306, 50_307, 50_312, // Ngô
+    50_403, 50_404, 50_405, 50_406, 50_407, 50_409, // Quần
 ];
-/// All 11 authentic named Red Q6 (`hero_quality` 16) hero souls from `timeMachine_hero.db::timeMachine_item_soul`.
+/// Exact 8 authentic Time Machine Red Q6 (Tư chất 16, 2 per faction) hero souls
+/// from `timeMachine_item.db::timeMachine_item_direct[20005]` (`Túi Chọn Mảnh Võ Tướng`).
 pub(crate) const TM_HERO_SOUL_Q6: &[u32] = &[
-    50_101, 50_102, 50_201, 50_202, 50_301, 50_302, 50_401, 50_402, 50_901, 50_902, 50_904,
+    50_101, 50_102, // Ngụy (Trương Liêu, Tư Mã Ý)
+    50_201, 50_202, // Thục (Triệu Vân, Gia Cát Lượng)
+    50_301, 50_302, // Ngô (Chu Du, Tôn Sách)
+    50_401, 50_402, // Quần (Lữ Bố, Tả Từ)
 ];
 
 const TM_ARM_Q6: &[u32] = &[
@@ -138,17 +140,17 @@ pub(crate) fn build_tm_treasure_box_table(drop_id: u32) -> Option<DropTableSpec>
             };
             push_items(&mut pity, pity_pool, 3 + lv / 2, 5 + lv, 10_000);
         }
-        // Box 3 — Rương Tướng (19180): Orange Q5 & Red Q6 hero souls ONLY (zero Purple Q4!)
+        // Box 3 — Rương Tướng (19180): ONLY the 32 official TM milestone heroes (24 Q5 tc12 + 8 Q6 tc16)
         3 => {
             let (q5_w, q6_w) = match lv {
-                1..=2 => (8_800u32, 1_200u32),
-                3..=5 => (7_200, 2_800),
-                6..=7 => (5_500, 4_500),
-                _ => (4_000, 6_000),
+                1..=2 => (7_500u32, 2_500u32),
+                3..=5 => (6_500, 3_500),
+                6..=7 => (5_000, 5_000),
+                _ => (3_500, 6_500),
             };
             push_items(&mut entries, TM_HERO_SOUL_Q5, 2 + lv / 2, 4 + lv / 2, q5_w);
             push_items(&mut entries, TM_HERO_SOUL_Q6, 1 + lv / 4, 2 + lv / 3, q6_w);
-            if lv >= 4 {
+            if lv >= 3 {
                 push_items(&mut pity, TM_HERO_SOUL_Q6, 2 + lv / 3, 4 + lv / 2, 10_000);
             } else {
                 push_items(&mut pity, TM_HERO_SOUL_Q5, 4 + lv, 6 + lv, 10_000);
