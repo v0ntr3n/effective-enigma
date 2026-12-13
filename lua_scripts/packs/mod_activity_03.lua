@@ -482,8 +482,8 @@ getName(a)return g.panelNameConst.actHeroesTreasureSurePanel end function _initD
 ._panel=g.baseJsonUI:new("UI_activity_heroesTreasure_tips")a:addWidget(a._panel)a._panel:addEvent(a:createEventTable())end
 _B(_M,"updateView",2)function createEventTable(a)local b={}b["Button_confirm"]=function()if g.mainData.actHeroesTreasureData.
 _curIndex>=g.mainData.actHeroesTreasureData._maxFloor then a._proxy:resetFloorHandle()else a._proxy:goNextHandle()end a:
-close()end b["Button_wait"]=function()g.moduleManager.open(g.panelNameConst.actHeroesTreasureCostSurePanel,{boxIndex=a._data.
-boxIndex,isAuto=false})a:close()end return b end _B(_M,"dispose",224)end)_R(
+close()end b["Button_wait"]=function()if a._data and a._data.boxIndex then g.moduleManager.open(g.panelNameConst.actHeroesTreasureCostSurePanel,{boxIndex=a._data.
+boxIndex,isAuto=false})end a:close()end return b end _B(_M,"dispose",224)end)_R(
 "game/modules/activity/actHeroesTreasure/ActHeroesTreasureTaskCell",function(...)module(...,_SU"BaseListViewCell",_PS)
 ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"ActHeroesTreasureProxy=_RM
 "activity.actHeroesTreasure.ActHeroesTreasureProxy"RewardPreviewCell2=_RM"activity.actHeroesTreasure.ActHeroesTreasureItem"

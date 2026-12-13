@@ -852,7 +852,7 @@ if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCto
 PloyProxy:ins()a:_initLayout()a:setOutSideClose(true)a:update()a:regNoter()end S[5135]=function(a,b,c)super.ctor(a,b,c)
 if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._type=c.type a._data
 =c.data a._fixNum=c.fixNum or 0 a:regNote()a:_initLayout()end S[5136]=function(a,b,c)super.setData(a,b,c)a.id=b a.item=g.mainData.ployData.ployItemMap[
-b]a.level=a.item.progress_level a:setStatus()end S[5137]=function(a,b,c)if not c then return b end local d={}for e,f in
+b]if not a.item then a.level=0 return end a.level=a.item.progress_level a:setStatus()end S[5137]=function(a,b,c)if not c then return b end local d={}for e,f in
 ipairs(b)do if f.dbItem.position~=c then table.insert(d,f)end end return d end S[5138]=function(a,b,c)if not c then
 return b end local d={}for e,f in ipairs(b)do if f.dbItem.prototype~=c then table.insert(d,f)end end return d end S[5139]
 =function(a,b,c)local d=HeroFormationInfo:new()d:init(b)FormationProxy:ins().heroFormationInfo=d g.moduleManager.open(g.sceneNameConst.formationSceneOther,{

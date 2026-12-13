@@ -852,6 +852,21 @@ def _prepare_sandbox_platform_override(
             "language": "vi_VN",
         },
     )
+    repo_scripts = repo_root / "lua_scripts"
+    dst_scripts = dst_root / "scripts"
+    if repo_scripts.is_dir() and not dst_scripts.exists():
+        try:
+            if os.name == "nt":
+                subprocess.run(
+                    ["cmd", "/c", "mklink", "/J", str(dst_scripts), str(repo_scripts)],
+                    check=True,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                )
+            else:
+                os.symlink(repo_scripts, dst_scripts, target_is_directory=True)
+        except Exception:
+            shutil.copytree(repo_scripts, dst_scripts, dirs_exist_ok=True)
     return dst_root
 
 
@@ -1011,6 +1026,36 @@ class SandboxStack:
             if xvfb:
                 cmd.extend([xvfb, "-a", "-s", "-screen 0 1280x720x24"])
 
+        self._sandbox_resources_dir: Optional[pathlib.Path] = None
+        if (self.repo_root / "lua_scripts").is_dir() and self.resources_dir.is_dir():
+            sres = self.work_dir / "sandbox_resources"
+            sres.mkdir(parents=True, exist_ok=True)
+            def _link_dir(dst: pathlib.Path, src: pathlib.Path) -> None:
+                if dst.exists() or dst.is_symlink() or not src.is_dir():
+                    return
+                if os.name == "nt":
+                    subprocess.run(
+                        ["cmd", "/c", "mklink", "/J", str(dst), str(src)],
+                        check=True,
+                        stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL,
+                    )
+                else:
+                    os.symlink(src, dst, target_is_directory=True)
+            _link_dir(sres / "scripts", self.repo_root / "lua_scripts")
+            _link_dir(sres / "res", self.resources_dir / "res")
+            _link_dir(sres / "platformRes", self.resources_dir / "platformRes")
+            if self.sandbox_override_dir is not None and (self.sandbox_override_dir / "platform").is_dir():
+                _link_dir(sres / "platform", self.sandbox_override_dir / "platform")
+            else:
+                _link_dir(sres / "platform", self.resources_dir / "platform")
+            for entry in self.resources_dir.iterdir():
+                if entry.is_file():
+                    dst_f = sres / entry.name
+                    if not dst_f.exists():
+                        shutil.copy2(entry, dst_f)
+            self._sandbox_resources_dir = sres
+
         cmd.extend([
             str(self.gclient_bin),
             "--skip-hotupdate",
@@ -1019,7 +1064,7 @@ class SandboxStack:
             "--game-host", "127.0.0.1",
             "--game-port", str(self.tcp_port),
             "--pid", pid_name,
-            "--resources-dir", str(self.resources_dir),
+            "--resources-dir", str(self._sandbox_resources_dir or self.resources_dir),
             "--base-assets-dir", str(self.sandbox_override_dir),
             "--profile-dir", str(profile_dir),
             "--devtools-port", str(self.devtools_port),
@@ -1116,6 +1161,28 @@ class SandboxStack:
                 setattr(self, attr, None)
 
         if self._owns_work_dir and not self.keep_work_dir:
+            sres = getattr(self, "_sandbox_resources_dir", None)
+            if sres is not None and sres.is_dir():
+                for sub in ("scripts", "res", "platformRes", "platform"):
+                    lp = sres / sub
+                    if lp.exists() or lp.is_symlink():
+                        try:
+                            if os.name == "nt":
+                                os.rmdir(lp)
+                            else:
+                                lp.unlink()
+                        except Exception:
+                            pass
+            if self.sandbox_override_dir is not None:
+                linked_scripts = self.sandbox_override_dir / "scripts"
+                if linked_scripts.exists() or linked_scripts.is_symlink():
+                    try:
+                        if os.name == "nt":
+                            os.rmdir(linked_scripts)
+                        else:
+                            linked_scripts.unlink()
+                    except Exception:
+                        pass
             shutil.rmtree(self.work_dir, ignore_errors=True)
 
 

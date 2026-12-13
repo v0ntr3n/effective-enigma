@@ -78,7 +78,7 @@ creatDragTemp(a,b)local c=HalidomIdleDragSlotItem:new()c:setData(b)c:setAnchorPo
 "showAttrTips",2,"recvReward",5963)function createEventTable(a)local b={}b["Button_back"]=function()a:close()end b[
 "Button_state"]=function()g.moduleManager.open(g.panelNameConst.introductionPanel,162)end b["Button_weekCrad"]=function()g.
 moduleManager.open(g.panelNameConst.halidomIdleWeekCradPanel,{cbFun=function()a:resetWeekCradRed()end})end b["Button_preview"
-]=function()a.previewUI:resetData()a.previewUIIsShow=not a.previewUIIsShow a.previewUI:setVisible(a.previewUIIsShow)end b[
+]=function()if a.previewUI then a.previewUI:resetData()a.previewUIIsShow=not a.previewUIIsShow a.previewUI:setVisible(a.previewUIIsShow)end end b[
 "Button_fast_returns"]=function()a.proxy:quickRecvReward()end b["Button_get"]=function()a:recvReward()end return b end
 function createTabSound(a)local b={}b["Button_back"]=g.soundConst.SOUND_UI_NORMAL_BACK b["Button_state"]=g.soundConst.
 SOUND_UI_NORMAL_CLICK b["Button_weekCrad"]=g.soundConst.SOUND_UI_NORMAL_CLICK b["Button_preview"]=g.soundConst.
@@ -130,7 +130,7 @@ CS_HALIDOMCOLLECTION_RECVREWARD,d,{})end function onRecvReward(a,b,c,d,e)g.mainD
 onRecvCardDailyReward(a,b,c,d)if b=="ok"then g.rewardManager:addRewardsByFixTb(a._dbWeeklyReader.daily_reward,false)g.
 moduleManager.open(g.panelNameConst.gainItemListInfoPanel,a._dbWeeklyReader.daily_reward)g.mainData.halidomIdleData.
 card_daily_reward=true a.checkRedPoint=true if d then d()end else g.alertSuspend:showAlert(lang("translate_3373"))end end
-function quickRecvReward(a)local b=g.mainData.halidomIdleData.fast_recv if b<1 then g.alertSuspend:showAlert(lang(
+function quickRecvReward(a)local b=tonumber(g.mainData.halidomIdleData and g.mainData.halidomIdleData.fast_recv)or 0 if b<1 then g.alertSuspend:showAlert(lang(
 "translate_4506"))return end local c=function(b,c)a:onQuickRecvReward(b,c)end g.network:sendMsg(g.netConst.
 CS_HALIDOMCOLLECTION_QUICKRECVREWARD,c)end function onQuickRecvReward(a,b,c)g.mainData.halidomIdleData.fast_recv=g.mainData.
 halidomIdleData.fast_recv-1 a.checkRedPoint=true g.rewardManager:addRewardsByFixTb(b["reward"],false)g.moduleManager.open(g.

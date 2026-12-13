@@ -502,7 +502,7 @@ end S[2901]=function(a)a.heroListSlot=HeroListSlot:new()a.heroListSlot:regUI(a.p
 "ListView_information")end S[2905]=function(a)a.panel=g.baseJsonUI:new("UI_mythicalAnimal_info_bg")a.listView=a.panel:getUIByName(
 "ListView_3")end S[2906]=function(a)a.pl_progress1:setVisible(false)a.pl_progress2:setVisible(false)a.pl_progress3:setVisible(
 false)end S[2907]=function(a)a.proxy:getBuffRecord(function(...)g.moduleManager.open(g.panelNameConst.unifyWorldAllbrowsingPanel)
-end)end S[2908]=function(a)a.proxy:ployCompose(a.item.dbItem.id,function()a:setItem()end)end S[2909]=function(a)a.proxy=
+end)end S[2908]=function(a)if not a.item or not a.item.dbItem then return end a.proxy:ployCompose(a.item.dbItem.id,function()a:setItem()end)end S[2909]=function(a)a.proxy=
 FormationProxy:ins()a.isAttrMode=false a:regNote()a:initLayout()end S[2910]=function(a)a.proxy=OpenFuncProxy:ins()a:initlayout()
 a:initList()a:setData()end S[2911]=function(a)a.proxy=nil if a._listViewAdapter then a._listViewAdapter:dispose()end
 super.dispose(a)end S[2912]=function(a)a:_removeNote()if a._heroIcon then a._heroIcon:dispose()end super.dispose(a)end S[

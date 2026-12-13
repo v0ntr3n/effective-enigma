@@ -192,7 +192,7 @@ in ipairs(r)do table.insert(b,w)end for x,y in ipairs(n)do table.insert(b,y)end 
 ],B[2],B[3],icon_type=g.priceTypeConst.TYPE_5}local D={reward=C,max=#b,type=1,isShowName=true}table.insert(z,D)end return z
 end _B(_M,"updateRewardList",1805,"getListData",7381,"sortRewardDataList",5232,"rewardSuccess",189)function onClickTabButton(
 a,b)a._cur_type=b a:updateLayout()end function checkReward(a)g.moduleManager.open(g.panelNameConst.actSixYearFundPreviewPanel
-,a._cur_type)end _B(_M,"gotoBuy",6750)function buyRewardHandler(a)local b=a._proxy:getDbReader()local c=b:getRowById(1)local
+,a._cur_type)end _B(_M,"gotoBuy",6750)function buyRewardHandler(a)local b=a._proxy:getDbReader()if not b then return end local c=b:getRowById(1)if not c then return end local
 d=c["allbuy_reward"]local e=c["allbuy_type"]if g.util:checkBagsFullByRewards(d)then return end local f={}f["reward"]=d f[
 "can_get"]=a._proxy:checkCanGetBoxReward()f["is_receive"]=a._proxy:getBoxRewardIsGet()f["allbuy_type"]=e f["call_back"]=
 function()if e==2 then g.moduleManager.open(g.panelNameConst.bagItemChoosePanel,{data=d,sureCb=function(b)a:onChooseCall({

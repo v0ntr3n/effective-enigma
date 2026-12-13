@@ -857,8 +857,8 @@ mainData.userdata.level<a.functionNodeConfig.require_lv then return false end lo
 _hasInitDataDBReader=true end function initConfigDBReader(a)a.functionNodeConfig=g.databaseManager.openSwitchReader:
 getInfoById(g.openSwitchConst.NODE_221)local b=g.festivalManager:getDb(g.festivalConst.ACTIVITY_ACTIVE_TASK_SHOP)a.
 timeConfig={}a.timeConfig.startTime=b.startTime a.timeConfig.endTime=b.endTime a.timeConfig.needOpenTime=b.needOpenTime
-a._hasInitConfigDBReader=true end function getAllTaskIdByType(a,b)local c=a.dbReader:getIdsByConditionStr(string.format(
-'taskType = "%d"',b))return c or{}end function getTaskDBData(a,b,c)local d=a.dbReader:getRowById(c)or{}if d=={}then
+a._hasInitConfigDBReader=true end function getAllTaskIdByType(a,b)if not a.dbReader then a:initDataDBReader()end if not a.dbReader then return{}end local c=a.dbReader:getIdsByConditionStr(string.format(
+'taskType = "%d"',b))return c or{}end function getTaskDBData(a,b,c)if not a.dbReader then a:initDataDBReader()end if not a.dbReader then return{}end local d=a.dbReader:getRowById(c)or{}if d=={}then
 print(c)end return d end function getTaskInfo(a,b,c)local d=a:getTaskDBData(b,c)if not a:hasTaskFinished(b,c)then d.
 state=STATE_UNDONE else d.state=STATE_DONE if a:hasTaskReceived(b,c)then d.state=STATE_RECEIVED end end return d end
 function getAllTaskInfo(a,b)local c=a:getAllTaskIdByType(b)local d={}local e={}for f,g in ipairs(c)do local h=a:
@@ -868,9 +868,9 @@ if b==TASK_DAILY then d=tonumber(g.mainData.userdata:getExecution())or 0 if d<c 
 >c then e=d-c end end Logger.showTrace("乐赏锦城任务数据：体力/积分变化 - "..b,{c,e,d})a.taskPoint=a.taskPoint or{}a.curPoint=a.curPoint or{}a.taskPoint[b]=(tonumber(a.taskPoint[b])or 0)+e a.curPoint[b]=d
 sendNotification(g.noteConst.NOTE_ACTIVE_TASK_SHOP_REFRESH_MAIN)a:refreshRedpoint()end function executionChange(a,b)a:
 refreshCurPointByType(TASK_DAILY)end function taskPointChange(a,b)a:refreshCurPointByType(TASK_ACT)end function
-getCurPointByType(a,b)return a.taskPoint[b]or 0 end function hasTaskFinished(a,b,c)local d=a:getTaskDBData(b,c).num or 0
-local e=a.taskPoint[b]or 0 return e>=d end function hasTaskReceived(a,b,c)local d=tonumber(b)or 1 local e=a.
-rewardReceiveState[d][tostring(c)]return e end function receiveTaskReward(a,b,c,d)a.rewardReceiveState[b][tostring(c)]=
+getCurPointByType(a,b)return(a.taskPoint and a.taskPoint[b])or 0 end function hasTaskFinished(a,b,c)local d=a:getTaskDBData(b,c).num or 0
+local e=(a.taskPoint and a.taskPoint[b])or 0 return e>=d end function hasTaskReceived(a,b,c)local d=tonumber(b)or 1 local st=a.
+rewardReceiveState and a.rewardReceiveState[d]return st and st[tostring(c)]or false end function receiveTaskReward(a,b,c,d)a.rewardReceiveState=a.rewardReceiveState or{}a.rewardReceiveState[b]=a.rewardReceiveState[b]or{}a.rewardReceiveState[b][tostring(c)]=
 true local e=a:getTaskDBData(b,c).reward if d then local f=e[1][3]if f~=d then Logger.showTrace(string.format(
 "前后端惠购券数量不一致，前端变化：%d，后端变化：%d",f,d))end end a:refreshRedpoint()return e end function _switchNodeOpen(a,b)local c=b.data
 for d,e in pairs(c)do if e==g.openSwitchConst.NODE_221 then Logger.showTrace("乐赏锦城：_switchNodeOpen")end end end function

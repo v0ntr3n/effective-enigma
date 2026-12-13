@@ -722,6 +722,14 @@ class BlindSession:
         )
 
     def boot_and_seed(self, uname: str, gm_cmds: Optional[List[str]] = None) -> None:
+        ready_deadline = time.time() + 25.0
+        st: Dict[str, Any] = {}
+        while time.time() < ready_deadline:
+            st_resp = self.client.call("get_state", timeout=5.0)
+            if st_resp.get("error") != "ui_autotest_not_loaded":
+                st = st_resp.get("result") or {}
+                break
+            time.sleep(0.25)
         if self.turbo:
             self.client.call(
                 "set_turbo_mode",
@@ -734,7 +742,6 @@ class BlindSession:
                 },
                 timeout=10.0,
             )
-        st = self.client.call("get_state").get("result") or {}
         if not st.get("uid"):
             resp = self.client.call("login_and_enter", {"uname": uname, "sex": 1, "timeout_ms": 45000}, timeout=55.0)
             if not resp.get("ok"):

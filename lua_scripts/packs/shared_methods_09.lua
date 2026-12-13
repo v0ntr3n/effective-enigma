@@ -1683,5 +1683,5 @@ function(a)local b=CCSizeMake(670,42)local c=CCSizeMake(b.width,b.height)a.input
 10,0))a.inputBgImg:addNode(a.inputBox)end S[6749]=function(a)local b=HeroProxy:ins().upgrade_limit local c=a.heroInfo[
 "quality"]if(b and b[c]and#a.heroInfo["record"]["hero_upgrade_ids"]>0)then a.button_herobreach:setVisible(true)local d=
 HeroProxy:ins():isHeroCanUpgrade(a.heroInfo)a.image_breachRed:setVisible(d)a:updateButtonPos(a.button_herobreach)else a.button_herobreach:setVisible(
-false)end end S[6750]=function(a)local b=a._proxy:getDbReader()local c=b:getRowById(1)local d=g.timeManager:getServerTime()
+false)end end S[6750]=function(a)local b=a._proxy:getDbReader()if not b then return end local c=b:getRowById(1)if not c then return end local d=g.timeManager:getServerTime()
 local e=g.timeUtil:getToday0AmTimeStamp(a._proxy:getOpenTime())local f=c["charge_time"]if d<(e+f*24*3600)then local cur=tonumber(a._cur_type)or 1 local row=b:getRowById(cur)or c local nb=math.max(10,(tonumber(row and row.price)or 30)*10)g.SDKUtil.pay(tostring(cur),tostring(nb),"04","WeekFund","NB","",{42,cur,nb})else g.alertSuspend:showAlert(lang("translate_1831"))end end

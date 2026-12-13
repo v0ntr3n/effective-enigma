@@ -305,11 +305,11 @@ function(ret,args)self:onFetchAllDamageReward(ret,allReward)end,{})end function 
 allReward)local rLevel=RebelData:getDRewardLevel()for k,order in ipairs(self._tmpData.enableOrders)do RebelData.damageRewardData[
 order][2]=1 end g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,allReward)g.rewardManager:addRewardsByFixTb(
 allReward,false)RebelData:rewardDataSort()RebelData._redPoint.damageReward:clearState()sendNotification(g.noteConst.REBEL_GET_DAMAGE_REWARD)
-sendNotification(g.noteConst.REBEL_DAMAGE_REWARD_RP)end function fetchAllRebelReward(self)local allReward={}for k,v in
-ipairs(self._tmpData.allRebelReward)do allReward=g.util:mergeTable(allReward,v.reward)end allReward=g.util:mergeRewards(
+sendNotification(g.noteConst.REBEL_DAMAGE_REWARD_RP)end function fetchAllRebelReward(self)local list=self._tmpData and self._tmpData.allRebelReward if type(list)~="table"or#list==0 then return end local allReward={}for k,v in
+ipairs(list)do allReward=g.util:mergeTable(allReward,v.reward)end allReward=g.util:mergeRewards(
 allReward)if g.util:checkBagsFullByRewards(allReward)then g.alertSuspend:showAlert(lang("rebel_1"))return end local
-involveRebelIndex=self._tmpData.involveRebelIndex local involveIds={}for i=1,#involveRebelIndex do table.insert(
-involveIds,self._mainData.rebel[involveRebelIndex[i]].id)end g.network:sendMsg(g.netConst.CS_REBEL_GET_ALL_REBEL_REWARD,
+involveRebelIndex=(self._tmpData and self._tmpData.involveRebelIndex)or{}local involveIds={}for i=1,#involveRebelIndex do local rb=self._mainData.rebel[involveRebelIndex[i]]if rb and rb.id then table.insert(
+involveIds,rb.id)end end g.network:sendMsg(g.netConst.CS_REBEL_GET_ALL_REBEL_REWARD,
 function(ret,args)self:onFetchAllRebelReward(ret,allReward)end,{involveIds})end function onFetchAllRebelReward(self,ret,
 allReward)g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,allReward)g.rewardManager:addRewardsByFixTb(
 allReward,false)local involveRebelIndex=self._tmpData.involveRebelIndex for i=#involveRebelIndex,1,-1 do table.remove(

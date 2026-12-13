@@ -70,8 +70,8 @@ end)end S[3818]=function(a)for b,c in ipairs(a.bookCells)do c:removeFromParentAn
 a)end S[3819]=function(a)for b,c in pairs(a.newHeroInfoMap)do c.isNew=nil a.newHeroInfoMap[b]=nil end a:checkIsNew()end
 S[3820]=function(a)for b,c in pairs(a.sellMap)do if c.dbItem.quality>g.itemQualityConst.ITEN_QUALITY_PURPLE then return
 true end end return false end S[3821]=function(a)if a._attrPanel==nil then a:createAttribute(a._data:getTotalAttr())else
-a:clearAttrPanel()a:addAttrPanel()end end S[3822]=function(a)if a._is_play_effect then return end if a.queue then a.queue.currentItem
-=a.queue.currentItem.next a:touchChangeGreatSeal()end end S[3823]=function(a)if a._is_play_effect then return end if a.queue
+a:clearAttrPanel()a:addAttrPanel()end end S[3822]=function(a)if a._is_play_effect then return end if a.queue and a.queue.currentItem then a.queue.currentItem
+=a.queue.currentItem.next a:touchChangeGreatSeal()end end S[3823]=function(a)if a._is_play_effect then return end if a.queue and a.queue.currentItem
 then a.queue.currentItem=a.queue.currentItem.pre a:touchChangeGreatSeal()end end S[3824]=function(a)if a._resourcesUI
 then a._resourcesUI:dispose()end a._resourcesUI=nil a.proxy.params=nil super.dispose(a)end S[3825]=function(a)if a._successSprite
 then a._successSprite:dispose()if a._successSprite:getParent()then a._successSprite:removeFromParentAndCleanup(true)end
@@ -838,7 +838,7 @@ if a.armature:getParent()then a.armature:removeFromParentAndCleanup(true)end a.a
 local b=CCArray:create()b:addObject(CCFadeTo:create(30/FrameRate,.7*255))a.lay_bg:runAction(CCSequence:create(b))end S[
 4493]=function(a)local b=ImageView:create()b:setAnchorPoint(ccp(0,0))b:setPosition(ccp(25,25))b:loadTexture(
 "jsonUI/publicSource/icon/public_icon_plus.png")return b end S[4494]=function(a)local b=a._data["tempItemType"]if g.priceTypeConst.HERO
-==b then a:addHeroIcon()elseif g.priceTypeConst.ITEM==b then a:addItemIcon()end end S[4495]=function(a)local b=a.item.dbItem.fragment_id[
+==b then a:addHeroIcon()elseif g.priceTypeConst.ITEM==b then a:addItemIcon()end end S[4495]=function(a)if not a.item or not a.item.dbItem or not a.item.dbItem.fragment_id or not a.item.dbItem.fragment_id[1]then return end local b=a.item.dbItem.fragment_id[
 1][1]g.moduleManager.open(g.panelNameConst.bagGuidePanel,{type="item",data=b})end S[4496]=function(a)local b=a:getCollectionFashionExStaticData()
 for c,d in ipairs(b)do if a:unlockFashionExById(d.id)then a:addCollectionAttr(d.active_attr_all)end end end S[4497]=
 function(a)local b=a:getCollectionGodArmStaticData()for c,d in ipairs(b)do if a:unlockGodArmById(d.id)then a:addCollectionAttr(
