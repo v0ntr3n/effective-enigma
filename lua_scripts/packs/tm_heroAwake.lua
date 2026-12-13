@@ -6,5 +6,5 @@ _P.rt _R("game/game_TM/modules_TM/heroAwake/HeroAwakeOkPanel",function(...)modul
 "uiModule.ResourcesFreeCombineUI"HeroAwakeUtil=_RT"heroAwake.HeroAwakeUtil"HeroProgressItemSlot=_RT
 "heroFormation.component.HeroProgressItemSlot"HeroProgressHeroSlot=_RT"heroFormation.component.HeroProgressHeroSlot"HeroProxy
 =_RT"hero.HeroProxy"ArmSucessEffectUtil=_RT"arm.ArmSucessEffectUtil"FormationTipUtil=_RT"heroFormation.FormationTipUtil"
-function addResourceUI(a,b)if(a._resourcesUI==nil)then a._resourcesUI=ResourcesUI:new()a:addChild(a._resourcesUI)a.
+function getMainData(a)return g.mainData_TM end function getPanelConst(a)return g.panelNameConst_TM end function getNoteConst(a)return g.noteConst_TM end _BT(_M,"regNote",1430)_BT(_M,"removeNote",841)function addResourceUI(a,b)if(a._resourcesUI==nil)then a._resourcesUI=ResourcesUI:new()a:addChild(a._resourcesUI)a.
 _resourcesUI:regInfo({g.priceTypeConst.COPPER,{g.priceTypeConst.ITEM,10031}})end end end)
