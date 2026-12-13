@@ -1100,6 +1100,10 @@ impl DotaTowerEngine {
             now_ts,
         )?;
         self.pending_battles.remove(&(player.uid, mode));
+        let prev_elite_max = self
+            .players
+            .get(&player.uid)
+            .map_or(0, |s| s.elite_max_layer);
         let st = self.players.entry(player.uid).or_default();
         match mode {
             0 => {
@@ -1117,6 +1121,9 @@ impl DotaTowerEngine {
                 st.purgatory_last_layer = layer_id;
                 st.purgatory_max_layer = st.purgatory_max_layer.max(layer_id);
             }
+        }
+        if mode == 1 && layer_id > prev_elite_max {
+            super::tower_ops::grant_dota_elite_first_reward(player, layer_id, now_ts, &mut pushes)?;
         }
         if let Some(field) = player.add_currency_by_price_type(10, 500 + u64::from(layer_id) * 50) {
             pushes.push(PlayerState::build_user_update_push([field], now_ts));
@@ -1826,18 +1833,13 @@ impl AwakeCopyEngine {
             ));
         }
 
-        let mut rewards = awake_row
-            .map(|r| authentic_triples_to_rewards(&r.rewards))
-            .unwrap_or_default();
-        if rewards.is_empty() {
-            rewards = vec![
-                RewardEntry::Copper(25_000),
-                RewardEntry::Item { tid: 17002, qty: 2 },
-            ];
-        } else {
-            rewards.push(RewardEntry::Copper(25_000));
-        }
-        let pushes = grant_rewards_to_player(player, &rewards, now_ts)?;
+        let was_passed = self
+            .passed
+            .get(&player.uid)
+            .is_some_and(|s| s.contains(&copy_id));
+        let (drop_dto, first_reward_dto, pushes) = super::tower_ops::grant_awake_copy_rewards(
+            was_passed, copy_id, awake_row, player, now_ts,
+        )?;
         self.left_attack_num.insert(player.uid, cur_atk - 1);
         self.passed.entry(player.uid).or_default().insert(copy_id);
         Ok((
@@ -1845,9 +1847,11 @@ impl AwakeCopyEngine {
                 ("ret", DtoValue::from("ok")),
                 ("result", DtoValue::from(1u32)),
                 ("isWin", DtoValue::from(true)),
+                ("is_first_pass", DtoValue::from(!was_passed)),
+                ("first_reward", DtoValue::Array(first_reward_dto)),
                 ("brid", DtoValue::from(brid)),
                 ("fightRet", DtoValue::Bytes(report_blob)),
-                ("drop", build_copy_drop_dto(&rewards)),
+                ("drop", drop_dto),
             ]),
             pushes,
         ))

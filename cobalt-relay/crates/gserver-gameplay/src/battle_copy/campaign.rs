@@ -68,7 +68,7 @@ const fn chapter_has_stages(chapter_id: u32, is_tm: bool) -> bool {
     }
 }
 
-const fn last_stage_for_chapter(chapter_id: u32, is_tm: bool) -> Option<u32> {
+pub(super) const fn last_stage_for_chapter(chapter_id: u32, is_tm: bool) -> Option<u32> {
     if is_tm && chapter_id >= 1001 && chapter_id <= 1150 {
         return Some(if chapter_id == 1111 {
             111_130
@@ -185,6 +185,7 @@ pub struct StageRecord {
 pub struct ChapterProgress {
     pub stages: BTreeMap<u32, StageRecord>,
     pub prize_mask: u32,
+    pub first_pass_claimed: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -778,7 +779,7 @@ impl CopyCampaignEngine {
         };
         let is_final_stage = last_stage_for_chapter(chapter_id, is_tm) == Some(copy_id);
         let mut unlocked_chapters = Vec::new();
-        let (chap_score, persisted_star_status) = {
+        let (chap_score, persisted_star_status, award_first_pass) = {
             let chapters = self.ensure_player_chapters(player.uid, is_tm, copy_type);
             let chap = chapters.entry(chapter_id).or_default();
             let rec = chap.stages.entry(copy_id).or_default();
@@ -794,6 +795,7 @@ impl CopyCampaignEngine {
             let persisted_mask = if chapter_id >= 2001 { rec.star_mask } else { 0 };
             rec.attacks_today += 1;
             let total_score: u32 = chap.stages.values().map(|s| s.stars).sum();
+            let should_fp = copy_type == 1 && is_final_stage && !chap.first_pass_claimed;
             if is_final_stage {
                 if let Some(next_chap) =
                     next_open_chapter_id(chapter_id).filter(|nc| !chapters.contains_key(nc))
@@ -802,7 +804,19 @@ impl CopyCampaignEngine {
                     unlocked_chapters.push(DtoValue::from(next_chap));
                 }
             }
-            (total_score, persisted_mask)
+            (total_score, persisted_mask, should_fp)
+        };
+        let star_fragment = if award_first_pass {
+            self.claim_chapter_first_pass(
+                player,
+                chapter_id,
+                copy_type,
+                is_tm,
+                now_ts,
+                &mut pushes,
+            )?
+        } else {
+            BTreeMap::new()
         };
 
         if !is_tm
@@ -842,7 +856,7 @@ impl CopyCampaignEngine {
             ("drop", drop_dto.clone()),
             ("reward", drop_dto),
             ("new_copy_or_base", DtoValue::Array(unlocked_chapters)),
-            ("star_fragment", DtoValue::Map(BTreeMap::new())),
+            ("star_fragment", DtoValue::Map(star_fragment)),
         ]);
         Ok((ret, pushes))
     }
@@ -1430,6 +1444,10 @@ impl CopyCampaignEngine {
                 chap_id.to_string(),
                 DtoValue::map([
                     ("prize_mask", DtoValue::from(chap.prize_mask)),
+                    (
+                        "first_pass_claimed",
+                        DtoValue::from(chap.first_pass_claimed),
+                    ),
                     ("stages", DtoValue::Map(stages_map)),
                 ]),
             );
@@ -1451,6 +1469,12 @@ impl CopyCampaignEngine {
                 let dst_chap = dst_chaps.entry(chap_id).or_default();
                 if let Some(pm) = chap_val.get("prize_mask").and_then(DtoValue::as_u32) {
                     dst_chap.prize_mask = pm;
+                }
+                if let Some(fp) = chap_val
+                    .get("first_pass_claimed")
+                    .and_then(DtoValue::as_bool)
+                {
+                    dst_chap.first_pass_claimed = fp;
                 }
                 if let Some(stages_map) = chap_val.get("stages").and_then(DtoValue::as_map) {
                     for (stage_k, rec_val) in stages_map {

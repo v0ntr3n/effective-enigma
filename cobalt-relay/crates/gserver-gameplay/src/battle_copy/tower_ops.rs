@@ -117,3 +117,158 @@ impl DotaTowerEngine {
         Ok((DtoValue::from("ok"), pushes))
     }
 }
+
+pub(super) fn grant_dota_elite_first_reward(
+    player: &mut PlayerState,
+    layer_id: u32,
+    now_ts: u64,
+    pushes: &mut Vec<PushPacket>,
+) -> Result<(), &'static str> {
+    let Some(row) = gserver_data::authentic_dota_elite_row(layer_id, player.is_tm) else {
+        return Ok(());
+    };
+    let first_rws = authentic_triples_to_rewards(&row.first_reward);
+    if !first_rws.is_empty() {
+        pushes.extend(grant_rewards_to_player(player, &first_rws, now_ts)?);
+    }
+    Ok(())
+}
+
+pub(super) fn grant_awake_copy_rewards(
+    was_passed: bool,
+    copy_id: u32,
+    awake_row: Option<&gserver_data::AuthenticModeRow>,
+    player: &mut PlayerState,
+    now_ts: u64,
+) -> Result<(DtoValue, Vec<DtoValue>, Vec<PushPacket>), &'static str> {
+    let mut rewards = awake_row
+        .map(|r| authentic_triples_to_rewards(&r.rewards))
+        .unwrap_or_default();
+    if rewards.is_empty() {
+        rewards = vec![
+            RewardEntry::Copper(25_000),
+            RewardEntry::Item { tid: 17002, qty: 2 },
+        ];
+    } else {
+        rewards.push(RewardEntry::Copper(25_000));
+    }
+    let mut all_to_grant = rewards.clone();
+    let mut first_reward_dto = Vec::new();
+    if !was_passed {
+        let triples = gserver_data::authentic_awake_first_reward(copy_id);
+        for t in triples {
+            first_reward_dto.push(DtoValue::array([
+                DtoValue::from(t.rtype),
+                DtoValue::from(t.id),
+                DtoValue::from(t.qty),
+            ]));
+        }
+        all_to_grant.extend(authentic_triples_to_rewards(triples));
+    }
+    let pushes = grant_rewards_to_player(player, &all_to_grant, now_ts)?;
+    Ok((build_copy_drop_dto(&rewards), first_reward_dto, pushes))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn strong_player(uid: u64, is_tm: bool) -> PlayerState {
+        let mut p = PlayerState::new(uid, "TowerHero", 1);
+        p.is_tm = is_tm;
+        p.level = 1;
+        for (slot, htid) in [(1usize, 401u32), (2, 101), (3, 201), (4, 301), (5, 204)] {
+            let hid = 100 + slot as u64;
+            let mut h = crate::player::HeroInstance::from_template(hid, htid, 200);
+            h.evolve_level = 15;
+            h.awake_level = 5;
+            p.roster.heroes.insert(hid, h);
+            p.roster.formation[slot] = hid;
+        }
+        for h in p.roster.heroes.values_mut() {
+            h.level = 200;
+            h.evolve_level = 15;
+            h.upgrade_level = 10;
+            h.hero_star_level = 5;
+            h.awake_rank = 5;
+            h.awake_level = 5;
+        }
+        p
+    }
+
+    #[test]
+    fn awake_copy_quick_battle_awards_first_reward_once() {
+        let ts = 1_797_600_000u64;
+        let mut awake = AwakeCopyEngine::default();
+        let mut copy = CopyCampaignEngine::new();
+        let mut p = strong_player(71_001, false);
+
+        // First clear of 500001 -> awards first_reward 4|10031|6 + regular reward
+        let (r1, _) = awake
+            .quick_battle(&mut p, 500_001, &mut copy, ts)
+            .expect("first clear ok");
+        assert_eq!(
+            r1.get("is_first_pass").and_then(DtoValue::as_bool),
+            Some(true)
+        );
+        let fr1 = r1
+            .get("first_reward")
+            .and_then(DtoValue::as_array)
+            .expect("first_reward array");
+        assert_eq!(fr1.len(), 1);
+        let qty_after_first = p.bag.count_by_tid(10_031);
+        assert!(qty_after_first >= 6, "must grant first_reward 10031 x 6");
+
+        // Repeat clear -> is_first_pass = false, first_reward = [], delta < 6
+        let (r2, _) = awake
+            .quick_battle(&mut p, 500_001, &mut copy, ts + 10)
+            .expect("repeat clear ok");
+        assert_eq!(
+            r2.get("is_first_pass").and_then(DtoValue::as_bool),
+            Some(false)
+        );
+        assert!(r2
+            .get("first_reward")
+            .and_then(DtoValue::as_array)
+            .is_some_and(<[DtoValue]>::is_empty));
+        let delta2 = p.bag.count_by_tid(10_031) - qty_after_first;
+        assert!(
+            delta2 < 6,
+            "repeat clear must not re-grant first_reward 10031 x 6, got +{delta2}"
+        );
+    }
+
+    #[test]
+    fn dota_elite_first_clear_grants_authentic_tower_coin_bonus_once() {
+        let ts = 1_797_600_200u64;
+        let mut copy = CopyCampaignEngine::new();
+
+        // Mainline Dota Elite layer 1: first_reward = 10|0|2000 (+ baseline 550 = 2550)
+        let mut dota_m = DotaTowerEngine::default();
+        let mut p_m = strong_player(71_002, false);
+        dota_m
+            .attack_mode(&p_m, 1, 1, false, &mut copy)
+            .expect("attack elite 1");
+        dota_m.pass(&mut p_m, 1, 1, true, ts).expect("pass elite 1");
+        assert_eq!(p_m.currency_by_price_type(10), 2_550);
+        // Repeat clear layer 1: only baseline 550, no extra 2000
+        dota_m
+            .attack_mode(&p_m, 1, 1, false, &mut copy)
+            .expect("repeat elite 1");
+        dota_m
+            .pass(&mut p_m, 1, 1, true, ts + 5)
+            .expect("repeat pass");
+        assert_eq!(p_m.currency_by_price_type(10), 3_100);
+
+        // Time Machine Dota Elite layer 1: first_reward = 10|0|30000 (+ baseline 550 = 30550)
+        let mut dota_tm = DotaTowerEngine::default();
+        let mut p_tm = strong_player(71_003, true);
+        dota_tm
+            .attack_mode(&p_tm, 1, 1, true, &mut copy)
+            .expect("tm attack elite 1");
+        dota_tm
+            .pass(&mut p_tm, 1, 1, true, ts)
+            .expect("tm pass elite 1");
+        assert_eq!(p_tm.currency_by_price_type(10), 30_550);
+    }
+}

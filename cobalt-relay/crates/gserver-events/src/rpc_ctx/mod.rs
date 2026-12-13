@@ -394,6 +394,32 @@ pub(crate) fn bag_delta_from_upserted(upserted: Vec<BagItem>) -> BagDelta {
     d
 }
 
+/// Grants authentic chapter first-pass rewards (`pillCopy` / `statueCopy` / `darkGoldCopy` /
+/// `heroLegendCopy`) onto a [`PlayerProfile`], merging any item additions into `delta`.
+pub(crate) fn grant_themed_copy_first_pass(
+    p: &mut PlayerProfile,
+    chapter_id: u32,
+    now_ts: u64,
+    delta: &mut BagDelta,
+) -> Result<bool, PlayerError> {
+    let triples = gserver_data::authentic_themed_copy_first_pass_reward(chapter_id);
+    if triples.is_empty() {
+        return Ok(false);
+    }
+    let mut granted = false;
+    for rw in triples {
+        if rw.rtype == 4 && rw.id > 0 && rw.qty > 0 {
+            let (_, d) = p.add_item_with_delta(rw.id, rw.qty as u32, now_ts)?;
+            delta.merge(d);
+            granted = true;
+        } else if let Some(ct) = gserver_player::CurrencyType::from_price_type(rw.rtype) {
+            p.grant_currency(ct, rw.qty, now_ts);
+            granted = true;
+        }
+    }
+    Ok(granted)
+}
+
 pub(crate) fn hero_wire_amf3(h: &HeroInstance) -> Value {
     let mut j = h.to_vnsg2_hero_info();
     if let PlayerJson::Object(ref mut m) = j {

@@ -1,34 +1,5 @@
 use super::*;
 
-fn ensure_ch_mut(
-    st: &mut BTreeMap<String, PlayerJson>,
-    ch: u32,
-) -> &mut BTreeMap<String, PlayerJson> {
-    st.entry("chapters".into())
-        .or_insert_with(PlayerJson::empty_object)
-        .as_object_mut()
-        .expect("obj")
-        .entry(ch.to_string())
-        .or_insert_with(PlayerJson::empty_object)
-        .as_object_mut()
-        .expect("obj")
-}
-
-fn ensure_sh_mut(
-    ch_obj: &mut BTreeMap<String, PlayerJson>,
-    sid: u32,
-) -> &mut BTreeMap<String, PlayerJson> {
-    ch_obj
-        .entry("strongholds".into())
-        .or_insert_with(PlayerJson::empty_object)
-        .as_object_mut()
-        .expect("obj")
-        .entry(sid.to_string())
-        .or_insert_with(PlayerJson::empty_object)
-        .as_object_mut()
-        .expect("obj")
-}
-
 pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> RpcResult {
     let uid = ctx.uid;
     let is_tm = ctx.is_tm;
@@ -420,6 +391,10 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                                     all_passed = false;
                                 }
                             }
+                            let prev_pass = ch_obj
+                                .get("is_pass")
+                                .and_then(PlayerJson::as_u64)
+                                .unwrap_or(0);
                             ch_obj.insert("star".into(), PlayerJson::from(total_stars));
                             ch_obj.insert("is_pass".into(), PlayerJson::from(u32::from(all_passed)));
                             p.grant_currency(CurrencyType::Copper, copper_gain, now_ts);
@@ -430,6 +405,9 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                             .saturating_mul(u64::from(p.level.max(1)));
                             p.grant_authentic_exp(stage_exp);
                             delta = p.add_item_with_delta(reward_tid, item_qty, now_ts)?.1;
+                            if all_passed && prev_pass == 0 {
+                                grant_themed_copy_first_pass(p, ch, now_ts, &mut delta)?;
+                            }
                         }
                         p.va_config.insert(state_key.clone(), PlayerJson::Object(pst));
                         Ok((delta, ()))

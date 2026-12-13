@@ -244,11 +244,17 @@ impl GameplayEngine {
         let out: Result<Option<DtoValue>, &'static str> = (|| {
             let ret: Result<DtoValue, &'static str> = match m {
                 // --- PvE Campaign Copy, TimeMachineCopy & Battle Record ---
-                rpc::COPY_GET_LIST | "timeMachineCopy.getList" => Ok(copy.get_list_ext(
-                    uid,
-                    req_pos_u32(req, 0, 1, "invalid_copy_type")?,
-                    is_tm || m == "timeMachineCopy.getList",
-                )),
+                rpc::COPY_GET_LIST | "timeMachineCopy.getList" => {
+                    let ctype = req_pos_u32(req, 0, 1, "invalid_copy_type")?;
+                    let eff_tm = is_tm || m == "timeMachineCopy.getList";
+                    if ctype == 1 {
+                        if let Some(p) = active_players.get_mut(&uid) {
+                            let bf = copy.backfill_first_pass_rewards(p, eff_tm, now_ts);
+                            client_pushes.extend(bf);
+                        }
+                    }
+                    Ok(copy.get_list_ext(uid, ctype, eff_tm))
+                }
                 rpc::COPY_GET_COPY | "timeMachineCopy.getCopy" => {
                     let ch = req_id_u32(req, 0, 1001);
                     if ch == 0 {

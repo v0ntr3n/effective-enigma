@@ -253,6 +253,7 @@ pub(super) fn try_handle(env: &mut WorldRpcEnv<'_>) -> Option<WorldRpcOutput> {
             let day_key = now_ts.saturating_add(7 * 3_600) / 86_400;
             let mut res_star = star_bits;
             let mut err_out: Option<&'static str> = None;
+            let mut fp_delta = gserver_player::BagDelta::new();
             let mut_res = env.store.mutate_player(uid, now_ts, |p| {
                 p.va_config.remove("hero_legend_last_sim");
                 let mut st = load_hero_legend_copy_state(Some(p), day_key);
@@ -262,6 +263,7 @@ pub(super) fn try_handle(env: &mut WorldRpcEnv<'_>) -> Option<WorldRpcOutput> {
                 }
                 st.attack_num = st.attack_num.saturating_add(1);
                 let ch = st.chapters.entry(chap_id).or_default();
+                let was_passed = ch.is_pass;
                 let s = ch.stronghs.entry(strongh_id).or_default();
                 s.is_pass = true;
                 s.star_status |= star_bits;
@@ -271,10 +273,12 @@ pub(super) fn try_handle(env: &mut WorldRpcEnv<'_>) -> Option<WorldRpcOutput> {
                     .values()
                     .map(|it| (it.star_status & 0b111).count_ones())
                     .sum();
+                let mut newly_passed = false;
                 if strongh_id % 100 >= 4
                     || ch.stronghs.values().filter(|it| it.is_pass).count() >= 4
                 {
                     ch.is_pass = true;
+                    newly_passed = !was_passed;
                     let next_chap = chap_id.saturating_add(1);
                     if next_chap <= 7050 {
                         st.chapters.entry(next_chap).or_default();
@@ -283,6 +287,14 @@ pub(super) fn try_handle(env: &mut WorldRpcEnv<'_>) -> Option<WorldRpcOutput> {
                 save_hero_legend_copy_state(p, &st);
                 p.grant_currency(CurrencyType::HeroLegendCoin, 50, now_ts);
                 p.grant_currency(CurrencyType::Copper, 15_000, now_ts);
+                if newly_passed {
+                    crate::rpc_ctx::grant_themed_copy_first_pass(
+                        p,
+                        chap_id,
+                        now_ts,
+                        &mut fp_delta,
+                    )?;
+                }
                 Ok(())
             });
             if let Some(code) = err_out {
@@ -300,6 +312,11 @@ pub(super) fn try_handle(env: &mut WorldRpcEnv<'_>) -> Option<WorldRpcOutput> {
                         ]),
                         now_i64,
                     );
+                    if let Some(bag_env) =
+                        crate::rpc_ctx::build_bag_delta_env(&fp_delta, env.is_tm_realm, now_i64)
+                    {
+                        reply.caller_envelopes.push(bag_env);
+                    }
                     if let Some(p) = env.store.get_player(uid) {
                         reply.caller_envelopes.push(crate::build_user_update_env(
                             p,

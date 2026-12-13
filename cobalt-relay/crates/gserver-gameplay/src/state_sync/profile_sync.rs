@@ -91,6 +91,7 @@ pub fn profile_to_gameplay_state_with_store(
     };
     gp.vip = profile.vip;
     gp.vip_exp = profile.vip_exp;
+    gp.destiny = profile.destiny;
     gp.is_recharge = profile.is_recharge;
     gp.gold_recharge_accum_all = profile.gold_recharge_accum_all;
 

@@ -265,3 +265,69 @@ fn shop_daily_rollover_preserves_only_ware_type_zero_lifetime_offers() {
     assert!(shop.buy(&mut p, 2, "0", 27, 27, 1, day_d1).is_ok());
     assert!(shop.buy(&mut p, 5, "0", 10, 10, 1, day_d1).is_ok());
 }
+
+#[test]
+fn mystery_shop_type_12_populates_all_4_faction_tabs_uses_hero_soul_and_auto_heals() {
+    use super::mystery_shop::mystery_ware_tab;
+
+    let ts = 1_797_600_000u64;
+    let mut shop = ShopEngine::new();
+    let mut p = PlayerState::new(920, "MysteryTester", 1);
+    p.level = 80;
+    p.hero_soul = 500;
+    p.gold = 500;
+
+    // 1. Fresh Shop Thần Bí (shop_type = 12) has 24 offers = 6 per faction tab (1..=4)
+    let info = shop.get_info_for_player(920, 12, false, 0, p.level, ts);
+    let goods = info
+        .get("goods_list")
+        .and_then(DtoValue::as_map)
+        .expect("goods_list map");
+    assert_eq!(goods.len(), 24, "Shop Thần Bí must have 24 offers");
+    let mut counts = [0usize; 5];
+    for offer in goods.values() {
+        let wid = offer.get("id").and_then(DtoValue::as_u32).expect("ware id");
+        let tab = mystery_ware_tab(wid).expect("mystery_ware tab");
+        counts[tab as usize] += 1;
+    }
+    assert_eq!(
+        &counts[1..=4],
+        &[6, 6, 6, 6],
+        "each faction tab must have 6 offers"
+    );
+
+    // 2. Refresh consumes 100 Hồn Ngọc (price_type 15) first and preserves 24 offers / 4 tabs
+    let (ref_dto, _) = shop.refresh(&mut p, 12, ts + 10).expect("refresh ok");
+    assert_eq!(p.hero_soul, 400, "refresh must deduct 100 Hồn Ngọc");
+    assert_eq!(
+        p.gold, 500,
+        "refresh must not spend Gold when Hồn Ngọc suffices"
+    );
+    let ref_goods = ref_dto
+        .get("goods_list")
+        .and_then(DtoValue::as_map)
+        .expect("refreshed goods_list");
+    assert_eq!(ref_goods.len(), 24);
+
+    // 3. Auto-heal legacy 6-offer single-tab sheet on get_info
+    if let Some(sheet) = shop.sheets.get_mut(&(920, 12)) {
+        sheet.offers.truncate(6);
+    }
+    let healed = shop.get_info_for_player(920, 12, false, 0, p.level, ts + 20);
+    let healed_goods = healed
+        .get("goods_list")
+        .and_then(DtoValue::as_map)
+        .expect("healed goods_list");
+    assert_eq!(
+        healed_goods.len(),
+        24,
+        "legacy 6-offer sheet must auto-heal to 24"
+    );
+    let mut healed_tabs = [0usize; 5];
+    for offer in healed_goods.values() {
+        let wid = offer.get("id").and_then(DtoValue::as_u32).unwrap();
+        let tab = mystery_ware_tab(wid).unwrap();
+        healed_tabs[tab as usize] += 1;
+    }
+    assert_eq!(&healed_tabs[1..=4], &[6, 6, 6, 6]);
+}

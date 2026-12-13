@@ -21,6 +21,7 @@ mod bootstrap;
 mod copy_and_social;
 mod cross_server_wars;
 mod daily_tasks;
+mod destiny_info;
 mod helpers;
 mod hero_legend;
 mod leaderboard_rankings;
@@ -63,6 +64,7 @@ pub struct WorldRpcEnv<'a> {
 
 pub fn try_handle_world_rpc(env: &mut WorldRpcEnv<'_>) -> Option<WorldRpcOutput> {
     copy_and_social::try_handle(env)
+        .or_else(|| destiny_info::try_handle(env))
         .or_else(|| leaderboard_rankings::try_handle(env))
         .or_else(|| cross_server_wars::try_handle(env))
         .or_else(|| hero_legend::try_handle(env))

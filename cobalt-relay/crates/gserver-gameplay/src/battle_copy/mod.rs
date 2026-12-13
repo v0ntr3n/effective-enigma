@@ -19,6 +19,7 @@ mod boss_rank;
 mod campaign;
 mod combat;
 mod combat_snapshot;
+mod copy_first_pass;
 mod daily_reset;
 mod star_eval;
 mod tm_systems;

@@ -4,6 +4,35 @@ use gserver_player::{CurrencyType, JsonValue as PlayerJson, PlayerProfile};
 use gserver_protocol::Value;
 use std::collections::BTreeMap;
 
+pub(super) fn ensure_ch_mut(
+    st: &mut BTreeMap<String, PlayerJson>,
+    ch: u32,
+) -> &mut BTreeMap<String, PlayerJson> {
+    st.entry("chapters".into())
+        .or_insert_with(PlayerJson::empty_object)
+        .as_object_mut()
+        .expect("obj")
+        .entry(ch.to_string())
+        .or_insert_with(PlayerJson::empty_object)
+        .as_object_mut()
+        .expect("obj")
+}
+
+pub(super) fn ensure_sh_mut(
+    ch_obj: &mut BTreeMap<String, PlayerJson>,
+    sid: u32,
+) -> &mut BTreeMap<String, PlayerJson> {
+    ch_obj
+        .entry("strongholds".into())
+        .or_insert_with(PlayerJson::empty_object)
+        .as_object_mut()
+        .expect("obj")
+        .entry(sid.to_string())
+        .or_insert_with(PlayerJson::empty_object)
+        .as_object_mut()
+        .expect("obj")
+}
+
 pub(super) fn animal_copy_neighbors(pos: u32) -> &'static [u32] {
     match pos {
         0 => &[1, 2, 3],

@@ -2,134 +2,23 @@
 //! and Companion Non-`BaseShopData` Shops (`timeMachineTrader.*`, `babeltowerShop.*`, Activity Shops).
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::OnceLock;
-
-use rustc_hash::{FxHashMap, FxHashSet};
 
 use crate::mail::{grant_rewards_to_player, RewardEntry};
 use crate::player::{BagDelta, BagState, PlayerState};
 use crate::protocol::{DtoValue, PushPacket};
 
+pub(super) use super::mystery_shop::is_static_lifetime_ware;
+use super::mystery_shop::{
+    auto_heal_mystery_sheet, catalog_rows_for_shop, generate_mystery_offers, shop_static_data,
+};
 use super::{
     config_for_shop_type, dto_u32_set, encode_refresh_cost_type_map, offer_from_static_row,
     parse_u32_set, shop_refresh_type_wire_key, PlayerShopSheet, Rng64, ShopCurrency, ShopNeedItem,
-    ShopOffer, ShopTypeConfig, StaticWareRow, INC_COMPASS, INC_EXP_BOOK, INC_PET_BOX,
-    INC_REBEL_TOKEN, INC_REVIVE, INC_STAMINA_PILL, SHOP_REFRESH_TOKEN_TID,
-    SHOP_REFRESH_TYPE_ADD_FREE, SHOP_REFRESH_TYPE_ITEM, SHOP_REFRESH_TYPE_MONEY,
-    VIP_BUY_BLUE_TREAS, VIP_BUY_EXP_BOOK, VIP_BUY_GOLD_BOX, VIP_BUY_PILL, VIP_BUY_REBEL,
+    ShopOffer, ShopTypeConfig, INC_COMPASS, INC_EXP_BOOK, INC_PET_BOX, INC_REBEL_TOKEN, INC_REVIVE,
+    INC_STAMINA_PILL, SHOP_REFRESH_TOKEN_TID, SHOP_REFRESH_TYPE_ADD_FREE, SHOP_REFRESH_TYPE_ITEM,
+    SHOP_REFRESH_TYPE_MONEY, VIP_BUY_BLUE_TREAS, VIP_BUY_EXP_BOOK, VIP_BUY_GOLD_BOX, VIP_BUY_PILL,
+    VIP_BUY_REBEL,
 };
-
-struct ShopStaticData {
-    wares: FxHashMap<(u32, bool, u32), StaticWareRow>,
-    lifetime_wares: FxHashSet<(u32, bool, u32)>,
-    catalogs: FxHashMap<u32, Vec<StaticWareRow>>,
-}
-
-pub(super) fn is_static_lifetime_ware(shop_type: u32, is_time_machine: bool, ware_id: u32) -> bool {
-    shop_static_data()
-        .lifetime_wares
-        .contains(&(shop_type, is_time_machine, ware_id))
-}
-
-fn shop_static_data() -> &'static ShopStaticData {
-    static DATA: OnceLock<ShopStaticData> = OnceLock::new();
-    DATA.get_or_init(|| {
-        let raw = crate::decode_zlib_str(include_bytes!("../data/shop_wares.tsv.zlib"));
-        let (wares_part, cat_part) = raw
-            .split_once("\n---CATALOG---\n")
-            .expect("catalog section in shop_wares.tsv.zlib");
-        let mut wares = FxHashMap::with_capacity_and_hasher(4096, Default::default());
-        let mut lifetime_wares = FxHashSet::with_capacity_and_hasher(128, Default::default());
-        for line in wares_part.lines() {
-            let mut it = line.split('\t');
-            let (
-                Some(st),
-                Some(tm),
-                Some(id),
-                Some(rt),
-                Some(tid),
-                Some(qty),
-                Some(pt),
-                Some(pr),
-                Some(lim),
-            ) = (
-                it.next().and_then(|s| s.parse().ok()),
-                it.next().and_then(|s| s.parse::<u8>().ok()),
-                it.next().and_then(|s| s.parse().ok()),
-                it.next().and_then(|s| s.parse().ok()),
-                it.next().and_then(|s| s.parse().ok()),
-                it.next().and_then(|s| s.parse().ok()),
-                it.next().and_then(|s| s.parse().ok()),
-                it.next().and_then(|s| s.parse().ok()),
-                it.next().and_then(|s| s.parse().ok()),
-            )
-            else {
-                continue;
-            };
-            let is_lifetime = it.next().and_then(|s| s.parse::<u8>().ok()).unwrap_or(0) != 0;
-            let key = (st, tm != 0, id);
-            wares.insert(key, (id, rt, tid, qty, pt, pr, lim, 0, 0, 0));
-            if is_lifetime {
-                lifetime_wares.insert(key);
-            }
-        }
-        let mut catalogs: FxHashMap<u32, Vec<StaticWareRow>> =
-            FxHashMap::with_capacity_and_hasher(32, Default::default());
-        for line in cat_part.lines() {
-            let mut it = line.split('\t');
-            let (
-                Some(ck),
-                Some(id),
-                Some(rt),
-                Some(tid),
-                Some(qty),
-                Some(pt),
-                Some(pr),
-                Some(lim),
-                Some(nk),
-                Some(ntid),
-                Some(nqty),
-            ) = (
-                it.next().and_then(|s| s.parse().ok()),
-                it.next().and_then(|s| s.parse().ok()),
-                it.next().and_then(|s| s.parse().ok()),
-                it.next().and_then(|s| s.parse().ok()),
-                it.next().and_then(|s| s.parse().ok()),
-                it.next().and_then(|s| s.parse().ok()),
-                it.next().and_then(|s| s.parse().ok()),
-                it.next().and_then(|s| s.parse().ok()),
-                it.next().and_then(|s| s.parse().ok()),
-                it.next().and_then(|s| s.parse().ok()),
-                it.next().and_then(|s| s.parse().ok()),
-            )
-            else {
-                continue;
-            };
-            catalogs
-                .entry(ck)
-                .or_default()
-                .push((id, rt, tid, qty, pt, pr, lim, nk, ntid, nqty));
-        }
-        ShopStaticData {
-            wares,
-            lifetime_wares,
-            catalogs,
-        }
-    })
-}
-
-fn catalog_rows_for_shop(shop_type: u32, is_time_machine: bool) -> &'static [StaticWareRow] {
-    let key = match (shop_type, is_time_machine) {
-        (7, true) => 107,
-        (11, _) | (18, _) => 18,
-        (st @ (2 | 3 | 5 | 7 | 9 | 10 | 12..=17 | 19..=32 | 34 | 35), _) => st,
-        _ => 2,
-    };
-    shop_static_data()
-        .catalogs
-        .get(&key)
-        .map_or(&[], Vec::as_slice)
-}
 
 fn build_gold_shop_offers() -> Vec<ShopOffer> {
     shop_static_data()
@@ -189,7 +78,12 @@ impl ShopEngine {
         }
     }
 
-    fn generate_offers(rng: &mut Rng64, shop_type: u32, is_time_machine: bool) -> Vec<ShopOffer> {
+    fn generate_offers(
+        rng: &mut Rng64,
+        shop_type: u32,
+        is_time_machine: bool,
+        player_level: u32,
+    ) -> Vec<ShopOffer> {
         if shop_type == 1 {
             return vec![
                 offer_from_static_row(1, (101, 4, 16011, 1, 1, 10_000, 5, 0, 0, 0)),
@@ -205,6 +99,14 @@ impl ShopEngine {
         }
         let cfg = config_for_shop_type(shop_type);
         let pool = catalog_rows_for_shop(shop_type, is_time_machine);
+        if shop_type == 12 {
+            return generate_mystery_offers(
+                rng,
+                pool,
+                &shop_static_data().mystery_meta,
+                player_level,
+            );
+        }
         if cfg.is_random_refresh && pool.len() > cfg.slot_count && cfg.slot_count > 0 {
             let start = rng.gen_below(pool.len() as u32) as usize;
             return (0..cfg.slot_count)
@@ -260,6 +162,17 @@ impl ShopEngine {
         is_time_machine: bool,
         now_ts: u64,
     ) -> &mut PlayerShopSheet {
+        self.ensure_sheet_for_level(uid, shop_type, is_time_machine, 60, now_ts)
+    }
+
+    pub(super) fn ensure_sheet_for_level(
+        &mut self,
+        uid: u64,
+        shop_type: u32,
+        is_time_machine: bool,
+        player_level: u32,
+        now_ts: u64,
+    ) -> &mut PlayerShopSheet {
         let key = Self::sheet_map_key(shop_type, is_time_machine);
         let cfg = config_for_shop_type(shop_type);
         let (rng, seq) = (&mut self.rng, &mut self.seq);
@@ -285,11 +198,20 @@ impl ShopEngine {
                 quick_buy_coin_type: 0,
                 quick_buy_gold_limit: 0,
                 quick_buy_consume: Vec::new(),
-                offers: Self::generate_offers(rng, shop_type, is_time_machine),
+                offers: Self::generate_offers(rng, shop_type, is_time_machine, player_level),
             }
         });
         Self::rollover_sheet_if_new_day(sheet, cfg, now_ts);
         Self::normalize_free_timer(sheet, cfg, now_ts);
+        if shop_type == 12 {
+            auto_heal_mystery_sheet(
+                sheet,
+                rng,
+                catalog_rows_for_shop(12, is_time_machine),
+                &shop_static_data().mystery_meta,
+                player_level,
+            );
+        }
         sheet
     }
 
@@ -349,8 +271,21 @@ impl ShopEngine {
         vip: u32,
         now_ts: u64,
     ) -> DtoValue {
+        self.get_info_for_player(uid, shop_type, is_time_machine, vip, 60, now_ts)
+    }
+
+    pub fn get_info_for_player(
+        &mut self,
+        uid: u64,
+        shop_type: u32,
+        is_time_machine: bool,
+        vip: u32,
+        player_level: u32,
+        now_ts: u64,
+    ) -> DtoValue {
         let cfg = config_for_shop_type(shop_type);
-        let sheet = self.ensure_sheet_ext(uid, shop_type, is_time_machine, now_ts);
+        let sheet =
+            self.ensure_sheet_for_level(uid, shop_type, is_time_machine, player_level, now_ts);
         let wire_goods_key = if shop_type == 1 && sheet.refresh_epoch == 0 {
             DtoValue::from(sheet.goods_key.as_str())
         } else {
@@ -730,7 +665,8 @@ impl ShopEngine {
 
         self.seq += 1;
         let next_seq = self.seq;
-        let new_offers = Self::generate_offers(&mut self.rng, shop_type, is_time_machine);
+        let new_offers =
+            Self::generate_offers(&mut self.rng, shop_type, is_time_machine, player.level);
         let sheet = self.ensure_sheet_ext(player.uid, shop_type, is_time_machine, now_ts);
         sheet.refresh_epoch = next_seq;
         sheet.goods_key_int = 1;

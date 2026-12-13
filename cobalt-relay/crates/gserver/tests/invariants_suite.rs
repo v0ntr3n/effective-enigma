@@ -1784,3 +1784,226 @@ fn invariant_6_embedded_official_bxh_snapshot_end_to_end() {
         assert!(r.get_field("self").is_some(), "{rpc} must inject self");
     }
 }
+
+// ============================================================================
+// INVARIANT 7: Shop Thần Bí (24/4-tab), Thiên Mệnh Real Graph & Copy First-Clear (#471)
+// ============================================================================
+#[test]
+fn invariant_7_mystery_shop_destiny_and_copy_first_clear() {
+    let dir = TempDirGuard::new("inv7_mystery_destiny_fp");
+    let cfg = direct_cfg(dir.path.clone());
+    let ts: u64 = 1_797_650_000;
+    let pid = "inv7_tester_pid";
+    let mut c = DirectWorldClient::open(cfg.clone());
+    let uid = c.login_new(pid, "DestinyHero", ts);
+    c.flush();
+
+    // Seed level 150, strong 5-hero squad, Hồn Ngọc, Thiên Mệnh items 12001/12002/12003, execution
+    mutate_db_offline(&dir.path, uid, ts + 1, |p| {
+        p.level = 150;
+        p.grant_currency(CurrencyType::Gold, 10_000, ts + 1);
+        p.grant_currency(CurrencyType::HeroSoul, 500, ts + 1);
+        p.grant_currency(CurrencyType::Execution, 200, ts + 1);
+        p.add_item_with_delta(12_001, 1, ts + 1)?;
+        p.add_item_with_delta(12_002, 1, ts + 1)?;
+        p.add_item_with_delta(12_003, 1, ts + 1)?;
+        for (slot, htid) in [(2u8, 401u32), (3, 101), (4, 201), (5, 301)] {
+            let hid = p.summon_hero(htid, 150)?;
+            p.formation.position.insert(slot, hid);
+            p.formation.grid_formation.insert(slot, hid);
+        }
+        for h in p.heroes.values_mut() {
+            h.level = 200;
+            h.evolve_level = 15;
+            h.awake_level = 5;
+            h.gold_rank = 5;
+            h.gold_level = 5;
+            h.dark_gold_rank = 5;
+            h.purple_gold_rank = 5;
+            h.color_gold_rank = 5;
+            h.iron_gold_rank = 5;
+        }
+        p.recalculate_fight_force();
+        Ok(())
+    });
+
+    {
+        let mut c = DirectWorldClient::open(cfg.clone());
+        c.relogin(pid, uid, ts + 2);
+
+        // 1. Shop Thần Bí (shop_type = 12) returns 24 offers (6 x 4 faction tabs)
+        let sh12 = c.ok("shop.getInfo", vargs![12], ts + 3);
+        let goods_len = match sh12.get_field("goods_list") {
+            Some(Value::Array { assoc, dense }) => assoc.len() + dense.len(),
+            Some(Value::Object(obj)) => obj.sealed_members.len() + obj.dynamic_members.len(),
+            _ => 0,
+        };
+        assert_eq!(
+            goods_len, 24,
+            "shop_type 12 must serve 24 offers across 4 tabs"
+        );
+
+        // 2. Mainline Destiny real chain: 1002 (consumes 12001) -> 1004 (0-cost milestone, utid 1->3)
+        //    -> oneKeyAddNode(2002) lights 2002 (12002) + 2003 (12003) + 2004 (0-cost milestone)!
+        let d1 = c.ok("destiny.addNode", vargs![1002], ts + 4);
+        assert_eq!(d1.i64("destiny"), Some(1002));
+        let d2 = c.ok("destiny.addNode", vargs![1004], ts + 5);
+        assert_eq!(d2.i64("destiny"), Some(1004));
+        let u_after_1004 = c.ok("user.getUser", vec![], ts + 6);
+        assert_eq!(
+            u_after_1004.i64("utid"),
+            Some(3),
+            "node 1004 upgrades male utid 1 -> 3"
+        );
+        let d_qk = c.ok("destiny.oneKeyAddNode", vargs![2002], ts + 7);
+        assert_eq!(
+            d_qk.as_i64(),
+            Some(2004),
+            "oneKeyAddNode lights 2002 -> 2003 -> 2004"
+        );
+        let d_info = c.ok("destiny.getDestinyInfo", vec![], ts + 8);
+        assert_eq!(d_info.i64("1"), Some(2004));
+
+        // 3. Time Machine `newDestiny.addNode` + `newDestiny.oneKeyAddNode`
+        c.ok("tmUser.createUser", vargs![102], ts + 9);
+        c.ok("tmUser.enter", vec![], ts + 10);
+        c.flush();
+    }
+    mutate_db_realm_offline(&dir.path, uid, Realm::TimeMachine, ts + 11, |p| {
+        p.add_item_with_delta(12_001, 1, ts + 11)?;
+        p.add_item_with_delta(12_002, 1, ts + 11)?;
+        Ok(())
+    });
+    {
+        let mut c = DirectWorldClient::open(cfg.clone());
+        c.relogin(pid, uid, ts + 12);
+        c.ok("tmUser.enter", vec![], ts + 13);
+        let tm_qk = c.ok("newDestiny.oneKeyAddNode", vargs![1002], ts + 14);
+        assert_eq!(
+            tm_qk.as_i64(),
+            Some(2002),
+            "TM newDestiny.oneKeyAddNode lights 1002 -> 1004 -> 2002"
+        );
+
+        // 4. Themed copy (`pillCopy` 9001) & `heroLegendCopy` (7001) first-clear rewards
+        c.ok("tmUser.leave", vec![], ts + 15);
+        c.ok("pillCopy.buyAttackTimes", vargs![2], ts + 16);
+        let win_rep = Value::ByteArray(
+            gserver_protocol::amf3::encode(&tmap!(
+                "appraisal" => 100,
+                "round" => 1,
+                "heroResoultInfo" => Value::dense_array(vec![tmap!(
+                    "team1" => Value::dense_array(vec![tmap!(
+                        "hid" => 1,
+                        "hp" => 1000,
+                        "maxHp" => 1000,
+                    )]),
+                )]),
+            ))
+            .expect("encode win rep"),
+        );
+        for s in 1..=4i32 {
+            let sid = 900_100 + s;
+            c.ok("pillCopy.attack", vargs![9001, sid], ts + 17 + s as u64);
+            let pr = c.ok(
+                "pillCopy.pass",
+                vec![Value::Int(9001), Value::Int(sid), win_rep.clone()],
+                ts + 22 + s as u64,
+            );
+            assert_eq!(pr.i64("battle_result"), Some(1), "pillCopy {sid} must win");
+        }
+        c.ok("heroLegendCopy.attack", vargs![7001, 700_104], ts + 30);
+        let hlr = c.ok("heroLegendCopy.pass", vargs![7001, 700_104, 7], ts + 31);
+        assert_eq!(
+            hlr.i64("battle_result"),
+            Some(1),
+            "heroLegendCopy 700104 must win"
+        );
+        c.flush();
+    }
+
+    read_db_offline(&dir.path, |store| {
+        let mp = store.get_main_player(uid).expect("main player");
+        assert_eq!(mp.destiny, 2004);
+        assert_eq!(mp.inventory.count_by_template(12_001), 0);
+        assert_eq!(mp.inventory.count_by_template(12_002), 0);
+        assert_eq!(mp.inventory.count_by_template(12_003), 0);
+        // pillCopy 9001 reward_1 = 4|19013|300 ~ 4|18229|5
+        assert_eq!(mp.inventory.count_by_template(19_013), 300);
+        assert_eq!(mp.inventory.count_by_template(18_229), 5);
+        // heroLegendCopy 7001 reward_1 = 4|39001|1
+        assert_eq!(mp.inventory.count_by_template(39_001), 1);
+        let tp = mp.tm_profile.as_deref().expect("tm profile");
+        assert_eq!(tp.destiny, 2002);
+        assert_eq!(tp.utid, 3);
+        assert!(!mp.raffle_state.contains_key("gp_copy"));
+    });
+
+    // 5. Cold-restart idempotency for `destiny.getDestinyInfo` backfill (#475/#477):
+    //    Seed legacy cleared Mainline chapter 1004 (`100410`, stars=3, first_pass_claimed=false)
+    //    directly in `copy_progress` -> first `destiny.getDestinyInfo` grants `12004 x 1` and
+    //    persists `first_pass_claimed=true` into `copy_progress` (never `raffle_state["gp_copy"]`).
+    //    After spending `12004` and cold-restarting a fresh engine, a second `destiny.getDestinyInfo`
+    //    must NOT re-grant `12004`!
+    mutate_db_offline(&dir.path, uid, ts + 40, |p| {
+        let mut stage_rec = std::collections::BTreeMap::new();
+        stage_rec.insert("stars".to_string(), PlayerJson::from(3u32));
+        let mut stages = std::collections::BTreeMap::new();
+        stages.insert("100410".to_string(), PlayerJson::Object(stage_rec));
+        let mut ch1004 = std::collections::BTreeMap::new();
+        ch1004.insert("prize_mask".to_string(), PlayerJson::from(0u32));
+        ch1004.insert("stages".to_string(), PlayerJson::Object(stages));
+        let mut type1 = std::collections::BTreeMap::new();
+        type1.insert("1004".to_string(), PlayerJson::Object(ch1004));
+        p.copy_progress
+            .insert("1".to_string(), PlayerJson::Object(type1));
+        Ok(())
+    });
+    {
+        let mut c = DirectWorldClient::open(cfg.clone());
+        c.relogin(pid, uid, ts + 41);
+        let d_bf = c.ok("destiny.getDestinyInfo", vec![], ts + 42);
+        assert_eq!(d_bf.i64("1"), Some(2004));
+        c.flush();
+    }
+    read_db_offline(&dir.path, |store| {
+        let mp = store.get_main_player(uid).expect("main player");
+        assert_eq!(
+            mp.inventory.count_by_template(12_004),
+            1,
+            "destiny.getDestinyInfo must backfill 12004 from persisted copy_progress"
+        );
+        assert!(
+            !mp.raffle_state.contains_key("gp_copy"),
+            "destiny.getDestinyInfo must never pollute raffle_state with gp_copy"
+        );
+        assert_eq!(
+            mp.copy_progress
+                .get("1")
+                .and_then(|t| t.get("1004"))
+                .and_then(|ch| ch.get("first_pass_claimed"))
+                .and_then(PlayerJson::as_bool),
+            Some(true),
+            "first_pass_claimed must persist in copy_progress"
+        );
+    });
+    // Spend/remove 12004 without lighting node 3001, then cold-restart and re-call getDestinyInfo
+    mutate_db_offline(&dir.path, uid, ts + 43, |p| {
+        p.remove_item_by_template_with_delta(12_004, 1)?;
+        Ok(())
+    });
+    {
+        let mut c = DirectWorldClient::open(cfg);
+        c.relogin(pid, uid, ts + 44);
+        let _ = c.ok("destiny.getDestinyInfo", vec![], ts + 45);
+        c.flush();
+    }
+    read_db_offline(&dir.path, |store| {
+        let mp = store.get_main_player(uid).expect("main player");
+        assert_eq!(
+            mp.inventory.count_by_template(12_004),
+            0,
+            "cold restart after persisted first_pass_claimed=true must NOT re-grant 12004"
+        );
+    });
+}

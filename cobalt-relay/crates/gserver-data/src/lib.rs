@@ -12,6 +12,7 @@ pub mod authentic_db;
 pub use asset_decrypt as bt_decrypt;
 pub mod bt_row;
 pub mod combat_calc;
+pub mod destiny_and_copy_rewards;
 pub mod drop_tables;
 pub mod equip_progression;
 pub mod generated_consts;
@@ -303,6 +304,11 @@ pub use combat_calc::{
     FashionStatRow, HeroCalcInput, HeroCombatStats, HeroDestinyNodeRow, HeroGiftRow, HeroStatRow,
     MonsterCombatRecord, SquadCalcInput, SquadCalcOutput, SuitStatRow, UnionStatRow,
     COMBAT_KEY_LIST,
+};
+pub use destiny_and_copy_rewards::{
+    authentic_awake_first_reward, authentic_destiny_first_id, authentic_destiny_next_node,
+    authentic_destiny_node, authentic_destiny_node_for_item, authentic_dota_elite_row,
+    authentic_themed_copy_first_pass_reward, AuthenticDestinyNode, AuthenticDotaEliteRow,
 };
 pub use generated_consts::{
     BAG_LIMITS, CURRENT_VERSION_LEVEL_LIMIT, DEFAULT_STARTER_TOWN_ID, GEAR_SUITS,

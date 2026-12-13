@@ -7,6 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::protocol::{push, DtoValue, PushPacket};
 
 mod daily_reset;
+mod mystery_shop;
 mod quick_buy;
 mod secondary_raffle;
 mod shops;
@@ -361,7 +362,7 @@ pub(super) fn config_for_shop_type(shop_type: u32) -> ShopTypeConfig {
         1 => (true, 6, 3, 7_200, 1, None, 20, 40),
         3 => (true, 6, 10, 7_200, 1, Some(15), 20, 40),
         10 => (true, 6, 10, 7_200, 1, Some(23), 200, 20),
-        12 => (true, 6, 0, 7_200, 2, None, 100, 20),
+        12 => (true, 24, 0, 7_200, 2, Some(15), 100, 20),
         14 => (true, 6, 10, 7_200, 1, Some(28), 20, 18),
         19 => (true, 8, 10, 7_200, 1, Some(34), 20, 15),
         21 => (true, 6, 10, 7_200, 1, Some(46), 20, 20),
