@@ -795,23 +795,26 @@ impl PlayerProfile {
             }
         }
 
-        if required_extra_items.is_empty() && !is_tm {
-            let paired_key = match tid {
+        if required_extra_items.is_empty() {
+            let paired_item = match tid {
                 30_001 => Some(30_004u32),
                 30_002 => Some(30_005u32),
                 30_003 => Some(30_006u32),
+                30_004 => Some(30_001u32),
+                30_005 => Some(30_002u32),
+                30_006 => Some(30_003u32),
                 _ => None,
             };
-            if let Some(key_tid) = paired_key {
-                let have = self.inventory.count_by_template(key_tid);
+            if let Some(pair_tid) = paired_item {
+                let have = self.inventory.count_by_template(pair_tid);
                 if have < u64::from(count) {
                     return Err(PlayerError::InsufficientItemCount {
-                        template_id: key_tid,
+                        template_id: pair_tid,
                         available: have,
                         required: u64::from(count),
                     });
                 }
-                required_extra_items.push((key_tid, count));
+                required_extra_items.push((pair_tid, count));
             }
         }
 

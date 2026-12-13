@@ -1110,3 +1110,54 @@ fn test_raised_bag_and_hero_capacities_and_legacy_save_upgrade() {
         Some(5_500)
     );
 }
+
+#[test]
+fn test_paired_chest_and_key_both_deduct_in_main_and_tm() {
+    let ts = 1_760_000_000u64;
+    for is_tm in [false, true] {
+        let mut prof = PlayerProfile::new_character(
+            99_002,
+            "pid_chest_key",
+            "2900161",
+            1,
+            "ChestKeyHero",
+            ts,
+            &StarterPackConfig::default(),
+        )
+        .expect("new_character");
+        if is_tm {
+            prof.va_config
+                .insert("__realm_tag".into(), JsonValue::from("tm"));
+        }
+        prof.add_item_with_delta(30_003, 10, ts).unwrap(); // Quà Hoàng Kim
+        prof.add_item_with_delta(30_006, 10, ts).unwrap(); // Hoàng Kim Lệnh
+
+        // Clicking key (30_006) deducts BOTH key and chest (30_003)
+        let out_key = prof.use_item_by_tpl(30_006, 4, None, None, ts).unwrap();
+        assert_eq!(prof.inventory.count_by_template(30_006), 6);
+        assert_eq!(prof.inventory.count_by_template(30_003), 6);
+        assert!(
+            out_key.bag_deltas.upserted.len() >= 2,
+            "bag_deltas must include both key and chest updates"
+        );
+
+        // Clicking chest (30_003) deducts BOTH chest and key (30_006)
+        prof.use_item_by_tpl(30_003, 6, None, None, ts).unwrap();
+        assert_eq!(prof.inventory.count_by_template(30_006), 0);
+        assert_eq!(prof.inventory.count_by_template(30_003), 0);
+
+        // Using key without chest must fail with InsufficientItemCount
+        prof.add_item_with_delta(30_006, 2, ts).unwrap();
+        let err = prof.use_item_by_tpl(30_006, 1, None, None, ts).unwrap_err();
+        assert!(
+            matches!(
+                err,
+                PlayerError::InsufficientItemCount {
+                    template_id: 30_003,
+                    ..
+                }
+            ),
+            "expected InsufficientItemCount for 30_003, got {err:?}"
+        );
+    }
+}
