@@ -71,7 +71,13 @@ pub(crate) fn build_pvp_combat_opponent(
 
     let lv = guard.level.max(1);
     let team =
-        gserver_gameplay::battle_copy::build_stage_team2(guard.stronghold_id, guard.hid_base, lv);
+        super::pvp_opponent::build_official_pvp_team(pid_or_uid, &guard).unwrap_or_else(|| {
+            gserver_gameplay::battle_copy::build_stage_team2(
+                guard.stronghold_id,
+                guard.hid_base,
+                lv,
+            )
+        });
     let user_dto = match guard.utid {
         Some(utid) => gserver_gameplay::battle_copy::build_user_battle_dto_with_utid(
             guard.dto_uid,
@@ -305,6 +311,29 @@ pub(crate) fn run_tivo_battle(
     default_lv: u32,
     default_fc: u64,
 ) -> Option<TivoBattleResult> {
+    run_tivo_battle_with_opponent(
+        ctx,
+        target_uid_or_pid,
+        strongh_id,
+        label,
+        None,
+        default_lv,
+        default_fc,
+        1,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn run_tivo_battle_with_opponent(
+    ctx: &mut RpcCtx<'_>,
+    target_uid_or_pid: u64,
+    strongh_id: u32,
+    label: &str,
+    utid: Option<u32>,
+    default_lv: u32,
+    default_fc: u64,
+    dress_id: u32,
+) -> Option<TivoBattleResult> {
     let (crate::player_rpcs::combat::PreparedAttacker { team1, u1, .. }, _) =
         crate::player_rpcs::combat::p13_prepare_attacker(ctx, "tivo_tmp")?;
     let hid_base = 96_000_000u64.saturating_add(u64::from(strongh_id % 100_000) * 10);
@@ -322,10 +351,10 @@ pub(crate) fn run_tivo_battle(
             stronghold_id: strongh_id,
             hid_base,
             uname: label,
-            utid: None,
+            utid,
             level: default_lv.max(1),
-            fight_force: default_fc.max(50_000),
-            dress_id: 1,
+            fight_force: default_fc.max(100),
+            dress_id: dress_id.max(1),
         },
     );
     let brid = ctx.gameplay.copy.alloc_brid();

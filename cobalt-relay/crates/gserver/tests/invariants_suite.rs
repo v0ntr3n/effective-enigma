@@ -852,7 +852,140 @@ fn invariant_4_all_tivo_and_world_modes_wire_contracts() {
             ts + 11,
         );
         assert_eq!(wa_atk.str_f("ret"), Some("ok"));
-        assert!(matches!(wa_atk.get_field("fightRet"), Some(Value::ByteArray(b)) if !b.is_empty()));
+        let fight_bytes = match wa_atk.get_field("fightRet") {
+            Some(Value::ByteArray(b)) if !b.is_empty() => b.clone(),
+            other => panic!("expected non-empty fightRet ByteArray, got {other:?}"),
+        };
+        let decoded_fight = gserver_gameplay::battle_copy::decode_zlib_amf3(&fight_bytes)
+            .expect("decode worldarena fightRet");
+        let server_data = match &decoded_fight {
+            gserver_gameplay::protocol::DtoValue::Map(m) => m
+                .get("serverData")
+                .expect("decoded fightRet must contain serverData"),
+            other => panic!("expected fightRet Map, got {other:?}"),
+        };
+        let gserver_gameplay::protocol::DtoValue::Map(sd) = server_data else {
+            panic!("expected serverData Map");
+        };
+        let u2_map = match sd.get("userInfo") {
+            Some(gserver_gameplay::protocol::DtoValue::Map(ui)) => match ui.get("2") {
+                Some(gserver_gameplay::protocol::DtoValue::Map(m)) => m,
+                other => panic!("expected userInfo.2 Map, got {other:?}"),
+            },
+            other => panic!("expected serverData.userInfo Map, got {other:?}"),
+        };
+        assert_eq!(
+            u2_map.get("uname").and_then(|v| match v {
+                gserver_gameplay::protocol::DtoValue::Str(s) => Some(s.as_str()),
+                _ => None,
+            }),
+            Some("Tiên-ThanhY"),
+            "userInfo.2 must carry target opponent's real uname"
+        );
+        let u2_fc = u2_map
+            .get("fight_force")
+            .and_then(gserver_gameplay::protocol::DtoValue::as_u64)
+            .unwrap_or(0);
+        assert_eq!(
+            u2_fc, 15_603_653_456,
+            "userInfo.2 must carry target opponent's real fight_force"
+        );
+        let arr_hero = match sd.get("battleInfo") {
+            Some(gserver_gameplay::protocol::DtoValue::Map(bi)) => match bi.get("arrTeam2") {
+                Some(gserver_gameplay::protocol::DtoValue::Array(teams)) => match teams.first() {
+                    Some(gserver_gameplay::protocol::DtoValue::Map(t2)) => {
+                        match t2.get("arrHero") {
+                            Some(gserver_gameplay::protocol::DtoValue::Map(hm)) => hm,
+                            other => panic!("expected arrTeam2[0].arrHero Map, got {other:?}"),
+                        }
+                    }
+                    other => panic!("expected arrTeam2[0] Map, got {other:?}"),
+                },
+                other => panic!("expected battleInfo.arrTeam2 Array, got {other:?}"),
+            },
+            other => panic!("expected serverData.battleInfo Map, got {other:?}"),
+        };
+        assert_eq!(
+            arr_hero.len(),
+            6,
+            "worldarena opponent team2 must have 6 real heroes (not 2 PvE catapults)"
+        );
+        let mut htids = Vec::new();
+        for h in arr_hero.values() {
+            let htid = match h {
+                gserver_gameplay::protocol::DtoValue::Map(hm) => hm
+                    .get("htid")
+                    .and_then(gserver_gameplay::protocol::DtoValue::as_u64)
+                    .unwrap_or(0),
+                _ => 0,
+            };
+            assert!(
+                (1..=20_000).contains(&htid),
+                "expected valid hero htid 1..=20000, got {htid}"
+            );
+            htids.push(htid);
+        }
+        assert!(
+            htids.contains(&30),
+            "opponent protagonist htid=30 must appear in team2: {htids:?}"
+        );
+
+        // Verify worldarena battle record, all-rank, rank-list (3 tabs), account-data, formation
+        let wa_rec = c.ok("worldarena.getRecordList", vec![], ts + 11);
+        let my_recs = match wa_rec.get_field("my") {
+            Some(Value::Array { dense, .. }) => dense,
+            other => panic!("expected worldarena.getRecordList.my array, got {other:?}"),
+        };
+        assert!(!my_recs.is_empty(), "my battle records must be non-empty");
+        assert_eq!(my_recs[0].str_f("attacker_uname"), Some("TivoWorldHero"));
+        assert_eq!(my_recs[0].str_f("defender_uname"), Some("Tiên-ThanhY"));
+        assert_eq!(my_recs[0].i64("defender_pid"), Some(2_612_211));
+        assert_eq!(my_recs[0].i64("brid"), wa_atk.i64("brid"));
+
+        let wa_all_rank = c.ok("worldarena.getAllRank", vec![], ts + 11);
+        assert!(wa_all_rank.i64("pos_rank").unwrap_or(0) >= 1);
+        assert!(wa_all_rank.i64("kill_rank").unwrap_or(0) >= 1);
+        assert!(wa_all_rank.i64("conti_rank").unwrap_or(0) >= 1);
+
+        for tab in ["pos", "kill", "conti"] {
+            let rl = c.ok("worldarena.getRankList", vargs![tab], ts + 11);
+            let r1 = rl
+                .get_field("rank")
+                .and_then(|r| r.get_field("1"))
+                .unwrap_or_else(|| panic!("worldarena.getRankList({tab}) missing rank[1]"));
+            assert!(
+                r1.str_f("uname").is_some_and(|s| !s.is_empty()),
+                "worldarena.getRankList({tab}) rank[1] missing uname"
+            );
+            let self_r = rl
+                .get_field("self")
+                .unwrap_or_else(|| panic!("worldarena.getRankList({tab}) missing self"));
+            assert!(self_r.i64("rank").unwrap_or(0) >= 1);
+            assert_eq!(self_r.str_f("uname"), Some("TivoWorldHero"));
+        }
+
+        let wa_acc = c.ok("worldarena.getAccountData", vec![], ts + 11);
+        for k in ["1", "2", "3"] {
+            let item = wa_acc
+                .get_field("topList")
+                .and_then(|tl| tl.get_field(k))
+                .unwrap_or_else(|| panic!("worldarena.getAccountData missing topList[{k}]"));
+            assert!(item.str_f("uname").is_some_and(|s| !s.is_empty()));
+            assert!(item.i64("utid").unwrap_or(0) >= 1);
+        }
+        let acc_self = wa_acc
+            .get_field("self")
+            .expect("worldarena.getAccountData missing self");
+        assert!(acc_self.i64("rank").unwrap_or(0) >= 1);
+        assert_eq!(acc_self.str_f("uname"), Some("TivoWorldHero"));
+
+        let wa_fmt = c.ok(
+            "worldarena.getFormation",
+            vargs![2_900_163, 2_612_211],
+            ts + 11,
+        );
+        assert!(wa_fmt.get_field("position").is_some());
+        assert!(wa_fmt.get_field("allHeros").is_some());
         assert_eq!(
             c.ok("worldarena.buyAtkNum", vargs![1], ts + 12)
                 .i64("atk_num"),

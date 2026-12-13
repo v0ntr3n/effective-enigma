@@ -261,25 +261,62 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
             player_json_to_amf3(&j)
         }),
 
-        "worldarena.getAllRank" | "worldarena.getRankList" => ctx.read_profile(|p| {
-            let Some(mut j) = snap
-                .rpc_rebased("worldarena.getAllRank", now_ts)
-                .or_else(|| snap.rpc_rebased("worldperson.getRankList", now_ts))
-            else {
-                return Value::empty_array();
-            };
-            if let PlayerJson::Object(ref mut obj) = j {
-                overlay_player_fields(obj, p);
-            }
+        "worldarena.getAllRank" => ctx.read_profile(|p| {
+            let st = get_mode_state(p, "tivo_worldarena");
+            let (players, top_players, cur_rank) =
+                build_worldarena_player_maps(snap, now_ts, p, &st);
+            let j = super::world_arena_ranks::build_worldarena_all_rank(
+                snap,
+                &players,
+                &top_players,
+                p,
+                &st,
+                cur_rank,
+            );
             player_json_to_amf3(&j)
         }),
 
-        "worldarena.getRecordList" => {
-            ctx.read_profile(|p| snap_with_self("worldarena.getRecordList", p, now_ts))
+        "worldarena.getRankList" => {
+            let tab = req
+                .args
+                .first()
+                .and_then(Value::as_str)
+                .unwrap_or("pos")
+                .to_owned();
+            ctx.read_profile(|p| {
+                let st = get_mode_state(p, "tivo_worldarena");
+                let (players, top_players, cur_rank) =
+                    build_worldarena_player_maps(snap, now_ts, p, &st);
+                let j = super::world_arena_ranks::build_worldarena_rank_list(
+                    snap,
+                    &players,
+                    &top_players,
+                    p,
+                    &st,
+                    cur_rank,
+                    &tab,
+                );
+                player_json_to_amf3(&j)
+            })
         }
-        "worldarena.getAccountData" => {
-            ctx.read_profile(|p| snap_with_self("worldarena.getAccountData", p, now_ts))
-        }
+
+        "worldarena.getRecordList" => ctx.read_profile(|p| {
+            let st = get_mode_state(p, "tivo_worldarena");
+            let j = super::world_arena_ranks::build_worldarena_record_list(snap, now_ts, &st);
+            player_json_to_amf3(&j)
+        }),
+
+        "worldarena.getAccountData" => ctx.read_profile(|p| {
+            let st = get_mode_state(p, "tivo_worldarena");
+            let (_, top_players, cur_rank) = build_worldarena_player_maps(snap, now_ts, p, &st);
+            let j = super::world_arena_ranks::build_worldarena_account_data(
+                &top_players,
+                p,
+                &st,
+                cur_rank,
+            );
+            player_json_to_amf3(&j)
+        }),
         "worldarena.getFormation" => rpc_ok(formation_for_args(ctx, req)),
         "worldarena.leaveWorldArena" => rpc_ok_str(),
 
@@ -358,6 +395,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
         }
 
         "worldarena.attack" => {
+            let target_server_id = arg_u64_loose(req, 0).map(|v| v as u32);
             let target_pid_str = req
                 .args
                 .get(1)
@@ -371,8 +409,32 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
             let target = arg_u64_loose(req, 1)
                 .or_else(|| arg_u64_loose(req, 0))
                 .unwrap_or(0);
-            let Some(btl) = run_tivo_battle(ctx, target, 710_001, "ĐỉnhPhong_CaoThủ", 120, 800_000)
-            else {
+            let target_meta = ctx
+                .store
+                .get_player(ctx.uid)
+                .map(|p| {
+                    let st = get_mode_state(p, "tivo_worldarena");
+                    let (players, top_players, _) =
+                        build_worldarena_player_maps(snap, now_ts, p, &st);
+                    super::world_arena_ranks::resolve_worldarena_target(
+                        &players,
+                        &top_players,
+                        &target_pid_str,
+                        target,
+                        target_server_id,
+                    )
+                })
+                .unwrap_or_default();
+            let Some(btl) = run_tivo_battle_with_opponent(
+                ctx,
+                target,
+                710_001,
+                &target_meta.uname,
+                Some(target_meta.utid),
+                target_meta.level,
+                target_meta.fight_force,
+                target_meta.dress_id,
+            ) else {
                 return rpc_err("player_not_found");
             };
             ctx.mutate_sync_user(
@@ -400,17 +462,30 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                     st.insert("last_attack_time".into(), PlayerJson::from(now_ts));
                     st.insert("last_recover_time".into(), PlayerJson::from(now_ts));
 
+                    let (pre_players, _, cur_rank) =
+                        build_worldarena_player_maps(snap, now_ts, p, &st);
+                    let mut eff_rank = cur_rank.unwrap_or(100);
                     if btl.is_win {
-                        let (pre_players, _, cur_rank) =
-                            build_worldarena_player_maps(snap, now_ts, p, &st);
                         if let Some(new_rank) =
                             find_target_rank_by_pid(&pre_players, &target_pid_str, target, cur_rank)
                         {
                             if cur_rank.is_none_or(|r| new_rank < r) {
                                 st.insert("my_rank".into(), PlayerJson::from(new_rank));
+                                eff_rank = new_rank;
                             }
                         }
                     }
+
+                    super::world_arena_ranks::append_worldarena_record(
+                        &mut st,
+                        p,
+                        &target_meta,
+                        eff_rank,
+                        cur_conti,
+                        btl.is_win,
+                        btl.brid,
+                        now_ts,
+                    );
 
                     // Authentic `arenaCs.db`: `win_reward = 27|0|100`, `lose_reward = 27|0|50`.
                     p.grant_currency(

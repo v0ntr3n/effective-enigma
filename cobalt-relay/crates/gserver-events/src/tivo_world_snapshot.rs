@@ -21,6 +21,24 @@ use rustc_hash::FxHashMap;
 const MIN_UNIX_TS: i64 = 1_600_000_000;
 const MAX_UNIX_TS: i64 = 2_100_000_000;
 
+#[derive(Debug, Clone)]
+pub struct OfficialFormationSlot {
+    pub pos: u32,
+    pub htid: u32,
+    pub level: u32,
+    pub evolve_level: u32,
+    pub awake_rank: u32,
+    pub dress_id: u32,
+}
+
+#[derive(Debug, Clone)]
+pub struct OfficialFormationRoster {
+    pub uid: u64,
+    pub pid: u64,
+    pub server_id: u32,
+    pub slots: Vec<OfficialFormationSlot>,
+}
+
 #[derive(Debug, Default)]
 pub struct TivoWorldSnapshot {
     pub base_ts: u64,
@@ -29,6 +47,7 @@ pub struct TivoWorldSnapshot {
     formations_by_uid: FxHashMap<u64, Value>,
     formations_by_server_pid: FxHashMap<(u32, u64), Value>,
     formations_list: Vec<Value>,
+    formation_rosters: Vec<OfficialFormationRoster>,
 }
 
 static GLOBAL_SNAPSHOT: OnceLock<TivoWorldSnapshot> = OnceLock::new();
@@ -72,22 +91,27 @@ impl TivoWorldSnapshot {
         let mut formations_by_uid = FxHashMap::default();
         let mut formations_by_server_pid = FxHashMap::default();
         let mut formations_list = Vec::new();
+        let mut formation_rosters = Vec::new();
         if let Some(farr) = root.get("world_formations").and_then(PlayerJson::as_array) {
             for entry in farr {
                 let Some(form_json) = entry.get("formation") else {
                     continue;
                 };
                 let amf = player_json_to_amf3(form_json);
+                let (mut uid, mut sid, mut pid) = (0u64, 0u32, 0u64);
                 if let Some(meta) = entry.get("meta") {
-                    let uid = json_u64(meta.get("uid")).unwrap_or(0);
-                    let sid = json_u64(meta.get("server_id")).unwrap_or(0) as u32;
-                    let pid = json_u64(meta.get("pid")).unwrap_or(0);
+                    uid = json_u64(meta.get("uid")).unwrap_or(0);
+                    sid = json_u64(meta.get("server_id")).unwrap_or(0) as u32;
+                    pid = json_u64(meta.get("pid")).unwrap_or(0);
                     if uid > 0 {
                         formations_by_uid.insert(uid, amf.clone());
                     }
                     if sid > 0 && pid > 0 {
                         formations_by_server_pid.insert((sid, pid), amf.clone());
                     }
+                }
+                if let Some(roster) = parse_formation_roster(form_json, uid, pid, sid) {
+                    formation_rosters.push(roster);
                 }
                 formations_list.push(amf);
             }
@@ -100,6 +124,7 @@ impl TivoWorldSnapshot {
             formations_by_uid,
             formations_by_server_pid,
             formations_list,
+            formation_rosters,
         }
     }
 
@@ -155,6 +180,11 @@ impl TivoWorldSnapshot {
     #[must_use]
     pub fn formation_count(&self) -> usize {
         self.formations_list.len()
+    }
+
+    #[must_use]
+    pub fn formation_rosters(&self) -> &[OfficialFormationRoster] {
+        &self.formation_rosters
     }
 
     #[must_use]
@@ -214,6 +244,69 @@ impl TivoWorldSnapshot {
             ("self".to_string(), self_json),
         ]))
     }
+}
+
+pub fn parse_formation_roster(
+    form_json: &PlayerJson,
+    uid: u64,
+    pid: u64,
+    server_id: u32,
+) -> Option<OfficialFormationRoster> {
+    let pos_map = form_json.get("position")?.as_object()?;
+    let all_heros = form_json.get("allHeros")?.as_object()?;
+    let mut keyed: Vec<(u32, u64)> = pos_map
+        .iter()
+        .filter_map(|(k, v)| {
+            let slot_1 = k.parse::<u32>().ok()?;
+            let hid = json_u64(Some(v))?;
+            if (1..=6).contains(&slot_1) && hid > 0 {
+                Some((slot_1, hid))
+            } else {
+                None
+            }
+        })
+        .collect();
+    keyed.sort_by_key(|&(slot_1, _)| slot_1);
+
+    let mut slots = Vec::with_capacity(6);
+    let mut seen_htids: Vec<u32> = Vec::with_capacity(6);
+    for (slot_1, hid) in keyed {
+        let hid_key = hid.to_string();
+        let Some(hero) = all_heros.get(&hid_key) else {
+            continue;
+        };
+        let htid = json_u64(hero.get("htid")).unwrap_or(0) as u32;
+        if htid == 0 || htid > 20_000 || seen_htids.contains(&htid) {
+            continue;
+        }
+        if !gserver_data::is_protagonist_htid(htid)
+            && gserver_data::hero_skill_entry_by_htid(htid).is_none()
+            && gserver_data::find_inherited_tier_skill_entry(htid).is_none()
+        {
+            continue;
+        }
+        seen_htids.push(htid);
+        slots.push(OfficialFormationSlot {
+            pos: slot_1.saturating_sub(1).min(5),
+            htid,
+            level: json_u64(hero.get("level")).unwrap_or(100).clamp(1, 250) as u32,
+            evolve_level: json_u64(hero.get("evolve_level")).unwrap_or(5).min(25) as u32,
+            awake_rank: json_u64(hero.get("awake_rank")).unwrap_or(0).min(6) as u32,
+            dress_id: json_u64(hero.get("dress_id")).unwrap_or(0) as u32,
+        });
+        if slots.len() >= 6 {
+            break;
+        }
+    }
+    if slots.is_empty() {
+        return None;
+    }
+    Some(OfficialFormationRoster {
+        uid,
+        pid,
+        server_id,
+        slots,
+    })
 }
 
 pub fn json_u64(v: Option<&PlayerJson>) -> Option<u64> {

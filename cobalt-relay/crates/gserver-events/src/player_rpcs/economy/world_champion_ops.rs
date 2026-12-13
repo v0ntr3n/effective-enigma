@@ -282,9 +282,19 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
         "worldChampion.challenge" => {
             let target_pos = arg_u64_wc(req, 1).unwrap_or(2).clamp(1, 64) as u32;
             let target_pid = arg_u64_wc(req, 3).unwrap_or(0);
-            let Some(btl) =
-                run_tivo_battle(ctx, target_pid, 720_010, "Đấu Sĩ Thời Quang", 150, 800_000)
-            else {
+            let (opp_lv, opp_fc) = ctx
+                .store
+                .get_player(ctx.uid)
+                .map(|p| (p.level.max(1), (p.fc.saturating_mul(60) / 100).max(200)))
+                .unwrap_or((150, 800_000));
+            let Some(btl) = run_tivo_battle(
+                ctx,
+                target_pid,
+                720_010,
+                "Đấu Sĩ Thời Quang",
+                opp_lv,
+                opp_fc,
+            ) else {
                 return rpc_err("player_not_found");
             };
             ctx.mutate_sync_user(
