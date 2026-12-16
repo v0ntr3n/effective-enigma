@@ -925,7 +925,7 @@ impl CopyCampaignEngine {
         let exec_cost = Self::exec_cost_for_stage(chapter_id, copy_id, is_tm);
         let daily_cap = Self::max_daily_attacks_for_stage(chapter_id, copy_id, is_tm);
         let max_n = if ignore_daily_cap {
-            daily_cap.max(100)
+            daily_cap.max(1_000)
         } else {
             daily_cap.max(1)
         };

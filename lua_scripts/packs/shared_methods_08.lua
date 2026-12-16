@@ -404,7 +404,7 @@ function(a)local b=a.proxy:getCurHpById(a.record.id)>0 a:setGray(b)a.Panel_fire:
 g.fightConst.STAND_)else a.heroSprite:stop()end end S[5509]=function(a)local b=function()if not g.festivalManager:isOpen(
 g.festivalConst.ACTIVITY_SIGN_IN_FESTIVAL)then g.alertSuspend:showAlert(lang("activity_2"))return end g.moduleManager.open(
 g.panelNameConst.actSignInFestivalPanel)end g.festivalManager:updateRemoteCsv(b)end S[5510]=function(a)local b=(g.databaseManager
-and g.databaseManager.currentConfigReader and g.databaseManager.currentConfigReader:getShopBuyLimit())or 1000 local c=a._data:getCanBuyNum()
+and g.databaseManager.currentConfigReader and g.databaseManager.currentConfigReader:getShopBuyLimit())or 10000 local c=a._data:getCanBuyNum()
 if c==-1 then return b else return math.min(c,b)end end S[5511]=function(a)local b={}for c,d in ipairs(a._data.dbItem.reward)
 do b[c]={reward=d,type=a._data.dbItem.reward_type,max=#a._data.dbItem.reward}end return b end S[5512]=function(a)local b
 ={}for c,d in ipairs(a.proxy:getEnemyBuffData())do table.insert(b,d)end for e,f in ipairs(a.npc_data.other_buff)do table.insert(
