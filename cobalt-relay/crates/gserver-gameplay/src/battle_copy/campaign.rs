@@ -905,13 +905,31 @@ impl CopyCampaignEngine {
         now_ts: u64,
         is_tm: bool,
     ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+        self.sweep_stage_with_opts(player, chapter_id, copy_id, sweep_num, now_ts, is_tm, false)
+    }
+
+    pub fn sweep_stage_with_opts(
+        &mut self,
+        player: &mut PlayerState,
+        chapter_id: u32,
+        copy_id: u32,
+        sweep_num: u32,
+        now_ts: u64,
+        is_tm: bool,
+        ignore_daily_cap: bool,
+    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
         if !Self::validate_stage_in_chapter(chapter_id, copy_id, is_tm) {
             return Err("invalid_copy_stage");
         }
         let copy_type = Self::copy_type_for_chapter(chapter_id);
         let exec_cost = Self::exec_cost_for_stage(chapter_id, copy_id, is_tm);
         let daily_cap = Self::max_daily_attacks_for_stage(chapter_id, copy_id, is_tm);
-        let n = sweep_num.clamp(1, daily_cap.max(1));
+        let max_n = if ignore_daily_cap {
+            daily_cap.max(100)
+        } else {
+            daily_cap.max(1)
+        };
+        let n = sweep_num.clamp(1, max_n);
         let needed_exec = exec_cost.checked_mul(n).ok_or("not_enough_execution")?;
         if player.execution < needed_exec {
             return Err("not_enough_execution");
@@ -925,8 +943,9 @@ impl CopyCampaignEngine {
             if rec.stars < 3 {
                 return Err("requires_3_stars");
             }
-            if rec.attacks_today.saturating_add(n)
-                > rec.resets_today.saturating_add(1).saturating_mul(daily_cap)
+            if !ignore_daily_cap
+                && rec.attacks_today.saturating_add(n)
+                    > rec.resets_today.saturating_add(1).saturating_mul(daily_cap)
             {
                 return Err("attack_limit_reached");
             }

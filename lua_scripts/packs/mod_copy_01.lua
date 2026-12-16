@@ -206,7 +206,7 @@ guideManager:register(a)local f=g.mainData.copyData:getChapterInfoDtoById(c)f.go
 databaseManager.copyChapterReader:getCopyChapterInfoById(c)g.rewardManager:addRewardsByFixTb(h:getRewardByBoxIndex(d),false)g
 .moduleManager.open(g.panelNameConst.gainItemListInfoPanel,h:getRewardByBoxIndex(d))sendNotification(a.CopyConsts.
 COPY_GOT_BOX_REWARD)if e~=nil then e()end end function reduceCopyLessTimes(a,b,c)local d=g.mainData.copyData:getCopyInfoDto(b
-)d.canDefeatNum=d.canDefeatNum-c sendNotification(g.noteConst.COPY_NUM_CHANGE,{copyId=b,num=d.canDefeatNum})end function
+)d.canDefeatNum=math.max(0,(tonumber(d.canDefeatNum)or 0)-c)sendNotification(g.noteConst.COPY_NUM_CHANGE,{copyId=b,num=d.canDefeatNum})end function
 fightEnd(a,b,c,d,e)d=d or false if d==true then local function f(f)if tonumber(f.battle_result)==0 then if a._inAutoCopySkip
 then a._inAutoCopySkip=false a:_fightFailedToServer()sendNotification("AUTO_COPY_SKIP_DONE",{success=false,chapterId=a.
 curCopyChapterId,copyId=a.curCopyId})return end a:fightFailed(b)return end a._rebel=f["rebel"]a._mysteryShop=f["mystery_shop"
@@ -233,11 +233,10 @@ then return end local d=g.mainData.copyData:getChapterInfoDtoById(b)d.starNum=d.
 passStronghNum=1 end end _B(_M,"_reduceExecution",1256)function getExecution(a)return g.mainData.userdata.execution end
 function isFirstFight(a,b)return a:getCopyStarNum(b)<1 end function getCopyStarNum(a,b)local c=g.mainData.copyData:
 getCopyInfoDto(b)if not c then return 0 end return c.starNum end function getCopyPointBoxRewardIsGot(a,b)local c=g.mainData.
-copyData:getCopyInfoDto(b)if not c then return false end return c.boxRewardIsGot end function fightSweep(a,b,c,d,e,f)if e==
+copyData:getCopyInfoDto(b)if not c then return false end return c.boxRewardIsGot end function fightSweep(a,b,c,d,e,f,ig)if e==
 true or e==false then a._isMultipleNum=e end local h=g.databaseManager.copyReader:getCopyInfoById(a.curCopyId)local i=h.
 dropItems for j,k in ipairs(i)do if g.mainData.bagData:checkBagIsFullByTid(k)then return false end end a._breakSweepCb=false
-g.network:sendMsg(g.netConst.CS_COPY_SWEEP,function(d)a:_copySweepCb(d,b,c,f)end,{a.curCopyChapterId,a.curCopyId,b,a.
-_isMultipleNum},d)end _B(_M,"breakSweepCb",105)function _copySweepCb(a,b,c,d,e)local function f()if not a._breakSweepCb and d
+local reqArgs={a.curCopyChapterId,a.curCopyId,b,a._isMultipleNum}if ig==true then reqArgs[5]=true end g.network:sendMsg(g.netConst.CS_COPY_SWEEP,function(d)a:_copySweepCb(d,b,c,f)end,reqArgs,d)end _B(_M,"breakSweepCb",105)function _copySweepCb(a,b,c,d,e)local function f()if not a._breakSweepCb and d
 ~=nil then d(b)end end local h=g.mainData.copyData:getCopyInfoDto(a.curCopyId)local i=g.databaseManager.copyReader:
 getCopyInfoById(a.curCopyId)a:_reduceExecution(i.executionSpendSuccess*c)a:reduceCopyLessTimes(a.curCopyId,c)local j=true if(
 not g.moduleManager:checkHasOpenPanel(g.panelNameConst.copySweepPanel))and(not g.moduleManager:checkHasOpenPanel(g.

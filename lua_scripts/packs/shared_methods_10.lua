@@ -1614,7 +1614,7 @@ then b="jinnangTX_tongyong_up"elseif a.itemInfo.dbItem.quality==g.itemQualityCon
 end end S[7299]=function(a)local b=NormalCopyInfoSprite a._copyChapterDto=g.databaseManager.copyChapterReader:getCopyChapterInfoById(
 a._copyDto.chapterId)if a._copyChapterDto.copyType==CopyConsts.COPY_TYPE_2 then b=EliteCopyInfoSprite end a._infoSp=b:new()
 a._infoSpPanel:addChild(a._infoSp)local c=function()a:_formationBtnHandler()end local d=function()a:_sweep10()end local
-e=function()a:_fightHandler()end local f=function()a:_resetAtkNum()end a._infoSp:regBtnCb(c,d,e,f)end S[7301]=function(a)
+e=function()a:_fightHandler()end local f=function()a:_resetAtkNum()end local g100=function()if a._sweep100 then a:_sweep100()end end a._infoSp:regBtnCb(c,d,e,f,g100)end S[7301]=function(a)
 local b=a:getComposeTreasure()local c={}for d,e in ipairs(b)do local f=e.dbItem.quality if a:checkComposeQuality(f)then
 if c[f]==nil then c[f]={}end table.insert(c[f],e)end end for g,h in ipairsByKey(toarray(c))do if#h>=5 then local i={}for
 j=1,5 do table.insert(i,h[j])end return i end end return{}end S[7302]=function(a)local b=lang("ui_4195")a.Label_info:setColor(

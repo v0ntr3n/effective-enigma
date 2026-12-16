@@ -388,7 +388,7 @@ lang("shen_45"))b=a.layout:getUIByName("Label_gainPrice")b:setText(lang("shen_46
 "Label_lessNumTitle")a._executionLbl=a.layout:getUIByName("Label_executionNum")a._copperLbl=a.layout:getUIByName(
 "Label_gainPriceNum")a._expLbl=a.layout:getUIByName("Label_gainExpNum")a._lessNumLbl=a.layout:getUIByName(
 "Label_lessNum")a._sweep1Btn=a.layout:getUIByName("Button_sweep1")a._sweep10Btn=a.layout:getUIByName("Button_sweep")a._sweep10Btn:enableTitleStroke(
-ccc3(0x81,0x3a,0),2,true)a._buyNumBtn=a.layout:getUIByName("Button_buyNum")a._buyNumBtn:setTitleText(lang("reset"))a._buyNumBtn:enableTitleStroke(
+ccc3(0x81,0x3a,0),2,true)if a._sweep10Btn and a._sweep10Btn.clone then local sb=a._sweep10Btn:clone()local sx,sy=a._sweep10Btn:getPosition()sb:setName("Button_sweep100")sb:setPosition(ccp(sx,sy+64))sb:setTitleText(string.format(lang("shen_49"),100))sb:enableTitleStroke(ccc3(0x81,0x3a,0),2,true)sb:addTouchEventListener(function(_,et)if et==TOUCH_EVENT_ENDED and a._sweep100Cb then a._sweep100Cb()end end)a._sweep10Btn:getParent():addChild(sb,10)a._sweep100Btn=sb end a._buyNumBtn=a.layout:getUIByName("Button_buyNum")a._buyNumBtn:setTitleText(lang("reset"))a._buyNumBtn:enableTitleStroke(
 ccc3(0x81,0x3a,0),2,true)a._dropListView=ListViewWithBaseCellAdapter:new()a._dropListView:regUI(a.layout:getUIByName(
 "ListView_drop"),DropItemCell,90,5)g.mainData_TM.userdata:bindSetter("execution",a.refreshUI,a)a.layout:addEvent(a:createTabEvent())
 a.layout:addTouchBeginSoundMap(a:_createTabSound())end function refreshUI(a)if a._copperLbl then a._copperLbl:setText((a._copyDto[
@@ -431,7 +431,7 @@ local i=math.floor(f/h)if b>i and i~=0 then b=i end if b<1 then g.alertSuspend:s
 local j=1 local k=g.databaseManager_TM.currentConfigReader:getSweepItemId()if k then local l=g.mainData_TM.bagData:getNumByTempId(
 k)if l<j then g.alertSuspend:showAlert(lang("shen_52"));return end end local function m(c)a:_refreshUI()g.moduleManager.open(
 g.panelNameConst_TM.copySweepPanel,{data=c,needAddNum=b-j,copyId=a._copyId,isSweepAll=g.databaseManager_TM.currentConfigReader:getSweepNotEffectLevel()
-<g.mainData_TM.userdata.level})end a._proxy:fightSweep(j,m,nil,c)end _BT(_M,"_formationBtnHandler",1144)function
+<g.mainData_TM.userdata.level})end a._proxy:fightSweep(j,m,nil,c)end function _sweep100(a)if not g.mainData_TM.openSwitchData:isAlreadyOpen(g.openSwitchConst_TM.NODE_46,true)then return end local d=a._proxy:getCopyStarNum(a._copyId)if d<3 then g.alertSuspend:showAlert(lang("shen_50"))return end local h=a._copyDto.executionSpendSuccess local exec=a._proxy:getExecution()if exec<h then g.moduleManager.open(g.panelNameConst_TM.buyItemUsePanel,{id=22102})return end local b=math.min(100,math.floor(exec/h))if b<1 then g.alertSuspend:showAlert(lang("shen_51"))return end local function m(c)a:_refreshUI()if type(c)~="table"or not c[1]then return end g.moduleManager.open(g.panelNameConst_TM.copySweepPanel,{data=c,needAddNum=0,copyId=a._copyId,isSweepAll=true})end a._proxy:fightSweep(b,m,nil,true,nil,true)end _BT(_M,"_formationBtnHandler",1144)function
 _fightHandler(a)local b,c=a:_checkFightByNum(1)if not b then if not c then a:_resetAtkNum()end return end if a:checkOneKeyPass()
 then local function d()a._proxy:oneKeyPass()a:close()end local function e()a._proxy:fightById(a._proxy.curCopyId,nil,
 true,true)a:close()end local f={cancelCb=e,sureCb=d,tip1=lang("translate_4427"),tip2=lang("translate_4428"),spendNum=0,

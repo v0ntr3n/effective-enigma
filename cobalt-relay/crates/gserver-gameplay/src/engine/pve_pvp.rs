@@ -346,13 +346,15 @@ impl GameplayEngine {
                         req_id_u32(req, 1, 100_101),
                         req_pos_u32(req, 2, 1, "invalid_sweep_count")?,
                     );
-                    let out = copy.sweep_stage_ext(
+                    let ignore_cap = req.args.get(4).and_then(DtoValue::as_bool).unwrap_or(false);
+                    let out = copy.sweep_stage_with_opts(
                         active_players.get_mut(&uid).unwrap(),
                         ch,
                         cid,
                         num,
                         now_ts,
                         is_tm,
+                        ignore_cap,
                     );
                     if let Ok((ref ret, _)) = out {
                         let actual = ret
