@@ -920,26 +920,37 @@ impl PlayerProfile {
             }
 
             let need_dup = usize::from(step.dup_hero_cnt);
+            let base_dupe_htid =
+                gserver_data::hero_by_htid(target_htid).map_or(target_htid, |t| t.htid);
             let mut step_dups = Vec::new();
             if need_dup > 0 {
-                step_dups.extend(
-                    self.heroes
-                        .iter()
-                        .filter(|(&cid, c)| {
-                            cid != hid
-                                && !del_hero_hids.contains(&cid)
-                                && c.htid == target_htid
-                                && !c.is_protagonist()
-                                && c.is_lock == 0
-                                && !self.formation.is_hero_deployed(cid)
-                        })
-                        .map(|(&cid, _)| cid)
-                        .take(need_dup),
-                );
+                let mut candidates: Vec<(u32, u32, u32, u32, u64)> = self
+                    .heroes
+                    .iter()
+                    .filter(|(&cid, c)| {
+                        cid != hid
+                            && !del_hero_hids.contains(&cid)
+                            && (c.htid == base_dupe_htid || c.htid == target_htid)
+                            && !c.is_protagonist()
+                            && c.is_lock == 0
+                            && !self.formation.is_hero_deployed(cid)
+                    })
+                    .map(|(&cid, c)| {
+                        (
+                            c.level,
+                            c.evolve_level,
+                            c.upgrade_level,
+                            c.awake_rank,
+                            cid,
+                        )
+                    })
+                    .collect();
+                candidates.sort_unstable();
+                step_dups.extend(candidates.into_iter().take(need_dup).map(|(_, _, _, _, cid)| cid));
                 if step_dups.len() < need_dup {
                     if cur_ev == old_ev {
                         return Err(PlayerError::InvalidParameter(format!(
-                            "evolve_level {cur_ev} -> {next_ev} requires {need_dup} unlocked undeployed duplicate hero(es) of htid={target_htid}"
+                            "evolve_level {cur_ev} -> {next_ev} requires {need_dup} unlocked undeployed duplicate hero(es) of htid={base_dupe_htid}"
                         )));
                     }
                     break;
