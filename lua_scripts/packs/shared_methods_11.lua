@@ -1638,11 +1638,7 @@ function(a,b)local c=g.mainData.superMapMapData:getUserData()local d=c.userSelfI
 and{i}or{0})[1]local j=e["free_life"]-d.FreeReviveNum a.reviveItem=e["free_life_item"]local k=c:getSelfBaseUserWarInfo()
 local l=k.State a.maskFun(l==g.superMapConst.EGuildWarUserState.GWUS_DEAD)a:setVisible(l==g.superMapConst.EGuildWarUserState.GWUS_DEAD)
 if i>0 then a:addTime(i)end local m=a.reviveItem[1][3]a.Label_fuhuo_num:setText(m)a.Image_di2:setVisible(j>0)end S[7880]
-=function(a,b,c)if not b then return end AudioEngine.playEffectByID(g.soundConst.SOUND_MATERIAL_COST_ICON)for d,e in
-pairs(b)do if e and not tolua.isnull(e)then local f=ccp(e:getPosition())f=e:getParent():convertToWorldSpace(f)f=a.panel:convertToNodeSpace(
-f)f.x=f.x+50 f.y=f.y+50 g.uiEffectUtil:playArmatureOnce("baowujinglian_ui_1",nil,ccp(40,40),1,e,2)local h=
-"jsonUI/publicSource/icon/public_icon_bezier.png"g.bezierGrainUtil:startMotion(a.panel,h,10,0.5,0.01,f,ccp(324,300),ccp(
-f.x-30,f.y+150),ccp(f.x-100,f.y+75),0.7,0.1,nil,c)c=nil end end end S[7881]=function(a)local b=a._panel:getUIByName(
+=function(a,b,c)AudioEngine.playEffectByID(g.soundConst.SOUND_MATERIAL_COST_ICON)if c then c()end end S[7881]=function(a)local b=a._panel:getUIByName(
 "Button_label1")local c=a._panel:getUIByName("Button_label2")a._tabButtons=TabButtonList:new()a._btn_list={b,c}local d={}
 d[b]=function()a:tabBtnsHandler(1)end d[c]=function()a:tabBtnsHandler(2)end a._tabButtons:setButtonTitleColorAndStroke(
 ccc3(0xbf,0xa2,0x75),ccc3(0x26,0x17,0x17),ccc3(0xff,0xff,0xff),ccc3(0x5c,0x33,0x20))local e=nil local f=pageMap[a._cur_build_id]
@@ -1955,11 +1951,7 @@ b.dbItem.quality)))a.lb_level:setText(string.format("LV.%s",b.reinforce_level))a
 string.format("%s",b.dbItem.color)..(b.progress_level>0 and("+"..b.progress_level)or""))a.lb_breakLevel:setColor(ccc3(g.qualityColourConst.getColourByQualityId(
 b.dbItem.quality)))local d=a._data:getHeroInfo()if d then a.lb_owner:setVisible(true)a.lb_owner:setText(string.format(
 lang("bag_equip"),d:getName()))else a.lb_owner:setVisible(false)end a:addAttrPanel()a:addItemIcon(b)end S[7942]=function(
-a,b,c)if not b then return end local d=false AudioEngine.playEffectByID(g.soundConst.SOUND_MATERIAL_COST_ICON)for e,f in
-pairs(b)do if f and not tolua.isnull(f)then local h if not d then h=c d=true end local i=ccp(f:getPosition())i=f:getParent():convertToWorldSpace(
-i)i=a.panel:convertToNodeSpace(i)i.x=i.x+50 i.y=i.y+50 UIEffectUtil:playArmatureOnce("baowujinglian_ui_1",nil,ccp(40,40),
-1,f,2)local j="jsonUI/publicSource/icon/public_icon_bezier.png"g.bezierGrainUtil:startMotion(a.panel,j,10,.5,.01,i,ccp(
-324,300),ccp(i.x-30,i.y+150),ccp(i.x-100,i.y+75),.7,.1,nil,h)end end end S[7943]=function(a)if a._is_play_effect then
+a,b,c)AudioEngine.playEffectByID(g.soundConst.SOUND_MATERIAL_COST_ICON)if c then c()end end S[7943]=function(a)if a._is_play_effect then
 return end if not a._lst_send_success or not a._bag_is_update then return end if a._arm:isReinforceLimit()then g.alertSuspend:showAlert(
 lang"arm_strength_limit_level_tip")return end local b=a._proxy:getTreasureStrengthMatrialsItems(a._arm,true)if b and#b>0
 then a:clearMaterial()a._proxy.baoWuMatrialMap={}a._proxy.baoWuMatrialIndex={}for c=1,a._max_matrial_num do local d=b[c]

@@ -469,7 +469,7 @@ databaseManager.hunshiInfoReader:getAdvanceCoin(e,f)local i=a.panel:getUIByName(
 databaseManager.hunshiInfoReader:getAdvanceItems(e,f)i={}for k,l in ipairs(j)do i[k]={id=l["id"],num=l["num"],item=a._item}
 end a._itemListView:resetData(i)end end _B(_M,"setAttr",7869,"ctor",3024)function _initLayout(a)a.panel=g.baseJsonUI:new(
 "UI_hunshi_level")a.panel:addEvent(a:createEventTable())a.panel:addTouchBeginSoundMap(a:createTabSound())a._lvLbl_name=a.
-panel:getUIByName("Label_level_name")a._lvLbl_name:setText(lang("translate_3419"))a._lvLbl=a.panel:getUIByName("Label_level")
+panel:getUIByName("Label_level_name")a._lvLbl_name:setText(lang("translate_3419"))a._lvLbl=a.panel:getUIByName("Label_level")if a._lvLbl_name and a._lvLbl then a._lvLbl_name:setPositionX(a._lvLbl_name:getPositionX()-16)a._lvLbl:setPositionX(a._lvLbl:getPositionX()+16)end
 a._nextLvLbl=a.panel:getUIByName("Label_next_level")a._strengthLvLimitLbl=a.panel:getUIByName("Label_levelLimit")a.panel:
 getUIByName("Label_levelMax"):setText(lang("ui_4020"))a._listView=ListViewWithBaseCellAdapter:new()a._listView:regUI(a.panel:
 getUIByName("ListView_att"),SoulStoneAttCell,45,5,1,180,0)a._itemListView=ListViewWithBaseCellAdapter:new()a._itemListView:
