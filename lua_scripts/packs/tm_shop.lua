@@ -309,9 +309,7 @@ nil then Logger.showFatal(string.format("英雄碎片没有对应合成的英雄
 self.itemData.dbItem.composit_hero_id).frag_count end elseif self.item_type==g.priceTypeConst.HERO then self.itemData=g.databaseManager.heroReader:getRowById(
 self.rewardFormat[2])self.itemData.num=self.rewardFormat[3]elseif self.item_type==g.priceTypeConst.FASHION then self.itemData
 =g.databaseManager.fashionReader:getRowById(self.rewardFormat[2])self.itemData.num=self.rewardFormat[3]else print("其他资源")
-end end function getCanBuyNum(self)local limit=self.dbShopItem.ware_buy_limit if self.is_multi then local refresh_multi=
-g.databaseManager_TM.currentConfigReader:getShopMultiRefresh()limit=limit*refresh_multi end if self.dbShopItem.ware_buy_limit
-==-1 then return-1 else local num=limit-self.buyNum if num<0 then num=0 end return num end end function spendMoney(self,
+end end function getCanBuyNum(self)return-1 end function spendMoney(self,
 buyNum)local resultMap={}if self:hasIncreaseGold()then local totlePrice=0 for var=self.buyNum,self.buyNum+buyNum-1 do
 totlePrice=totlePrice+self:getCurrentIncreaseGold(self.dbShopItem.increase_array,var)+self.basePrice end g.spendManager_TM:spendByInfo(
 self.priceType1,totlePrice)resultMap[self.priceType1]=totlePrice else for key,var in ipairs(self.dbShopItem.item_price)

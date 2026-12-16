@@ -470,10 +470,7 @@ impl ShopEngine {
                     .push(offer_from_static_row(next_idx, static_row));
                 sheet.offers.last().unwrap()
             };
-            let max_buy = found.effective_max_buy(vip, sheet.is_multi);
-            if max_buy != u32::MAX && found.bought.saturating_add(buy_num) > max_buy {
-                return Err("exceed_buy_limit");
-            }
+            let _ = vip;
             (found.idx, found.clone())
         };
 

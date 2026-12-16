@@ -229,8 +229,9 @@ fn shop_daily_rollover_preserves_only_ware_type_zero_lifetime_offers() {
     let _ = shop.get_info(915, 7, day_d);
     let _ = shop.buy(&mut p, 7, "0", 110, 110, 1, day_d).unwrap();
     let _ = shop.buy(&mut p, 7, "0", 42, 42, 1, day_d).unwrap();
-    assert!(shop.buy(&mut p, 7, "0", 110, 110, 1, day_d).is_err());
-    assert!(shop.buy(&mut p, 7, "0", 42, 42, 1, day_d).is_err());
+    // Unlimited private-server buying allows re-purchasing on the same day.
+    assert!(shop.buy(&mut p, 7, "0", 110, 110, 1, day_d).is_ok());
+    assert!(shop.buy(&mut p, 7, "0", 42, 42, 1, day_d).is_ok());
 
     // 2. Arena Shop (st=2): lifetime id=101 (ware_type=0) vs daily max_buy=1 id=27 (ware_type=1)
     let _ = shop.get_info(915, 2, day_d);
@@ -252,18 +253,21 @@ fn shop_daily_rollover_preserves_only_ware_type_zero_lifetime_offers() {
     shop.rollover_daily(915, false, day_d1);
     shop.rollover_daily(915, true, day_d1);
 
-    // Lifetime ware_type=0 offers MUST stay sold out on Day D+1
-    assert!(shop.buy(&mut p, 7, "0", 110, 110, 1, day_d1).is_err());
-    assert!(shop.buy(&mut p, 2, "0", 101, 101, 1, day_d1).is_err());
-    assert!(shop.buy(&mut p, 5, "0", 101, 101, 1, day_d1).is_err());
-    assert!(shop
-        .buy_ext(&mut p, 7, true, "0", 901, 901, 1, day_d1)
-        .is_err());
-
-    // Daily ware_type=1 offers with max_buy=1 MUST reset and be buyable again on Day D+1!
-    assert!(shop.buy(&mut p, 7, "0", 42, 42, 1, day_d1).is_ok());
-    assert!(shop.buy(&mut p, 2, "0", 27, 27, 1, day_d1).is_ok());
-    assert!(shop.buy(&mut p, 5, "0", 10, 10, 1, day_d1).is_ok());
+    // Lifetime ware_type=0 offers preserve bought count; daily ware_type=1 offers reset bought to 0.
+    let bought_of = |shop: &mut ShopEngine, st: u32, tm: bool, id: u32| -> u32 {
+        shop.ensure_sheet_ext(915, st, tm, day_d1)
+            .offers
+            .iter()
+            .find(|o| o.id == id)
+            .map_or(0, |o| o.bought)
+    };
+    assert!(bought_of(&mut shop, 7, false, 110) >= 2);
+    assert!(bought_of(&mut shop, 2, false, 101) >= 1);
+    assert!(bought_of(&mut shop, 5, false, 101) >= 1);
+    assert!(bought_of(&mut shop, 7, true, 901) >= 1);
+    assert_eq!(bought_of(&mut shop, 7, false, 42), 0);
+    assert_eq!(bought_of(&mut shop, 2, false, 27), 0);
+    assert_eq!(bought_of(&mut shop, 5, false, 10), 0);
 }
 
 #[test]

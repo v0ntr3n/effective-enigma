@@ -922,14 +922,10 @@ self.rewardFormat[2])self.itemData.num=self.rewardFormat[3]else print("其他资
 itemMap={}if(self["price2"]and self["price2Id"])then itemMap[self["price2Id"]]=self["price2"]end return itemMap end
 function hasIncreaseGold(self)if#self.dbShopItem.increase_array>0 then return true else return false end end function
 hasTwoPrice(self)if#self.dbShopItem.item_price>1 then return true else return false end end function getCanBuyNum(self)
-local limit=self.dbShopItem.ware_buy_limit if self.is_multi then local refresh_multi=g.databaseManager.currentConfigReader:getShopMultiRefresh()
-limit=limit*refresh_multi end if self.dbShopItem.vip_buy_increase and#self.dbShopItem.vip_buy_increase>0 then local num=
-limit+self:getCurrentBuyNum(self.dbShopItem.vip_buy_increase,g.mainData.userdata.vip)-self.buyNum if num<0 then num=0
-end return num elseif self.dbShopItem.ware_buy_limit==-1 then return-1 else local num=limit-self.buyNum if num<0 then
-num=0 end return num end end function getCurrentBuyNum(self,tb,vip)for k,v in ipairs(tb)do if vip<=v[1]then return v[2]
+return-1 end function getCurrentBuyNum(self,tb,vip)for k,v in ipairs(tb)do if vip<=v[1]then return v[2]
 end end end function updateVipPrice(self)if self:hasIncreaseGold()then self.price1=self:getCurrentIncreaseGold(self.dbShopItem.increase_array,
 self.buyNum)+self.basePrice end end function getCurrentIncreaseGold(self,tb,buyNum)for k,v in ipairs(tb)do if buyNum<v[1]
-then return v[2]end end end function updateStatus(self,buyNum)local resultMap=self:spendMoney(buyNum)self.buyNum=self.buyNum
+then return v[2]end end return(tb and tb[#tb]and tb[#tb][2])or 0 end function updateStatus(self,buyNum)local resultMap=self:spendMoney(buyNum)self.buyNum=self.buyNum
 +buyNum self:updateVipPrice()return resultMap end function getDiscount(self)return self:getCurrentDiscount(self.dbShopItem.sale_array,
 self.buyNum)end function getCurrentDiscount(self,tb,buyNum)for k,v in ipairs(tb)do if buyNum<v[1]then return v[2]end end
 end function getCostMoney(self,buyNum)local resultMap={}if self:hasIncreaseGold()then local totlePrice=0 for var=self.buyNum,
