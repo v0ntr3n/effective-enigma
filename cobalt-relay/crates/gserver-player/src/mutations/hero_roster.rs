@@ -1143,11 +1143,9 @@ impl PlayerProfile {
 
         let h = self.heroes.get_mut(&hid).expect("verified");
         h.awake_level += 1;
-        if h.awake_level >= 10 {
+        if h.awake_level >= 5 {
             h.awake_level = 0;
             h.awake_rank = h.awake_rank.saturating_add(1);
-        } else if h.awake_rank == 0 {
-            h.awake_rank = 1;
         }
         let res = (h.awake_rank, h.awake_level, delta);
         self.recalculate_fight_force();

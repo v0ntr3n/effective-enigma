@@ -2526,7 +2526,7 @@ function checkIsNew(a)local b={}for c,d in pairs(a.newHeroInfoMap)do table.inser
 "clearNewHeroInfoMap",3819)function clearNewHeroInfo(a,b)local c=a.newHeroInfoMap[b]if(c)then c.isNew=nil a.
 newHeroInfoMap[b]=nil a:checkIsNew()end end function getProgressHeroNum(a,b)local c=0 for d,e in pairs(a.heroInfoMap)do
 if(e["htid"]==b and e:isProgressCost())then c=c+1 end end return c end function delHeroInfo(a,b)for c,d in ipairs(b or{}
-)do local e=a.heroInfoMap[d]a.heroInfoMap[d]=nil a.newHeroInfoMap[d]=nil if e then a:updateHtidMap(e["htid"],-1)a:
+)do local k=a.heroInfoMap[d]and d or tonumber(d)or d local e=a.heroInfoMap[k]a.heroInfoMap[k]=nil a.newHeroInfoMap[k]=nil if e then a:updateHtidMap(e["htid"],-1)a:
 updateNum(-1)end end a.dataChangeFlag=true a:checkRedPoint()sendNotification(g.noteConst.HERO_DEL)end _B(_M,
 "setMajorHeroInfo",582,"getMajorHeroInfo",91)function getHeroInfo(a,b)b=tonumber(b)local c=a.heroInfoMap[b]return c end
 function getMaxNum(a)local b=g.databaseManager.bagDBReader:getBagById(BagConsts.DB_BAG_HERO)local c=tonumber(g.mainData.userdata[

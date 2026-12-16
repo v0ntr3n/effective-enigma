@@ -28,14 +28,17 @@ if a._spine then a._spine:setFlipX(b)end
 a._bgImg:setFlipX(b)
 end
 function setAnchorPoint(a,b)
+if not a._spine then return end
 a._spine:setAnchorPoint(b)
 local c,d=a._spine:getAnimation():getPosition()
 a._bgImg:setPosition(ccp(c+a._bgImgPos.x,d+a._bgImgPos.y))
 end
 function getSize(a)
+if not a._spine then return CCSizeMake(0,0)end
 return a._spine:getSize()
 end
 function getContentSize(a)
+if not a._spine then return CCSizeMake(0,0)end
 return a._spine:getContentSize()
 end
 function setId(a,b)

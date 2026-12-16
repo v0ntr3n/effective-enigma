@@ -44,13 +44,13 @@ HERO_LV_UP_OK,{["level_up"]=level_up,["itemCost"]=itemCost})if g.mainData and g.
 jointSkillData:updateJointSkillState()end end function sendEvolveRequest(self,heroInfo,new_htid,cost,callback,callback_effect
 )g.network:sendMsg(g.netConst_TM.CS_EVOLVE_DOEVOLVE,function(ret,args)self:onEvolveResponse(ret,args,heroInfo,new_htid,cost,
 callback,callback_effect)end,{heroInfo["hid"]})end function onEvolveResponse(self,ret,args,heroInfo,new_htid,cost,callback,
-callback_effect)g.guideManager:register(self)callback_effect()heroInfo:setEvolveLevel(ret["newEvolvelv"],new_htid)g.
-mainData_TM.herosData:delHeroInfo(ret["delHeroHids"])g.mainData_TM.userdata:delCopper(cost)callback()sendNotification(g.
+callback_effect)g.guideManager:register(self)if callback_effect then pcall(callback_effect)end heroInfo:setEvolveLevel(ret["newEvolvelv"],new_htid)g.
+mainData_TM.herosData:delHeroInfo(ret["delHeroHids"])g.mainData_TM.userdata:delCopper(tonumber(cost)or 0)if callback then callback()end sendNotification(g.
 noteConst_TM.HERO_PROGRESS_OK)end function sendEvolveRequestQuick(self,heroInfo,new_htid,cost,callback,callback_effect)g.
 network:sendMsg(g.netConst_TM.CS_EVOLVE_DOEVOLVE_QUICK,function(ret,args)self:onEvolveResponseQuick(ret,args,heroInfo,
 new_htid,cost,callback,callback_effect)end,{heroInfo["hid"]})end function onEvolveResponseQuick(self,ret,args,heroInfo,
-new_htid,cost,callback,callback_effect)callback_effect(ret["newEvolvelv"])heroInfo:setEvolveLevel(ret["newEvolvelv"],new_htid
-)g.mainData_TM.herosData:delHeroInfo(ret["delHeroHids"])g.mainData_TM.userdata:delCopper(cost)callback()sendNotification(g.
+new_htid,cost,callback,callback_effect)if callback_effect then pcall(callback_effect,ret["newEvolvelv"])end heroInfo:setEvolveLevel(ret["newEvolvelv"],new_htid
+)g.mainData_TM.herosData:delHeroInfo(ret["delHeroHids"])g.mainData_TM.userdata:delCopper(tonumber(cost)or 0)if callback then callback()end sendNotification(g.
 noteConst_TM.HERO_PROGRESS_OK)end function getStarIdByHeroAndPos(self,hero_info,pos)local destiny_ids=hero_info["record"][
 "hero_destiny_ids"]local hero_destiny_data=g.databaseManager.heroDestintyReader:getHeroDestinyDataByIds(destiny_ids)for k,v
 in ipairs(hero_destiny_data)do local star_id=v["id"]if k==pos then return star_id end end end function getStarUpCost(self,

@@ -32,8 +32,8 @@ function sendHeroLevelUpRequest(a,b,c)g.network:sendMsg(g.netConst.CS_HERO_LEVEL
 "exp"],b["itemCost"]d:updateLevel(f,h)local j=f-e sendNotification(g.noteConst.HERO_LV_UP_OK,{["level_up"]=j,["itemCost"]=i})
 g.mainData.jointSkillData:updateJointSkillState()end function sendEvolveRequest(a,b,c,d,e,f)g.network:sendMsg(g.netConst.
 CS_EVOLVE_DOEVOLVE,function(g,h)a:onEvolveResponse(g,h,b,c,d,e,f)end,{b["hid"]})end function onEvolveResponse(a,b,c,d,e,f,h,i
-)g.guideManager:register(a)i()d:setEvolveLevel(b["newEvolvelv"],e)g.mainData.herosData:delHeroInfo(b["delHeroHids"])g.
-mainData.userdata:delCopper(f)h()sendNotification(g.noteConst.HERO_PROGRESS_OK)end function getStarIdByHeroAndPos(a,b,c)local
+)g.guideManager:register(a)if i then pcall(i)end d:setEvolveLevel(b["newEvolvelv"],e)g.mainData.herosData:delHeroInfo(b["delHeroHids"])g.
+mainData.userdata:delCopper(tonumber(f)or 0)if h then h()end sendNotification(g.noteConst.HERO_PROGRESS_OK)end function getStarIdByHeroAndPos(a,b,c)local
 d=b["record"]["hero_destiny_ids"]local e=g.databaseManager.heroDestintyReader:getHeroDestinyDataByIds(d)for f,h in ipairs(e)
 do local i=h["id"]if f==c then return i end end end _B(_M,"getStarUpCost",4667)function isHeroCanUpStar(a,b,c)local d=b[
 "record"]["hero_destiny_ids"]local e=g.databaseManager.heroDestintyReader:getHeroDestinyDataByIds(d)local f=b["hero_star_pos"

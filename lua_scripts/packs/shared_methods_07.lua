@@ -632,9 +632,9 @@ then g.timerManager:removeTimer(a._timerId)a._timerId=nil end a:_removeNote()if 
 end super.dispose(a)end S[4984]=function(a)if a.headImage then a.headImage:removeFromParentAndCleanup(true)a.headImage=
 nil end if a._head_frame then a._head_frame:dispose()a._head_frame:removeFromParentAndCleanup(true)end a._head_frame=nil
 end S[4985]=function(a)if a.heroInfo.is_goldMax then return a.heroInfo.record["lh_id"]elseif(a.heroInfo.is_awakeChange)
-then return a.heroInfo.record["awake_lh_id"]else return a.heroInfo.record["lh_id"]end end S[4986]=function(a)if a.heroInfo.is_goldMax
+then return a.heroInfo.record["awake_lh_id"]or a.heroInfo.record["lh_id"]else return a.heroInfo.record["lh_id"]end end S[4986]=function(a)if a.heroInfo.is_goldMax
 then return a.heroInfo.record["motion_id"]elseif(a.heroInfo.is_awakeChange)then return a.heroInfo.record[
-"awake_motion_id"]else return a.heroInfo.record["motion_id"]end end S[4987]=function(a)if a.userHead then a.userHead:removeFromParentAndCleanup(
+"awake_motion_id"]or a.heroInfo.record["motion_id"]else return a.heroInfo.record["motion_id"]end end S[4987]=function(a)if a.userHead then a.userHead:removeFromParentAndCleanup(
 true)a.userHead=nil a.headPnl:stopAllActions()a.headPnl:setPosition(ccp(HEAD_POS[1],HEAD_POS[2]))end end S[4988]=
 function(a)if not a._build_items then return end local b=LegionCrossServerConst.LEGION_CROSS_SERVER_BUILD_CANBAOGE_ID
 local c=a._build_items[b]if c then local d=g.mainData.robGrainData:checkQuickEntry()c:setRedState(d)end end S[4989]=

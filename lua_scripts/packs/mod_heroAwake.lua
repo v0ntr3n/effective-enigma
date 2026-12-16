@@ -35,8 +35,7 @@ dispose(a)end function showFinished(a)super.showFinished(a)a:initRotateList()a:a
 "common/wjlihuisjTX_renwu")g.assetManager:removeRes("heroStar/zhanxingTX_bomb")g.assetManager:removeRes(
 "heroStar/tishidianliang")end _B(_M,"onBagChange",187)function addResourceUI(a,b)if(a._resourcesUI==nil)then a._resourcesUI=
 ResourcesUI:new()a:addChild(a._resourcesUI)a._resourcesUI:regInfo({g.priceTypeConst.COPPER,g.priceTypeConst.GOLD,{g.
-priceTypeConst.ITEM,10031}})end end _B(_M,"addLihuiSprite",5923,"removeLihuiSprite",4491)function updateLihuiSprite(a)if(a.
-heroInfo.is_awakeChange)then a.armature:setVisible(false)a:addLihuiSprite()end end function initLayout(a)a.panel=g.baseJsonUI
+priceTypeConst.ITEM,10031}})end end _B(_M,"addLihuiSprite",5923,"removeLihuiSprite",4491)function updateLihuiSprite(a)if(a.heroInfo.is_awakeChange)then local nid=a.heroInfo:getLihuiId()if nid and(not a.armature or a.armature._id~=nid)then a:removeLihuiSprite()a:addLihuiSprite()end end end function initLayout(a)a.panel=g.baseJsonUI
 :new("UI_awake")a:addWidget(a.panel)a.panel:addEvent(a:createEventTable())a.panel:addTouchBeginSoundMap(a:createTabSound())a.
 panel_wujianglihui=a.panel:getUIByName("Panel_wujianglihui")a.label_heroname=a.panel:getUIByName("Label_heroname")a.
 button_awake=a.panel:getUIByName("Button_awake")a.button_awake:enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true)a.label_num1=a.
@@ -112,10 +111,10 @@ moduleManager.open(a:getPanelConst().heroAwakeNewHeroPanel,a.heroInfo)end functi
 heroInfo,true)==false)then return end a.attrMap_before_temp=a.attrMap_before a.attrMap_after_temp=a.attrMap_after local b=nil
 if(a.is_level_up)then b=function()a:showAttrEffect()a:updateStar()end else b=function()a:showRotateItemOK(a.heroInfo[
 "awake_rank"])end end local c=function()a:updateValue()a:updateMaterials()a:updateLihuiSprite()b()end a:setCanOperate(false)a.proxy:sendAwake(a.
-heroInfo,c)end function showAttrEffect(a)local b=a.star_pos_list[a.heroInfo["awake_level"]]local c=UIEffectUtil:
-playArmatureOnce("zhanxingTX_bomb",nil,ccp(b[1],b[2]),1,a.panel_levelup)c:setScale(0.8)local d=function()a.FormationTipUtil:
-showFcTip()end local e=a.heroInfo["awake_level_attr_index"]local f=a.heroInfo.record["awake_level_up"][e]a._effect_util:
-playSucessEffect("shengji",1,{f},d,nil,nil)a:setCanOperate(true)end function showRotateItemOK(a,b)a._astrolabeListItemAdapter
+heroInfo,c)end function showAttrEffect(a)local b=a.star_pos_list[a.heroInfo["awake_level"]]if b then local c=UIEffectUtil:
+playArmatureOnce("zhanxingTX_bomb",nil,ccp(b[1],b[2]),1,a.panel_levelup)if c then c:setScale(0.8)end end local d=function()a.FormationTipUtil:
+showFcTip()end local e=a.heroInfo["awake_level_attr_index"]local f=a.heroInfo.record["awake_level_up"][e]if f then a._effect_util:
+playSucessEffect("shengji",1,{f},d,nil,nil)end a:setCanOperate(true)end function showRotateItemOK(a,b)a._astrolabeListItemAdapter
 :scorllToIndex(b,function()a:onScrollFinish(b)end)end function onScrollFinish(a,b)local c=function()a:showAwakeOkPanel()a.
 _astrolabeListItemAdapter:jumpToIndex(math.min(b+1,a.awake_rank_num))a:setCanOperate(true)end local d=function()a:updateStar(
 )UIEffectUtil:playArmatureOnce("wjlihuisjTX_renwu",nil,ccp(20,140),1,a.armature,1,c)AudioEngine.playEffectByID(507)for d=1,a.
