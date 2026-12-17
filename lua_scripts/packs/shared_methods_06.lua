@@ -833,7 +833,7 @@ end if a._panel_myrank_item then a._panel_myrank_item:setData(a.proxy.rankTabInd
 PathTargetHexStrategy:new({mapIns=a.mapIns})})end end S[4488]=function(a)if(a.arm:isStarMax())then return end a.proxy:sendUpgradeStarAwake(
 a.arm,function()a:update()a:showGiftPanel()end)end S[4489]=function(a)if(a.arm:isStarMax())then return end a.proxy:sendUpgradeStarTreasure(
 a.arm,function()a:update()a:showGiftPanel()end)end S[4490]=function(a)if(a.armBg)then a.armBg:dispose()if a.armBg:getParent()
-then a.armBg:removeFromParentAndCleanup(true)end a.armBg=nil end end S[4491]=function(a)if(a.armature)then a.armature:dispose()
+then a.armBg:removeFromParentAndCleanup(true)end a.armBg=nil end end S[4491]=function(a)if(a.armature)then if a._astrolabeListItemAdapter and a._astrolabeListItemAdapter._fixedCells then a._astrolabeListItemAdapter._fixedCells[a.armature]=nil end a.armature:dispose()
 if a.armature:getParent()then a.armature:removeFromParentAndCleanup(true)end a.armature=nil end end S[4492]=function(a)
 local b=CCArray:create()b:addObject(CCFadeTo:create(30/FrameRate,.7*255))a.lay_bg:runAction(CCSequence:create(b))end S[
 4493]=function(a)local b=ImageView:create()b:setAnchorPoint(ccp(0,0))b:setPosition(ccp(25,25))b:loadTexture(

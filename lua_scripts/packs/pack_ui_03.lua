@@ -207,9 +207,9 @@ then local i,j=math.modf((e+90)/360)h=(j<0.00000001 and j>-0.00000001)end if h t
 _selectedCell~=d then a._selectedCell:cancelSelected()end d:setSelected()a._selectedIndex=c a._selectedCell=d else d:
 cancelSelected()end end local k=e*math.pi/180 d:setPosition(ccp(a._a*math.cos(k),a._b*math.sin(k)))end if b then if a.
 _moveEndCb then a._moveEndCb(a._moveEndCbInstance)end if a._scrollToIndexEndCb then local l=a._scrollToIndexEndCb a.
-_scrollToIndexEndCb=nil l()end end end function _orderCells(a)local b={}local c=0 for d,e in pairs(a._cells)do c=c+1 b[c
-]=e end for f in pairs(a._fixedCells)do c=c+1 b[c]=f end local g=function(a,b)local c=0 if a and a.getPositionY then c=a
-:getPositionY()end local d=0 if b and b.getPositionY then d=b:getPositionY()end return c>d end table.sort(b,g)for h,i in
+_scrollToIndexEndCb=nil l()end end end function _orderCells(a)local b={}local c=0 for d,e in pairs(a._cells)do if e and(not tolua or not tolua.isnull(e))then c=c+1 b[c
+]=e end end local dead={}for f in pairs(a._fixedCells)do if f and(not tolua or not tolua.isnull(f))then c=c+1 b[c]=f else dead[#dead+1]=f end end for _,f in ipairs(dead)do a._fixedCells[f]=nil end local g=function(a,b)local c=0 if a and(not tolua or not tolua.isnull(a))and a.getPositionY then c=a
+:getPositionY()end local d=0 if b and(not tolua or not tolua.isnull(b))and b.getPositionY then d=b:getPositionY()end return c>d end table.sort(b,g)for h,i in
 ipairs(b)do i:setZOrder(h)end end function insertFixedCellByArr(a,b)if b==nil then Logger.showFatal(
 "insertFixedCellByArr传递的cells为空，逗我呢");return end for c,d in ipairs(b)do a:insertFixedCell(d,true)end a:_orderCells()end
 function insertFixedCell(a,b,c)if b==nil then Logger.showFatal("insertFixedCell传递的cell为空，大胸弟，表闹");return end if b:
