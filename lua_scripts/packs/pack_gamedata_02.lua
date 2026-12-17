@@ -813,8 +813,8 @@ exchange_coin or 0 end function refreshExchangeCoinNum(a)a.exchange_coin=nil a.e
 getNumByTempId(19903)end function getRound(a)local b=a.shopConfigData.turn return a.curRound,b end function
 getCurRoundCost(a)local b=a.costInfo[a.curRound]or 0 Logger.showTrace("\t < 本轮累消："..b)return b end function getItemInfo(
 a,b)local c={}c.dbShopItem=a:getWareData(SHOP_EXCHANGE,b)c.itemData=TemplateItem:new(c.dbShopItem.item_id_num[1][2])
-return c end function getShopPurchaseInfo(a,b)local c=a.purchaseInfo[tonumber(b)]local d if b==SHOP_EXCHANGE then d=c[a.
-curRound]else d=c end return d end function getRemainNum(a,b,c)local d=a:getShopPurchaseInfo(b)[tostring(c)]or 0 local e
+return c end function getShopPurchaseInfo(a,b)local c=a.purchaseInfo[tonumber(b)]or{}local d if b==SHOP_EXCHANGE then d=c[a.
+curRound]or{}else d=c end return d end function getRemainNum(a,b,c)local d=a:getShopPurchaseInfo(b)[tostring(c)]or 0 local e
 =a:getWareData(b,c).limitNum local f=e-d return f,f>0 end function getCanBuyNum(a,b,c)local d=a:getRemainNum(b,c)local e
 =a:getWareData(b,c)local f=1 local h=0 if b==SHOP_EXCHANGE then f=e.item_price[1][3]h=g.mainData.bagData:getNumByTempId(
 e.item_price[1][2])else f=e.gold or 0 h=g.mainData.userdata:getAllGold()end if f==0 then return 0,false,false end local
@@ -825,10 +825,10 @@ local b=a:getWareData(SHOP_EXCHANGE,1).item_price[1][2]a.priceTemplate=TemplateI
 function getPriceIcon(a,b,c)local d="gameImage/priceIcon/huigouquan_6.png"if c then d=
 "gameImage/priceIcon/huigouquan.png"end if b then d="gameImage/priceIcon/goldicon_6.png"end local e=ImageView:create()e:
 loadTexture(d)e:setAnchorPoint(CCPoint(0.5,0.5))e:setScale(0.75)return e end function nextRound(a)a.curRound=a.curRound+
-1 if a.costInfo[a.curRound]==nil then a.costInfo[a.curRound]=0 end end function buyReward(a,b,c,d)local e=0 local f=
-tostring(c)if b==SHOP_EXCHANGE then e=a.purchaseInfo[SHOP_EXCHANGE][a.curRound][f]a.purchaseInfo[SHOP_EXCHANGE][a.
-curRound][f]=e+d local h=a.costInfo[a.curRound]a.costInfo[a.curRound]=h+a:getWareData(b,c).item_price[1][3]*d else e=a.
-purchaseInfo[SHOP_ACTIVITY][f]a.purchaseInfo[SHOP_ACTIVITY][f]=e+d local i=a:getWareData(SHOP_ACTIVITY,c)local j=0 if i.
+1 if a.costInfo[a.curRound]==nil then a.costInfo[a.curRound]=0 end a.purchaseInfo[SHOP_EXCHANGE]=a.purchaseInfo[SHOP_EXCHANGE]or{}if a.purchaseInfo[SHOP_EXCHANGE][a.curRound]==nil then a.purchaseInfo[SHOP_EXCHANGE][a.curRound]={}end end function buyReward(a,b,c,d)local e=0 local f=
+tostring(c)if b==SHOP_EXCHANGE then a.purchaseInfo[SHOP_EXCHANGE]=a.purchaseInfo[SHOP_EXCHANGE]or{}a.purchaseInfo[SHOP_EXCHANGE][a.curRound]=a.purchaseInfo[SHOP_EXCHANGE][a.curRound]or{}e=tonumber(a.purchaseInfo[SHOP_EXCHANGE][a.curRound][f])or 0 a.purchaseInfo[SHOP_EXCHANGE][a.
+curRound][f]=e+d local h=tonumber(a.costInfo[a.curRound])or 0 a.costInfo[a.curRound]=h+a:getWareData(b,c).item_price[1][3]*d else a.purchaseInfo[SHOP_ACTIVITY]=a.purchaseInfo[SHOP_ACTIVITY]or{}e=tonumber(a.
+purchaseInfo[SHOP_ACTIVITY][f])or 0 a.purchaseInfo[SHOP_ACTIVITY][f]=e+d local i=a:getWareData(SHOP_ACTIVITY,c)local j=0 if i.
 type==1 then j=i.gold*d end for k,l in ipairs(i.reward)do if l[1]==g.priceTypeConst.GOLD then j=j-l[3]*d end end g.
 spendManager:spendByInfo(g.priceTypeConst.GOLD,j)end a._testBuyRecord[b]=c end function payCallback(a,b)local c=function
 ()if a.delay_timer then g.timerManager:removeTimer(a.delay_timer)a.delay_timer=nil end if b.voucher and b.voucher>0 then

@@ -448,7 +448,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
             let mut ats = get_sub_obj(p, "active_task_shop");
             ats.insert(
                 "cur_round".into(),
-                PlayerJson::from((obj_u64(&ats, "cur_round", 1) + 1).min(2)),
+                PlayerJson::from((obj_u64(&ats, "cur_round", 1) + 1).min(4)),
             );
             set_sub_obj(p, "active_task_shop", ats);
             Ok(Value::String("ok".into()))
