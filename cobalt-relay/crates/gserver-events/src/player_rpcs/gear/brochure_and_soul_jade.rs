@@ -15,15 +15,22 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
             ctx.mutate_sync(
                 |p| {
                     p.consume_currency(CurrencyType::Copper, u64::from(steps) * 1_000, now_ts)?;
+                    let curve = gserver_data::authentic_exp_curve(1601);
+                    let max_lv = curve.map_or(120u32, |c| c.max_level());
                     let ((lv, exp), d) = mutate_item_anywhere(p, item_id, |it| {
-                        let cur_exp = va_u32_p(it, "reinforce_exp", 0).max(va_u32_p(it, "exp", 0));
-                        let next_exp = cur_exp.saturating_add(steps.saturating_mul(100));
-                        let cur_lv = va_u32_p(it, "reinforce_level", 1);
-                        let next_lv = cur_lv.max(1 + next_exp / 100).min(200);
+                        let cur_lv = va_u32_p(it, "reinforce_level", 1).max(1);
+                        let next_lv = cur_lv.saturating_add(steps).min(max_lv);
+                        let cur_exp = u64::from(va_u32_p(it, "reinforce_exp", 0).max(va_u32_p(it, "exp", 0)));
+                        let next_exp = curve
+                            .map_or(cur_exp.saturating_add(u64::from(steps) * 100), |c| {
+                                c.total_exp_for_level(next_lv)
+                            })
+                            .max(cur_exp);
+                        let next_exp_u32 = u32::try_from(next_exp).unwrap_or(u32::MAX);
                         it.va_item_text.insert("reinforce_level".into(), PlayerJson::from(next_lv));
-                        it.va_item_text.insert("reinforce_exp".into(), PlayerJson::from(next_exp));
-                        it.va_item_text.insert("exp".into(), PlayerJson::from(next_exp));
-                        (next_lv, next_exp)
+                        it.va_item_text.insert("reinforce_exp".into(), PlayerJson::from(next_exp_u32));
+                        it.va_item_text.insert("exp".into(), PlayerJson::from(next_exp_u32));
+                        (next_lv, next_exp_u32)
                     })?;
                     Ok((d, (lv, exp)))
                 },
@@ -88,35 +95,92 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 Ok(id) => id,
                 Err(code) => return rpc_err(code),
             };
-            let mat_ids = resolve_req_mat_ids(ctx.store, uid, req);
+            let mut mat_pairs: Vec<(u64, u32)> = Vec::new();
+            match arg_val(req, 1) {
+                Some(Value::Object(obj)) => {
+                    for (k, v) in obj.dynamic_members.iter().chain(obj.sealed_members.iter()) {
+                        if let Ok(mid) = k.parse::<u64>() {
+                            let cnt = v.as_i64().unwrap_or(1).clamp(1, 9999) as u32;
+                            mat_pairs.push((mid, cnt));
+                        }
+                    }
+                }
+                Some(Value::Array { assoc, dense }) => {
+                    for (k, v) in assoc {
+                        if let Ok(mid) = k.parse::<u64>() {
+                            let cnt = v.as_i64().unwrap_or(1).clamp(1, 9999) as u32;
+                            mat_pairs.push((mid, cnt));
+                        }
+                    }
+                    for v in dense {
+                        if let Some(mid) = v.as_i64().filter(|&x| x > 0) {
+                            mat_pairs.push((mid as u64, 1));
+                        }
+                    }
+                }
+                _ => {
+                    for mid in resolve_req_mat_ids(ctx.store, uid, req) {
+                        mat_pairs.push((mid, 1));
+                    }
+                }
+            }
             ctx.mutate_sync(
                 |p| {
                     let mut delta = BagDelta::new();
-                    let mut exp_gain = 0u32;
-                    for &mid in &mat_ids {
-                        if mid != item_id {
-                            if let Some(gid) = resolve_bag_gid(p, mid) {
-                                delta.merge(p.remove_item_by_gid_with_delta(gid, 1)?.1);
-                                exp_gain = exp_gain.saturating_add(100);
+                    let mut exp_gain = 0u64;
+                    for (mid, cnt) in &mat_pairs {
+                        if *mid != item_id {
+                            if let Some(gid) = resolve_bag_gid(p, *mid) {
+                                let (mat, rm_d) = p.remove_item_by_gid_with_delta(gid, *cnt)?;
+                                delta.merge(rm_d);
+                                let q = gserver_data::AuthenticGameDb::global()
+                                    .equips
+                                    .get(&mat.item_template_id)
+                                    .map_or(5, |r| r.quality);
+                                let base_exp: u64 = match q {
+                                    0..=3 => 2_000,
+                                    4 => 5_000,
+                                    5 => 10_000,
+                                    _ => 20_000,
+                                };
+                                let unit_exp = base_exp
+                                    .saturating_add(u64::from(va_u32_p(&mat, "reinforce_exp", 0)));
+                                exp_gain = exp_gain.saturating_add(unit_exp.saturating_mul(u64::from(*cnt)));
                             }
                         }
                     }
                     if exp_gain == 0 {
                         return Err(PlayerError::InvalidParameter("no_brochure_materials".into()));
                     }
-                    let ((lv, exp), d) = mutate_item_anywhere(p, item_id, |it| {
-                        let next_exp = va_u32_p(it, "reinforce_exp", 0).saturating_add(exp_gain);
-                        let next_lv = va_u32_p(it, "reinforce_level", 1)
-                            .max(1 + next_exp / 100)
-                            .min(100);
+                    let ((lv, exp, up_lv), d) = mutate_item_anywhere(p, item_id, |it| {
+                        let q = gserver_data::AuthenticGameDb::global()
+                            .equips
+                            .get(&it.item_template_id)
+                            .map_or(5, |r| r.quality);
+                        let curve_id: u32 = match q {
+                            0..=3 => 801,
+                            4 => 802,
+                            5 => 803,
+                            _ => 804,
+                        };
+                        let curve = gserver_data::authentic_exp_curve(curve_id);
+                        let max_lv = curve.map_or(199u32, |c| c.max_level());
+                        let cur_lv = va_u32_p(it, "reinforce_level", 1).max(1);
+                        let floor_e = curve.map_or(0u64, |c| c.total_exp_for_level(cur_lv));
+                        let cur_exp = u64::from(va_u32_p(it, "reinforce_exp", 0)).max(floor_e);
+                        let next_exp = cur_exp.saturating_add(exp_gain);
+                        let next_lv = curve
+                            .map_or(cur_lv, |c| c.level_from_total_exp(next_exp, cur_lv))
+                            .min(max_lv);
+                        let next_exp_u32 = u32::try_from(next_exp).unwrap_or(u32::MAX);
                         it.va_item_text.insert("reinforce_level".into(), PlayerJson::from(next_lv));
-                        it.va_item_text.insert("reinforce_exp".into(), PlayerJson::from(next_exp));
-                        (next_lv, next_exp)
+                        it.va_item_text.insert("reinforce_exp".into(), PlayerJson::from(next_exp_u32));
+                        (next_lv, next_exp_u32, next_lv.saturating_sub(cur_lv))
                     })?;
                     delta.merge(d);
-                    Ok((delta, (lv, exp)))
+                    Ok((delta, (lv, exp, up_lv)))
                 },
-                |_, (lv, exp)| vmap!("level" => lv as i32, "exp" => exp as i32),
+                |_, (lv, exp, up_lv)| vmap!("level" => lv as i32, "exp" => exp as i32, "upLevel" => up_lv as i32),
             )
         }
 
@@ -148,6 +212,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
             ctx.mutate_sync_ok(|p| {
                 let (_, d) = mutate_item_anywhere(p, item_id, |it| {
                     it.va_item_text.insert("refineryLock".into(), PlayerJson::from(lock));
+                    it.va_item_text.insert("brochure_lock".into(), PlayerJson::from(u32::from(lock)));
                     it.va_item_text.insert("lock".into(), PlayerJson::from(u32::from(lock)));
                 })?;
                 Ok(d)

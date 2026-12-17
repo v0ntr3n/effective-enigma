@@ -1146,10 +1146,13 @@ impl PlayerProfile {
         delta.merge(self.remove_item_by_template_with_delta(10_031, 5)?.1);
 
         let h = self.heroes.get_mut(&hid).expect("verified");
+        if h.awake_rank >= 5 && h.awake_level >= 9 {
+            return Err(PlayerError::InvalidParameter("hero_awake_max".into()));
+        }
         h.awake_level += 1;
-        if h.awake_level >= 5 {
+        if h.awake_level >= 10 {
             h.awake_level = 0;
-            h.awake_rank = h.awake_rank.saturating_add(1);
+            h.awake_rank = h.awake_rank.saturating_add(1).min(5);
         }
         let res = (h.awake_rank, h.awake_level, delta);
         self.recalculate_fight_force();
@@ -1193,7 +1196,7 @@ impl PlayerProfile {
         let mut remaining = self.inventory.count_by_template(15_005);
         let (mut total_needed, mut steps_done, mut first_need) = (0u32, 0u32, 0u32);
 
-        for _ in 0..(if auto_steps { 10 } else { 1 }) {
+        for _ in 0..(if auto_steps { 50 } else { 1 }) {
             let (next_pos, cost_lv_idx, next_lv) = if cur_pos >= 8 {
                 (1, cur_lv, cur_lv.saturating_add(1))
             } else if cur_pos == 0 && cur_lv == 0 {

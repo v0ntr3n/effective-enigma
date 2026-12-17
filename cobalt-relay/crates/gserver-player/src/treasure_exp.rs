@@ -103,9 +103,22 @@ pub fn treasure_provide_exp_and_copper(tid: u32) -> (u32, u64) {
     }
 }
 
+pub fn treasure_curve_id(tid: u32) -> u32 {
+    match tid / 1_000 {
+        182 | 192 => 202,
+        183 | 193 => 203,
+        184 | 194 => 204,
+        185 | 195 => 205,
+        _ => 206,
+    }
+}
+
 pub fn treasure_total_exp_for_level(tid: u32, level: u32) -> u32 {
     if level <= 1 {
         return 0;
+    }
+    if let Some(c) = gserver_data::authentic_exp_curve(treasure_curve_id(tid)) {
+        return u32::try_from(c.total_exp_for_level(level)).unwrap_or(u32::MAX);
     }
     let curve = treasure_exp_curve(tid);
     curve[..(level as usize - 1).min(curve.len())]
@@ -114,6 +127,9 @@ pub fn treasure_total_exp_for_level(tid: u32, level: u32) -> u32 {
 }
 
 pub fn treasure_level_for_total_exp(tid: u32, total_exp: u32) -> u32 {
+    if let Some(c) = gserver_data::authentic_exp_curve(treasure_curve_id(tid)) {
+        return c.level_from_total_exp(u64::from(total_exp), 1);
+    }
     let (mut lv, mut acc) = (1u32, 0u32);
     for &step in treasure_exp_curve(tid) {
         let next = acc.saturating_add(step);

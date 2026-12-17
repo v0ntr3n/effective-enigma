@@ -23,7 +23,7 @@ impl PlayerProfile {
             return Err(PlayerError::InvalidParameter("pet_max_level".into()));
         }
         let mut bag_deltas = BagDelta::new();
-        let added_exp: u64;
+        let mut added_exp = 0u64;
         if !mat_pairs.is_empty() {
             let mut gids = Vec::new();
             for &(mid, cnt) in mat_pairs {
@@ -66,21 +66,26 @@ impl PlayerProfile {
                 exp_sum = exp_sum.saturating_add(unit_exp.saturating_mul(u64::from(cnt)));
             }
             added_exp = exp_sum;
-        } else {
+        }
+        let pet_curve_id: u32 = match gserver_data::AuthenticGameDb::global()
+            .equips
+            .get(&snap.item_template_id)
+            .map_or(5, |r| r.quality)
+        {
+            0..=2 => 502,
+            3 => 503,
+            4 => 504,
+            5 => 505,
+            6 => 506,
+            _ => 507,
+        };
+        let pet_curve = gserver_data::authentic_exp_curve(pet_curve_id);
+        let max_lv = pet_curve.map_or(200u32, |c| c.max_level());
+        let target_lv_opt = if mat_pairs.is_empty() {
             let steps = num.clamp(1, 50);
-            let feed_tid = if self.inventory.count_by_template(10_019) >= u64::from(steps) {
-                10_019u32
-            } else {
-                10_020u32
-            };
-            let avail = self.inventory.count_by_template(feed_tid);
-            if avail < u64::from(steps) {
-                return Err(PlayerError::InsufficientItemCount {
-                    template_id: 10_019,
-                    available: self.inventory.count_by_template(10_019),
-                    required: u64::from(steps),
-                });
-            }
+            let feed_tid = [10_019u32, 10_023, 10_024, 10_025]
+                .into_iter()
+                .find(|&t| self.inventory.count_by_template(t) > 0);
             self.consume_currency(
                 CurrencyType::Copper,
                 1_000u64
@@ -88,14 +93,36 @@ impl PlayerProfile {
                     .saturating_mul(u64::from(steps)),
                 now_ts,
             )?;
-            bag_deltas.merge(self.remove_item_by_template_with_delta(feed_tid, steps)?.1);
-            added_exp = u64::from(steps).saturating_mul(100);
-        }
+            if let Some(ft) = feed_tid {
+                let take = (self.inventory.count_by_template(ft) as u32).min(steps);
+                if take > 0 {
+                    bag_deltas.merge(self.remove_item_by_template_with_delta(ft, take)?.1);
+                }
+            }
+            let next_lv = cur_lv.saturating_add(steps).min(max_lv);
+            added_exp = 0;
+            Some(next_lv)
+        } else {
+            None
+        };
         let (lv, exp) = self.mutate_item_and_finish(item_id, &mut bag_deltas, |it| {
-            let next_exp = va_u64(it, "exp", 0).saturating_add(added_exp);
-            let next_lv = va_u32(it, "reinforce_level", 1)
-                .saturating_add((added_exp / 100).max(1) as u32)
-                .min(200);
+            let cur_l = va_u32(it, "reinforce_level", 1).max(1);
+            let floor_exp = pet_curve.map_or(0u64, |c| c.total_exp_for_level(cur_l));
+            let cur_e = va_u64(it, "reinforce_exp", 0)
+                .max(va_u64(it, "exp", 0))
+                .max(floor_exp);
+            let (next_lv, next_exp) = if let Some(tl) = target_lv_opt {
+                let target_e = pet_curve
+                    .map_or(cur_e.saturating_add(100), |c| c.total_exp_for_level(tl))
+                    .max(cur_e);
+                (tl, target_e)
+            } else {
+                let ne = cur_e.saturating_add(added_exp);
+                let nl = pet_curve
+                    .map_or(cur_l, |c| c.level_from_total_exp(ne, cur_l))
+                    .min(max_lv);
+                (nl, ne)
+            };
             it.va_item_text
                 .insert("exp".into(), JsonValue::from(next_exp));
             it.va_item_text
@@ -109,12 +136,12 @@ impl PlayerProfile {
 
     pub fn upgrade_pet_vnsg2(&mut self, item_id: u64, now_ts: u64) -> Result<(u32, BagDelta)> {
         let snap = self.require_item_class(item_id, ItemClass::Pet, "upgrade_pet_vnsg2")?;
-        let cur_prog = va_u32(&snap, "progress_level", 0);
-        if cur_prog >= 50 {
+        let cur_prog = va_u32(&snap, "progress_level", 1).max(1);
+        if cur_prog >= 7 {
             return Err(PlayerError::InvalidParameter("pet_progress_max".into()));
         }
         // Authentic item.db::item_pet: 10020 (Thú Hồn) + optional duplicate pet + Copper
-        let need_10020 = cur_prog.saturating_add(1).min(8).saturating_mul(100);
+        let need_10020 = cur_prog.min(8).saturating_mul(100);
         let avail_10020 = self.inventory.count_by_template(10_020);
         if avail_10020 < u64::from(need_10020) {
             return Err(PlayerError::InsufficientItemCount {
@@ -123,7 +150,7 @@ impl PlayerProfile {
                 required: u64::from(need_10020),
             });
         }
-        let need_dup: u32 = u32::from(cur_prog >= 1);
+        let need_dup: u32 = u32::from(cur_prog >= 2);
         if need_dup > 0 && self.count_unequipped_dups(item_id, snap.item_template_id) < need_dup {
             return Err(PlayerError::InsufficientItemCount {
                 template_id: snap.item_template_id,
@@ -131,7 +158,7 @@ impl PlayerProfile {
                 required: u64::from(need_dup),
             });
         }
-        let copper_cost = 200_000u64.saturating_mul(u64::from(cur_prog + 1));
+        let copper_cost = 200_000u64.saturating_mul(u64::from(cur_prog));
         self.consume_currency(CurrencyType::Copper, copper_cost, now_ts)?;
         let mut bag_deltas = BagDelta::new();
         bag_deltas.merge(
@@ -146,7 +173,7 @@ impl PlayerProfile {
             )?);
         }
         let next_prog = self.mutate_item_and_finish(item_id, &mut bag_deltas, |it| {
-            let next = cur_prog.saturating_add(1).min(50);
+            let next = cur_prog.saturating_add(1).min(7);
             it.va_item_text
                 .insert("progress_level".into(), JsonValue::from(next));
             next
@@ -215,7 +242,7 @@ impl PlayerProfile {
             return Err(PlayerError::InvalidParameter("god_animal_max_level".into()));
         }
         let mut bag_deltas = BagDelta::new();
-        let added_exp: u64;
+        let mut added_exp = 0u64;
         if !mat_pairs.is_empty() {
             let mut gids = Vec::new();
             for &(mid, cnt) in mat_pairs {
@@ -259,27 +286,53 @@ impl PlayerProfile {
             added_exp = exp_sum;
         } else {
             let steps = num.clamp(1, 50);
-            let avail = self.inventory.count_by_template(18_006);
-            if avail < u64::from(steps) {
-                return Err(PlayerError::InsufficientItemCount {
-                    template_id: 18_006,
-                    available: avail,
-                    required: u64::from(steps),
-                });
-            }
+            let feed_tid = [18_006u32, 18_007, 18_008]
+                .into_iter()
+                .find(|&t| self.inventory.count_by_template(t) > 0);
             self.consume_currency(
                 CurrencyType::Copper,
                 1_000u64.saturating_mul(u64::from(steps)),
                 now_ts,
             )?;
-            bag_deltas.merge(self.remove_item_by_template_with_delta(18_006, steps)?.1);
-            added_exp = u64::from(steps).saturating_mul(100);
+            if let Some(ft) = feed_tid {
+                let take = (self.inventory.count_by_template(ft) as u32).min(steps);
+                if take > 0 {
+                    bag_deltas.merge(self.remove_item_by_template_with_delta(ft, take)?.1);
+                }
+            }
+            added_exp = 0;
         }
+        let ga_curve_id: u32 = match gserver_data::AuthenticGameDb::global()
+            .equips
+            .get(&snap.item_template_id)
+            .map_or(6, |r| r.quality)
+        {
+            0..=3 => 701,
+            4 => 702,
+            5 => 703,
+            _ => 704,
+        };
+        let ga_curve = gserver_data::authentic_exp_curve(ga_curve_id);
+        let max_lv = ga_curve.map_or(120u32, |c| c.max_level());
         let (lv, exp) = self.mutate_item_and_finish(item_id, &mut bag_deltas, |it| {
-            let next_exp = va_u64(it, "exp", 0).saturating_add(added_exp);
-            let next_lv = va_u32(it, "reinforce_level", 1)
-                .saturating_add((added_exp / 100).max(1) as u32)
-                .min(200);
+            let cur_l = va_u32(it, "reinforce_level", 1).max(1);
+            let floor_e = ga_curve.map_or(0u64, |c| c.total_exp_for_level(cur_l));
+            let cur_e = va_u64(it, "reinforce_exp", 0)
+                .max(va_u64(it, "exp", 0))
+                .max(floor_e);
+            let (next_lv, next_exp) = if mat_pairs.is_empty() {
+                let nl = cur_l.saturating_add(num.clamp(1, 50)).min(max_lv);
+                let ne = ga_curve
+                    .map_or(cur_e.saturating_add(100), |c| c.total_exp_for_level(nl))
+                    .max(cur_e);
+                (nl, ne)
+            } else {
+                let ne = cur_e.saturating_add(added_exp);
+                let nl = ga_curve
+                    .map_or(cur_l, |c| c.level_from_total_exp(ne, cur_l))
+                    .min(max_lv);
+                (nl, ne)
+            };
             it.va_item_text
                 .insert("exp".into(), JsonValue::from(next_exp));
             it.va_item_text
@@ -300,13 +353,13 @@ impl PlayerProfile {
     ) -> Result<(u32, u64, BagDelta)> {
         let snap =
             self.require_item_class(item_id, ItemClass::GodAnimal, "upgrade_god_animal_vnsg2")?;
-        if va_u32(&snap, "progress_level", 0) >= 50 {
+        if va_u32(&snap, "progress_level", 0) >= 25 {
             return Err(PlayerError::InvalidParameter(
                 "god_animal_progress_max".into(),
             ));
         }
         let mut bag_deltas = BagDelta::new();
-        let added_exp: u64;
+        let mut added_exp = 0u64;
         if !mat_pairs.is_empty() {
             let mut gids_to_consume: Vec<(u32, u32, u64)> = Vec::new();
             for &(mid, cnt) in mat_pairs {
@@ -326,10 +379,10 @@ impl PlayerProfile {
                     });
                 }
                 let unit_exp: u64 = match mat.item_template_id {
-                    18_006 => 10,
-                    18_007 => 50,
-                    18_008 => 200,
-                    _ => 50,
+                    18_006 => 100,
+                    18_007 => 500,
+                    18_008 => 2_000,
+                    _ => 500,
                 };
                 gids_to_consume.push((gid, cnt, unit_exp));
             }
@@ -343,29 +396,49 @@ impl PlayerProfile {
             }
             added_exp = sum;
         } else {
-            let steps = num.clamp(1, 50);
-            let avail = self.inventory.count_by_template(18_006);
-            if avail < u64::from(steps) {
-                return Err(PlayerError::InsufficientItemCount {
-                    template_id: 18_006,
-                    available: avail,
-                    required: u64::from(steps),
-                });
-            }
+            let steps = num.clamp(1, 25);
+            let feed_tid = [18_006u32, 18_007, 18_008]
+                .into_iter()
+                .find(|&t| self.inventory.count_by_template(t) > 0);
             self.consume_currency(
                 CurrencyType::Copper,
                 2_000u64.saturating_mul(u64::from(steps)),
                 now_ts,
             )?;
-            bag_deltas.merge(self.remove_item_by_template_with_delta(18_006, steps)?.1);
-            added_exp = u64::from(steps).saturating_mul(100);
+            if let Some(ft) = feed_tid {
+                let take = (self.inventory.count_by_template(ft) as u32).min(steps);
+                if take > 0 {
+                    bag_deltas.merge(self.remove_item_by_template_with_delta(ft, take)?.1);
+                }
+            }
+            added_exp = 0;
         }
+        let prog_curve_id: u32 = match gserver_data::AuthenticGameDb::global()
+            .equips
+            .get(&snap.item_template_id)
+            .map_or(6, |r| r.quality)
+        {
+            0..=3 => 705,
+            4 => 706,
+            5 => 707,
+            _ => 708,
+        };
+        let prog_curve = gserver_data::authentic_exp_curve(prog_curve_id);
         let (new_lv, new_exp) = self.mutate_item_and_finish(item_id, &mut bag_deltas, |it| {
-            let cur_exp = va_u64(it, "progress_exp", 0);
-            let next_exp = cur_exp.saturating_add(added_exp);
-            let next_lv = va_u32(it, "progress_level", 0)
-                .max(((next_exp / 100) as u32).min(50))
-                .min(50);
+            let cur_l = va_u32(it, "progress_level", 0);
+            let floor_e = prog_curve.map_or(0u64, |c| c.total_exp_for_level(cur_l));
+            let cur_e = va_u64(it, "progress_exp", 0).max(floor_e);
+            let next_lv = cur_l.saturating_add(1).min(25);
+            let next_exp = if mat_pairs.is_empty() {
+                prog_curve
+                    .map_or(cur_e.saturating_add(100), |c| c.total_exp_for_level(next_lv))
+                    .max(cur_e)
+            } else {
+                let ne = cur_e.saturating_add(added_exp);
+                let target_e = prog_curve
+                    .map_or(ne, |c| c.total_exp_for_level(next_lv));
+                ne.max(target_e)
+            };
             it.va_item_text
                 .insert("progress_exp".into(), JsonValue::from(next_exp));
             it.va_item_text
@@ -421,17 +494,34 @@ impl PlayerProfile {
     pub fn upgrade_spirit_vnsg2(&mut self, item_id: u64, now_ts: u64) -> Result<(u32, BagDelta)> {
         let snap = self.require_item_class(item_id, ItemClass::Spirit, "upgrade_spirit_vnsg2")?;
         let cur_p = va_u32(&snap, "progress_level", 0);
-        if cur_p >= 50 {
+        if cur_p >= 10 {
             return Err(PlayerError::InvalidParameter("spirit_progress_max".into()));
         }
-        // Authentic item.db::item_spirit.progress_item_cost (19005 + Copper)
-        let need_19005 = cur_p.saturating_add(1).saturating_mul(2);
+        // Authentic item.db::item_spirit tables (all 95 refinable spirits 204xxx..208xxx)
+        const NEED_LV: [u32; 10] = [10, 10, 15, 20, 25, 30, 35, 40, 45, 50];
+        const NEED_19005: [u32; 10] = [1, 2, 4, 6, 8, 10, 12, 15, 18, 20];
+        const NEED_DUP: [u32; 10] = [0, 0, 1, 1, 2, 2, 3, 3, 4, 4];
+        let idx = cur_p as usize;
+        let cur_lv = va_u32(&snap, "reinforce_level", 1);
+        if cur_lv < NEED_LV[idx] {
+            return Err(PlayerError::InvalidParameter("spirit_level_too_low".into()));
+        }
+        let need_19005 = NEED_19005[idx];
         let avail_19005 = self.inventory.count_by_template(19_005);
         if avail_19005 < u64::from(need_19005) {
             return Err(PlayerError::InsufficientItemCount {
                 template_id: 19_005,
                 available: avail_19005,
                 required: u64::from(need_19005),
+            });
+        }
+        let need_dup = NEED_DUP[idx];
+        let dup_tid = self.resolve_dup_tid(item_id, snap.item_template_id, need_dup);
+        if need_dup > 0 && self.count_unequipped_dups(item_id, dup_tid) < need_dup {
+            return Err(PlayerError::InsufficientItemCount {
+                template_id: dup_tid,
+                available: u64::from(self.count_unequipped_dups(item_id, dup_tid)),
+                required: u64::from(need_dup),
             });
         }
         let copper_cost = u64::from(cur_p + 1) * 50_000;
@@ -441,8 +531,11 @@ impl PlayerProfile {
             self.remove_item_by_template_with_delta(19_005, need_19005)?
                 .1,
         );
+        if need_dup > 0 {
+            bag_deltas.merge(self.consume_unequipped_dups(item_id, dup_tid, need_dup)?);
+        }
         let next_p = self.mutate_item_and_finish(item_id, &mut bag_deltas, |it| {
-            let next = cur_p.saturating_add(1).min(50);
+            let next = cur_p.saturating_add(1).min(10);
             it.va_item_text
                 .insert("progress_level".into(), JsonValue::from(next));
             next

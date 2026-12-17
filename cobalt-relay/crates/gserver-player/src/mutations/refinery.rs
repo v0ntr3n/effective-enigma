@@ -675,13 +675,19 @@ impl PlayerProfile {
                 );
             }
             ItemClass::Spirit => {
+                let qty = u64::from(item.item_num.max(1));
+                let base_unit = u64::from(Self::spirit_material_base_exp(item.item_template_id));
+                let reinf_exp = item
+                    .va_item_text
+                    .get("reinforce_exp")
+                    .and_then(JsonValue::as_u64)
+                    .unwrap_or(0);
                 if include_base_melt_value {
-                    add_cur(CurrencyType::SpiritCoin, 200);
+                    add_cur(CurrencyType::SpiritCoin, base_unit.saturating_mul(qty));
                 }
                 add_cur(
                     CurrencyType::SpiritCoin,
-                    total_exp.max(u64::from(reinf_lv.saturating_sub(1)) * 250)
-                        + u64::from(prog_lv) * 500,
+                    reinf_exp.max(total_exp).saturating_mul(qty) + u64::from(prog_lv) * 500,
                 );
             }
             ItemClass::GodArm => {

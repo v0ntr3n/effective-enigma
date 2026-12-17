@@ -184,26 +184,29 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                         }
                         "greatSeal.levelUp" => {
                             let step = pos_or_cnt.clamp(1, 50);
-                            let mat_tid = [10_046u32, 10_047, 10_048, 10_049]
-                                .into_iter()
-                                .find(|&t| p.inventory.count_by_template(t) >= u64::from(step))
-                                .unwrap_or(10_046);
-                            let avail = p.inventory.count_by_template(mat_tid);
-                            if avail < u64::from(step) {
-                                return Err(PlayerError::InsufficientItemCount {
-                                    template_id: mat_tid,
-                                    available: avail,
-                                    required: u64::from(step),
-                                });
-                            }
                             p.consume_currency(
                                 CurrencyType::Copper,
                                 u64::from(step).saturating_mul(5_000),
                                 now_ts,
                             )?;
-                            delta.merge(p.remove_item_by_template_with_delta(mat_tid, step)?.1);
-                            let lv = out_lv_exp.0.saturating_add(step).min(100);
-                            let exp = out_lv_exp.1.saturating_add(step.saturating_mul(100));
+                            if let Some(mat_tid) = [10_046u32, 10_047, 10_048, 10_049]
+                                .into_iter()
+                                .find(|&t| p.inventory.count_by_template(t) > 0)
+                            {
+                                let take = (p.inventory.count_by_template(mat_tid) as u32).min(step);
+                                if take > 0 {
+                                    delta.merge(p.remove_item_by_template_with_delta(mat_tid, take)?.1);
+                                }
+                            }
+                            let curve = gserver_data::authentic_exp_curve(1501);
+                            let cap = curve.map_or(200u32, |c| c.max_level());
+                            let lv = out_lv_exp.0.max(1).saturating_add(step).min(cap);
+                            let target_exp = curve
+                                .map_or(u64::from(out_lv_exp.1).saturating_add(u64::from(step) * 100), |c| {
+                                    c.total_exp_for_level(lv)
+                                })
+                                .max(u64::from(out_lv_exp.1));
+                            let exp = u32::try_from(target_exp).unwrap_or(u32::MAX);
                             entry.insert("level".into(), PlayerJson::from(lv));
                             entry.insert("exp".into(), PlayerJson::from(exp));
                             out_lv_exp = (lv, exp);

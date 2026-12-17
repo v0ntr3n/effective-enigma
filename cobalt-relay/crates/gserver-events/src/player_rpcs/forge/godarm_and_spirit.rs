@@ -247,39 +247,54 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 Ok(id) => id,
                 Err(code) => return rpc_err(code),
             };
-            let mat_ids = resolve_req_mat_ids(ctx.store, uid, req);
-            let default_exp = if m == "forge.reinforceSpiritOneKey" {
-                300
+            let is_one_key = m == "forge.reinforceSpiritOneKey";
+            let mat_ids = if is_one_key {
+                Vec::new()
             } else {
-                100
+                resolve_req_mat_ids(ctx.store, uid, req)
             };
-            let spirit_coin_exp = if mat_ids.is_empty() {
-                let second_opt = arg_val(req, 1);
-                if matches!(second_opt, Some(Value::Array { .. } | Value::Object(_))) {
-                    default_exp
+            let (prev_lv, prev_exp, item_tid) = ctx
+                .store
+                .get_player(uid)
+                .and_then(|p| p.peek_item_anywhere(item_id).ok())
+                .map(|(it, _)| {
+                    let lv = it
+                        .va_item_text
+                        .get("reinforce_level")
+                        .and_then(PlayerJson::as_u64)
+                        .unwrap_or(1)
+                        .max(1) as u32;
+                    let exp = it
+                        .va_item_text
+                        .get("reinforce_exp")
+                        .and_then(PlayerJson::as_u64)
+                        .unwrap_or(0);
+                    (lv, exp, it.item_template_id)
+                })
+                .unwrap_or((1, 0, 205_001));
+            let spirit_coin_exp = if is_one_key {
+                let up_levels = match parse_optional_positive_u32(arg_val(req, 1), "invalid_spirit_exp") {
+                    Ok(Some(n)) => n.clamp(1, 149),
+                    Ok(None) => 1,
+                    Err(code) => return rpc_err(code),
+                };
+                let curve_id = gserver_player::PlayerProfile::spirit_exp_curve_id(item_tid);
+                if let Some(curve) = gserver_data::authentic_exp_curve(curve_id) {
+                    let target_lv = prev_lv.saturating_add(up_levels).min(curve.max_level());
+                    let cur_floor = prev_exp.max(curve.total_exp_for_level(prev_lv));
+                    curve.total_exp_for_level(target_lv).saturating_sub(cur_floor).max(1)
                 } else {
-                    match parse_optional_positive_u32(second_opt, "invalid_spirit_exp") {
-                        Ok(Some(n)) if m == "forge.reinforceSpiritOneKey" && n <= 60 => {
-                            u64::from(n) * 300
-                        }
-                        Ok(Some(n)) => u64::from(n),
-                        Ok(None) => default_exp,
-                        Err(code) => return rpc_err(code),
-                    }
+                    u64::from(up_levels) * 1_000
+                }
+            } else if mat_ids.is_empty() {
+                match parse_optional_positive_u32(arg_val(req, 1), "invalid_spirit_exp") {
+                    Ok(Some(n)) => u64::from(n),
+                    Ok(None) => 100,
+                    Err(code) => return rpc_err(code),
                 }
             } else {
                 0
             };
-            let prev_lv = ctx
-                .store
-                .get_player(uid)
-                .and_then(|p| p.peek_item_anywhere(item_id).ok())
-                .and_then(|(it, _)| {
-                    it.va_item_text
-                        .get("reinforce_level")
-                        .and_then(PlayerJson::as_u64)
-                })
-                .unwrap_or(0) as u32;
             ctx.mutate_sync(
                 |p| {
                     let out =

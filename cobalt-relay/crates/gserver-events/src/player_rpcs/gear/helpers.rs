@@ -252,8 +252,20 @@ pub(super) fn handle_bing_collection_rpc(
                         u64::from(steps).saturating_mul(5_000),
                         now_ts,
                     )?;
-                    lv = lv.saturating_add(steps).min(100);
-                    exp = exp.saturating_add(steps.saturating_mul(100));
+                    let (curve_id, max_lv): (u32, u32) = if va_key == "bingshu_state" {
+                        (1304, 210)
+                    } else {
+                        (1004, 150)
+                    };
+                    let curve = gserver_data::authentic_exp_curve(curve_id);
+                    let cap = curve.map_or(max_lv, |c| c.max_level().min(max_lv));
+                    lv = lv.max(1).saturating_add(steps).min(cap);
+                    let target_exp = curve
+                        .map_or(u64::from(exp).saturating_add(u64::from(steps) * 100), |c| {
+                            c.total_exp_for_level(lv)
+                        })
+                        .max(u64::from(exp));
+                    exp = u32::try_from(target_exp).unwrap_or(u32::MAX);
                     entry.insert("level".into(), PlayerJson::from(lv));
                     entry.insert("exp".into(), PlayerJson::from(exp));
                 }

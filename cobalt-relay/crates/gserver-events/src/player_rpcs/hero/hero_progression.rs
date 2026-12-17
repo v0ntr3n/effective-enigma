@@ -84,8 +84,14 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                     if !hero.talent.contains(&skill_id) {
                         hero.talent.push(skill_id);
                     }
-                    hero.hero_star_level = hero.hero_star_level.saturating_add(1);
-                    let lv = hero.hero_star_level;
+                    let sk_key = format!("hero_skill_lv_{}_{}", hid, skill_id);
+                    let lv = p
+                        .va_config
+                        .get(&sk_key)
+                        .and_then(PlayerJson::as_u64)
+                        .unwrap_or(0)
+                        .saturating_add(1) as u32;
+                    p.va_config.insert(sk_key, PlayerJson::from(lv));
                     p.recalculate_fight_force();
                     Ok(lv)
                 },

@@ -79,12 +79,12 @@ pub(super) fn item_tier_step_cost(category: &str, forge_tag: &str, cur_rank: u32
     match forge_tag {
         "Red" => TierStepCost {
             item_tid: 10_021,
-            item_qty: 50 * scale,
+            item_qty: if category == "GodArm" { 0 } else { 50 * scale },
             copper: 200_000 * u64::from(scale),
         },
         "Gold" => TierStepCost {
             item_tid: 18_219,
-            item_qty: 50 * scale,
+            item_qty: if category == "GodArm" { 0 } else { 50 * scale },
             copper: 50_000 * u64::from(scale),
         },
         "DarkGold" => {

@@ -118,28 +118,76 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                         }
                     }
                 } else if m == "yanWu.transferYanWuSoul" {
-                    let from_pos = a1.max(1).to_string();
-                    let to_pos = a2.max(1).to_string();
-                    if from_pos != to_pos {
-                        let (_, d2) = mutate_item_anywhere(p, item_id, |it| {
+                    let dst_arg = arg_i64(req, 1).unwrap_or(0).max(0) as u64;
+                    let src_slot = arg_i64(req, 2).unwrap_or(1).max(1).to_string();
+                    let dst_slot = arg_i64(req, 3).unwrap_or(1).max(1).to_string();
+                    let dst_item_id = resolve_any_item_id(p, dst_arg).unwrap_or(item_id);
+                    if dst_item_id == item_id {
+                        if src_slot != dst_slot {
+                            let (_, d2) = mutate_item_anywhere(p, item_id, |it| {
+                                let mut sm = it
+                                    .va_item_text
+                                    .get("yanwu_soul")
+                                    .and_then(PlayerJson::as_object)
+                                    .cloned()
+                                    .unwrap_or_default();
+                                let from_v = sm.remove(&src_slot);
+                                let to_v = sm.remove(&dst_slot);
+                                if let Some(v) = from_v {
+                                    sm.insert(dst_slot.clone(), v);
+                                }
+                                if let Some(v) = to_v {
+                                    sm.insert(src_slot.clone(), v);
+                                }
+                                it.va_item_text
+                                    .insert("yanwu_soul".into(), PlayerJson::Object(sm));
+                            })?;
+                            delta.merge(d2);
+                        }
+                    } else {
+                        let (src_v, d_src) = mutate_item_anywhere(p, item_id, |it| {
                             let mut sm = it
                                 .va_item_text
                                 .get("yanwu_soul")
                                 .and_then(PlayerJson::as_object)
                                 .cloned()
                                 .unwrap_or_default();
-                            let from_v = sm.remove(&from_pos);
-                            let to_v = sm.remove(&to_pos);
-                            if let Some(v) = from_v {
-                                sm.insert(to_pos, v);
-                            }
-                            if let Some(v) = to_v {
-                                sm.insert(from_pos, v);
+                            let v = sm.remove(&src_slot);
+                            it.va_item_text
+                                .insert("yanwu_soul".into(), PlayerJson::Object(sm));
+                            v
+                        })?;
+                        delta.merge(d_src);
+                        let (dst_v, d_dst) = mutate_item_anywhere(p, dst_item_id, |it| {
+                            let mut sm = it
+                                .va_item_text
+                                .get("yanwu_soul")
+                                .and_then(PlayerJson::as_object)
+                                .cloned()
+                                .unwrap_or_default();
+                            let old = sm.remove(&dst_slot);
+                            if let Some(v) = src_v {
+                                sm.insert(dst_slot.clone(), v);
                             }
                             it.va_item_text
                                 .insert("yanwu_soul".into(), PlayerJson::Object(sm));
+                            old
                         })?;
-                        delta.merge(d2);
+                        delta.merge(d_dst);
+                        if let Some(v) = dst_v {
+                            let (_, d_back) = mutate_item_anywhere(p, item_id, |it| {
+                                let mut sm = it
+                                    .va_item_text
+                                    .get("yanwu_soul")
+                                    .and_then(PlayerJson::as_object)
+                                    .cloned()
+                                    .unwrap_or_default();
+                                sm.insert(src_slot.clone(), v);
+                                it.va_item_text
+                                    .insert("yanwu_soul".into(), PlayerJson::Object(sm));
+                            })?;
+                            delta.merge(d_back);
+                        }
                     }
                 }
                 Ok(delta)
@@ -182,7 +230,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 |p| {
                     p.consume_currency(CurrencyType::Copper, 5_000, now_ts)?;
                     let (lv, d) = mutate_item_anywhere(p, item_id, |it| {
-                        let next = va_u32_p(it, "progress_level", 0).saturating_add(1).min(50);
+                        let next = va_u32_p(it, "progress_level", 1).max(1).saturating_add(1).min(50);
                         it.va_item_text
                             .insert("progress_level".into(), PlayerJson::from(next));
                         next
@@ -255,17 +303,38 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 Ok(id) => id,
                 Err(code) => return rpc_err(code),
             };
+            let steps = arg_i64(req, 1).unwrap_or(1).clamp(1, 20) as u32;
             ctx.mutate_sync(
                 |p| {
-                    p.consume_currency(CurrencyType::Copper, 3_000, now_ts)?;
+                    p.consume_currency(CurrencyType::Copper, u64::from(steps) * 3_000, now_ts)?;
                     let ((lv, exp), d) = mutate_item_anywhere(p, item_id, |it| {
-                        let next_lv = va_u32_p(it, "reinforce_level", 1).saturating_add(1).min(60);
-                        let next_exp = va_u32_p(it, "reinforce_exp", 0).saturating_add(100);
+                        let q = gserver_data::AuthenticGameDb::global()
+                            .equips
+                            .get(&it.item_template_id)
+                            .map_or(6, |r| r.quality);
+                        let (curve_id, max_lv): (u32, u32) = match q {
+                            0..=3 => (1201, 40),
+                            4 => (1202, 60),
+                            5 => (1203, 80),
+                            6 => (1204, 90),
+                            _ => (1205, 200),
+                        };
+                        let curve = gserver_data::authentic_exp_curve(curve_id);
+                        let cap = curve.map_or(max_lv, |c| c.max_level().min(max_lv));
+                        let cur_lv = va_u32_p(it, "reinforce_level", 1).max(1);
+                        let next_lv = cur_lv.saturating_add(steps).min(cap);
+                        let cur_exp = u64::from(va_u32_p(it, "reinforce_exp", 0));
+                        let next_exp = curve
+                            .map_or(cur_exp.saturating_add(u64::from(steps) * 100), |c| {
+                                c.total_exp_for_level(next_lv)
+                            })
+                            .max(cur_exp);
+                        let next_exp_u32 = u32::try_from(next_exp).unwrap_or(u32::MAX);
                         it.va_item_text
                             .insert("reinforce_level".into(), PlayerJson::from(next_lv));
                         it.va_item_text
-                            .insert("reinforce_exp".into(), PlayerJson::from(next_exp));
-                        (next_lv, next_exp)
+                            .insert("reinforce_exp".into(), PlayerJson::from(next_exp_u32));
+                        (next_lv, next_exp_u32)
                     })?;
                     Ok((d, (lv, exp)))
                 },

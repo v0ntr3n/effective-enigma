@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use crate::bag::{classify_template_id, BagDelta, BagItem, BagType, ItemClass};
 use crate::error::{PlayerError, Result};
@@ -1481,6 +1481,38 @@ impl PlayerProfile {
         })
     }
 
+    pub fn spirit_exp_curve_id(tid: u32) -> u32 {
+        match tid / 1_000 {
+            201 => 402,
+            202 => 403,
+            203 => 404,
+            204..=209 => {
+                if (15..=19).contains(&(tid % 1_000)) {
+                    406
+                } else {
+                    405
+                }
+            }
+            _ => 405,
+        }
+    }
+
+    pub fn spirit_material_base_exp(tid: u32) -> u32 {
+        match tid {
+            200_001 => 125,
+            200_002 => 500,
+            200_003 => 2_000,
+            200_004 => 10_000,
+            200_005 => 0,
+            _ => match tid / 1_000 {
+                201 => 250,
+                202 => 1_000,
+                203 => 5_000,
+                _ => 25_000,
+            },
+        }
+    }
+
     pub fn reinforce_spirit_vnsg2(
         &mut self,
         item_id: u64,
@@ -1494,12 +1526,14 @@ impl PlayerProfile {
             ));
         }
         let snap = self.require_item_class(item_id, ItemClass::Spirit, "reinforce_spirit_vnsg2")?;
-        if va_u32(&snap, "reinforce_level", 1) >= 100 {
+        let curve_id = Self::spirit_exp_curve_id(snap.item_template_id);
+        let curve = gserver_data::authentic_exp_curve(curve_id);
+        let max_lv = curve.map_or(149u32, |c| c.max_level());
+        if va_u32(&snap, "reinforce_level", 1) >= max_lv {
             return Err(PlayerError::InvalidParameter("spirit_max_level".into()));
         }
 
-        let (mut mat_gids, mut seen) =
-            (Vec::with_capacity(material_item_ids.len()), BTreeSet::new());
+        let mut mat_counts: BTreeMap<u32, u32> = BTreeMap::new();
         for &mid in material_item_ids {
             if mid == item_id {
                 return Err(PlayerError::InvalidParameter(
@@ -1507,11 +1541,6 @@ impl PlayerProfile {
                 ));
             }
             let gid = self.resolve_bag_gid_by_id_or_gid(mid)?;
-            if !seen.insert(gid) {
-                return Err(PlayerError::InvalidParameter(format!(
-                    "duplicate spirit material gid={gid}"
-                )));
-            }
             let mat = self.inventory.get_by_gid(gid).expect("resolved");
             if mat.is_locked() || self.formation.is_item_equipped(mat.item_id) {
                 return Err(PlayerError::ResourceLockedOrDeployed(format!(
@@ -1519,7 +1548,15 @@ impl PlayerProfile {
                     mat.item_id
                 )));
             }
-            mat_gids.push(gid);
+            let next_cnt = mat_counts.get(&gid).copied().unwrap_or(0).saturating_add(1);
+            if next_cnt > mat.item_num {
+                return Err(PlayerError::InsufficientItemCount {
+                    template_id: mat.item_template_id,
+                    available: u64::from(mat.item_num),
+                    required: u64::from(next_cnt),
+                });
+            }
+            mat_counts.insert(gid, next_cnt);
         }
 
         if spirit_coin_exp > 0 {
@@ -1527,31 +1564,37 @@ impl PlayerProfile {
         }
         let (mut bag_deltas, mut exp_gain) = (
             BagDelta::new(),
-            u32::try_from(spirit_coin_exp).unwrap_or(u32::MAX),
+            u64::from(spirit_coin_exp),
         );
-        for gid in mat_gids {
+        for (gid, cnt) in mat_counts {
             let mat = self.inventory.get_by_gid(gid).cloned().expect("verified");
-            exp_gain = exp_gain.saturating_add(va_u32(&mat, "total_exp", 0) + 300);
-            bag_deltas.merge(self.remove_item_by_gid_with_delta(gid, 1)?.1);
+            let unit_exp = u64::from(Self::spirit_material_base_exp(mat.item_template_id))
+                .saturating_add(u64::from(va_u32(&mat, "reinforce_exp", 0)))
+                .saturating_add(u64::from(va_u32(&mat, "total_exp", 0)));
+            exp_gain = exp_gain.saturating_add(unit_exp.saturating_mul(u64::from(cnt)));
+            bag_deltas.merge(self.remove_item_by_gid_with_delta(gid, cnt)?.1);
         }
 
         let (level, exp, total_exp) =
             self.mutate_item_and_finish(item_id, &mut bag_deltas, |it| {
-                let mut lv = va_u32(it, "reinforce_level", 1);
-                let prev_total = va_u32(it, "total_exp", 0)
-                    .max(va_u32(it, "reinforce_exp", 0))
-                    .max(lv.saturating_sub(1).saturating_mul(300));
+                let cur_lv = va_u32(it, "reinforce_level", 1).max(1);
+                let curve_floor = curve.map_or(0u64, |c| c.total_exp_for_level(cur_lv));
+                let prev_total = u64::from(va_u32(it, "reinforce_exp", 0)).max(curve_floor);
                 let total = prev_total.saturating_add(exp_gain);
-                while lv < 100 && total >= lv.saturating_mul(300) {
-                    lv += 1;
+                let next_lv = if let Some(c) = curve {
+                    c.level_from_total_exp(total, cur_lv).min(max_lv)
+                } else {
+                    cur_lv
+                };
+                let total_u32 = u32::try_from(total).unwrap_or(u32::MAX);
+                it.va_item_text
+                    .insert("reinforce_level".into(), JsonValue::from(next_lv));
+                it.va_item_text
+                    .insert("reinforce_exp".into(), JsonValue::from(total_u32));
+                if it.item_template_id != 200_005 {
+                    it.va_item_text.remove("total_exp");
                 }
-                it.va_item_text
-                    .insert("reinforce_level".into(), JsonValue::from(lv));
-                it.va_item_text
-                    .insert("reinforce_exp".into(), JsonValue::from(total));
-                it.va_item_text
-                    .insert("total_exp".into(), JsonValue::from(total));
-                (lv, total, total)
+                (next_lv, total_u32, total_u32)
             })?;
         Ok(SpiritReinforceOutcome {
             item_id,
@@ -1563,7 +1606,19 @@ impl PlayerProfile {
     }
 }
 
+fn arm_refine_curve_id(quality: u8) -> u32 {
+    match quality {
+        0..=2 => 302,
+        3 => 303,
+        4 => 304,
+        _ => 305,
+    }
+}
+
 fn arm_refine_total_exp(quality: u8, lv: u32) -> u32 {
+    if let Some(c) = gserver_data::authentic_exp_curve(arm_refine_curve_id(quality)) {
+        return u32::try_from(c.total_exp_for_level(lv)).unwrap_or(u32::MAX);
+    }
     let mut sum = 0u32;
     for step in 0..lv.min(100) {
         sum = sum.saturating_add(arm_refine_need_exp(quality, step));
@@ -1572,6 +1627,12 @@ fn arm_refine_total_exp(quality: u8, lv: u32) -> u32 {
 }
 
 fn arm_refine_need_exp(quality: u8, lv: u32) -> u32 {
+    if let Some(c) = gserver_data::authentic_exp_curve(arm_refine_curve_id(quality)) {
+        let need = c.next_level_need_exp(lv);
+        if need > 0 {
+            return u32::try_from(need).unwrap_or(u32::MAX);
+        }
+    }
     const TABLE_ORANGE: [u32; 10] = [70, 110, 180, 220, 280, 340, 380, 450, 480, 530];
     const TABLE_PURPLE: [u32; 10] = [40, 80, 120, 180, 240, 300, 340, 380, 400, 440];
     const TABLE_BLUE: [u32; 10] = [30, 60, 90, 150, 180, 220, 240, 270, 300, 330];
