@@ -1044,14 +1044,22 @@ impl PlayerProfile {
     }
 
     pub fn upgrade_hero(&mut self, hid: u64, copper_cost: u64, now_ts: u64) -> Result<u32> {
-        let (cur_lv, cur_htid) = {
+        let (cur_lv, cur_htid, is_protag) = {
             let h = self
                 .heroes
                 .get(&hid)
                 .ok_or(PlayerError::HeroNotFound(hid))?;
-            (h.upgrade_level, h.htid)
+            (h.upgrade_level, h.htid, h.is_protagonist())
         };
-        if cur_lv >= 5 {
+        let red_target = if !is_protag {
+            gserver_data::hero_by_htid(cur_htid)
+                .filter(|tpl| cur_htid == tpl.htid && tpl.red_evolved_htid > 0)
+                .map(|tpl| tpl.red_evolved_htid)
+        } else {
+            None
+        };
+        let max_lv = if red_target.is_some() { 5u32 } else { 10u32 };
+        if cur_lv >= max_lv {
             return Err(PlayerError::InvalidParameter(
                 "hero_max_upgrade_level".into(),
             ));
@@ -1061,18 +1069,17 @@ impl PlayerProfile {
             self.consume_currency(CurrencyType::Copper, step_cost, now_ts)?;
         }
         let h = self.heroes.get_mut(&hid).expect("verified");
-        h.upgrade_level = cur_lv.saturating_add(1);
-        let next = h.upgrade_level;
-        if next >= 5 && !h.is_protagonist() {
-            if let Some(tpl) = gserver_data::hero_by_htid(cur_htid) {
-                if cur_htid == tpl.htid && tpl.red_evolved_htid > 0 {
-                    h.htid = tpl.red_evolved_htid;
-                }
-            }
+        let next = cur_lv.saturating_add(1);
+        if let Some(new_htid) = red_target.filter(|_| next >= 5) {
+            h.htid = new_htid;
+            h.upgrade_level = 0;
+        } else {
+            h.upgrade_level = next;
         }
+        let out_lv = h.upgrade_level;
         self.recalculate_fight_force();
         self.bump_revision();
-        Ok(next)
+        Ok(out_lv)
     }
 
     pub fn upgrade_hero_quality(&mut self, hid: u64, now_ts: u64) -> Result<u32> {
