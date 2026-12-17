@@ -296,44 +296,142 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 Err(code) => return rpc_err(code),
             };
             let is_jade = m.contains("Jade");
+            let is_directional = m.contains("directional");
+            let dir_slot_1based = arg_i64(req, 1).filter(|&v| v > 0).map(|v| v as usize);
+            let dir_quality = arg_i64(req, 2).filter(|&v| v > 0).map(|v| v as u32);
+            let dir_attr_id = arg_i64(req, 3).filter(|&v| v > 0).map(|v| v as u32);
             ctx.mutate_sync(
                 |p| {
-                    p.consume_currency(CurrencyType::Copper, 5_000, now_ts)?;
-                    let ((wash_json, qi), d) = mutate_item_anywhere(p, item_id, |it| {
-                        let locked = it
+                    let mut delta = BagDelta::default();
+                    let wash_mat_tid = 19_135u32;
+                    let avail = p.inventory.count_by_template(wash_mat_tid);
+                    let need = if avail >= 100 { 100 } else if avail >= 30 { 30 } else { 0 };
+                    if need > 0 {
+                        if let Ok((_, d_mat)) = p.remove_item_by_template_with_delta(wash_mat_tid, need) {
+                            delta.merge(d_mat);
+                        }
+                    }
+                    let ((wash_json, halo_json, power), d_item) = mutate_item_anywhere(p, item_id, |it| {
+                        let next_wash_num = va_u32_p(it, "wash_num", 0).saturating_add(1);
+                        let item_unlock_count = it
                             .va_item_text
-                            .get("lock_attr")
+                            .get("item_unlock")
                             .and_then(PlayerJson::as_object)
-                            .cloned()
-                            .unwrap_or_default();
-                        let mut wash = it
+                            .map(|o| o.len())
+                            .unwrap_or(0);
+                        let num_unlocked: usize = 1
+                            + usize::from(next_wash_num >= 10)
+                            + usize::from(next_wash_num >= 100)
+                            + usize::from(next_wash_num >= 1000)
+                            + usize::from(next_wash_num >= 10000);
+                        let target_len = (num_unlocked + item_unlock_count).clamp(1, 7);
+
+                        let mut slots: Vec<PlayerJson> = it
                             .va_item_text
                             .get("wash_attr")
-                            .and_then(PlayerJson::as_object)
-                            .cloned()
+                            .and_then(PlayerJson::as_array)
+                            .map(|a| a.to_vec())
                             .unwrap_or_default();
-                        let base_vals = [("1", 1200u32), ("9", 180), ("4", 120), ("5", 120)];
-                        for (idx, (ak, bv)) in base_vals.iter().enumerate() {
-                            let sk = (idx + 1).to_string();
-                            if locked.get(&sk).and_then(PlayerJson::as_u64).unwrap_or(0) == 0 {
-                                let bonus = ((now_ts.wrapping_add(item_id).wrapping_add(idx as u64 * 17)) % 500) as u32;
-                                wash.insert((*ak).into(), PlayerJson::from(bv.saturating_add(bonus)));
+
+                        while slots.len() < target_len {
+                            slots.push(PlayerJson::Object(Default::default()));
+                        }
+
+                        let mut used_ids: Vec<u32> = Vec::new();
+                        for (idx, s) in slots.iter().enumerate() {
+                            let is_locked = s
+                                .as_object()
+                                .and_then(|o| o.get("attr_lock"))
+                                .and_then(PlayerJson::as_bool)
+                                .unwrap_or(false);
+                            let keep = if is_directional {
+                                dir_slot_1based.map(|t| t != idx + 1).unwrap_or(false)
+                            } else {
+                                is_locked
+                            };
+                            if keep {
+                                if let Some(aid) = s.as_object().and_then(|o| o.get("attr_id")).and_then(PlayerJson::as_u64) {
+                                    used_ids.push(aid as u32);
+                                }
                             }
                         }
-                        let qi_key = if is_jade { "soul_jade_qi" } else { "soul_power" };
-                        let qi = va_u32_p(it, qi_key, 0).saturating_add(50);
-                        let wj = PlayerJson::Object(wash);
+
+                        for (idx, slot) in slots.iter_mut().enumerate() {
+                            let is_locked = slot
+                                .as_object()
+                                .and_then(|o| o.get("attr_lock"))
+                                .and_then(PlayerJson::as_bool)
+                                .unwrap_or(false);
+                            let has_attr = slot
+                                .as_object()
+                                .and_then(|o| o.get("attr_id"))
+                                .and_then(PlayerJson::as_u64)
+                                .unwrap_or(0)
+                                > 0;
+                            if is_directional {
+                                if let Some(target_idx) = dir_slot_1based {
+                                    if idx + 1 != target_idx && has_attr {
+                                        continue;
+                                    }
+                                }
+                            } else if is_locked && has_attr {
+                                continue;
+                            }
+                            let seed = now_ts
+                                .wrapping_mul(6364136223846793005)
+                                .wrapping_add(item_id.wrapping_mul(1442695040888963407))
+                                .wrapping_add((next_wash_num as u64).wrapping_mul(2654435761))
+                                .wrapping_add((idx as u64 + 1).wrapping_mul(97));
+                            let forced_id = if is_directional && dir_slot_1based == Some(idx + 1) {
+                                dir_attr_id
+                            } else {
+                                None
+                            };
+                            let forced_q = if is_directional && dir_slot_1based == Some(idx + 1) {
+                                dir_quality
+                            } else {
+                                None
+                            };
+                            let rolled = roll_soul_wash_slot(seed, &used_ids, forced_id, forced_q, is_locked);
+                            if let Some(aid) = rolled.as_object().and_then(|o| o.get("attr_id")).and_then(PlayerJson::as_u64) {
+                                used_ids.push(aid as u32);
+                            }
+                            *slot = rolled;
+                        }
+
+                        let (cur_h1, cur_h2) = extract_halo_pair(&it.va_item_text);
+                        let inc1 = ((now_ts.wrapping_add(next_wash_num as u64) % 15) + 10) as u32;
+                        let inc2 = ((now_ts.wrapping_add(item_id).wrapping_add(next_wash_num as u64) % 15) + 10) as u32;
+                        let h1 = cur_h1.saturating_add(inc1).min(800);
+                        let h2 = cur_h2.saturating_add(inc2).min(800);
+                        let halo_json = PlayerJson::Array(vec![
+                            PlayerJson::Array(vec![PlayerJson::from(170u32), PlayerJson::from(h1)]),
+                            PlayerJson::Array(vec![PlayerJson::from(171u32), PlayerJson::from(h2)]),
+                        ]);
+
+                        let power: u32 = slots
+                            .iter()
+                            .filter_map(|s| s.as_object()?.get("attr_num")?.as_u64())
+                            .map(|v| (v as u32 / 10).max(50))
+                            .sum();
+                        let wj = PlayerJson::Array(slots);
+                        let qi_key = if is_jade { "soul_jade_qi" } else { "soul_stone_power" };
+                        it.va_item_text.insert("wash_num".into(), PlayerJson::from(next_wash_num));
                         it.va_item_text.insert("wash_attr".into(), wj.clone());
-                        it.va_item_text.insert(qi_key.into(), PlayerJson::from(qi));
-                        (wj, qi)
+                        it.va_item_text.insert("halo_attr".into(), halo_json.clone());
+                        it.va_item_text.insert(qi_key.into(), PlayerJson::from(power));
+                        (wj, halo_json, power)
                     })?;
-                    Ok((d, (wash_json, qi)))
+                    delta.merge(d_item);
+                    Ok((delta, (wash_json, halo_json, power)))
                 },
-                |_, (wash_json, qi)| {
+                |_, (wash_json, halo_json, power)| {
                     vmap!(
                         "wash_attr" => player_json_to_amf3(&wash_json),
-                        "soul_jade_qi" => qi as i32,
-                        "soul_power" => qi as i32,
+                        "halo_attr" => player_json_to_amf3(&halo_json),
+                        "soul_stone_power" => power as i32,
+                        "soul_jade_qi" => power as i32,
+                        "soul_power" => power as i32,
                     )
                 },
             )
@@ -347,10 +445,15 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 Ok(id) => id,
                 Err(code) => return rpc_err(code),
             };
-            let attr_pos = arg_i64(req, 1).unwrap_or(1).max(1).to_string();
+            let attr_pos = arg_i64(req, 1).unwrap_or(1).max(1) as usize;
             let lock = m.starts_with("forge.lock");
             ctx.mutate_sync_ok(|p| {
                 let (_, d) = mutate_item_anywhere(p, item_id, |it| {
+                    if let Some(PlayerJson::Array(arr)) = it.va_item_text.get_mut("wash_attr") {
+                        if let Some(PlayerJson::Object(slot)) = arr.get_mut(attr_pos.saturating_sub(1)) {
+                            slot.insert("attr_lock".into(), PlayerJson::from(lock));
+                        }
+                    }
                     let mut locked = it
                         .va_item_text
                         .get("lock_attr")
@@ -358,9 +461,9 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                         .cloned()
                         .unwrap_or_default();
                     if lock {
-                        locked.insert(attr_pos, PlayerJson::from(1u32));
+                        locked.insert(attr_pos.to_string(), PlayerJson::from(1u32));
                     } else {
-                        locked.remove(&attr_pos);
+                        locked.remove(&attr_pos.to_string());
                     }
                     it.va_item_text.insert("lock_attr".into(), PlayerJson::Object(locked));
                 })?;
@@ -373,30 +476,48 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 Ok(id) => id,
                 Err(code) => return rpc_err(code),
             };
-            let req_tid = arg_i64(req, 1).filter(|&v| v > 0).map(|v| v as u32);
-            let default_tid = if m.contains("Jade") { 19_135u32 } else { 19_125u32 };
-            ctx.mutate_sync_ok(|p| {
-                let (snap, _) = p.peek_item_anywhere(item_id)?;
-                if va_u32_p(&snap, "wash_pos_num", 2) >= 6 {
-                    return Err(PlayerError::InvalidParameter("wash_pos_max".into()));
-                }
-                let cost_tid = req_tid.unwrap_or(default_tid);
-                let avail = p.inventory.count_by_template(cost_tid);
-                if avail < 1 {
-                    return Err(PlayerError::InsufficientItemCount {
-                        template_id: cost_tid,
-                        available: avail,
-                        required: 1,
-                    });
-                }
-                let mut delta = p.remove_item_by_template_with_delta(cost_tid, 1)?.1;
-                let (_, d) = mutate_item_anywhere(p, item_id, |it| {
-                    let next = va_u32_p(it, "wash_pos_num", 2).saturating_add(1).min(6);
-                    it.va_item_text.insert("wash_pos_num".into(), PlayerJson::from(next));
-                })?;
-                delta.merge(d);
-                Ok(delta)
-            })
+            let slot_idx = arg_i64(req, 1).unwrap_or(1).max(1) as u32;
+            ctx.mutate_sync(
+                |p| {
+                    let ((item_unlock_json, wash_json), d) = mutate_item_anywhere(p, item_id, |it| {
+                        let mut item_unlock = it
+                            .va_item_text
+                            .get("item_unlock")
+                            .and_then(PlayerJson::as_object)
+                            .cloned()
+                            .unwrap_or_default();
+                        let mut slots: Vec<PlayerJson> = it
+                            .va_item_text
+                            .get("wash_attr")
+                            .and_then(PlayerJson::as_array)
+                            .map(|a| a.to_vec())
+                            .unwrap_or_default();
+                        let key = slot_idx.to_string();
+                        if !item_unlock.contains_key(&key) {
+                            let used_ids: Vec<u32> = slots
+                                .iter()
+                                .filter_map(|s| s.as_object()?.get("attr_id")?.as_u64())
+                                .map(|v| v as u32)
+                                .collect();
+                            let seed = now_ts.wrapping_add(item_id).wrapping_add(u64::from(slot_idx) * 31);
+                            slots.push(roll_soul_wash_slot(seed, &used_ids, None, None, false));
+                            item_unlock.insert(key, PlayerJson::from(slots.len() as u32));
+                        }
+                        let iu_j = PlayerJson::Object(item_unlock);
+                        let w_j = PlayerJson::Array(slots);
+                        it.va_item_text.insert("item_unlock".into(), iu_j.clone());
+                        it.va_item_text.insert("wash_attr".into(), w_j.clone());
+                        (iu_j, w_j)
+                    })?;
+                    Ok((d, (item_unlock_json, wash_json)))
+                },
+                |_, (item_unlock_json, wash_json)| {
+                    vmap!(
+                        "item_unlock" => player_json_to_amf3(&item_unlock_json),
+                        "wash_attr" => player_json_to_amf3(&wash_json),
+                    )
+                },
+            )
         }
 
         "forge.upgradeSoulJadeQiGift" | "forge.upgradeSoulPowerGift" => {
@@ -485,4 +606,84 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
         }
         _ => None,
     }
+}
+
+fn soul_xilian_range(attr_id: u32, quality: u32) -> (u32, u32) {
+    let q = quality.clamp(1, 6) as usize - 1;
+    let ranges: [(u32, u32); 6] = match attr_id {
+        1..=5 => [(150, 300), (315, 450), (465, 600), (615, 750), (765, 900), (915, 1275)],
+        6..=7 => [(100, 200), (210, 300), (310, 400), (410, 500), (510, 600), (610, 850)],
+        8..=11 => [(300, 600), (630, 900), (930, 1200), (1230, 1500), (1530, 1800), (1830, 2550)],
+        12..=13 => [(200, 400), (420, 600), (620, 800), (820, 1000), (1020, 1200), (1220, 1700)],
+        14..=15 => [(250, 500), (525, 750), (775, 1000), (1025, 1250), (1275, 1500), (1525, 2125)],
+        _ => [(500, 1000), (1050, 1500), (1550, 2000), (2050, 2500), (2550, 3000), (3050, 4250)],
+    };
+    ranges[q]
+}
+
+fn roll_soul_wash_slot(
+    seed: u64,
+    used_ids: &[u32],
+    forced_attr_id: Option<u32>,
+    forced_quality: Option<u32>,
+    attr_lock: bool,
+) -> PlayerJson {
+    let attr_id = if let Some(fid) = forced_attr_id.filter(|&id| (1..=21).contains(&id)) {
+        fid
+    } else {
+        let mut pick = ((seed % 21) as u32) + 1;
+        for step in 0..21u32 {
+            let cand = ((pick - 1 + step) % 21) + 1;
+            if !used_ids.contains(&cand) {
+                pick = cand;
+                break;
+            }
+        }
+        pick
+    };
+    let quality = forced_quality.map(|q| q.clamp(1, 6)).unwrap_or_else(|| {
+        let r = (seed >> 8) % 100;
+        if r < 25 {
+            1
+        } else if r < 50 {
+            2
+        } else if r < 72 {
+            3
+        } else if r < 88 {
+            4
+        } else if r < 96 {
+            5
+        } else {
+            6
+        }
+    });
+    let (lo, hi) = soul_xilian_range(attr_id, quality);
+    let span = hi.saturating_sub(lo).saturating_add(1);
+    let attr_num = lo + (((seed >> 16) as u32) % span);
+    let mut obj = std::collections::BTreeMap::new();
+    obj.insert("attr_id".into(), PlayerJson::from(attr_id));
+    obj.insert("attr_num".into(), PlayerJson::from(attr_num));
+    obj.insert("attr_type".into(), PlayerJson::from(1u32));
+    obj.insert("attr_lock".into(), PlayerJson::from(attr_lock));
+    PlayerJson::Object(obj)
+}
+
+fn extract_halo_pair(va_item_text: &std::collections::BTreeMap<String, PlayerJson>) -> (u32, u32) {
+    let arr = match va_item_text.get("halo_attr").and_then(PlayerJson::as_array) {
+        Some(a) => a,
+        None => return (0, 0),
+    };
+    let v1 = arr
+        .first()
+        .and_then(PlayerJson::as_array)
+        .and_then(|p| p.get(1))
+        .and_then(PlayerJson::as_u64)
+        .unwrap_or(0) as u32;
+    let v2 = arr
+        .get(1)
+        .and_then(PlayerJson::as_array)
+        .and_then(|p| p.get(1))
+        .and_then(PlayerJson::as_u64)
+        .unwrap_or(0) as u32;
+    (v1, v2)
 }
