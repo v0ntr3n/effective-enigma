@@ -79,6 +79,7 @@ pub(crate) const ACTIVE_TASK_SHOP_GIFTS: &[ActiveTaskShopGiftRow] = &[
     (3, None, 880, 2, &[(4, 19_903, 90), (2, 0, 880)]),
     (4, None, 1_500, 3, &[(4, 19_903, 120), (2, 0, 1_500)]),
     (5, None, 2_500, 5, &[(4, 19_903, 170), (2, 0, 2_500)]),
+    (6, None, 5_800, 10, &[(4, 19_903, 330), (2, 0, 5_800)]),
 ];
 
 pub(crate) const EIGHT_YEARS_CHARGES: &[(u32, u64, &[Triplet])] = &[
