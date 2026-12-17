@@ -108,7 +108,7 @@ c)end _baseResLoaded=true end if a._extraResList then for d,e in ipairs(a._extra
 removeRes(a)if a._extraResList then for d,e in ipairs(
 a._extraResList)do g.assetManager:removeRes(e)end end end _B(_M,"createLayer",1857)function _initBaseRewardUI(a,b)a._ui=
 g.baseJsonUI:new("UI_current_reward3")a.mainLayer:addChild(a._ui)a.panel_7=a._ui:getUIByName("Panel_7")a._img_title=a._ui:getUIByName(
-"Image_gongxihuode")a.img_bg=a._ui:getUIByName("Image_bg1")a._itemContainerParent=a._ui:getUIByName("Panel_icon")a._itemContainer
+"Image_gongxihuode")a.img_bg=a._ui:getUIByName("Image_bg1")a._itemContainerParent=a._ui:getUIByName("Panel_icon")if a.panel_7 then a.panel_7:setTouchEnabled(false)end if a._itemContainerParent then a._itemContainerParent:setTouchEnabled(false)end a._itemContainer
 =Layout:create()a._itemContainerParent:addChild(a._itemContainer)a.listView_reward=a._ui:getUIByName("ListView_reward")a._listViewAdapter
 =ListViewWithBaseCellAdapter:new()a._listViewAdapter:regUI(a.listView_reward,b,130,10,5,130,20)a._listViewAdapter:setBoundariesGap(
 25,40,155,0)end function _initLayout(a)a:_initBaseRewardUI(a.cell or a.GainItemCell)a._ui:addEvent(a:_createEvent())a._ui:addTouchBeginSoundMap(
@@ -219,7 +219,7 @@ lang("ok"))a.btn_quit:enableTitleStroke(ccc3(0x82,0x3d,0x0f),2,true)a._lb_name=a
 "Panel_hero_icon")a._img_get=a._panel:getUIByName("Image_backplane")a._img_shadow=a._panel:getUIByName("Image_shadow")a._img_shadow:setVisible(
 false)a._panel_bg=CCLayerColor:create(ccc4(0,0,0,255),g.config.fixSize.width,768)a._panel_bg:setColor(ccc3(0,0,0))a._panel_bg:setPosition(
 ccp(0,-64))a._panel:addNode(a._panel_bg,0)a._panel_bg:setVisible(false)a._img_arm_name:setVisible(false)local b=a._panel:getUIByName(
-"Button_detail")if a._hide_btn then b:setVisible(false)b:setTouchEnabled(false)end a.btn_quit:setTouchEnabled(true)a:setOutSideClose(true,true)end
+"Button_detail")if a._hide_btn then b:setVisible(false)b:setTouchEnabled(false)end a._panel:setTouchEnabled(false)local pt=a._panel:getUIByName("Panel_top")if pt then pt:setTouchEnabled(false)end a.btn_quit:setTouchEnabled(true)a:setOutSideClose(true,true)end
 function updateArmBigIcon(a)a:clearArmBigIcon()if not a._id then return end a._img_shadow:setVisible(true)local b=g.itemFactory:getItemTypeByTid(
 a._id)local c=""local d=1 if b==g.itemConsts.ITEM_TYPE_PET then local e=g.databaseManager.petInfoReader:getRowById(a._id)
 a._arm_big_icon=PetArmatureView:new()local f=ccp(a._panel_arm_icon:getPosition())local h=ccp(a._panel_hero_icon:getPosition())

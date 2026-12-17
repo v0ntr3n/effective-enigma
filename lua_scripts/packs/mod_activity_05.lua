@@ -1004,8 +1004,8 @@ width/2+c,g.config.visibleSize.height/2+d),1,a._ui,20,f)a.juanzhou_down=g.uiEffe
 nil,ccp(g.config.visibleSize.width/2+c,g.config.visibleSize.height/2+d),1,a._ui,10,h)g.uiEffectUtil:playArmature(
 "hongjiangchouquTX_fire_up",nil,ccp(g.config.visibleSize.width/2+c,g.config.visibleSize.height/2+d),1,a._ui,100)g.
 uiEffectUtil:playArmature("hongjiangchouquTX_fire_down",nil,ccp(g.config.visibleSize.width/2+c,g.config.visibleSize.height/2+
-d),1,a._ui,10)end _B(_M,"playJuanzhou",8105,"setButtonsTouchable",2151,"startMotion",7780,"_createEvent2",5226,
-"createTabSound",3350,"_refresh",36,"_setData",6601,"_setListView",6472)function updateFragNum(a)if a.tfd_frag==nil then
+d),1,a._ui,10)end _B(_M,"playJuanzhou",8105,"setButtonsTouchable",2151,"_createEvent2",5226,
+"createTabSound",3350,"_refresh",36,"_setData",6601,"_setListView",6472)function startMotion(a)a.panel_hide:setVisible(true)a:_setData(a.items)a:setButtonsTouchable(true)a:setBtnVisible(true)a:setOutSideClose(true,true)end function updateFragNum(a)if a.tfd_frag==nil then
 return end local b=g.mainData.activityTopAnimalRaffleData:getCostDataByType(a._tp)local c=b[2]local d=g.mainData.bagData:
 getNumByTempId(c)a.tfd_gold:setText(d)end _B(_M,"moveMotion",5475,"showItemsByStep2",5878)function playLuckTip(a,b,c)if not g.mainData.activityTopAnimalRaffleData:getInsideRewardIsOpen()then a.label_luck:setVisible(false)return end a:updateLuck(a._cur_luck,nil)a.luck_per=a._cur_luck end function
 _moveRewardMotion(a,b,c,d,e,f)for h=1,#e do if e[h].initItem and not e[h].iconItem then e[h]:initItem(e[h]._data or e[h].data)end e[h]:setOpacity(255)end a.tabList:setTouchMovedEnabled(true)a:setButtonsTouchable(true)if f then f()end a:setBtnVisible(true)if a.flag_first==true then a:updateLuck(a.luck_per)end a.flag_first=false local h=g.mainData.activityTopAnimalRaffleData:getDataByStr("eachScore")*(a._tp==3 and 10 or 1)local i=1 a:playLuckTip(i,h)if a.setOutSideClose then a:setOutSideClose(true,true)end end _B(_M,"_sortPanel",8167,

@@ -1175,12 +1175,7 @@ function(b)a:onRpNodeRootChange(b)end)a.rpNode_1=RpNode:new()a.rpNode_2=RpNode:n
 RpNode:new()a.rpNode_1:setLeafCheckCallback(function()return a:checkRpNode1()end)a.rpNode_root:addChild(a.rpNode_1)a.rpNode_2:setLeafCheckCallback(
 function()return a:checkRpNode2()end)a.rpNode_root:addChild(a.rpNode_2)a.rpNode_3:setLeafCheckCallback(function()return
 a:checkRpNode3()end)a.rpNode_root:addChild(a.rpNode_3)a.rpNode_4:setLeafCheckCallback(function()return a:checkRpNode4()
-end)a.rpNode_root:addChild(a.rpNode_4)end S[7780]=function(a)a:setButtonsTouchable(false)if a.arm_baoguang~=nil then a:_setData(
-a.items)else a.arm_baoguang=UIEffectUtil:playArmatureOnce("wupinhuode_baoguang_1",nil,ccp(g.config.fixSize.width/2,g.config.fixSize.height
-/2),4+a.delayOpen,a.bgLayer,nil,function()a:_setData(a.items)end)UIEffectUtil:delayDoCallback(a._img_titleBg,7+a.delayOpen,
-function()AudioEngine.playEffectByID(200)AudioEngine.playEffectByID(g.soundConst.SOUND_TX_HUODEJIANGLI)end)end if a.arm_guangxian
-==nil then a.arm_guangxian=UIEffectUtil:playArmature("wupinhuode_guangxian_1",nil,ccp(g.config.fixSize.width/2,g.config.fixSize.height
-/2),15+a.delayOpen,a.bgLayer)end end S[7781]=function(a)super.ctor(a)a._proxy=PloyProxy:ins()a._panel=g.baseJsonUI:new(
+end)a.rpNode_root:addChild(a.rpNode_4)end S[7781]=function(a)super.ctor(a)a._proxy=PloyProxy:ins()a._panel=g.baseJsonUI:new(
 "UI_ploy_slot_cell")a:addChild(a._panel)a.imageSlot1=a._panel:getUIByName("Image_slot_1")a.imageSlot=a._panel:getUIByName(
 "Image_slot")a.imageAdd=a._panel:getUIByName("Image_add")a.imageSlot1:setTouchEnabled(true)a.imageSlot:setTouchEnabled(
 false)a.imageRed=a._panel:getUIByName("Image_red")a.buttonSwap=a._panel:getUIByName("Button_swap")a.labelTurn=a._panel:getUIByName(

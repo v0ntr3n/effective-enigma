@@ -396,7 +396,7 @@ g.panelNameConst.godArmRafflePanel)super.close(a)end function backHandler(a)g.mo
 g.moduleManager.close(g.panelNameConst.godArmGetTenPanel)end function getName(a)return g.panelNameConst.godArmGetTenPanel
 end end)_R("game/modules/godArmRaffle/show/GodArmRaffleShowPanel",function(...)module(...,_SM"raffle.RaffleVipShowPanel",
 _PS)GodArmRaffleProxy=_RM"godArmRaffle.GodArmRaffleProxy"GodArmRaffleConst=_RC"GodArmRaffleConst"function ctor(a,b,c)
-super.ctor(a)if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.delayOpen
+if type(c)~="table"then super.ctor(a)if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.delayOpen
 =0 a.flag_first=true a.luck_per=c.luck_per a._raffle_id=c.raffle_id a._raffle_type=c.raffle_type c.typeid=0 c.notTouchOutSide
 =true super.ctor(a,b,c)a:setOutSideClose(true,true)end _B(_M,"showFinished",137)function _initLayout(a)a._ui=g.baseJsonUI:new
 "UI_current_reward2"a._ui:addEvent(a:createTabEvent())a._ui:addTouchBeginSoundMap(a:createTabSound())a:whiteBg()a.mainLayer:addChild(

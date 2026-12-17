@@ -889,7 +889,7 @@ a._panel:getWidgetByName("Label_token_num")and a._panel:getUIByName("Label_token
 "Image_luckProgress","Image_dazhe","Image_cost_bg","Image_fazhen","Panel_2"})do if a._panel:getWidgetByName(wn)then
 local uw=a._panel:getUIByName(wn)if uw then uw:setVisible(false)if uw.setTouchEnabled then uw:setTouchEnabled(false)end
 end end end a._signal_effect_pos=ccp(570,230)AudioEngine.playEffectByID(g.soundConst.SOUND_TX_GET_HERO)a:readyPlayHero()
-a:playHero()a:setAllBtnEnabled(false)end function updateLayer(a)if not a._cur_raffle_id then return end local b=ccp(-40,
+a:playHero()end function updateLayer(a)if not a._cur_raffle_id then return end local b=ccp(-40,
 46)local c=ccp(-35,46)local d=nil local e=nil local f=1 local h=true local i=ccc3(255,255,255)local j=ccc3(255,0,0)if
 RaffleConst.RAFFLE_SIGNAL==a._panel_type then a._btn_again:setTitleText(lang("raffle_one_again"))a._max_num=1 local k,l,
 m=a._proxy:getIsFree(a._cur_raffle_id)if k then if a._img_again_icon then a._img_again_icon:setVisible(false)end if a._lb_again_cost
@@ -917,8 +917,8 @@ RaffleConst.RAFFLE_MULTILE==a._panel_type then if g.priceTypeConst.HERO==d then 
 then local l=function()local function b()a:quitFromHigh()end g.moduleManager.open(g.panelNameConst.raffleHighHeroPanel,{
 e,f,b})end a:playHeroEffect(a._signal_effect_pos,l)if i then AudioEngine.playEffectByID(i)end else local function m()a:showMultileHero(
 e)if i then AudioEngine.playEffectByID(i)end end local n=ccp(a._cur_pos.x,a._cur_pos.y)n.x=n.x+277*0.6*0.5-10 n.y=n.y+
-381*0.5-150*0.5-20 a:playHeroEffect(n,m)end end else local o=function()a:showSignalHero(e,f,d,j)end a:playHeroEffect(a._signal_effect_pos,
-o)if i then AudioEngine.playEffectByID(i)end end end end function showSignalHero(a,b,c,d,e)if e==nil then e=false end a:removeSignalHero()
+381*0.5-150*0.5-20 a:playHeroEffect(n,m)end else a._cur_index=a._cur_index+1 a:playHero()end else local o=function()a:showSignalHero(e,f,d,j)end a:playHeroEffect(a._signal_effect_pos,
+o)if i then AudioEngine.playEffectByID(i)end end else a._cur_index=a._cur_index+1 a:playHero()end end function showSignalHero(a,b,c,d,e)if e==nil then e=false end a:removeSignalHero()
 a._signal_hero=RaffleNewHeroItem:new()if g.priceTypeConst.HERO==d then a._signal_hero:setHeroData(b,c)if c and tonumber(
 c)and tonumber(c)>0 then a._signal_hero:setScanBtnVisible(true)else a._signal_hero:setScanBtnVisible(false)end elseif g.priceTypeConst.ITEM
 ==d then a._signal_hero:setItemTemplateId(b)if b and tonumber(b)and tonumber(b)>0 then a._signal_hero:setScanBtnVisible(
@@ -1370,8 +1370,8 @@ ccp(35,0))end _B(_M,"initLayout",3324,"dispose",981)end)_R("game/modules/raffle/
 "common/hongjiangchouquTX_up"hongjiangchouquTX_down="common/hongjiangchouquTX_down"hongjiangchouquTX_fire_up=
 "common/hongjiangchouquTX_fire_up"hongjiangchouquTX_fire_down="common/hongjiangchouquTX_fire_down"hongjiangchouquTX_up_1
 ="common/hongjiangchouquTX_up_1"hongjiangchouquTX_up_2="common/hongjiangchouquTX_up_2"OpenBoxItemCell=_RM
-"openBox.OpenBoxItemCell"RaffleTipsItem=_RM"raffle.RaffleTipsItem"function ctor(a,b,c)super.ctor(a)if type(c)~="table"
-then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.delayOpen=10 a._proxy=RaffleProxy:ins()
+"openBox.OpenBoxItemCell"RaffleTipsItem=_RM"raffle.RaffleTipsItem"function ctor(a,b,c)if type(c)~="table"
+then super.ctor(a)if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.delayOpen=10 a._proxy=RaffleProxy:ins()
 a.flag_first=true a.luck_per=c.luck_per a.cur_hero_tid=c.tid a.pos=c.pos a._id=c.typeid c.notTouchOutSide=true super.ctor(
 a,b,c)a:setOutSideClose(true,true)end _B(_M,"showFinished",137)function addNoter(a)regNotification(g.noteConst.NOTE_LIMIT_RAFFLE_SUCESS,
 a.cbRaffleSucess,a)regNotification(g.noteConst.NOTE_RED_RAFFLE_SUCESS,a.cbRaffleSucess,a)regNotification(g.noteConst.NOTE_END_RECOVERY_TIME,

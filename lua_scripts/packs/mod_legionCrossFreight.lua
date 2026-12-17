@@ -1173,8 +1173,7 @@ a.label_tip2=a.panel:getUIByName("Label_check")a.img_choose=a.panel:getUIByName(
 getUIByName("Button_cancel")a.bt_confirm=a.panel:getUIByName("Button_confirm")a.bt_confirm:enableTitleStroke(ccc3(0x82,0x3d,
 0x0f),1,true)a.bt_cancle:enableTitleStroke(ccc3(0x82,0x3d,0x0f),1,true)a:setOutSideClose(true)a:addWidget(a.panel)a.
 img_choose:setVisible(false)a.panel:addEvent(a:createTabEvent())a.panel:addTouchBeginSoundMap(a:createTabSound())a._isSelect=
-false a.label_tip1:setText(string.format(lang("translate_3976"),a._item_money))end _B(_M,"selected",4170,"createTabEvent",
-5224,"createTabSound",4393,"setTipStatus",1268,"dispose",1764,"getName",467)end)_R(
+false a.label_tip1:setText(string.format(lang("translate_3976"),a._item_money))end _B(_M,"selected",4170,"setTipStatus",1268,"dispose",1764)function createTabEvent(a)local b={}b["Button_confirm"]=function()a:setTipStatus()end b["Button_cancel"]=function()a:close()end b["Image_check"]=function()a:selected()end b["Image_checkBg"]=function()a:selected()end return b end function createTabSound(a)local b={}b["Button_confirm"]=g.soundConst.SOUND_UI_NORMAL_CLICK b["Button_cancel"]=g.soundConst.SOUND_UI_NORMAL_CLICK b["Image_check"]=g.soundConst.SOUND_SELECTED return b end function getName(a)return g.panelNameConst.legionCrossFreightRefreshBuyTip end end)_R(
 "game/modules/legionCrossFreight/startFreight/TreasureCartInvitePanel",function(...)module(...,_SU"BasePanel",_PS)
 LegionCrossFreightProxy=_RM"legionCrossFreight.LegionCrossFreightProxy"ListViewWithBaseCellAdapter=_RU
 "ListViewWithBaseCellAdapter"TreasureCartInviteCell=_RM"legionCrossFreight.component.TreasureCartInviteCell"_B(_M,"ctor",5874

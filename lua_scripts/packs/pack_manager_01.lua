@@ -4787,6 +4787,6 @@ local h=g.mainData.topKingData:checkCurIsOpen()local i=c or d or e or f i=i or f
 key=g.menuConst.MAIN_MENU_WANGZHEZHIDIAN,isShow=i,isAct=true,isOpen=h})end end)_R("game/manager/TopPanelManager",
 function(...)module(...,seeall("lib.Class"),_PS)LEVEL_LIMIT=20 _ins=nil _B(_M,"ins",951)function ctor(a,...)super.ctor(a,
 ...)a.panels={}end function open(a,b,c)if a.panels[b]~=nil then Logger.showFatal("重复的打开界面"..b)return end local d=require(
-b):new(nil,c)d:setTouchPriorityForSelf(g.touchPriorityManager:getPriorityByType(g.touchPriorityManager.ENVELOPERAINLAYER))
+b):new(nil,c)d._ctorCompleted=true d:setTouchPriorityForSelf(g.touchPriorityManager:getPriorityByType(g.touchPriorityManager.ENVELOPERAINLAYER))
 g.layerManager.envelopeRainLayer:addChild(d)a.panels[b]=d end function close(a,b)if a.panels[b]==nil then Logger.showFatal(
 "未打开界面"..b)return end local c=a.panels[b]c:dispose()c:removeFromParentAndCleanup(true)a.panels[b]=nil end end)

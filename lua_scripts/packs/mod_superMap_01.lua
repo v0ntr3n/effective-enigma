@@ -114,8 +114,8 @@ GWUS_DEF_ATK then return false end return true end _B(_M,"sendReborn",2851,"show
 userSelfInfo.BaseUserInfo.Uid then if c.oldSt==g.superMapConst.EGuildWarUserState.GWUS_MARCH then g.alertSuspend:showAlert(
 lang("translate_3608"))AudioEngine.playEffectByID(93)end end if a.userData.userSelfInfo.BaseUserWarInfo.State==g.
 superMapConst.EGuildWarUserState.GWUS_DEAD then local d=b.data if d.uid==a.userData.userSelfInfo.BaseUserInfo.Uid then if g.
-moduleManager:checkHasOpenPanel(g.panelNameConst.SuperMapClickBuildingPanel_2)then g.moduleManager.close(g.panelNameConst.
-SuperMapClickBuildingPanel_2)end if g.moduleManager:checkHasOpenPanel(g.panelNameConst.superMapClickBuildingInfoPanel)then g.
+moduleManager:checkHasOpenPanel(g.panelNameConst.superMapClickBuildingPanel_2)then g.moduleManager.close(g.panelNameConst.
+superMapClickBuildingPanel_2)end if g.moduleManager:checkHasOpenPanel(g.panelNameConst.superMapClickBuildingInfoPanel)then g.
 moduleManager.close(g.panelNameConst.superMapClickBuildingInfoPanel)end a:showMask(true)a.reviveItem:setData()a.timeItem:
 setWatchFightStateShow()end end end _B(_M,"setLocalizationHandler",2496)function initScene(a)local b=CCDirector:
 getCurrentTime()a:addSuperMap()local c=Logger.showInfo("创建大地图-初始化地块时间消耗-map:"..(CCDirector:
