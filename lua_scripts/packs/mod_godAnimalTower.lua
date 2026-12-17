@@ -289,18 +289,18 @@ g.baseJsonUI:new("UI_godAnimal_tower_npc")a.lb_name=a.panel:getUIByName("Label_n
 0x17,0x17))a.img_gray:setScaleX(-1)a:setSize(a.panel:getSize())a.panel:addEvent(a:createTabEvent())a.panel:addTouchBeginSoundMap(
 a:createTabSound())a.lb_name:setText("")a:setVisible(false)end function setBarStatus(a,b)local c=b.cur_hp/b.max_hp if c
 >=1 or c==0 then a.bar:setPercent(100)a.img_progressBg:setVisible(false)else a.bar:setPercent(c*100)a.img_progressBg:setVisible(
-true)end end function setNpcStatus(a,b)if b.is_pass==1 then a.img_defeated:setVisible(true)a.heroSprite:setVisible(false)
+true)end end function setNpcStatus(a,b)if b.is_pass==1 then a.img_defeated:setVisible(true)if a.heroSprite then a.heroSprite:setVisible(false)end
 a.img_dizuo:setVisible(false)a.img_gray:setVisible(false)a.lb_name:setVisible(false)a.img_fighting:setVisible(false)a.lb_fighting:setVisible(
-false)else a.img_defeated:setVisible(false)a.img_dizuo:setVisible(true)if b.activate==false then a.heroSprite:setVisible(
-false)a.img_gray:setVisible(true)a.lb_name:setVisible(false)a.img_fighting:setVisible(false)a.lb_fighting:setVisible(
-false)a.img_gray:loadTexture(GRAY_URL[a._data.record.sex])else a.heroSprite:setVisible(true)a.img_gray:setVisible(false)
+false)else a.img_defeated:setVisible(false)a.img_dizuo:setVisible(true)if b.activate==false then if a.heroSprite then a.heroSprite:setVisible(
+false)end a.img_gray:setVisible(true)a.lb_name:setVisible(false)a.img_fighting:setVisible(false)a.lb_fighting:setVisible(
+false)if a._data and a._data.record and GRAY_URL[a._data.record.sex]then a.img_gray:loadTexture(GRAY_URL[a._data.record.sex])end else if a.heroSprite then a.heroSprite:setVisible(true)end a.img_gray:setVisible(false)
 a.lb_name:setVisible(true)a.img_fighting:setVisible(true)a.lb_fighting:setVisible(true)end end end function
 createTabEvent(a)local b={}b["Panel_player"]=function()a:selected()end return b end function createTabSound(a)local b={}
 b["Panel_player"]=g.soundConst.SOUND_UI_NORMAL_CLICK return b end function setCellInfo(a,b)a._data=b a.lb_name:setText(b.va_extra.uname)
 a.lb_fighting:setText(b.va_extra.fight_force)local pos=(b.dbItem and b.dbItem["position"])or{0,0}a:setPosition(ccp(pos[1]
 or 0,pos[2]or 0))a:setVisible(((pos[1]or 0)~=0 or(pos[2]or 0)~=0))a:create_npc(b.motion_id,a.img_dizuo)a:setNpcStatus(b)
 local c=g.mainData.godAnimalTowerData.cur_layer local d=g.mainData.godAnimalTowerData.cur_pos if b.layer==c and b.pos==d
-then a:setBarStatus(b)else a.img_progressBg:setVisible(false)end end function create_npc(a,b,c)if a._motion_id and a._motion_id
+then a:setBarStatus(b)else a.img_progressBg:setVisible(false)end end function create_npc(a,b,c)if not b or b==""then a._motion_id=nil a:clear_npc()return end if a._motion_id and a._motion_id
 ==b then return else a._motion_id=b end a:clear_npc()local d={}d.type=g.modelConst.MT_NORMALEFFECT d.motion_id=b d.path=
 "hero/"a.heroSprite=g.actionDisplayManager:getActionSprite(d)a.heroSprite:playArmature(g.fightConst.STAND_)a.heroSprite:setPosition(
 ccp(c:getPosition()))a.panel_player:addNode(a.heroSprite)a.heroSprite:setScaleX(-0.45)a.heroSprite:setScaleY(0.45)end _B(
@@ -385,8 +385,8 @@ seeall("lib.Class"),package.seeall)function ctor(self,...)super.ctor(self,...)en
 self.pos=data["pos"]or pos self.layer=data["layer"]or layer self.is_pass=data["is_pass"]self.max_hp=data["max_hp"]self.cur_hp
 =data["cur_hp"]self.va_extra=data["va_extra"]self.id=g.databaseManager.godAnimalTowerLayerReader:getIdByLayerAndPos(self.layer,
 self.pos)self.dbItem=g.databaseManager.godAnimalTowerLayerReader:getRowById(self.id)self.record=g.databaseManager.heroReader:getRowById(
-self.va_extra.utid)if tonumber(self.va_extra.dress_id)and tonumber(self.va_extra.dress_id)>0 then local isProtagonist=(
-self.record["isProtagonist"]==1)if(isProtagonist)then local record=g.databaseManager.fashionReader:getRowById(self.va_extra.dress_id)
+self.va_extra.utid)self.motion_id=self.record and self.record["motion_id"]or nil if tonumber(self.va_extra.dress_id)and tonumber(self.va_extra.dress_id)>0 then local isProtagonist=(
+self.record and self.record["isProtagonist"]==1)if(isProtagonist)then local record=g.databaseManager.fashionReader:getRowById(self.va_extra.dress_id)
 if record and record["model"]then self.motion_id=record["model"][self.record.sex]end end end self.activate=false self.server_name
 =string.format("s.%s",self.va_extra["server_id"]%10000)end function setActivate(self,bool)self.activate=bool end end end,
 true)_R("game/modules/godAnimalTower/sweep/GodAnimalSweepItemCell1",function(...)module(...,_SU"BaseListViewCell",_PS)

@@ -1231,8 +1231,8 @@ a._exp=b.exp or 0 a.cur_stage=b.rank or 0 a.todayExp=b.todayExp or 0 a:fixData()
 mainData.equipmentStoreData:refreshStage()end function getReader(a)return a._reader or g.databaseManager.
 equipmentStoreReaser end function getAllDbData(a)if a._tDBData then return a._tDBData end a._tDBData={}local b=a:
 getReader()if not b then return a._tDBData end local c=b:getAllIds()for d,e in ipairs(c)do a._tDBData[#a._tDBData+1]=b:
-getRowById(e)end return a._tDBData end function getDbDataById(a,b)return g.databaseManager.equipmentStoreReaser:
-getRowById(b)end function fixData(a,b)b=b or 0 a._exp=a._exp+b a.todayExp=a.todayExp+b a.curDbId=0 a.nextDbId=1 local c=
+getRowById(e)end return a._tDBData end function getDbDataById(a,b)local id=tonumber(b)if not id or id<=0 then return nil end return g.databaseManager.equipmentStoreReaser:
+getRowById(id)end function fixData(a,b)b=b or 0 a._exp=a._exp+b a.todayExp=a.todayExp+b a.curDbId=0 a.nextDbId=1 local c=
 0 local d=a:getAllDbData()local e=a:getCurIdExp()local f=tonumber(a.cur_config and a.cur_config.arms_level_limit)or 0 if
 f>0 and a._exp>=e and not a:isMaxStage()then a.curDbId=(a.cur_stage+1)*f else for g,h in ipairs(type(d)=="table"and d or
 {})do if f>0 and g>(a.cur_stage+1)*f then break end c=c+(tonumber(h and h.level_exp)or 0)if a._exp>=c then a.curDbId=h.
@@ -1246,8 +1246,8 @@ arms_level_limit)or 0 for e,f in ipairs(type(b)=="table"and b or{})do if d>0 and
 then break end c=c+(tonumber(f and f.level_exp)or 0)end return c end function getNextAdvancedExp(a)local b=a:
 getCurIdExp()local c=b-a._exp return c end function getAllExp(a)local b=0 local c=a:getAllDbData()for d,e in ipairs(c)do
 b=b+e.level_exp end return b end function getCurLevelTotalExp(a)local b=0 local c=a:getAllDbData()for d,e in ipairs(c)do
-if e.id>a.curDbId then break end b=b+e.level_exp end return b,a._exp-b end function getNextLevelNeedExp(a)return a:
-getDbDataById(a.nextDbId).level_exp end function getCurStage(a)return a.cur_stage end function getCurLevel(a)return a.
+if e.id>a.curDbId then break end b=b+e.level_exp end return b,a._exp-b end function getNextLevelNeedExp(a)local r=a:
+getDbDataById(a.nextDbId)return(r and r.level_exp)or 1 end function getCurStage(a)return a.cur_stage end function getCurLevel(a)return a.
 _curLevel end function isCurMax(a)local b=g.databaseManager.equipmentStoreReaser:getAllIds()return a.curDbId>=#b end
 function isNextMax(a)local b=g.databaseManager.equipmentStoreReaser:getAllIds()return a.nextDbId>=#b end function
 isNextAdavance(a)local b=a:getCurIdExp()return((a._exp>=b and not a:isCurMax())and{true}or{false})[1]end function
@@ -2650,10 +2650,10 @@ HuntDeerConst.STATUS_COMPLETE then local e=d:getCompleteNum()local f=d.target_nu
 for g,h in ipairs(d.rewards)do table.insert(b.rewards,h)end end end end end return b end function resetData(a)if a.
 _task_list then for b,c in pairs(a._task_list)do c:resetTask()end end end _B(_M,"updateRedState",530,
 "getOpenSwitchEnums",37)end)_R("game/gamedata/JobData",function(...)module(...,_SC"BindableData",_PS)JobSkillItem=_RM
-"job.JobSkillItem"AttrConst=_RC"AttrConst"function ctor(a,...)super.ctor(a,...)a.jobSkillMap={}end function methodName(a
-)return g.netConst.CS_JOB_GETINFO end function parseData(a,b)a:initJobSkill()a.jobLevel=b.job a.jobSubLevel=b.level a.
-jobName=b.name local c=toarray(b.va_skill)for d,e in pairs(c)do a.jobSkillMap[d]:setData(e)end local f=toarray(b.
-va_equip)for h,i in pairs(f)do a.jobSkillMap[i].formationPos=h end a.calculateFlag=true if g.mainData.halidomData.isok
+"job.JobSkillItem"AttrConst=_RC"AttrConst"function ctor(a,...)super.ctor(a,...)a.jobSkillMap={}a.jobLevel=1 a.jobSubLevel=0 a.jobName=1 end function methodName(a
+)return g.netConst.CS_JOB_GETINFO end function parseData(a,b)b=type(b)=="table"and b or{}a:initJobSkill()local jl=tonumber(b.job)or 1 if jl<=0 then jl=1 end a.jobLevel=jl a.jobSubLevel=tonumber(b.level)or 0 a.
+jobName=tonumber(b.name)or 1 local c=toarray(b.va_skill or{})for d,e in pairs(c)do if a.jobSkillMap[d]then a.jobSkillMap[d]:setData(e)end end local f=toarray(b.
+va_equip or{})for h,i in pairs(f)do if a.jobSkillMap[i]then a.jobSkillMap[i].formationPos=h end end a.calculateFlag=true if g.mainData.halidomData.isok
 then a.isok=true g.mainData.halidomData:setCalculateFlag()end g.mainData.heroFormationData:calculateArmAttrGiftAddAll()a
 :checkRedPoint(true)end function init1(a)a:parseData({job=1,level=0,name=1,va_skill={},va_equip={}})a.isok=true end
 function getJobName(a)local b=g.databaseManager.jobListReader:getRowById(a.jobName or 1)return b.jobname end function

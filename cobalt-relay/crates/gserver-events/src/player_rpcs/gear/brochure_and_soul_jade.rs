@@ -228,35 +228,45 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
         }),
 
         "brochureStrategy.evolve" | "brochureStrategy.oneKeyEvolve" | "brochureStrategy.upgrade" => {
-            let idx = arg_i64(req, 0).unwrap_or(1).max(1) as u32;
+            let idx = arg_i64(req, 0).unwrap_or(0).max(0) as u32;
+            let is_one_key = m == "brochureStrategy.oneKeyEvolve";
             ctx.mutate_sync_user(
                 |p| {
                     let mut st = p.va_config.get("brochure_strategy").and_then(PlayerJson::as_object).cloned().unwrap_or_default();
-                    if m == "brochureStrategy.upgrade" {
+                    let out_attr = if m == "brochureStrategy.upgrade" {
                         let lv = st.get("brochure_strategy_level").and_then(PlayerJson::as_u64).unwrap_or(1) as u32;
                         if lv >= 100 {
                             return Err(PlayerError::InvalidParameter("strategy_max_level".into()));
                         }
                         let cost = 150u64.saturating_add(u64::from(lv.saturating_sub(1)) * 65);
                         p.consume_currency(CurrencyType::Strategy, cost, now_ts)?;
-                        st.insert("brochure_strategy_level".into(), PlayerJson::from(lv.saturating_add(1).min(100)));
+                        let next_lv = lv.saturating_add(1).min(100);
+                        st.insert("brochure_strategy_level".into(), PlayerJson::from(next_lv));
+                        next_lv
                     } else {
                         let mut map = st.get("va_brochure_strategy").and_then(PlayerJson::as_object).cloned().unwrap_or_default();
                         let cur = map.get(&idx.to_string()).and_then(PlayerJson::as_u64).unwrap_or(0) as u32;
                         if cur >= 50 {
                             return Err(PlayerError::InvalidParameter("strategy_max_evolve".into()));
                         }
-                        let step = (if m == "brochureStrategy.oneKeyEvolve" { 5 } else { 1 }).min(50 - cur);
+                        let step = (if is_one_key { 5 } else { 1 }).min(50 - cur);
                         p.consume_currency(CurrencyType::Strategy, u64::from(step) * 10, now_ts)?;
-                        p.consume_currency(CurrencyType::Copper, u64::from(step) * 5_000, now_ts)?;
-                        map.insert(idx.to_string(), PlayerJson::from(cur.saturating_add(step).min(50)));
+                        let next_val = cur.saturating_add(step).min(50);
+                        map.insert(idx.to_string(), PlayerJson::from(next_val));
                         st.insert("va_brochure_strategy".into(), PlayerJson::Object(map));
-                    }
+                        next_val
+                    };
                     p.va_config.insert("brochure_strategy".into(), PlayerJson::Object(st));
                     p.recalculate_fight_force();
-                    Ok(())
+                    Ok(out_attr)
                 },
-                |_, ()| Value::String("ok".into()),
+                |p, new_val| {
+                    if is_one_key {
+                        vmap!("attr" => new_val as i32, "strategy" => p.currency(CurrencyType::Strategy))
+                    } else {
+                        Value::String("ok".into())
+                    }
+                },
             )
         }
 

@@ -147,25 +147,33 @@ pub(super) fn deduct_tier_step(
     now_ts: u64,
     delta: &mut BagDelta,
 ) -> Result<(), PlayerError> {
-    let have = p.inventory.count_by_template(cost.item_tid);
-    if have < u64::from(cost.item_qty) {
-        return Err(PlayerError::InsufficientItemCount {
-            template_id: cost.item_tid,
-            required: u64::from(cost.item_qty),
-            available: have,
-        });
+    if cost.item_qty > 0 {
+        let have = p.inventory.count_by_template(cost.item_tid);
+        if have < u64::from(cost.item_qty) {
+            return Err(PlayerError::InsufficientItemCount {
+                template_id: cost.item_tid,
+                required: u64::from(cost.item_qty),
+                available: have,
+            });
+        }
     }
-    let copper = p.currency(CurrencyType::Copper);
-    if copper < cost.copper {
-        return Err(PlayerError::InsufficientCurrency {
-            currency: CurrencyType::Copper.vnsg2_key(),
-            required: cost.copper,
-            available: copper,
-        });
+    if cost.copper > 0 {
+        let copper = p.currency(CurrencyType::Copper);
+        if copper < cost.copper {
+            return Err(PlayerError::InsufficientCurrency {
+                currency: CurrencyType::Copper.vnsg2_key(),
+                required: cost.copper,
+                available: copper,
+            });
+        }
     }
-    let (_, rm_delta) = p.remove_item_by_template_with_delta(cost.item_tid, cost.item_qty)?;
-    delta.merge(rm_delta);
-    p.consume_currency(CurrencyType::Copper, cost.copper, now_ts)?;
+    if cost.item_qty > 0 {
+        let (_, rm_delta) = p.remove_item_by_template_with_delta(cost.item_tid, cost.item_qty)?;
+        delta.merge(rm_delta);
+    }
+    if cost.copper > 0 {
+        p.consume_currency(CurrencyType::Copper, cost.copper, now_ts)?;
+    }
     Ok(())
 }
 

@@ -207,12 +207,13 @@ impl BabelTowerEngine {
         let (t1, my_fc) = extract_player_combat_units_with_fc(player);
         let npc_htid = if idx == 1 { 103 } else { 201 };
         let base_hid = 92_000_000 + u64::from(cur_floor) * 10 + u64::from(idx);
-        let t2 = match gserver_data::authentic_mode("babel", cur_floor) {
+        let mut t2 = match gserver_data::authentic_mode("babel", cur_floor) {
             Some(row) if !row.monsters.is_empty() => {
                 build_authentic_mode_team2(&row.monsters, base_hid, cur_floor * 2, npc_htid)
             }
             _ => vec![CombatUnit::monster(base_hid, npc_htid, 0, cur_floor * 2)],
         };
+        super::tower_ops::scale_babel_floor_team(&mut t2, cur_floor);
         let u1 = build_user_battle_dto_with_utid(
             player.uid,
             &player.uname,
@@ -1764,12 +1765,13 @@ impl AwakeCopyEngine {
         let brid = copy_engine.alloc_brid();
         let (t1, my_fc) = extract_player_combat_units_with_fc(player);
         let awake_row = gserver_data::authentic_mode("awake", copy_id);
-        let t2 = match awake_row {
+        let mut t2 = match awake_row {
             Some(row) if !row.monsters.is_empty() => {
                 build_authentic_mode_team2(&row.monsters, 94_000_001, player.level.max(1), 101_011)
             }
             _ => build_stage_team2_ext(copy_id, player.is_tm, 94_000_001, player.level.max(1)),
         };
+        super::tower_ops::scale_solo_awake_team(&mut t2, copy_id);
         let u1 = build_user_battle_dto_with_utid(
             player.uid,
             &player.uname,

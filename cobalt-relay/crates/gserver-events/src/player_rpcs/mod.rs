@@ -5,7 +5,7 @@ mod gear;
 mod hero;
 pub(crate) mod mine;
 pub(crate) mod mine_settle;
-mod pvp;
+pub(crate) mod pvp;
 mod quality_tier;
 mod quality_tier_costs;
 #[cfg(test)]

@@ -276,7 +276,7 @@ clearSignAndOccupiedInfo()end if g.mainData.awakeCopyData then g.mainData.awakeC
 a:_backFromGuildScenes({g.sceneNameConst.awakeCopyScene,g.sceneNameConst.legionScene})end function setInfoData(a,b)a:
 _initCommonInfoData(b)a._info_data["va_info"]={}for c,d in pairs(type(b.va_info)=="table"and b.va_info or{})do a.
 _info_data["va_info"][tonumber(c)]={}for e,f in pairs(type(d)=="table"and d or{})do local g=f if"progress"==e then g=
-tonumber(f)a._member_info["guild_progress"]=g end a._info_data["va_info"][tonumber(c)][e]=g end end a._info_data.
+tonumber(f)if a._member_info then a._member_info["guild_progress"]=g end end a._info_data["va_info"][tonumber(c)][e]=g end end a._info_data.
 create_uid=b.create_uid a._info_data.leader_uid=b.leader_uid a:updateRedState()end function getGuildContribute(a)return
 g.mainData.userdata:getGuildPoint()end function updateLeader(a,b)if b and a._info_data and b.uid then a._info_data[
 "leader_name"]=b.uname a._info_data["leader_uid"]=b.uid a._info_data["level"]=b.level end end function onBuild(a,b,c)

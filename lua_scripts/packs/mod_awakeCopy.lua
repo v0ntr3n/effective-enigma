@@ -67,9 +67,9 @@ function addNoter(a)regNotification(g.noteConst.CHAT_MSG_CHANGE,a.updateChatRed,
 awakeCopyData:bindSetter("_attack_times_change",a.updateTimes,a)g.mainData.awakeCopyTeamData:bindSetter("_show_main_btn",a.
 updateInvitedRed,a)end function removeBindable(a)g.mainData.awakeCopyData:unbindSetter("_attack_times_change",a)g.mainData.
 awakeCopyTeamData:unbindSetter("_show_main_btn",a)end function ctor(a,b)super.ctor(a,b)a._proxy=AwakeCopyProxy:ins()a._proxy:
-checkDataAvialable(function()a:dataReady()end)end function dataReady(a)if g.mainData.legionData:getGuildID()then a.
+checkDataAvialable(function()a:dataReady()end)end function dataReady(a)local gid=g.mainData.legionData:getGuildID()if gid and gid~=0 then a.
 _list_adapter=nil a:initLayout()a:initResouceUI()a:addNoter()a:addBindable()a:sceneReady()else a:addNoter()a:addBindable()
-super.sceneReady(a)g.moduleManager.backScene()end end function sceneReady(a)super.sceneReady(a)a:updateList()a:updateTimes()a
+super.sceneReady(a)if g.tipsManager and g.tipsManager.showTextTips then g.tipsManager:showTextTips(lang("legion_have_quit_legion"))end if g.timerManager and g.timerManager.addTimer then g.timerManager:addTimer(0.01,nil,function()local ctrl=g.moduleManager and g.moduleManager.moduleManagerController if ctrl and ctrl:getCurSceneName()==g.sceneNameConst.awakeCopyScene then g.moduleManager.backScene()end end,1)else g.moduleManager.backScene()end end end function sceneReady(a)super.sceneReady(a)a:updateList()a:updateTimes()a
 :updateInvitedRed()end function initLayout(a)a._panel=g.baseJsonUI:new("UI_awakeCopy_main")a._panel:addEvent(a:
 createEventTable())a._panel:addTouchBeginSoundMap(a:createTabSound())a:addWidget(a._panel)a._lb_attack_num=a._panel:
 getUIByName("Label_attackNum")a._lb_assis_num=a._panel:getUIByName("Label_assistNum")local b=a._panel:getUIByName(

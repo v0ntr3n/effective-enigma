@@ -110,8 +110,8 @@ function(...)module(...,_SU"BasePanel",_PS)WorldChampionProxy=_RM"worldChampion.
 "worldChampion.compnent.WorldChampionHeroItem"WorldChampionRankListItem=_RM"worldChampion.compnent.WorldChampionRankListItem"
 PAGE_NUM=4 PAGE_HASNUM=8 function dispose(a)a.proxy=nil if a._timerId then g.timerManager:removeTimer(a._timerId)a._timerId=
 nil end a:_removeNote()a:_crlaerHero()if a.rankListItem then a.rankListItem:dispose()end super.dispose(a)end function ctor(a,
-b,c)super.ctor(a,b,c)a.proxy=WorldChampionProxy:ins()a.proxy:checkDataAvialable(function(...)a:dataReady()end)end _B(_M,
-"dataReady",3653)function _addNote(a)regNotification("note_worldChampion_delay_finish",a._noteDelayFinishHandler,a
+b,c)super.ctor(a,b,c)a.proxy=WorldChampionProxy:ins()a.proxy:checkDataAvialable(function(...)a:dataReady()end)end function
+dataReady(a)a._curGrade=nil a._cruPage=nil a:initLayout()a:_addTimer()a:_addNote()a:panelReady()a:_refreshPanel()end function _addNote(a)regNotification("note_worldChampion_delay_finish",a._noteDelayFinishHandler,a
 )regNotification("worldChampion.refreshGetMainPanel",a._refreshPanel,a)regNotification("note_worldchampion_frseh32pageinfo",a
 ._freshHeroShow,a)local b=function(b)a:outContest(b)end g.network:regPushCallback("worldChampion.re.worldChampion.challenge",
 b)end function _removeNote(a)removeNotification("note_worldChampion_delay_finish",a)removeNotification(
@@ -136,11 +136,11 @@ function _timerCallBack(a)local b,c=g.mainData.worldChampionData:getTimerDesc()a
 Label_stateTime:setText(g.timeUtil:getTimeStringLongTime(b,true))local d=g.timeManager:getServerTime()-g.mainData.
 worldChampionData:getFight32Time()a.fightCd=a.fightCd or g.databaseManager.worldChampionConfigReader:getDbByKey("fight_cd")if
 d>a.fightCd then a.Image_fightCd:setVisible(false)else a.Image_fightCd:setVisible(true)a.Label_fightCd:setText(a.fightCd-d)
-end end function _refreshPanel(a)if a._curGrade==a.proxy:getCurGrade()then return end a._curGrade=a.proxy:getCurGrade()a.
-_selectIdex=a.proxy:getMainGetPos()or 1 a:_goTargetPage(a._selectIdex,true)local b=a.proxy:getGradeDataByID(a._curGrade)[
-"rank_name"]a.Label_rank_name:setText(b)end function _goTargetPage(a,b,c)if a._cruPage and a._cruPage==b and not c then
-return end if a._cruPage then a._selectTb[a._cruPage]:setVisible(false)end a._cruPage=b a._selectTb[a._cruPage]:setVisible(
-true)a:_freshBtnVisible()local d=function()a:_freshHeroShow()end a.proxy:getPageInfo(a._cruPage,d)end _B(_M,
+end end function _refreshPanel(a)if not a._selectTb then return end if a._curGrade==a.proxy:getCurGrade()then return end a._curGrade=a.proxy:getCurGrade()a.
+_selectIdex=a.proxy:getMainGetPos()or 1 a:_goTargetPage(a._selectIdex,true)local gd=a.proxy:getGradeDataByID(a._curGrade)local b=gd and gd[
+"rank_name"]or""if a.Label_rank_name then a.Label_rank_name:setText(b)end end function _goTargetPage(a,b,c)if not a._selectTb then return end if a._cruPage and a._cruPage==b and not c then
+return end if a._cruPage and a._selectTb[a._cruPage]then a._selectTb[a._cruPage]:setVisible(false)end a._cruPage=b if a._selectTb[a._cruPage]then a._selectTb[a._cruPage]:setVisible(
+true)end a:_freshBtnVisible()local d=function()a:_freshHeroShow()end a.proxy:getPageInfo(a._cruPage,d)end _B(_M,
 "_freshBtnVisible",2894)function _freshHeroShow(a)local b=(a._cruPage-1)*PAGE_HASNUM+1 local c=a._cruPage*PAGE_HASNUM local d
 =g.mainData.worldChampionData:getHeroData()a:_crlaerHero()a._heroItemMap={}local e=0 for f=b,c do local h=d[f]local i=
 WorldChampionHeroItem:new()i:resetData(h)e=e+1 local j=a.panel:getUIByName("Panel_order"..e)j:addChild(i)a._heroItemMap[f]=i

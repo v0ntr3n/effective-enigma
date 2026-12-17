@@ -45,10 +45,10 @@ getUIByName("Panel_halidom_effect")a.listView=a.panel:getUIByName("ListView_bgRi
 "Panel_overview")a.panelPreviewOut=a.panel:getUIByName("Panel_5")a.panelPreview:addChild(JobPreviewUIAdapter:new().panel)a.
 panelPreviewOut:setVisible(false)a.panel:addEvent(a:createTabEvent())a.panel:addTouchBeginSoundMap(a:createTabSound())a.
 _effect_util=ArmSucessEffectUtil:new()a._effect_util:regPanel(a.panel)end function _update(a)local b=g.databaseManager.
-jobListReader:getAllJobRanks()local c=g.databaseManager.jobListReader:getRowById(g.mainData.jobData.jobLevel).jobtier local d
+jobListReader:getAllJobRanks()local lv=(g.mainData.jobData and tonumber(g.mainData.jobData.jobLevel))or 1 if lv<=0 then lv=1 end local jr=g.databaseManager.jobListReader:getRowById(lv)local c=(jr and jr.jobtier)or(b and b[1])or 1 local d
 ={}local e={}for f,h in ipairs(b)do local i=g.databaseManager.jobListReader.jobFirstLevelPerRank[h]local j=g.databaseManager.
-jobListReader:getRowById(i)table.insert(e,{record=j,rank=h})d[h]=f end a._listViewLeftAdapter:resetData(e)local k=(90*(d[c]-1
-))/(90*#b-490)k=k>1 and 1 or k a._listViewLeftAdapter:jumpToPercent(k*100)a:showInfo()if not tolua.isnull(a.bigIcon)then a.
+jobListReader:getRowById(i)table.insert(e,{record=j,rank=h})d[h]=f end a._listViewLeftAdapter:resetData(e)local denom=90*#b-490 local k=(denom>0)and((90*((d[c]or 1)-1
+))/denom)or 0 k=k>1 and 1 or(k<0 and 0 or k)a._listViewLeftAdapter:jumpToPercent(k*100)a:showInfo()if not tolua.isnull(a.bigIcon)then a.
 bigIcon:dispose()a.bigIcon:removeFromParentAndCleanup(true)a.bigIcon=nil end a.bigIcon=JobIconEffect:new()a.bigIcon:
 setDbInfo({big_pic="jobmark"..c},true)a.panel_job_effect:addChild(a.bigIcon)a.lb_name:setText(string.format(lang(
 "translate_2804"),lang("number_"..c)))a.img_qianghua_red:setVisible(a.proxy:isCanUpJob())a.img_jobSkill_red:setVisible(g.
@@ -423,8 +423,8 @@ itemQualityConst.ITEN_QUALITY_GOLD]="gameImage/frame/frame_7.png"}function ctor(
 "UI_JobUpgrade_listcell")a.img_choose=a.panel:getUIByName("Image_current")a.img_slot=a.panel:getUIByName("Image_select")a:
 addChild(a.panel)a:setSize(a.panel:getSize())a.img_choose:setVisible(false)end _B(_M,"createTabEvent",533)function
 createTabSound(a)local b={}b["Image_select"]=g.soundConst.SOUND_CHAT_SEND_BTN return b end function setData(a,b,c)super.
-setData(a,b,c)a._data=b a:setStatus()end function setStatus(a,b)local c=g.mainData.jobData.jobLevel local d=g.databaseManager
-.jobListReader:getRowById(c).jobtier local e=g.resPathConst.UiSource..string.format("jobrelevant/jobgrademark%s.png",a._data.
+setData(a,b,c)a._data=b a:setStatus()end function setStatus(a,b)local c=tonumber(g.mainData.jobData and g.mainData.jobData.jobLevel)or 1 if c<=0 then c=1 end local jr=g.databaseManager
+.jobListReader:getRowById(c)local d=(jr and jr.jobtier)or 1 local e=g.resPathConst.UiSource..string.format("jobrelevant/jobgrademark%s.png",a._data.
 record.jobtier)a.img_slot:loadTexture(e)a:setSelected(d==a._data.record.jobtier)end _B(_M,"checkRedPoint",651)function
 setSelected(a,b)a.img_choose:setVisible(b)end _B(_M,"dispose",954)end)_R("game/modules/job/component/JobLevelCell",function(
 ...)module(...,_SU"BaseListViewCell",_PS)JobProxy=_RM"job.JobProxy"function ctor(a)super.ctor(a)a.proxy=JobProxy:ins()a:

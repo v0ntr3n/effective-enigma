@@ -48,7 +48,7 @@ SOUND_CHANGE_PAGE_BTN)a._listViewPageAdapter=ListViewWithPageNavigatorAdapter:ne
 ListView_material,a._pageNavigator,1,EquipmentStoreMateriaCell,390)a._listViewPageAdapter:setTouchMovedEnabled(false)a.
 _listViewPageAdapter:regCb(function()if a.proxy.currentSelectItem then a.proxy.currentSelectItem=nil a:refreshSelectItem()end
 end)a.Label_select_tips_1:setText("0/0")g.util.addLabelStroke(a.Label_arsenal_lv_num,ccc3(0x42,0x1f,0x1b))end function
-addEffect(a,b)local c=g.mainData.equipmentStoreData:getDbDataById(g.mainData.equipmentStoreData.curDbId)if not c then return end a.Panel_arsenal_list:removeAllChildrenWithCleanup(true)local d=ImageView:
+addEffect(a,b)local c=g.mainData.equipmentStoreData:getDbDataById(g.mainData.equipmentStoreData.curDbId)if not c or not c.arms_lh then return end a.Panel_arsenal_list:removeAllChildrenWithCleanup(true)local d=ImageView:
 create()d:loadTexture(string.format("res/gameImage/arms_lh/%s.png",c.arms_lh))a.Panel_arsenal_list:addChild(d)end function
 cellCreaterFunc(a)local b=g.mainData.equipmentStoreData if b:isNextAdavance()then local c=EquipmentStoreGiftCell:new()c:
 setCellType("EquipmentStoreGiftCell")return c else local d=EquipmentStoreAttrCell:new()d:setCellType("EquipmentStoreAttrCell"
@@ -62,10 +62,9 @@ Image_level_max:setVisible(false)else a.Image_material_bg:setVisible(false)a.Pan
 Button_onekey_level:setVisible(false)a.Button_automelting:setVisible(false)a.Button_melting:setVisible(false)a.Image_getway:
 setVisible(false)a.Image_level_max:setVisible(true)end end function refreshBtn(a)local b=g.mainData.equipmentStoreData a.
 Button_automelting:setVisible(b:isNextAdavance())a.Button_melting:setVisible(not b:isNextAdavance())a.Button_onekey_level:
-setVisible(not b:isNextAdavance())end function refreshLabel(a)local b=g.mainData.equipmentStoreData a.Label_arsenal_lv_num:
-setText(b:getDbDataById(b.curDbId).name)a.Label_joss_name:setText(b:getDbDataById(b.curDbId).arms_name)a.Label_level_now:
-setText(b:getDbDataById(b.curDbId).name)if not g.mainData.equipmentStoreData:isCurMax()then a.Label_level_next:setText(b:
-getDbDataById(b.nextDbId).name)else a.Label_level_next:setVisible(false)a.Image_level_line:setVisible(false)end end function
+setVisible(not b:isNextAdavance())end function refreshLabel(a)local b=g.mainData.equipmentStoreData local cr=b:getDbDataById(b.curDbId)a.Label_arsenal_lv_num:
+setText((cr and cr.name)or"")a.Label_joss_name:setText((cr and cr.arms_name)or"")a.Label_level_now:
+setText((cr and cr.name)or"")if not g.mainData.equipmentStoreData:isCurMax()then local nr=b:getDbDataById(b.nextDbId)a.Label_level_next:setText((nr and nr.name)or"")else a.Label_level_next:setVisible(false)a.Image_level_line:setVisible(false)end end function
 refreshExp(a)local b=g.mainData.equipmentStoreData if not g.mainData.equipmentStoreData:isCurMax()then local c,d=b:
 getCurLevelTotalExp()local e=b:getNextLevelNeedExp()if b:isNextAdavance()then a.Label_arsenal_exp_name_1:setText("")a.
 Label_arsenal_exp_name:setText("MAX")a.ProgressBar_arsenal_exp:setPercent(100)else a.Label_arsenal_exp_name_1:setText(d)a.

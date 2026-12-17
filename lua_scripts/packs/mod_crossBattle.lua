@@ -133,7 +133,7 @@ NOTE_CROSSBATTLE_AUTO_ATK,a.autoAtkHandler,a)end function ctor(a,b)super.ctor(a,
 {}a._armature_down={}end function dispose(a)if a._cd_timer then g.timerManager:removeTimer(a._cd_timer)end a.arm_angry=nil g.
 mainData.crossBattleData:setAuto(false)for b=1,4 do if a._armature[b]then a._armature[b]:removeFromParentAndCleanup(true)a.
 _armature[b]=nil end if a._armature_down[b]then a._armature_down[b]:removeFromParentAndCleanup(true)a._armature_down[b]=nil
-end end a:removeRes()a.arm_btn_normal=nil a.arm_btn_angry=nil a:removeNoter()super.dispose(a)end _B(_M,"enterShow",2988)
+end end if a.tb_arm then for k,v in pairs(a.tb_arm)do if v and not tolua.isnull(v)then if v.dispose then v:dispose()end v:removeFromParentAndCleanup(true)end a.tb_arm[k]=nil end end if a._resourcesUI and not tolua.isnull(a._resourcesUI)then if a._resourcesUI.dispose then a._resourcesUI:dispose()end a._resourcesUI:removeFromParentAndCleanup(true)end a._resourcesUI=nil a:removeRes()a.arm_btn_normal=nil a.arm_btn_angry=nil a:removeNoter()super.dispose(a)end _B(_M,"enterShow",2988)
 function loadRes(a)g.assetManager:loadRes(baoxiangTX_A)g.assetManager:loadRes(baoxiangTX)g.assetManager:loadRes(
 baoxiangTX_A_1)g.assetManager:loadRes(baoxiangTX_A_2)g.assetManager:loadRes("common/biwukuangnuTX_bg")g.assetManager:loadRes(
 "common/kuangnutubiaoTX")end function removeRes(a)g.assetManager:removeRes(baoxiangTX_A)g.assetManager:removeRes(baoxiangTX)g
@@ -180,7 +180,7 @@ false)a.img_rank2:setVisible(false)a.img_rank3:setVisible(false)a.btn_buzhen:set
 pl_battle:setVisible(false)a.pl_hide:setVisible(true)a.pl_battle_top:setVisible(false)a.img_rank1:setVisible(true)a.img_rank2
 :setVisible(true)a.img_rank3:setVisible(true)a.btn_buzhen:setVisible(false)end local b,c=g.mainData.crossBattleData:
 getOpenStr()a._panel:getUIByName("Label_time"):setText(string.format(lang("qw_43"),b,c))a:initTimer()end function
-initResources(a)a._resourcesUI=ResourcesFreeCombineUI:new()a._resourcesUI:regInfo({g.priceTypeConst.CROSS_COIN,g.
+initResources(a)if a._resourcesUI and not tolua.isnull(a._resourcesUI)then return end a._resourcesUI=ResourcesFreeCombineUI:new()a._resourcesUI:regInfo({g.priceTypeConst.CROSS_COIN,g.
 priceTypeConst.GOLD})a:addChild(a._resourcesUI)end function updateEnemy(a)local b=g.mainData.crossBattleData:getRefreshPrice(
 )a.tfd_refresh_cost:setVisible(not(b<=0))a.img_cost:setVisible(not(b<=0))a.tfd_free:setVisible(b<=0)a.tfd_refresh_cost:
 setText(b)a:updateEnemyHero()a:updateWinBox()if g.mainData.crossBattleData:getAuto()then local c=1 end end function

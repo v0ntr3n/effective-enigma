@@ -36,7 +36,7 @@ function getVisitReward(a)local b=a:getCurrCeleInfoDto();if a._selectCountry==g.
 celeInfo.same_contry_meet_reward;else return b.celeInfo.differ_contry_meet_reward;end end function getChallengeReward(a)local
 b=a:getCurrCeleInfoDto();if a._selectCountry==g.mainData.userdata.country then return b.celeInfo.same_contry_challenge_reward
 ;else return b.celeInfo.differ_contry_challenge_reward;end end _B(_M,"getCopyIdByChapterId",3748)function _getVisitTimes(a,b)
-local function c(c,d)a.visitList={};for e,f in pairs(c)do a.visitList[f["htid"]]=f["visit_times"];end b()end g.network:
+local function c(c,d)a.visitList={};if type(c)=="table"then for e,f in pairs(c)do if type(f)=="table"and f["htid"]then a.visitList[f["htid"]]=f["visit_times"];end end end if b then b()end end g.network:
 sendMsg(g.netConst.CS_CELEBRITY_VISITTIMES,c,{});end function getVisitCostByTimes(a)local b=a:getCurrCeleInfoDto();local c=a.
 visitList[b.celeInfo.hero_id]+1;local d,e=g.databaseManager.celebrityReader:getCostByTimes(b.celeInfo.id,c);return d,e;end
 function sendVisitHero(a,b,c)local function d(b,d)if type(b)=="string"and b=="Ok"or b=="ok"then a:addVisitTimes();a:
@@ -75,28 +75,23 @@ _selectCountry]then a:_assembleData();end return a._celeDataList[a._selectCountr
 "game/modules/celebrity/CelebrityScene",function(...)module(...,_SU"BaseScene",_PS)proxy=_RM"celebrity.CelebrityPorxy"
 ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"CelebrityCell=_RM"celebrity.common.CelebrityCell"CelebrityInfo=
 _RM"celebrity.common.CelebrityInfo"CopyConst=_RM"copy.CopyConsts"TabButtonList=_RU"TabButtonList"HeroConst=_RC"HeroConst"
-function ctor(a,b,c)super.ctor(a)a.proxy=proxy:ins();a.proxy._selectCountry=b or HeroConst.country_wei;a.index=c or 1;a.proxy
-:checkDataAvialable(function(...)a:dataReady()end)end function dataReady(a)local function b()a.proxy:setSelectIndex(a.index);
-a:_regNote();a:_initLayout();a:_bingData();a:_addEvent();end a.proxy:getCeleData(b)end function _regNote(a)regNotification(g.
+function ctor(a,b,c)super.ctor(a,b,c)a.proxy=proxy:ins();a.proxy._selectCountry=(type(b)=="number"and b)or HeroConst.country_wei;a.index=(type(c)=="number"and c)or 1;a.proxy
+:checkDataAvialable(function(...)a:dataReady()end)end function dataReady(a)a.proxy:setSelectIndex(a.index);a:_regNote();a:_initLayout();a:_bingData();a:_addEvent();a:sceneReady();local function b()if tolua.isnull(a)then return end if a._listViewAdapter then a:refreshListView()end end a.proxy:getCeleData(b)end function _regNote(a)regNotification(g.
 noteConst.CELEBRITY_ICON_CHECKED,a._onHeroIconBtnClick,a);end function _onHeroIconBtnClick(a,b)local c=b.data;a.proxy:
 setSelectIndex(c);if a.m_info then local d=a.proxy:getCelebrityInfoData();a.m_info:refreshData(d,c);end end function
 _removeNote(a)removeNotification(g.noteConst.CELEBRITY_ICON_CHECKED,a);end function _initLayout(a)a.m_panel=g.baseJsonUI:new(
-"celebrity_visit");a:addWidget(a.m_panel);a.m_ListViewLeftBtn=a.m_panel:getUIByName("Button_listview_left");a.
-m_ListViewRightBtn=a.m_panel:getUIByName("Button_listview_right");a.m_info=CelebrityInfo:new();a.m_info:setTouchEnabled(false
-);a.m_info:setPosition(ccp(0,0))a.m_panel:addChild(a.m_info);a.m_listview=a.m_panel:getUIByName("ListView_heroicons");a.
+"UI_Celebrity_visit");a:addWidget(a.m_panel);a.m_listview=a.m_panel:getUIByName("ListView_12");if a.m_listview then a.
 _listViewAdapter=a._listViewAdapter or ListViewWithBaseCellAdapter:new();a._listViewAdapter:regUI(a.m_listview,CelebrityCell,
-90,10,1,90,10);a:refreshListView()a._tabButtons=TabButtonList:new()a.m_btnWei=a.m_panel:getUIByName("Button_country1");a.
-m_btnShu=a.m_panel:getUIByName("Button_country2");a.m_btnWu=a.m_panel:getUIByName("Button_country3");local b={}b[a.m_btnWei]=
-function(...)a.proxy._selectCountry=HeroConst.country_wei;a:refreshListView();end;b[a.m_btnShu]=function(...)a.proxy.
-_selectCountry=HeroConst.country_shu;a:refreshListView();end;b[a.m_btnWu]=function(...)a.proxy._selectCountry=HeroConst.
-country_wu;a:refreshListView();end;a._tabButtons:setButtons(b)a._tabButtons:setDefaultSelect(a.m_btnWei)a.m_btnWei:
-enableTitleStroke(ccc3(0,0,0),2,true);a.m_btnShu:enableTitleStroke(ccc3(0,0,0),2,true);a.m_btnWu:enableTitleStroke(ccc3(0,0,0
-),2,true);g.loadingManager:hideSwitchLoading()end function refreshListView(a)local b=a.proxy:getCeleListViewData();a.
+90,10,1,90,10);end a._tabButtons=TabButtonList:new()a.m_btnWei=a.m_panel:getUIByName("Button_country1");a.
+m_btnShu=a.m_panel:getUIByName("Button_country2");a.m_btnWu=a.m_panel:getUIByName("Button_country3");local b={}if a.m_btnWei then b[a.m_btnWei]=
+function(...)a.proxy._selectCountry=HeroConst.country_wei;a:refreshListView();end;a.m_btnWei:enableTitleStroke(ccc3(0,0,0),2,true)end if a.m_btnShu then b[a.m_btnShu]=function(...)a.proxy.
+_selectCountry=HeroConst.country_shu;a:refreshListView();end;a.m_btnShu:enableTitleStroke(ccc3(0,0,0),2,true)end if a.m_btnWu then b[a.m_btnWu]=function(...)a.proxy._selectCountry=HeroConst.
+country_wu;a:refreshListView();end;a.m_btnWu:enableTitleStroke(ccc3(0,0,0),2,true)end if next(b)then a._tabButtons:setButtons(b)if a.m_btnWei then a._tabButtons:setDefaultSelect(a.m_btnWei)end end g.loadingManager:hideSwitchLoading()end function refreshListView(a)if not a._listViewAdapter then return end local ok,b=pcall(a.proxy.getCeleListViewData,a.proxy)if not ok or type(b)~="table"then return end a.
 _listViewAdapter:resetData(b);a._listViewAdapter:selectedIndex(a.proxy:getSelectIndex());end function _bingData(a)g.mainData.
 userdata:bindSetter("post",a.bindPostChange,a);end function bindPostChange(a)a:refreshListView();end _B(_M,
 "bindCountryChange",2,"bindFragmentNumChange",2)function _unbindData(a)g.mainData.userdata:unbindSetter("post",a);end
 function _addEvent(a)local b={}b["Button_close"]=function(...)g.moduleManager.open(g.sceneNameConst.mainScene)end a.m_panel:
-addEvent(b)end function dispose(a)super.dispose(a);a:_removeNote();a:_unbindData();a._listViewAdapter=nil;a.m_panel=nil;a.
+addEvent(b)end function dispose(a)if a._listViewAdapter then a._listViewAdapter:dispose()a._listViewAdapter=nil end super.dispose(a);a:_removeNote();a:_unbindData();a.m_panel=nil;a.
 m_info=nil;end function getName(a)return g.sceneNameConst.celebrityScene end end)_R(
 "game/modules/celebrity/common/CelebrityCell",function(...)module(...,_SU"BaseListViewCell",_PS)CelebrityHeroIcon=_RM
 "celebrity.common.CelebrityHeroIcon"BaseHeroIcon=_RS"heroIcon.BaseHeroIcon"function ctor(a)super.ctor(a);a.heroIcon=

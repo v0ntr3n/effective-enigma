@@ -113,10 +113,18 @@ impl AuthenticGameDb {
 
     /// Resolves `(monster_id_u64, pos_0_to_5)` for Mainline or Time Machine (`is_tm`) stage/stronghold/floor IDs.
     pub fn resolve_stage_monsters(&self, stage_id: u32, is_tm: bool) -> Vec<(u64, u8)> {
-        self.stage_monsters
+        let mut mons = self
+            .stage_monsters
             .get(&(is_tm, stage_id))
             .cloned()
-            .unwrap_or_default()
+            .unwrap_or_default();
+        // Exclude scripted cutscene NPC `10020695` (250k HP / 10k ATK plot actor) that leaked
+        // from `team.db::other_monsters` into `stage_monsters` for Chapter 2 boss `100206`
+        // (`recommend_fc=2200`); `stage_extra_monsters(100206)` keeps both actors for dialog `20602`.
+        if !is_tm && stage_id == 100_206 && mons.len() > 1 {
+            mons.retain(|&(mid, _)| mid != 10_020_695);
+        }
+        mons
     }
 
     /// Returns recommended/gate combat power (`combat` / `recommend_fc` / `pve_fight`) for a stage or tower floor,

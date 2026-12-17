@@ -4473,7 +4473,7 @@ then a.currentScene:hideScene()a.currentScene:setVisible(false)a.currentScene:se
 closeCurrentScene(a)local nextEntry=(#a.sceneMap>1)and a.sceneMap[#a.sceneMap-1]or nil if nextEntry and
 _isMainlineRootScene(nextEntry.path)then _exitTMBeforeMain()end a:disposeCurrentScene()if#a.sceneMap>0 then local b=a.sceneMap[
 #a.sceneMap]if _isMainlineRootScene(b.path)then _exitTMBeforeMain()end a:setCurrentScene(b.scene,b.path)b.scene:setVisible(
-true)b.scene:setTouchEnabled(true)a.currentScene:backScene()a:_softPurgeSceneMemory()else Logger.showFatal("已经没有可显示的scene，设计出错啦，终于见底了吧！！！")end
+true)b.scene:setTouchEnabled(true)a.currentScene:backScene()a:_softPurgeSceneMemory()else local fb=(g.isTM and g.sceneNameConst_TM and g.sceneNameConst_TM.mainScene)or(g.sceneNameConst and g.sceneNameConst.mainScene)if fb then a:open(fb)else Logger.showFatal("已经没有可显示的scene，设计出错啦，终于见底了吧！！！")end end
 end function disposeCurrentScene(a)if a.currentScene~=nil then for b=#a.sceneMap,1,-1 do if a.currentScene==a.sceneMap[b].scene
 then table.remove(a.sceneMap,b)end end if not(tolua and tolua.isnull and tolua.isnull(a.currentScene))then a.currentScene:dispose()
 end local c=tolua.cast(a.currentScene,"CCLayer")if c~=nil and not(tolua and tolua.isnull and tolua.isnull(c))then c:removeFromParentAndCleanup(

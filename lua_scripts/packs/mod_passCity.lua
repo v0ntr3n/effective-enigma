@@ -79,15 +79,14 @@ c)a._spinePanel:addChild(a._heroArmature)else b=g.databaseManager.heroReader:get
 ={type=g.modelConst.MT_NPC,motion_id=b.motion_id,npcData={},is_scale=b.is_scale}a._heroArmature=g.actionDisplayManager:getActionSprite(
 d)a._spinePanel:addNode(a._heroArmature)end end _B(_M,"_clearHeroArmature",3189)function getName(a)return g.panelNameConst.passCityGameOverPanel
 end end)_R("game/modules/passCity/PassCityHeroCell",function(...)module(...,_SU"BaseListViewCell",_PS)PassCityProxy=_RM
-"passCity.PassCityProxy"BaseHeroIcon=_RS"heroIcon.BaseHeroIcon"function dispose(a)a._template_id=nil super.dispose(a)end
+"passCity.PassCityProxy"BaseHeroIcon=_RS"heroIcon.BaseHeroIcon"function dispose(a)if a._head and not tolua.isnull(a._head)then a._head:removeFromParentAndCleanup(true)end a._head=nil a._template_id=nil super.dispose(a)end
 function ctor(a)super.ctor(a)a._proxy=PassCityProxy:ins()a._panel=g.baseJsonUI:new("UI_pass_city_prepareItem")a:setSize(
 a._panel:getSize())a:addChild(a._panel)a._panel:setPosition(ccp(10,0))a.img_zhu=a._panel:getUIByName("Image_16")a.img_head
 =a._panel:getUIByName("Image_item")a.pro_hp=a._panel:getUIByName("ProgressBar_hp")a.pro_rage=a._panel:getUIByName(
 "ProgressBar_anger")a.image_choose=a._panel:getUIByName("Image_gou")a.image_black=a._panel:getUIByName("Image_black")a.image_die
 =a._panel:getUIByName("Image_death")a.image_black:setVisible(false)a.image_die:setVisible(false)a.img_zhu:setZOrder(20)a.image_choose:setVisible(
 a.selected)end function setData(a,b,c)super.setData(a,b,c)a.index=c a.hero_info=b local d={g.priceTypeConst.HERO,a.hero_info.htid,
-0}a._head=BaseHeroIcon:new()a._head:setHeroInfo(a.hero_info.heroInfo,100)a.img_head:addChild(a._head)a._head:setAnchorPoint(
-ccp(0,0))a.img_zhu:setVisible(a.hero_info.isProtagonist or false)a.pro_hp:setPercent(a.hero_info.curHp/a.hero_info.maxHp
+0}if not a._head or tolua.isnull(a._head)then a._head=BaseHeroIcon:new()a.img_head:addChild(a._head)a._head:setAnchorPoint(ccp(0,0))end a._head:setHeroInfo(a.hero_info.heroInfo,100)a.img_zhu:setVisible(a.hero_info.isProtagonist or false)a.pro_hp:setPercent(a.hero_info.curHp/a.hero_info.maxHp
 *100)a.pro_rage:setPercent(a.hero_info.curRage/100*100)a.selected=a.hero_info.is_choosed a.image_choose:setVisible(a.selected)
 if a.hero_info.is_dead==true then a.image_black:setVisible(true)a.image_die:setVisible(true)else a.image_die:setVisible(
 false)a.image_black:setVisible(false)end a:regNode(a.img_head,b)end function regNode(a,b,c)local d=function(b,c)if c==

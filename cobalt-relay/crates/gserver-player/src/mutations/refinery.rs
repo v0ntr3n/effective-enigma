@@ -729,13 +729,10 @@ impl PlayerProfile {
                 );
             }
             ItemClass::Brochure => {
-                if include_base_melt_value {
-                    add_cur(CurrencyType::BrochureCoin, 300);
-                }
-                add_cur(
-                    CurrencyType::BrochureCoin,
-                    u64::from(reinf_lv + prog_lv) * 200,
-                );
+                let base_pts = if include_base_melt_value { 300 } else { 0 };
+                let pts = base_pts + u64::from(reinf_lv + prog_lv) * 200;
+                add_cur(CurrencyType::BrochureCoin, pts);
+                add_cur(CurrencyType::Strategy, pts);
             }
             ItemClass::SoulStone | ItemClass::SoulJade => {
                 let wash_num = va_u64(item, "wash_num", 0);

@@ -169,6 +169,58 @@ pub(super) fn grant_awake_copy_rewards(
     Ok((build_copy_drop_dto(&rewards), first_reward_dto, pushes))
 }
 
+fn scale_i64_bps(v: i64, bps: i64, min_val: i64) -> i64 {
+    if v <= 0 {
+        return v;
+    }
+    ((i128::from(v) * i128::from(bps)) / 10_000)
+        .max(i128::from(min_val))
+        .min(i128::from(i64::MAX)) as i64
+}
+
+pub(super) fn scale_enemy_team_bps(units: &mut [super::CombatUnit], bps: u32) {
+    let bps = i64::from(bps.clamp(100, 10_000));
+    if bps >= 10_000 {
+        return;
+    }
+    for u in units {
+        u.max_hp = scale_i64_bps(u.max_hp, bps, 100);
+        u.cur_hp = u.max_hp;
+        u.atk = scale_i64_bps(u.atk, bps, 10);
+        u.melee_atk = scale_i64_bps(u.melee_atk, bps, 0);
+        u.magic_atk = scale_i64_bps(u.magic_atk, bps, 0);
+        u.gen_atk = scale_i64_bps(u.gen_atk, bps, 0);
+        u.pdef = scale_i64_bps(u.pdef, bps, 0);
+        u.mdef = scale_i64_bps(u.mdef, bps, 0);
+        u.final_dmg = scale_i64_bps(u.final_dmg, bps, 0);
+        u.final_avoid = scale_i64_bps(u.final_avoid, bps, 0);
+        u.crit = scale_i64_bps(u.crit, bps, 0);
+        u.dodge = scale_i64_bps(u.dodge, bps, 0);
+        u.parry = scale_i64_bps(u.parry, bps, 0);
+        u.final_damage_add = scale_i64_bps(u.final_damage_add, bps, 0);
+        u.final_undamage_add = scale_i64_bps(u.final_undamage_add, bps, 0);
+    }
+}
+
+/// Scales Babel Tower enemy squad smoothly by `floor` (Floor 1 = 5% of raw endgame template,
+/// scaling +2%/floor up to 100% at Floor 49+) so Floor 1 matches early/mid-game `fight_force`.
+pub(super) fn scale_babel_floor_team(units: &mut [super::CombatUnit], floor: u32) {
+    let bps = 500u32
+        .saturating_add(floor.saturating_sub(1).saturating_mul(200))
+        .min(10_000);
+    scale_enemy_team_bps(units, bps);
+}
+
+/// Scales 3-player co-op Awakened Copy bosses for solo `quick_battle` (Stage 1 = 5% of raw
+/// 3-player raid template, rising +1.5%/stage up to 33.3% solo cap).
+pub(super) fn scale_solo_awake_team(units: &mut [super::CombatUnit], copy_id: u32) {
+    let stage_idx = copy_id.saturating_sub(500_001);
+    let bps = 500u32
+        .saturating_add(stage_idx.saturating_mul(150))
+        .min(3_333);
+    scale_enemy_team_bps(units, bps);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -270,5 +322,48 @@ mod tests {
             .pass(&mut p_tm, 1, 1, true, ts)
             .expect("tm pass elite 1");
         assert_eq!(p_tm.currency_by_price_type(10), 30_550);
+    }
+
+    #[test]
+    fn babel_floor1_and_solo_awake_stage1_are_beatable_by_lv120_squad() {
+        let ts = 1_797_600_500u64;
+        let mut copy = CopyCampaignEngine::new();
+        let mut p = PlayerState::new(71_005, "MidSquadHero", 1);
+        p.level = 120;
+        for (slot, htid) in [(1usize, 401u32), (2, 101), (3, 201), (4, 301), (5, 204)] {
+            let hid = 200 + slot as u64;
+            let mut h = crate::player::HeroInstance::from_template(hid, htid, 120);
+            h.evolve_level = 5;
+            p.roster.heroes.insert(hid, h);
+            p.roster.formation[slot] = hid;
+        }
+        for h in p.roster.heroes.values_mut() {
+            h.level = 120;
+            h.evolve_level = 5;
+        }
+
+        // Babel Tower Floor 1 -> success + drops bag item 1001
+        let mut babel = BabelTowerEngine::default();
+        let (b_ret, _) = babel
+            .attack(&mut p, 1, 1, &mut copy, ts)
+            .expect("babel floor 1 ok");
+        assert_eq!(
+            b_ret.get("result").and_then(DtoValue::as_str),
+            Some("success")
+        );
+        let bag = babel.get_bag_info(p.uid);
+        assert_eq!(bag.get("1001").and_then(DtoValue::as_u32), Some(1));
+
+        // Solo Awakened Copy Stage 500001 -> win + first_reward
+        let mut awake = AwakeCopyEngine::default();
+        let (a_ret, _) = awake
+            .quick_battle(&mut p, 500_001, &mut copy, ts + 5)
+            .expect("awake stage 1 ok");
+        assert_eq!(a_ret.get("ret").and_then(DtoValue::as_str), Some("ok"));
+        assert_eq!(a_ret.get("isWin").and_then(DtoValue::as_bool), Some(true));
+        assert_eq!(
+            a_ret.get("is_first_pass").and_then(DtoValue::as_bool),
+            Some(true)
+        );
     }
 }

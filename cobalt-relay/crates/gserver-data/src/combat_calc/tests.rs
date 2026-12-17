@@ -237,4 +237,17 @@ fn tm_4tier_and_mainline_stage_monster_resolution() {
     assert_eq!(db.dota_one_key_pass_per(1, true), 3_000);
     assert_eq!(db.dota_one_key_pass_per(121, false), 3_000);
     assert_eq!(db.stage_combat_power(999_999_999, false), None);
+
+    // Chapter 2 boss `100206` must exclude cutscene NPC `10020695` (250k HP / 10k ATK) from enemy
+    // `team2` while preserving both actors in `stage_extra_monsters(100206)` for plot dialog 20602.
+    let ch2_boss = db.resolve_stage_monsters(100_206, false);
+    assert_eq!(ch2_boss, vec![(10_020_692, 0)]);
+    let zj = db.monster_record(10_020_692).expect("10020692 Zhang Jiao");
+    assert!(
+        zj.max_hp <= 5_000,
+        "10020692 HP must be beatable: {}",
+        zj.max_hp
+    );
+    let extra_100206 = crate::stage_extra_monsters(100_206);
+    assert!(extra_100206.contains(&10_020_692) && extra_100206.contains(&10_020_695));
 }

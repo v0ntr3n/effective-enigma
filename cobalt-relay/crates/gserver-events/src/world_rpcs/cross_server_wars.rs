@@ -196,36 +196,198 @@ pub(super) fn try_handle(env: &mut WorldRpcEnv<'_>) -> Option<WorldRpcOutput> {
         }
 
         "unify.getBaseInfo" | "unify.getInfo" => {
-            let fc = env.store.get_player(uid).map_or(100_000u64, |p| p.fc);
-            let score_pair = vmap! { "1" => 0, "2" => 0 };
+            let (fc, st) = env.store.get_player(uid).map_or_else(
+                || (100_000u64, BTreeMap::new()),
+                |p| {
+                    let m = p
+                        .event_state
+                        .get("unify_world")
+                        .and_then(PlayerJson::as_object)
+                        .cloned()
+                        .unwrap_or_default();
+                    (p.fc, m)
+                },
+            );
+            let get_i = |k: &str, def: i32| {
+                st.get(k)
+                    .and_then(PlayerJson::as_u64)
+                    .map_or(def, |v| v as i32)
+            };
+            let battle_score = get_i("battle_score", 0);
+            let occupy_score = get_i("occupy_score", 0);
+            let total_score = battle_score.saturating_add(occupy_score);
+            let mut va_map = st
+                .get("va_map")
+                .and_then(PlayerJson::as_object)
+                .cloned()
+                .unwrap_or_default();
+            // `UnifyWorldData:mapping` expects 1-based numeric keys ("1".."12") per UNIFY_WORLD_CITY_MAPPING.
+            va_map.retain(|_, v| {
+                v.as_object()
+                    .is_some_and(|o| !o.is_empty() && o.keys().all(|k| k.parse::<u32>().is_ok()))
+            });
+            for cid in 1..=30u32 {
+                va_map.entry(cid.to_string()).or_insert_with(|| {
+                    PlayerJson::Object(BTreeMap::from([("1".into(), PlayerJson::from(1u32))]))
+                });
+            }
+            let score_pair = vmap! { "1" => total_score, "2" => 0 };
             let ret_val = vmap! {
                 "ret" => "ok",
                 "country_id" => 1,
                 "country_rank" => 1,
                 "total_rank" => 1,
-                "total_score" => 0,
-                "battle_score" => 0,
-                "occupy_score" => 0,
-                "power" => 100,
+                "total_score" => total_score,
+                "battle_score" => battle_score,
+                "occupy_score" => occupy_score,
+                "power" => get_i("power", 100),
                 "fight_force" => u64_to_amf3(fc),
-                "unify_food" => 10,
+                "unify_food" => get_i("unify_food", 10),
                 "unify_food_time" => u64_to_amf3(now_ts),
-                "unify_decree" => 10,
+                "unify_decree" => get_i("unify_decree", 10),
                 "unify_decree_time" => u64_to_amf3(now_ts),
-                "buy_unify_food_accum" => 0,
+                "buy_unify_food_accum" => get_i("buy_unify_food_accum", 0),
                 "buy_unify_food_fast_accum" => 0,
-                "buy_unify_decree_accum" => 0,
+                "buy_unify_decree_accum" => get_i("buy_unify_decree_accum", 0),
                 "buy_unify_decree_fast_accum" => 0,
-                "like_use_num" => 0,
+                "like_use_num" => get_i("like_use_num", 0),
                 "country_battle_occupy_score_arr" => score_pair.clone(),
                 "country_total_score_arr" => score_pair.clone(),
                 "va_buff_score" => score_pair,
                 "va_buff_attack" => vmap! { "1" => Value::empty_array(), "2" => Value::empty_array() },
                 "va_buff_attack_user" => Value::empty_array(),
-                "va_map" => Value::empty_array(),
+                "va_map" => player_json_to_amf3(&PlayerJson::Object(va_map)),
                 "va_safe_map" => Value::empty_array(),
             };
             ok_reply(req, env.session_token, ret_val, now_i64)
+        }
+
+        "unify.attack" => {
+            let city_id = req
+                .args
+                .first()
+                .and_then(Value::as_i64)
+                .filter(|&n| n > 0)
+                .unwrap_or(1) as u32;
+            let (cur_power, cur_decree) = env.store.get_player(uid).map_or((100u32, 10u32), |p| {
+                let m = p
+                    .event_state
+                    .get("unify_world")
+                    .and_then(PlayerJson::as_object);
+                let pw = m
+                    .and_then(|s| s.get("power"))
+                    .and_then(PlayerJson::as_u64)
+                    .map_or(100, |v| v as u32);
+                let dc = m
+                    .and_then(|s| s.get("unify_decree"))
+                    .and_then(PlayerJson::as_u64)
+                    .map_or(10, |v| v as u32);
+                (pw, dc)
+            });
+            if cur_power == 0 {
+                return Some(ok_reply(
+                    req,
+                    env.session_token,
+                    vmap! { "ret" => "low_power" },
+                    now_i64,
+                ));
+            }
+            if cur_decree == 0 {
+                return Some(ok_reply(
+                    req,
+                    env.session_token,
+                    vmap! { "ret" => "no_decree" },
+                    now_i64,
+                ));
+            }
+            let btl_opt = {
+                let mut rpc_ctx = crate::rpc_ctx::RpcCtx {
+                    store: env.store,
+                    gameplay: env.gameplay,
+                    data_store: env.data_store,
+                    uid,
+                    is_tm: env.is_tm_realm,
+                    now_ts,
+                    now_i64,
+                };
+                crate::player_rpcs::pvp::run_tivo_battle_with_opponent(
+                    &mut rpc_ctx,
+                    0,
+                    710_000 + (city_id % 100),
+                    "Thủ Thành Quân",
+                    None,
+                    90,
+                    200_000,
+                    1,
+                )
+            };
+            let Some(btl) = btl_opt else {
+                return Some(err_reply(req, "player_not_found", now_i64));
+            };
+            let new_power = if btl.is_win {
+                cur_power.saturating_sub(10).max(10)
+            } else {
+                0
+            };
+            let new_decree = cur_decree.saturating_sub(1);
+            let _ = env.store.mutate_player_in_place(uid, now_ts, |p| {
+                let mut st = p
+                    .event_state
+                    .get("unify_world")
+                    .and_then(PlayerJson::as_object)
+                    .cloned()
+                    .unwrap_or_default();
+                st.insert("power".into(), PlayerJson::from(new_power));
+                st.insert("unify_decree".into(), PlayerJson::from(new_decree));
+                if btl.is_win {
+                    let bs = st
+                        .get("battle_score")
+                        .and_then(PlayerJson::as_u64)
+                        .unwrap_or(0)
+                        .saturating_add(100);
+                    st.insert("battle_score".into(), PlayerJson::from(bs));
+                    let mut va_map = st
+                        .get("va_map")
+                        .and_then(PlayerJson::as_object)
+                        .cloned()
+                        .unwrap_or_default();
+                    va_map.insert(
+                        city_id.to_string(),
+                        PlayerJson::Object(BTreeMap::from([
+                            ("1".into(), PlayerJson::from(0u32)),
+                            ("2".into(), PlayerJson::from(p.server_id)),
+                            ("3".into(), PlayerJson::from(p.pid.clone())),
+                            ("4".into(), PlayerJson::from(1u32)),
+                            ("5".into(), PlayerJson::from(p.fc)),
+                            ("6".into(), PlayerJson::from(now_ts)),
+                            ("7".into(), PlayerJson::from(new_power)),
+                            ("8".into(), PlayerJson::from(p.uname.clone())),
+                            ("9".into(), PlayerJson::from(p.level)),
+                            ("10".into(), PlayerJson::from(p.utid.max(1))),
+                            ("11".into(), PlayerJson::from(p.dress_id.max(1))),
+                            ("12".into(), PlayerJson::from(p.avatar_id)),
+                        ])),
+                    );
+                    st.insert("va_map".into(), PlayerJson::Object(va_map));
+                }
+                p.event_state
+                    .insert("unify_world".into(), PlayerJson::Object(st));
+            });
+            ok_reply(
+                req,
+                env.session_token,
+                vmap! {
+                    "ret" => "ok",
+                    "result" => i32::from(btl.is_win),
+                    "power" => new_power as i32,
+                    "time" => u64_to_amf3(now_ts),
+                    "brid" => u64_to_amf3(btl.brid),
+                    "appraisal" => btl.appraisal.as_str(),
+                    "battleRecord" => btl.fight_amf.clone(),
+                    "fightStr" => btl.fight_amf,
+                },
+                now_i64,
+            )
         }
 
         "unify.getCountryInfo" => {
