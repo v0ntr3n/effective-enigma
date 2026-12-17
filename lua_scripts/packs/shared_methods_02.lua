@@ -2,7 +2,7 @@ local S=require("packs.init").S S[2]=S[2]or function(a)end S[751]=function(a,b)r
 function(a,b)return a._allUserDict[b]end S[753]=function(a,b)return a._itemsData[b]end S[754]=function(a,b)return a.allActivity[
 b]end S[755]=function(a,b)return a.allItems[b]end S[756]=function(a,b)return a.bingShu[b]end S[757]=function(a,b)return
 a.bingfu[b]end S[758]=function(a,b)return a.entities[b]end S[759]=function(a,b)return a.guildInfoDtos[b]end S[760]=
-function(a,b)return a.htidMap_pos[b]end S[761]=function(a,b)return a.jobSkill[b]end S[762]=function(a,b)return a.rewards[
+function(a,b)return a.htidMap_pos and a.htidMap_pos[b]end S[761]=function(a,b)return a.jobSkill and a.jobSkill[b]end S[762]=function(a,b)return a.rewards and a.rewards[
 b]end S[763]=function(a,b)return a.scores[b]end S[764]=function(a,b)return a:getRowById(b)end S[765]=function(a,b)return
 darkGoldCopyData:getInfoByChapterId(b)end S[766]=function(a,b)return darkGoldCopyData:getStronghInfoByChapter(b)end S[
 767]=function(a,b)return darkGoldCopyStronghProxy:groupDrops(b)end S[768]=function(a,b)return jointSkillCopyData:getInfoByChapterId(

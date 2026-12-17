@@ -2302,7 +2302,7 @@ getItem()then table.insert(b,d:getItem(c))end end return b end function getAllBi
 ={}for c,d in ipairs(a["jobSkill"]or{})do if d:getItem()then table.insert(b,d:getItem(c))end end return b end _B(_M,
 "getAllBrochures",4777,"getAllSoulSkills",4778)function isformationHaveHtid(a,b)return a.unionMap[b]or false end _B(_M,
 "addExp2Heros",5981,"addExp2MajorHero",2498,"getHeroListExceptMajor",5212,"getCountryMap",6210,"isHtidOnFormation",760)
-function isHtidOnPartner(a,b)return a.htidMap_partner[b]end function isHtidOnBuddy(a,b)return a.htidMap_buddy[b]end _B(
+function isHtidOnPartner(a,b)return a.htidMap_partner and a.htidMap_partner[b]end function isHtidOnBuddy(a,b)return a.htidMap_buddy and a.htidMap_buddy[b]end _B(
 _M,"getFc",236,"isHaveBuddyToOn",5377,"isBuddyFull",3064,"isHaveBuddyToOpen",6726,"isHavePartnerToOn",5930,
 "isPartnerFull",5371,"getPartnerOpenNum",672,"isHavePositionToOn",2430,"getPositionOpenNum",673,"getTalkUnionMap",7655,
 "isHaveHero",760,"isHaveBrochure",3848,"isHaveBingFu",3847,"isHaveItem",3510,"isHaveGodAnimal",1262)function

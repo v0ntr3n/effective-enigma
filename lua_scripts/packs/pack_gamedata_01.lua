@@ -1364,8 +1364,8 @@ heroInfo:addExp(exp)end function getHeroListExceptMajor(self)local major=g.mainD
 temp={}for index,hid in pairs(self.position)do if hid and hid~=major["hid"]then temp[index]=hid end end return temp end
 function getCountryMap(self)local temp={}for index,hid in pairs(self.position)do if hid then local heroInfo=g.mainData_TM.herosData:getHeroInfo(
 hid)local country_id=heroInfo["record"]["country"]if(country_id)then local num=temp[country_id]or 0 temp[country_id]=num
-+1 end end end return temp end function isHtidOnFormation(self,htid)return self.htidMap_pos[htid]end function
-isHtidOnPartner(self,htid)return self.htidMap_partner[htid]end function isHtidOnBuddy(self,htid)return self.htidMap_buddy[
++1 end end end return temp end function isHtidOnFormation(self,htid)return self.htidMap_pos and self.htidMap_pos[htid]end function
+isHtidOnPartner(self,htid)return self.htidMap_partner and self.htidMap_partner[htid]end function isHtidOnBuddy(self,htid)return self.htidMap_buddy and self.htidMap_buddy[
 htid]end function getFc(self)return AttrCalculateUtil:getTotalFc()end function isHaveBuddyToOn(self)if(self:isBuddyFull()
 ==false)then for hid,heroInfo in pairs(g.mainData_TM.herosData.heroInfoMap)do if(self.unionMap[heroInfo["record"][
 "prototype"]]==nil)then return true end end end return false end function isBuddyFull(self)for index,hid in ipairs(self.buddy)
@@ -1384,7 +1384,7 @@ temp={}local posMap={}local htidMap={}for pos,hid in pairs(self.position)do loca
 hid)if(heroInfo)then htidMap[heroInfo["htid"]]=true posMap[heroInfo["htid"]]=pos end end for _,hid in pairs(self.position)
 do local heroInfo=g.mainData_TM.herosData:getHeroInfo(hid)if(heroInfo)then local unionInfo=heroInfo:getUnionInfo()for
 index,data in ipairs(unionInfo.union_hero_list)do local state=HeroUtil:getHeroUnionState(data["record"],htidMap)if(state)
-then temp[data["record"]["id"]]=true end end end end return temp,posMap end function isHaveHero(self,htid)return self.htidMap_pos[
+then temp[data["record"]["id"]]=true end end end end return temp,posMap end function isHaveHero(self,htid)return self.htidMap_pos and self.htidMap_pos[
 htid]end function isHaveBrochure(self,tid)for _,info in ipairs(self["brochure"])do if(info:isHaveTid(tid))then return
 true end end return false end function isHaveBingFu(self,tid)for _,info in ipairs(self["bingfu"])do if(info:isHaveTid(
 tid))then return true end end return false end function isHaveItem(self,tid)for index,map in pairs(self.armUnionMap)do

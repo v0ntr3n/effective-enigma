@@ -1249,7 +1249,7 @@ progressMax_awake=self:getLevelLimit(config["jewel_progress_lv_factor"])self.rei
 config["spirit_enhance_lv_factor"])end function getLevelLimit(self,args)local lvl=(self.userInfo and tonumber(self.
 userInfo["level"]))or 1 return math.min(math.floor(args[1]/10000*lvl+args[2]),args[3])end function setMajorHeroInfo(self
 ,heroInfo)self.majorHeroInfo=heroInfo end function getMajorHeroInfo(self)return self.majorHeroInfo end function
-isHtidOnFormation(self,htid)return self.htidMap_pos[htid]end function _isTMFormation(self)return false end end end,true)
+isHtidOnFormation(self,htid)return self.htidMap_pos and self.htidMap_pos[htid]end function _isTMFormation(self)return false end end end,true)
 _R("game/struct/heroOther/HeroInfo",function()return function(...)module(...,seeall("game.struct.hero.HeroInfo"),package
 .seeall)PropertyKey=require("game.battle.unit.PropertyKey")userInfo=nil function init(self,data)self.hid=data["hid"]self
 :_setHtid(data["htid"])self.dress_id=data["dress_id"]or 0 self.title_id=data["title_id"]self.level=data["level"]self.exp
