@@ -7,9 +7,10 @@ use std::sync::Mutex;
 
 use crate::error::{PlayerError, Result};
 use crate::json::{jobj, JsonObjReader, JsonValue};
-use crate::models::{Account, PlayerProfile, StarterPackConfig};
+use crate::models::{Account, LogicalClock, PlayerProfile, StarterPackConfig};
 use crate::sqlite_db::{
-    EventCatalogRow, GroupCommitStats, PlayerRankRow, SqliteDb, SqliteFlushHandle,
+    EventCatalogRow, FlushBarrierReceiver, GroupCommitStats, PlayerRankRow, SqliteDb,
+    SqliteFlushHandle,
 };
 use crate::wal::{WalOp, WriteAheadLog};
 
@@ -315,9 +316,7 @@ impl PlayerStore {
             let sync_ts = if last_wal_ts > 0 {
                 last_wal_ts
             } else {
-                std::time::SystemTime::now()
-                    .duration_since(std::time::UNIX_EPOCH)
-                    .map_or(1_796_000_000, |d| d.as_secs())
+                LogicalClock::from_system_time().unix_ts()
             };
             if needs_next_uid_heal && !needs_bulk_turso_sync {
                 turso.set_kv("meta:next_uid", &next_uid.to_string(), sync_ts)?;
@@ -952,10 +951,21 @@ impl PlayerStore {
         Ok("ok".into())
     }
 
+    /// Enqueues an explicit SQLite WAL `FlushBarrier` and returns its oneshot receiver.
+    pub fn enqueue_flush_barrier(&self) -> Result<FlushBarrierReceiver> {
+        self.turso.enqueue_flush_barrier()
+    }
+
+    /// Blocks on an explicit SQLite WAL `FlushBarrier` so all prior write-behind rows are
+    /// durably committed before returning (zero `sleep()` required).
+    pub fn flush_barrier(&self) -> Result<()> {
+        self.turso.flush_barrier()
+    }
+
     /// Flushes all pending async write-behind player mutations to SQLite synchronously.
     /// Call on payment RPCs, player disconnect, and graceful shutdown.
     pub fn flush_sync(&self) -> Result<()> {
-        self.turso.flush_sync()
+        self.flush_barrier()
     }
 
     /// Returns a cloneable flush handle that can flush pending write-behind mutations

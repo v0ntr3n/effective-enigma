@@ -1,7 +1,7 @@
 //! Centralized UTC+7 daily rollover implementations for all `shop_pub` engines
 //! (Tavern Raffle, Secondary Raffles, Unified BaseShopData Shops, TM Trader, Babel & Activity Shops).
 
-use gserver_player::utc7_day_index;
+use gserver_player::LogicalClock;
 
 use super::{
     config_for_shop_type, ActivityDiscountShopEngine, BabelTowerShopEngine, PlayerShopSheet,
@@ -32,7 +32,7 @@ impl ShopEngine {
         if now_ts == 0 {
             return;
         }
-        let today = utc7_day_index(now_ts);
+        let today = LogicalClock::from_unix_ts(now_ts).logical_day();
         if sheet.day_bucket == 0 {
             sheet.day_bucket = today;
             return;
@@ -55,7 +55,7 @@ impl ShopEngine {
 
     /// Rolls over every hydrated shop sheet owned by `(uid, is_tm)` for the new UTC+7 day.
     pub fn rollover_daily(&mut self, uid: u64, is_tm: bool, now_ts: u64) {
-        let today = utc7_day_index(now_ts);
+        let today = LogicalClock::from_unix_ts(now_ts).logical_day();
         for (&(p_uid, _), sheet) in &mut self.sheets {
             if p_uid == uid && sheet.is_time_machine == is_tm {
                 let cfg = config_for_shop_type(sheet.shop_type);
@@ -73,7 +73,7 @@ impl TavernRaffleEngine {
     /// Rolls over all 4 Tavern pools (`Warrior`, `Divine`, `HotLimit`, `RedHero`) for the new UTC+7 day,
     /// restoring daily free draws & daily counts while preserving pity/luck/claimed boxes.
     pub fn rollover_daily(&mut self, uid: u64, now_ts: u64) {
-        let today = utc7_day_index(now_ts);
+        let today = LogicalClock::from_unix_ts(now_ts).logical_day();
         if let Some(st) = self.state_opt_mut(uid) {
             if st.day_bucket == 0 {
                 st.day_bucket = today.saturating_sub(1);
@@ -88,7 +88,7 @@ impl SecondaryRaffleHub {
     /// (`GodArm`, `HeroLegend`, `Festival` SoulStone/Famous/TopAnimal, `LimitArm`) on new UTC+7 day,
     /// preserving cumulative luck/score/claimed boxes.
     pub fn rollover_daily(&mut self, uid: u64, now_ts: u64) {
-        let today = utc7_day_index(now_ts);
+        let today = LogicalClock::from_unix_ts(now_ts).logical_day();
         // GodArm (`sub = 0`, `free_val = free_used` -> 0, `aux_u32 = gold_num_today` -> 0)
         if let Some(st) = self.godarm.0.states.get_mut(&(uid, 0)) {
             if st.day_bucket < today {

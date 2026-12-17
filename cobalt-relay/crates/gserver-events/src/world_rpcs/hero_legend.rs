@@ -36,7 +36,7 @@ pub(super) fn try_handle(env: &mut WorldRpcEnv<'_>) -> Option<WorldRpcOutput> {
         }
 
         "heroLegendCopy.getList" => {
-            let day_key = now_ts.saturating_add(7 * 3_600) / 86_400;
+            let day_key = gserver_player::logical_day_index(now_ts);
             let st = load_hero_legend_copy_state(env.store.get_player(uid), day_key);
             let mut copy_entries = Vec::new();
             for (chap_id, ch) in &st.chapters {
@@ -68,7 +68,7 @@ pub(super) fn try_handle(env: &mut WorldRpcEnv<'_>) -> Option<WorldRpcOutput> {
             let Some(base_sid) = chap_id.checked_mul(100) else {
                 return Some(err_reply(req, "invalid_chapter_id", now_i64));
             };
-            let day_key = now_ts.saturating_add(7 * 3_600) / 86_400;
+            let day_key = gserver_player::logical_day_index(now_ts);
             let st = load_hero_legend_copy_state(env.store.get_player(uid), day_key);
             let mut stronghs = st
                 .chapters
@@ -117,7 +117,7 @@ pub(super) fn try_handle(env: &mut WorldRpcEnv<'_>) -> Option<WorldRpcOutput> {
             if !(base_sid + 1..=base_sid + 10).contains(&strongh_id) {
                 return Some(err_reply(req, "invalid_stronghold_id", now_i64));
             }
-            let day_key = now_ts.saturating_add(7 * 3_600) / 86_400;
+            let day_key = gserver_player::logical_day_index(now_ts);
             let st = load_hero_legend_copy_state(env.store.get_player(uid), day_key);
             if st.attack_num >= 5 {
                 return Some(err_reply(req, "hero_legend_copy_no_attempts", now_i64));
@@ -250,7 +250,7 @@ pub(super) fn try_handle(env: &mut WorldRpcEnv<'_>) -> Option<WorldRpcOutput> {
                 ));
             }
             let star_bits = star_bits.max(1) & 0b111;
-            let day_key = now_ts.saturating_add(7 * 3_600) / 86_400;
+            let day_key = gserver_player::logical_day_index(now_ts);
             let mut res_star = star_bits;
             let mut err_out: Option<&'static str> = None;
             let mut fp_delta = gserver_player::BagDelta::new();

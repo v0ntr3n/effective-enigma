@@ -145,10 +145,16 @@ pub(super) struct WriteJob {
     pub(super) reply: SyncSender<Result<()>>,
 }
 
+/// Oneshot sender side of an explicit [`SqliteDb::flush_barrier`] request.
+pub type FlushBarrierSender = SyncSender<Result<()>>;
+
+/// Oneshot receiver awaited by callers to observe durable SQLite WAL commit without `sleep()`.
+pub type FlushBarrierReceiver = mpsc::Receiver<Result<()>>;
+
 pub(super) enum DbRequest {
     Write(Box<WriteJob>),
     WritePlayerAsync(Box<PlayerRow>),
-    FlushSync(SyncSender<Result<()>>),
+    FlushBarrier(FlushBarrierSender),
     CountRows(SyncSender<Result<(usize, usize)>>),
     LoadAllAccounts(SyncSender<Result<BTreeMap<String, Account>>>),
     LoadAllPlayers(SyncSender<Result<BTreeMap<u64, PlayerProfile>>>),
@@ -174,12 +180,25 @@ pub struct SqliteFlushHandle {
 }
 
 impl SqliteFlushHandle {
-    pub fn flush_sync(&self) -> Result<()> {
+    /// Enqueues an explicit `FlushBarrier` onto the single-writer SQLite actor queue and
+    /// immediately returns a oneshot receiver that resolves once all prior async writes are
+    /// durably committed to the WAL (eliminating arbitrary `sleep()` waits in tests).
+    pub fn enqueue_flush_barrier(&self) -> Result<FlushBarrierReceiver> {
         let (reply_tx, reply_rx) = mpsc::sync_channel(1);
         self.tx
-            .send(DbRequest::FlushSync(reply_tx))
-            .map_err(|e| db_err("enqueue flush_sync", e))?;
-        reply_rx.recv().map_err(|e| db_err("await flush_sync", e))?
+            .send(DbRequest::FlushBarrier(reply_tx))
+            .map_err(|e| db_err("enqueue flush_barrier", e))?;
+        Ok(reply_rx)
+    }
+
+    /// Blocks until all previously enqueued write-behind rows have committed to SQLite WAL.
+    pub fn flush_barrier(&self) -> Result<()> {
+        let rx = self.enqueue_flush_barrier()?;
+        rx.recv().map_err(|e| db_err("await flush_barrier", e))?
+    }
+
+    pub fn flush_sync(&self) -> Result<()> {
+        self.flush_barrier()
     }
 }
 
@@ -301,12 +320,21 @@ impl SqliteDb {
         }
     }
 
-    pub fn flush_sync(&self) -> Result<()> {
+    pub fn enqueue_flush_barrier(&self) -> Result<FlushBarrierReceiver> {
         let (reply_tx, reply_rx) = mpsc::sync_channel(1);
         self.tx
-            .send(DbRequest::FlushSync(reply_tx))
-            .map_err(|e| db_err("enqueue flush_sync", e))?;
-        reply_rx.recv().map_err(|e| db_err("await flush_sync", e))?
+            .send(DbRequest::FlushBarrier(reply_tx))
+            .map_err(|e| db_err("enqueue flush_barrier", e))?;
+        Ok(reply_rx)
+    }
+
+    pub fn flush_barrier(&self) -> Result<()> {
+        let rx = self.enqueue_flush_barrier()?;
+        rx.recv().map_err(|e| db_err("await flush_barrier", e))?
+    }
+
+    pub fn flush_sync(&self) -> Result<()> {
+        self.flush_barrier()
     }
 
     fn send_write(&self, op: WriteOp) -> Result<()> {

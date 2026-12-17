@@ -1,0 +1,28 @@
+# Process-per-test isolation, flaky-test hard gate, and JUnit XML reporting
+# for the `cobalt-relay` workspace (requires cargo-nextest >= 0.9.131).
+
+[profile.default]
+fail-fast = false
+slow-timeout = { period = "30s", terminate-after = 2, grace-period = "5s" }
+leak-timeout = "500ms"
+final-status-level = "flaky"
+
+[profile.ci]
+fail-fast = false
+retries = { backoff = "fixed", count = 2, delay = "250ms" }
+flaky-result = "fail"
+slow-timeout = { period = "45s", terminate-after = 2, grace-period = "5s" }
+leak-timeout = "1s"
+status-level = "retry"
+final-status-level = "flaky"
+
+[profile.ci.junit]
+path = "ci-results.xml"
+store-success-output = false
+store-failure-output = true
+flaky-fail-status = "failure"
+
+[[profile.ci.overrides]]
+filter = 'package(gserver) | package(gserver-qa-harness)'
+slow-timeout = { period = "60s", terminate-after = 2, grace-period = "10s" }
+threads-required = 2

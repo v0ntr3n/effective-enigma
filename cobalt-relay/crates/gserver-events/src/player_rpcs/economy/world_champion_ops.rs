@@ -161,7 +161,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
         }
 
         "worldChampion.getInfo" => {
-            let today = (now_ts + 7 * 3600) / 86_400;
+            let today = gserver_player::logical_day_index(now_ts);
             // Active 48-hour audition window (`CONTEST_TIME_STATE_GET32`, `CONTEST_STATE_TIME2`)
             // so `WorldChampionData:parseData` resolves `cruStateDto` and renders live countdown.
             let begin_time = now_ts.saturating_sub(600);
@@ -334,7 +334,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
         }
 
         "worldChampion.doPraise" => {
-            let today = (now_ts + 7 * 3600) / 86_400;
+            let today = gserver_player::logical_day_index(now_ts);
             let target_sid = arg_i64(req, 0).unwrap_or(0).max(0) as u32;
             let target_pid = req
                 .args

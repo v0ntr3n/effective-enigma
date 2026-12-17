@@ -79,7 +79,26 @@ struct DiagnosticsState {
     uint64_t totalFrames = 0;
     uint64_t slowFrames = 0;
     FrameTelemetrySnapshot latestSnapshot{};
+#ifdef KESTREL_STRICT_QA
+    std::atomic<bool> strictQaFailFast{true};
+#else
+    std::atomic<bool> strictQaFailFast{false};
+#endif
+    std::atomic<uint64_t> strictQaErrorCount{0};
 };
+
+bool isStrictQaTrackedCategory(const char* category) noexcept {
+    if (!category || !*category) return false;
+    static constexpr const char* kTracked[] = {
+        "LuaError", "LuaErr", "AssetValidation", "BtDecryptHook",
+        "PbGuiLoader", "PlistbLoader", "XmlbArmatureLoader", "Spine",
+        "HeadlessServer", "UiDevTools", "StrictQA"
+    };
+    for (const char* tracked : kTracked) {
+        if (std::strcmp(category, tracked) == 0) return true;
+    }
+    return false;
+}
 
 DiagnosticsState& state() {
     static DiagnosticsState s;
@@ -784,6 +803,28 @@ int CrashAndTelemetry::luaTracebackHandler(lua_State* L) {
     return 1;
 }
 
+void CrashAndTelemetry::setStrictQaFailFast(bool enabled) noexcept {
+    state().strictQaFailFast.store(enabled, std::memory_order_release);
+}
+
+bool CrashAndTelemetry::isStrictQaFailFastEnabled() noexcept {
+    return state().strictQaFailFast.load(std::memory_order_acquire);
+}
+
+void CrashAndTelemetry::recordStrictQaError(const char* category, const char* detail) noexcept {
+    (void)category;
+    (void)detail;
+    state().strictQaErrorCount.fetch_add(1, std::memory_order_acq_rel);
+}
+
+uint64_t CrashAndTelemetry::strictQaErrorCount() noexcept {
+    return state().strictQaErrorCount.load(std::memory_order_acquire);
+}
+
+void CrashAndTelemetry::resetStrictQaErrors() noexcept {
+    state().strictQaErrorCount.store(0, std::memory_order_release);
+}
+
 void CrashAndTelemetry::installLuaHooks(lua_State* L) {
     if (!L) return;
     state().luaState.store(L, std::memory_order_release);
@@ -843,6 +884,10 @@ void CrashAndTelemetry::logV(LogLevel level, const char* category, const char* f
 #endif
 
     DiagnosticsState& s = state();
+    if ((level >= LogLevel::Error && isStrictQaTrackedCategory(category)) ||
+        body.find("[LUA ERROR]") != std::string::npos) {
+        s.strictQaErrorCount.fetch_add(1, std::memory_order_acq_rel);
+    }
     std::lock_guard<std::mutex> lock(s.logMutex);
     if (s.logFile) {
         if (s.currentLogBytes + line.size() > s.config.maxLogFileBytes) rotateLogFilesLocked(s);

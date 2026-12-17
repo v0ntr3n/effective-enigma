@@ -34,9 +34,21 @@ extern "C" {
 namespace gclient::lua {
 
 inline constexpr int kLuaFirewallError = -1;
+#ifdef KESTREL_STRICT_QA
+inline constexpr bool kStrictQaFailFastEnabled = true;
+#else
+inline constexpr bool kStrictQaFailFastEnabled = false;
+#endif
 
-// Runs `fn(L, errBuf, errCap)` inside a C++ scope that catches all C++ exceptions
-// and unwinds every RAII local BEFORE raising `lua_error(L)` from a POD-only frame.
+// Runs `fn(L, errBuf, errCap)` inside a C++ scope that unwinds RAII locals
+// BEFORE raising `lua_error(L)` from a POD-only frame.
+//
+// In shipping builds (`#ifndef KESTREL_STRICT_QA`), C++ exceptions are caught
+// and converted into a Lua error string so a single bad binding cannot crash
+// the player client. In Strict QA / Headless / Sanitizer builds
+// (`#ifdef KESTREL_STRICT_QA`), exception swallowing is disabled so memory
+// corruption, SEH faults, and uncaught C++ exceptions fail fast with exact
+// native stack traces under ASan/UBSan/debuggers.
 template <typename Fn>
 inline int invokeWithErrorFirewall(lua_State* L, Fn&& fn) {
     char errBuf[512];
@@ -45,6 +57,7 @@ inline int invokeWithErrorFirewall(lua_State* L, Fn&& fn) {
     bool shouldRaise = false;
 
     {
+#ifndef KESTREL_STRICT_QA
         try {
             resultCount = fn(L, errBuf, sizeof(errBuf));
             if (resultCount < 0) {
@@ -57,6 +70,12 @@ inline int invokeWithErrorFirewall(lua_State* L, Fn&& fn) {
             std::snprintf(errBuf, sizeof(errBuf), "Unknown C++ exception across Lua boundary");
             shouldRaise = true;
         }
+#else
+        resultCount = fn(L, errBuf, sizeof(errBuf));
+        if (resultCount < 0) {
+            shouldRaise = true;
+        }
+#endif
     }
 
     if (shouldRaise) {

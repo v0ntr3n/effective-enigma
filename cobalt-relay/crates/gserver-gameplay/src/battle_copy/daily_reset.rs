@@ -73,7 +73,7 @@ impl ArenaEngine {
     /// Resets Mainline & TimeMachine daily arena challenges, buys, wins, and daily challenge rewards
     /// while preserving ladder rank, `history_min_pos`, and claimed rank-reward day history.
     pub fn rollover_daily(&mut self, uid: u64, is_tm: bool, now_ts: u64) {
-        let today = super::utc7_day_index(now_ts);
+        let today = super::LogicalClock::from_unix_ts(now_ts).logical_day();
         if is_tm {
             self.tm_atk_num.insert(uid, 0);
             self.tm_rec_day.insert(uid, 0);
@@ -147,7 +147,7 @@ impl SignAndOnlineService {
     /// while preserving cumulative `sign_days`, `acc_sign_claimed`, `super_checkin_*`, and
     /// permanent `claimed_open_online_tiers`.
     pub fn rollover_daily(&mut self, uid: u64, now_ts: u64) {
-        let today = super::utc7_day_index(now_ts);
+        let today = super::LogicalClock::from_unix_ts(now_ts).logical_day();
         if self.last_sign_day_bucket.get(&uid).copied() != Some(today) {
             self.last_sign_vip_claimed.insert(uid, false);
         }

@@ -113,11 +113,19 @@ jobs:
           $bin | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
           "COBALT_WIRE_CXX=$cxx" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
-      - name: Unit, fuzz and full-stack E2E tests
+      - name: Unit, fuzz and full-stack E2E tests (nextest CI flaky gate)
         run: |
-          cargo nextest run --locked --workspace --no-fail-fast
+          cargo nextest run --profile ci --locked --workspace --no-fail-fast
           cargo test --locked --workspace --doc
           cargo test --manifest-path ../tools/asset-packer/Cargo.toml
+      - name: Upload nextest JUnit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextest-junit-${{ matrix.os }}
+          path: cobalt-relay/target/nextest/ci/ci-results.xml
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Windows TCP stress (100 iterations, compile once, parallel)
         if: runner.os == 'Windows'
         shell: pwsh

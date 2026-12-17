@@ -1,0 +1,616 @@
+{
+  "fixtures": [
+    {
+      "amf3_len": 283,
+      "assertions": [
+        {
+          "kind": "string",
+          "path": "err",
+          "value": "ok"
+        },
+        {
+          "kind": "string",
+          "path": "callback.callbackName",
+          "value": "user.getUser_101"
+        },
+        {
+          "kind": "string",
+          "path": "token",
+          "value": "101"
+        },
+        {
+          "kind": "double",
+          "path": "time",
+          "value": 1750000000.0
+        },
+        {
+          "kind": "int",
+          "path": "ret.int_zero",
+          "value": 0
+        },
+        {
+          "kind": "int",
+          "path": "ret.int_max_u29",
+          "value": 268435455
+        },
+        {
+          "kind": "double",
+          "path": "ret.int_over_u29",
+          "value": 268435456.0
+        },
+        {
+          "kind": "int",
+          "path": "ret.int_neg_one",
+          "value": -1
+        },
+        {
+          "kind": "int",
+          "path": "ret.int_neg_128",
+          "value": -128
+        },
+        {
+          "kind": "int",
+          "path": "ret.int_min_u29",
+          "value": -268435456
+        },
+        {
+          "kind": "double",
+          "path": "ret.int_under_u29",
+          "value": -268435457.0
+        },
+        {
+          "kind": "double",
+          "path": "ret.combat_power_high",
+          "value": 1250000000.0
+        },
+        {
+          "kind": "double",
+          "path": "ret.silver_large",
+          "value": 9007199254740991.0
+        },
+        {
+          "kind": "double",
+          "path": "ret.frac_double",
+          "value": 3.141592653589793
+        }
+      ],
+      "file": "01_u29_int_boundary.amf3",
+      "frame_kind": "s2c_single",
+      "id": "u29_int_boundary",
+      "wire_len": 291,
+      "zipped": false
+    },
+    {
+      "amf3_len": 267,
+      "assertions": [
+        {
+          "kind": "string",
+          "path": "err",
+          "value": "ok"
+        },
+        {
+          "kind": "string",
+          "path": "callback.callbackName",
+          "value": "bag.bagInfo_102"
+        },
+        {
+          "dense_len": 3,
+          "kind": "array",
+          "path": "ret.dense_array"
+        },
+        {
+          "kind": "int",
+          "path": "ret.dense_array[0]",
+          "value": 10
+        },
+        {
+          "kind": "int",
+          "path": "ret.dense_array[1]",
+          "value": 20
+        },
+        {
+          "kind": "int",
+          "path": "ret.dense_array[2]",
+          "value": 30
+        },
+        {
+          "dense_len": 2,
+          "kind": "array",
+          "path": "ret.mixed_array"
+        },
+        {
+          "kind": "string",
+          "path": "ret.mixed_array[0]",
+          "value": "first"
+        },
+        {
+          "kind": "string",
+          "path": "ret.mixed_array[1]",
+          "value": "second"
+        },
+        {
+          "kind": "string",
+          "path": "ret.mixed_array.tag",
+          "value": "vip"
+        },
+        {
+          "kind": "int",
+          "path": "ret.mixed_array.score",
+          "value": 999
+        },
+        {
+          "kind": "map",
+          "path": "ret.assoc_only_array"
+        },
+        {
+          "kind": "int",
+          "path": "ret.assoc_only_array.k1",
+          "value": 1
+        },
+        {
+          "kind": "bool",
+          "path": "ret.assoc_only_array.k2",
+          "value": true
+        },
+        {
+          "kind": "map",
+          "path": "ret.dynamic_object"
+        },
+        {
+          "kind": "int",
+          "path": "ret.dynamic_object.a",
+          "value": 7
+        },
+        {
+          "kind": "string",
+          "path": "ret.dynamic_object.b",
+          "value": "hello"
+        },
+        {
+          "kind": "bool",
+          "path": "ret.dynamic_object.flag",
+          "value": false
+        },
+        {
+          "kind": "null",
+          "path": "ret.dynamic_object.nil_field"
+        },
+        {
+          "dense_len": 0,
+          "kind": "array",
+          "path": "ret.empty_array"
+        },
+        {
+          "kind": "map",
+          "path": "ret.empty_object"
+        }
+      ],
+      "file": "02_arrays_objects_empty.amf3",
+      "frame_kind": "s2c_single",
+      "id": "arrays_objects_empty",
+      "wire_len": 275,
+      "zipped": false
+    },
+    {
+      "amf3_len": 321,
+      "assertions": [
+        {
+          "kind": "string",
+          "path": "err",
+          "value": "ok"
+        },
+        {
+          "kind": "string",
+          "path": "callback.callbackName",
+          "value": "hero.getAllHeroes_103"
+        },
+        {
+          "dense_len": 4,
+          "kind": "array",
+          "path": "ret.heroes"
+        },
+        {
+          "kind": "int",
+          "path": "ret.heroes[0].hid",
+          "value": 1001
+        },
+        {
+          "kind": "string",
+          "path": "ret.heroes[0].faction",
+          "value": "wei"
+        },
+        {
+          "kind": "string",
+          "path": "ret.heroes[0].title",
+          "value": "general"
+        },
+        {
+          "kind": "int",
+          "path": "ret.heroes[1].hid",
+          "value": 1002
+        },
+        {
+          "kind": "string",
+          "path": "ret.heroes[1].faction",
+          "value": "wei"
+        },
+        {
+          "kind": "string",
+          "path": "ret.heroes[2].faction",
+          "value": "shu"
+        },
+        {
+          "kind": "string",
+          "path": "ret.heroes[3].title",
+          "value": "vanguard"
+        },
+        {
+          "dense_len": 3,
+          "kind": "array",
+          "path": "ret.repeated_keys"
+        },
+        {
+          "kind": "string",
+          "path": "ret.repeated_keys[0].source",
+          "value": "soulstone"
+        },
+        {
+          "kind": "int",
+          "path": "ret.repeated_keys[1].attr_id",
+          "value": 9
+        },
+        {
+          "kind": "int",
+          "path": "ret.repeated_keys[2].attr_val",
+          "value": 420
+        },
+        {
+          "kind": "string",
+          "path": "ret.repeated_keys[2].source",
+          "value": "soulstone"
+        }
+      ],
+      "file": "03_reference_tables_strings_traits.amf3",
+      "frame_kind": "s2c_single",
+      "id": "reference_tables_strings_traits",
+      "wire_len": 329,
+      "zipped": false
+    },
+    {
+      "amf3_len": 109,
+      "assertions": [
+        {
+          "kind": "string",
+          "path": "err",
+          "value": "ok"
+        },
+        {
+          "kind": "string",
+          "path": "callback.callbackName",
+          "value": "ref.objectBackref_104"
+        },
+        {
+          "kind": "int",
+          "path": "ret.primary.id",
+          "value": 77
+        },
+        {
+          "kind": "string",
+          "path": "ret.primary.name",
+          "value": "shared_item"
+        },
+        {
+          "kind": "int",
+          "path": "ret.alias.id",
+          "value": 77
+        },
+        {
+          "kind": "string",
+          "path": "ret.alias.name",
+          "value": "shared_item"
+        }
+      ],
+      "file": "04_reference_table_object_backref.amf3",
+      "frame_kind": "s2c_single",
+      "id": "reference_table_object_backref",
+      "wire_len": 117,
+      "zipped": false
+    },
+    {
+      "amf3_len": 448,
+      "assertions": [
+        {
+          "kind": "string",
+          "path": "err",
+          "value": "ok"
+        },
+        {
+          "kind": "string",
+          "path": "callback.callbackName",
+          "value": "soulStone.wash_205"
+        },
+        {
+          "kind": "int",
+          "path": "ret.item_id",
+          "value": 500012
+        },
+        {
+          "kind": "int",
+          "path": "ret.item_template_id",
+          "value": 601001
+        },
+        {
+          "dense_len": 3,
+          "kind": "array",
+          "path": "ret.wash_attr"
+        },
+        {
+          "kind": "int",
+          "path": "ret.wash_attr[0].id",
+          "value": 1
+        },
+        {
+          "kind": "int",
+          "path": "ret.wash_attr[0].val",
+          "value": 12500
+        },
+        {
+          "kind": "int",
+          "path": "ret.wash_attr[0].lock",
+          "value": 1
+        },
+        {
+          "kind": "int",
+          "path": "ret.wash_attr[2].id",
+          "value": 4
+        },
+        {
+          "kind": "int",
+          "path": "ret.wash_attr[2].val",
+          "value": 920
+        },
+        {
+          "dense_len": 3,
+          "kind": "array",
+          "path": "ret.halo_attr"
+        },
+        {
+          "dense_len": 2,
+          "kind": "array",
+          "path": "ret.halo_attr[0]"
+        },
+        {
+          "kind": "int",
+          "path": "ret.halo_attr[0][0]",
+          "value": 1
+        },
+        {
+          "kind": "int",
+          "path": "ret.halo_attr[0][1]",
+          "value": 4000
+        },
+        {
+          "kind": "int",
+          "path": "ret.halo_attr[1][0]",
+          "value": 9
+        },
+        {
+          "kind": "int",
+          "path": "ret.halo_attr[1][1]",
+          "value": 600
+        },
+        {
+          "kind": "int",
+          "path": "ret.halo_attr[2][0]",
+          "value": 5
+        },
+        {
+          "kind": "int",
+          "path": "ret.halo_attr[2][1]",
+          "value": 350
+        },
+        {
+          "kind": "int",
+          "path": "ret.bag.soulStone.500012.va_item_text.level",
+          "value": 12
+        },
+        {
+          "kind": "int",
+          "path": "ret.bag.soulStone.500012.va_item_text.halo_attr[0][1]",
+          "value": 4000
+        },
+        {
+          "kind": "int",
+          "path": "ret.bag.props.100045.item_num",
+          "value": 42
+        },
+        {
+          "kind": "double",
+          "path": "ret.fight_force",
+          "value": 310500000.0
+        },
+        {
+          "dense_len": 0,
+          "kind": "array",
+          "path": "ret.empty_locks"
+        }
+      ],
+      "file": "05_soulstone_wash_and_bag_delta.amf3",
+      "frame_kind": "s2c_single",
+      "id": "soulstone_wash_and_bag_delta",
+      "wire_len": 456,
+      "zipped": false
+    },
+    {
+      "amf3_len": 448,
+      "assertions": [
+        {
+          "kind": "string",
+          "path": "err",
+          "value": "ok"
+        },
+        {
+          "kind": "string",
+          "path": "callback.callbackName",
+          "value": "soulStone.wash_205"
+        },
+        {
+          "dense_len": 3,
+          "kind": "array",
+          "path": "ret.wash_attr"
+        },
+        {
+          "kind": "int",
+          "path": "ret.wash_attr[1].id",
+          "value": 9
+        },
+        {
+          "kind": "int",
+          "path": "ret.wash_attr[1].val",
+          "value": 1850
+        },
+        {
+          "kind": "int",
+          "path": "ret.halo_attr[2][1]",
+          "value": 350
+        },
+        {
+          "kind": "double",
+          "path": "ret.fight_force",
+          "value": 310500000.0
+        }
+      ],
+      "file": "06_soulstone_wash_zipped.amf3",
+      "frame_kind": "s2c_single",
+      "id": "soulstone_wash_zipped",
+      "wire_len": 335,
+      "zipped": true
+    },
+    {
+      "assertions": [
+        {
+          "kind": "string",
+          "path": "err",
+          "value": "ok"
+        },
+        {
+          "kind": "string",
+          "path": "token",
+          "value": "301"
+        },
+        {
+          "kind": "double",
+          "path": "time",
+          "value": 1750000200.0
+        },
+        {
+          "dense_len": 3,
+          "kind": "array",
+          "path": "ret"
+        },
+        {
+          "kind": "string",
+          "path": "ret[0].callback.callbackName",
+          "value": "soulStone.wash_301"
+        },
+        {
+          "kind": "int",
+          "path": "ret[0].ret.halo_attr[0][1]",
+          "value": 4000
+        },
+        {
+          "kind": "string",
+          "path": "ret[1].callback.callbackName",
+          "value": "user.updateUser"
+        },
+        {
+          "kind": "double",
+          "path": "ret[1].ret.silver",
+          "value": 500000000.0
+        },
+        {
+          "kind": "int",
+          "path": "ret[1].ret.gold",
+          "value": 8888
+        },
+        {
+          "kind": "string",
+          "path": "ret[2].callback.callbackName",
+          "value": "re.bag.bagInfo"
+        },
+        {
+          "kind": "int",
+          "path": "ret[2].ret.props.100045.item_num",
+          "value": 41
+        }
+      ],
+      "file": "07_s2c_multi_batch_zipped.amf3",
+      "frame_kind": "s2c_multi",
+      "id": "s2c_multi_batch_zipped",
+      "wire_len": 434,
+      "zipped": true
+    },
+    {
+      "amf3_len": 133,
+      "assertions": [
+        {
+          "kind": "string",
+          "path": "method",
+          "value": "soulStone.wash"
+        },
+        {
+          "kind": "string",
+          "path": "token",
+          "value": "tok_42"
+        },
+        {
+          "kind": "string",
+          "path": "callback.callbackName",
+          "value": "soulStone.wash_42"
+        },
+        {
+          "kind": "double",
+          "path": "epoch",
+          "value": 7.0
+        },
+        {
+          "kind": "double",
+          "path": "seq",
+          "value": 42.0
+        },
+        {
+          "dense_len": 3,
+          "kind": "array",
+          "path": "args"
+        },
+        {
+          "kind": "int",
+          "path": "args[0]",
+          "value": 500012
+        },
+        {
+          "kind": "int",
+          "path": "args[1]",
+          "value": 1
+        },
+        {
+          "dense_len": 1,
+          "kind": "array",
+          "path": "args[2]"
+        },
+        {
+          "kind": "int",
+          "path": "args[2][0]",
+          "value": 1
+        }
+      ],
+      "file": "08_c2s_lcpacket_soulstone_wash.amf3",
+      "frame_kind": "c2s_lcpacket",
+      "id": "c2s_lcpacket_soulstone_wash",
+      "wire_len": 139,
+      "zipped": true
+    }
+  ],
+  "generator": "cobalt-relay/crates/gserver-protocol/tests/amf3_golden_corpus.rs",
+  "schema_version": 1
+}

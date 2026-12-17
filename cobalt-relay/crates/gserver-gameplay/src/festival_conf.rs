@@ -371,7 +371,7 @@ impl Default for EventScheduleDb {
 
 impl EventScheduleDb {
     pub const DEFAULT_SEED: u64 = 0x564E_5347_3230_3236;
-    const VN_TZ_OFFSET_SECS: i64 = 7 * 3600;
+    const VN_TZ_OFFSET_SECS: i64 = gserver_player::UTC7_OFFSET_SECS as i64;
 
     pub fn new() -> Self {
         Self {
@@ -392,9 +392,7 @@ impl EventScheduleDb {
     }
 
     pub(crate) fn vn_day_bucket(now_ts: u64) -> i64 {
-        (now_ts as i64)
-            .saturating_add(Self::VN_TZ_OFFSET_SECS)
-            .div_euclid(86_400)
+        gserver_player::logical_day_index(now_ts) as i64
     }
 
     fn vn_day_start_ts(vn_day: i64) -> u64 {

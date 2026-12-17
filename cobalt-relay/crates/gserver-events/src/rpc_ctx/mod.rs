@@ -102,6 +102,16 @@ pub(crate) struct RpcCtx<'a> {
 
 impl<'a> RpcCtx<'a> {
     #[inline]
+    pub fn clock(&self) -> gserver_player::LogicalClock {
+        gserver_player::LogicalClock::from_unix_ts(self.now_ts)
+    }
+
+    #[inline]
+    pub fn logical_day(&self) -> u64 {
+        self.clock().logical_day()
+    }
+
+    #[inline]
     pub fn read_profile(&self, f: impl FnOnce(&PlayerProfile) -> Value) -> RpcResult {
         let Some(p) = self.store.get_player(self.uid) else {
             return rpc_err("player_missing");

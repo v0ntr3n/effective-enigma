@@ -493,7 +493,9 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                             .map(|a| a.to_vec())
                             .unwrap_or_default();
                         let key = slot_idx.to_string();
-                        if !item_unlock.contains_key(&key) {
+                        if let std::collections::btree_map::Entry::Vacant(e) =
+                            item_unlock.entry(key)
+                        {
                             let used_ids: Vec<u32> = slots
                                 .iter()
                                 .filter_map(|s| s.as_object()?.get("attr_id")?.as_u64())
@@ -501,7 +503,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                                 .collect();
                             let seed = now_ts.wrapping_add(item_id).wrapping_add(u64::from(slot_idx) * 31);
                             slots.push(roll_soul_wash_slot(seed, &used_ids, None, None, false));
-                            item_unlock.insert(key, PlayerJson::from(slots.len() as u32));
+                            e.insert(PlayerJson::from(slots.len() as u32));
                         }
                         let iu_j = PlayerJson::Object(item_unlock);
                         let w_j = PlayerJson::Array(slots);
@@ -611,12 +613,54 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
 fn soul_xilian_range(attr_id: u32, quality: u32) -> (u32, u32) {
     let q = quality.clamp(1, 6) as usize - 1;
     let ranges: [(u32, u32); 6] = match attr_id {
-        1..=5 => [(150, 300), (315, 450), (465, 600), (615, 750), (765, 900), (915, 1275)],
-        6..=7 => [(100, 200), (210, 300), (310, 400), (410, 500), (510, 600), (610, 850)],
-        8..=11 => [(300, 600), (630, 900), (930, 1200), (1230, 1500), (1530, 1800), (1830, 2550)],
-        12..=13 => [(200, 400), (420, 600), (620, 800), (820, 1000), (1020, 1200), (1220, 1700)],
-        14..=15 => [(250, 500), (525, 750), (775, 1000), (1025, 1250), (1275, 1500), (1525, 2125)],
-        _ => [(500, 1000), (1050, 1500), (1550, 2000), (2050, 2500), (2550, 3000), (3050, 4250)],
+        1..=5 => [
+            (150, 300),
+            (315, 450),
+            (465, 600),
+            (615, 750),
+            (765, 900),
+            (915, 1275),
+        ],
+        6..=7 => [
+            (100, 200),
+            (210, 300),
+            (310, 400),
+            (410, 500),
+            (510, 600),
+            (610, 850),
+        ],
+        8..=11 => [
+            (300, 600),
+            (630, 900),
+            (930, 1200),
+            (1230, 1500),
+            (1530, 1800),
+            (1830, 2550),
+        ],
+        12..=13 => [
+            (200, 400),
+            (420, 600),
+            (620, 800),
+            (820, 1000),
+            (1020, 1200),
+            (1220, 1700),
+        ],
+        14..=15 => [
+            (250, 500),
+            (525, 750),
+            (775, 1000),
+            (1025, 1250),
+            (1275, 1500),
+            (1525, 2125),
+        ],
+        _ => [
+            (500, 1000),
+            (1050, 1500),
+            (1550, 2000),
+            (2050, 2500),
+            (2550, 3000),
+            (3050, 4250),
+        ],
     };
     ranges[q]
 }

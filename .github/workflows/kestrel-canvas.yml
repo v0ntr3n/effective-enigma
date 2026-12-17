@@ -32,3 +32,86 @@ jobs:
     uses: ./.github/workflows/kestrel-native-build.yml
     with:
       artifact_suffix: '-warm-check'
+  strict-qa-sanitizers:
+    name: Headless Strict QA & ASan CTest Gate (VS2022 x64)
+    runs-on: windows-2022
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: kestrel-canvas
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Initialize VS2022 x64 compiler environment
+        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756
+        with:
+          arch: x64
+
+      - name: Identify vcpkg baseline
+        id: vcpkg-version
+        shell: pwsh
+        run: |
+          $baseline = git -C "$env:VCPKG_INSTALLATION_ROOT" rev-parse HEAD
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot identify vcpkg baseline' }
+          "sha=$baseline" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding UTF8
+          "installed=$env:VCPKG_INSTALLATION_ROOT/installed" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding UTF8
+
+      - name: Restore cached vcpkg x64-windows (protobuf + sqlite3 + zstd)
+        id: cache-vcpkg
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ steps.vcpkg-version.outputs.installed }}
+          key: vcpkg-axmol-x64-win-v2-${{ steps.vcpkg-version.outputs.sha }}-protobuf-sqlite3-zstd
+
+      - name: Install Protobuf, SQLite3 & Zstd (x64-windows /MD) if cache miss
+        if: steps.cache-vcpkg.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          & "$env:VCPKG_INSTALLATION_ROOT/vcpkg.exe" install protobuf:x64-windows sqlite3:x64-windows zstd:x64-windows
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Restore cached Axmol v2.11.5 LTS
+        id: cache-axmol
+        uses: actions/cache/restore@v4
+        with:
+          path: kestrel-canvas/external/axmol
+          key: axmol-v2.11.5-win64-luajit-v2
+
+      - name: Clone Axmol v2.11.5 LTS & provision axslcc if cache miss
+        if: steps.cache-axmol.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          $axRoot = "${{ github.workspace }}/kestrel-canvas/external/axmol"
+          if (-not (Test-Path -LiteralPath "$axRoot/core/axmol.h")) {
+            New-Item -ItemType Directory -Force -Path external | Out-Null
+            git clone --branch v2.11.5 --depth 1 https://github.com/axmolengine/axmol.git "$axRoot"
+          }
+          if (-not (Test-Path -LiteralPath "$axRoot/tools/external/axslcc/axslcc.exe")) {
+            $env:AX_ROOT = $axRoot
+            New-Item -ItemType Directory -Force -Path "$axRoot/tools/external" | Out-Null
+            pwsh -NoProfile -ExecutionPolicy Bypass -Command "& { `$Global:is_axmol_engine = `$true; Set-Location '$axRoot'; . '$axRoot/1k/1kiss.ps1' -setupOnly -prefix '$axRoot/tools/external' }"
+          }
+
+      - name: Configure & Build Strict QA + ASan CTest Targets
+        shell: pwsh
+        run: |
+          $axRoot = "${{ github.workspace }}/kestrel-canvas/external/axmol"
+          $env:AX_ROOT = $axRoot
+          cmake -B build-strict-qa -G "Ninja Multi-Config" -DCMAKE_CONFIGURATION_TYPES=Release `
+            "-DGCLIENT_AXMOL_ROOT=$axRoot" `
+            "-DGCLIENT_VCPKG_INSTALLED_DIR=$env:VCPKG_INSTALLATION_ROOT/installed/x64-windows" `
+            -DGCLIENT_SHIPPING_RELEASE=OFF -DKESTREL_STRICT_QA=ON -DKESTREL_ENABLE_SANITIZERS=ON -DGCLIENT_BUILD_TESTS=ON
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build build-strict-qa --config Release --target gclient_luajit_abi_tests gclient_win32_regression_tests gclient_cobalt_relay_e2e_tests --parallel
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Run Strict QA + ASan CTest Suite
+        shell: pwsh
+        run: |
+          $env:KESTREL_STRICT_QA = "1"
+          $env:ASAN_OPTIONS = "detect_leaks=0:halt_on_error=1"
+          $env:PATH = "${{ github.workspace }}\kestrel-canvas\build-strict-qa\bin\gclient\Release;${{ github.workspace }}\kestrel-canvas\build-strict-qa\Release;$env:VCPKG_INSTALLATION_ROOT\installed\x64-windows\bin;$env:PATH"
+          ctest --test-dir build-strict-qa -C Release -R "gclient_luajit_abi_tests|gclient_win32_regression_tests|gclient_cobalt_relay_e2e_tests" --output-on-failure --verbose

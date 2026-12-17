@@ -74,6 +74,13 @@ public:
 
     // Triggers an on-demand minidump (e.g., on fatal Lua panic or watchdog trigger).
     static std::string writeMinidumpNow(const char* reason);
+
+    // Strict QA Fail-Fast error tracking (tracks __G__TRACKBACK__, [LUA ERROR], and asset decode failures).
+    static void setStrictQaFailFast(bool enabled) noexcept;
+    static bool isStrictQaFailFastEnabled() noexcept;
+    static void recordStrictQaError(const char* category, const char* detail = nullptr) noexcept;
+    static uint64_t strictQaErrorCount() noexcept;
+    static void resetStrictQaErrors() noexcept;
 };
 
 } // namespace gclient::diagnostics

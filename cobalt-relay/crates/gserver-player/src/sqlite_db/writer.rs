@@ -189,7 +189,7 @@ pub(super) fn run_writer_loop(
                     dirty_deadline = None;
                 }
             }
-            DbRequest::FlushSync(reply) => {
+            DbRequest::FlushBarrier(reply) => {
                 let res = flush_pending_players(
                     &conn,
                     &mut pending_players,
@@ -448,7 +448,7 @@ fn handle_non_write_request(
         }
         DbRequest::Write(_)
         | DbRequest::WritePlayerAsync(_)
-        | DbRequest::FlushSync(_)
+        | DbRequest::FlushBarrier(_)
         | DbRequest::Shutdown => {}
     }
 }

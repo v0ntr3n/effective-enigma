@@ -1472,7 +1472,13 @@ impl PlayerProfile {
                     180_000 + (frag_tid - 3_200_000).clamp(1, 19_999)
                 };
                 let q = (aim / 1_000) % 10;
-                let need = if q <= 3 { 1 } else if q == 4 { 5 } else { 10 };
+                let need = if q <= 3 {
+                    1
+                } else if q == 4 {
+                    5
+                } else {
+                    10
+                };
                 (aim, need)
             }
             ItemClass::AwakeFragment => (300_000 + (frag_tid - 3_300_000), 20),

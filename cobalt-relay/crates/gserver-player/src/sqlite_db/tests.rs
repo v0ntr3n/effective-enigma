@@ -144,3 +144,85 @@ fn sqlite_crud_ranklist_and_reopen_persistence() {
 
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn flush_barrier_commits_write_behind_before_independent_read_without_sleep() {
+    let id = DB_TEST_SEQ.fetch_add(1, Ordering::Relaxed);
+    let dir = std::env::temp_dir().join(format!(
+        "gserver_sqlite_flush_barrier_{}_{id}",
+        std::process::id()
+    ));
+    fs::create_dir_all(&dir).unwrap();
+    let db_path = dir.join("gserver.db");
+    let cfg = StarterPackConfig::default();
+
+    let db = SqliteDb::open(&db_path).expect("open sqlite");
+    let mut p = PlayerProfile::new_character(
+        60_001,
+        "pid_fb",
+        "2900161",
+        1,
+        "BarrierHero",
+        1_700_000_000,
+        &cfg,
+    )
+    .unwrap();
+    p.level = 10;
+    p.fc = 12_345;
+    p.revision = 1;
+    db.enqueue_player_write_behind(&p, 1_700_000_001).unwrap();
+
+    // Rapid second async update to same uid should coalesce ahead of the barrier.
+    p.level = 99;
+    p.fc = 888_888;
+    p.revision = 2;
+    db.enqueue_player_write_behind(&p, 1_700_000_002).unwrap();
+
+    // Explicit FlushBarrier guarantees WAL commit without any sleep().
+    db.flush_barrier().expect("flush_barrier must commit");
+
+    // Independent read-only SQLite connection immediately observes the latest committed row.
+    let ro =
+        rusqlite::Connection::open_with_flags(&db_path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
+            .expect("open independent read-only connection");
+    let (uname, level, fc, revision): (String, u32, i64, i64) = ro
+        .query_row(
+            "SELECT uname, level, fight_force, revision FROM players WHERE uid = ?1",
+            [60_001i64],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+        )
+        .expect("committed row must be immediately visible after FlushBarrier");
+    assert_eq!(
+        (uname.as_str(), level, fc, revision),
+        ("BarrierHero", 99, 888_888, 2)
+    );
+
+    // Also verify non-blocking handle.enqueue_flush_barrier() oneshot API.
+    let handle = db.flush_handle();
+    p.level = 120;
+    p.revision = 3;
+    db.enqueue_player_write_behind(&p, 1_700_000_003).unwrap();
+    let rx = handle
+        .enqueue_flush_barrier()
+        .expect("enqueue_flush_barrier");
+    rx.recv()
+        .expect("barrier signal")
+        .expect("barrier commit ok");
+
+    let (level2, rev2): (u32, i64) = ro
+        .query_row(
+            "SELECT level, revision FROM players WHERE uid = ?1",
+            [60_001i64],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .expect("second barrier row visible");
+    assert_eq!((level2, rev2), (120, 3));
+
+    let stats = db.group_commit_stats();
+    assert!(stats.total_commit_batches >= 2);
+    assert!(stats.total_write_ops >= 2);
+
+    drop(ro);
+    drop(db);
+    let _ = fs::remove_dir_all(&dir);
+}

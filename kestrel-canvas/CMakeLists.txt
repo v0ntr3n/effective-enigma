@@ -57,7 +57,21 @@ option(GCLIENT_ENFORCE_MD_CRT "Reject static CRT triplets (-static) on Windows D
 option(GCLIENT_ENABLE_LUAPROFILER "Register optional luaopen_luaprofiler binding" OFF)
 option(GCLIENT_BUILD_TESTS "Build unit, LuaJIT 2.1 ABI, and regression test targets (CTest)" OFF)
 option(GCLIENT_ENABLE_ASAN "Enable MSVC AddressSanitizer (/fsanitize=address) diagnostic build" OFF)
+option(KESTREL_STRICT_QA "Enable Fail-Fast QA mode (disables SEH exception swallowing, fails fast on Lua/asset errors)" OFF)
+option(KESTREL_ENABLE_SANITIZERS "Enable ASan/UBSan instrumentation (MSVC /fsanitize=address; Clang/GCC -fsanitize=address,undefined)" OFF)
 option(GCLIENT_SHIPPING_RELEASE "Enforce strict shipping Release hygiene (forbids ASan/Debug CRTs)" OFF)
+
+set(_KESTREL_SANITIZERS_ACTIVE OFF)
+if(GCLIENT_ENABLE_ASAN OR KESTREL_ENABLE_SANITIZERS)
+    set(_KESTREL_SANITIZERS_ACTIVE ON)
+endif()
+
+# When sanitizers are enabled with LuaJIT, route LuaJIT allocations through system malloc
+# so ASan sees heap-use-after-free and buffer overflows across Lua/C++ boundaries.
+if(_KESTREL_SANITIZERS_ACTIVE AND AX_USE_LUAJIT)
+    set(LUAJIT_USE_SYSMALLOC ON CACHE BOOL "Route LuaJIT allocations through system malloc for ASan visibility" FORCE)
+    add_compile_definitions(LUAJIT_USE_SYSMALLOC=1)
+endif()
 
 # Optional compile-time bootstrap defaults (overridden at runtime by CLI / KESTREL_* / COBALT_* env vars)
 set(KESTREL_DEFAULT_MAPI_URL "" CACHE STRING "Optional default MAPI endpoint URL baked into AppConfig")
@@ -77,8 +91,8 @@ if(WIN32 AND MSVC)
             "Use dynamic /MD x64-windows packages."
         )
     endif()
-    if(GCLIENT_SHIPPING_RELEASE AND GCLIENT_ENABLE_ASAN)
-        message(FATAL_ERROR "GCLIENT_ENABLE_ASAN must NOT be enabled when GCLIENT_SHIPPING_RELEASE=ON.")
+    if(GCLIENT_SHIPPING_RELEASE AND _KESTREL_SANITIZERS_ACTIVE)
+        message(FATAL_ERROR "GCLIENT_ENABLE_ASAN / KESTREL_ENABLE_SANITIZERS must NOT be enabled when GCLIENT_SHIPPING_RELEASE=ON.")
     endif()
 endif()
 
@@ -326,6 +340,7 @@ target_compile_definitions(gclient_build_options INTERFACE
     GCLIENT_ENABLE_COCOS2DX=1
     AX_ENABLE_EXT_SPINE=1
     $<$<BOOL:${GCLIENT_ENABLE_LUAPROFILER}>:GCLIENT_ENABLE_LUAPROFILER=1>
+    $<$<BOOL:${KESTREL_STRICT_QA}>:KESTREL_STRICT_QA=1>
 )
 
 if(NOT KESTREL_DEFAULT_MAPI_URL STREQUAL "")
@@ -349,7 +364,7 @@ if(MSVC)
         /W3 ${_GCLIENT_MP} ${_GCLIENT_FS} /utf-8 /EHsc /permissive- /Zc:__cplusplus /Zc:char8_t- /bigobj
         "$<$<OR:$<CONFIG:Release>,$<CONFIG:RelWithDebInfo>>:${_GCLIENT_DEBUG_FLAG};/O2;/Oi>"
     )
-    if(GCLIENT_ENABLE_ASAN)
+    if(_KESTREL_SANITIZERS_ACTIVE)
         target_compile_options(gclient_build_options INTERFACE /fsanitize=address)
         target_compile_definitions(gclient_build_options INTERFACE
             _DISABLE_VECTOR_ANNOTATION=1
@@ -358,7 +373,33 @@ if(MSVC)
     endif()
 else()
     target_compile_options(gclient_build_options INTERFACE -fno-char8_t)
+    if(_KESTREL_SANITIZERS_ACTIVE)
+        target_compile_options(gclient_build_options INTERFACE
+            -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all
+        )
+        target_link_options(gclient_build_options INTERFACE -fsanitize=address,undefined)
+    endif()
 endif()
+
+function(gclient_stage_asan_runtime_dll TARGET_NAME)
+    if(WIN32 AND MSVC AND _KESTREL_SANITIZERS_ACTIVE)
+        get_filename_component(_msvc_bin_dir "${CMAKE_CXX_COMPILER}" DIRECTORY)
+        find_file(_gclient_asan_dll
+            NAMES clang_rt.asan_dynamic-x86_64.dll
+            HINTS "${_msvc_bin_dir}" "${_msvc_bin_dir}/../x64" "${_msvc_bin_dir}/../../Hostx64/x64"
+            NO_CACHE
+        )
+        if(_gclient_asan_dll AND EXISTS "${_gclient_asan_dll}")
+            add_custom_command(TARGET ${TARGET_NAME} POST_BUILD
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                    "${_gclient_asan_dll}"
+                    "$<TARGET_FILE_DIR:${TARGET_NAME}>"
+                COMMENT "Staging clang_rt.asan_dynamic-x86_64.dll for ${TARGET_NAME}"
+                VERBATIM
+            )
+        endif()
+    endif()
+endfunction()
 
 function(gclient_apply_exe_link_options TARGET_NAME)
     if(MSVC)
@@ -366,6 +407,8 @@ function(gclient_apply_exe_link_options TARGET_NAME)
             /LARGEADDRESSAWARE
             $<$<OR:$<CONFIG:Release>,$<CONFIG:RelWithDebInfo>>:/DEBUG:FULL /OPT:REF /OPT:ICF /INCREMENTAL:NO>
         )
+    elseif(_KESTREL_SANITIZERS_ACTIVE)
+        target_link_options(${TARGET_NAME} PRIVATE -fsanitize=address,undefined)
     endif()
 endfunction()
 
@@ -514,6 +557,7 @@ ax_setup_app_config(${APP_NAME})
 
 set_target_properties(${APP_NAME} PROPERTIES OUTPUT_NAME "GCLIENT")
 gclient_apply_exe_link_options(${APP_NAME})
+gclient_stage_asan_runtime_dll(${APP_NAME})
 
 if(WINDOWS AND NOT _AX_USE_PREBUILT)
     ax_sync_target_dlls(${APP_NAME} LUA)
@@ -558,6 +602,7 @@ if(GCLIENT_BUILD_TESTS)
         )
         target_compile_definitions(${TARGET_NAME} PRIVATE
             ${TEST_DEFINITIONS}
+            $<$<BOOL:${KESTREL_STRICT_QA}>:KESTREL_STRICT_QA=1>
             $<$<PLATFORM_ID:Windows>:WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE _CRT_SECURE_NO_WARNINGS>
         )
         target_link_libraries(${TARGET_NAME} PRIVATE
@@ -567,7 +612,7 @@ if(GCLIENT_BUILD_TESTS)
         )
         if(MSVC)
             target_compile_options(${TARGET_NAME} PRIVATE /W3 /utf-8 /EHsc /permissive- /Zc:char8_t- ${_GCLIENT_FS} ${_GCLIENT_DEBUG_FLAG})
-            if(GCLIENT_ENABLE_ASAN)
+            if(_KESTREL_SANITIZERS_ACTIVE)
                 target_compile_options(${TARGET_NAME} PRIVATE /fsanitize=address)
                 target_compile_definitions(${TARGET_NAME} PRIVATE
                     _DISABLE_VECTOR_ANNOTATION=1
@@ -577,8 +622,15 @@ if(GCLIENT_BUILD_TESTS)
             gclient_apply_exe_link_options(${TARGET_NAME})
         else()
             target_compile_options(${TARGET_NAME} PRIVATE -fno-char8_t)
+            if(_KESTREL_SANITIZERS_ACTIVE)
+                target_compile_options(${TARGET_NAME} PRIVATE
+                    -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all
+                )
+            endif()
+            gclient_apply_exe_link_options(${TARGET_NAME})
         endif()
         gclient_stage_test_runtime_dlls(${TARGET_NAME})
+        gclient_stage_asan_runtime_dll(${TARGET_NAME})
         add_test(NAME ${TARGET_NAME} COMMAND ${TARGET_NAME} ${TEST_TEST_ARGS})
     endfunction()
 

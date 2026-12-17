@@ -483,12 +483,12 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
         "bag.recvWareHouse" => rpc_ok(Value::String("ok".into())),
 
         "collection.getInfo" => {
-            let today = (now_ts + 7 * 3600) / 86_400;
+            let today = gserver_player::logical_day_index(now_ts);
             ctx.read_profile(|p| build_collection_info_amf3(p, today))
         }
 
         "collection.getOtherInfo" => {
-            let today = (now_ts + 7 * 3600) / 86_400;
+            let today = gserver_player::logical_day_index(now_ts);
             let target_uid = arg_i64(req, 0).filter(|&v| v > 0).map(|v| v as u64);
             if let Some(tuid) = target_uid {
                 if let Some(tp) = ctx.store.get_player(tuid) {

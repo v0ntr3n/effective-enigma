@@ -17,3 +17,7 @@ rustc-hash = { workspace = true }
 gserver-data = { path = "../gserver-data" }
 gserver-player = { path = "../gserver-player" }
 gserver-protocol = { path = "../gserver-protocol" }
+
+[dev-dependencies]
+proptest = "1"
+proptest-state-machine = "0.3"

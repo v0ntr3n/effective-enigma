@@ -6,6 +6,7 @@
 #endif
 #include "common/LuaBindTemplates.h"
 #include "common/KestrelBinaryReader.h"
+#include "common/KestrelJson.h"
 #include "common/KestrelUtf8.h"
 #include "diagnostics/CrashAndTelemetry.h"
 
@@ -188,6 +189,96 @@ int luaGetTurboCaps(lua_State* L) {
     lua_pushboolean(L, hiddenWindow ? 1 : 0);
     lua_pushboolean(L, noRender ? 1 : 0);
     return 3;
+}
+
+struct LuaRefStats {
+    double      luaMemoryKb  = 0.0;
+    std::size_t ptrRefCount  = 0;
+    std::size_t funcRefCount = 0;
+    uint64_t    strictQaErrs = 0;
+};
+
+std::size_t countLuaRegistryTableEntries(lua_State* L, const char* registryKey) noexcept {
+    if (!L || !registryKey) return 0;
+    const int top = lua_gettop(L);
+    std::size_t count = 0;
+    lua_pushstring(L, registryKey);
+    lua_rawget(L, LUA_REGISTRYINDEX);
+    if (lua_istable(L, -1)) {
+        lua_pushnil(L);
+        while (lua_next(L, -2) != 0) {
+            ++count;
+            lua_pop(L, 1);
+        }
+    }
+    lua_settop(L, top);
+    return count;
+}
+
+LuaRefStats collectLuaRefStats(lua_State* L) noexcept {
+    LuaRefStats stats{};
+    if (L) {
+        lua_gc(L, LUA_GCCOLLECT, 0);
+        lua_gc(L, LUA_GCCOLLECT, 0);
+        const int kb = lua_gc(L, LUA_GCCOUNT, 0);
+        const int b  = lua_gc(L, LUA_GCCOUNTB, 0);
+        stats.luaMemoryKb  = static_cast<double>(kb) + static_cast<double>(b) / 1024.0;
+        stats.ptrRefCount  = countLuaRegistryTableEntries(L, "toluafix_refid_ptr_mapping");
+        stats.funcRefCount = countLuaRegistryTableEntries(L, "toluafix_refid_function_mapping");
+    }
+    stats.strictQaErrs = CrashAndTelemetry::strictQaErrorCount();
+    return stats;
+}
+
+int luaGetLuaRefStats(lua_State* L) {
+    const LuaRefStats stats = collectLuaRefStats(L);
+    lua_pushnumber(L, static_cast<lua_Number>(stats.luaMemoryKb));
+    lua_pushnumber(L, static_cast<lua_Number>(stats.ptrRefCount));
+    lua_pushnumber(L, static_cast<lua_Number>(stats.funcRefCount));
+    lua_pushnumber(L, static_cast<lua_Number>(stats.strictQaErrs));
+    return 4;
+}
+
+bool tryHandleNativeRpc(lua_State* L, const std::string& reqJson, std::string& outRespJson) {
+    if (reqJson.find("get_lua_ref_stats") == std::string::npos &&
+        reqJson.find("gc_and_count_refs") == std::string::npos) {
+        return false;
+    }
+    gclient::json::JsonValue root;
+    if (!gclient::json::parse(reqJson, root, nullptr) || root.type != gclient::json::JsonValue::Type::Object) {
+        return false;
+    }
+    const auto* methodVal = root.find("method");
+    if (!methodVal || methodVal->type != gclient::json::JsonValue::Type::String) return false;
+    if (methodVal->strVal != "get_lua_ref_stats" && methodVal->strVal != "gc_and_count_refs") return false;
+
+    std::string idJson = "null";
+    if (const auto* idVal = root.find("id")) {
+        if (idVal->type == gclient::json::JsonValue::Type::Int) {
+            idJson = std::to_string(idVal->intVal);
+        } else if (idVal->type == gclient::json::JsonValue::Type::Double) {
+            idJson = std::to_string(static_cast<int64_t>(idVal->doubleVal));
+        } else if (idVal->type == gclient::json::JsonValue::Type::String) {
+            idJson = "\"" + gclient::json::escapeString(idVal->strVal) + "\"";
+        }
+    }
+
+    const LuaRefStats stats = collectLuaRefStats(L);
+    char tailBuf[256];
+    const int n = std::snprintf(
+        tailBuf, sizeof(tailBuf),
+        ",\"ok\":true,\"result\":{\"lua_memory_kb\":%.2f,\"toluafix_refid_ptr_count\":%zu,"
+        "\"toluafix_refid_func_count\":%zu,\"strict_qa_errors\":%llu}}",
+        stats.luaMemoryKb, stats.ptrRefCount, stats.funcRefCount,
+        static_cast<unsigned long long>(stats.strictQaErrs));
+    const std::size_t tailLen =
+        (n > 0) ? std::min<std::size_t>(static_cast<std::size_t>(n), sizeof(tailBuf) - 1) : 0;
+    outRespJson.clear();
+    outRespJson.reserve(7 + idJson.size() + tailLen);
+    outRespJson.append("{\"id\":");
+    outRespJson.append(idJson);
+    outRespJson.append(tailBuf, tailLen);
+    return true;
 }
 
 int luaRequestQuit(lua_State* L) {
@@ -631,6 +722,7 @@ void UiDevToolsServer::installLuaHelpers(lua_State* L) {
         {"__GCLIENT_REQUEST_QUIT__",        &luaRequestQuit},
         {"__GCLIENT_CLEAR_VISUAL_ERRORS__", &luaClearVisualErrors},
         {"__GCLIENT_GET_TURBO_CAPS__",      &luaGetTurboCaps},
+        {"__GCLIENT_GET_LUA_REF_STATS__",   &luaGetLuaRefStats},
 #if !defined(GCLIENT_STANDALONE_BUILD)
         {"__GCLIENT_OBJ_PTR__",             &luaObjPtr},
         {"__GCLIENT_NODE_INFO__",           &luaNodeInfo},
@@ -882,6 +974,7 @@ void UiDevToolsServer::readAndDispatchClient(ClientConn& client, lua_State* L) {
                 else if (path == "/panels")      { body = R"({"id":0,"method":"list_panels","params":{}})"; }
                 else if (path == "/telemetry")   { body = R"({"id":0,"method":"get_telemetry","params":{}})"; }
                 else if (path == "/visuals")     { body = R"({"id":0,"method":"audit_visuals","params":{}})"; }
+                else if (path == "/lua_refs")    { body = R"({"id":0,"method":"get_lua_ref_stats","params":{}})"; }
                 else {
                     enqueueResponse(client, R"({"ok":false,"error":"unknown_get_endpoint"})", 400);
                     continue;
@@ -890,7 +983,9 @@ void UiDevToolsServer::readAndDispatchClient(ClientConn& client, lua_State* L) {
 
             std::string respJson;
             bool asyncPending = false;
-            invokeLuaDispatch(L, client.id, body, respJson, asyncPending);
+            if (!tryHandleNativeRpc(L, body, respJson)) {
+                invokeLuaDispatch(L, client.id, body, respJson, asyncPending);
+            }
             if (!asyncPending) enqueueResponse(client, respJson, 200);
         } else {
             client.isHttp = false;
@@ -904,7 +999,9 @@ void UiDevToolsServer::readAndDispatchClient(ClientConn& client, lua_State* L) {
 
             std::string respJson;
             bool asyncPending = false;
-            invokeLuaDispatch(L, client.id, line, respJson, asyncPending);
+            if (!tryHandleNativeRpc(L, line, respJson)) {
+                invokeLuaDispatch(L, client.id, line, respJson, asyncPending);
+            }
             if (!asyncPending) enqueueResponse(client, respJson, 200);
         }
     }

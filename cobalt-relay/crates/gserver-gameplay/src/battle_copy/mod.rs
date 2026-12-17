@@ -10,7 +10,8 @@
 //! Achievements (`AchievementData.lua`), and Stamina Supply Banquet (`ActChickenData.lua`, `ActivityChickenProxy.lua`).
 
 pub use gserver_player::{
-    next_utc7_midnight_ts, prev_utc7_midnight_ts, utc7_day_index, UTC7_OFFSET_SECS,
+    logical_day_index, next_utc7_midnight_ts, prev_utc7_midnight_ts, utc7_day_index, LogicalClock,
+    SECS_PER_DAY, UTC7_OFFSET_SECS,
 };
 
 mod arena;

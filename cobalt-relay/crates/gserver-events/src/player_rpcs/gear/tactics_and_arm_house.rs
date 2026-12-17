@@ -61,7 +61,8 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                                 .cloned()
                                 .unwrap_or_default();
                             sm.insert(a1.to_string(), PlayerJson::from(soul.item_template_id));
-                            it.va_item_text.insert("yanwu_soul".into(), PlayerJson::Object(sm));
+                            it.va_item_text
+                                .insert("yanwu_soul".into(), PlayerJson::Object(sm));
                         })?;
                         delta.merge(d2);
                     }
@@ -73,8 +74,12 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                             .and_then(PlayerJson::as_object)
                             .cloned()
                             .unwrap_or_default();
-                        let old = sm.remove(&a1.to_string()).and_then(|v| v.as_u64()).unwrap_or(0) as u32;
-                        it.va_item_text.insert("yanwu_soul".into(), PlayerJson::Object(sm));
+                        let old = sm
+                            .remove(&a1.to_string())
+                            .and_then(|v| v.as_u64())
+                            .unwrap_or(0) as u32;
+                        it.va_item_text
+                            .insert("yanwu_soul".into(), PlayerJson::Object(sm));
                         old
                     })?;
                     delta.merge(d2);
@@ -103,8 +108,10 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                             .min(100);
                         let next_exp = va_u32_p(it, "reinforce_exp", 0)
                             .saturating_add(steps.saturating_mul(100));
-                        it.va_item_text.insert("reinforce_level".into(), PlayerJson::from(next_lv));
-                        it.va_item_text.insert("reinforce_exp".into(), PlayerJson::from(next_exp));
+                        it.va_item_text
+                            .insert("reinforce_level".into(), PlayerJson::from(next_lv));
+                        it.va_item_text
+                            .insert("reinforce_exp".into(), PlayerJson::from(next_exp));
                         (next_lv, next_exp)
                     })?;
                     Ok((d, (lv, exp)))
@@ -123,7 +130,8 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                     p.consume_currency(CurrencyType::Copper, 5_000, now_ts)?;
                     let (lv, d) = mutate_item_anywhere(p, item_id, |it| {
                         let next = va_u32_p(it, "progress_level", 0).saturating_add(1).min(50);
-                        it.va_item_text.insert("progress_level".into(), PlayerJson::from(next));
+                        it.va_item_text
+                            .insert("progress_level".into(), PlayerJson::from(next));
                         next
                     })?;
                     Ok((d, lv))
@@ -140,7 +148,13 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
             }
             let ds = ctx.data_store;
             ctx.mutate_sync_bag_only(
-                |p| Ok((p.compose_item_from_frag(frag_tid, count, Some(ds), now_ts)?.bag_deltas, ())),
+                |p| {
+                    Ok((
+                        p.compose_item_from_frag(frag_tid, count, Some(ds), now_ts)?
+                            .bag_deltas,
+                        (),
+                    ))
+                },
                 |_, ()| Value::String("ok".into()),
             )
         }
@@ -156,7 +170,14 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
             ctx.mutate_sync_ok(|p| {
                 let item_id = resolve_any_item_id(p, raw_id as u64)
                     .ok_or_else(|| PlayerError::ItemNotFound(raw_id.to_string()))?;
-                equip_nested_slot(p, |pr| &mut pr.formation.soul_skill, pos, slot, item_id, now_ts)
+                equip_nested_slot(
+                    p,
+                    |pr| &mut pr.formation.soul_skill,
+                    pos,
+                    slot,
+                    item_id,
+                    now_ts,
+                )
             })
         }
 
@@ -179,8 +200,10 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                     let ((lv, exp), d) = mutate_item_anywhere(p, item_id, |it| {
                         let next_lv = va_u32_p(it, "reinforce_level", 1).saturating_add(1).min(60);
                         let next_exp = va_u32_p(it, "reinforce_exp", 0).saturating_add(100);
-                        it.va_item_text.insert("reinforce_level".into(), PlayerJson::from(next_lv));
-                        it.va_item_text.insert("reinforce_exp".into(), PlayerJson::from(next_exp));
+                        it.va_item_text
+                            .insert("reinforce_level".into(), PlayerJson::from(next_lv));
+                        it.va_item_text
+                            .insert("reinforce_exp".into(), PlayerJson::from(next_exp));
                         (next_lv, next_exp)
                     })?;
                     Ok((d, (lv, exp)))
@@ -194,7 +217,11 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 Ok(id) => id,
                 Err(code) => return rpc_err(code),
             };
-            let key = if m == "forge.awakeSoulSkill" { "awake_level" } else { "star_level" };
+            let key = if m == "forge.awakeSoulSkill" {
+                "awake_level"
+            } else {
+                "star_level"
+            };
             ctx.mutate_sync_ok(|p| {
                 p.consume_currency(CurrencyType::Copper, 5_000, now_ts)?;
                 let (_, d) = mutate_item_anywhere(p, item_id, |it| {
@@ -206,42 +233,53 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
         }
 
         // --- BingFu & BingShu ---
-        "bingfu.getInfo"
-        | "bingfu.compose"
-        | "bingfu.levelUp"
-        | "bingfu.addStar"
-        | "bingfu.equip"
-        | "bingfu.unload"
-        | "bingfu.transfer"
-        | "bingfu.reborn" => handle_bing_collection_rpc(ctx, req, m, "bingfu_state"),
+        "bingfu.getInfo" | "bingfu.compose" | "bingfu.levelUp" | "bingfu.addStar"
+        | "bingfu.equip" | "bingfu.unload" | "bingfu.transfer" | "bingfu.reborn" => {
+            handle_bing_collection_rpc(ctx, req, m, "bingfu_state")
+        }
 
-        "bingshu.getInfo"
-        | "bingshu.compose"
-        | "bingshu.levelUp"
-        | "bingshu.upgrade"
-        | "bingshu.equip"
-        | "bingshu.unload"
-        | "bingshu.reborn" => handle_bing_collection_rpc(ctx, req, m, "bingshu_state"),
+        "bingshu.getInfo" | "bingshu.compose" | "bingshu.levelUp" | "bingshu.upgrade"
+        | "bingshu.equip" | "bingshu.unload" | "bingshu.reborn" => {
+            handle_bing_collection_rpc(ctx, req, m, "bingshu_state")
+        }
 
         // --- ArmHouse (Kho Quân Nhu / Võ Khố) ---
-        "armHouse.getInfo" => ctx.read_profile(|p| {
-            let today_key = (now_ts + 7 * 3600) / 86_400;
-            let st = p.va_config.get("arm_house").and_then(PlayerJson::as_object);
-            let get_u = |k: &str| st.and_then(|s| s.get(k)).and_then(PlayerJson::as_u64).unwrap_or(0);
-            let saved_day = get_u("day_key");
-            let today_exp = if saved_day == today_key { get_u("todayExp") } else { 0 };
-            vmap!("exp" => get_u("exp"), "rank" => get_u("rank") as i32, "todayExp" => today_exp)
-        }),
+        "armHouse.getInfo" => {
+            let today_key = ctx.logical_day();
+            ctx.read_profile(|p| {
+                let st = p.va_config.get("arm_house").and_then(PlayerJson::as_object);
+                let get_u = |k: &str| {
+                    st.and_then(|s| s.get(k))
+                        .and_then(PlayerJson::as_u64)
+                        .unwrap_or(0)
+                };
+                let saved_day = get_u("day_key");
+                let today_exp = if saved_day == today_key {
+                    get_u("todayExp")
+                } else {
+                    0
+                };
+                vmap!("exp" => get_u("exp"), "rank" => get_u("rank") as i32, "todayExp" => today_exp)
+            })
+        }
 
         "armHouse.checkUseful" => rpc_ok(Value::Bool(true)),
 
         "armHouse.getOneKeyLvUpItem" => ctx.read_profile(|p| {
-            let today_key = (now_ts + 7 * 3600) / 86_400;
+            let today_key = gserver_player::logical_day_index(now_ts);
             let st = p.va_config.get("arm_house").and_then(PlayerJson::as_object);
-            let get_u = |k: &str| st.and_then(|s| s.get(k)).and_then(PlayerJson::as_u64).unwrap_or(0);
+            let get_u = |k: &str| {
+                st.and_then(|s| s.get(k))
+                    .and_then(PlayerJson::as_u64)
+                    .unwrap_or(0)
+            };
             let exp = get_u("exp");
             let rank = get_u("rank") as usize;
-            let today_exp = if get_u("day_key") == today_key { get_u("todayExp") } else { 0 };
+            let today_exp = if get_u("day_key") == today_key {
+                get_u("todayExp")
+            } else {
+                0
+            };
             let (use_items, _) = plan_arm_house_onekey(p, exp, rank, today_exp);
             if use_items.is_empty() {
                 vmap!("ret" => 1i32)
@@ -255,14 +293,20 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
         }),
 
         "armHouse.levelUp" | "armHouse.onekeyLvUp" | "armHouse.forceLvUp" | "armHouse.rankUp" => {
-            let today_key = (now_ts + 7 * 3600) / 86_400;
+            let today_key = gserver_player::logical_day_index(now_ts);
             let arg0 = arg_i64(req, 0).unwrap_or(1).max(1) as usize;
             let arg1 = arg_i64(req, 1).unwrap_or(1).max(1) as u32;
             ctx.mutate_sync(
                 |p| {
-                    let mut st = p.va_config.get("arm_house").and_then(PlayerJson::as_object).cloned().unwrap_or_default();
+                    let mut st = p
+                        .va_config
+                        .get("arm_house")
+                        .and_then(PlayerJson::as_object)
+                        .cloned()
+                        .unwrap_or_default();
                     let mut exp = st.get("exp").and_then(PlayerJson::as_u64).unwrap_or(0);
-                    let mut rank = st.get("rank").and_then(PlayerJson::as_u64).unwrap_or(0) as usize;
+                    let mut rank =
+                        st.get("rank").and_then(PlayerJson::as_u64).unwrap_or(0) as usize;
                     let saved_day = st.get("day_key").and_then(PlayerJson::as_u64).unwrap_or(0);
                     let mut today = if saved_day == today_key {
                         st.get("todayExp").and_then(PlayerJson::as_u64).unwrap_or(0)
@@ -302,7 +346,11 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                         delta.merge(p.remove_item_by_template_with_delta(tid, cnt)?.1);
                         let raw_gain = u64::from(cnt).saturating_mul(unit_exp);
                         let rem_today = ARM_HOUSE_DAILY_EXP_LIMIT.saturating_sub(today);
-                        exp_add = if m == "armHouse.forceLvUp" { raw_gain.min(rem_today) } else { raw_gain };
+                        exp_add = if m == "armHouse.forceLvUp" {
+                            raw_gain.min(rem_today)
+                        } else {
+                            raw_gain
+                        };
                         exp = exp.saturating_add(exp_add);
                         today = today.saturating_add(exp_add).min(ARM_HOUSE_DAILY_EXP_LIMIT);
                     }
@@ -310,7 +358,8 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                     st.insert("rank".into(), PlayerJson::from(rank as u64));
                     st.insert("todayExp".into(), PlayerJson::from(today));
                     st.insert("day_key".into(), PlayerJson::from(today_key));
-                    p.va_config.insert("arm_house".into(), PlayerJson::Object(st));
+                    p.va_config
+                        .insert("arm_house".into(), PlayerJson::Object(st));
                     p.recalculate_fight_force();
                     Ok((delta, (0i32, exp_add)))
                 },
@@ -340,39 +389,78 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
             ctx.mutate_sync(
                 |p| {
                     let mut delta = BagDelta::new();
-                    let mut st = p.va_config.get("halidom_state").and_then(PlayerJson::as_object).cloned().unwrap_or_default();
-                    let mut info = st.get("halidomInfo").and_then(PlayerJson::as_object).cloned().unwrap_or_default();
+                    let mut st = p
+                        .va_config
+                        .get("halidom_state")
+                        .and_then(PlayerJson::as_object)
+                        .cloned()
+                        .unwrap_or_default();
+                    let mut info = st
+                        .get("halidomInfo")
+                        .and_then(PlayerJson::as_object)
+                        .cloned()
+                        .unwrap_or_default();
                     let hk = hid.to_string();
-                    let mut entry = info.get(&hk).and_then(PlayerJson::as_object).cloned().unwrap_or_else(|| {
-                        BTreeMap::from([
-                            ("halidomId".into(), PlayerJson::from(hid)),
-                            ("id".into(), PlayerJson::from(hid)),
-                            ("level".into(), PlayerJson::from(1u32)),
-                            ("progress".into(), PlayerJson::from(0u32)),
-                            ("va_gem".into(), PlayerJson::empty_object()),
-                            ("wash_attr".into(), PlayerJson::empty_object()),
-                        ])
-                    });
+                    let mut entry = info
+                        .get(&hk)
+                        .and_then(PlayerJson::as_object)
+                        .cloned()
+                        .unwrap_or_else(|| {
+                            BTreeMap::from([
+                                ("halidomId".into(), PlayerJson::from(hid)),
+                                ("id".into(), PlayerJson::from(hid)),
+                                ("level".into(), PlayerJson::from(1u32)),
+                                ("progress".into(), PlayerJson::from(0u32)),
+                                ("va_gem".into(), PlayerJson::empty_object()),
+                                ("wash_attr".into(), PlayerJson::empty_object()),
+                            ])
+                        });
                     match m {
                         "halidom.reinforceHaildom" => {
-                            let lv = entry.get("level").and_then(PlayerJson::as_u64).unwrap_or(1) as u32;
-                            p.consume_currency(CurrencyType::Copper, u64::from(lv).saturating_mul(5_000), now_ts)?;
-                            entry.insert("level".into(), PlayerJson::from(lv.saturating_add(1).min(100)));
+                            let lv =
+                                entry.get("level").and_then(PlayerJson::as_u64).unwrap_or(1) as u32;
+                            p.consume_currency(
+                                CurrencyType::Copper,
+                                u64::from(lv).saturating_mul(5_000),
+                                now_ts,
+                            )?;
+                            entry.insert(
+                                "level".into(),
+                                PlayerJson::from(lv.saturating_add(1).min(100)),
+                            );
                         }
                         "halidom.progressHaildom" => {
-                            let pr = entry.get("progress").and_then(PlayerJson::as_u64).unwrap_or(0) as u32;
-                            p.consume_currency(CurrencyType::Copper, u64::from(pr + 1).saturating_mul(15_000), now_ts)?;
-                            entry.insert("progress".into(), PlayerJson::from(pr.saturating_add(1).min(50)));
+                            let pr = entry
+                                .get("progress")
+                                .and_then(PlayerJson::as_u64)
+                                .unwrap_or(0) as u32;
+                            p.consume_currency(
+                                CurrencyType::Copper,
+                                u64::from(pr + 1).saturating_mul(15_000),
+                                now_ts,
+                            )?;
+                            entry.insert(
+                                "progress".into(),
+                                PlayerJson::from(pr.saturating_add(1).min(50)),
+                            );
                         }
                         "halidom.washHalidom" => {
                             p.consume_currency(CurrencyType::Copper, 10_000, now_ts)?;
-                            let mut w = entry.get("wash_attr").and_then(PlayerJson::as_object).cloned().unwrap_or_default();
+                            let mut w = entry
+                                .get("wash_attr")
+                                .and_then(PlayerJson::as_object)
+                                .cloned()
+                                .unwrap_or_default();
                             w.insert("1".into(), PlayerJson::from(1500u32));
                             w.insert("9".into(), PlayerJson::from(250u32));
                             entry.insert("wash_attr".into(), PlayerJson::Object(w));
                         }
                         "halidom.washLock" | "halidom.washUnLock" => {
-                            let mut lk = entry.get("wash_lock").and_then(PlayerJson::as_object).cloned().unwrap_or_default();
+                            let mut lk = entry
+                                .get("wash_lock")
+                                .and_then(PlayerJson::as_object)
+                                .cloned()
+                                .unwrap_or_default();
                             if m == "halidom.washLock" {
                                 lk.insert(a1.to_string(), PlayerJson::from(1u32));
                             } else {
@@ -381,9 +469,15 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                             entry.insert("wash_lock".into(), PlayerJson::Object(lk));
                         }
                         "halidom.rebornHalidom" => {
-                            let old_lv = entry.get("level").and_then(PlayerJson::as_u64).unwrap_or(1);
-                            let old_pr = entry.get("progress").and_then(PlayerJson::as_u64).unwrap_or(0);
-                            let refund = old_lv.saturating_sub(1).saturating_mul(5_000)
+                            let old_lv =
+                                entry.get("level").and_then(PlayerJson::as_u64).unwrap_or(1);
+                            let old_pr = entry
+                                .get("progress")
+                                .and_then(PlayerJson::as_u64)
+                                .unwrap_or(0);
+                            let refund = old_lv
+                                .saturating_sub(1)
+                                .saturating_mul(5_000)
                                 .saturating_add(old_pr.saturating_mul(15_000));
                             if refund > 0 {
                                 p.consume_currency(CurrencyType::Gold, 50, now_ts)?;
@@ -393,12 +487,28 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                             entry.insert("progress".into(), PlayerJson::from(0u32));
                         }
                         "halidom.addGem" => {
-                            let mut gm = entry.get("va_gem").and_then(PlayerJson::as_object).cloned().unwrap_or_default();
-                            swap_bag_item_into_map(p, &mut gm, a1.to_string(), a2, true, now_ts, &mut delta)?;
+                            let mut gm = entry
+                                .get("va_gem")
+                                .and_then(PlayerJson::as_object)
+                                .cloned()
+                                .unwrap_or_default();
+                            swap_bag_item_into_map(
+                                p,
+                                &mut gm,
+                                a1.to_string(),
+                                a2,
+                                true,
+                                now_ts,
+                                &mut delta,
+                            )?;
                             entry.insert("va_gem".into(), PlayerJson::Object(gm));
                         }
                         "halidom.removeGem" => {
-                            let mut gm = entry.get("va_gem").and_then(PlayerJson::as_object).cloned().unwrap_or_default();
+                            let mut gm = entry
+                                .get("va_gem")
+                                .and_then(PlayerJson::as_object)
+                                .cloned()
+                                .unwrap_or_default();
                             let old = gm.remove(&a1.to_string()).and_then(|v| v.as_u64());
                             return_old_tid_to_bag(p, old, now_ts, &mut delta);
                             entry.insert("va_gem".into(), PlayerJson::Object(gm));
@@ -408,12 +518,16 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                     let out = PlayerJson::Object(entry);
                     info.insert(hk, out.clone());
                     st.insert("halidomInfo".into(), PlayerJson::Object(info));
-                    p.va_config.insert("halidom_state".into(), PlayerJson::Object(st));
+                    p.va_config
+                        .insert("halidom_state".into(), PlayerJson::Object(st));
                     p.recalculate_fight_force();
                     Ok((delta, out))
                 },
                 |_, out| match m {
-                    "halidom.washHalidom" => out.get("wash_attr").map(player_json_to_amf3).unwrap_or_else(Value::empty_array),
+                    "halidom.washHalidom" => out
+                        .get("wash_attr")
+                        .map(player_json_to_amf3)
+                        .unwrap_or_else(Value::empty_array),
                     "halidom.rebornHalidom" => Value::empty_array(),
                     _ => Value::String("ok".into()),
                 },
@@ -433,22 +547,53 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
             ctx.mutate_sync(
                 |p| {
                     let mut delta = BagDelta::new();
-                    let mut st = p.va_config.get("counsellor_state").and_then(PlayerJson::as_object).cloned().unwrap_or_default();
-                    let mut slots = st.get("slots").and_then(PlayerJson::as_object).cloned().unwrap_or_default();
-                    let mut equips = st.get("equips").and_then(PlayerJson::as_object).cloned().unwrap_or_default();
+                    let mut st = p
+                        .va_config
+                        .get("counsellor_state")
+                        .and_then(PlayerJson::as_object)
+                        .cloned()
+                        .unwrap_or_default();
+                    let mut slots = st
+                        .get("slots")
+                        .and_then(PlayerJson::as_object)
+                        .cloned()
+                        .unwrap_or_default();
+                    let mut equips = st
+                        .get("equips")
+                        .and_then(PlayerJson::as_object)
+                        .cloned()
+                        .unwrap_or_default();
                     match m {
                         "counsellor.add" => {
-                            swap_bag_item_into_map(p, &mut slots, a0.to_string(), a1, false, now_ts, &mut delta)?;
+                            swap_bag_item_into_map(
+                                p,
+                                &mut slots,
+                                a0.to_string(),
+                                a1,
+                                false,
+                                now_ts,
+                                &mut delta,
+                            )?;
                         }
                         "counsellor.remove" => {
                             let old = slots.remove(&a0.to_string()).and_then(|v| v.as_u64());
                             return_old_tid_to_bag(p, old, now_ts, &mut delta);
                         }
                         "counsellor.addEquip" => {
-                            swap_bag_item_into_map(p, &mut equips, format!("{a0}_{a1}"), a2, false, now_ts, &mut delta)?;
+                            swap_bag_item_into_map(
+                                p,
+                                &mut equips,
+                                format!("{a0}_{a1}"),
+                                a2,
+                                false,
+                                now_ts,
+                                &mut delta,
+                            )?;
                         }
                         "counsellor.removeEquip" => {
-                            let old = equips.remove(&format!("{a0}_{a1}")).and_then(|v| v.as_u64());
+                            let old = equips
+                                .remove(&format!("{a0}_{a1}"))
+                                .and_then(|v| v.as_u64());
                             return_old_tid_to_bag(p, old, now_ts, &mut delta);
                         }
                         "counsellor.transferEquip" => {
@@ -456,14 +601,19 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                             let k1 = format!("{a2}_{a1}");
                             let v0 = equips.remove(&k0);
                             let v1 = equips.remove(&k1);
-                            if let Some(v) = v0 { equips.insert(k1, v); }
-                            if let Some(v) = v1 { equips.insert(k0, v); }
+                            if let Some(v) = v0 {
+                                equips.insert(k1, v);
+                            }
+                            if let Some(v) = v1 {
+                                equips.insert(k0, v);
+                            }
                         }
                         _ => {}
                     }
                     st.insert("slots".into(), PlayerJson::Object(slots));
                     st.insert("equips".into(), PlayerJson::Object(equips));
-                    p.va_config.insert("counsellor_state".into(), PlayerJson::Object(st));
+                    p.va_config
+                        .insert("counsellor_state".into(), PlayerJson::Object(st));
                     p.recalculate_fight_force();
                     Ok((delta, ()))
                 },
@@ -495,12 +645,15 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                         } else {
                             "reinforce_level"
                         };
-                        let next_lv = va_u32_p(it, key, if key == "reinforce_level" { 1 } else { 0 })
-                            .saturating_add(1)
-                            .min(100);
+                        let next_lv =
+                            va_u32_p(it, key, if key == "reinforce_level" { 1 } else { 0 })
+                                .saturating_add(1)
+                                .min(100);
                         let next_exp = va_u32_p(it, "reinforce_exp", 0).saturating_add(100);
-                        it.va_item_text.insert(key.into(), PlayerJson::from(next_lv));
-                        it.va_item_text.insert("reinforce_exp".into(), PlayerJson::from(next_exp));
+                        it.va_item_text
+                            .insert(key.into(), PlayerJson::from(next_lv));
+                        it.va_item_text
+                            .insert("reinforce_exp".into(), PlayerJson::from(next_exp));
                         (next_lv, next_exp)
                     })?;
                     Ok((d, (lv, exp)))
@@ -556,22 +709,95 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
 }
 
 const ARM_HOUSE_DAILY_EXP_LIMIT: u64 = 10_000_000;
-const ARM_HOUSE_STAGE_19091_COSTS: [u32; 15] = [10, 20, 25, 35, 45, 50, 60, 65, 75, 85, 90, 100, 105, 115, 125];
+const ARM_HOUSE_STAGE_19091_COSTS: [u32; 15] = [
+    10, 20, 25, 35, 45, 50, 60, 65, 75, 85, 90, 100, 105, 115, 125,
+];
 const ARM_HOUSE_STAGE_CUM_EXP: [u64; 16] = [
-    695_000, 2_135_000, 4_330_000, 7_315_000, 11_115_000, 15_760_000, 21_270_000, 27_680_000,
-    35_020_000, 43_300_000, 52_560_000, 62_835_000, 74_150_000, 86_530_000, 100_000_000, 113_705_000,
+    695_000,
+    2_135_000,
+    4_330_000,
+    7_315_000,
+    11_115_000,
+    15_760_000,
+    21_270_000,
+    27_680_000,
+    35_020_000,
+    43_300_000,
+    52_560_000,
+    62_835_000,
+    74_150_000,
+    86_530_000,
+    100_000_000,
+    113_705_000,
 ];
 const ARM_HOUSE_LEVEL_COSTS: [(u32, u64); 67] = [
-    (19034, 250), (19035, 250), (18201, 250), (18211, 100), (18215, 100), (18216, 100), (18219, 100),
-    (18220, 100), (18221, 100), (18222, 100), (19025, 250), (19014, 100), (19016, 100), (10031, 100),
-    (10043, 250), (10044, 250), (19090, 100), (18234, 250), (18236, 250), (19032, 250), (19033, 100),
-    (19046, 250), (19065, 250), (19094, 250), (19095, 250), (19038, 250), (19039, 250), (19040, 250),
-    (19041, 250), (18235, 45000), (18237, 45000), (18241, 45000), (19042, 45000), (19047, 45000),
-    (19085, 45000), (19102, 250), (19062, 250), (19071, 250), (19083, 250), (19084, 250), (19087, 250),
-    (19088, 250), (19092, 250), (19075, 250), (19076, 250), (19077, 250), (19078, 250), (19103, 45000),
-    (19063, 45000), (19072, 45000), (19079, 45000), (19085, 45000), (19130, 250), (19128, 250),
-    (19125, 250), (19118, 250), (19115, 250), (19111, 250), (19105, 250), (19108, 250), (19109, 90000),
-    (19131, 45000), (19119, 45000), (19116, 45000), (19106, 45000), (19112, 45000), (19091, 1000),
+    (19034, 250),
+    (19035, 250),
+    (18201, 250),
+    (18211, 100),
+    (18215, 100),
+    (18216, 100),
+    (18219, 100),
+    (18220, 100),
+    (18221, 100),
+    (18222, 100),
+    (19025, 250),
+    (19014, 100),
+    (19016, 100),
+    (10031, 100),
+    (10043, 250),
+    (10044, 250),
+    (19090, 100),
+    (18234, 250),
+    (18236, 250),
+    (19032, 250),
+    (19033, 100),
+    (19046, 250),
+    (19065, 250),
+    (19094, 250),
+    (19095, 250),
+    (19038, 250),
+    (19039, 250),
+    (19040, 250),
+    (19041, 250),
+    (18235, 45000),
+    (18237, 45000),
+    (18241, 45000),
+    (19042, 45000),
+    (19047, 45000),
+    (19085, 45000),
+    (19102, 250),
+    (19062, 250),
+    (19071, 250),
+    (19083, 250),
+    (19084, 250),
+    (19087, 250),
+    (19088, 250),
+    (19092, 250),
+    (19075, 250),
+    (19076, 250),
+    (19077, 250),
+    (19078, 250),
+    (19103, 45000),
+    (19063, 45000),
+    (19072, 45000),
+    (19079, 45000),
+    (19085, 45000),
+    (19130, 250),
+    (19128, 250),
+    (19125, 250),
+    (19118, 250),
+    (19115, 250),
+    (19111, 250),
+    (19105, 250),
+    (19108, 250),
+    (19109, 90000),
+    (19131, 45000),
+    (19119, 45000),
+    (19116, 45000),
+    (19106, 45000),
+    (19112, 45000),
+    (19091, 1000),
 ];
 
 fn plan_arm_house_onekey(
@@ -584,7 +810,10 @@ fn plan_arm_house_onekey(
     let stage_cap = ARM_HOUSE_STAGE_CUM_EXP
         .get(rank)
         .copied()
-        .unwrap_or_else(|| 113_705_000u64.saturating_add((rank.saturating_sub(15) as u64).saturating_mul(15_000_000)));
+        .unwrap_or_else(|| {
+            113_705_000u64
+                .saturating_add((rank.saturating_sub(15) as u64).saturating_mul(15_000_000))
+        });
     let rem_stage = stage_cap.saturating_sub(exp);
     let mut need = rem_today.min(rem_stage);
     if need == 0 {

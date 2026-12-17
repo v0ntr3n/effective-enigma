@@ -30,7 +30,7 @@ pub(super) fn try_handle(env: &mut WorldRpcEnv<'_>) -> Option<WorldRpcOutput> {
                 .and_then(Value::as_i64)
                 .unwrap_or(1)
                 .clamp(1, 5) as u32;
-            let day_key = now_ts.saturating_add(7 * 3_600) / 86_400;
+            let day_key = gserver_player::logical_day_index(now_ts);
             let mut err_out: Option<&'static str> = None;
             let mut_res = env.store.mutate_player(uid, now_ts, |p| {
                 let mut st = load_hero_legend_copy_state(Some(p), day_key);
@@ -106,7 +106,7 @@ pub(super) fn try_handle(env: &mut WorldRpcEnv<'_>) -> Option<WorldRpcOutput> {
             }
             let box_idx = box_idx_i64 as u32;
             let need_stars = (box_idx + 1) * 3;
-            let day_key = now_ts.saturating_add(7 * 3_600) / 86_400;
+            let day_key = gserver_player::logical_day_index(now_ts);
             let mut err_out: Option<&'static str> = None;
             let mut_res = env.store.mutate_player(uid, now_ts, |p| {
                 let mut st = load_hero_legend_copy_state(Some(p), day_key);
@@ -153,7 +153,7 @@ pub(super) fn try_handle(env: &mut WorldRpcEnv<'_>) -> Option<WorldRpcOutput> {
             if !(1..=9999).contains(&chap_id) || !(1..=10).contains(&(strongh_id % 100)) {
                 return Some(err_reply(req, "invalid_stronghold_id", now_i64));
             }
-            let day_key = now_ts.saturating_add(7 * 3_600) / 86_400;
+            let day_key = gserver_player::logical_day_index(now_ts);
             let mut err_out: Option<&'static str> = None;
             let mut_res = env.store.mutate_player(uid, now_ts, |p| {
                 let mut st = load_hero_legend_copy_state(Some(p), day_key);

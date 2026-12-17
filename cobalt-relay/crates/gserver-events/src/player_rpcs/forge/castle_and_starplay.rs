@@ -310,7 +310,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
         }
 
         "soulGeneral.getInfo" => ctx.read_profile(|p| {
-            let today_key = (now_ts + 7 * 3600) / 86_400;
+            let today_key = gserver_player::logical_day_index(now_ts);
             let st = p.va_config.get("soul_general").and_then(PlayerJson::as_object);
             let get_i32 = |k: &str, def: i64| {
                 st.and_then(|m| m.get(k)).and_then(PlayerJson::as_i64).unwrap_or(def) as i32
@@ -329,7 +329,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
 
         "soulGeneral.refresh" => ctx.mutate_sync_user(
             |p| {
-                let today_key = (now_ts + 7 * 3600) / 86_400;
+                let today_key = gserver_player::logical_day_index(now_ts);
                 let mut st = p
                     .va_config
                     .get("soul_general")
@@ -392,7 +392,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
             let add_n = arg_i64(req, 0).unwrap_or(1).clamp(1, 50) as u32;
             ctx.mutate_sync_user(
                 |p| {
-                    let today_key = (now_ts + 7 * 3600) / 86_400;
+                    let today_key = gserver_player::logical_day_index(now_ts);
                     let mut st = p
                         .va_config
                         .get("soul_general")
@@ -456,7 +456,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 .unwrap_or_else(|| Value::String(String::new()));
             ctx.mutate_sync(
                 |p| {
-                    let today_key = (now_ts + 7 * 3600) / 86_400;
+                    let today_key = gserver_player::logical_day_index(now_ts);
                     let mut st = p
                         .va_config
                         .get("soul_general")

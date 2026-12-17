@@ -1,5 +1,7 @@
 //! Unified UTC+7 daily rollover coordinator across all [`GameplayEngine`] subsystems.
 
+use gserver_player::LogicalClock;
+
 use crate::mail::RewardEntry;
 use crate::protocol::PushPacket;
 
@@ -31,7 +33,13 @@ impl GameplayEngine {
     /// Also delivers visible new-day Arena daily rank rewards (`source = 3`) into the
     /// Reward Center (`reward.getRewardList`) and linked System Mail, returning push packets
     /// so an online client's `Lĩnh Thưởng` red dot lights up immediately.
-    pub fn rollover_player_daily(&mut self, uid: u64, is_tm: bool, now_ts: u64) -> Vec<PushPacket> {
+    pub fn rollover_player_daily_at(
+        &mut self,
+        uid: u64,
+        is_tm: bool,
+        clock: LogicalClock,
+    ) -> Vec<PushPacket> {
+        let now_ts = clock.unix_ts();
         let player_level = self
             .players_map(is_tm)
             .get(&uid)
@@ -87,5 +95,10 @@ impl GameplayEngine {
             0,
             now_ts,
         )
+    }
+
+    /// Executes an atomic, idempotent UTC+7 daily rollover using a Unix timestamp.
+    pub fn rollover_player_daily(&mut self, uid: u64, is_tm: bool, now_ts: u64) -> Vec<PushPacket> {
+        self.rollover_player_daily_at(uid, is_tm, LogicalClock::from_unix_ts(now_ts))
     }
 }

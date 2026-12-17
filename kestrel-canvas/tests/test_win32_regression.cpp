@@ -1474,6 +1474,22 @@ bool testUiDevToolsServerLoopbackHttpNdjsonAndAsyncSettle() {
     REQUIRE_TRUE(rn > 0);
     REQUIRE_TRUE(std::string(rbuf, static_cast<std::size_t>(rn)).find("\"settled\":true") != std::string::npos);
 
+    // Verify native C++ get_lua_ref_stats / gc_and_count_refs JSON-RPC reports toluafix_refid_ptr_mapping count & memory KB
+    REQUIRE_EQ(luaL_dostring(L,
+        "local reg = debug.getregistry()\n"
+        "reg['toluafix_refid_ptr_mapping'] = { [1] = {}, [2] = {}, [3] = {} }\n"
+        "reg['toluafix_refid_function_mapping'] = { [10] = function() end }\n"), 0);
+    REQUIRE_TRUE(sendAllSocket(rpcSock.fd, "{\"id\":5,\"method\":\"get_lua_ref_stats\",\"params\":{}}\n"));
+    srv.pollMainThread(L);
+    std::memset(rbuf, 0, sizeof(rbuf));
+    const auto refN = ::recv(rpcSock.fd, rbuf, sizeof(rbuf) - 1, 0);
+    REQUIRE_TRUE(refN > 0);
+    const std::string refResp(rbuf, static_cast<std::size_t>(refN));
+    REQUIRE_TRUE(refResp.find("\"id\":5") != std::string::npos);
+    REQUIRE_TRUE(refResp.find("\"toluafix_refid_ptr_count\":3") != std::string::npos);
+    REQUIRE_TRUE(refResp.find("\"toluafix_refid_func_count\":1") != std::string::npos);
+    REQUIRE_TRUE(refResp.find("\"lua_memory_kb\":") != std::string::npos);
+
     REQUIRE_TRUE(sendAllSocket(rpcSock.fd, "{\"id\":9,\"method\":\"quit\",\"params\":{\"code\":7}}\n"));
     srv.pollMainThread(L);
     int exitCode = 0;

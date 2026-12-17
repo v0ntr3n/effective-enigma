@@ -935,18 +935,15 @@ impl PlayerProfile {
                             && c.is_lock == 0
                             && !self.formation.is_hero_deployed(cid)
                     })
-                    .map(|(&cid, c)| {
-                        (
-                            c.level,
-                            c.evolve_level,
-                            c.upgrade_level,
-                            c.awake_rank,
-                            cid,
-                        )
-                    })
+                    .map(|(&cid, c)| (c.level, c.evolve_level, c.upgrade_level, c.awake_rank, cid))
                     .collect();
                 candidates.sort_unstable();
-                step_dups.extend(candidates.into_iter().take(need_dup).map(|(_, _, _, _, cid)| cid));
+                step_dups.extend(
+                    candidates
+                        .into_iter()
+                        .take(need_dup)
+                        .map(|(_, _, _, _, cid)| cid),
+                );
                 if step_dups.len() < need_dup {
                     if cur_ev == old_ev {
                         return Err(PlayerError::InvalidParameter(format!(

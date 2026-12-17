@@ -1,6 +1,7 @@
 //! ServerWorld O(1) lazy UTC+7 daily rollover coordinator (Mainline + Time Machine).
 
 use gserver_gameplay::state_sync::dto_to_amf3;
+use gserver_player::LogicalClock;
 use gserver_protocol::S2cEnvelope;
 
 use super::{ServerWorld, WorldInner};
@@ -18,12 +19,13 @@ impl ServerWorld {
         is_tm_realm: bool,
         now_ts: u64,
     ) -> Vec<S2cEnvelope> {
+        let clock = LogicalClock::from_unix_ts(now_ts);
         let prev_scope = guard.store.is_tm_scope();
         guard.store.set_tm_scope(is_tm_realm);
         let needs_rollover = guard
             .store
             .get_player(uid)
-            .is_some_and(|p| p.needs_daily_rollover(now_ts));
+            .is_some_and(|p| p.needs_daily_rollover_at(clock));
         if !needs_rollover {
             guard.store.set_tm_scope(prev_scope);
             return Vec::new();
@@ -44,7 +46,7 @@ impl ServerWorld {
         let now_i64 = now_ts as i64;
         let gp_pushes = guard
             .gameplay
-            .rollover_player_daily(uid, is_tm_realm, now_ts);
+            .rollover_player_daily_at(uid, is_tm_realm, clock);
         let mut out_pushes: Vec<S2cEnvelope> = gp_pushes
             .into_iter()
             .map(|pkt| {
@@ -80,7 +82,7 @@ impl ServerWorld {
             ..
         } = *guard;
         let _ = store.mutate_player_in_place(uid, now_ts, |profile| {
-            profile.rollover_daily_if_needed(now_ts);
+            profile.rollover_daily_at(clock);
             if let gserver_player::JsonValue::Object(mut cp_map) = copy_prog {
                 if is_tm_realm {
                     let mut tm_only = std::collections::BTreeMap::new();

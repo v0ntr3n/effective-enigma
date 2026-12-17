@@ -14,3 +14,6 @@ workspace = true
 flate2 = { workspace = true }
 md-5 = { workspace = true }
 rustc-hash = { workspace = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }

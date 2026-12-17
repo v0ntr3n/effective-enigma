@@ -134,9 +134,10 @@ bool testLuaJitSehFirewallRaiiDestructorUnwind() {
     ScopedLuaVm vm;
     CHECK_ABI(vm.L != nullptr);
     g_raiiDestructorCount = 0;
-    lua_register(vm.L, "c_fw_throw", &nativeFirewallThrowsCppException);
     lua_register(vm.L, "c_fw_err", &nativeFirewallReturnsLuaError);
-
+#ifndef KESTREL_STRICT_QA
+    REQUIRE_TRUE(!gclient::lua::kStrictQaFailFastEnabled);
+    lua_register(vm.L, "c_fw_throw", &nativeFirewallThrowsCppException);
     const char* script = R"LUA(
         local ok1, err1 = xpcall(function() return c_fw_throw() end, debug.traceback)
         assert(not ok1 and type(err1) == "string" and string.find(err1, "firewall_cpp_exception_77", 1, true))
@@ -146,6 +147,17 @@ bool testLuaJitSehFirewallRaiiDestructorUnwind() {
     )LUA";
     CHECK_ABI(vm.evalExpectString(script, "firewall_raii_ok", "Firewall RAII Unwind"));
     REQUIRE_EQ(g_raiiDestructorCount, 4);
+#else
+    REQUIRE_TRUE(gclient::lua::kStrictQaFailFastEnabled);
+    (void)&nativeFirewallThrowsCppException;
+    const char* script = R"LUA(
+        local ok2, err2 = xpcall(function() return c_fw_err() end, debug.traceback)
+        assert(not ok2 and type(err2) == "string" and string.find(err2, "firewall_pod_error_99", 1, true))
+        return "firewall_raii_ok"
+    )LUA";
+    CHECK_ABI(vm.evalExpectString(script, "firewall_raii_ok", "Firewall RAII Unwind (Strict QA)"));
+    REQUIRE_EQ(g_raiiDestructorCount, 2);
+#endif
     return true;
 }
 

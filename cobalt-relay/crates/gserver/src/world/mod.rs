@@ -5,7 +5,6 @@
 use std::collections::{BTreeMap, HashMap};
 use std::sync::atomic::{AtomicU16, Ordering};
 use std::sync::{Arc, Weak};
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use arc_swap::ArcSwap;
 use parking_lot::{Mutex as FastMutex, RwLock as FastRwLock};
@@ -20,7 +19,9 @@ use gserver_events::world_rpcs::{HeroEvalEntry, SecondaryGatewayGrant};
 use gserver_gameplay::engine::GameplayEngine;
 use gserver_gameplay::state_sync::player_json_to_dto;
 use gserver_http::{AccountPersistence, MapiService, PersistedAccount, RoleSummary};
-use gserver_player::{Account, PlayerProfile, PlayerStore, SqliteFlushHandle};
+use gserver_player::{
+    Account, FlushBarrierReceiver, LogicalClock, PlayerProfile, PlayerStore, SqliteFlushHandle,
+};
 use gserver_protocol::{RpcRequest, S2cEnvelope, ServerTxEncoder, Value};
 
 use crate::config::DaemonConfig;
@@ -176,10 +177,7 @@ impl ServerWorld {
         };
 
         let mut gameplay = GameplayEngine::new(0x4F4D_4733_515F_564E);
-        let boot_ts = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map(|d| d.as_secs())
-            .unwrap_or(1_796_000_000);
+        let boot_ts = LogicalClock::from_system_time().unix_ts();
         // Seed & hydrate the full 77-event catalog directly from Turso `events_catalog` SQL table
         // (Turso-only: never writes redundant `events_db.json` or `events_db.tsv` files to disk).
         sync_events_catalog_from_turso(&store, &mut gameplay, boot_ts);
@@ -291,10 +289,22 @@ impl ServerWorld {
         self.bxh_snapshot.load()
     }
 
+    /// Enqueues an explicit SQLite WAL `FlushBarrier` without acquiring `world.inner.lock()`.
+    pub fn enqueue_flush_barrier(&self) -> Result<FlushBarrierReceiver, String> {
+        self.db_flush
+            .enqueue_flush_barrier()
+            .map_err(|e| e.to_string())
+    }
+
+    /// Blocks on an explicit SQLite WAL `FlushBarrier` without acquiring `world.inner.lock()`.
+    pub fn flush_barrier(&self) -> Result<(), String> {
+        self.db_flush.flush_barrier().map_err(|e| e.to_string())
+    }
+
     /// Synchronously flushes all pending async write-behind mutations to SQLite without
     /// acquiring `world.inner.lock()`.
     pub fn flush_persistence(&self) -> Result<(), String> {
-        self.db_flush.flush_sync().map_err(|e| e.to_string())
+        self.flush_barrier()
     }
 
     /// Atomically publishes a refreshed BXH leaderboard snapshot without blocking RPC readers.
@@ -308,10 +318,7 @@ impl ServerWorld {
     }
 
     pub fn now_unix_secs() -> u64 {
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map(|d| d.as_secs())
-            .unwrap_or(1_795_500_500)
+        LogicalClock::from_system_time().unix_ts()
     }
 
     pub fn online_player_count(&self) -> usize {

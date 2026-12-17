@@ -91,7 +91,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
         }
 
         "collection.like" => {
-            let today = (now_ts + 7 * 3600) / 86_400;
+            let today = gserver_player::logical_day_index(now_ts);
             let target_uid = arg_i64(req, 0).filter(|&v| v > 0).map(|v| v as u64);
             let res = ctx.mutate_sync(
                 |p| {
@@ -143,12 +143,12 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
         }
 
         "praise.getPraiseInfo" => {
-            let today = (now_ts + 7 * 3600) / 86_400;
+            let today = gserver_player::logical_day_index(now_ts);
             ctx.read_profile(|p| build_praise_info_amf3(p, today))
         }
 
         "praise.doPraise" | "praise.doPraiseFPFF" | "praise.doPraiseWFF" => {
-            let today = (now_ts + 7 * 3600) / 86_400;
+            let today = gserver_player::logical_day_index(now_ts);
             let is_cross = m != "praise.doPraise";
             let para_type = if is_cross {
                 "all_platform".to_owned()
