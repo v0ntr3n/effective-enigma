@@ -92,12 +92,12 @@ function onTransferYanWu(a,b,c,d,e)local f=g.mainData.heroFormationData:getHeroI
 getShowAttrMap(f)local i=g.mainData.heroFormationData:getSoulJadeInfo(d)local j=g.mainData.heroFormationData:getSoulJadeInfo(
 e)local k=i:getItem(1)i:removeItem(1)j:addItem(k,1)local l=FormationTipUtil:getHeroAttrChange(h,f)g.tipsManager:
 showAttributeChangeTips{attr=l,gap=-50}FormationTipUtil:showFcTip()local m={}m[1]=k sendNotification(g.noteConst.
-HERO_TRANSFER_HUNYU_OK,m)end function sendReinforceYanWu(a,b,c)if not a:checkCanProgressSoulStone(b,true)then return end if b
-:isReinforceLimit()then g.alertSuspend:showAlert(lang"hero_spirit_12")return end g.network:sendMsg(g.netConst.
-CS_SOULJADE_UPGRADE,function(d,e)a:onReinforceSoulStone(d,e,b,c)end,{b.id})end function onReinforceSoulStone(a,b,c,d,e)local
+HERO_TRANSFER_HUNYU_OK,m)end function sendReinforceYanWu(a,b,c,st)if not a:checkCanProgressSoulStone(b,true)then return end if b
+:isReinforceLimit()then g.alertSuspend:showAlert(lang"hero_spirit_12")return end local args={b.id}if st and st>1 then args={b.id,st}end g.network:sendMsg(g.netConst.
+CS_SOULJADE_UPGRADE,function(d,e)a:onReinforceSoulStone(d,e,b,c)end,args)end function onReinforceSoulStone(a,b,c,d,e)local
 f=g.databaseManager.hunyuInfoReader:getAdvanceCoin(d.templateId,d.reinforce_level)g.spendManager:spendByInfo(g.priceTypeConst
 .COPPER,f)local h=false local i,j=nil,nil if d.formationPos and d.formationPos~=0 then h=true end if h then i=g.mainData.
-heroFormationData:getHeroInfo(d.formationPos)j=AttrCalculateUtil:getShowAttrMap(i)end d:setReinforceLevel(d.reinforce_level+1
+heroFormationData:getHeroInfo(d.formationPos)j=AttrCalculateUtil:getShowAttrMap(i)end local nlv=(type(b)=="table"and tonumber(b.level))or(d.reinforce_level+1)d:setReinforceLevel(nlv
 )if h then local k=g.mainData.heroFormationData:getSoulJadeInfo(d.formationPos)k:setCalculateFlag()end if i then local l=
 FormationTipUtil:getHeroAttrChange(j,i)g.tipsManager:showAttributeChangeTips{attr=l,gap=-50}FormationTipUtil:showFcTip()end
 local m={}m.item=d if e then e()end sendNotification(g.noteConst.HUNYU_REINFORCE_OK,m)end function soulStoneXiLian(a,b,c)if
@@ -105,8 +105,8 @@ not a:checkWashSoulStone(b,true)then return end g.network:sendMsg(g.netConst.CS_
 end,{b.id},c~=nil)end function onXiLian(a,b,c,d)local e=false local f,h=nil,nil if c.formationPos and c.formationPos~=0 then
 e=true end if e then f=g.mainData.heroFormationData:getHeroInfo(c.formationPos)end c:setWashAttr(b.wash_attr)if e then g.
 mainData.heroFormationData:calSoulJadePow(c.soul_jade_qi,b.soul_jade_qi)end c.soul_jade_qi=b.soul_jade_qi local i=clone(c.
-halo_arr)local j=clone(b.halo_attr)a:showHaloTips(i,j)c:setHaloAttr(b.halo_attr)c:addWashNum()if e then local k=g.mainData.
-heroFormationData:getSoulJadeInfo(c.formationPos)k:setCalculateFlag()end if f then FormationTipUtil:showFcTip()end if type(d)
+halo_arr)local j=clone(b.halo_attr)if type(d)~="function"then a:showHaloTips(i,j)end c:setHaloAttr(b.halo_attr)c:addWashNum()if e then local k=g.mainData.
+heroFormationData:getSoulJadeInfo(c.formationPos)k:setCalculateFlag()end if f and type(d)~="function"then FormationTipUtil:showFcTip()end if type(d)
 =="function"then d()end sendNotification(g.noteConst.HUNYU_WASH_UPDATE)end _B(_M,"showHaloTips",7778)function
 lockXiLianField(a,b,c,d)local e=b:getWashIndex(c)g.network:sendMsg(g.netConst.CS_SOULJADE_WASH_LOCK,function(e,f)if e=="ok"
 then a:onLockFunc(b,c,d)end end,{b.id,e})end function onLockFunc(a,b,c,d)b:setWashLockState(c,true)if type(d)=="function"then
@@ -476,7 +476,7 @@ _RM"heroSoulJade.component.SoulStoneAttCell"AdvancedCostCell=_RM"heroSoulJade.co
 HUNYU_REINFORCE_OK,a)removeNotification(g.noteConst.BAG_DATA_CHANGE,a)end _B(_M,"bagUpdate",1034,"update",706,"reinforceOk",
 2770,"setItem",1234,"_refreshLayout",7436)function setCost(a,b)b=b or false a.panel:getUIByName("Label_levelMax"):setVisible(
 b)local c=a.panel:getUIByName("Panel_cost")local d=a.panel:getUIByName("Image_bg2")if b then c:setVisible(false)d:setVisible(
-false)a._button_yanghun:setVisible(false)else c:setVisible(true)d:setVisible(true)a._button_yanghun:setVisible(true)end if b
+false)a._button_yanghun:setVisible(false)if a._button_quick then a._button_quick:setVisible(false)end else c:setVisible(true)d:setVisible(true)a._button_yanghun:setVisible(true)if a._button_quick then a._button_quick:setVisible(true)end end if b
 then a._itemListView:resetData({})else local e=a._item["templateId"]local f=a._item["reinforce_level"]local h=g.
 databaseManager.hunyuInfoReader:getAdvanceCoin(e,f)local i=a.panel:getUIByName("Label_cost")i:setText(h)local j=g.
 databaseManager.hunyuInfoReader:getAdvanceItems(e,f)i={}for k,l in ipairs(j)do i[k]={id=l["id"],num=l["num"],item=a._item}end
@@ -487,7 +487,7 @@ _nextLvLbl=a.panel:getUIByName("Label_next_level")a._strengthLvLimitLbl=a.panel:
 getUIByName("Label_levelMax"):setText(lang("ui_4020"))a._listView=ListViewWithBaseCellAdapter:new()a._listView:regUI(a.panel:
 getUIByName("ListView_att"),SoulStoneAttCell,45,5,1,180,0)a._itemListView=ListViewWithBaseCellAdapter:new()a._itemListView:
 regUI(a.panel:getUIByName("ListView_item"),AdvancedCostCell,215)a._button_yanghun=a.panel:getUIByName("Button_advance")a.
-_button_yanghun:setTitleText(lang("translate_825"))a._button_yanghun:enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true)end _B(_M,
+_button_yanghun:setTitleText(lang("translate_825"))a._button_yanghun:enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true)local qb=a._button_yanghun:clone()if qb then local bx,by=a._button_yanghun:getPosition()a._button_yanghun:setPosition(ccp(bx-105,by))qb:setName("Button_quick_advance")qb:setPosition(ccp(bx+105,by))qb:setTitleText("Tăng nhanh")qb:enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true)qb:setTouchEnabled(true)qb:addTouchEventListener(function(s,ev)if ev==TOUCH_EVENT_ENDED then a._proxy:sendReinforceYanWu(a._item,function()a:playAdvanceCostFlyEffect()end,10)end end)a._button_yanghun:getParent():addChild(qb)a._button_quick=qb end end _B(_M,
 "_lvUpHandler",7813,"getShowAttrData",36,"createEventTable",2596,"createTabSound",1918,"dispose",5501,"upToTopLayer",132,
 "playAdvanceCostFlyEffect",7880)end)_R("game/modules/heroSoulJade/component/SoulStoneSuccinctCell",function(...)module(...,
 _SU"BaseListViewCell",_PS)SoulStoneProxy=_RM"heroSoulJade.SoulStoneProxy"UIEffectUtil=_RU"UIEffectUtil"SoulStoneConst=_RM
@@ -533,7 +533,7 @@ _itemListView=ListViewWithBaseCellAdapter:new()a._itemListView:regUI(a.panel:get
 215)a._label_add=a.panel:getUIByName("Label_jia_value")a._label_reduce=a.panel:getUIByName("Label_jian_value")a._label_color=
 a.panel:getUIByName("Label_color")a._button_auto=a.panel:getUIByName("Button_auto")end _B(_M,"_initRedPoint",2587,
 "_lvUpHandler",7245,"_directWash",4761,"_autoWash",6818)function startAutoWash(a)a._autoWashCb=function()g.util:
-performWithDelay(a._button_auto,function()a:_autoWashLvUpHandler(a.needQuality,a._autoWashCb)end,1)end local b=function(b)a.
+performWithDelay(a._button_auto,function()a:_autoWashLvUpHandler(a.needQuality,a._autoWashCb)end,0.03)end local b=function(b)a.
 needQuality=b a:_autoWashLvUpHandler(-1,a._autoWashCb)a._isAotoWash=true a._button_auto:setTitleText(lang("translate_3909"))
 end g.moduleManager.open(g.panelNameConst.soulJadeChoosePanel,b)end _B(_M,"_autoWashLvUpHandler",6735,"stopAutoWash",4066,
 "getShowAttrData",36,"createEventTable",5214,"createTabSound",4367,"dispose",5729,"upToTopLayer",132,"removeAllItems",1300)
