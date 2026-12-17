@@ -211,7 +211,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                         "greatSeal.addStar" => {
                             let st =
                                 entry.get("star").and_then(PlayerJson::as_i64).unwrap_or(0) as u32;
-                            if st >= 10 {
+                            if st >= 15 {
                                 return Err(PlayerError::InvalidParameter("seal_star_max".into()));
                             }
                             let need = st.saturating_add(1).saturating_mul(50);

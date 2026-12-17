@@ -740,7 +740,12 @@ pub fn treasure_advance_cost(cur_level: u32) -> Option<(u32, u32, u64)> {
 
 /// Authentic Awake (Jewel) progress cost `(dup_cnt, stone_10014_cnt, copper)` for `cur_level` (0-based).
 pub fn awake_progress_cost(quality: u8, cur_level: u32) -> Option<(u32, u32, u64)> {
-    let max_lv = if quality >= 6 { 40 } else { 30 };
+    let max_lv = match quality {
+        0..=4 => 30,
+        5 => 45,
+        6 => 60,
+        _ => 100,
+    };
     if cur_level >= max_lv {
         return None;
     }
@@ -758,7 +763,7 @@ pub fn awake_progress_cost(quality: u8, cur_level: u32) -> Option<(u32, u32, u64
         _ => 5_000,
     };
     let dup_cnt = if step_idx >= 10 {
-        (step_idx - 5) / 5
+        ((step_idx - 5) / 5).min(3)
     } else {
         0
     };

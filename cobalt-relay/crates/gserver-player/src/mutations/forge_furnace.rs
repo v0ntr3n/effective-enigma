@@ -1494,7 +1494,7 @@ impl PlayerProfile {
             ));
         }
         let snap = self.require_item_class(item_id, ItemClass::Spirit, "reinforce_spirit_vnsg2")?;
-        if va_u32(&snap, "reinforce_level", 1) >= 60 {
+        if va_u32(&snap, "reinforce_level", 1) >= 100 {
             return Err(PlayerError::InvalidParameter("spirit_max_level".into()));
         }
 

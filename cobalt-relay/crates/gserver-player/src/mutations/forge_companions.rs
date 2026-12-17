@@ -382,7 +382,7 @@ impl PlayerProfile {
             "upgrade_star_god_animal_vnsg2",
         )?;
         let cur_star = va_u32(&snap, "star_level", 0);
-        if cur_star >= 10 {
+        if cur_star >= 15 {
             return Err(PlayerError::InvalidParameter("god_animal_star_max".into()));
         }
         // Authentic item.db::item_godAnimal.star_cost (18005 + Copper)
@@ -456,7 +456,7 @@ impl PlayerProfile {
         let quality = gserver_data::AuthenticGameDb::global()
             .equips
             .get(&snap.item_template_id)
-            .map_or(5, |r| r.quality);
+            .map_or(6, |r| r.quality);
         let cur_p = va_u32(&snap, "progress_level", 0);
         let Some((first_dup, first_stone, first_copper)) =
             gserver_data::equip_progression::awake_progress_cost(quality, cur_p)

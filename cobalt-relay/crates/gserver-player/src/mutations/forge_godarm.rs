@@ -111,7 +111,7 @@ impl PlayerProfile {
             }
             GodArmAction::Evolve => {
                 let cur_prog = va_u32(&snap, "progress_level", 0);
-                if cur_prog >= 20 {
+                if cur_prog >= 50 {
                     return Err(PlayerError::InvalidParameter("godarm_evolve_max".into()));
                 }
                 let need_19008 = cur_prog.saturating_add(1).saturating_mul(200);

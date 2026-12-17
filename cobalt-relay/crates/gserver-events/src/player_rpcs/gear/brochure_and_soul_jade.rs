@@ -542,7 +542,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                     .and_then(|g| g.get(&gift_id))
                     .and_then(PlayerJson::as_u64)
                     .unwrap_or(0) as u32;
-                if cur_lv >= 20 {
+                if cur_lv >= 50 {
                     return Err(PlayerError::InvalidParameter("qi_gift_max".into()));
                 }
                 let need_qi = cur_lv.saturating_add(1).saturating_mul(50);

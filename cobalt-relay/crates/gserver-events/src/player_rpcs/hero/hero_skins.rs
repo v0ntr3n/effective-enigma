@@ -310,7 +310,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                         .get("start_lv")
                         .and_then(PlayerJson::as_u64)
                         .unwrap_or(0) as u32;
-                    if cur_star >= 5 {
+                    if cur_star >= 10 {
                         return Err(PlayerError::InvalidParameter("skin_max_star".into()));
                     }
                     let cur_num = entry.get("num").and_then(PlayerJson::as_u64).unwrap_or(0) as u32;
