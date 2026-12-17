@@ -48,7 +48,7 @@ SOUND_CHANGE_PAGE_BTN)a._listViewPageAdapter=ListViewWithPageNavigatorAdapter:ne
 ListView_material,a._pageNavigator,1,EquipmentStoreMateriaCell,390)a._listViewPageAdapter:setTouchMovedEnabled(false)a.
 _listViewPageAdapter:regCb(function()if a.proxy.currentSelectItem then a.proxy.currentSelectItem=nil a:refreshSelectItem()end
 end)a.Label_select_tips_1:setText("0/0")g.util.addLabelStroke(a.Label_arsenal_lv_num,ccc3(0x42,0x1f,0x1b))end function
-addEffect(a,b)local c=g.mainData.equipmentStoreData:getDbDataById(g.mainData.equipmentStoreData.curDbId)local d=ImageView:
+addEffect(a,b)local c=g.mainData.equipmentStoreData:getDbDataById(g.mainData.equipmentStoreData.curDbId)if not c then return end a.Panel_arsenal_list:removeAllChildrenWithCleanup(true)local d=ImageView:
 create()d:loadTexture(string.format("res/gameImage/arms_lh/%s.png",c.arms_lh))a.Panel_arsenal_list:addChild(d)end function
 cellCreaterFunc(a)local b=g.mainData.equipmentStoreData if b:isNextAdavance()then local c=EquipmentStoreGiftCell:new()c:
 setCellType("EquipmentStoreGiftCell")return c else local d=EquipmentStoreAttrCell:new()d:setCellType("EquipmentStoreAttrCell"

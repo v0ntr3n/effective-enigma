@@ -223,46 +223,103 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
         | "bingshu.unload"
         | "bingshu.reborn" => handle_bing_collection_rpc(ctx, req, m, "bingshu_state"),
 
-        // --- ArmHouse (Võ Khố) ---
+        // --- ArmHouse (Kho Quân Nhu / Võ Khố) ---
         "armHouse.getInfo" => ctx.read_profile(|p| {
+            let today_key = (now_ts + 7 * 3600) / 86_400;
             let st = p.va_config.get("arm_house").and_then(PlayerJson::as_object);
-            let get_i = |k: &str| st.and_then(|s| s.get(k)).and_then(PlayerJson::as_i64).unwrap_or(0) as i32;
-            vmap!("exp" => get_i("exp"), "rank" => get_i("rank"), "todayExp" => get_i("todayExp"))
+            let get_u = |k: &str| st.and_then(|s| s.get(k)).and_then(PlayerJson::as_u64).unwrap_or(0);
+            let saved_day = get_u("day_key");
+            let today_exp = if saved_day == today_key { get_u("todayExp") } else { 0 };
+            vmap!("exp" => get_u("exp"), "rank" => get_u("rank") as i32, "todayExp" => today_exp)
         }),
 
         "armHouse.checkUseful" => rpc_ok(Value::Bool(true)),
 
-        "armHouse.getOneKeyLvUpItem" => rpc_ok(Value::empty_array()),
+        "armHouse.getOneKeyLvUpItem" => ctx.read_profile(|p| {
+            let today_key = (now_ts + 7 * 3600) / 86_400;
+            let st = p.va_config.get("arm_house").and_then(PlayerJson::as_object);
+            let get_u = |k: &str| st.and_then(|s| s.get(k)).and_then(PlayerJson::as_u64).unwrap_or(0);
+            let exp = get_u("exp");
+            let rank = get_u("rank") as usize;
+            let today_exp = if get_u("day_key") == today_key { get_u("todayExp") } else { 0 };
+            let (use_items, _) = plan_arm_house_onekey(p, exp, rank, today_exp);
+            if use_items.is_empty() {
+                vmap!("ret" => 1i32)
+            } else {
+                let m: Vec<(String, Value)> = use_items
+                    .into_iter()
+                    .map(|(tid, cnt)| (tid.to_string(), Value::Int(cnt as i32)))
+                    .collect();
+                vmap!("ret" => 0i32, "useItem" => Value::Array { assoc: m, dense: Vec::new() })
+            }
+        }),
 
         "armHouse.levelUp" | "armHouse.onekeyLvUp" | "armHouse.forceLvUp" | "armHouse.rankUp" => {
-            ctx.mutate_sync_user(
+            let today_key = (now_ts + 7 * 3600) / 86_400;
+            let arg0 = arg_i64(req, 0).unwrap_or(1).max(1) as usize;
+            let arg1 = arg_i64(req, 1).unwrap_or(1).max(1) as u32;
+            ctx.mutate_sync(
                 |p| {
                     let mut st = p.va_config.get("arm_house").and_then(PlayerJson::as_object).cloned().unwrap_or_default();
                     let mut exp = st.get("exp").and_then(PlayerJson::as_u64).unwrap_or(0);
-                    let mut rank = st.get("rank").and_then(PlayerJson::as_u64).unwrap_or(0) as u32;
-                    let mut today = st.get("todayExp").and_then(PlayerJson::as_u64).unwrap_or(0);
-                    if m == "armHouse.rankUp" {
-                        p.consume_currency(
-                            CurrencyType::Copper,
-                            u64::from(rank + 1).saturating_mul(25_000),
-                            now_ts,
-                        )?;
-                        rank = rank.saturating_add(1).min(50);
+                    let mut rank = st.get("rank").and_then(PlayerJson::as_u64).unwrap_or(0) as usize;
+                    let saved_day = st.get("day_key").and_then(PlayerJson::as_u64).unwrap_or(0);
+                    let mut today = if saved_day == today_key {
+                        st.get("todayExp").and_then(PlayerJson::as_u64).unwrap_or(0)
                     } else {
-                        let gain = if m == "armHouse.onekeyLvUp" { 1000 } else { 200 };
-                        p.consume_currency(CurrencyType::Copper, (gain / 200) * 10_000, now_ts)?;
-                        exp = exp.saturating_add(gain);
-                        today = today.saturating_add(gain);
+                        0
+                    };
+                    let mut delta = BagDelta::new();
+                    let mut exp_add: u64 = 0;
+                    if m == "armHouse.rankUp" {
+                        if rank >= 100 {
+                            return Err(PlayerError::InvalidParameter("arm_house_max_rank".into()));
+                        }
+                        if rank < ARM_HOUSE_STAGE_19091_COSTS.len() {
+                            let need = ARM_HOUSE_STAGE_19091_COSTS[rank];
+                            delta.merge(p.remove_item_by_template_with_delta(19_091, need)?.1);
+                        } else {
+                            p.consume_currency(CurrencyType::Copper, 500_000, now_ts)?;
+                        }
+                        rank += 1;
+                    } else if m == "armHouse.onekeyLvUp" {
+                        let (use_items, total_gain) = plan_arm_house_onekey(p, exp, rank, today);
+                        if use_items.is_empty() {
+                            return Ok((delta, (1i32, 0u64)));
+                        }
+                        for (tid, cnt) in use_items {
+                            delta.merge(p.remove_item_by_template_with_delta(tid, cnt)?.1);
+                        }
+                        exp_add = total_gain;
+                        exp = exp.saturating_add(exp_add);
+                        today = today.saturating_add(exp_add).min(ARM_HOUSE_DAILY_EXP_LIMIT);
+                    } else {
+                        let (tid, unit_exp) = ARM_HOUSE_LEVEL_COSTS
+                            .get(arg0.saturating_sub(1))
+                            .copied()
+                            .unwrap_or((19_090, 100));
+                        let cnt = if m == "armHouse.forceLvUp" { 1 } else { arg1 };
+                        delta.merge(p.remove_item_by_template_with_delta(tid, cnt)?.1);
+                        let raw_gain = u64::from(cnt).saturating_mul(unit_exp);
+                        let rem_today = ARM_HOUSE_DAILY_EXP_LIMIT.saturating_sub(today);
+                        exp_add = if m == "armHouse.forceLvUp" { raw_gain.min(rem_today) } else { raw_gain };
+                        exp = exp.saturating_add(exp_add);
+                        today = today.saturating_add(exp_add).min(ARM_HOUSE_DAILY_EXP_LIMIT);
                     }
                     st.insert("exp".into(), PlayerJson::from(exp));
-                    st.insert("rank".into(), PlayerJson::from(rank));
+                    st.insert("rank".into(), PlayerJson::from(rank as u64));
                     st.insert("todayExp".into(), PlayerJson::from(today));
+                    st.insert("day_key".into(), PlayerJson::from(today_key));
                     p.va_config.insert("arm_house".into(), PlayerJson::Object(st));
                     p.recalculate_fight_force();
-                    Ok((exp, rank, today))
+                    Ok((delta, (0i32, exp_add)))
                 },
-                |_, (exp, rank, today)| {
-                    vmap!("exp" => exp, "rank" => rank as i32, "todayExp" => today)
+                |_, (ret_code, exp_add)| {
+                    if m == "armHouse.onekeyLvUp" {
+                        vmap!("ret" => ret_code, "expAdd" => exp_add)
+                    } else {
+                        Value::String("ok".into())
+                    }
                 },
             )
         }
@@ -496,4 +553,65 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
         }
         _ => None,
     }
+}
+
+const ARM_HOUSE_DAILY_EXP_LIMIT: u64 = 10_000_000;
+const ARM_HOUSE_STAGE_19091_COSTS: [u32; 15] = [10, 20, 25, 35, 45, 50, 60, 65, 75, 85, 90, 100, 105, 115, 125];
+const ARM_HOUSE_STAGE_CUM_EXP: [u64; 16] = [
+    695_000, 2_135_000, 4_330_000, 7_315_000, 11_115_000, 15_760_000, 21_270_000, 27_680_000,
+    35_020_000, 43_300_000, 52_560_000, 62_835_000, 74_150_000, 86_530_000, 100_000_000, 113_705_000,
+];
+const ARM_HOUSE_LEVEL_COSTS: [(u32, u64); 67] = [
+    (19034, 250), (19035, 250), (18201, 250), (18211, 100), (18215, 100), (18216, 100), (18219, 100),
+    (18220, 100), (18221, 100), (18222, 100), (19025, 250), (19014, 100), (19016, 100), (10031, 100),
+    (10043, 250), (10044, 250), (19090, 100), (18234, 250), (18236, 250), (19032, 250), (19033, 100),
+    (19046, 250), (19065, 250), (19094, 250), (19095, 250), (19038, 250), (19039, 250), (19040, 250),
+    (19041, 250), (18235, 45000), (18237, 45000), (18241, 45000), (19042, 45000), (19047, 45000),
+    (19085, 45000), (19102, 250), (19062, 250), (19071, 250), (19083, 250), (19084, 250), (19087, 250),
+    (19088, 250), (19092, 250), (19075, 250), (19076, 250), (19077, 250), (19078, 250), (19103, 45000),
+    (19063, 45000), (19072, 45000), (19079, 45000), (19085, 45000), (19130, 250), (19128, 250),
+    (19125, 250), (19118, 250), (19115, 250), (19111, 250), (19105, 250), (19108, 250), (19109, 90000),
+    (19131, 45000), (19119, 45000), (19116, 45000), (19106, 45000), (19112, 45000), (19091, 1000),
+];
+
+fn plan_arm_house_onekey(
+    p: &gserver_player::PlayerProfile,
+    exp: u64,
+    rank: usize,
+    today_exp: u64,
+) -> (Vec<(u32, u32)>, u64) {
+    let rem_today = ARM_HOUSE_DAILY_EXP_LIMIT.saturating_sub(today_exp);
+    let stage_cap = ARM_HOUSE_STAGE_CUM_EXP
+        .get(rank)
+        .copied()
+        .unwrap_or_else(|| 113_705_000u64.saturating_add((rank.saturating_sub(15) as u64).saturating_mul(15_000_000)));
+    let rem_stage = stage_cap.saturating_sub(exp);
+    let mut need = rem_today.min(rem_stage);
+    if need == 0 {
+        return (Vec::new(), 0);
+    }
+    let mut out = Vec::new();
+    let mut used_tids = std::collections::BTreeSet::new();
+    let mut total_gain = 0u64;
+    for &(tid, unit_exp) in &ARM_HOUSE_LEVEL_COSTS {
+        if need == 0 {
+            break;
+        }
+        if !used_tids.insert(tid) || unit_exp == 0 {
+            continue;
+        }
+        let avail = p.inventory.count_by_template(tid);
+        if avail == 0 {
+            continue;
+        }
+        let max_cnt = need.div_ceil(unit_exp).min(avail).min(u64::from(u32::MAX)) as u32;
+        if max_cnt == 0 {
+            continue;
+        }
+        let gain = u64::from(max_cnt).saturating_mul(unit_exp);
+        out.push((tid, max_cnt));
+        total_gain = total_gain.saturating_add(gain);
+        need = need.saturating_sub(gain);
+    }
+    (out, total_gain)
 }

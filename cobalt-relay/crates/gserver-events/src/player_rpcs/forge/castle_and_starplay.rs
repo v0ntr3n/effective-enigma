@@ -310,49 +310,45 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
         }
 
         "soulGeneral.getInfo" => ctx.read_profile(|p| {
+            let today_key = (now_ts + 7 * 3600) / 86_400;
             let st = p.va_config.get("soul_general").and_then(PlayerJson::as_object);
             let get_i32 = |k: &str, def: i64| {
                 st.and_then(|m| m.get(k)).and_then(PlayerJson::as_i64).unwrap_or(def) as i32
             };
-
+            let same_day = st.and_then(|m| m.get("day_key")).and_then(PlayerJson::as_u64).unwrap_or(0) == today_key;
             let cur_id = get_i32("current_id", 1).clamp(1, 5);
             vmap!(
                 "current_id" => cur_id,
-                "free_refresh_num" => get_i32("free_refresh_num", 0).max(0),
-                "buy_refresh_num" => get_i32("buy_refresh_num", 0).max(0),
-                "attack_num" => get_i32("attack_num", 0).max(0),
-                "buy_attack_num" => get_i32("buy_attack_num", 0).max(0),
+                "free_refresh_num" => if same_day { get_i32("free_refresh_num", 0).max(0) } else { 0 },
+                "buy_refresh_num" => if same_day { get_i32("buy_refresh_num", 0).max(0) } else { 0 },
+                "attack_num" => if same_day { get_i32("attack_num", 0).max(0) } else { 0 },
+                "buy_attack_num" => if same_day { get_i32("buy_attack_num", 0).max(0) } else { 0 },
                 "skip" => get_i32("skip", 0).clamp(0, 1),
             )
         }),
 
         "soulGeneral.refresh" => ctx.mutate_sync_user(
             |p| {
+                let today_key = (now_ts + 7 * 3600) / 86_400;
                 let mut st = p
                     .va_config
                     .get("soul_general")
                     .and_then(PlayerJson::as_object)
                     .cloned()
                     .unwrap_or_default();
-                let cur = st
-                    .get("current_id")
-                    .and_then(PlayerJson::as_i64)
-                    .unwrap_or(1)
-                    .clamp(1, 5) as u32;
-                let next_id = (cur % 5) + 1;
-                let free_used = st
-                    .get("free_refresh_num")
-                    .and_then(PlayerJson::as_i64)
-                    .unwrap_or(0)
-                    .max(0) as u32;
+                if st.get("day_key").and_then(PlayerJson::as_u64).unwrap_or(0) != today_key {
+                    st.insert("free_refresh_num".into(), PlayerJson::from(0u32));
+                    st.insert("buy_refresh_num".into(), PlayerJson::from(0u32));
+                    st.insert("attack_num".into(), PlayerJson::from(0u32));
+                    st.insert("buy_attack_num".into(), PlayerJson::from(0u32));
+                    st.insert("day_key".into(), PlayerJson::from(today_key));
+                }
+                let free_used = st.get("free_refresh_num").and_then(PlayerJson::as_i64).unwrap_or(0).max(0) as u32;
+                let buy_used = st.get("buy_refresh_num").and_then(PlayerJson::as_i64).unwrap_or(0).max(0) as u32;
+                let total_after = free_used.saturating_add(buy_used).saturating_add(1);
                 if free_used < 5 {
                     st.insert("free_refresh_num".into(), PlayerJson::from(free_used + 1));
                 } else {
-                    let buy_used = st
-                        .get("buy_refresh_num")
-                        .and_then(PlayerJson::as_i64)
-                        .unwrap_or(0)
-                        .max(0) as u32;
                     // Authentic soul_generals.db::soul_generals_config.refresh_cost
                     let gold_cost = if buy_used < 5 {
                         50
@@ -364,6 +360,27 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                     p.consume_currency(CurrencyType::Gold, gold_cost, now_ts)?;
                     st.insert("buy_refresh_num".into(), PlayerJson::from(buy_used + 1));
                 }
+                // Authentic soul_generals.db::refresh_count = [10, 20, 30] guarantees Red (id=5)
+                let next_id: u32 = if matches!(total_after, 10 | 20 | 30) {
+                    5
+                } else {
+                    let seed = now_ts
+                        .wrapping_mul(6364136223846793005)
+                        .wrapping_add(u64::from(total_after).wrapping_mul(1442695040888963407))
+                        .wrapping_add(uid);
+                    let roll = (seed % 10_000) as u32;
+                    if roll < 4300 {
+                        1
+                    } else if roll < 7100 {
+                        2
+                    } else if roll < 8700 {
+                        3
+                    } else if roll < 9600 {
+                        4
+                    } else {
+                        5
+                    }
+                };
                 st.insert("current_id".into(), PlayerJson::from(next_id));
                 p.va_config.insert("soul_general".into(), PlayerJson::Object(st));
                 Ok(next_id)
@@ -375,18 +392,21 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
             let add_n = arg_i64(req, 0).unwrap_or(1).clamp(1, 50) as u32;
             ctx.mutate_sync_user(
                 |p| {
+                    let today_key = (now_ts + 7 * 3600) / 86_400;
                     let mut st = p
                         .va_config
                         .get("soul_general")
                         .and_then(PlayerJson::as_object)
                         .cloned()
                         .unwrap_or_default();
-                    let prev = st
-                        .get("buy_attack_num")
-                        .and_then(PlayerJson::as_i64)
-                        .unwrap_or(0)
-                        .max(0) as u32;
-                    // Authentic soul_generals.db::soul_generals_config.fight_cost = 100..300 Gold
+                    if st.get("day_key").and_then(PlayerJson::as_u64).unwrap_or(0) != today_key {
+                        st.insert("free_refresh_num".into(), PlayerJson::from(0u32));
+                        st.insert("buy_refresh_num".into(), PlayerJson::from(0u32));
+                        st.insert("attack_num".into(), PlayerJson::from(0u32));
+                        st.insert("buy_attack_num".into(), PlayerJson::from(0u32));
+                        st.insert("day_key".into(), PlayerJson::from(today_key));
+                    }
+                    let prev = st.get("buy_attack_num").and_then(PlayerJson::as_i64).unwrap_or(0).max(0) as u32;
                     let gold_cost: u64 = (0..add_n)
                         .map(|i| (100 + u64::from(prev.saturating_add(i)) * 50).min(300))
                         .sum();
@@ -436,36 +456,61 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 .unwrap_or_else(|| Value::String(String::new()));
             ctx.mutate_sync(
                 |p| {
+                    let today_key = (now_ts + 7 * 3600) / 86_400;
                     let mut st = p
                         .va_config
                         .get("soul_general")
                         .and_then(PlayerJson::as_object)
                         .cloned()
                         .unwrap_or_default();
-                    let cur = st
-                        .get("current_id")
-                        .and_then(PlayerJson::as_i64)
-                        .unwrap_or(1)
-                        .clamp(1, 5) as u32;
+                    if st.get("day_key").and_then(PlayerJson::as_u64).unwrap_or(0) != today_key {
+                        st.insert("free_refresh_num".into(), PlayerJson::from(0u32));
+                        st.insert("buy_refresh_num".into(), PlayerJson::from(0u32));
+                        st.insert("attack_num".into(), PlayerJson::from(0u32));
+                        st.insert("buy_attack_num".into(), PlayerJson::from(0u32));
+                        st.insert("day_key".into(), PlayerJson::from(today_key));
+                    }
+                    let atk = st.get("attack_num").and_then(PlayerJson::as_i64).unwrap_or(0).max(0) as u32;
+                    let buy_atk = st.get("buy_attack_num").and_then(PlayerJson::as_i64).unwrap_or(0).max(0) as u32;
+                    if atk >= 3u32.saturating_add(buy_atk) {
+                        return Err(PlayerError::InvalidParameter("soul_general_no_attack_times".into()));
+                    }
+                    let cur = st.get("current_id").and_then(PlayerJson::as_i64).unwrap_or(1).clamp(1, 5) as u32;
                     let next_id = (cur % 5) + 1;
-                    let atk = st
-                        .get("attack_num")
-                        .and_then(PlayerJson::as_i64)
-                        .unwrap_or(0)
-                        .max(0) as u32;
                     st.insert("attack_num".into(), PlayerJson::from(atk + 1));
                     st.insert("current_id".into(), PlayerJson::from(next_id));
                     p.va_config.insert("soul_general".into(), PlayerJson::Object(st));
-                    p.grant_currency(CurrencyType::Copper, 10_000, now_ts);
-                    Ok((BagDelta::new(), next_id))
+
+                    let copper = u64::from(cur) * 20_000;
+                    p.grant_currency(CurrencyType::Copper, copper, now_ts);
+                    // Authentic soul_generals.db show_drops1 (<125) / show_drops2 (>=125)
+                    let mut delta = BagDelta::new();
+                    let mut drop_items: Vec<(u32, u32)> = vec![
+                        (10_043, cur.saturating_mul(10)),
+                        (10_044, cur.saturating_mul(5)),
+                    ];
+                    if p.level >= 125 {
+                        drop_items.push((19_034, cur.saturating_mul(2)));
+                        drop_items.push((19_035, cur.saturating_mul(2)));
+                        drop_items.push((19_094, cur));
+                        drop_items.push((19_095, cur));
+                    }
+                    for &(tid, qty) in &drop_items {
+                        delta.merge(p.add_item_with_delta(tid, qty, now_ts)?.1);
+                    }
+                    Ok((delta, (next_id, copper, drop_items)))
                 },
-                |_, next_id| {
+                |_, (next_id, copper, drop_items)| {
+                    let item_map: Vec<(String, Value)> = drop_items
+                        .into_iter()
+                        .map(|(tid, qty)| (tid.to_string(), Value::Int(qty as i32)))
+                        .collect();
                     vmap!(
                         "ret" => "ok",
                         "state" => 1,
                         "curId" => next_id as i32,
                         "record" => record_val,
-                        "drop" => vmap!("copper" => 10_000i32, "item" => Value::empty_array()),
+                        "drop" => vmap!("copper" => copper as i32, "item" => Value::Array { assoc: item_map, dense: Vec::new() }),
                     )
                 },
             )
