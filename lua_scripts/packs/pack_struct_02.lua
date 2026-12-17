@@ -1884,10 +1884,9 @@ ipairsByKey(a.washAttr)do if j.attr_id then local k=f:getRowById(j.attr_id)local
 ==1 then a.attrAllMap[k.affix_id]=(a.attrAllMap[k.affix_id]or 0)+j.attr_num elseif k.buff_type==2 then a.attrSigleMap[k.
 affix_id]=j.attr_num end local m={k.affix_id,j.attr_num,j.attr_id}table.insert(a.washAttrMap,m)a.ninghunAttr[j.attr_id]=
 {attr_value=j.attr_num,attr_id=k.affix_id}end end for n,o in ipairs(a.halo_arr)do a.attrAllMap[o[1]]=(a.attrAllMap[o[1]]
-or 0)+o[2]end local p=a.progress_level+1 if next(a.dbItem["attrProgressGiftMap"])then for q,r in ipairs(a.dbItem[
-"attrProgressGiftMap"][p])do local s=r[1]local t=r[2]local u=nil local v=a.dbItem["attrProgressGiftMap"][p+1]if not v
-then u=t else if g.util:tableIsNil(a.dbItem["attrProgressGiftMap"][p+1])then u=t else u=a.dbItem["attrProgressGiftMap"][
-p+1][q][2]end end a.attrSigleMap[s]=a._accumulateSingleAttr and((a.attrSigleMap[s]or 0)+t)or t end end a.progressAttrMap
+or 0)+o[2]end local pm=a.dbItem["attrProgressGiftMap"]if pm and next(pm)then local p=math.min(a.progress_level+1,#pm)local plist=pm[p]if plist then for q,r in ipairs(plist)do local s=r[1]local t=r[2]local u=nil local v=pm[p+1]if not v
+then u=t else if g.util:tableIsNil(pm[p+1])then u=t else u=pm[
+p+1][q]and pm[p+1][q][2]or t end end a.attrSigleMap[s]=a._accumulateSingleAttr and((a.attrSigleMap[s]or 0)+t)or t end end end a.progressAttrMap
 =a:sortAttrBase(a.progressAttrMap)if a._ningReaderName then local w=a.dbItem["ninghun_affix"]local x={}if w then for y,z
 in pairs(w)do if z~=0 and a.progress_level+1>=y then local A=g.databaseManager[a._ningReaderName]:getRowById(z)local B=a
 .ninghunAttr[A.xilian_id[1]]if B and B.attr_value>0 then a.ningAttr[A.xilian_id[1]]=a.ningAttr[A.xilian_id[1]]or{}for C,
@@ -1899,8 +1898,8 @@ progress_level+1<y then break end end end end a:_calculateAttrGift()end function
 washAttrIndex={}local c=#a.dbItem.xilian_num_unlock local d=0 local e=function(b)for c,d in pairs(a.item_unlock)do if d
 ==b then return c end end end for f,g in ipairs(b)do local h=e(f)if h then a.washAttr[h+c]=g a.washAttrIndex[h+c]=f d=d-
 1 else a.washAttr[f+d]=g a.washAttrIndex[f+d]=f end end return a.washAttr end function getWashIndex(a,b)return a.
-washAttrIndex[b]end function _calculateAttrGift(a)local b=a.dbItem["yanghun_affix"][a.progress_level+1]local c=g.
-databaseManager.herogiftReader:getRowById(b)if(c["add_all_attri_type"]and c["add_all_attri"])then for d,e in ipairs(c[
+washAttrIndex[b]end function _calculateAttrGift(a)local ya=a.dbItem["yanghun_affix"]if not ya or#ya==0 then return end local b=ya[math.min(a.progress_level+1,#ya)]if not b or b==0 then return end local c=g.
+databaseManager.herogiftReader:getRowById(b)if c and(c["add_all_attri_type"]and c["add_all_attri"])then for d,e in ipairs(c[
 "add_all_attri"])do a.attrAllMap[e[1]]=(a.attrAllMap[e[1]]or 0)+e[2]end end end function sortAttrBase(a,b)if not b then
 return end local c={[111]=1,[109]=2,[114]=3,[115]=4,}local d={}local e={}local f={}for g,h in ipairs(b)do if h[1]==109
 or h[1]==115 or h[1]==114 or h[1]==111 then table.insert(e,h)else table.insert(f,h)end end table.sort(e,function(a,b)
@@ -1922,7 +1921,7 @@ if c>=k[1]and c<=k[2]then d=i break end end end e=c/f.max_value*100 return d,e e
 c=g.databaseManager[a._infoReaderName]:getRowById(a["templateId"]).xilian_value local d=g.databaseManager[a.
 _infoReaderName]:getRowById(a["templateId"]).xilian_point local e={}for f,h in pairs(c)do e[h]=d[f]end if a.washAttr
 then for i,j in pairs(a._washQualityData)do if j then if not g.util:tableIsNil(j)then if j.att_quality and j.att_quality
-~=0 then b=b+e[j.att_quality]end end end end end a._soulPow=b end function setSoulPowGift(a,b)a:_calculateAttr()end
+~=0 then b=b+(e[j.att_quality]or 0)end end end end end a._soulPow=b end function setSoulPowGift(a,b)a:_calculateAttr()end
 function setReinforce_level(a,b)a.progress_level=b a:_calculateAttr()a:_setCalculateFlag()end _B(_M,"isReinforceLimit",
 879)function bindFormationPos(a,b)if(a.formationPos~=nil)then Logger.showFatal("bindFormationPos 演武还没有解绑")return end a.
 formationPos=b end function unbindFormationPos(a)if(a.formationPos==nil)then Logger.showFatal("unFormationPos 演武还没有绑定")
