@@ -1439,7 +1439,7 @@ impl PlayerProfile {
         data_store: Option<&gserver_data::GameDataStore>,
     ) -> Result<(u32, u32)> {
         if let Some(row) = data_store.and_then(|ds| lookup_item_db_row(ds, frag_tid, false)) {
-            let aim = parse_db_u64(
+            let mut aim = parse_db_u64(
                 row.get("aimItem")
                     .or_else(|| row.get("composit_id"))
                     .or_else(|| row.get("composit_item_id"))
@@ -1447,6 +1447,9 @@ impl PlayerProfile {
                     .or_else(|| row.get("after")),
             )
             .unwrap_or(0) as u32;
+            if aim == 0 && (400_000_001..=500_000_000).contains(&frag_tid) {
+                aim = frag_tid - 400_000_000;
+            }
             let need = parse_db_u64(
                 row.get("need_part_num")
                     .or_else(|| row.get("frag_count"))
@@ -1463,12 +1466,14 @@ impl PlayerProfile {
         let (aim, need) = match class {
             ItemClass::ArmFragment => (100_000 + (frag_tid - 3_100_000).clamp(1, 79_999), 20),
             ItemClass::TreasureFragment => {
-                let off = if frag_tid >= 400_000_001 {
-                    ((frag_tid - 400_000_000) % 19_999).max(1)
+                let aim = if frag_tid >= 400_000_001 {
+                    frag_tid - 400_000_000
                 } else {
-                    (frag_tid - 3_200_000).clamp(1, 19_999)
+                    180_000 + (frag_tid - 3_200_000).clamp(1, 19_999)
                 };
-                (180_000 + off, 20)
+                let q = (aim / 1_000) % 10;
+                let need = if q <= 3 { 1 } else if q == 4 { 5 } else { 10 };
+                (aim, need)
             }
             ItemClass::AwakeFragment => (300_000 + (frag_tid - 3_300_000), 20),
             ItemClass::PetFragment => (400_000 + (frag_tid - 3_400_000), 40),

@@ -78,10 +78,11 @@ pub(super) fn lookup_item_db_row(
 ) -> Option<&gserver_data::JsonValue> {
     let dir = store.export_dir()?;
     let id64 = u64::from(tid);
-    const TM_FIRST: [(&str, &str); 12] = [
+    const TM_FIRST: [(&str, &str); 14] = [
         ("timeMachine_item", "timeMachine_item_direct"),
         ("timeMachine_item", "timeMachine_item_normal"),
         ("timeMachine_item", "timeMachine_item_randgift"),
+        ("timeMachine_item_arm", "timeMachine_item_treasure_fragment"),
         ("timeMachine_hero", "timeMachine_item_soul"),
         ("item_normal", "item_normal"),
         ("item", "item_direct"),
@@ -89,21 +90,24 @@ pub(super) fn lookup_item_db_row(
         ("item", "item_randgift"),
         ("item", "item_arm"),
         ("item", "item_treasure"),
+        ("item", "item_treasure_fragment"),
         ("hunshi", "item_hunshi_fragment"),
         ("hunshi", "item_hunshi"),
     ];
-    const MAIN_FIRST: [(&str, &str); 12] = [
+    const MAIN_FIRST: [(&str, &str); 14] = [
         ("item_normal", "item_normal"),
         ("item", "item_direct"),
         ("item", "item_normal"),
         ("item", "item_randgift"),
         ("item", "item_arm"),
         ("item", "item_treasure"),
+        ("item", "item_treasure_fragment"),
         ("hunshi", "item_hunshi_fragment"),
         ("hunshi", "item_hunshi"),
         ("timeMachine_item", "timeMachine_item_direct"),
         ("timeMachine_item", "timeMachine_item_normal"),
         ("timeMachine_item", "timeMachine_item_randgift"),
+        ("timeMachine_item_arm", "timeMachine_item_treasure_fragment"),
         ("timeMachine_hero", "timeMachine_item_soul"),
     ];
     let order = if is_tm { &TM_FIRST } else { &MAIN_FIRST };
