@@ -64,6 +64,36 @@ fn clan_default_cars(p: &gserver_player::PlayerProfile, now_ts: u64) -> Vec<Valu
     cars
 }
 
+fn cs_hero_formation_dto(base_htid: i32) -> Value {
+    let htids = [base_htid, 201, 406, 1306, 1302];
+    Value::dense_array(
+        htids
+            .iter()
+            .enumerate()
+            .map(|(i, &htid)| {
+                vmap!(
+                    "hid" => 800_000 + i as i32,
+                    "htid" => htid,
+                    "level" => 115,
+                    "evolve_level" => 10,
+                    "dress_id" => 0,
+                    "pos" => (i + 1) as i32,
+                )
+            })
+            .collect(),
+    )
+}
+
+fn cs_cart_tid(kind: i32, quality: i32) -> i32 {
+    let q = quality.clamp(1, 5);
+    match kind {
+        2 => 5 + q,
+        3 => 10 + q,
+        4 => 16,
+        _ => q,
+    }
+}
+
 fn cs_cart_dto(
     cart_id: u64,
     kind: i32,
@@ -73,30 +103,55 @@ fn cs_cart_dto(
     fc: u64,
     now_ts: u64,
 ) -> Value {
-    let member = vmap!(
-        "server_id" => 1,
-        "server_name" => "S161.Võ Xương",
-        "pid" => u64_to_amf3(uid),
-        "uid" => u64_to_amf3(uid),
-        "uname" => uname,
-        "utid" => 1,
-        "htid" => 10_001,
-        "dress_id" => 1,
-        "level" => 115,
-        "quality" => 6,
-        "fight_force" => u64_to_amf3(fc),
+    let tid = cs_cart_tid(kind, quality);
+    let make_defender = |d_uid: u64, d_name: &str, d_fc: u64| {
+        vmap!(
+            "server_id" => 1,
+            "server_name" => "S161.Võ Xương",
+            "pid" => u64_to_amf3(d_uid),
+            "uid" => u64_to_amf3(d_uid),
+            "cross_guild_uid" => u64_to_amf3(d_uid),
+            "uname" => d_name,
+            "name" => d_name,
+            "utid" => 1,
+            "htid" => 10_001,
+            "dress_id" => 1,
+            "avatar" => 1,
+            "level" => 115,
+            "quality" => 6,
+            "guild_name" => "QuầnHùng",
+            "fight_force" => u64_to_amf3(d_fc),
+            "hero_formation" => cs_hero_formation_dto(10_001),
+        )
+    };
+    let leader = make_defender(uid, uname, fc);
+    let defender = if kind == 4 {
+        leader.clone()
+    } else if kind == 2 || kind == 3 {
+        let d2 = make_defender(uid + 1, "HộTiêu_Ất", fc);
+        let d3 = make_defender(uid + 2, "HộTiêu_Bính", fc);
+        Value::dense_array(vec![leader.clone(), d2, d3])
+    } else {
+        Value::dense_array(vec![leader.clone()])
+    };
+    let passenger = vmap!(
+        "1" => Value::empty_array(),
+        "2" => Value::empty_array(),
+        "3" => Value::empty_array(),
+        "4" => Value::empty_array(),
     );
     vmap!(
         "id" => u64_to_amf3(cart_id),
         "cart_id" => u64_to_amf3(cart_id),
-        "cart_tid" => quality.max(1),
+        "cart_tid" => tid,
         "type" => kind,
-        "quality" => quality,
+        "quality" => quality.clamp(1, 5),
         "server_id" => 1,
         "server_name" => "S161.Võ Xương",
         "pid" => u64_to_amf3(uid),
         "uid" => u64_to_amf3(uid),
         "uname" => uname,
+        "name" => uname,
         "utid" => 1,
         "htid" => 10_001,
         "level" => 115,
@@ -105,7 +160,13 @@ fn cs_cart_dto(
         "start_time" => u64_to_amf3(now_ts),
         "end_time" => u64_to_amf3(now_ts + 300),
         "be_rob_num" => 0,
-        "member" => Value::dense_array(vec![member]),
+        "rob_num" => 0,
+        "is_same_legion" => Value::Bool(false),
+        "reward_refresh_id" => 1,
+        "leader" => leader.clone(),
+        "defender" => defender,
+        "passenger" => passenger,
+        "member" => Value::dense_array(vec![leader]),
     )
 }
 
@@ -320,6 +381,16 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 let q = st_u64(&st, "quality", 1).clamp(1, 5);
                 obj.insert("quality".into(), PlayerJson::from(q));
                 obj.insert("cart_tid".into(), PlayerJson::from(q));
+                obj.insert("cross_guild_position".into(), PlayerJson::Bool(true));
+                obj.insert("last_rob_time".into(), PlayerJson::from(0u32));
+                obj.insert(
+                    "new_cart_quality".into(),
+                    PlayerJson::Array(vec![
+                        PlayerJson::from(q),
+                        PlayerJson::from(q),
+                        PlayerJson::from(q),
+                    ]),
+                );
                 let r1 = st_u64(&pay_st, "recharge_1", 0);
                 let mut r_map = BTreeMap::new();
                 r_map.insert("1".into(), PlayerJson::from(r1));
@@ -359,6 +430,8 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 |_, ()| vmap!("ret" => "ok", "quality" => 5, "data" => vmap!("quality" => 5)),
             ),
         "crossServerRobGrain.refreshMapInfo" | "crossServerRobGrain.getCartListByCGID" => {
+            let mode = arg_i64(req, 0).unwrap_or(1);
+            let last_ref = if mode == 2 { now_ts } else { 0 };
             rpc_ok(vmap!(
                 "ret" => "ok",
                 "data" => vmap!(
@@ -376,38 +449,106 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                     "treasure_cart" => Value::dense_array(vec![
                         cs_cart_dto(900_401, 4, 5, 770_401, "BảoXaLSV_Giáp", 780_000, now_ts),
                     ]),
-                    "last_refresh_time" => u64_to_amf3(now_ts),
+                    "last_refresh_time" => u64_to_amf3(last_ref),
                 ),
             ))
         }
         "crossServerRobGrain.getCartInfo" => {
             let cid = arg_u64_loose(req, 0).unwrap_or(900_101);
-            rpc_ok(vmap!(
-                "ret" => "ok",
-                "data" => cs_cart_dto(cid, 1, 5, 770_101, "TiêuXaLSV_HộVệ", 620_000, now_ts),
-            ))
+            let kind = arg_i64(req, 1).unwrap_or_else(|| {
+                if (900_200..900_300).contains(&cid) {
+                    2
+                } else if (900_300..900_400).contains(&cid) {
+                    3
+                } else if cid >= 900_400 {
+                    4
+                } else {
+                    1
+                }
+            }) as i32;
+            rpc_ok(cs_cart_dto(cid, kind, 5, 770_101, "TiêuXaLSV_HộVệ", 620_000, now_ts))
         }
         "crossServerRobGrain.checkDepart" => {
-            rpc_ok(vmap!("ret" => "ok", "data" => vmap!("can_depart" => 1)))
+            let kind = arg_i64(req, 0).unwrap_or(2).clamp(1, 4) as i32;
+            let cart_id = 910_000 + (ctx.uid % 10_000) + kind as u64;
+            rpc_ok(vmap!(
+                "ret" => "ok",
+                "data" => vmap!(
+                    "can_depart" => 1,
+                    "id" => u64_to_amf3(cart_id),
+                    "cart_tid" => cs_cart_tid(kind, 5),
+                ),
+            ))
         }
-        "crossServerRobGrain.robMultipleCartCheck" | "crossServerRobGrain.robRevengeCheck" => {
-            rpc_ok(vmap!("ret" => "ok", "data" => vmap!("can_rob" => 1)))
-        }
+        "crossServerRobGrain.robMultipleCartCheck" => ctx.read_profile(|p| {
+            vmap!(
+                "ret" => "ok",
+                "data" => vmap!(
+                    "can_rob" => 1,
+                    "fight_force" => u64_to_amf3(p.fc.max(250_000)),
+                    "cross_guild_uid" => u64_to_amf3(p.uid),
+                    "hero_formation" => cs_hero_formation_dto(10_001),
+                ),
+            )
+        }),
+        "crossServerRobGrain.robRevengeCheck" => rpc_ok(vmap!(
+            "ret" => "ok",
+            "data" => vmap!(
+                "can_rob" => 1,
+                "self_cart" => 1,
+                "group_cart" => 1,
+                "fast_cart" => 1,
+            ),
+        )),
         "crossServerRobGrain.getInviteList" | "crossServerRobGrain.getTreasureCartInviteList" => {
-            rpc_ok(vmap!("ret" => "ok", "data" => Value::empty_array()))
+            let invitees: Vec<Value> = [
+                (771_001u64, "Triệu Vân Hộ Vệ", 680_000u64, 201),
+                (771_002, "Quan Vũ Hộ Vệ", 720_000, 406),
+                (771_003, "Lữ Bố Hộ Vệ", 810_000, 1306),
+                (771_004, "Tôn Sách Hộ Vệ", 760_000, 1302),
+            ]
+            .into_iter()
+            .map(|(id, name, fc, htid)| {
+                vmap!(
+                    "cross_guild_uid" => u64_to_amf3(id),
+                    "uid" => u64_to_amf3(id),
+                    "name" => name,
+                    "uname" => name,
+                    "server_id" => 1,
+                    "level" => 115,
+                    "guild_name" => "QuầnHùng",
+                    "fight_force" => u64_to_amf3(fc),
+                    "utid" => 1,
+                    "htid" => htid,
+                    "quality" => 6,
+                    "dress_id" => 1,
+                    "avatar" => 1,
+                    "status" => 0,
+                )
+            })
+            .collect();
+            rpc_ok(vmap!("ret" => "ok", "data" => Value::dense_array(invitees)))
         }
+        "crossServerRobGrain.robInvite" => rpc_ok(vmap!(
+            "ret" => "ok",
+            "data" => vmap!(
+                "hero_formation" => cs_hero_formation_dto(201),
+            ),
+        )),
         "crossServerRobGrain.groupCartInvite"
         | "crossServerRobGrain.fastCartInvite"
-        | "crossServerRobGrain.robInvite"
-        | "crossServerRobGrain.groupCartUnInvite"
+        | "crossServerRobGrain.treasureCartInvite" => rpc_ok(vmap!(
+            "ret" => "ok",
+            "data" => vmap!(
+                "hero_formation" => cs_hero_formation_dto(201),
+            ),
+        )),
+        "crossServerRobGrain.groupCartUnInvite"
         | "crossServerRobGrain.fastCartUnInvite"
         | "crossServerRobGrain.robUnInvite"
         | "crossServerRobGrain.clearCartInfo"
-        | "crossServerRobGrain.treasureCartInvite"
         | "crossServerRobGrain.treasureCartUnInvite"
-        | "crossServerRobGrain.clearTreasureCartInfo" => {
-            rpc_ok(vmap!("ret" => "ok", "data" => Value::empty_array()))
-        }
+        | "crossServerRobGrain.clearTreasureCartInfo" => rpc_ok_str(),
         "crossServerRobGrain.callTreasureCart" => ctx.read_profile(|p| {
             vmap!(
                 "ret" => "ok",
@@ -415,11 +556,14 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
             )
         }),
         "crossServerRobGrain.checkTreasureCart" => {
-            rpc_ok(vmap!("ret" => "ok", "data" => vmap!("can_call" => 1)))
+            rpc_ok(vmap!("ret" => "no treasure cart"))
         }
         "crossServerRobGrain.refreshTreasureCartReward" => rpc_ok(vmap!(
             "ret" => "ok",
-            "data" => vmap!("reward" => drop_triplets(&[(1, 0, 200_000), (38, 0, 300)])),
+            "data" => vmap!(
+                "reward_refresh_id" => 2,
+                "reward" => drop_triplets(&[(1, 0, 200_000), (38, 0, 300)]),
+            ),
         )),
         "crossServerRobGrain.getBattleFormation" => rpc_ok(formation_for_args(ctx, req)),
         "crossServerRobGrain.getMultipleBattleDataByRecordId"
@@ -490,16 +634,29 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                     let winner = if btl.is_win { 1 } else { 2 };
                     let atk_member = vmap!(
                         "pid" => u64_to_amf3(p.uid),
+                        "uid" => u64_to_amf3(p.uid),
                         "uname" => p.uname.as_str(),
                         "utid" => 1,
+                        "dress_id" => 1,
                         "fight_force" => u64_to_amf3(p.fc.max(250_000)),
                     );
                     let def_member = vmap!(
                         "pid" => 770_201,
+                        "uid" => 770_201,
                         "uname" => "ÁpTiêuLSV_ĐộiHộVệ",
                         "utid" => 1,
+                        "dress_id" => 1,
                         "fight_force" => 650_000,
                     );
+                    let win_uid = if btl.is_win { u64_to_amf3(p.uid) } else { Value::Int(770_201) };
+                    let atk_ret = Value::dense_array(vec![Value::dense_array(vec![
+                        u64_to_amf3(p.uid),
+                        Value::Int(770_201),
+                        u64_to_amf3(btl.brid),
+                        Value::Int(1),
+                        Value::Int(1),
+                        win_uid,
+                    ])]);
                     vmap!(
                         "ret" => "ok",
                         "brid" => u64_to_amf3(btl.brid),
@@ -510,14 +667,17 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                             "result" => Value::Bool(btl.is_win),
                             "battle_record" => btl.fight_amf.clone(),
                             "brid" => u64_to_amf3(btl.brid),
+                            "atkRet" => atk_ret,
                             "attack_team" => vmap!(
                                 "tid" => 1,
                                 "name" => p.uname.as_str(),
+                                "va_member" => vmap!("1" => atk_member.clone()),
                                 "members" => Value::dense_array(vec![atk_member]),
                             ),
                             "defend_team" => vmap!(
                                 "tid" => 2,
                                 "name" => "HộTiêuĐội",
+                                "va_member" => vmap!("1" => def_member.clone()),
                                 "members" => Value::dense_array(vec![def_member]),
                             ),
                             "reward" => drop_triplets(&[(1, 0, 150_000), (38, 0, 300)]),

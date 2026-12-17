@@ -144,6 +144,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 return Value::empty_array();
             };
             if let PlayerJson::Object(ref mut obj) = j {
+                obj.insert("is_open".into(), PlayerJson::from(true));
                 let claimed = st_obj(&st, "tasks");
                 if let Some(PlayerJson::Object(ref mut tasks)) = obj.get_mut("tasks") {
                     for (tk, tv) in tasks.iter_mut() {

@@ -82,7 +82,7 @@ impl BabelTowerEngine {
         } else {
             st.bag_items.insert(item_id, rem);
         }
-        Ok((DtoValue::from("ok"), pushes))
+        Ok((DtoValue::map([("ret", DtoValue::from("ok"))]), pushes))
     }
 }
 

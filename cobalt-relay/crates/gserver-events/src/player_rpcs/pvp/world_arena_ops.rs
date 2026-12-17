@@ -147,12 +147,40 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 overlay_player_fields(obj, p);
                 obj.insert("stage".into(), PlayerJson::from("attack"));
                 obj.insert(
+                    "team_begin_time".into(),
+                    PlayerJson::from(now_ts.saturating_sub(172_800)),
+                );
+                obj.insert(
+                    "signup_bgn_time".into(),
+                    PlayerJson::from(now_ts.saturating_sub(172_800)),
+                );
+                obj.insert(
+                    "signup_end_time".into(),
+                    PlayerJson::from(now_ts.saturating_sub(7_200)),
+                );
+                obj.insert(
+                    "signup_time".into(),
+                    PlayerJson::from(now_ts.saturating_sub(86_400)),
+                );
+                obj.insert(
                     "attack_bgn_time".into(),
                     PlayerJson::from(now_ts.saturating_sub(3_600)),
                 );
                 obj.insert(
                     "attack_end_time".into(),
                     PlayerJson::from(now_ts.saturating_add(86_400)),
+                );
+                obj.insert(
+                    "reward_bgn_time".into(),
+                    PlayerJson::from(now_ts.saturating_add(86_400)),
+                );
+                obj.insert(
+                    "reward_end_time".into(),
+                    PlayerJson::from(now_ts.saturating_add(172_800)),
+                );
+                obj.insert(
+                    "team_end_time".into(),
+                    PlayerJson::from(now_ts.saturating_add(172_800)),
                 );
             }
             player_json_to_amf3(&j)

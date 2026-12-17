@@ -355,8 +355,7 @@ a._item=b a:_refreshLayout()a:_initRedPoint()a:setCost()end S[3391]=function(a,b
 key=g.menuConst[a._mainMenuRedKey],isShow=b})end S[3392]=function(a,b)super.ctor(a)b=b or{}a._movingEntities={}a._entityBatchManager
 =b.entityBatchManager end S[3393]=function(a,b)super.ctor(a)regNotification(g.fightNote.FN_JUMPFIGHT,a.onJumpFight,a)a.data
 =b end S[3394]=function(a,b)for c,d in ipairs(a.energyListData)do if d.uid==b then return d,c end end end S[3395]=
-function(a,b)for c,d in pairs(a:getMaked())do if b==d then return true end end return false end S[3396]=function(a,b)for
-c=1,#b do if a:checkIsWeekDayByDay(b[c])then return true end end return false end S[3397]=function(a,b)if a and not
+function(a,b)for c,d in pairs(a:getMaked())do if b==d then return true end end return false end S[3396]=function(a,b)return true end S[3397]=function(a,b)if a and not
 tolua.isnull(a)then a._is_play_effect=b a._panel_cover_tab:setVisible(b)end end S[3398]=function(a,b)if a.BaseMarch then
 a.BaseMarch:updateData(b)else a.BaseMarch=BaseMarchDto:new(b)end end S[3399]=function(a,b)if a._items then for c,d in
 pairs(a._items)do d:setVisible(b)end end end S[3400]=function(a,b)if b and a.strongh_info and a.strongh_info[b]then

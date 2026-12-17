@@ -266,7 +266,7 @@ pub(super) fn handle_bing_collection_rpc(
                     )?;
                     entry.insert(
                         "star".into(),
-                        PlayerJson::from(st.saturating_add(1).min(10)),
+                        PlayerJson::from(st.saturating_add(1).min(60)),
                     );
                 }
                 "equip" => {
@@ -372,9 +372,20 @@ pub(super) fn handle_bing_collection_rpc(
             p.recalculate_fight_force();
             Ok((lv, exp))
         },
-        |_, (lv, exp)| match action {
+        |p, (lv, exp)| match action {
+            "levelUp" if va_key == "bingshu_state" => {
+                vmap!("info" => vmap!("level" => lv as i32, "exp" => exp as i32), "level" => lv as i32, "exp" => exp as i32)
+            }
             "levelUp" => vmap!("level" => lv as i32, "exp" => exp as i32),
-            "reborn" => Value::empty_array(),
+            "reborn" => vmap!("ret" => "ok"),
+            "compose" => {
+                let key = id_or_pos.to_string();
+                if let Some(entry) = p.va_config.get(va_key).and_then(|v| v.get(&key)) {
+                    player_json_to_amf3(entry)
+                } else {
+                    vmap!("id" => id_or_pos as i32, "level" => 1i32, "exp" => 0i32, "star" => 0i32, "pos" => 0i32)
+                }
+            }
             _ => Value::String("ok".into()),
         },
     )

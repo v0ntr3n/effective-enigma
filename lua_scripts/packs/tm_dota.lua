@@ -65,7 +65,7 @@ getRankUserData(self,callback)local cb=function(ret)table.sort(ret,function(a,b)
 callback(ret)end end self:sendRankUser(cb)end function getRankResultData(self,callback)local cb=function(ret)local tb=ret
 table.sort(tb,function(a,b)if a.isRewardRec==true and b.isRewardRec==false then return false elseif a.isRewardRec==false and
 b.isRewardRec==true then return true else return a.activityDay>b.activityDay end end)for i,v in ipairs(tb)do local rewards=
-self:getResultReward(v.teamType,v.rank,v.isRewardRec)tb.reward=rewards end if callback then callback(tb)end end self:
+self:getResultReward(v.teamType,v.rank,v.isRewardRec)v.reward=rewards end if callback then callback(tb)end end self:
 sendResultUser(cb)end function getRankRewradData(self,type)self.rewardData=self.rewardData or{}if self.rewardData[type]then
 return self.rewardData[type]end local ids=g.databaseManager_TM.dotaRankReader:getAllIds()self.rewardData[type]={}for i,v in
 ipairs(ids)do local db=g.databaseManager_TM.dotaRankReader:getRowById(v)if db.rank_type==type then table.insert(self.

@@ -123,7 +123,8 @@ pub fn try_handle_logged_in_bootstrap_rpc(env: &mut WorldRpcEnv<'_>) -> Option<W
             for &(node_id, req_lv, req_strongh) in rules {
                 let lv_ok = req_lv > 0 && req_lv < 999 && player_lv >= req_lv;
                 let stage_ok = req_strongh > 0 && cleared.contains(&req_strongh);
-                if lv_ok || stage_ok {
+                let free_ok = req_lv == 0 && req_strongh == 0;
+                if lv_ok || stage_ok || free_ok {
                     unlocked_set.insert(node_id);
                 }
             }

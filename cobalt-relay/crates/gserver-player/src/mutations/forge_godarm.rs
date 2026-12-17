@@ -162,7 +162,7 @@ impl PlayerProfile {
                         .insert("godArm_last_wash".into(), godarm_triple_json([0, 0, 0]));
                 }
                 GodArmAction::Evolve => {
-                    let next = va_u32(it, "progress_level", 0).saturating_add(1).min(20);
+                    let next = va_u32(it, "progress_level", 0).saturating_add(1).min(50);
                     it.va_item_text
                         .insert("progress_level".into(), JsonValue::from(next));
                 }

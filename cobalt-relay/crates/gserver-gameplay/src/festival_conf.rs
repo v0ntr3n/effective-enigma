@@ -729,7 +729,7 @@ impl EventScheduleDb {
         }
         if ACTIVE_FESTIVAL_KEYS.contains(&key) {
             let dur = self.catalog.get(key).map_or(7, |r| r.duration_days);
-            return Some(Self::recurring_window(eff_day, self.day_offset, dur));
+            return Some(core_event_window(key, eff_day, self.day_offset, dur));
         }
         if self.pinned_open.contains(key) {
             if let Some(rec) = self.catalog.get(key) {

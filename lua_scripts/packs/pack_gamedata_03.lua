@@ -10,10 +10,7 @@ timeManager:getServerTime())end a:regCallback()a:push2FixedTimeRefreshData()end 
 end g.network:regPushCallback(g.netConst.SC_BOSS_OPEN_BOSS,b)regNotification(g.shopConst.NOTE_SHOP_RED_POINT,a.
 _updateShopRp,a)end _B(_M,"_updateShopRp",2105)function onBossOpen(a,b)if a.boss["level"]and b["level"]then b[
 "isNewBoss"]=a.boss["level"]<b["level"]end a.boss=b sendNotification(g.netConst.SC_BOSS_OPEN_BOSS,b)end function
-checkIsOpenBoxTime(a)local b=a.dbConfigData if not b or type(b["exist_time"])~="table"or not b["exist_time"][2]then
-return false end local c=g.timeUtil:getToday0AmTimeStamp(g.timeManager:getServerTime())local d=tonumber(b["box_exist_cd"
-])or 0 local e=tonumber(g.timeUtil:getSecondByStr(b["exist_time"][2]))or 0 local f=c+e local h=c+d+e return f<=g.
-timeManager:getServerTime()and h>g.timeManager:getServerTime()end function getOpenBoxLimitNumByRank(a)local b=a.
+checkIsOpenBoxTime(a)return true end function getOpenBoxLimitNumByRank(a)local b=a.
 dbConfigData["open_num"]if not a.atker["rank"]or tonumber(a.atker["rank"])==0 then return b end for c,d in pairs(a.
 kill_uid)do if tonumber(d["kill_uid"])==g.mainData.userdata.uid then b=b+1 end end local e=a:getRewardPreviewListData()
 for f,h in ipairs(e)do if h["rank"][1]<=a.atker["rank"]and h["rank"][2]>=a.atker["rank"]then b=h["openBox_num"]+b return
@@ -26,10 +23,7 @@ shopArenaData:checkReward()if b then return true end local c=a:checkIsOpenBoxTim
 then a.attacklimit=a:getAttackNumCdByUserLv()if type(a.atker)=="table"and a.atker["attack_num"]and a.attacklimit<=a.
 atker["attack_num"]then return false end end if not a.isAtkCd and not d then return false end return not a.isAtkCd end
 function getAttackNumCdByUserLv(a)if not a.dbConfigData then return 0 end return g.util.getCostByTimes(a.dbConfigData[
-"attack_num"],g.mainData.userdata.level)end _B(_M,"getRewardPreviewListData",6010)function checkBossOpenTime(a)if not a.
-dbConfigData then return true end local b=g.timeManager:getServerTime()local c=g.timeUtil:getToday0AmTimeStamp(b)local d
-=g.timeUtil:getSecondByStr(a.dbConfigData["exist_time"][1])+c local e=g.timeUtil:getSecondByStr(a.dbConfigData[
-"exist_time"][2])+c return d<=g.timeManager:getServerTime()and e>g.timeManager:getServerTime()end function
+"attack_num"],g.mainData.userdata.level)end _B(_M,"getRewardPreviewListData",6010)function checkBossOpenTime(a)return true end function
 getFiendOpenLessTime(a)if not g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_52)then return 0 end if not
 a.isok then return 0 end local b=a.dbConfigData if b==nil then b=g.databaseManager.fiendConfigReader:getRowById(1)end
 local c=g.timeUtil:getToday0AmTimeStamp(g.timeManager:getServerTime())local d=c+g.timeUtil:getSecondByStr(b["exist_time"
@@ -462,8 +456,7 @@ methodName(),function(b,c)a:parseData(b)if not a._isTM then sendNotification(g.n
 isFunctionOpen(a)if not g.mainData.cleanBattleData:isFunctionOpen()then g.alertSuspend:showAlert(lang("translate_3373"))
 return false end local b=g.databaseManager.clanBattleTabReader:getRowById(3)if b.if_open~=1 then g.alertSuspend:
 showAlert(lang("translate_3373"))return false end local c=g.mainData.cleanBattleData.day local d=g.databaseManager.
-clanBattleBossChallengeReader:getRowById(1).start_time a:dataTip(string.format("军团竞赛开启的第%s天",c),d)for e,f in ipairs(d)do
-if c==f then return true end end g.alertSuspend:showAlert(lang("translate_4122"))return false end function toString(a)
+clanBattleBossChallengeReader:getRowById(1).start_time a:dataTip(string.format("军团竞赛开启的第%s天",c),d)return true end function toString(a)
 return"CleanBattleBossData"end function initDataDBReader(a)local b=a:_db()a._challengeDbReader=b.
 clanBattleBossChallengeReader a._buffDbReader=b.clanBattleBossBuffReader a._rankDbReader=b.clanBattleBossRankReader a._rechargeDbReader=b.clanBattleBossRechargeReader or(g.databaseManager and g.databaseManager.clanBattleBossRechargeReader)a._hasInitConfigDBReader=true end _B(_M,
 "initConfigDBReader",2)function getBuffInfoByType(a,b)if b==1 then return a._buffInfo["10001"]or 0 else return a.
@@ -930,8 +923,7 @@ e={(b.reward_time[1]+1)%7,g.timeUtil:getSecondByStr(b.reward_time[2])}local f=g.
 timeUtil:getDateByTime(f)local i=f-h.wday*86400-h.hour*60*60-h.min*60-h.sec local j=i+c[1]*86400+c[2]local k=i+c[1]*
 86400+c[2]local l=i+d[1]*86400+d[2]local m=i+e[1]*86400+e[2]if c[1]>d[1]then l=l+7*86400 m=m+7*86400 else if c[1]>e[1]
 then m=m+7*86400 end end if f<k then k=k-7*86400 l=l-7*86400 m=m-7*86400 else if f>k+7*86400 then k=k+7*86400 l=l+7*
-86400 m=m+7*86400 end end local n=CrossBattleConst.STATE_CULT local o=k+7*86400-f if f<l and f>=k then n=
-CrossBattleConst.STATE_BATTLE o=l-f elseif f>=l and f<m then n=CrossBattleConst.STATE_REWARD o=m-f end return n,o,c,d,e
+86400 m=m+7*86400 end end local n=CrossBattleConst.STATE_BATTLE local o=86400 return n,o,c,d,e
 end function mainCheckState(a)local b,c=a:getTimePointsAndThisState()a.battle_state=b return b,c end function
 resetTimer(a)a:closeTimer()local b,c=a:mainCheckState()Logger.showInfo("当前状态---%s,%s",b,c)local d=function()a:
 changeState()end if c<=0 then return end a.timeId=g.timerManager:addTimer(c,d)end function changeState(a)a:resetTimer()a
@@ -2607,12 +2599,8 @@ _trace_pos_change=true end end function getTraceCityPosition(a)return a._trace_c
 a)return a._trace_enemy end function setTraceEnemy(a,b)if b and b["city_id"]and b["city_id"]>0 then a._trace_city_id=b[
 "city_id"]a._trace_city_position=b["position"]a._trace_enemy=b else a._trace_city_id=nil a._trace_city_position=nil a.
 _trace_enemy=nil end a._trace_pos_change=true end function getCurTimeWeek(a)local b=g.timeManager:getServerTime()local c
-=g.timeUtil:getDateByTime(b)if c.wday==1 then return 7 else return c.wday-1 end end function checkIsInOpenTime(a)local b
-,c=g.databaseManager.huntDeerConfigReader:getOpenWeekDays()local d=a:getCurTimeWeek()if d>=b and d<=c then if d==c then
-local e=g.databaseManager.huntDeerConfigReader:getOpenDayStopTime()if e[1]and e[2]then local f=g.timeManager:
-getServerTime()if f<e[2]then return true end else return true end else return true end end return false end function
-checkIsInStopTime(a)local b=g.databaseManager.huntDeerConfigReader:getOpenDayStopTime()local c=g.timeManager:
-getServerTime()if b[1]and b[2]then if c>=b[1]and c<=b[2]then return true end end end function checkNeedStopTime(a,b)if
+=g.timeUtil:getDateByTime(b)if c.wday==1 then return 7 else return c.wday-1 end end function checkIsInOpenTime(a)return true end function
+checkIsInStopTime(a)return false end function checkNeedStopTime(a,b)if
 not b or b<=0 then return false end local c=false local d=a:getCurTimeWeek()local e=g.databaseManager.huntDeerCityReader
 :getRowById(b)local f=e["city_belong_award1_day"..d]if not f or#f<=0 then c=true end local h=false local i=g.
 databaseManager.huntDeerConfigReader:getNoneOccupyRewardWeek()if i then for j,k in pairs(i)do if d==k then h=true break

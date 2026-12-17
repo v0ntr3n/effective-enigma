@@ -76,9 +76,7 @@ _lessOpenFiendTimerComplete(a)a.label_times:setText(string.format(lang"boss_22",
 then a._openFiendTimeLblAdapter:dispose()a._openFiendTimeLblAdapter=nil end end function setTime(a)if a._timeLblAdapter
 then a._timeLblAdapter:dispose()a._timeLblAdapter=nil end a.Label_countdown:setText(string.format(lang"boss_23",
 "00:00:00"))a._timeLblAdapter=LessTimeLabelAdapter:new()a._timeLblAdapter:regInfo(a.Label_countdown,a._lessTimerChangeFunc,
-a,a._lessTimerComplete,a)a._timeLblAdapter:setLessTime(a:getLessTime())end function getLessTime(a)local b=a.proxy.dbConfigData
-local c=g.timeUtil:getToday0AmTimeStamp(g.timeManager:getServerTime())local d=c+g.timeUtil:getSecondByStr(b.exist_time[2])
--g.timeManager:getServerTime()if d<0 then d=0 end return d+math.random(3)end function _lessTimerChangeFunc(a,b)return
+a,a._lessTimerComplete,a)a._timeLblAdapter:setLessTime(a:getLessTime())end function getLessTime(a)return 86400 end function _lessTimerChangeFunc(a,b)return
 string.format(lang"boss_23",g.timeUtil:getTimeString(b))end function _lessTimerComplete(a)a.Label_countdown:setText(
 string.format(lang"boss_23","00:00:00"))if a._timeLblAdapter then a._timeLblAdapter:dispose()a._timeLblAdapter=nil end
 end _B(_M,"createInstance",239)local e=setAutoBtnState function setAutoBtnState(a,...)if e then e(a,...)end pcall(
@@ -154,12 +152,7 @@ setIsOutLine(self,state,fn)local callBackFun=function(ret,args)self:onSetIsOutLi
 g.netConst.CS_BOSS_SET_OFFLINE,callBackFun,{state})end function onSetIsOutLine(self,ret,args,state,fn)self.is_out_line=
 state local atker=self:get_atker()atker["rank"]=ret if fn then fn()end end function getOffLineState(self)return self.is_out_line
 ==1 end function checkSelectedOffLineByTimeAndLV(self,isTips)if self.dbConfigData["off_line_lv"]>g.mainData.userdata.level
-then if isTips then g.tipsManager:showAlertSuspend(self.dbConfigData["off_line_des"])end return false end local dbdata=
-self.dbConfigData if not dbdata then return false end local today0AmTimeStamp=g.timeUtil:getToday0AmTimeStamp(g.timeManager:getServerTime())
-local num1=g.timeUtil:getSecondByStr(dbdata["show_off_line"][1])local num2=g.timeUtil:getSecondByStr(dbdata[
-"show_off_line"][2])local openTime=today0AmTimeStamp+num1 local endTime=today0AmTimeStamp+num1+num2 if openTime<=g.timeManager:getServerTime()
-and endTime>g.timeManager:getServerTime()then return true else g.tipsManager:showAlertSuspend(lang("boss_7"))return
-false end end function initKillInfoData(self)self.killInfoTads={}for k,data in pairs(self:get_kid())do local temp={}if
+then if isTips then g.tipsManager:showAlertSuspend(self.dbConfigData["off_line_des"])end return false end return true end function initKillInfoData(self)self.killInfoTads={}for k,data in pairs(self:get_kid())do local temp={}if
 data["is_send"]==0 then temp[1]=data["uname"]temp[2]=data["kill_time"]temp[3]=data["quality"]table.insert(self.killInfoTads,
 temp)end end if#self.killInfoTads>1 then self:sortByGet(self.killInfoTads)end end function sortByGet(self,tab)table.sort(
 tab,function(target1,target2)if tonumber(target1[2])~=tonumber(target2[2])then return tonumber(target1[2])<tonumber(

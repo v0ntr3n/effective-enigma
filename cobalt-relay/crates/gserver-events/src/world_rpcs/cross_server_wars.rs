@@ -278,7 +278,7 @@ pub(super) fn try_handle(env: &mut WorldRpcEnv<'_>) -> Option<WorldRpcOutput> {
 
         "crossGuildCopy.getInfo" => {
             let ret_val = vmap! {
-                "canChallenge" => false,
+                "canChallenge" => true,
                 "canReceiveCityId" => 0,
                 "receivedCityId" => Value::empty_array(),
                 "energy" => 100,

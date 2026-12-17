@@ -231,10 +231,22 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                             delta.merge(p.remove_item_by_template_with_delta(frag_tid, need)?.1);
                             entry.insert(
                                 "star".into(),
-                                PlayerJson::from(st.saturating_add(1).min(10)),
+                                PlayerJson::from(st.saturating_add(1).min(15)),
                             );
                         }
                         "greatSeal.equip" => {
+                            if pos_or_cnt > 0 {
+                                for v in seals.values_mut() {
+                                    if let Some(obj) = v.as_object_mut() {
+                                        if obj.get("pos").and_then(PlayerJson::as_i64).unwrap_or(0)
+                                            as u32
+                                            == pos_or_cnt
+                                        {
+                                            obj.insert("pos".into(), PlayerJson::from(0u32));
+                                        }
+                                    }
+                                }
+                            }
                             entry.insert("pos".into(), PlayerJson::from(pos_or_cnt));
                         }
                         "greatSeal.transfer" => {
@@ -303,9 +315,21 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                     p.recalculate_fight_force();
                     Ok((delta, out_lv_exp))
                 },
-                |_, (lv, exp)| match m {
+                |p, (lv, exp)| match m {
                     "greatSeal.levelUp" => vmap!("level" => lv as i32, "exp" => exp as i32),
-                    "greatSeal.reborn" => Value::empty_array(),
+                    "greatSeal.reborn" => vmap!("ret" => "ok"),
+                    "greatSeal.compose" => {
+                        let key = seal_id.to_string();
+                        if let Some(entry) = p
+                            .va_config
+                            .get("great_seal")
+                            .and_then(|v| v.get(&key))
+                        {
+                            player_json_to_amf3(entry)
+                        } else {
+                            vmap!("id" => seal_id as i32, "level" => 1i32, "exp" => 0i32, "star" => 0i32, "pos" => 0i32)
+                        }
+                    }
                     _ => Value::String("ok".into()),
                 },
             )

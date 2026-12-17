@@ -389,10 +389,7 @@ string.format("两个顶点的连通图渲染路径为空!!!!!!:guildId:%s,vex1:
 LegionCrossServerConst=_RC"LegionCrossServerConst"_B(_M,"ctor",950)function toString(a)return"SuperMapCopyData"end function
 getOpenSwitchEnums(a)return{g.openSwitchConst.NODE_223}end _B(_M,"isFunctionOpen",267)function isOpen(a,b)local c=g.
 timeManager:getServerTime()a.clanConfig=g.databaseManager.clanContendCopyReader:getRowById(1)if not g.mainData.
-legionCrossServerData:getGuildID()then return false end local d=g.timeUtil:getSecondByString2(a.clanConfig.open_time)if c<d
-then if b then g.alertSuspend:showAlert(lang("translate_3823"))end return false end local e=g.timeUtil:getToday0AmTimeStamp(c
-)local f=tonumber(os.date("%w",c))if f==1 and c>=e and c<e+3600 then if b then g.alertSuspend:showAlert(lang("translate_3819"
-))end return false end return true end function methodName(a)return g.netConst.CS_CROSSGUILDWAR_COPY_GETINFO end _B(_M,
+legionCrossServerData:getGuildID()then return false end return true end function methodName(a)return g.netConst.CS_CROSSGUILDWAR_COPY_GETINFO end _B(_M,
 "methodArgs",2)function parseData(a,b)if type(b)~="table"then return end a:push2FixedTimeRefreshData()a.canChallenge=b.
 canChallenge a.canReceive=b.canReceiveCityId a.receivedCityId=b.receivedCityId or{}a.energy=b.energy a.power=b.Power a.
 deadNum=b.deadNum or 0 a.Uid=b.Uid sendNotification(g.noteConst.NOTE_LEGION_CROSS_SERVER_LEGION_COPY_RED,{key=

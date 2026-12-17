@@ -186,9 +186,7 @@ return end if c==2 then g.mainData.userdata:delGoldRecharge(d)end RobGrainData.c
 startConvey(a,b)local c if a.invite then c=a.invite.uid end if a:checkStartConvey()then g.network:sendMsg(g.netConst.
 CS_ROBGRAIN_DEPART,function(c,d)a:onStartConvey(c,b)end,{c})end end function checkStartConvey(a)local b=g.databaseManager.
 robGrainConfigReader:getRowById(1)if RobGrainData.trans_num-b.grain_transport_num>=0 then g.alertSuspend:showAlert(lang
-"translate_1275")return false else local c=g.timeManager:getServerTime()local d=c-g.timeUtil:getToday0AmTimeStamp(c)local e=
-false for f,h in ipairs(b.exist_time)do if d>=g.timeUtil:getSecondByStr(h[1])and d<g.timeUtil:getSecondByStr(h[2])then e=true
-break end end if e then return true else g.alertSuspend:showAlert(b.cart_des)return false end end end function onStartConvey(
+"translate_1275")return false else return true end end function onStartConvey(
 a,b,c)local d=true if b.ret=="ok"then RobGrainData.myCart=b.myCart RobGrainData.myCart.isMine=true RobGrainData.trans_num=
 RobGrainData.trans_num+1 RobGrainData.car_tid=1 d=true sendNotification(g.menuConst.NOTE_CAMPAIGN_CLEAR_STATE,{key=g.
 menuConst.MAIN_TIPS_MENU_ROBGRAIN})sendNotification(g.noteConst.ROB_GRAIN_REFRESH_REDP)elseif b.ret=="out_of_num"then g.

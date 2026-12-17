@@ -548,7 +548,7 @@ _showManageMenu)end end)_R("game/modules/legionCrossFreight/component/LegionCros
 "crossServer_robGrain_multiple"_B(_M,"ctor",6175,"dataReady",814,"initUI",7468,"addNoter",2,"removeNoter",2,"createInstance",
 239,"dispose",3978,"touchCartCallback",6634)function setData(a,b,c)a.data=b a.index=c if a.data.isMine==nil then a.data.
 isMine=a.data.is_mine or false end a.dbData=a._dataClass._cartDbReader:getRowById(a.data.cart_tid)a.nameLab:setText(string.
-format("%s",a.data.name))local d=lang("translate_3939")local e=lang("translate_3940")if a.data.guild_name then d=a.data.
+format("%s",tostring(a.data.name or a.data.uname or "")))local d=lang("translate_3939")local e=lang("translate_3940")if a.data.guild_name then d=a.data.
 guild_name end if a.data.platform_name then e=a.data.platform_name end a.lb_legion:setText(string.format("%s",d))local f=a.
 dbData.cart_color[1]a.nameLab:setColor(ccc3(f[1],f[2],f[3]))a.lb_legion:setColor(ccc3(f[1],f[2],f[3]))a.nameBg:setVisible(a.
 dbData.type==5)a.img_legionBg:setVisible(a.dbData.type==5)local g,h=a.dbData.cart_size[1],a.dbData.cart_size[2]local i=""

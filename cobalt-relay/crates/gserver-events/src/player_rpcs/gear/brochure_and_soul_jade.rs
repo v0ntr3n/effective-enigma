@@ -70,14 +70,10 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
         }
 
         "brochure.transferBrochure" => {
-            let (fp, fs) = (
-                arg_i64(req, 0).unwrap_or(0).max(0) as u8,
-                arg_i64(req, 1).unwrap_or(1).max(1) as u8,
-            );
-            let (tp, ts) = (
-                arg_i64(req, 2).unwrap_or(0).max(0) as u8,
-                arg_i64(req, 3).unwrap_or(1).max(1) as u8,
-            );
+            let fp = arg_i64(req, 0).unwrap_or(0).max(0) as u8;
+            let tp = arg_i64(req, 1).unwrap_or(0).max(0) as u8;
+            let fs = arg_i64(req, 2).unwrap_or(1).max(1) as u8;
+            let ts = arg_i64(req, 3).unwrap_or(i64::from(fs)).max(1) as u8;
             ctx.mutate_sync_user(
                 |p| {
                     transfer_nested_slot(p, |pr| &mut pr.formation.brochure, fp, fs, tp, ts);
@@ -527,47 +523,29 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
         }
 
         "forge.upgradeSoulJadeQiGift" | "forge.upgradeSoulPowerGift" => {
-            let item_id = match resolve_req_item_id(ctx.store, uid, req, "item_not_found") {
-                Ok(id) => id,
-                Err(code) => return rpc_err(code),
+            let va_key = if m.contains("Jade") {
+                "soul_jade_qi_gift_level"
+            } else {
+                "soul_power_gift_level"
             };
-            let gift_id = arg_i64(req, 1).unwrap_or(1).max(1).to_string();
-            let qi_key = if m.contains("Jade") { "soul_jade_qi" } else { "soul_stone_power" };
-            ctx.mutate_sync_ok(|p| {
-                let (snap, _) = p.peek_item_anywhere(item_id)?;
-                let cur_lv = snap
-                    .va_item_text
-                    .get("qi_gift")
-                    .and_then(PlayerJson::as_object)
-                    .and_then(|g| g.get(&gift_id))
-                    .and_then(PlayerJson::as_u64)
-                    .unwrap_or(0) as u32;
-                if cur_lv >= 50 {
-                    return Err(PlayerError::InvalidParameter("qi_gift_max".into()));
-                }
-                let need_qi = cur_lv.saturating_add(1).saturating_mul(50);
-                let cur_qi = va_u32_p(&snap, qi_key, 0);
-                if cur_qi < need_qi {
-                    return Err(PlayerError::InsufficientCurrency {
-                        currency: qi_key,
-                        available: u64::from(cur_qi),
-                        required: u64::from(need_qi),
-                    });
-                }
-                p.consume_currency(CurrencyType::Copper, 10_000, now_ts)?;
-                let (_, d) = mutate_item_anywhere(p, item_id, |it| {
-                    let mut g = it
-                        .va_item_text
-                        .get("qi_gift")
-                        .and_then(PlayerJson::as_object)
-                        .cloned()
-                        .unwrap_or_default();
-                    g.insert(gift_id, PlayerJson::from(cur_lv.saturating_add(1).min(20)));
-                    it.va_item_text.insert("qi_gift".into(), PlayerJson::Object(g));
-                    it.va_item_text.insert(qi_key.into(), PlayerJson::from(cur_qi - need_qi));
-                })?;
-                Ok(d)
-            })
+            ctx.mutate_sync_user(
+                |p| {
+                    let cur_lv = p
+                        .va_config
+                        .get(va_key)
+                        .and_then(PlayerJson::as_u64)
+                        .unwrap_or(0) as u32;
+                    if cur_lv >= 50 {
+                        return Err(PlayerError::InvalidParameter("qi_gift_max".into()));
+                    }
+                    p.consume_currency(CurrencyType::Copper, 10_000, now_ts)?;
+                    let next_lv = cur_lv.saturating_add(1).min(50);
+                    p.va_config.insert(va_key.into(), PlayerJson::from(next_lv));
+                    p.recalculate_fight_force();
+                    Ok(next_lv)
+                },
+                |_, next_lv| vmap!("ret" => "ok", "level" => next_lv as i32),
+            )
         }
 
         // --- YanWu (Diễn Võ) ---
@@ -594,14 +572,10 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
         }
 
         "yanWu.transfer" => {
-            let (fp, fs) = (
-                arg_i64(req, 0).unwrap_or(0).max(0) as u8,
-                arg_i64(req, 1).unwrap_or(1).max(1) as u8,
-            );
-            let (tp, ts) = (
-                arg_i64(req, 2).unwrap_or(0).max(0) as u8,
-                arg_i64(req, 3).unwrap_or(1).max(1) as u8,
-            );
+            let fp = arg_i64(req, 0).unwrap_or(0).max(0) as u8;
+            let tp = arg_i64(req, 1).unwrap_or(0).max(0) as u8;
+            let fs = arg_i64(req, 2).unwrap_or(1).max(1) as u8;
+            let ts = arg_i64(req, 3).unwrap_or(i64::from(fs)).max(1) as u8;
             ctx.mutate_sync_user(
                 |p| {
                     transfer_nested_slot(p, |pr| &mut pr.formation.yan_wu, fp, fs, tp, ts);

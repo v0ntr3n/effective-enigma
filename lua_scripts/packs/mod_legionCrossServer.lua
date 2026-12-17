@@ -37,7 +37,7 @@ _build_id then require("game.modules.robGrain.RobGrainProxy"):ins():enterRobGrai
 LEGION_CROSS_SERVER_BUILD_TOWER_ID==a._build_id then local b=EnAwakeCopyProxy:ins()b:enterAwakeCopy()elseif
 LegionCrossServerConst.LEGION_CROSS_SERVER_BUILD_JITAN_ID==a._build_id then g.moduleManager.open(g.panelNameConst.
 hunshiAltarPanel)elseif LegionCrossServerConst.LEGION_CROSS_SERVER_FREIGHT==a._build_id then if not g.mainData.
-legionCrossFreightData:isFunctionOpen()then return g.alertSuspend:showAlert("translate_2272")end g.moduleManager.open(g.
+legionCrossFreightData:isFunctionOpen()then return g.alertSuspend:showAlert(lang("translate_2272"))end g.moduleManager.open(g.
 sceneNameConst.legionCrossFreightScene,{["next"]="enter"},true)end end _B(_M,"createEventTable",533,"createTabSound",533,
 "checkIDIsValid",102,"createInstance",239,"playRedEffect",4861,"playAnotherRedEffect",4862,"getRedMoveAction",6309)end)_R(
 "game/modules/legionCrossServer/LegionCrossServerCreatePanel",function(...)module(...,_SU"BasePanel",_PS)

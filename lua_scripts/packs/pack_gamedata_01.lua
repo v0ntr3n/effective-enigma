@@ -769,8 +769,7 @@ return a:getEliteAttackTimes()>0 end return false end _B(_M,"getCanBuyTimes",9,"
 addPurgatoryAttackNum(a)a.purgatory_now_attack_num=a.purgatory_now_attack_num-1 end function getPurgatoryAttackTimes(a)
 return a.purgatory_now_attack_num>0 and a.purgatory_now_attack_num or 0 end _B(_M,"getPurgatoryCanBuyTimes",9)function
 updateCountByTime(a)if a.delay_timer and a.delay_timer~=-1 then g.timerManager:removeTimer(a.delay_timer)a.delay_timer=-
-1 end local b=function()local b=g.timeManager:getServerTime()local c=g.timeUtil:getToday0AmTimeStamp(b)if b>c and b<c+
-3600 then a._isRegroup=true else a._isRegroup=false end a:updateAllChangeTime()end a.delay_timer=g.timerManager:addTimer(
+1 end local b=function()a._isRegroup=false a:updateAllChangeTime()end a.delay_timer=g.timerManager:addTimer(
 1,b)end function dotaUpToLayer(a,b,c)local d=a.chapter a.normal_layer=b if a.normal_max_layer<a.normal_layer then a.normal_max_layer
 =a.normal_layer end a:_setChapter(a.normal_layer)a:_initNormalTowerData(a.normal_layer)print("chapter is ",d,a.chapter,a.normal_layer,
 "self.is_open ---- ",a.is_open)if d<a.chapter and a:checkIsBox()then print(" self:checkBox() ===== ",a:checkIsBox())a:_initNormalTowerData(

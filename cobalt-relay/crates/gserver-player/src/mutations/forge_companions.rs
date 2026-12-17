@@ -99,6 +99,8 @@ impl PlayerProfile {
             it.va_item_text
                 .insert("exp".into(), JsonValue::from(next_exp));
             it.va_item_text
+                .insert("reinforce_exp".into(), JsonValue::from(next_exp));
+            it.va_item_text
                 .insert("reinforce_level".into(), JsonValue::from(next_lv));
             (next_lv, next_exp)
         })?;
@@ -281,6 +283,8 @@ impl PlayerProfile {
             it.va_item_text
                 .insert("exp".into(), JsonValue::from(next_exp));
             it.va_item_text
+                .insert("reinforce_exp".into(), JsonValue::from(next_exp));
+            it.va_item_text
                 .insert("reinforce_level".into(), JsonValue::from(next_lv));
             (next_lv, next_exp)
         })?;
@@ -406,7 +410,7 @@ impl PlayerProfile {
                 .1,
         );
         let next = self.mutate_item_and_finish(item_id, &mut bag_deltas, |it| {
-            let n = cur_star.saturating_add(1).min(10);
+            let n = cur_star.saturating_add(1).min(15);
             it.va_item_text
                 .insert("star_level".into(), JsonValue::from(n));
             n

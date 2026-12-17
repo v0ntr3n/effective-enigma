@@ -1542,7 +1542,7 @@ impl PlayerProfile {
                     .max(va_u32(it, "reinforce_exp", 0))
                     .max(lv.saturating_sub(1).saturating_mul(300));
                 let total = prev_total.saturating_add(exp_gain);
-                while lv < 60 && total >= lv.saturating_mul(300) {
+                while lv < 100 && total >= lv.saturating_mul(300) {
                     lv += 1;
                 }
                 it.va_item_text

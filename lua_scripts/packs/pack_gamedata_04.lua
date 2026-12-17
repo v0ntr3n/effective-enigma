@@ -1574,10 +1574,9 @@ a,b)if a._is_in_fight==false then return end if not a:checkCurIsOpen()then if b 
 "translate_987"))end return end local c=g.databaseManager.topkingConfigReader:getMatchTime()local d=nil local e=false
 local f=g.timeManager:getServerTime()local winOpen,_,rolled=a:_getEffectiveWindow()for h,i in pairs(c or{})do local j=i["start_time"]local k=i["end_time"]if f>j and f<k
 then e=true d=j break end end if not e and rolled then e=true d=winOpen end if not e then if b then g.alertSuspend:showAlert(lang("translate_988"))end end return e,d
-end function checkCanGetReward(a,b)local c=a:checkCurIsOpen()if not c then if a._reward_time and a._reward_time<=0 then
+end function checkCanGetReward(a,b)if a._reward_time and a._reward_time<=0 then
 return true else local d=g.timeUtil:checkTimeIsToday(a._reward_time)if d then if b then g.alertSuspend:showAlert(lang(
-"activity_binding_reward"))end else return true end end else if b then g.alertSuspend:showAlert(lang("translate_989"))
-end end end function checkShowMatchRed(a)if not a._match_red_arr then a._match_red_arr={}end local b,c=a:
+"activity_binding_reward"))end else return true end end end function checkShowMatchRed(a)if not a._match_red_arr then a._match_red_arr={}end local b,c=a:
 checkCurIsMatchTime()if b then return not a._match_red_arr[c]end end function setMatchRedState(a,b)if not a.
 _match_red_arr then a._match_red_arr={}end local c,d=a:checkCurIsMatchTime()if c then a._match_red_arr[d]=b end
 sendNotification(g.noteConst.NOTE_TOPKING_MATCH_RED)a:updateRedState()end function checkShowServerRed(a)if a:
@@ -1892,8 +1891,7 @@ local e=d.progress local f=d.sData.num if d.gotten~=1 and e>=f then b=true break
 setChangeCallback(function(a)sendNotification(g.noteConst.NOTE_TWINS_BATTLE_REFRESH_TASK_REDP)end)b.allRedP=AdRpNode:
 new()b.allRedP:addChild(b.teamRedP)b.allRedP:addChild(b.taskRedP)b.allRedP:setChangeCallback(function(a)
 sendNotification(g.menuConst.NOTE_CAMPAIGN_CLEAR_STATE,{key=g.menuConst.CAMPAIGN_TWINSBATTLE})end)b.allRedP:getState()b.
-teamRedP:refreshState()end function checkWeekDay(a)local b=g.timeManager:getServerTime()local c=g.timeUtil:
-getDateByTime(b)if a.OPEN_TIME[c.wday]then return true else return false end end function getAllRewardDto(a)local b={}b.
+teamRedP:refreshState()end function checkWeekDay(a)return true end function getAllRewardDto(a)local b={}b.
 ids={}b.rewards={}if a.taskData then for c,d in pairs(a.taskData)do if d.gotten~=1 then local e=d.progress local f=d.
 sData.num if e>=f then table.insert(b.ids,d.id)for g,h in ipairs(d.sData.task_reward)do table.insert(b.rewards,h)end end
 end end end return b end function tasksCompleted(a,b)for c,d in ipairs(b)do if a.taskData[d]then a.taskData[d].gotten=1
@@ -1970,31 +1968,9 @@ dress_id,fight_force=b.fight_force,level=b.level,name=b.name,npc_id=0,occupy_tim
 serverId=b.server_id,utid=b.utid,}end if s>=t then else c.va_map[e]={npc_id=1}end a:setInfo(c)sendNotification(g.
 unifyWorldConst.UNIFY_WORLD_ATTACK_OTHER)end function getOrderFightCost(a)local b=a:getPeriod()local c=g.mainData.
 unifyWorldData:getDbConfigData()local d=c.order_normal local e=c.order_fight if b.period==g.unifyWorldConst.
-UNIFY_WORLD_PERIOD_FIGHT then return e end return d end function getPeriod(a)local b=g.mainData.unifyWorldData:
-getUnifyWorldOpenTime()local c=g.timeManager:getServerTime()local d=c-b local e=g.mainData.unifyWorldData:
-getDbConfigData()local f=e.normal_time local h=e.fight_time local i=e.close_time local j=e.like_startime local k=e.
-like_lasttime local l=e.during_next local m={}local n={}if not a:duringUnifyWorldActive()then local o=b+(a:
-getUnifyWorldOpenCycle()-1)*l local p=o+k if c>=(o-1)and c<p then n.period=g.unifyWorldConst.UNIFY_WORLD_PERIOD_LIKE n.
-left_time=p-c return n else n.period=g.unifyWorldConst.UNIFY_WORLD_PERIOD_STOPPED n.left_time=l-(d%l)return n end end
-local q=a:getTimeByDbTime(string.format("%06d",j))local r=q+k if c>=(q-1)and c<r then n.period=g.unifyWorldConst.
-UNIFY_WORLD_PERIOD_LIKE n.left_time=r-c return n end for s,t in ipairs(f)do local u=a:getTimeByDbTime(string.format(
-"%06d",t[1]))local v=a:getTimeByDbTime(string.format("%06d",t[2]))m.start_time=u if c>=(u-1)and c<v then n.period=g.
-unifyWorldConst.UNIFY_WORLD_PERIOD_NORMAL n.left_time=v-c end end for w,x in ipairs(h)do local y=a:getTimeByDbTime(
-string.format("%06d",x[1]))local z=a:getTimeByDbTime(string.format("%06d",x[2]))m.end_time=z if c>=(y-1)and c<z then n.
-period=g.unifyWorldConst.UNIFY_WORLD_PERIOD_FIGHT n.left_time=z-c end end if g.util:getTblLen(n)<=0 then n.period=g.
-unifyWorldConst.UNIFY_WORLD_PERIOD_STOPPED if c<m.start_time then n.left_time=m.start_time-c end if c>m.end_time then n.
-left_time=(m.end_time+l+1)-c end end local A=a:getTimeByDbTime(string.format("%06d",i))local B=A+e.close_duringtime if c
->=(A-1)and c<B then n.period=g.unifyWorldConst.UNIFY_WORLD_PERIOD_CLOSE n.left_time=B-c end return n end _B(_M,
-"isNormalAndFightPeriod",4105)function isNormalAndFightAndStopPeriod(a)local b=a:getPeriod()if b.period==g.
-unifyWorldConst.UNIFY_WORLD_PERIOD_STOPPED or b.period==g.unifyWorldConst.UNIFY_WORLD_PERIOD_NORMAL or b.period==g.
-unifyWorldConst.UNIFY_WORLD_PERIOD_FIGHT then return true end return false end function isFightDay(a)local b=g.mainData.
-unifyWorldData:getUnifyWorldOpenTime()local c=g.timeUtil:getToday0AmTimeStamp(b)local d=g.timeManager:getServerTime()
-local e=g.timeUtil:getToday0AmTimeStamp(d)local f=e-c local h=g.mainData.unifyWorldData:getDbConfigData()local i=h.
-during_next if(f%i)~=0 then return false end local j=h.fight_time local k=nil for l,m in ipairs(j)do k=a:
-getTimeByDbTime(string.format("%06d",m[2]))end if e<=d and d<k then return true end return false end function
-duringUnifyWorldActive(a)local b=g.mainData.unifyWorldData:getUnifyWorldOpenTime()local c=g.timeUtil:
-getToday0AmTimeStamp(b)local d=g.timeManager:getServerTime()local e=g.timeUtil:getToday0AmTimeStamp(d)local f=e-c local
-h=g.mainData.unifyWorldData:getDbConfigData()local i=h.during_next if(f%i)==0 then return true end return false end
+UNIFY_WORLD_PERIOD_FIGHT then return e end return d end function getPeriod(a)return{period=g.unifyWorldConst.UNIFY_WORLD_PERIOD_FIGHT,left_time=86400}end _B(_M,
+"isNormalAndFightPeriod",4105)function isNormalAndFightAndStopPeriod(a)return true end function isFightDay(a)return true end function
+duringUnifyWorldActive(a)return true end
 function getMyCityId(a)local b=g.mainData.userdata.pid local c=g.mainData.userdata.server_id for d,e in pairs(a:getInfo(
 ).va_map)do if e.pid==b and e.serverId==c then return d end end end function calculateSingleDataScore(a,b,c)local d=a:
 getDbCityData()local e=d[b].city_score[1][1]local f=d[b].city_score[1][2]local g=c.occupy_time local h=now_time-g return

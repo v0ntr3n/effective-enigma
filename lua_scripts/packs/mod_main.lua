@@ -1172,10 +1172,7 @@ if b<a.closeTime then return end end local f=c[1]a.openTime1,a.closeTime1=g.time
 :getServerTime(),f[1],f[2])end function setBossTime(a)local b=a.isOpenBoss and a:bossOverTime()or a:bossOpenTime()a:
 closeBossTimer()a.timeIdBoss=g.timerManager:addTimer(b,function()a:onBossTipsTime()end)end function onBossTipsTime(a)a.
 isOpenBoss=not a.isOpenBoss a:setBossTime()a:_onClearState({data={key="shijieboss"}})end function closeBossTimer(a)if a.
-timeIdBoss~=-1 then a.timeIdBoss=g.timerManager:removeTimer(a.timeIdBoss)a.timeIdBoss=-1 end end function checkBossOpenTime(a
-)if not a.dbBossConfigData then return true end local b=g.timeManager:getServerTime()local c=g.timeUtil:getToday0AmTimeStamp(
-b)local d=g.timeUtil:getSecondByStr(a.dbBossConfigData["exist_time"][1])+c local e=g.timeUtil:getSecondByStr(a.
-dbBossConfigData["exist_time"][2])+c return d<=g.timeManager:getServerTime()and e>g.timeManager:getServerTime()end local
+timeIdBoss~=-1 then a.timeIdBoss=g.timerManager:removeTimer(a.timeIdBoss)a.timeIdBoss=-1 end end function checkBossOpenTime(a)return true end local
 function calcRemainingBossBoundary(a,b)local c=g.timeManager:getServerTime()local d=g.timeUtil:getToday0AmTimeStamp(c)local e
 =g.timeUtil:getSecondByStr(a.dbBossConfigData["exist_time"][b])+d if e<=c then e=e+86400 end return e-c end function
 bossOpenTime(a)return calcRemainingBossBoundary(a,1)end function bossOverTime(a)return calcRemainingBossBoundary(a,2)end

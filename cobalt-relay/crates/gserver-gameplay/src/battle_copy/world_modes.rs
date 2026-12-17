@@ -229,6 +229,9 @@ impl WorldBossAndRebelEngine {
             }
         } else {
             for r in list.iter_mut() {
+                if now_ts > 0 && now_ts.saturating_sub(r.begin_time) > 3_000 {
+                    r.begin_time = now_ts;
+                }
                 if r.level < rebel_lv && r.hp == r.max_hp {
                     let squad = Self::build_rebel_squad_for_tid(r.tid, rebel_lv);
                     let total_hp: i64 = squad
@@ -297,8 +300,8 @@ impl WorldBossAndRebelEngine {
         ])
     }
 
-    pub fn enter_rebel(&mut self, player: &PlayerState) -> DtoValue {
-        let rebels = self.ensure_player_rebels(player, 0);
+    pub fn enter_rebel(&mut self, player: &PlayerState, now_ts: u64) -> DtoValue {
+        let rebels = self.ensure_player_rebels(player, now_ts);
         let mut rebel_dtos = Vec::with_capacity(rebels.len());
         for r in rebels.iter() {
             rebel_dtos.push(r.to_dto());
@@ -1667,6 +1670,7 @@ fn settle_boss_rush_outcome(
         return Ok((
             DtoValue::map([
                 ("battle_result", DtoValue::from(2u32)),
+                ("va_curhp", DtoValue::map([("1", DtoValue::from(100i64))])),
                 ("va_copy", DtoValue::Map(BTreeMap::new())),
                 ("fightReport", DtoValue::Bytes(report_blob)),
             ]),
@@ -1693,13 +1697,19 @@ fn settle_boss_rush_outcome(
     let st = states.entry(player.uid).or_default();
     st.pending = None;
     st.cleared_ids.insert(stage_id);
+    let mut chapter_advanced = false;
     if stage_id == 10 && st.win_chapter < 4 {
         st.win_chapter += 1;
+        chapter_advanced = true;
         if st.win_chapter < 4 {
             st.cleared_ids.clear();
         }
     }
-    let va_copy = super::world_mode_ops::build_boss_rush_va_copy(&st.cleared_ids);
+    let va_copy = if chapter_advanced {
+        super::world_mode_ops::build_boss_rush_va_copy(&st.cleared_ids)
+    } else {
+        DtoValue::Map(BTreeMap::new())
+    };
     let pass_copy_reward = if spec.is_soaring {
         DtoValue::array([
             DtoValue::array([

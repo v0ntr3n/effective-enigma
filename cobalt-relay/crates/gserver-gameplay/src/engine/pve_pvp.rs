@@ -989,7 +989,7 @@ impl GameplayEngine {
                     Ok(world_boss_rebel.get_rebel_info(&active_players[&uid], now_ts))
                 }
                 "rebel.enterRebel" | "rebel.enter" => {
-                    Ok(world_boss_rebel.enter_rebel(&active_players[&uid]))
+                    Ok(world_boss_rebel.enter_rebel(&active_players[&uid], now_ts))
                 }
                 "rebel.attackRebel" | "rebel.attack" => {
                     let (rid, mode) = (
