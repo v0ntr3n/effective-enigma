@@ -1167,7 +1167,7 @@ false)a._copyId=b a._chapter_id=c a._dto=g.databaseManager.copyReader:getCopyInf
 =0 a._headScale=1 if a._dto.icon and a._dto.icon~=""then a:_refreshHead()end a:_refreshStarLbl()local d=a._headHeight+a._headImg:getPositionY()
 +30 a._nameLbl:setPositionY(d)a._starPanel:setPositionY(d+15)a._swordPanel:setPositionY(a._nameLbl:getPositionY()+80)a:_headImageRunAction(
 a._headImg:getPositionY())if a._linkGuideHand then a._linkGuideHand:dispose()a._linkGuideHand:removeFromParentAndCleanup(
-true)end a._linkGuideHand=nil end S[7778]=function(a,b,c)local d=false local e=""local f=""if b[1]and c[1]and c[1][2]-b[
+true)end a._linkGuideHand=nil end S[7778]=function(a,b,c)if not b or not c then return end local d=false local e=""local f=""if b[1]and c[1]and c[1][2]-b[
 1][2]>0 then d=true e=string.format(lang"translate_3695",(c[1][2]-b[1][2])/100 .."%")end if b[2]and c[2]and c[2][2]-b[2][
 2]>0 then d=true f=string.format(lang"translate_3696",(c[2][2]-b[2][2])/100 .."%")end if d then local h=string.format(
 lang"translate_3697",e,f)g.alertSuspend:showRichTextAlert(h)end end S[7779]=function(a)a.rpNode_root=RpNode:new()a.rpNode_root:setRootChangeCallback(

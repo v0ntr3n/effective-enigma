@@ -1909,7 +1909,7 @@ d end _B(_M,"_calculateAttrBase",5186,"_clearAttrMap",2687)function getProgressL
 "dbItem"]["yanghun_num"]then return"max"end return a["dbItem"]["progress_limit"]or 0 end _B(_M,"getLevelMax",882)
 function getReinforceLeveMax(a)if a.progress_level==a["dbItem"]["progress_limit"]then return"max"end return a["dbItem"][
 "yanghun_num"]or 0 end _B(_M,"setReinforceLevel",2292,"setProgressLevel",7171)function addWashNum(a)a.wash_num=a.
-wash_num+1 end _B(_M,"setWashAttr",2860)function setHaloAttr(a,b)a.halo_arr=b a:_calculateAttr()a:_setCalculateFlag()end
+wash_num+1 end _B(_M,"setWashAttr",2860)function setHaloAttr(a,b)a.halo_arr=b or{}a:_calculateAttr()a:_setCalculateFlag()end
 _B(_M,"setWashLockState",2320)function setWashData(a)local b=a:getWashData()a._washQualityData=b a:setSoulPow()end
 function getWashData(a)local b={}local c,d=g.databaseManager[a._infoReaderName]:getMaxFieldAndLockArr(a["templateId"])
 for e=1,c do local f=a.washAttr[e]local h={}if f then if not g.util:tableIsNil(f)then h.isOpen=true h.attr_id=f.attr_id

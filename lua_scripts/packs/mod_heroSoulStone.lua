@@ -508,10 +508,8 @@ g.databaseManager.hunshiInfoReader:getAdvanceProgressCoin(c,d)local f=a.panel:ge
 g.databaseManager.hunshiInfoReader:getSuccinctCost(c)f={}for j,k in ipairs(h)do f[j]={id=k[2],num=k[3],item=a._item}end if a.
 lockNum>0 then for l,m in ipairs(i)do f[#f+1]={id=m[2],num=m[3]*a.lockNum,item=a._item}end end a._itemListView:resetData(f)
 end _B(_M,"setSuccinctAtt",1594)function setSuperAttr(a)local b=g.databaseManager.hunshiInfoReader:getRowById(a._item.
-templateId).addition_max a._label_add:setText(string.format("%.2f",a._item.halo_arr[1][2]/100).."%")a._label_reduce:setText(
-string.format("%.2f",a._item.halo_arr[2][2]/100).."%")a._label_add:setColor(ccc3(0xFF,0xFF,0xFF))if b[1][2]==a._item.halo_arr
-[1][2]then a._label_add:setColor(ccc3(0xff,0xf6,0x0c))end a._label_reduce:setColor(ccc3(0xFF,0xFF,0xFF))if b[2][2]==a._item.
-halo_arr[2][2]then a._label_reduce:setColor(ccc3(0xff,0xf6,0x0c))end end function addNoter(a)regNotification(g.noteConst.
+templateId).addition_max local h=a._item.halo_arr or{}local v1=h[1]and h[1][2]or 0 local v2=h[2]and h[2][2]or 0 a._label_add:setText(string.format("%.2f",v1/100).."%")a._label_reduce:setText(
+string.format("%.2f",v2/100).."%")a._label_add:setColor(ccc3(0xFF,0xFF,0xFF))if b and b[1]and b[1][2]==v1 then a._label_add:setColor(ccc3(0xff,0xf6,0x0c))end a._label_reduce:setColor(ccc3(0xFF,0xFF,0xFF))if b and b[2]and b[2][2]==v2 then a._label_reduce:setColor(ccc3(0xff,0xf6,0x0c))end end function addNoter(a)regNotification(g.noteConst.
 BAG_DATA_CHANGE,a.bagUpdate,a)regNotification(g.noteConst.HUNSHI_WASH_UPDATE,a._refreshLayout,a)regNotification(g.noteConst.
 HUNSHI_AUTOWASH_STOP,a.stopAutoWash,a)end function removeNoter(a)removeNotification(g.noteConst.BAG_DATA_CHANGE,a
 )removeNotification(g.noteConst.HUNSHI_WASH_UPDATE,a)removeNotification(g.noteConst.HUNSHI_AUTOWASH_STOP,a)end _B(_M,"ctor",
