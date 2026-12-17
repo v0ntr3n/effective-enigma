@@ -2111,8 +2111,7 @@ end _B(_M,"refreshStage",1308)function checkRpNode1(a)local b,c=g.mainData_TM.tm
 function checkDayRedPoint(a)if a.isRecDay==0 then return true end return false end function checkRankRedPoint(a)for b,c
 in ipairs(a.rankInfo)do if c.isRewardRec==false then return true end end return false end function checkRpNode2(a)return
 a:checkDayRedPoint()or a:checkRankRedPoint()end function checkRpNode3(a)local b,c=a:getFreeNum()if a.isRecClg==0 and c<=
-0 then return true end return false end function isSubGroup(a)local b=g.timeManager:getServerTime()local c=g.timeUtil:getToday0AmTimeStamp(
-b)local d=c+1*60*60 local e=d-b if b>=c and b<d then return true end return false end function getRedPoint(a)if a.data
+0 then return true end return false end function isSubGroup(a)return false end function getRedPoint(a)if a.data
 and a.data.err=='ok'then if a:isSubGroup()then return false end return a:checkRpNode1()or a:checkRpNode2()or a:checkRpNode3()
 end end function resetData(a)a.atkNum=0 end _B(_M,"dispose",1003)end)_R(
 "game/game_TM/gamedata_TM/tm/tmArenaData/TmArenaUserDto",function(...)module(...,seeall("lib.Class"),_PS)_B(_M,"ctor",
