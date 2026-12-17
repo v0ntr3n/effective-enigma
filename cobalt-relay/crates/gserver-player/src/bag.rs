@@ -611,6 +611,17 @@ fn sync_va_item_key_aliases(item_template_id: u32, va: &mut BTreeMap<String, Jso
             va.insert("reinforce_exp".into(), JsonValue::from(exp));
             va.insert("exp".into(), JsonValue::from(exp));
         }
+        Ok((ItemClass::SoulStone | ItemClass::SoulJade, _))
+            if va.contains_key("upgrade_level") || va.contains_key("reinforce_level") =>
+        {
+            let lv = va
+                .get("upgrade_level")
+                .and_then(JsonValue::as_u64)
+                .unwrap_or(0)
+                .max(va.get("reinforce_level").and_then(JsonValue::as_u64).unwrap_or(0));
+            va.insert("upgrade_level".into(), JsonValue::from(lv));
+            va.insert("reinforce_level".into(), JsonValue::from(lv));
+        }
         _ => {}
     }
 }

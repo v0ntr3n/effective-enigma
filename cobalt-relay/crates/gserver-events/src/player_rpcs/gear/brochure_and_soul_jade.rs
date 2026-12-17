@@ -257,18 +257,18 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 |p| {
                     p.consume_currency(CurrencyType::Copper, u64::from(steps) * 5_000, now_ts)?;
                     let ((lv, exp), d) = mutate_item_anywhere(p, item_id, |it| {
-                        let next_lv = va_u32_p(it, "reinforce_level", 1)
-                            .saturating_add(steps)
-                            .min(100);
+                        let cur_lv = va_u32_p(it, "upgrade_level", 0).max(va_u32_p(it, "reinforce_level", 0));
+                        let next_lv = cur_lv.saturating_add(steps).min(100);
                         let next_exp = va_u32_p(it, "reinforce_exp", 0)
                             .saturating_add(steps.saturating_mul(100));
+                        it.va_item_text.insert("upgrade_level".into(), PlayerJson::from(next_lv));
                         it.va_item_text.insert("reinforce_level".into(), PlayerJson::from(next_lv));
                         it.va_item_text.insert("reinforce_exp".into(), PlayerJson::from(next_exp));
                         (next_lv, next_exp)
                     })?;
                     Ok((d, (lv, exp)))
                 },
-                |_, (lv, exp)| vmap!("level" => lv as i32, "exp" => exp as i32),
+                |_, (lv, exp)| vmap!("level" => lv as i32, "upgrade_level" => lv as i32, "exp" => exp as i32),
             )
         }
 
@@ -277,14 +277,18 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 Ok(id) => id,
                 Err(code) => return rpc_err(code),
             };
-            ctx.mutate_sync_ok(|p| {
-                p.consume_currency(CurrencyType::Copper, 10_000, now_ts)?;
-                let (_, d) = mutate_item_anywhere(p, item_id, |it| {
-                    let next = va_u32_p(it, "star_level", 0).saturating_add(1).min(10);
-                    it.va_item_text.insert("star_level".into(), PlayerJson::from(next));
-                })?;
-                Ok(d)
-            })
+            ctx.mutate_sync(
+                |p| {
+                    p.consume_currency(CurrencyType::Copper, 10_000, now_ts)?;
+                    let (next_star, d) = mutate_item_anywhere(p, item_id, |it| {
+                        let next = va_u32_p(it, "star_level", 0).saturating_add(1).min(10);
+                        it.va_item_text.insert("star_level".into(), PlayerJson::from(next));
+                        next
+                    })?;
+                    Ok((d, next_star))
+                },
+                |_, next_star| vmap!("star" => next_star as i32, "star_level" => next_star as i32),
+            )
         }
 
         "forge.washSoulJade"
@@ -528,7 +532,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 Err(code) => return rpc_err(code),
             };
             let gift_id = arg_i64(req, 1).unwrap_or(1).max(1).to_string();
-            let qi_key = if m.contains("Jade") { "soul_jade_qi" } else { "soul_power" };
+            let qi_key = if m.contains("Jade") { "soul_jade_qi" } else { "soul_stone_power" };
             ctx.mutate_sync_ok(|p| {
                 let (snap, _) = p.peek_item_anywhere(item_id)?;
                 let cur_lv = snap
