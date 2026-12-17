@@ -1196,6 +1196,10 @@ bool AppDelegate::applicationDidFinishLaunching() {
     };
 
     if (!isClosingOrQuitting()) {
+        diagnostics::UiDevToolsServer::setVirtualFrameStepper(
+            [](lua_State*, int count, float fixedDt) -> int {
+                return AppDelegate::stepVirtualFrames(count, fixedDt);
+            });
         if (m_config.devtoolsPort >= 0) {
             (void)executeBootstrapScript(engine, "scripts/core/ui_autotest.lua");
             diagnostics::UiDevToolsServer::instance().start("127.0.0.1", m_config.devtoolsPort, m_config.devtoolsPortFile);

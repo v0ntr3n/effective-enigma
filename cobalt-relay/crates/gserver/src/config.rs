@@ -59,8 +59,23 @@ pub struct DaemonConfig {
     pub starter: StarterPackConfig,
 }
 
+/// Deterministic fallback UTC timestamp (`2026-12-01T00:00:00Z`) for reproducible test configs.
+pub const DEFAULT_DETERMINISTIC_NOW_TS: u64 = 1_796_000_000;
+
 impl Default for DaemonConfig {
     fn default() -> Self {
+        let now_ts = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(DEFAULT_DETERMINISTIC_NOW_TS);
+        Self::with_open_time_ts(now_ts)
+    }
+}
+
+impl DaemonConfig {
+    /// Constructs a deterministic default configuration with an explicit `server_open_time`
+    /// timestamp (no wall-clock reads, no env-var statics, no CWD probing).
+    pub fn with_open_time_ts(now_ts: u64) -> Self {
         let starter = StarterPackConfig {
             initial_level: 10,
             initial_vip: 8,
@@ -69,12 +84,7 @@ impl Default for DaemonConfig {
             copper: 10_000_000,
             execution: 300,
             energy: 150,
-            server_open_time: format_open_server_time_for_ts(
-                SystemTime::now()
-                    .duration_since(UNIX_EPOCH)
-                    .map(|d| d.as_secs())
-                    .unwrap_or(1_796_000_000),
-            ),
+            server_open_time: format_open_server_time_for_ts(now_ts),
             default_group_id: "2900161".to_string(),
             server_id: 2900161,
             companion_heroes: vec![
@@ -162,9 +172,23 @@ impl Default for DaemonConfig {
             starter,
         }
     }
-}
 
-impl DaemonConfig {
+    /// Constructs a fully deterministic, isolated test configuration bound to ephemeral loopback
+    /// ports (`127.0.0.1:0`) with all strict verification gates enabled and zero ambient state.
+    pub fn for_test(data_dir: PathBuf, now_ts: u64) -> Self {
+        let mut cfg = Self {
+            http_bind: "127.0.0.1:0".to_string(),
+            tcp_bind: "127.0.0.1:0".to_string(),
+            public_host: "127.0.0.1".to_string(),
+            data_dir,
+            bxh_snapshot_path: None,
+            compress_s2c_threshold: 256,
+            ..Self::with_open_time_ts(now_ts)
+        };
+        cfg.enable_strict_all();
+        cfg
+    }
+
     /// Constructs an ephemeral loopback configuration with every strict verification gate enabled.
     pub fn strict_all(data_dir: PathBuf) -> Self {
         let mut cfg = Self {
@@ -352,8 +376,21 @@ impl DaemonConfig {
         I: IntoIterator<Item = S>,
         S: AsRef<str>,
     {
+        Self::from_cli_args_with_base(Self::default(), args, true)
+    }
+
+    /// Parses CLI flags onto an explicitly injected `base` configuration, optionally disabling
+    /// ambient CWD `server.toml` auto-discovery for deterministic parallel tests.
+    pub fn from_cli_args_with_base<I, S>(
+        mut cfg: Self,
+        args: I,
+        auto_load_cwd_toml: bool,
+    ) -> Result<Option<Self>, String>
+    where
+        I: IntoIterator<Item = S>,
+        S: AsRef<str>,
+    {
         let vec: Vec<String> = args.into_iter().map(|s| s.as_ref().to_string()).collect();
-        let mut cfg = Self::default();
 
         // First pass: check --config if provided, or auto-load server.toml if present in CWD
         let mut idx = 0;
@@ -374,7 +411,7 @@ impl DaemonConfig {
             }
             idx += 1;
         }
-        if !loaded_explicit && Path::new("server.toml").exists() {
+        if auto_load_cwd_toml && !loaded_explicit && Path::new("server.toml").exists() {
             let _ = cfg.load_toml_file("server.toml");
         }
 
@@ -446,5 +483,42 @@ impl DaemonConfig {
         }
 
         Ok(Some(cfg))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn for_test_config_is_deterministic_ephemeral_and_strict() {
+        let a = DaemonConfig::for_test(PathBuf::from("/tmp/a"), DEFAULT_DETERMINISTIC_NOW_TS);
+        let b = DaemonConfig::for_test(PathBuf::from("/tmp/a"), DEFAULT_DETERMINISTIC_NOW_TS);
+        assert_eq!(a.http_bind, "127.0.0.1:0");
+        assert_eq!(a.tcp_bind, "127.0.0.1:0");
+        assert_eq!(a.starter.server_open_time, b.starter.server_open_time);
+        assert!(a.strict_session && a.strict_sign && a.strict_auth_sig && a.strict_auth_token);
+        assert!(a.verify_tickets && a.strict_rpc);
+        assert!(a.bxh_snapshot_path.is_none());
+    }
+
+    #[test]
+    fn from_cli_args_with_base_skips_ambient_cwd_toml_when_disabled() {
+        let base = DaemonConfig::for_test(PathBuf::from("/tmp/iso"), 1_700_000_000);
+        let parsed = DaemonConfig::from_cli_args_with_base(
+            base,
+            ["--public-host", "127.0.0.2", "--no-verify-tickets"],
+            false,
+        )
+        .expect("parse cli")
+        .expect("not help");
+        assert_eq!(parsed.public_host, "127.0.0.2");
+        assert_eq!(parsed.http_bind, "127.0.0.1:0");
+        assert_eq!(parsed.tcp_bind, "127.0.0.1:0");
+        assert!(!parsed.verify_tickets);
+        assert_eq!(
+            parsed.starter.server_open_time,
+            format_open_server_time_for_ts(1_700_000_000)
+        );
     }
 }

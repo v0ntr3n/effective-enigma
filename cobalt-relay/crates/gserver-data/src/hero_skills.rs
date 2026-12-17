@@ -28,22 +28,7 @@ static MONSTER_DEFAULT_SKILL_UNITS: AtomicU64 = AtomicU64::new(0);
 static LOGGED_FALLBACK_HTIDS: OnceLock<Mutex<BTreeSet<u32>>> = OnceLock::new();
 
 /// Authentic hero skill configuration row extracted from `timeMachine_hero.db` (`HeroReader.lua`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct HeroSkillEntry {
-    pub htid: u32,
-    pub name_vi: &'static str,
-    pub prototype_htid: u32,
-    pub country: u8,
-    pub init_quality: u8,
-    pub is_protagonist: bool,
-    pub is_show: bool,
-    pub com_atk: Option<u32>,
-    pub angry_atk: Option<u32>,
-    pub awake_com_atk: Option<u32>,
-    pub awake_angry_atk: Option<u32>,
-    pub tray_gold_htid: u32,
-    pub gild_gold_htid: u32,
-}
+pub use gserver_static_blobs::HeroSkillEntry;
 
 /// Explicit contract violation when validating a raw skill reference.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

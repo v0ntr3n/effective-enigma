@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet};
 
 use super::*;
 use crate::mail::{grant_rewards_to_player, RewardEntry};
@@ -44,9 +44,9 @@ impl ArenaCompetitor {
 #[derive(Debug, Clone)]
 pub struct ArenaEngine {
     pub(super) ladder: BTreeMap<u32, ArenaCompetitor>,
-    pub(super) uid_to_pos: HashMap<u64, u32>,
-    pub(super) pid_to_uid: HashMap<String, u64>,
-    pub(super) player_snapshots: HashMap<u64, CombatPlayerSnapshot>,
+    pub(super) uid_to_pos: BTreeMap<u64, u32>,
+    pub(super) pid_to_uid: BTreeMap<String, u64>,
+    pub(super) player_snapshots: BTreeMap<u64, CombatPlayerSnapshot>,
     pub(super) history_min_pos: BTreeMap<u64, u32>,
     pub(super) attacks_used: BTreeMap<u64, u32>,
     pub(super) attacks_bought: BTreeMap<u64, u32>,
@@ -94,7 +94,7 @@ impl ArenaEngine {
 
     pub fn new() -> Self {
         let mut ladder = BTreeMap::new();
-        let mut uid_to_pos = HashMap::with_capacity(32);
+        let mut uid_to_pos = BTreeMap::new();
         for pos in 1..=15u32 {
             let guard = Self::default_guard_competitor(pos);
             uid_to_pos.insert(guard.uid, pos);
@@ -103,8 +103,8 @@ impl ArenaEngine {
         Self {
             ladder,
             uid_to_pos,
-            pid_to_uid: HashMap::new(),
-            player_snapshots: HashMap::new(),
+            pid_to_uid: BTreeMap::new(),
+            player_snapshots: BTreeMap::new(),
             history_min_pos: BTreeMap::new(),
             attacks_used: BTreeMap::new(),
             attacks_bought: BTreeMap::new(),
@@ -151,11 +151,6 @@ impl ArenaEngine {
     }
 
     pub fn sync_players(&mut self, all_players: &BTreeMap<u64, PlayerState>) {
-        self.player_snapshots.reserve(
-            all_players
-                .len()
-                .saturating_sub(self.player_snapshots.len()),
-        );
         for p in all_players.values() {
             self.sync_player_snapshot(p);
         }
@@ -167,7 +162,6 @@ impl ArenaEngine {
         }
         self.ladder.clear();
         self.uid_to_pos.clear();
-        self.uid_to_pos.reserve(entries.len());
         for (uid, uname, level, fight_force, position, lead_htid) in entries {
             if position == 0 {
                 continue;

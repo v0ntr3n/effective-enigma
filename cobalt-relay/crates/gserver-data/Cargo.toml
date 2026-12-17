@@ -6,11 +6,22 @@ publish = false
 description = "Pure-Rust GServer (vnsg2) 0xFEFEFEFE asset/DB decryptor (bt_decrypt) and authentic game template database loader."
 license = "MIT OR Apache-2.0"
 
+[lib]
+doctest = false
+
+[[bin]]
+name = "bake_tables"
+path = "src/bin/bake_tables.rs"
+
 [lints]
 workspace = true
 
 [dependencies]
 gserver-protocol = { path = "../gserver-protocol" }
+gserver-static-blobs = { path = "../gserver-static-blobs" }
 serde = { workspace = true }
 serde_json = { workspace = true }
 flate2 = { workspace = true }
+rkyv = { workspace = true }
+memmap2 = { workspace = true }
+sha2 = { workspace = true }

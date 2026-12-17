@@ -1,6 +1,7 @@
 [workspace]
 resolver = "2"
 members = [
+    "crates/gserver-static-blobs",
     "crates/gserver-protocol",
     "crates/gserver-http",
     "crates/gserver-rpc-catalog",
@@ -14,7 +15,7 @@ members = [
 default-members = ["crates/gserver"]
 
 [workspace.dependencies]
-rusqlite = { version = "0.41", features = ["bundled"] }
+rusqlite = { version = "0.41", features = ["bundled", "serialize"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "net"] }
 axum = "0.8"
 flate2 = { version = "1.1", default-features = false, features = ["zlib-rs"] }
@@ -32,6 +33,27 @@ arc-swap = "1.9"
 bytes = "1.12"
 rustc-hash = "2"
 mimalloc = { version = "0.1", default-features = false }
+rkyv = { version = "0.8.18", features = ["bytecheck"] }
+memmap2 = "0.9"
+turmoil = "0.7"
+
+[profile.dev.package."*"]
+debug = false
+
+[profile.dev.package.flate2]
+opt-level = 2
+
+[profile.dev.package.rusqlite]
+opt-level = 2
+
+[profile.dev.package.libsqlite3-sys]
+opt-level = 2
+
+[profile.dev.package.proptest]
+opt-level = 2
+
+[profile.dev.package.rkyv]
+opt-level = 2
 
 [profile.release]
 opt-level = 3

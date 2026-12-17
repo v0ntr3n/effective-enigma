@@ -6,9 +6,16 @@ publish = false
 description = "Unified dual-protocol (HTTP MAPI + TCP AMF3/LCPacket) private server daemon for GServer (vnsg2)"
 license = "MIT OR Apache-2.0"
 
+[lib]
+doctest = false
+
 [[bin]]
 name = "gserver"
 path = "src/main.rs"
+
+[features]
+default = []
+turmoil-sim = ["dep:turmoil", "gserver-events/turmoil-sim"]
 
 [lints]
 workspace = true
@@ -30,3 +37,4 @@ rustc-hash = { workspace = true }
 mimalloc = { workspace = true }
 serde = { workspace = true }
 toml = { workspace = true }
+turmoil = { workspace = true, optional = true }

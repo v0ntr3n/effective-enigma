@@ -1,11 +1,29 @@
-# Process-per-test isolation, flaky-test hard gate, and JUnit XML reporting
-# for the `cobalt-relay` workspace (requires cargo-nextest >= 0.9.131).
+# Process-per-test isolation, flaky-test hard gate, zero-copy `bake_tables`
+# setup-script, and JUnit XML reporting for the `cobalt-relay` workspace
+# (requires cargo-nextest >= 0.9.131).
+
+experimental = ["setup-scripts"]
+
+[test-groups.heavy-wire-e2e]
+max-threads = 4
+
+[scripts.setup.bake-static-tables]
+command = ["cargo", "run", "--quiet", "-p", "gserver-data", "--bin", "bake_tables"]
+slow-timeout = { period = "30s", terminate-after = 2 }
 
 [profile.default]
 fail-fast = false
 slow-timeout = { period = "30s", terminate-after = 2, grace-period = "5s" }
 leak-timeout = "500ms"
 final-status-level = "flaky"
+
+[[profile.default.scripts]]
+filter = "rdeps(gserver-data)"
+setup = "bake-static-tables"
+
+[[profile.default.overrides]]
+filter = 'package(gserver) & test(/full_stack_e2e|strict_all_gameplay_e2e/)'
+test-group = "heavy-wire-e2e"
 
 [profile.ci]
 fail-fast = false

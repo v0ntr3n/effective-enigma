@@ -149,6 +149,8 @@ void syncListViewLayoutIfNonEmpty(ax::ui::ListView* lv) {
 
 int hook_ListView_syncLayoutAndForward(lua_State* L) {
     if (auto* lv = lb::getAxObject<ax::ui::ListView>(L, 1); lv && !lv->getItems().empty()) {
+        gclient::diagnostics::InFlightTracker::ScopedGuard uiGuard(
+            gclient::diagnostics::InFlightChannel::UiAnim);
         return lb::preserveArgsAroundReentryAndForward(
             L,
             [lv]() {
@@ -739,6 +741,8 @@ int lua_RichText_create(lua_State* L) {
 
 int lua_RichText_formatText(lua_State* L) {
     if (auto* self = lb::getAxObject<ax::ui::RichText>(L, 1)) {
+        gclient::diagnostics::InFlightTracker::ScopedGuard uiGuard(
+            gclient::diagnostics::InFlightChannel::UiAnim);
         if (auto* safe = dynamic_cast<GClientSafeRichText*>(self)) {
             safe->clampNonIgnoreCustomWidth();
         } else if (!self->isIgnoreContentAdaptWithSize()) {

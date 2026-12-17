@@ -4,9 +4,10 @@ use std::collections::BTreeMap;
 use std::fmt;
 
 pub use gserver_http::md5::{
-    bytes_to_hex_lower, VNSG2_MAPI_APP_KEY as LOCAL_DEV_SIGN_KEY,
-    VNSG2_MAPI_APP_KEY as VNSG2_LIVE_SIGN_KEY,
+    bytes_to_hex_lower, sign_mapi_url as sign_platform_url,
+    VNSG2_MAPI_APP_KEY as LOCAL_DEV_SIGN_KEY, VNSG2_MAPI_APP_KEY as VNSG2_LIVE_SIGN_KEY,
 };
+pub use gserver_http::url::form_decode as percent_decode;
 pub use gserver_protocol::bt_decrypt::{BT_DECRYPT_HEADER_SIZE, BT_DECRYPT_MAGIC, BT_KEY_TABLES};
 use gserver_protocol::error::BtDecryptError as ProtoBtDecryptError;
 pub use gserver_protocol::md5::{
@@ -37,10 +38,6 @@ pub fn sort_url_params(url_or_query: &str) -> String {
     gserver_http::md5::sort_url_params(query, false)
 }
 
-pub fn sign_platform_url(url: &str, time_sec: i64, sign_key: &str) -> String {
-    gserver_http::md5::sign_mapi_url(url, time_sec, sign_key)
-}
-
 pub fn verify_platform_url_signature(
     url_or_query: &str,
     sign_key: &str,
@@ -62,10 +59,6 @@ pub fn verify_platform_url_signature(
             actual: actual.to_string(),
         })
     }
-}
-
-pub fn percent_decode(raw: &str) -> String {
-    gserver_http::url::form_decode(raw)
 }
 
 pub fn parse_tolerant_query_params(url_or_query: &str) -> BTreeMap<String, String> {

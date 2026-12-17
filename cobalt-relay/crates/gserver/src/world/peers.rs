@@ -267,6 +267,29 @@ impl ServerWorld {
         self.evict_dead_peer_streams(&dead_peers);
     }
 
+    /// Returns the total number of live outbound [`PeerTx`] streams registered across all players.
+    pub fn active_peer_stream_count(&self) -> usize {
+        self.peers.read().values().map(Vec::len).sum()
+    }
+
+    /// Deterministically detaches, closes, and joins every active outbound [`PeerTx`] writer
+    /// thread without holding `self.peers` across socket shutdown or thread joins.
+    pub fn drain_all_peers(&self) -> usize {
+        let drained = {
+            let mut peers = self.peers.write();
+            std::mem::take(&mut *peers)
+        };
+        let streams: Vec<Arc<PeerTx>> = drained.into_values().flatten().collect();
+        let count = streams.len();
+        for peer_tx in &streams {
+            peer_tx.abort_slow_peer();
+        }
+        for peer_tx in streams {
+            peer_tx.close_and_join();
+        }
+        count
+    }
+
     /// Delivers queued peer pushes across active TCP connections, encoding each distinct envelope once
     /// and enqueueing non-blockingly into each peer's bounded [`PeerTx`] without acquiring `self.inner`.
     pub fn broadcast_peer_pushes(&self, peer_envelopes: Vec<(u64, S2cEnvelope)>) {

@@ -120,13 +120,17 @@ void AppDelegate::resolveBootstrapEnvironment() {
     m_config.noRender     = turboPolicy.noRender;
     m_config.muteAudio    = turboPolicy.muteAudio;
     if (m_config.devtoolsPort < 0) {
-        if (const std::string dtp = firstNonEmptyEnv({"KESTREL_DEVTOOLS_PORT", "GCLIENT_DEVTOOLS_PORT"}); !dtp.empty()) {
+        if (const std::string dtp = firstNonEmptyEnv(
+                {"KESTREL_DEVTOOLS_PORT", "GCLIENT_DEVTOOLS_PORT",
+                 "KESTREL_UI_DEVTOOLS_PORT", "GCLIENT_UI_DEVTOOLS_PORT"}); !dtp.empty()) {
             if (dtp == "0" || dtp == "auto") m_config.devtoolsPort = 0;
             else parseBoundedInt(dtp, 1, 65535, m_config.devtoolsPort);
         }
     }
     if (m_config.devtoolsPortFile.empty()) {
-        m_config.devtoolsPortFile = firstNonEmptyEnv({"KESTREL_DEVTOOLS_PORT_FILE", "GCLIENT_DEVTOOLS_PORT_FILE"});
+        m_config.devtoolsPortFile = firstNonEmptyEnv(
+            {"KESTREL_DEVTOOLS_PORT_FILE", "GCLIENT_DEVTOOLS_PORT_FILE",
+             "KESTREL_UI_DEVTOOLS_PORT_FILE", "GCLIENT_UI_DEVTOOLS_PORT_FILE"});
     }
     collectBootstrapEnvMap(m_config.bootstrapEnv, false);
 }
@@ -220,10 +224,10 @@ bool AppDelegate::executeHeadlessAssetValidation() {
         return m_assetValidationOk;
     }
 
-#ifdef KESTREL_STRICT_QA
+#if defined(KESTREL_STRICT_QA) || defined(KESTREL_STRICT_TEST_MODE)
     const bool strictQa = true;
 #else
-    const bool strictQa = readEnvBool({"KESTREL_STRICT_QA", "GCLIENT_STRICT_QA"}, false);
+    const bool strictQa = readEnvBool({"KESTREL_STRICT_QA", "KESTREL_STRICT_TEST_MODE", "GCLIENT_STRICT_QA"}, false);
 #endif
     diagnostics::CrashAndTelemetry::setStrictQaFailFast(strictQa);
     diagnostics::CrashAndTelemetry::resetStrictQaErrors();
@@ -292,6 +296,39 @@ bool AppDelegate::executeHeadlessAssetValidation() {
     return true;
 }
 
+int AppDelegate::stepVirtualFrames(int count, float fixedDt) {
+    if (count <= 0) return 0;
+    const int clampedCount = std::clamp(count, 1, 36000);
+    const float dt = (std::isfinite(fixedDt) && fixedDt > 0.0f && fixedDt <= 1.0f)
+        ? fixedDt
+        : (1.0f / 60.0f);
+
+    for (int i = 0; i < clampedCount; ++i) {
+        if (bt::Platform* platform = bt::Platform::getInstance()) {
+            platform->tickLoop();
+        }
+        if (gclient::net::CNetwork* network = gclient::net::CNetwork::sharedNetwork()) {
+            network->update(dt);
+        }
+        if (CTimer* timer = CTimer::sharedTimer()) {
+            timer->update(dt);
+        }
+        if (ax::Director* director = ax::Director::getInstance()) {
+            if (ax::Scheduler* scheduler = director->getScheduler()) {
+                scheduler->update(dt);
+            }
+        }
+        // CRITICAL: Drain Axmol's autorelease pool at the end of EVERY virtual tick so
+        // autoreleased Ref* objects never accumulate across fast-forwarded ticks.
+        if (ax::PoolManager* poolMgr = ax::PoolManager::getInstance()) {
+            if (ax::AutoreleasePool* curPool = poolMgr->getCurrentPool()) {
+                curPool->clear();
+            }
+        }
+    }
+    return clampedCount;
+}
+
 bool AppDelegate::executeHeadlessServer() {
     LifecycleState expectedState = LifecycleState::Uninitialized;
     if (!m_lifecycleState.compare_exchange_strong(
@@ -300,13 +337,17 @@ bool AppDelegate::executeHeadlessServer() {
     }
 
     g_headlessServerMode.store(true, std::memory_order_release);
-#ifdef KESTREL_STRICT_QA
+#if defined(KESTREL_STRICT_QA) || defined(KESTREL_STRICT_TEST_MODE)
     const bool strictQa = true;
 #else
-    const bool strictQa = readEnvBool({"KESTREL_STRICT_QA", "GCLIENT_STRICT_QA"}, false);
+    const bool strictQa = readEnvBool({"KESTREL_STRICT_QA", "KESTREL_STRICT_TEST_MODE", "GCLIENT_STRICT_QA"}, false);
 #endif
     diagnostics::CrashAndTelemetry::setStrictQaFailFast(strictQa);
     diagnostics::CrashAndTelemetry::resetStrictQaErrors();
+    diagnostics::UiDevToolsServer::setVirtualFrameStepper(
+        [](lua_State*, int count, float fixedDt) -> int {
+            return AppDelegate::stepVirtualFrames(count, fixedDt);
+        });
     configureFileUtils();
 
     ax::LuaEngine* engine = ax::LuaEngine::getInstance();
@@ -322,6 +363,10 @@ bool AppDelegate::executeHeadlessServer() {
     lua_State* L = engine->getLuaStack()->getLuaState();
     diagnostics::CrashAndTelemetry::installLuaHooks(L);
     registerLuaBindings(L);
+
+    if (m_config.devtoolsPort >= 0) {
+        diagnostics::UiDevToolsServer::instance().start("127.0.0.1", m_config.devtoolsPort, m_config.devtoolsPortFile);
+    }
 
     const std::string entryScript = resolveEntryScriptRelativePath();
     diagnostics::CrashAndTelemetry::log(
@@ -342,6 +387,8 @@ bool AppDelegate::executeHeadlessServer() {
     m_lifecycleState.store(LifecycleState::Ready, std::memory_order_release);
 
     constexpr float kHeadlessStepSec = 1.0f / 60.0f;
+    const bool unthrottled = m_config.turboTest ||
+        readEnvBool({"KESTREL_UNTHROTTLED_HEADLESS", "GCLIENT_UNTHROTTLED_HEADLESS"}, false);
     while (m_lifecycleState.load(std::memory_order_acquire) == LifecycleState::Ready) {
         if (m_pendingSoftRestart.exchange(false, std::memory_order_acq_rel)) {
             performSoftRestart();
@@ -352,20 +399,26 @@ bool AppDelegate::executeHeadlessServer() {
             }
         }
 
+        if (diagnostics::UiDevToolsServer::instance().isRunning()) {
+            diagnostics::UiDevToolsServer::instance().pollMainThread(L);
+            int quitCode = 0;
+            if (diagnostics::UiDevToolsServer::instance().hasQuitRequested(&quitCode)) {
+                break;
+            }
+        }
+
         lua_getglobal(L, "__KESTREL_SERVER_KEEPALIVE__");
         const bool keepAlive = lua_toboolean(L, -1) != 0;
         lua_pop(L, 1);
 
         lua_getglobal(L, "__KESTREL_SERVER_TICK__");
         const bool hasTickFn = lua_isfunction(L, -1);
-        if (!keepAlive && !hasTickFn) {
+        if (!keepAlive && !hasTickFn && !diagnostics::UiDevToolsServer::instance().isRunning()) {
             lua_pop(L, 1);
             break;
         }
 
-        if (bt::Platform* platform = bt::Platform::getInstance()) platform->tickLoop();
-        if (gclient::net::CNetwork* network = gclient::net::CNetwork::sharedNetwork()) network->update(kHeadlessStepSec);
-        if (CTimer* timer = CTimer::sharedTimer()) timer->update(kHeadlessStepSec);
+        stepVirtualFrames(1, kHeadlessStepSec);
 
         if (hasTickFn) {
             lua_getglobal(L, "__G__TRACKBACK__");
@@ -413,7 +466,14 @@ bool AppDelegate::executeHeadlessServer() {
                 return false;
             }
         }
-        std::this_thread::sleep_for(std::chrono::milliseconds(16));
+        if (ax::PoolManager* poolMgr = ax::PoolManager::getInstance()) {
+            if (ax::AutoreleasePool* curPool = poolMgr->getCurrentPool()) {
+                curPool->clear();
+            }
+        }
+        if (!unthrottled) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(16));
+        }
     }
 
     lua_settop(L, 0);

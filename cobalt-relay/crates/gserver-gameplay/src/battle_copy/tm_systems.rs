@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet};
 
 use super::*;
 use crate::mail::{grant_rewards_to_player, RewardEntry};
@@ -714,7 +714,7 @@ impl Default for SuperMapPlayerState {
 #[derive(Debug, Clone, Default)]
 pub struct SuperMapEngine {
     pub(super) players: BTreeMap<u64, SuperMapPlayerState>,
-    pub(super) player_snapshots: HashMap<u64, CombatPlayerSnapshot>,
+    pub(super) player_snapshots: BTreeMap<u64, CombatPlayerSnapshot>,
 }
 
 impl SuperMapEngine {
@@ -732,11 +732,6 @@ impl SuperMapEngine {
     }
 
     pub fn sync_players(&mut self, all_players: &BTreeMap<u64, PlayerState>) {
-        self.player_snapshots.reserve(
-            all_players
-                .len()
-                .saturating_sub(self.player_snapshots.len()),
-        );
         for p in all_players.values() {
             self.sync_single_player(p);
         }

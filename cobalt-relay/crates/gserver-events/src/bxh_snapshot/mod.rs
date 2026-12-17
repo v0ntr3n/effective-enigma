@@ -7,7 +7,7 @@
 
 pub(crate) mod world_and_extras;
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
 use std::sync::OnceLock;
@@ -93,7 +93,7 @@ impl BxhSnapshot {
     pub fn from_json_str(raw: &str) -> Result<Self, String> {
         let root = PlayerJson::parse(raw).map_err(|e| format!("invalid BXH snapshot JSON: {e}"))?;
         let mut snap = Self::default();
-        let mut raw_players_by_uid: HashMap<u64, PlayerJson> = HashMap::new();
+        let mut raw_players_by_uid: BTreeMap<u64, PlayerJson> = BTreeMap::new();
         let default_sid = json_as_u64(root.get("server_id"))
             .unwrap_or(u64::from(DEFAULT_SNAPSHOT_SERVER_ID)) as u32;
 
@@ -107,7 +107,7 @@ impl BxhSnapshot {
                         if let Some(pid) = json_as_pid_string(entry.get("pid")) {
                             snap.uid_by_pid.entry(pid).or_insert(uid);
                         }
-                        if let std::collections::hash_map::Entry::Vacant(vac) =
+                        if let std::collections::btree_map::Entry::Vacant(vac) =
                             raw_players_by_uid.entry(uid)
                         {
                             snap.players_amf3_by_uid
@@ -372,10 +372,10 @@ pub(super) fn compose_rank_and_self_amf3(
 
 fn extract_arena_players_from_json(
     root: &PlayerJson,
-    players_by_uid: &HashMap<u64, PlayerJson>,
+    players_by_uid: &BTreeMap<u64, PlayerJson>,
 ) -> Vec<SnapshotArenaPlayer> {
     let mut out = Vec::new();
-    let mut seen = HashSet::new();
+    let mut seen = BTreeSet::new();
 
     if let Some(rank_map) = root
         .get("top")
@@ -414,7 +414,7 @@ fn build_snapshot_arena_player(
     uid: u64,
     pos: u32,
     entry: &PlayerJson,
-    players_by_uid: &HashMap<u64, PlayerJson>,
+    players_by_uid: &BTreeMap<u64, PlayerJson>,
 ) -> SnapshotArenaPlayer {
     let uname = entry
         .get("uname")
@@ -504,7 +504,7 @@ pub(super) fn sanitize_snapshot_formation(fval: &PlayerJson) -> PlayerJson {
     let PlayerJson::Object(ref mut root) = cloned else {
         return cloned;
     };
-    let all_heros_keys: HashSet<String> = root
+    let all_heros_keys: BTreeSet<String> = root
         .get("allHeros")
         .and_then(PlayerJson::as_object)
         .map(|m| m.keys().cloned().collect())

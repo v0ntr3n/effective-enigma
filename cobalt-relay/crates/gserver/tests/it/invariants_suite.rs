@@ -5,11 +5,9 @@
 //! 3. `invariant_3_economy_fodder_push_ordering_guild_and_mines`
 //! 4. `invariant_4_all_tivo_and_world_modes_wire_contracts`
 
-mod common;
-
 use std::path::Path;
 
-use common::{direct_cfg, DirectWorldClient, TempDirGuard, ValExt};
+use crate::common::{direct_cfg, DirectWorldClient, TempDirGuard, ValExt};
 use gserver::ConnectionSession;
 use gserver_player::{CurrencyType, JsonValue as PlayerJson, PlayerStore, Realm};
 use gserver_protocol::{RpcRequest, Value};

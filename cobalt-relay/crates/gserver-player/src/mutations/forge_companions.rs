@@ -431,12 +431,13 @@ impl PlayerProfile {
             let next_lv = cur_l.saturating_add(1).min(25);
             let next_exp = if mat_pairs.is_empty() {
                 prog_curve
-                    .map_or(cur_e.saturating_add(100), |c| c.total_exp_for_level(next_lv))
+                    .map_or(cur_e.saturating_add(100), |c| {
+                        c.total_exp_for_level(next_lv)
+                    })
                     .max(cur_e)
             } else {
                 let ne = cur_e.saturating_add(added_exp);
-                let target_e = prog_curve
-                    .map_or(ne, |c| c.total_exp_for_level(next_lv));
+                let target_e = prog_curve.map_or(ne, |c| c.total_exp_for_level(next_lv));
                 ne.max(target_e)
             };
             it.va_item_text

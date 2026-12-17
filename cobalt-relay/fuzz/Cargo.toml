@@ -1,0 +1,32 @@
+[package]
+name = "gserver-protocol-fuzz"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+# Standalone workspace so `cobalt-relay/Cargo.toml` does not need to list `fuzz/`.
+[workspace]
+members = ["."]
+
+[dependencies]
+arbitrary = { version = "1", features = ["derive"] }
+libfuzzer-sys = "0.4"
+gserver-protocol = { path = "../crates/gserver-protocol" }
+gserver-rpc-catalog = { path = "../crates/gserver-rpc-catalog" }
+
+[[bin]]
+name = "fuzz_amf3_structured"
+path = "fuzz_targets/fuzz_amf3_structured.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_amf3_raw_refs"
+path = "fuzz_targets/fuzz_amf3_raw_refs.rs"
+test = false
+doc = false
+bench = false

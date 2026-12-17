@@ -1490,6 +1490,49 @@ bool testUiDevToolsServerLoopbackHttpNdjsonAndAsyncSettle() {
     REQUIRE_TRUE(refResp.find("\"toluafix_refid_func_count\":1") != std::string::npos);
     REQUIRE_TRUE(refResp.find("\"lua_memory_kb\":") != std::string::npos);
 
+    // Verify InFlightTracker + step_virtual_frames + wait_quiescent + check_actionable + JSON-RPC 2.0 Batch
+    using gclient::diagnostics::UiDevToolsServer;
+    auto& tracker = gclient::diagnostics::InFlightTracker::instance();
+    tracker.reset();
+    UiDevToolsServer::resetVirtualFrameCounter();
+    tracker.increment(gclient::diagnostics::InFlightChannel::Http, 1);
+    UiDevToolsServer::setVirtualFrameStepper([](lua_State*, int count, float) -> int {
+        auto& tr = gclient::diagnostics::InFlightTracker::instance();
+        if (tr.count(gclient::diagnostics::InFlightChannel::Http) > 0) {
+            tr.decrement(gclient::diagnostics::InFlightChannel::Http, 1);
+        }
+        return count;
+    });
+
+    REQUIRE_EQ(luaL_dostring(L,
+        "__GCLIENT_MOCK_ACTIONABLE_WIDGETS__ = {\n"
+        "  btn_ok = { match_count = 1, visible = true, enabled = true, receives_events = true, x = 10, y = 20, w = 120, h = 44, drift_per_frame = 0 },\n"
+        "  btn_moving = { match_count = 1, visible = true, enabled = true, receives_events = true, x = 10, y = 20, w = 120, h = 44, drift_per_frame = 5 }\n"
+        "}\n"), 0);
+
+    const std::string batchReq =
+        "[{\"id\":11,\"method\":\"wait_quiescent\",\"params\":{\"max_frames\":10,\"quiet_frames\":2}},"
+        "{\"id\":12,\"method\":\"step_virtual_frames\",\"params\":{\"count\":1800,\"dt\":0.0166667}},"
+        "{\"id\":13,\"method\":\"check_actionable\",\"params\":{\"name\":\"btn_ok\",\"stable_frames\":2}},"
+        "{\"id\":14,\"method\":\"check_actionable\",\"params\":{\"name\":\"btn_moving\",\"stable_frames\":2}}]\n";
+    REQUIRE_TRUE(sendAllSocket(rpcSock.fd, batchReq));
+    srv.pollMainThread(L);
+    std::memset(rbuf, 0, sizeof(rbuf));
+    const auto batchN = ::recv(rpcSock.fd, rbuf, sizeof(rbuf) - 1, 0);
+    REQUIRE_TRUE(batchN > 0);
+    const std::string batchResp(rbuf, static_cast<std::size_t>(batchN));
+    REQUIRE_TRUE(!batchResp.empty() && batchResp.front() == '[');
+    REQUIRE_TRUE(batchResp.find("\"id\":11") != std::string::npos);
+    REQUIRE_TRUE(batchResp.find("\"quiescent\":true") != std::string::npos);
+    REQUIRE_TRUE(batchResp.find("\"id\":12") != std::string::npos);
+    REQUIRE_TRUE(batchResp.find("\"frames_stepped\":1800") != std::string::npos);
+    REQUIRE_TRUE(batchResp.find("\"id\":13") != std::string::npos);
+    REQUIRE_TRUE(batchResp.find("\"actionable\":true") != std::string::npos);
+    REQUIRE_TRUE(batchResp.find("\"id\":14") != std::string::npos);
+    REQUIRE_TRUE(batchResp.find("\"reason\":\"unstable\"") != std::string::npos);
+    REQUIRE_TRUE(UiDevToolsServer::totalVirtualFrames() >= 1804u);
+    UiDevToolsServer::setVirtualFrameStepper(nullptr);
+
     REQUIRE_TRUE(sendAllSocket(rpcSock.fd, "{\"id\":9,\"method\":\"quit\",\"params\":{\"code\":7}}\n"));
     srv.pollMainThread(L);
     int exitCode = 0;

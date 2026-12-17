@@ -20,6 +20,8 @@ concurrency:
   cancel-in-progress: true
 env:
   CARGO_INCREMENTAL: '0'
+  RUSTC_WRAPPER: sccache
+  SCCACHE_GHA_ENABLED: 'true'
   CARGO_PROFILE_DEV_DEBUG: '0'
   CARGO_PROFILE_TEST_DEBUG: '0'
   CARGO_TERM_COLOR: always
@@ -64,6 +66,8 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
+      - name: Configure sccache
+        uses: mozilla-actions/sccache-action@v0.0.9
       - name: Install cargo-nextest & cargo-deny
         uses: taiki-e/install-action@v2
         with:
@@ -113,9 +117,10 @@ jobs:
           $bin | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
           "COBALT_WIRE_CXX=$cxx" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
-      - name: Unit, fuzz and full-stack E2E tests (nextest CI flaky gate)
+      - name: Archive & run unit, fuzz and full-stack E2E tests (nextest CI flaky gate)
         run: |
-          cargo nextest run --profile ci --locked --workspace --no-fail-fast
+          cargo nextest archive --locked --workspace --archive-file target/nextest-archive.tar.zst
+          cargo nextest run --archive-file target/nextest-archive.tar.zst --profile ci --no-fail-fast
           cargo test --locked --workspace --doc
           cargo test --manifest-path ../tools/asset-packer/Cargo.toml
       - name: Upload nextest JUnit report

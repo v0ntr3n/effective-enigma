@@ -132,10 +132,34 @@ fn reap_finished_workers(workers: &Mutex<Vec<JoinHandle<()>>>) -> usize {
     reaped
 }
 
+/// Cooperative cancellation token for server acceptors, connection workers, and test guards.
+#[derive(Clone, Debug, Default)]
+pub struct ShutdownSignal {
+    cancelled: Arc<AtomicBool>,
+}
+
+impl ShutdownSignal {
+    pub fn new() -> Self {
+        Self {
+            cancelled: Arc::new(AtomicBool::new(false)),
+        }
+    }
+
+    /// Marks this signal as cancelled. Returns `true` if this call performed the transition.
+    pub fn cancel(&self) -> bool {
+        !self.cancelled.swap(true, Ordering::SeqCst)
+    }
+
+    pub fn is_cancelled(&self) -> bool {
+        self.cancelled.load(Ordering::SeqCst)
+    }
+}
+
 /// Handle to a running TCP AMF3 game server listener.
 pub struct TcpGameServerHandle {
     local_addr: SocketAddr,
-    shutdown: Arc<AtomicBool>,
+    shutdown: ShutdownSignal,
+    world: Arc<ServerWorld>,
     telemetry: Arc<TcpServerTelemetry>,
     accept_thread: Option<JoinHandle<()>>,
     workers: Arc<Mutex<Vec<JoinHandle<()>>>>,
@@ -150,18 +174,27 @@ impl TcpGameServerHandle {
         &self.telemetry
     }
 
+    pub fn shutdown_signal(&self) -> ShutdownSignal {
+        self.shutdown.clone()
+    }
+
+    pub fn is_shutdown(&self) -> bool {
+        self.shutdown.is_cancelled()
+    }
+
     /// Joins and removes all completed client connection worker thread handles.
     pub fn prune_finished_workers(&self) -> usize {
         reap_finished_workers(&self.workers)
     }
 
     pub fn stop(&mut self) {
-        if !self.shutdown.swap(true, Ordering::SeqCst) {
+        if self.shutdown.cancel() {
             let _ = TcpStream::connect_timeout(&self.local_addr, Duration::from_millis(200));
         }
         if let Some(handle) = self.accept_thread.take() {
             let _ = handle.join();
         }
+        let _ = self.world.drain_all_peers();
         if let Ok(mut guard) = self.workers.lock() {
             for worker in guard.drain(..) {
                 let _ = worker.join();
@@ -176,6 +209,93 @@ impl Drop for TcpGameServerHandle {
     }
 }
 
+/// RAII lifecycle guard for integration tests and embedded server instances.
+///
+/// Guarantees deterministic cancellation, live peer draining, connection worker joining,
+/// tracked auxiliary task joining, and SQLite `FlushBarrier` completion on explicit
+/// [`Self::shutdown`] or [`Drop`].
+pub struct TestServerGuard {
+    local_addr: SocketAddr,
+    telemetry: Arc<TcpServerTelemetry>,
+    handle: Option<TcpGameServerHandle>,
+    world: Arc<ServerWorld>,
+    shutdown: ShutdownSignal,
+    extra_tasks: Mutex<Vec<JoinHandle<()>>>,
+}
+
+impl TestServerGuard {
+    /// Spawns a TCP game server on `bind_addr` (e.g. `"127.0.0.1:0"`) wrapped in an RAII guard.
+    pub fn spawn<A: ToSocketAddrs>(bind_addr: A, world: Arc<ServerWorld>) -> io::Result<Self> {
+        let handle = spawn_tcp_game_server(bind_addr, Arc::clone(&world))?;
+        Ok(Self::from_handle(handle, world))
+    }
+
+    /// Wraps an already-spawned [`TcpGameServerHandle`] and [`ServerWorld`] in an RAII guard.
+    pub fn from_handle(handle: TcpGameServerHandle, world: Arc<ServerWorld>) -> Self {
+        let local_addr = handle.local_addr();
+        let telemetry = Arc::clone(handle.telemetry());
+        let shutdown = handle.shutdown_signal();
+        Self {
+            local_addr,
+            telemetry,
+            handle: Some(handle),
+            world,
+            shutdown,
+            extra_tasks: Mutex::new(Vec::new()),
+        }
+    }
+
+    pub fn local_addr(&self) -> SocketAddr {
+        self.local_addr
+    }
+
+    pub fn world(&self) -> &Arc<ServerWorld> {
+        &self.world
+    }
+
+    pub fn telemetry(&self) -> &Arc<TcpServerTelemetry> {
+        &self.telemetry
+    }
+
+    pub fn shutdown_signal(&self) -> ShutdownSignal {
+        self.shutdown.clone()
+    }
+
+    /// Registers an auxiliary background thread handle so it is joined deterministically on drop.
+    pub fn track_task(&self, handle: JoinHandle<()>) {
+        if let Ok(mut guard) = self.extra_tasks.lock() {
+            guard.push(handle);
+        } else {
+            let _ = handle.join();
+        }
+    }
+
+    fn shutdown_in_place(&mut self) {
+        self.shutdown.cancel();
+        if let Some(mut handle) = self.handle.take() {
+            handle.stop();
+        }
+        let _ = self.world.drain_all_peers();
+        if let Ok(mut guard) = self.extra_tasks.lock() {
+            for task in guard.drain(..) {
+                let _ = task.join();
+            }
+        }
+        let _ = self.world.flush_barrier();
+    }
+
+    /// Deterministically cancels, drains, joins all workers/tasks, and flushes SQLite state.
+    pub fn shutdown(mut self) {
+        self.shutdown_in_place();
+    }
+}
+
+impl Drop for TestServerGuard {
+    fn drop(&mut self) {
+        self.shutdown_in_place();
+    }
+}
+
 /// Spawns the multi-threaded TCP game server accepting `LCPacket` (24B) & raw (4B) AMF3 streams.
 pub fn spawn_tcp_game_server<A: ToSocketAddrs>(
     bind_addr: A,
@@ -186,8 +306,9 @@ pub fn spawn_tcp_game_server<A: ToSocketAddrs>(
     world.set_tcp_port(local_addr.port());
     listener.set_nonblocking(true)?;
 
-    let shutdown = Arc::new(AtomicBool::new(false));
-    let shutdown_flag = Arc::clone(&shutdown);
+    let shutdown = ShutdownSignal::new();
+    let shutdown_flag = shutdown.clone();
+    let world_handle = Arc::clone(&world);
     let telemetry = Arc::new(TcpServerTelemetry::new());
     let telemetry_accept = Arc::clone(&telemetry);
     let workers: Arc<Mutex<Vec<JoinHandle<()>>>> = Arc::new(Mutex::new(Vec::new()));
@@ -198,10 +319,10 @@ pub fn spawn_tcp_game_server<A: ToSocketAddrs>(
         .spawn(move || {
             let mut conn_seq = 0u64;
             let mut idle_ticks = 0u32;
-            while !shutdown_flag.load(Ordering::SeqCst) {
+            while !shutdown_flag.is_cancelled() {
                 match listener.accept() {
                     Ok((stream, peer)) => {
-                        if shutdown_flag.load(Ordering::SeqCst) {
+                        if shutdown_flag.is_cancelled() {
                             let _ = stream.shutdown(Shutdown::Both);
                             break;
                         }
@@ -228,7 +349,7 @@ pub fn spawn_tcp_game_server<A: ToSocketAddrs>(
                         let _ = stream.set_write_timeout(Some(WRITE_SOCKET_TIMEOUT));
 
                         let world_clone = Arc::clone(&world);
-                        let conn_shutdown = Arc::clone(&shutdown_flag);
+                        let conn_shutdown = shutdown_flag.clone();
                         let tel_clone = Arc::clone(&telemetry_accept);
                         if let Ok(worker) = thread::Builder::new()
                             .name(format!("gserver-tcp-conn-{conn_seq}"))
@@ -263,7 +384,7 @@ pub fn spawn_tcp_game_server<A: ToSocketAddrs>(
                         thread::sleep(Duration::from_millis(5));
                     }
                     Err(_) => {
-                        if shutdown_flag.load(Ordering::SeqCst) {
+                        if shutdown_flag.is_cancelled() {
                             break;
                         }
                         thread::sleep(Duration::from_millis(20));
@@ -275,6 +396,7 @@ pub fn spawn_tcp_game_server<A: ToSocketAddrs>(
     Ok(TcpGameServerHandle {
         local_addr,
         shutdown,
+        world: world_handle,
         telemetry,
         accept_thread: Some(accept_thread),
         workers,
@@ -286,7 +408,7 @@ fn handle_client_connection(
     peer_addr: Option<SocketAddr>,
     conn_id: u64,
     world: Arc<ServerWorld>,
-    shutdown: Arc<AtomicBool>,
+    shutdown: ShutdownSignal,
     telemetry: &TcpServerTelemetry,
 ) {
     let connected_at = Instant::now();
@@ -312,7 +434,7 @@ fn handle_client_connection(
     let mut protocol_rejected = false;
 
     let shutdown_reason = 'conn_loop: loop {
-        if shutdown.load(Ordering::SeqCst) {
+        if shutdown.is_cancelled() {
             break TcpShutdownReason::ServerShutdown;
         }
         match reader.read(&mut buf) {
@@ -426,7 +548,7 @@ fn handle_client_connection(
             Err(ref e)
                 if e.kind() == io::ErrorKind::WouldBlock || e.kind() == io::ErrorKind::TimedOut =>
             {
-                if shutdown.load(Ordering::SeqCst) {
+                if shutdown.is_cancelled() {
                     break TcpShutdownReason::ServerShutdown;
                 }
                 let buffered_bytes = rx.buffered_len();
@@ -492,5 +614,71 @@ fn handle_client_connection(
         telemetry
             .rejected_protocol_frames
             .fetch_add(1, Ordering::Release);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::config::{DaemonConfig, DEFAULT_DETERMINISTIC_NOW_TS};
+    use gserver_http::{MapiService, ServerConfig as HttpMapiConfig};
+
+    #[test]
+    fn shutdown_signal_transitions_once_across_clones() {
+        let sig = ShutdownSignal::new();
+        let clone = sig.clone();
+        assert!(!sig.is_cancelled());
+        assert!(!clone.is_cancelled());
+        assert!(sig.cancel());
+        assert!(!sig.cancel());
+        assert!(clone.is_cancelled());
+    }
+
+    #[test]
+    fn test_server_guard_drains_connections_and_joins_tracked_tasks_on_drop() {
+        let dir = std::env::temp_dir().join(format!(
+            "gserver_tcp_guard_test_{}_{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or(0)
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let cfg = DaemonConfig::for_test(dir.clone(), DEFAULT_DETERMINISTIC_NOW_TS);
+        let mapi = Arc::new(MapiService::new(HttpMapiConfig::default()));
+        let world = ServerWorld::open(cfg, mapi).expect("open world");
+
+        let aux_done = Arc::new(AtomicBool::new(false));
+        let telemetry = {
+            let guard = TestServerGuard::spawn("127.0.0.1:0", Arc::clone(&world))
+                .expect("spawn guarded tcp server");
+            let addr = guard.local_addr();
+            let _client = TcpStream::connect(addr).expect("connect test client");
+
+            let sig = guard.shutdown_signal();
+            let done_flag = Arc::clone(&aux_done);
+            let aux = thread::spawn(move || {
+                while !sig.is_cancelled() {
+                    thread::sleep(Duration::from_millis(5));
+                }
+                done_flag.store(true, Ordering::SeqCst);
+            });
+            guard.track_task(aux);
+            Arc::clone(guard.telemetry())
+        };
+
+        assert!(
+            aux_done.load(Ordering::SeqCst),
+            "TestServerGuard drop must cancel and join tracked background tasks"
+        );
+        assert_eq!(
+            telemetry.active_connections.load(Ordering::Acquire),
+            0,
+            "all active TCP connection workers must be drained and joined on drop"
+        );
+        assert_eq!(world.active_peer_stream_count(), 0);
+        drop(world);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

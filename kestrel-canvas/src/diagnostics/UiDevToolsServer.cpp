@@ -239,9 +239,346 @@ int luaGetLuaRefStats(lua_State* L) {
     return 4;
 }
 
+bool tryHandleNativeRpc(lua_State* L, const std::string& reqJson, std::string& outRespJson);
+
+std::atomic<UiDevToolsServer::VirtualFrameStepperFn> g_virtualFrameStepper{nullptr};
+std::atomic<uint64_t> g_totalVirtualFrames{0};
+
+std::string formatJsonId(const gclient::json::JsonValue& root) {
+    if (const auto* idVal = root.find("id")) {
+        if (idVal->type == gclient::json::JsonValue::Type::Int) {
+            return std::to_string(idVal->intVal);
+        }
+        if (idVal->type == gclient::json::JsonValue::Type::Double) {
+            return std::to_string(static_cast<int64_t>(idVal->doubleVal));
+        }
+        if (idVal->type == gclient::json::JsonValue::Type::String) {
+            return "\"" + gclient::json::escapeString(idVal->strVal) + "\"";
+        }
+    }
+    return "null";
+}
+
+int readParamInt(const gclient::json::JsonValue* params,
+                 const char* key1,
+                 const char* key2,
+                 int defaultVal) noexcept {
+    if (!params || params->type != gclient::json::JsonValue::Type::Object) return defaultVal;
+    const auto* v = params->find(key1);
+    if (!v && key2) v = params->find(key2);
+    if (!v) return defaultVal;
+    if (v->type == gclient::json::JsonValue::Type::Int) return static_cast<int>(v->intVal);
+    if (v->type == gclient::json::JsonValue::Type::Double) return static_cast<int>(v->doubleVal);
+    return defaultVal;
+}
+
+float readParamFloat(const gclient::json::JsonValue* params,
+                     const char* key1,
+                     const char* key2,
+                     float defaultVal) noexcept {
+    if (!params || params->type != gclient::json::JsonValue::Type::Object) return defaultVal;
+    const auto* v = params->find(key1);
+    if (!v && key2) v = params->find(key2);
+    if (!v) return defaultVal;
+    if (v->type == gclient::json::JsonValue::Type::Double) return static_cast<float>(v->doubleVal);
+    if (v->type == gclient::json::JsonValue::Type::Int) return static_cast<float>(v->intVal);
+    return defaultVal;
+}
+
+std::string readParamString(const gclient::json::JsonValue* params, const char* key) {
+    if (!params || params->type != gclient::json::JsonValue::Type::Object) return {};
+    const auto* v = params->find(key);
+    if (!v || v->type != gclient::json::JsonValue::Type::String) return {};
+    return v->strVal;
+}
+
+struct ActionabilityReport {
+    bool        actionable      = false;
+    std::string reason          = "not_found";
+    int         matchCount      = 0;
+    bool        visible         = false;
+    bool        nonZeroBounds   = false;
+    bool        stable          = false;
+    bool        receivesEvents  = false;
+    bool        enabled         = false;
+    bool        uniqueMatch     = false;
+    float       x               = 0.0f;
+    float       y               = 0.0f;
+    float       w               = 0.0f;
+    float       h               = 0.0f;
+};
+
+#if !defined(GCLIENT_STANDALONE_BUILD)
+void collectMatchingNodesByName(ax::Node* node, std::string_view targetName, std::vector<ax::Node*>& out) {
+    if (!node) return;
+    if (node->getName() == targetName) {
+        out.push_back(node);
+    }
+    for (ax::Node* child : node->getChildren()) {
+        collectMatchingNodesByName(child, targetName, out);
+    }
+}
+
+bool isNodeHierarchyVisible(ax::Node* node) noexcept {
+    for (ax::Node* cur = node; cur != nullptr; cur = cur->getParent()) {
+        if (!cur->isVisible()) return false;
+        if (cur->getDisplayedOpacity() == 0) return false;
+    }
+    return node != nullptr;
+}
+
+ax::Rect computeNodeWorldBounds(ax::Node* node) noexcept {
+    if (!node) return ax::Rect::ZERO;
+    const ax::Size sz = node->getContentSize();
+    const ax::Rect localRect(0.0f, 0.0f, sz.width, sz.height);
+    return ax::RectApplyAffineTransform(localRect, node->getNodeToWorldAffineTransform());
+}
+
+bool isCoveredByHigherModal(ax::Node* root, ax::Node* target, const ax::Vec2& centerPt, bool& seenTarget) {
+    if (!root || !root->isVisible()) return false;
+    if (root == target) {
+        seenTarget = true;
+        return false;
+    }
+    if (seenTarget) {
+        if (auto* w = dynamic_cast<ax::ui::Widget*>(root); w && w->isTouchEnabled() && w->isVisible()) {
+            const ax::Rect wb = computeNodeWorldBounds(w);
+            if (wb.size.width > 1.0f && wb.size.height > 1.0f && wb.containsPoint(centerPt)) {
+                return true;
+            }
+        }
+    }
+    for (ax::Node* child : root->getChildren()) {
+        if (isCoveredByHigherModal(child, target, centerPt, seenTarget)) return true;
+    }
+    return false;
+}
+
+ActionabilityReport evaluateActionability(lua_State* L, std::string_view widgetName, int stableFrames, float dt) {
+    ActionabilityReport r{};
+    ax::Director* dir = ax::Director::getInstance();
+    ax::Scene* scene = dir ? dir->getRunningScene() : nullptr;
+    if (!scene || widgetName.empty()) {
+        r.reason = "not_found";
+        return r;
+    }
+    std::vector<ax::Node*> matches;
+    collectMatchingNodesByName(scene, widgetName, matches);
+    r.matchCount  = static_cast<int>(matches.size());
+    r.uniqueMatch = (r.matchCount == 1);
+    if (r.matchCount == 0) {
+        r.reason = "not_found";
+        return r;
+    }
+    if (r.matchCount > 1) {
+        r.reason = "not_unique";
+        return r;
+    }
+
+    ax::Node* target = matches[0];
+    r.visible = isNodeHierarchyVisible(target);
+
+    const ax::Rect b0 = computeNodeWorldBounds(target);
+    r.x = b0.origin.x;
+    r.y = b0.origin.y;
+    r.w = b0.size.width;
+    r.h = b0.size.height;
+    r.nonZeroBounds = (r.w > 0.5f && r.h > 0.5f);
+
+    if (auto* w = dynamic_cast<ax::ui::Widget*>(target)) {
+        r.enabled = w->isEnabled() && w->isBright();
+        const bool touchOn = w->isTouchEnabled();
+        bool seenTarget = false;
+        const ax::Vec2 center(b0.getMidX(), b0.getMidY());
+        const bool occluded = touchOn ? isCoveredByHigherModal(scene, target, center, seenTarget) : true;
+        r.receivesEvents = touchOn && !occluded;
+    } else {
+        r.enabled = true;
+        r.receivesEvents = true;
+    }
+
+    r.stable = true;
+    const int checkFrames = std::clamp(stableFrames, 0, 10);
+    for (int f = 0; f < checkFrames; ++f) {
+        UiDevToolsServer::stepVirtualFrames(L, 1, dt);
+        std::vector<ax::Node*> recheck;
+        collectMatchingNodesByName(scene, widgetName, recheck);
+        if (recheck.size() != 1 || recheck[0] != target) {
+            r.stable = false;
+            break;
+        }
+        const ax::Rect b1 = computeNodeWorldBounds(target);
+        if (std::fabs(b1.origin.x - b0.origin.x) > 0.5f ||
+            std::fabs(b1.origin.y - b0.origin.y) > 0.5f ||
+            std::fabs(b1.size.width - b0.size.width) > 0.5f ||
+            std::fabs(b1.size.height - b0.size.height) > 0.5f) {
+            r.stable = false;
+            break;
+        }
+    }
+
+    r.actionable = r.uniqueMatch && r.visible && r.nonZeroBounds && r.enabled && r.receivesEvents && r.stable;
+    if (r.actionable)           r.reason = "ok";
+    else if (!r.visible)        r.reason = "hidden";
+    else if (!r.nonZeroBounds)  r.reason = "zero_bounds";
+    else if (!r.enabled)        r.reason = "disabled";
+    else if (!r.receivesEvents) r.reason = "occluded";
+    else                        r.reason = "unstable";
+    return r;
+}
+#else
+ActionabilityReport evaluateActionability(lua_State* L, std::string_view widgetName, int stableFrames, float dt) {
+    ActionabilityReport r{};
+    if (!L || widgetName.empty()) return r;
+    const int top = lua_gettop(L);
+    lua_getglobal(L, "__GCLIENT_MOCK_ACTIONABLE_WIDGETS__");
+    if (!lua_istable(L, -1)) {
+        lua_settop(L, top);
+        return r;
+    }
+    lua_pushlstring(L, widgetName.data(), widgetName.size());
+    lua_rawget(L, -2);
+    if (!lua_istable(L, -1)) {
+        lua_settop(L, top);
+        return r;
+    }
+    auto getBoolField = [&](const char* k, bool defVal) -> bool {
+        lua_getfield(L, -1, k);
+        const bool res = lua_isnil(L, -1) ? defVal : (lua_toboolean(L, -1) != 0);
+        lua_pop(L, 1);
+        return res;
+    };
+    auto getNumField = [&](const char* k, double defVal) -> double {
+        lua_getfield(L, -1, k);
+        const double res = lua_isnumber(L, -1) ? lua_tonumber(L, -1) : defVal;
+        lua_pop(L, 1);
+        return res;
+    };
+    r.matchCount     = static_cast<int>(getNumField("match_count", 1.0));
+    r.uniqueMatch    = (r.matchCount == 1);
+    r.visible        = getBoolField("visible", true);
+    r.enabled        = getBoolField("enabled", true);
+    r.receivesEvents = getBoolField("receives_events", true);
+    r.x              = static_cast<float>(getNumField("x", 0.0));
+    r.y              = static_cast<float>(getNumField("y", 0.0));
+    r.w              = static_cast<float>(getNumField("w", 0.0));
+    r.h              = static_cast<float>(getNumField("h", 0.0));
+    r.nonZeroBounds  = (r.w > 0.5f && r.h > 0.5f);
+    const double drift = getNumField("drift_per_frame", 0.0);
+    lua_settop(L, top);
+
+    r.stable = true;
+    const int checkFrames = std::clamp(stableFrames, 0, 10);
+    for (int f = 0; f < checkFrames; ++f) {
+        UiDevToolsServer::stepVirtualFrames(L, 1, dt);
+        if (std::fabs(drift) > 0.5) r.stable = false;
+    }
+
+    r.actionable = r.uniqueMatch && r.visible && r.nonZeroBounds && r.enabled && r.receivesEvents && r.stable;
+    if (r.actionable)           r.reason = "ok";
+    else if (r.matchCount == 0) r.reason = "not_found";
+    else if (!r.uniqueMatch)    r.reason = "not_unique";
+    else if (!r.visible)        r.reason = "hidden";
+    else if (!r.nonZeroBounds)  r.reason = "zero_bounds";
+    else if (!r.enabled)        r.reason = "disabled";
+    else if (!r.receivesEvents) r.reason = "occluded";
+    else                        r.reason = "unstable";
+    return r;
+}
+#endif
+
+// Splits a top-level JSON array `[elem1, elem2, ...]` into verbatim element slices
+// without mutating or re-serializing each element's raw JSON.
+bool splitTopLevelJsonArray(std::string_view raw, std::vector<std::string>& outElements) {
+    outElements.clear();
+    const std::string_view trimmed = gclient::common::trimAscii(raw);
+    if (trimmed.size() < 2 || trimmed.front() != '[' || trimmed.back() != ']') return false;
+
+    std::size_t i = 1;
+    const std::size_t end = trimmed.size() - 1;
+    while (i < end && (trimmed[i] == ' ' || trimmed[i] == '\t' || trimmed[i] == '\r' || trimmed[i] == '\n')) ++i;
+    if (i >= end) return false; // JSON-RPC 2.0: empty batch [] is invalid
+
+    while (i < end) {
+        while (i < end && (trimmed[i] == ' ' || trimmed[i] == '\t' || trimmed[i] == '\r' || trimmed[i] == '\n')) ++i;
+        if (i >= end) break;
+        const std::size_t elemStart = i;
+        int depth = 0;
+        bool inStr = false;
+        bool esc = false;
+        for (; i < end; ++i) {
+            const char c = trimmed[i];
+            if (inStr) {
+                if (esc) { esc = false; }
+                else if (c == '\\') { esc = true; }
+                else if (c == '"') { inStr = false; }
+                continue;
+            }
+            if (c == '"') { inStr = true; continue; }
+            if (c == '{' || c == '[') { ++depth; continue; }
+            if (c == '}' || c == ']') {
+                if (depth == 0) return false;
+                --depth;
+                continue;
+            }
+            if (c == ',' && depth == 0) break;
+        }
+        if (inStr || depth != 0) return false;
+        const std::string_view elem = gclient::common::trimAscii(trimmed.substr(elemStart, i - elemStart));
+        if (elem.empty()) return false;
+        outElements.emplace_back(elem);
+        if (i < end && trimmed[i] == ',') {
+            ++i;
+            // Trailing comma check
+            std::size_t k = i;
+            while (k < end && (trimmed[k] == ' ' || trimmed[k] == '\t' || trimmed[k] == '\r' || trimmed[k] == '\n')) ++k;
+            if (k >= end) return false;
+        }
+    }
+    return !outElements.empty();
+}
+
+int luaInFlightStats(lua_State* L) {
+    auto& tr = InFlightTracker::instance();
+    lua_pushinteger(L, tr.totalCount());
+    lua_pushinteger(L, tr.count(InFlightChannel::Http));
+    lua_pushinteger(L, tr.count(InFlightChannel::Network));
+    lua_pushinteger(L, tr.count(InFlightChannel::UiAnim));
+    return 4;
+}
+
+InFlightChannel parseInFlightChannelArg(lua_State* L, int idx) noexcept {
+    const char* s = lua_tostring(L, idx);
+    if (!s) return InFlightChannel::UiAnim;
+    const std::string_view sv(s);
+    if (sv == "http" || sv == "HTTP") return InFlightChannel::Http;
+    if (sv == "net" || sv == "network" || sv == "NET") return InFlightChannel::Network;
+    return InFlightChannel::UiAnim;
+}
+
+int luaInFlightInc(lua_State* L) {
+    const auto ch = parseInFlightChannelArg(L, 1);
+    const int delta = static_cast<int>(luaL_optinteger(L, 2, 1));
+    InFlightTracker::instance().increment(ch, delta);
+    lua_pushinteger(L, InFlightTracker::instance().totalCount());
+    return 1;
+}
+
+int luaInFlightDec(lua_State* L) {
+    const auto ch = parseInFlightChannelArg(L, 1);
+    const int delta = static_cast<int>(luaL_optinteger(L, 2, 1));
+    InFlightTracker::instance().decrement(ch, delta);
+    lua_pushinteger(L, InFlightTracker::instance().totalCount());
+    return 1;
+}
+
 bool tryHandleNativeRpc(lua_State* L, const std::string& reqJson, std::string& outRespJson) {
     if (reqJson.find("get_lua_ref_stats") == std::string::npos &&
-        reqJson.find("gc_and_count_refs") == std::string::npos) {
+        reqJson.find("gc_and_count_refs") == std::string::npos &&
+        reqJson.find("step_virtual_frames") == std::string::npos &&
+        reqJson.find("wait_quiescent") == std::string::npos &&
+        reqJson.find("get_quiescence") == std::string::npos &&
+        reqJson.find("check_actionable") == std::string::npos) {
         return false;
     }
     gclient::json::JsonValue root;
@@ -250,35 +587,118 @@ bool tryHandleNativeRpc(lua_State* L, const std::string& reqJson, std::string& o
     }
     const auto* methodVal = root.find("method");
     if (!methodVal || methodVal->type != gclient::json::JsonValue::Type::String) return false;
-    if (methodVal->strVal != "get_lua_ref_stats" && methodVal->strVal != "gc_and_count_refs") return false;
+    const std::string& method = methodVal->strVal;
+    const std::string idJson = formatJsonId(root);
+    const auto* params = root.find("params");
 
-    std::string idJson = "null";
-    if (const auto* idVal = root.find("id")) {
-        if (idVal->type == gclient::json::JsonValue::Type::Int) {
-            idJson = std::to_string(idVal->intVal);
-        } else if (idVal->type == gclient::json::JsonValue::Type::Double) {
-            idJson = std::to_string(static_cast<int64_t>(idVal->doubleVal));
-        } else if (idVal->type == gclient::json::JsonValue::Type::String) {
-            idJson = "\"" + gclient::json::escapeString(idVal->strVal) + "\"";
-        }
+    auto buildResp = [&](const char* tailData, std::size_t tailLen) {
+        outRespJson.clear();
+        outRespJson.reserve(7 + idJson.size() + tailLen);
+        outRespJson.append("{\"id\":");
+        outRespJson.append(idJson);
+        outRespJson.append(tailData, tailLen);
+    };
+
+    if (method == "get_lua_ref_stats" || method == "gc_and_count_refs") {
+        const LuaRefStats stats = collectLuaRefStats(L);
+        char tailBuf[256];
+        const int n = std::snprintf(
+            tailBuf, sizeof(tailBuf),
+            ",\"ok\":true,\"result\":{\"lua_memory_kb\":%.2f,\"toluafix_refid_ptr_count\":%zu,"
+            "\"toluafix_refid_func_count\":%zu,\"strict_qa_errors\":%llu}}",
+            stats.luaMemoryKb, stats.ptrRefCount, stats.funcRefCount,
+            static_cast<unsigned long long>(stats.strictQaErrs));
+        const std::size_t tailLen =
+            (n > 0) ? std::min<std::size_t>(static_cast<std::size_t>(n), sizeof(tailBuf) - 1) : 0;
+        buildResp(tailBuf, tailLen);
+        return true;
     }
 
-    const LuaRefStats stats = collectLuaRefStats(L);
-    char tailBuf[256];
-    const int n = std::snprintf(
-        tailBuf, sizeof(tailBuf),
-        ",\"ok\":true,\"result\":{\"lua_memory_kb\":%.2f,\"toluafix_refid_ptr_count\":%zu,"
-        "\"toluafix_refid_func_count\":%zu,\"strict_qa_errors\":%llu}}",
-        stats.luaMemoryKb, stats.ptrRefCount, stats.funcRefCount,
-        static_cast<unsigned long long>(stats.strictQaErrs));
-    const std::size_t tailLen =
-        (n > 0) ? std::min<std::size_t>(static_cast<std::size_t>(n), sizeof(tailBuf) - 1) : 0;
-    outRespJson.clear();
-    outRespJson.reserve(7 + idJson.size() + tailLen);
-    outRespJson.append("{\"id\":");
-    outRespJson.append(idJson);
-    outRespJson.append(tailBuf, tailLen);
-    return true;
+    if (method == "step_virtual_frames") {
+        const int reqCount = std::clamp(readParamInt(params, "count", "frames", 1), 1, 36000);
+        const float dt = readParamFloat(params, "dt", "fixed_dt", 1.0f / 60.0f);
+        const int stepped = UiDevToolsServer::stepVirtualFrames(L, reqCount, dt);
+        auto& tr = InFlightTracker::instance();
+        char tailBuf[384];
+        const int n = std::snprintf(
+            tailBuf, sizeof(tailBuf),
+            ",\"ok\":true,\"result\":{\"frames_stepped\":%d,\"dt\":%.6f,\"total_virtual_frames\":%llu,"
+            "\"in_flight\":%d,\"in_flight_http\":%d,\"in_flight_net\":%d,\"in_flight_ui\":%d,"
+            "\"quiescent\":%s,\"strict_qa_errors\":%llu}}",
+            stepped, static_cast<double>(dt),
+            static_cast<unsigned long long>(UiDevToolsServer::totalVirtualFrames()),
+            tr.totalCount(), tr.count(InFlightChannel::Http),
+            tr.count(InFlightChannel::Network), tr.count(InFlightChannel::UiAnim),
+            tr.isQuiescent() ? "true" : "false",
+            static_cast<unsigned long long>(CrashAndTelemetry::strictQaErrorCount()));
+        const std::size_t tailLen =
+            (n > 0) ? std::min<std::size_t>(static_cast<std::size_t>(n), sizeof(tailBuf) - 1) : 0;
+        buildResp(tailBuf, tailLen);
+        return true;
+    }
+
+    if (method == "wait_quiescent" || method == "get_quiescence") {
+        const bool instantOnly = (method == "get_quiescence");
+        const int maxFrames   = instantOnly ? 0 : std::clamp(readParamInt(params, "max_frames", "maxFrames", 600), 0, 36000);
+        const int quietTarget = std::clamp(readParamInt(params, "quiet_frames", "quietFrames", 2), 1, 60);
+        const float dt        = readParamFloat(params, "dt", "fixed_dt", 1.0f / 60.0f);
+        auto& tr = InFlightTracker::instance();
+
+        int framesStepped = 0;
+        int quietRun = tr.isQuiescent() ? 1 : 0;
+        while (!instantOnly && framesStepped < maxFrames && quietRun < quietTarget) {
+            UiDevToolsServer::stepVirtualFrames(L, 1, dt);
+            ++framesStepped;
+            if (tr.isQuiescent()) ++quietRun;
+            else quietRun = 0;
+        }
+        const bool isQuiet = instantOnly ? tr.isQuiescent() : (quietRun >= quietTarget && tr.isQuiescent());
+        char tailBuf[384];
+        const int n = std::snprintf(
+            tailBuf, sizeof(tailBuf),
+            ",\"ok\":true,\"result\":{\"quiescent\":%s,\"frames_stepped\":%d,"
+            "\"in_flight\":%d,\"in_flight_http\":%d,\"in_flight_net\":%d,\"in_flight_ui\":%d,"
+            "\"strict_qa_errors\":%llu}}",
+            isQuiet ? "true" : "false", framesStepped,
+            tr.totalCount(), tr.count(InFlightChannel::Http),
+            tr.count(InFlightChannel::Network), tr.count(InFlightChannel::UiAnim),
+            static_cast<unsigned long long>(CrashAndTelemetry::strictQaErrorCount()));
+        const std::size_t tailLen =
+            (n > 0) ? std::min<std::size_t>(static_cast<std::size_t>(n), sizeof(tailBuf) - 1) : 0;
+        buildResp(tailBuf, tailLen);
+        return true;
+    }
+
+    if (method == "check_actionable") {
+        const std::string name = readParamString(params, "name");
+        const int stableFrames = readParamInt(params, "stable_frames", "stableFrames", 2);
+        const float dt         = readParamFloat(params, "dt", "fixed_dt", 1.0f / 60.0f);
+        const ActionabilityReport r = evaluateActionability(L, name, stableFrames, dt);
+        char tailBuf[512];
+        const int n = std::snprintf(
+            tailBuf, sizeof(tailBuf),
+            ",\"ok\":true,\"result\":{\"actionable\":%s,\"reason\":\"%s\",\"match_count\":%d,"
+            "\"visible\":%s,\"non_zero_bounds\":%s,\"stable\":%s,\"receives_events\":%s,"
+            "\"enabled\":%s,\"unique_match\":%s,"
+            "\"bounds\":{\"x\":%.2f,\"y\":%.2f,\"w\":%.2f,\"h\":%.2f}}}",
+            r.actionable ? "true" : "false",
+            gclient::json::escapeString(r.reason).c_str(),
+            r.matchCount,
+            r.visible ? "true" : "false",
+            r.nonZeroBounds ? "true" : "false",
+            r.stable ? "true" : "false",
+            r.receivesEvents ? "true" : "false",
+            r.enabled ? "true" : "false",
+            r.uniqueMatch ? "true" : "false",
+            static_cast<double>(r.x), static_cast<double>(r.y),
+            static_cast<double>(r.w), static_cast<double>(r.h));
+        const std::size_t tailLen =
+            (n > 0) ? std::min<std::size_t>(static_cast<std::size_t>(n), sizeof(tailBuf) - 1) : 0;
+        buildResp(tailBuf, tailLen);
+        return true;
+    }
+
+    return false;
 }
 
 int luaRequestQuit(lua_State* L) {
@@ -723,6 +1143,9 @@ void UiDevToolsServer::installLuaHelpers(lua_State* L) {
         {"__GCLIENT_CLEAR_VISUAL_ERRORS__", &luaClearVisualErrors},
         {"__GCLIENT_GET_TURBO_CAPS__",      &luaGetTurboCaps},
         {"__GCLIENT_GET_LUA_REF_STATS__",   &luaGetLuaRefStats},
+        {"__GCLIENT_INFLIGHT_STATS__",      &luaInFlightStats},
+        {"__GCLIENT_INFLIGHT_INC__",        &luaInFlightInc},
+        {"__GCLIENT_INFLIGHT_DEC__",        &luaInFlightDec},
 #if !defined(GCLIENT_STANDALONE_BUILD)
         {"__GCLIENT_OBJ_PTR__",             &luaObjPtr},
         {"__GCLIENT_NODE_INFO__",           &luaNodeInfo},
@@ -785,7 +1208,8 @@ bool UiDevToolsServer::start(const std::string& bindHost, int requestedPort, con
             gclient::utf8::utf8ToFsPath(portFilePath), m_bindHost + ":" + std::to_string(m_boundPort) + "\n");
     }
 
-    std::printf("UI_DEVTOOLS_READY addr=%s:%d\n", m_bindHost.c_str(), m_boundPort);
+    std::printf("UI_DEVTOOLS_READY addr=%s:%d\n[UiDevTools] LISTENING %s:%d\n",
+                m_bindHost.c_str(), m_boundPort, m_bindHost.c_str(), m_boundPort);
     std::fflush(stdout);
     CrashAndTelemetry::log(LogLevel::Info, "UiDevTools", "UI_DEVTOOLS_READY addr=%s:%d", m_bindHost.c_str(), m_boundPort);
     return true;
@@ -886,6 +1310,44 @@ static void invokeLuaDispatch(lua_State* L, uint64_t connId, const std::string& 
     lua_settop(L, topBefore);
 }
 
+static void dispatchSingleOrBatchRpc(lua_State* L,
+                                     uint64_t connId,
+                                     const std::string& rawPayload,
+                                     std::string& outRespJson,
+                                     bool& outAsyncPending) {
+    outAsyncPending = false;
+    const std::string_view trimmed = gclient::common::trimAscii(rawPayload);
+    if (!trimmed.empty() && trimmed.front() == '[') {
+        std::vector<std::string> batchItems;
+        if (!splitTopLevelJsonArray(trimmed, batchItems)) {
+            outRespJson = R"({"id":null,"ok":false,"error":"invalid_batch_request"})";
+            return;
+        }
+        std::string combined;
+        combined.reserve(batchItems.size() * 96);
+        combined.push_back('[');
+        for (std::size_t idx = 0; idx < batchItems.size(); ++idx) {
+            if (idx > 0) combined.push_back(',');
+            std::string itemResp;
+            bool itemAsync = false;
+            if (!tryHandleNativeRpc(L, batchItems[idx], itemResp)) {
+                invokeLuaDispatch(L, connId, batchItems[idx], itemResp, itemAsync);
+                if (itemAsync || itemResp.empty()) {
+                    itemResp = R"({"id":null,"ok":false,"error":"async_not_supported_in_batch"})";
+                }
+            }
+            combined.append(itemResp);
+        }
+        combined.push_back(']');
+        outRespJson = std::move(combined);
+        return;
+    }
+
+    if (!tryHandleNativeRpc(L, rawPayload, outRespJson)) {
+        invokeLuaDispatch(L, connId, rawPayload, outRespJson, outAsyncPending);
+    }
+}
+
 void UiDevToolsServer::readAndDispatchClient(ClientConn& client, lua_State* L) {
     if (client.sock < 0) return;
 
@@ -975,6 +1437,7 @@ void UiDevToolsServer::readAndDispatchClient(ClientConn& client, lua_State* L) {
                 else if (path == "/telemetry")   { body = R"({"id":0,"method":"get_telemetry","params":{}})"; }
                 else if (path == "/visuals")     { body = R"({"id":0,"method":"audit_visuals","params":{}})"; }
                 else if (path == "/lua_refs")    { body = R"({"id":0,"method":"get_lua_ref_stats","params":{}})"; }
+                else if (path == "/quiescence")  { body = R"({"id":0,"method":"get_quiescence","params":{}})"; }
                 else {
                     enqueueResponse(client, R"({"ok":false,"error":"unknown_get_endpoint"})", 400);
                     continue;
@@ -983,9 +1446,7 @@ void UiDevToolsServer::readAndDispatchClient(ClientConn& client, lua_State* L) {
 
             std::string respJson;
             bool asyncPending = false;
-            if (!tryHandleNativeRpc(L, body, respJson)) {
-                invokeLuaDispatch(L, client.id, body, respJson, asyncPending);
-            }
+            dispatchSingleOrBatchRpc(L, client.id, body, respJson, asyncPending);
             if (!asyncPending) enqueueResponse(client, respJson, 200);
         } else {
             client.isHttp = false;
@@ -999,9 +1460,7 @@ void UiDevToolsServer::readAndDispatchClient(ClientConn& client, lua_State* L) {
 
             std::string respJson;
             bool asyncPending = false;
-            if (!tryHandleNativeRpc(L, line, respJson)) {
-                invokeLuaDispatch(L, client.id, line, respJson, asyncPending);
-            }
+            dispatchSingleOrBatchRpc(L, client.id, line, respJson, asyncPending);
             if (!asyncPending) enqueueResponse(client, respJson, 200);
         }
     }
@@ -1099,6 +1558,87 @@ void UiDevToolsServer::pollMainThread(lua_State* L) {
         if (ax::Director* director = ax::Director::getInstance()) director->end();
 #endif
     }
+}
+
+InFlightTracker& InFlightTracker::instance() noexcept {
+    static InFlightTracker s_inst;
+    return s_inst;
+}
+
+std::atomic<int>& InFlightTracker::counterFor(InFlightChannel channel) noexcept {
+    switch (channel) {
+        case InFlightChannel::Http:    return m_http;
+        case InFlightChannel::Network: return m_net;
+        case InFlightChannel::UiAnim:  return m_ui;
+    }
+    return m_ui;
+}
+
+const std::atomic<int>& InFlightTracker::counterFor(InFlightChannel channel) const noexcept {
+    switch (channel) {
+        case InFlightChannel::Http:    return m_http;
+        case InFlightChannel::Network: return m_net;
+        case InFlightChannel::UiAnim:  return m_ui;
+    }
+    return m_ui;
+}
+
+void InFlightTracker::increment(InFlightChannel channel, int delta) noexcept {
+    if (delta <= 0) return;
+    counterFor(channel).fetch_add(delta, std::memory_order_acq_rel);
+}
+
+void InFlightTracker::decrement(InFlightChannel channel, int delta) noexcept {
+    if (delta <= 0) return;
+    auto& atom = counterFor(channel);
+    int cur = atom.load(std::memory_order_acquire);
+    while (cur > 0) {
+        const int next = (cur > delta) ? (cur - delta) : 0;
+        if (atom.compare_exchange_weak(cur, next, std::memory_order_acq_rel, std::memory_order_acquire)) {
+            return;
+        }
+    }
+}
+
+void InFlightTracker::reset() noexcept {
+    m_http.store(0, std::memory_order_release);
+    m_net.store(0, std::memory_order_release);
+    m_ui.store(0, std::memory_order_release);
+}
+
+int InFlightTracker::count(InFlightChannel channel) const noexcept {
+    return counterFor(channel).load(std::memory_order_acquire);
+}
+
+int InFlightTracker::totalCount() const noexcept {
+    return m_http.load(std::memory_order_acquire) +
+           m_net.load(std::memory_order_acquire) +
+           m_ui.load(std::memory_order_acquire);
+}
+
+void UiDevToolsServer::setVirtualFrameStepper(VirtualFrameStepperFn fn) noexcept {
+    g_virtualFrameStepper.store(fn, std::memory_order_release);
+}
+
+int UiDevToolsServer::stepVirtualFrames(lua_State* L, int count, float fixedDt) {
+    if (count <= 0) return 0;
+    const int clamped = std::clamp(count, 1, 36000);
+    const float dt = (std::isfinite(fixedDt) && fixedDt > 0.0f && fixedDt <= 1.0f)
+        ? fixedDt : (1.0f / 60.0f);
+    int stepped = clamped;
+    if (VirtualFrameStepperFn fn = g_virtualFrameStepper.load(std::memory_order_acquire)) {
+        stepped = std::max(0, fn(L, clamped, dt));
+    }
+    g_totalVirtualFrames.fetch_add(static_cast<uint64_t>(stepped), std::memory_order_acq_rel);
+    return stepped;
+}
+
+uint64_t UiDevToolsServer::totalVirtualFrames() noexcept {
+    return g_totalVirtualFrames.load(std::memory_order_acquire);
+}
+
+void UiDevToolsServer::resetVirtualFrameCounter() noexcept {
+    g_totalVirtualFrames.store(0, std::memory_order_release);
 }
 
 } // namespace gclient::diagnostics

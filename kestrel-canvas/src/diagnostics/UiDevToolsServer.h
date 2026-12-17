@@ -17,6 +17,69 @@ class Node;
 
 namespace gclient::diagnostics {
 
+enum class InFlightChannel : uint8_t {
+    Http    = 0,
+    Network = 1,
+    UiAnim  = 2,
+};
+
+// Lock-free CountingIdlingResource tracking pending async HTTP, socket RPC, and UI
+// transitions so virtual-time test runners can wait for deterministic quiescence
+// without any wall-clock sleep().
+class InFlightTracker final {
+public:
+    static InFlightTracker& instance() noexcept;
+
+    void increment(InFlightChannel channel, int delta = 1) noexcept;
+    void decrement(InFlightChannel channel, int delta = 1) noexcept;
+    void reset() noexcept;
+
+    int count(InFlightChannel channel) const noexcept;
+    int totalCount() const noexcept;
+    bool isQuiescent() const noexcept { return totalCount() == 0; }
+
+    class ScopedGuard final {
+    public:
+        explicit ScopedGuard(InFlightChannel ch) noexcept : m_channel(ch), m_active(true) {
+            InFlightTracker::instance().increment(m_channel);
+        }
+        ~ScopedGuard() noexcept { release(); }
+        ScopedGuard(const ScopedGuard&) = delete;
+        ScopedGuard& operator=(const ScopedGuard&) = delete;
+        ScopedGuard(ScopedGuard&& o) noexcept : m_channel(o.m_channel), m_active(o.m_active) {
+            o.m_active = false;
+        }
+        ScopedGuard& operator=(ScopedGuard&& o) noexcept {
+            if (this != &o) {
+                release();
+                m_channel = o.m_channel;
+                m_active  = o.m_active;
+                o.m_active = false;
+            }
+            return *this;
+        }
+        void release() noexcept {
+            if (m_active) {
+                m_active = false;
+                InFlightTracker::instance().decrement(m_channel);
+            }
+        }
+
+    private:
+        InFlightChannel m_channel;
+        bool            m_active = false;
+    };
+
+private:
+    InFlightTracker() = default;
+    std::atomic<int>& counterFor(InFlightChannel channel) noexcept;
+    const std::atomic<int>& counterFor(InFlightChannel channel) const noexcept;
+
+    std::atomic<int> m_http{0};
+    std::atomic<int> m_net{0};
+    std::atomic<int> m_ui{0};
+};
+
 struct AssetLoadErrorRecord {
     uint64_t    seq = 0;
     std::string category;
@@ -67,6 +130,14 @@ public:
     // Polls non-blocking sockets and flushes frame-stepped async Lua settle jobs.
     // Must be called on the CCDirector main thread after CNetwork::update(dt).
     void pollMainThread(lua_State* L);
+
+    // Unthrottled virtual-frame stepper hook registered by AppDelegate (pumps sockets,
+    // steps Scheduler/CTimer by fixedDt, and drains PoolManager::getCurrentPool()->clear()).
+    using VirtualFrameStepperFn = int (*)(lua_State* L, int count, float fixedDt);
+    static void setVirtualFrameStepper(VirtualFrameStepperFn fn) noexcept;
+    static int stepVirtualFrames(lua_State* L, int count, float fixedDt = 1.0f / 60.0f);
+    static uint64_t totalVirtualFrames() noexcept;
+    static void resetVirtualFrameCounter() noexcept;
 
     void requestQuit(int exitCode = 0) noexcept { m_quitRequested = true; m_quitExitCode = exitCode; }
 

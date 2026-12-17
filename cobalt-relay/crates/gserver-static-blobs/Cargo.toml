@@ -1,0 +1,26 @@
+[package]
+name = "gserver-static-blobs"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Zero-workspace-dependency leaf crate housing static generated OMG3Q game tables and the isolated read-only mmap helper."
+license = "MIT OR Apache-2.0"
+
+[lib]
+doctest = false
+
+# Isolated override: only `mmap_helper::map_file_readonly` uses `unsafe` (with an explicit
+# `#[allow(unsafe_code)]` and `// SAFETY:` invariant). All other workspace crates keep
+# `unsafe_code = "forbid"` via `[lints] workspace = true`.
+[lints.rust]
+unsafe_code = "warn"
+unused_must_use = "deny"
+
+[lints.clippy]
+dbg_macro = "deny"
+todo = "deny"
+unimplemented = "deny"
+await_holding_lock = "deny"
+
+[dependencies]
+memmap2 = { workspace = true }

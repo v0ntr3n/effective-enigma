@@ -18,11 +18,13 @@ use crate::error::Result;
 use crate::json::JsonValue;
 use crate::models::{Account, PlayerProfile};
 
+pub mod memvfs;
 mod sql_ops;
 #[cfg(test)]
 mod tests;
 mod writer;
 
+pub use memvfs::SqliteMemTemplate;
 use sql_ops::{db_err, open_and_init_connection};
 use writer::run_writer_loop;
 
@@ -169,6 +171,7 @@ pub(super) enum DbRequest {
         reply: SyncSender<Result<Vec<PlayerRankRow>>>,
     },
     CheckpointTruncate(SyncSender<Result<(i64, i64, i64)>>),
+    SerializeSnapshot(SyncSender<Result<Vec<u8>>>),
     Shutdown,
 }
 
@@ -262,7 +265,7 @@ impl SqliteDb {
             .spawn(move || match open_and_init_connection(&worker_path) {
                 Ok(conn) => {
                     let _ = ready_tx.send(Ok(()));
-                    run_writer_loop(conn, rx, &worker_wal_path, &worker_stats);
+                    run_writer_loop(conn, rx, &worker_wal_path, false, &worker_stats);
                 }
                 Err(err) => {
                     let _ = ready_tx.send(Err(err));
@@ -287,6 +290,63 @@ impl SqliteDb {
                 Err(db_err("sqlite writer startup channel closed", err))
             }
         }
+    }
+
+    /// Opens an isolated writable in-memory [`SqliteDb`] cloned from `template` via `memvfs`
+    /// (`sqlite3_deserialize` with `SQLITE_DESERIALIZE_RESIZEABLE`) on the dedicated OS writer thread.
+    pub fn open_in_memory_from_template(template: &SqliteMemTemplate) -> Result<Self> {
+        let path = PathBuf::from(":memory:");
+        let wal_path = PathBuf::new();
+        let (tx, rx) = mpsc::sync_channel::<DbRequest>(WRITE_QUEUE_CAPACITY);
+        let (ready_tx, ready_rx) = mpsc::sync_channel::<Result<()>>(1);
+        let stats = Arc::new(SharedStats::default());
+        let worker_stats = Arc::clone(&stats);
+        let worker_wal_path = wal_path.clone();
+        let template_clone = template.clone();
+
+        let handle = thread::Builder::new()
+            .name("gserver-sqlite-writer".into())
+            .spawn(move || match template_clone.clone_in_memory() {
+                Ok(conn) => {
+                    let _ = ready_tx.send(Ok(()));
+                    run_writer_loop(conn, rx, &worker_wal_path, true, &worker_stats);
+                }
+                Err(err) => {
+                    let _ = ready_tx.send(Err(db_err("clone memvfs template", err)));
+                }
+            })
+            .map_err(|e| db_err("spawn sqlite memvfs writer thread", e))?;
+
+        match ready_rx.recv() {
+            Ok(Ok(())) => Ok(Self {
+                path,
+                wal_path,
+                tx,
+                stats,
+                worker: Mutex::new(Some(handle)),
+            }),
+            Ok(Err(err)) => {
+                let _ = handle.join();
+                Err(err)
+            }
+            Err(err) => {
+                let _ = handle.join();
+                Err(db_err("sqlite memvfs writer startup channel closed", err))
+            }
+        }
+    }
+
+    /// Opens an isolated writable in-memory [`SqliteDb`] cloned from the process-wide
+    /// [`SqliteMemTemplate::global`] schema snapshot in microseconds.
+    pub fn open_in_memory_cloned() -> Result<Self> {
+        let template = SqliteMemTemplate::global()?;
+        Self::open_in_memory_from_template(template)
+    }
+
+    /// Flushes pending write-behind rows and serializes the main SQLite database into a contiguous
+    /// byte image via `sqlite3_serialize` (useful for deterministic snapshot equivalence tests).
+    pub fn serialize_snapshot(&self) -> Result<Vec<u8>> {
+        self.call_read(DbRequest::SerializeSnapshot)
     }
 
     pub fn path(&self) -> &Path {

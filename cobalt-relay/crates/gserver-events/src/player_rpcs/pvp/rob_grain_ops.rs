@@ -466,7 +466,15 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                     1
                 }
             }) as i32;
-            rpc_ok(cs_cart_dto(cid, kind, 5, 770_101, "TiêuXaLSV_HộVệ", 620_000, now_ts))
+            rpc_ok(cs_cart_dto(
+                cid,
+                kind,
+                5,
+                770_101,
+                "TiêuXaLSV_HộVệ",
+                620_000,
+                now_ts,
+            ))
         }
         "crossServerRobGrain.checkDepart" => {
             let kind = arg_i64(req, 0).unwrap_or(2).clamp(1, 4) as i32;
@@ -555,9 +563,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 "data" => cs_cart_dto(900_499, 4, 5, p.uid, &p.uname, p.fc.max(250_000), now_ts),
             )
         }),
-        "crossServerRobGrain.checkTreasureCart" => {
-            rpc_ok(vmap!("ret" => "no treasure cart"))
-        }
+        "crossServerRobGrain.checkTreasureCart" => rpc_ok(vmap!("ret" => "no treasure cart")),
         "crossServerRobGrain.refreshTreasureCartReward" => rpc_ok(vmap!(
             "ret" => "ok",
             "data" => vmap!(
@@ -648,7 +654,11 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                         "dress_id" => 1,
                         "fight_force" => 650_000,
                     );
-                    let win_uid = if btl.is_win { u64_to_amf3(p.uid) } else { Value::Int(770_201) };
+                    let win_uid = if btl.is_win {
+                        u64_to_amf3(p.uid)
+                    } else {
+                        Value::Int(770_201)
+                    };
                     let atk_ret = Value::dense_array(vec![Value::dense_array(vec![
                         u64_to_amf3(p.uid),
                         Value::Int(770_201),

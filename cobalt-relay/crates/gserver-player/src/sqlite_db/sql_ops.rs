@@ -18,6 +18,25 @@ pub(super) fn db_err(ctx: &str, err: impl std::fmt::Display) -> PlayerError {
     PlayerError::Database(format!("{ctx}: {err}"))
 }
 
+pub(super) const SCHEMA_DDL: &[&str] = &[
+    "CREATE TABLE IF NOT EXISTS accounts (pid TEXT PRIMARY KEY NOT NULL, username TEXT NOT NULL, payload_json TEXT NOT NULL, updated_at INTEGER NOT NULL)",
+    "CREATE INDEX IF NOT EXISTS idx_accounts_username ON accounts (username)",
+    "CREATE TABLE IF NOT EXISTS players (uid INTEGER PRIMARY KEY NOT NULL, pid TEXT NOT NULL, group_id TEXT NOT NULL, uname TEXT NOT NULL, level INTEGER NOT NULL, vip INTEGER NOT NULL, fight_force INTEGER NOT NULL, revision INTEGER NOT NULL, payload_json TEXT NOT NULL, updated_at INTEGER NOT NULL)",
+    "CREATE INDEX IF NOT EXISTS idx_players_pid_group ON players (pid, group_id)",
+    "CREATE INDEX IF NOT EXISTS idx_players_fight_force ON players (fight_force DESC)",
+    "CREATE TABLE IF NOT EXISTS kv_state (key TEXT PRIMARY KEY NOT NULL, payload_json TEXT NOT NULL, updated_at INTEGER NOT NULL)",
+    "CREATE TABLE IF NOT EXISTS events_catalog (event_key TEXT PRIMARY KEY NOT NULL, bucket TEXT NOT NULL, duration_days INTEGER NOT NULL, version INTEGER NOT NULL, enabled INTEGER NOT NULL DEFAULT 1, csv_data TEXT NOT NULL, updated_at INTEGER NOT NULL)",
+    "CREATE INDEX IF NOT EXISTS idx_events_catalog_bucket ON events_catalog (bucket)",
+];
+
+pub(super) fn apply_schema(conn: &Connection) -> Result<()> {
+    for sql in SCHEMA_DDL {
+        conn.execute(sql, [])
+            .map_err(|e| db_err("init schema", e))?;
+    }
+    Ok(())
+}
+
 pub(super) fn open_and_init_connection(path: &Path) -> Result<Connection> {
     let flags = OpenFlags::SQLITE_OPEN_READ_WRITE
         | OpenFlags::SQLITE_OPEN_CREATE
@@ -33,19 +52,7 @@ pub(super) fn open_and_init_connection(path: &Path) -> Result<Connection> {
          PRAGMA journal_size_limit = {SQLITE_JOURNAL_SIZE_LIMIT_BYTES};"
     ))
     .map_err(|e| db_err("sqlite pragmas", e))?;
-    for sql in [
-        "CREATE TABLE IF NOT EXISTS accounts (pid TEXT PRIMARY KEY NOT NULL, username TEXT NOT NULL, payload_json TEXT NOT NULL, updated_at INTEGER NOT NULL)",
-        "CREATE INDEX IF NOT EXISTS idx_accounts_username ON accounts (username)",
-        "CREATE TABLE IF NOT EXISTS players (uid INTEGER PRIMARY KEY NOT NULL, pid TEXT NOT NULL, group_id TEXT NOT NULL, uname TEXT NOT NULL, level INTEGER NOT NULL, vip INTEGER NOT NULL, fight_force INTEGER NOT NULL, revision INTEGER NOT NULL, payload_json TEXT NOT NULL, updated_at INTEGER NOT NULL)",
-        "CREATE INDEX IF NOT EXISTS idx_players_pid_group ON players (pid, group_id)",
-        "CREATE INDEX IF NOT EXISTS idx_players_fight_force ON players (fight_force DESC)",
-        "CREATE TABLE IF NOT EXISTS kv_state (key TEXT PRIMARY KEY NOT NULL, payload_json TEXT NOT NULL, updated_at INTEGER NOT NULL)",
-        "CREATE TABLE IF NOT EXISTS events_catalog (event_key TEXT PRIMARY KEY NOT NULL, bucket TEXT NOT NULL, duration_days INTEGER NOT NULL, version INTEGER NOT NULL, enabled INTEGER NOT NULL DEFAULT 1, csv_data TEXT NOT NULL, updated_at INTEGER NOT NULL)",
-        "CREATE INDEX IF NOT EXISTS idx_events_catalog_bucket ON events_catalog (bucket)",
-    ] {
-        conn.execute(sql, [])
-            .map_err(|e| db_err("init schema", e))?;
-    }
+    apply_schema(&conn)?;
     Ok(conn)
 }
 

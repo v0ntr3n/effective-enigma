@@ -93,6 +93,16 @@ public:
     // Repairs baked .pb / runtime concatenated Vietnamese UI typos & missing spaces.
     static std::string NormalizeVietnameseUiText(std::string s);
 
+    // Pure C++ (zero Axmol/OpenGL deps) protobuf validation & traversal helpers for
+    // `kestrel_codec_core` unit tests and libFuzzer targets.
+    static bool ValidateGuiPbBuffer(const uint8_t* data,
+                                    size_t size,
+                                    size_t* outWidgetCount = nullptr,
+                                    std::string* outError = nullptr);
+    static bool ValidateScenePbBuffer(const uint8_t* data,
+                                      size_t size,
+                                      std::string* outError = nullptr);
+
     // Clears the bounded parsed CSGUIRoot protobuf cache (e.g. on soft restart or hotfix reload).
     static void ClearParsedPbCache();
 };

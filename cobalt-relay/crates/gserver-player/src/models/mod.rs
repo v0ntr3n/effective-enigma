@@ -5,7 +5,7 @@ mod wire_vnsg2;
 
 pub use daily_rollover::{
     logical_day_index, next_utc7_midnight_ts, prev_utc7_midnight_ts, utc7_day_index,
-    utc7_month_index, utc7_week_index, LogicalClock, LAST_DAILY_RESET_DAY_KEY, SECS_PER_DAY,
+    utc7_month_index, utc7_week_index, Clock, LogicalClock, LAST_DAILY_RESET_DAY_KEY, SECS_PER_DAY,
     UTC7_OFFSET_SECS,
 };
 pub use storage_serde::StorageProfileRef;

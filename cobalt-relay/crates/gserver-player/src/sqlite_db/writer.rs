@@ -12,7 +12,7 @@ use std::sync::atomic::Ordering;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, SyncSender, TryRecvError};
 use std::time::Instant;
 
-use rusqlite::Connection;
+use rusqlite::{Connection, MAIN_DB};
 
 use crate::error::Result;
 
@@ -58,6 +58,7 @@ fn flush_pending_players(
     conn: &Connection,
     pending: &mut BTreeMap<u64, PlayerRow>,
     wal_path: &Path,
+    is_in_memory: bool,
     stats: &SharedStats,
     ops_since_checkpoint: &mut u64,
     ops_since_size_check: &mut u64,
@@ -81,21 +82,46 @@ fn flush_pending_players(
     }
     stats.total_write_ops.fetch_add(count, Ordering::Relaxed);
     stats.total_commit_batches.fetch_add(1, Ordering::Relaxed);
-    maybe_checkpoint_wal(
-        conn,
-        wal_path,
-        stats,
-        ops_since_checkpoint,
-        ops_since_size_check,
-        count,
-    );
+    if !is_in_memory {
+        maybe_checkpoint_wal(
+            conn,
+            wal_path,
+            stats,
+            ops_since_checkpoint,
+            ops_since_size_check,
+            count,
+        );
+    }
     Ok(())
 }
 
+fn flush_pending_players_logged(
+    conn: &Connection,
+    pending: &mut BTreeMap<u64, PlayerRow>,
+    wal_path: &Path,
+    is_in_memory: bool,
+    stats: &SharedStats,
+    ops_since_checkpoint: &mut u64,
+    ops_since_size_check: &mut u64,
+) {
+    if let Err(err) = flush_pending_players(
+        conn,
+        pending,
+        wal_path,
+        is_in_memory,
+        stats,
+        ops_since_checkpoint,
+        ops_since_size_check,
+    ) {
+        tracing::warn!(error = %err, "write-behind SQLite flush failed");
+    }
+}
+
 pub(super) fn run_writer_loop(
-    conn: Connection,
+    mut conn: Connection,
     rx: Receiver<DbRequest>,
     wal_path: &Path,
+    is_in_memory: bool,
     stats: &SharedStats,
 ) {
     let mut pending_non_write: Option<DbRequest> = None;
@@ -112,10 +138,11 @@ pub(super) fn run_writer_loop(
                     Some(rem) => match rx.recv_timeout(rem) {
                         Ok(req) => req,
                         Err(RecvTimeoutError::Timeout) => {
-                            let _ = flush_pending_players(
+                            flush_pending_players_logged(
                                 &conn,
                                 &mut pending_players,
                                 wal_path,
+                                is_in_memory,
                                 stats,
                                 &mut ops_since_checkpoint,
                                 &mut ops_since_size_check,
@@ -124,10 +151,11 @@ pub(super) fn run_writer_loop(
                             continue;
                         }
                         Err(RecvTimeoutError::Disconnected) => {
-                            let _ = flush_pending_players(
+                            flush_pending_players_logged(
                                 &conn,
                                 &mut pending_players,
                                 wal_path,
+                                is_in_memory,
                                 stats,
                                 &mut ops_since_checkpoint,
                                 &mut ops_since_size_check,
@@ -136,10 +164,11 @@ pub(super) fn run_writer_loop(
                         }
                     },
                     None => {
-                        let _ = flush_pending_players(
+                        flush_pending_players_logged(
                             &conn,
                             &mut pending_players,
                             wal_path,
+                            is_in_memory,
                             stats,
                             &mut ops_since_checkpoint,
                             &mut ops_since_size_check,
@@ -178,10 +207,11 @@ pub(super) fn run_writer_loop(
                     }
                 }
                 if pending_players.len() >= GROUP_COMMIT_MAX_BATCH {
-                    let _ = flush_pending_players(
+                    flush_pending_players_logged(
                         &conn,
                         &mut pending_players,
                         wal_path,
+                        is_in_memory,
                         stats,
                         &mut ops_since_checkpoint,
                         &mut ops_since_size_check,
@@ -194,6 +224,7 @@ pub(super) fn run_writer_loop(
                     &conn,
                     &mut pending_players,
                     wal_path,
+                    is_in_memory,
                     stats,
                     &mut ops_since_checkpoint,
                     &mut ops_since_size_check,
@@ -202,10 +233,11 @@ pub(super) fn run_writer_loop(
                 let _ = reply.send(res);
             }
             DbRequest::Write(first_job) => {
-                let _ = flush_pending_players(
+                flush_pending_players_logged(
                     &conn,
                     &mut pending_players,
                     wal_path,
+                    is_in_memory,
                     stats,
                     &mut ops_since_checkpoint,
                     &mut ops_since_size_check,
@@ -254,40 +286,44 @@ pub(super) fn run_writer_loop(
                     .total_write_ops
                     .fetch_add(batch_weight, Ordering::Relaxed);
                 stats.total_commit_batches.fetch_add(1, Ordering::Relaxed);
-                maybe_checkpoint_wal(
-                    &conn,
-                    wal_path,
-                    stats,
-                    &mut ops_since_checkpoint,
-                    &mut ops_since_size_check,
-                    batch_weight,
-                );
+                if !is_in_memory {
+                    maybe_checkpoint_wal(
+                        &conn,
+                        wal_path,
+                        stats,
+                        &mut ops_since_checkpoint,
+                        &mut ops_since_size_check,
+                        batch_weight,
+                    );
+                }
             }
             DbRequest::Shutdown => {
-                let _ = flush_pending_players(
+                flush_pending_players_logged(
                     &conn,
                     &mut pending_players,
                     wal_path,
+                    is_in_memory,
                     stats,
                     &mut ops_since_checkpoint,
                     &mut ops_since_size_check,
                 );
-                if exec_wal_checkpoint_truncate(&conn).is_ok() {
+                if !is_in_memory && exec_wal_checkpoint_truncate(&conn).is_ok() {
                     stats.total_wal_checkpoints.fetch_add(1, Ordering::Relaxed);
                 }
                 break;
             }
             other => {
-                let _ = flush_pending_players(
+                flush_pending_players_logged(
                     &conn,
                     &mut pending_players,
                     wal_path,
+                    is_in_memory,
                     stats,
                     &mut ops_since_checkpoint,
                     &mut ops_since_size_check,
                 );
                 dirty_deadline = None;
-                handle_non_write_request(&conn, other, stats, &mut ops_since_checkpoint);
+                handle_non_write_request(&mut conn, other, stats, &mut ops_since_checkpoint);
             }
         }
     }
@@ -405,7 +441,7 @@ fn apply_write_op(conn: &Connection, op: &WriteOp) -> Result<()> {
 }
 
 fn handle_non_write_request(
-    conn: &Connection,
+    conn: &mut Connection,
     req: DbRequest,
     stats: &SharedStats,
     ops_since_checkpoint: &mut u64,
@@ -444,6 +480,13 @@ fn handle_non_write_request(
                 stats.total_wal_checkpoints.fetch_add(1, Ordering::Relaxed);
                 *ops_since_checkpoint = 0;
             }
+            let _ = reply.send(res);
+        }
+        DbRequest::SerializeSnapshot(reply) => {
+            let res = conn
+                .serialize(MAIN_DB)
+                .map(|data| data.to_vec())
+                .map_err(|e| db_err("serialize snapshot", e));
             let _ = reply.send(res);
         }
         DbRequest::Write(_)

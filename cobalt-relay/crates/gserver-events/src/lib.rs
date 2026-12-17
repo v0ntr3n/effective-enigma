@@ -8,6 +8,8 @@ pub mod player_rpcs;
 pub mod rpc_ctx;
 pub mod static_stage_b;
 pub mod tivo_world_snapshot;
+#[cfg(feature = "turmoil-sim")]
+pub mod turmoil_seam;
 pub mod world_rpcs;
 
 pub use event_pay::{grant_triplets, try_handle_event_or_pay_rpc};

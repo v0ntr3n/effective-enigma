@@ -17,6 +17,7 @@
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
+#include <limits>
 #include <mutex>
 #include <span>
 #include <string_view>
@@ -1326,6 +1327,54 @@ bool XmlbArmatureLoader::AddDataFromBitCache(const uint8_t* bitCacheData, size_t
 #else
     (void)bitCacheData; (void)bitCacheSize; (void)configFilePath; (void)asyncLock;
     (void)layout; (void)plistPath; (void)imagePath; (void)baseFilePath;
+    return false;
+#endif
+}
+
+bool XmlbArmatureLoader::ValidateArmaturePbBuffer(const uint8_t* data, size_t size, std::string* outError) {
+    if (!data || size == 0) {
+        if (outError) *outError = "empty_buffer";
+        return false;
+    }
+    const uint8_t* parsePtr = data;
+    size_t parseSize = size;
+    std::vector<uint8_t> decrypted;
+    if (IsBtEncryptedBuffer(data, size)) {
+        decrypted.assign(data, data + size);
+        DecryptResult diag{};
+        if (!DecryptBuffer(decrypted.data(), &parseSize, "XmlbArmatureLoader::ValidateArmaturePbBuffer", &diag)) {
+            if (outError) *outError = diag.message.empty() ? "bt_decrypt_failed" : diag.message;
+            return false;
+        }
+        parsePtr = decrypted.data();
+    }
+#if defined(GCLIENT_XMLB_HAS_PROTOBUF)
+    if (parseSize > static_cast<size_t>(std::numeric_limits<int>::max())) {
+        if (outError) *outError = "buffer_too_large";
+        return false;
+    }
+    ArmatureRoot root;
+    if (!root.ParseFromArray(parsePtr, static_cast<int>(parseSize))) {
+        if (outError) *outError = "armature_protobuf_parse_failed";
+        return false;
+    }
+    for (int i = 0; i < root.armature_data_size(); ++i) {
+        const auto& arm = root.armature_data(i);
+        for (int b = 0; b < arm.bone_data_size(); ++b) {
+            const auto& bone = arm.bone_data(b);
+            if (bone.has_color()) {
+                (void)ClampColorChannel(bone.color().r());
+                (void)ClampColorChannel(bone.color().g());
+                (void)ClampColorChannel(bone.color().b());
+            }
+        }
+    }
+    return true;
+#else
+    if (ValidateBitCacheBuffer(parsePtr, parseSize)) {
+        return true;
+    }
+    if (outError) *outError = "bitcache_validation_failed";
     return false;
 #endif
 }

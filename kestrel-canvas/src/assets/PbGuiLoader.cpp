@@ -6,14 +6,18 @@
 #include "common/KestrelBinaryReader.h"
 #include "common/KestrelCrypto.h"
 #include "common/KestrelUtf8.h"
+#if !defined(GCLIENT_STANDALONE_BUILD) || defined(GCLIENT_CODEC_WITH_PROTOBUF)
 #include "CSGUI.pb.h"
 #include "CSScene.pb.h"
+#define GCLIENT_PBGUI_HAS_PROTOBUF 1
+#endif
 
 #include <algorithm>
 #include <cmath>
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
+#include <limits>
 #include <list>
 #include <memory>
 #include <mutex>
@@ -32,7 +36,9 @@
 #include "diagnostics/UiDevToolsServer.h"
 #endif
 
+#if defined(GCLIENT_ENABLE_COCOS2DX) || !defined(GCLIENT_STANDALONE_BUILD)
 #include "PbGuiLoaderInternal.h"
+#endif
 
 namespace gclient::assets {
 
@@ -625,6 +631,7 @@ void PbGuiLoader::ClearParsedPbCache() {
 cocos2d::ui::Widget* PbGuiLoader::WidgetFromPbBuffer(const uint8_t* data, size_t size,
                                                      const std::string& baseDir,
                                                      const std::string& sourceFileName) {
+#if defined(GCLIENT_PBGUI_HAS_PROTOBUF)
     if (!data || size == 0 || IsBtEncryptedBuffer(data, size)) return nullptr;
 
     CSGUIRoot root;
@@ -635,6 +642,10 @@ cocos2d::ui::Widget* PbGuiLoader::WidgetFromPbBuffer(const uint8_t* data, size_t
         return nullptr;
     }
     return CreateWidgetFromPbRoot(root, baseDir, sourceFileName);
+#else
+    (void)data; (void)size; (void)baseDir; (void)sourceFileName;
+    return nullptr;
+#endif
 }
 
 cocos2d::ui::Widget* PbGuiLoader::CreateWidgetFromPbRoot(const CSGUIRoot& root, const std::string& baseDir,
@@ -1049,6 +1060,183 @@ std::string PbGuiLoader::NormalizeVietnameseUiText(std::string s) {
         }
     }
     return s;
+}
+
+namespace {
+
+#if !defined(GCLIENT_PBGUI_HAS_PROTOBUF)
+// Strict bounded protobuf wire-format scanner used when validating .pb buffers
+// without generated protobuf runtime (e.g. minimal standalone fuzz builds).
+bool ValidateProtobufWireMessage(const uint8_t* data, size_t size, int depth, size_t& fieldCount) {
+    if (depth > 32) return false;
+    size_t pos = 0;
+    while (pos < size) {
+        uint64_t tag = 0;
+        int shift = 0;
+        bool varintDone = false;
+        while (pos < size && shift < 64) {
+            const uint8_t b = data[pos++];
+            tag |= static_cast<uint64_t>(b & 0x7Fu) << shift;
+            if ((b & 0x80u) == 0) {
+                varintDone = true;
+                break;
+            }
+            shift += 7;
+        }
+        if (!varintDone) return false;
+        const uint32_t fieldNum = static_cast<uint32_t>(tag >> 3);
+        const uint32_t wireType = static_cast<uint32_t>(tag & 0x07u);
+        if (fieldNum == 0) return false;
+        ++fieldCount;
+        if (fieldCount > 262144u) return false;
+        switch (wireType) {
+            case 0: { // Varint
+                bool ok = false;
+                for (int i = 0; i < 10 && pos < size; ++i) {
+                    if ((data[pos++] & 0x80u) == 0) {
+                        ok = true;
+                        break;
+                    }
+                }
+                if (!ok) return false;
+                break;
+            }
+            case 1: // 64-bit
+                if (size - pos < 8) return false;
+                pos += 8;
+                break;
+            case 2: { // Length-delimited
+                uint64_t len = 0;
+                int lshift = 0;
+                bool lok = false;
+                while (pos < size && lshift < 64) {
+                    const uint8_t b = data[pos++];
+                    len |= static_cast<uint64_t>(b & 0x7Fu) << lshift;
+                    if ((b & 0x80u) == 0) {
+                        lok = true;
+                        break;
+                    }
+                    lshift += 7;
+                }
+                if (!lok || len > size - pos) return false;
+                pos += static_cast<size_t>(len);
+                break;
+            }
+            case 5: // 32-bit
+                if (size - pos < 4) return false;
+                pos += 4;
+                break;
+            default:
+                return false;
+        }
+    }
+    return true;
+}
+#else
+bool TraversePbWidgetTree(const CSWidget& w, int depth, size_t& widgetCount) {
+    if (depth > 128 || widgetCount > 65536u) return false;
+    ++widgetCount;
+    if (w.has_options()) {
+        const CSOptions& opt = w.options();
+        if (opt.has_text() && !opt.text().empty()) {
+            (void)PbGuiLoader::NormalizeVietnameseUiText(opt.text());
+        }
+    }
+    for (int i = 0; i < w.children_size(); ++i) {
+        if (!TraversePbWidgetTree(w.children(i), depth + 1, widgetCount)) return false;
+    }
+    return true;
+}
+#endif
+
+} // namespace
+
+bool PbGuiLoader::ValidateGuiPbBuffer(const uint8_t* data, size_t size, size_t* outWidgetCount, std::string* outError) {
+    if (outWidgetCount) *outWidgetCount = 0;
+    if (!data || size == 0) {
+        if (outError) *outError = "empty_buffer";
+        return false;
+    }
+
+    const uint8_t* parsePtr = data;
+    size_t parseSize = size;
+    std::vector<uint8_t> decrypted;
+    if (IsBtEncryptedBuffer(data, size)) {
+        decrypted.assign(data, data + size);
+        DecryptResult diag{};
+        if (!DecryptBuffer(decrypted.data(), &parseSize, "PbGuiLoader::ValidateGuiPbBuffer", &diag)) {
+            if (outError) *outError = diag.message.empty() ? "bt_decrypt_failed" : diag.message;
+            return false;
+        }
+        parsePtr = decrypted.data();
+    }
+
+#if defined(GCLIENT_PBGUI_HAS_PROTOBUF)
+    if (parseSize > static_cast<size_t>(std::numeric_limits<int>::max())) {
+        if (outError) *outError = "buffer_too_large";
+        return false;
+    }
+    CSGUIRoot root;
+    if (!root.ParseFromArray(parsePtr, static_cast<int>(parseSize))) {
+        if (outError) *outError = "protobuf_parse_failed";
+        return false;
+    }
+    size_t count = 0;
+    if (root.has_widgettree() && !TraversePbWidgetTree(root.widgettree(), 0, count)) {
+        if (outError) *outError = "widget_tree_limit_exceeded";
+        return false;
+    }
+    if (outWidgetCount) *outWidgetCount = count;
+    return true;
+#else
+    size_t fields = 0;
+    if (!ValidateProtobufWireMessage(parsePtr, parseSize, 0, fields)) {
+        if (outError) *outError = "protobuf_wire_invalid";
+        return false;
+    }
+    if (outWidgetCount) *outWidgetCount = fields;
+    return true;
+#endif
+}
+
+bool PbGuiLoader::ValidateScenePbBuffer(const uint8_t* data, size_t size, std::string* outError) {
+    if (!data || size == 0) {
+        if (outError) *outError = "empty_buffer";
+        return false;
+    }
+
+    const uint8_t* parsePtr = data;
+    size_t parseSize = size;
+    std::vector<uint8_t> decrypted;
+    if (IsBtEncryptedBuffer(data, size)) {
+        decrypted.assign(data, data + size);
+        DecryptResult diag{};
+        if (!DecryptBuffer(decrypted.data(), &parseSize, "PbGuiLoader::ValidateScenePbBuffer", &diag)) {
+            if (outError) *outError = diag.message.empty() ? "bt_decrypt_failed" : diag.message;
+            return false;
+        }
+        parsePtr = decrypted.data();
+    }
+
+#if defined(GCLIENT_PBGUI_HAS_PROTOBUF)
+    if (parseSize > static_cast<size_t>(std::numeric_limits<int>::max())) {
+        if (outError) *outError = "buffer_too_large";
+        return false;
+    }
+    CSSceneRoot root;
+    if (!root.ParseFromArray(parsePtr, static_cast<int>(parseSize))) {
+        if (outError) *outError = "scene_protobuf_parse_failed";
+        return false;
+    }
+    return true;
+#else
+    size_t fields = 0;
+    if (!ValidateProtobufWireMessage(parsePtr, parseSize, 0, fields)) {
+        if (outError) *outError = "scene_protobuf_wire_invalid";
+        return false;
+    }
+    return true;
+#endif
 }
 
 } // namespace gclient::assets

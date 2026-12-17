@@ -63,8 +63,8 @@ impl BoundaryViolation {
 /// Explicit project-owned dependency allowlist for the `cobalt-relay` workspace.
 ///
 /// Layering:
-/// - Tier 0 (Foundation, zero workspace deps): `gserver-protocol`, `gserver-http`
-/// - Tier 1 (Data): `gserver-data` -> `gserver-protocol`
+/// - Tier 0 (Foundation, zero workspace deps): `gserver-protocol`, `gserver-http`, `gserver-static-blobs`
+/// - Tier 1 (Data): `gserver-data` -> `gserver-protocol`, `gserver-static-blobs`
 /// - Tier 2 (Player / Catalog / QA):
 ///   - `gserver-player` -> `gserver-data`
 ///   - `gserver-rpc-catalog` -> `gserver-protocol`
@@ -79,7 +79,11 @@ fn workspace_allowlist() -> BTreeMap<&'static str, &'static [&'static str]> {
     BTreeMap::from([
         ("gserver-protocol", &[][..]),
         ("gserver-http", &[][..]),
-        ("gserver-data", &["gserver-protocol"][..]),
+        ("gserver-static-blobs", &[][..]),
+        (
+            "gserver-data",
+            &["gserver-protocol", "gserver-static-blobs"][..],
+        ),
         ("gserver-player", &["gserver-data"][..]),
         (
             "gserver-gameplay",
@@ -317,6 +321,17 @@ fn workspace_lints_and_forbid_unsafe_enforced() {
         let manifest_path = ws_root.join("crates").join(crate_name).join("Cargo.toml");
         let manifest = fs::read_to_string(&manifest_path)
             .unwrap_or_else(|e| panic!("failed to read {}: {e}", manifest_path.display()));
+        if *crate_name == "gserver-static-blobs" {
+            // Isolated leaf crate housing the single read-only `memmap2::Mmap::map` helper.
+            assert!(
+                manifest.contains("unsafe_code = \"warn\"")
+                    && manifest.contains("unused_must_use = \"deny\"")
+                    && manifest.contains("await_holding_lock = \"deny\""),
+                "leaf crate `gserver-static-blobs` ({}) must declare unsafe_code = \"warn\" with workspace deny lints intact",
+                manifest_path.display()
+            );
+            continue;
+        }
         let has_workspace_lints = manifest.lines().map(str::trim).any(|l| l == "[lints]")
             && manifest
                 .lines()
@@ -671,5 +686,158 @@ fn gate1_module_size_ratchet_no_new_duplicate_utilities_and_gserver_budget() {
     assert!(
         gserver_prod_bytes <= GSERVER_PROD_BYTE_BUDGET,
         "Gate 1 violation — crates/gserver/src production size ({gserver_prod_bytes} B) exceeded ratchet budget ({GSERVER_PROD_BYTE_BUDGET} B)"
+    );
+}
+
+#[derive(Clone, Default)]
+struct TraceBufWriter(std::sync::Arc<std::sync::Mutex<Vec<u8>>>);
+
+impl std::io::Write for TraceBufWriter {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        self.0.lock().unwrap().extend_from_slice(buf);
+        Ok(buf.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+impl<'a> tracing_subscriber::fmt::MakeWriter<'a> for TraceBufWriter {
+    type Writer = TraceBufWriter;
+
+    fn make_writer(&'a self) -> Self::Writer {
+        self.clone()
+    }
+}
+
+fn run_dual_trace_and_db_sim(seed: u64) -> (Vec<u8>, Vec<u8>) {
+    use gserver_gameplay::engine::GameplayEngine;
+    use gserver_gameplay::protocol::{DtoValue, RpcRequest};
+    use gserver_gameplay::state_sync::{
+        export_gameplay_engines_to_profile, profile_to_gameplay_state,
+        sync_gameplay_back_to_profile,
+    };
+    use gserver_player::{Clock, CurrencyType, LogicalClock, PlayerProfile, StarterPackConfig};
+
+    let trace_buf = TraceBufWriter::default();
+    let subscriber = tracing_subscriber::fmt()
+        .with_max_level(tracing::Level::TRACE)
+        .without_time()
+        .with_ansi(false)
+        .with_target(true)
+        .with_writer(trace_buf.clone())
+        .finish();
+
+    let db_snapshot_bytes = tracing::subscriber::with_default(subscriber, || {
+        let mut state = seed;
+        let mut next_u64 = || {
+            state = state.wrapping_add(0x9e37_79b9_7f4a_7c15);
+            let mut z = state;
+            z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+            z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+            z ^ (z >> 31)
+        };
+
+        let mut clock = LogicalClock::from_unix_ts(1_795_500_000);
+        let mut profile = PlayerProfile::new_character(
+            70_001,
+            "dual_run_pid",
+            "2900161",
+            1,
+            "DualRunHero",
+            clock.now_unix_ts(),
+            &StarterPackConfig::default(),
+        )
+        .expect("new_character");
+        profile.level = 60;
+        profile.currencies.insert(CurrencyType::Gold, 150_000);
+        profile.currencies.insert(CurrencyType::Copper, 3_000_000);
+        profile.rollover_daily_at(clock);
+
+        let mut engine = GameplayEngine::new(seed);
+        engine.register_player(profile_to_gameplay_state(&profile));
+
+        for step in 0..32u32 {
+            clock = clock.advance_secs(1 + (next_u64() % 17));
+            let ts = clock.now_unix_ts();
+            let op = next_u64() % 5;
+            match op {
+                0 => {
+                    let delta = 100 + (next_u64() % 5_000);
+                    profile.grant_currency(CurrencyType::Gold, delta, ts);
+                    tracing::trace!(
+                        step,
+                        ts,
+                        delta,
+                        gold = profile.currency(CurrencyType::Gold),
+                        "dual_run.grant_gold"
+                    );
+                }
+                1 => {
+                    let req = RpcRequest::new("raffle.multiRaffle", vec![DtoValue::from(1u32)], 1);
+                    let out = engine.dispatch(70_001, &req, ts);
+                    tracing::trace!(step, ts, err = %out.response.err, pushes = out.client_pushes.len(), "dual_run.raffle");
+                }
+                2 => {
+                    let req = RpcRequest::new("dailytask.getInfo", vec![], 1);
+                    let out = engine.dispatch(70_001, &req, ts);
+                    tracing::trace!(step, ts, err = %out.response.err, "dual_run.dailytask");
+                }
+                3 => {
+                    let gp = engine.players[&70_001].clone();
+                    sync_gameplay_back_to_profile(&gp, &mut profile, ts);
+                    export_gameplay_engines_to_profile(&engine, 70_001, &mut profile);
+                    tracing::trace!(step, ts, fc = profile.fc, "dual_run.state_sync");
+                }
+                _ => {
+                    clock = clock.advance_days(1);
+                    let rolled = profile.rollover_daily_at(clock);
+                    let pushes = engine.rollover_player_daily(70_001, false, clock.now_unix_ts());
+                    tracing::trace!(
+                        step,
+                        day = clock.logical_day(),
+                        rolled,
+                        pushes = pushes.len(),
+                        "dual_run.rollover"
+                    );
+                }
+            }
+        }
+
+        let gp = engine.players[&70_001].clone();
+        sync_gameplay_back_to_profile(&gp, &mut profile, clock.now_unix_ts());
+        export_gameplay_engines_to_profile(&engine, 70_001, &mut profile);
+        profile.to_storage_json_string().into_bytes()
+    });
+
+    let captured_trace = trace_buf.0.lock().unwrap().clone();
+    (captured_trace, db_snapshot_bytes)
+}
+
+#[test]
+fn dual_run_same_seed_trace_and_db_snapshot_equivalence() {
+    let seed = 0xD0A1_5EED_2026_0418u64;
+    let (trace_a, db_a) = run_dual_trace_and_db_sim(seed);
+    let (trace_b, db_b) = run_dual_trace_and_db_sim(seed);
+
+    assert!(
+        !trace_a.is_empty(),
+        "dual-run meta-test must capture non-empty TRACE logs"
+    );
+    assert_eq!(
+        trace_a, trace_b,
+        "Dual-Run Meta-Test FAILED: TRACE logs diverged across two identical-seed runs!"
+    );
+    assert_eq!(
+        db_a, db_b,
+        "Dual-Run Meta-Test FAILED: serialized DB snapshot diverged across two identical-seed runs!"
+    );
+
+    // Sanity check: a different seed must diverge
+    let (trace_diff, _) = run_dual_trace_and_db_sim(seed ^ 0x5A5A_A5A5_1234_5678);
+    assert_ne!(
+        trace_a, trace_diff,
+        "different seeds must produce distinct TRACE logs"
     );
 }

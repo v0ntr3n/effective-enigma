@@ -84,6 +84,28 @@ impl LogicalClock {
     }
 }
 
+/// Deterministic time-source abstraction for Sans-IO gameplay logic and simulation.
+pub trait Clock {
+    fn now_unix_ts(&self) -> u64;
+
+    #[inline]
+    fn logical_day(&self) -> u64 {
+        logical_day_index(self.now_unix_ts())
+    }
+
+    #[inline]
+    fn logical_clock(&self) -> LogicalClock {
+        LogicalClock::from_unix_ts(self.now_unix_ts())
+    }
+}
+
+impl Clock for LogicalClock {
+    #[inline]
+    fn now_unix_ts(&self) -> u64 {
+        self.unix_ts
+    }
+}
+
 /// Single canonical UTC+7 (`Asia/Ho_Chi_Minh`) logical day index for a Unix timestamp.
 #[inline]
 pub const fn logical_day_index(unix_ts: u64) -> u64 {

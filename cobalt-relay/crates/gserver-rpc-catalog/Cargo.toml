@@ -6,6 +6,9 @@ publish = false
 description = "Complete NetConst RPC catalog (2,107 constants) and verified TCP-to-MainTown bootstrap schemas for GServer (vnsg2)"
 license = "MIT OR Apache-2.0"
 
+[lib]
+doctest = false
+
 [lints]
 workspace = true
 

@@ -139,6 +139,12 @@ public:
                                        size_t bitCacheSize,
                                        const XmlbBitCacheLayout& layout = XmlbBitCacheLayout());
 
+    // Pure C++ (zero Axmol/OpenGL deps) ArmatureRoot protobuf validation helper for
+    // `kestrel_codec_core` unit tests and libFuzzer targets.
+    static bool ValidateArmaturePbBuffer(const uint8_t* data,
+                                         size_t size,
+                                         std::string* outError = nullptr);
+
     // Direct port of CCDataReaderHelper::addDataFromBitCache @ 0x4e7ec8 for
     // packed binary skeleton/armature/animation/texture bit-cache buffers.
     static bool AddDataFromBitCache(const uint8_t* bitCacheData,

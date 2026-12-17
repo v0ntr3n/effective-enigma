@@ -3,8 +3,10 @@
 #include <atomic>
 #include <chrono>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <vector>
 
@@ -80,6 +82,25 @@ public:
 
     // Headless server mode entrypoint
     bool executeHeadlessServer();
+
+    // Unthrottled virtual-time stepper: bypasses 60 FPS wall-clock sleep, pumps
+    // non-blocking sockets, steps Scheduler/CTimer by fixedDt, and drains the
+    // Axmol AutoreleasePool at the end of EVERY tick.
+    static int stepVirtualFrames(int count, float fixedDt = 1.0f / 60.0f);
+
+    // Deterministic Lua VM instruction budget (`lua_sethook`) & fast `package.loaded`
+    // sandbox reset for Lua-only test reuse (recreates `lua_State` on budget overflow).
+    static void installLuaInstructionBudget(lua_State* L, int maxInstructions) noexcept;
+    static void clearLuaInstructionBudget(lua_State* L) noexcept;
+    static bool wasLuaInstructionBudgetExceeded(lua_State* L) noexcept;
+    static void resetLuaPackageLoadedForTestReuse(
+        lua_State* L, const std::vector<std::string>& preserveModules = {});
+    static bool executeLuaChunkWithBudget(
+        lua_State*& ioL,
+        std::string_view chunk,
+        int maxInstructions,
+        std::string* outError = nullptr,
+        const std::function<lua_State*()>& recreateVmFn = {});
 
     // Schedule a Lua soft restart on the next frame tick
     void restartGame(bool clearAuth = false);

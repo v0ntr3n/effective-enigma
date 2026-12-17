@@ -58,8 +58,16 @@ option(GCLIENT_ENABLE_LUAPROFILER "Register optional luaopen_luaprofiler binding
 option(GCLIENT_BUILD_TESTS "Build unit, LuaJIT 2.1 ABI, and regression test targets (CTest)" OFF)
 option(GCLIENT_ENABLE_ASAN "Enable MSVC AddressSanitizer (/fsanitize=address) diagnostic build" OFF)
 option(KESTREL_STRICT_QA "Enable Fail-Fast QA mode (disables SEH exception swallowing, fails fast on Lua/asset errors)" OFF)
+option(KESTREL_STRICT_TEST_MODE "Alias for KESTREL_STRICT_QA (fail-fast QA/test mode, disables SEH swallowing)" OFF)
 option(KESTREL_ENABLE_SANITIZERS "Enable ASan/UBSan instrumentation (MSVC /fsanitize=address; Clang/GCC -fsanitize=address,undefined)" OFF)
+option(KESTREL_CODEC_CORE_ONLY "Build only pure C++ kestrel_codec_core (and optional fuzz targets) without Axmol/OpenGL" OFF)
+option(KESTREL_BUILD_FUZZERS "Build libFuzzer targets in fuzz/ linked against kestrel_codec_core" OFF)
 option(GCLIENT_SHIPPING_RELEASE "Enforce strict shipping Release hygiene (forbids ASan/Debug CRTs)" OFF)
+
+set(_KESTREL_STRICT_QA_ACTIVE OFF)
+if(KESTREL_STRICT_QA OR KESTREL_STRICT_TEST_MODE)
+    set(_KESTREL_STRICT_QA_ACTIVE ON)
+endif()
 
 set(_KESTREL_SANITIZERS_ACTIVE OFF)
 if(GCLIENT_ENABLE_ASAN OR KESTREL_ENABLE_SANITIZERS)
@@ -94,6 +102,134 @@ if(WIN32 AND MSVC)
     if(GCLIENT_SHIPPING_RELEASE AND _KESTREL_SANITIZERS_ACTIVE)
         message(FATAL_ERROR "GCLIENT_ENABLE_ASAN / KESTREL_ENABLE_SANITIZERS must NOT be enabled when GCLIENT_SHIPPING_RELEASE=ON.")
     endif()
+endif()
+
+# ==============================================================================
+# 1.5 Pure C++ Codec Core (`kestrel_codec_core`, zero Axmol/OpenGL dependencies)
+# ==============================================================================
+set(KESTREL_CODEC_CORE_SOURCES
+    src/assets/BtDecryptHook.cpp
+    src/assets/BtDecryptHook.h
+    src/assets/KestrelAssetPak.h
+    src/assets/KestrelScriptVFS.h
+    src/assets/KestrelTmAliasTable.h
+    src/assets/PbGuiLoader.cpp
+    src/assets/PbGuiLoader.h
+    src/assets/PlistbLoader.cpp
+    src/assets/PlistbLoader.h
+    src/assets/SpineJsonCompat.cpp
+    src/assets/SpineJsonCompat.h
+    src/assets/XmlbArmatureLoader.cpp
+    src/assets/XmlbArmatureLoader.h
+    src/assets/bcdec.h
+    src/common/KestrelBinaryReader.h
+    src/common/KestrelCrypto.h
+    src/common/KestrelHttp.h
+    src/common/KestrelJson.h
+    src/common/KestrelPerfPolicy.h
+    src/common/KestrelUtf8.h
+)
+
+# Macro/implementation TUs that MUST NEVER be merged into a CMake unity batch
+set_source_files_properties(
+    src/assets/BtDecryptHook.cpp
+    src/compat/Axmol226Compat.cpp
+    src/compat/Lua226CompatShim.cpp
+    src/diagnostics/CrashAndTelemetry.cpp
+    PROPERTIES SKIP_UNITY_BUILD_INCLUSION TRUE
+)
+
+function(kestrel_define_codec_core_target)
+    if(TARGET kestrel_codec_core)
+        return()
+    endif()
+    add_library(kestrel_codec_core STATIC ${KESTREL_CODEC_CORE_SOURCES})
+    target_compile_features(kestrel_codec_core PUBLIC cxx_std_20)
+    target_include_directories(kestrel_codec_core PUBLIC
+        "${CMAKE_CURRENT_SOURCE_DIR}/src"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/common"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/assets"
+    )
+    target_compile_definitions(kestrel_codec_core PUBLIC
+        GCLIENT_STANDALONE_BUILD=1
+        $<$<BOOL:${_KESTREL_STRICT_QA_ACTIVE}>:KESTREL_STRICT_QA=1;KESTREL_STRICT_TEST_MODE=1>
+        $<$<PLATFORM_ID:Windows>:WIN32_LEAN_AND_MEAN;NOMINMAX;UNICODE;_UNICODE;_CRT_SECURE_NO_WARNINGS>
+    )
+    if(TARGET gclient_proto)
+        target_link_libraries(kestrel_codec_core PUBLIC gclient_proto)
+        target_compile_definitions(kestrel_codec_core PUBLIC
+            GCLIENT_CODEC_WITH_PROTOBUF=1
+            GCLIENT_XMLB_WITH_PROTOBUF=1
+        )
+    endif()
+    if(TARGET ZLIB::ZLIB)
+        target_link_libraries(kestrel_codec_core PUBLIC ZLIB::ZLIB)
+    endif()
+    if(GCLIENT_ZSTD_TARGET)
+        target_link_libraries(kestrel_codec_core PUBLIC ${GCLIENT_ZSTD_TARGET})
+        target_compile_definitions(kestrel_codec_core PUBLIC GCLIENT_ENABLE_ZSTD=1)
+    endif()
+    if(MSVC)
+        target_compile_options(kestrel_codec_core PRIVATE /W4 /utf-8 /EHsc /permissive- /Zc:__cplusplus /Zc:char8_t-)
+        if(_KESTREL_SANITIZERS_ACTIVE)
+            target_compile_options(kestrel_codec_core PUBLIC /fsanitize=address)
+            target_compile_definitions(kestrel_codec_core PUBLIC
+                _DISABLE_VECTOR_ANNOTATION=1
+                _DISABLE_STRING_ANNOTATION=1
+            )
+        endif()
+    else()
+        target_compile_options(kestrel_codec_core PRIVATE -Wall -Wextra -fno-char8_t)
+        if(_KESTREL_SANITIZERS_ACTIVE)
+            target_compile_options(kestrel_codec_core PUBLIC
+                -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all
+            )
+            target_link_options(kestrel_codec_core PUBLIC -fsanitize=address,undefined)
+        endif()
+    endif()
+    if(GCLIENT_EXPERIMENT_UNITY)
+        set_target_properties(kestrel_codec_core PROPERTIES UNITY_BUILD ON UNITY_BUILD_BATCH_SIZE 8)
+    endif()
+endfunction()
+
+if(KESTREL_CODEC_CORE_ONLY)
+    find_package(ZLIB QUIET)
+    find_package(Protobuf QUIET)
+    if(Protobuf_FOUND AND TARGET protobuf::libprotobuf)
+        set(GCLIENT_PROTO_DIR "${CMAKE_CURRENT_SOURCE_DIR}/proto")
+        set(GCLIENT_PROTO_GEN_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated/proto")
+        file(MAKE_DIRECTORY "${GCLIENT_PROTO_GEN_DIR}")
+        if(TARGET protobuf::protoc)
+            set(_KESTREL_CODEC_PROTOC $<TARGET_FILE:protobuf::protoc>)
+        elseif(DEFINED Protobuf_PROTOC_EXECUTABLE AND EXISTS "${Protobuf_PROTOC_EXECUTABLE}")
+            set(_KESTREL_CODEC_PROTOC "${Protobuf_PROTOC_EXECUTABLE}")
+        endif()
+        if(_KESTREL_CODEC_PROTOC)
+            set(_KESTREL_CODEC_PROTO_SRCS "")
+            set(_KESTREL_CODEC_PROTO_HDRS "")
+            foreach(proto_file IN ITEMS "${GCLIENT_PROTO_DIR}/CSGUI.proto" "${GCLIENT_PROTO_DIR}/CSScene.proto" "${GCLIENT_PROTO_DIR}/db.proto")
+                get_filename_component(proto_name "${proto_file}" NAME_WE)
+                set(gen_cc "${GCLIENT_PROTO_GEN_DIR}/${proto_name}.pb.cc")
+                set(gen_h  "${GCLIENT_PROTO_GEN_DIR}/${proto_name}.pb.h")
+                add_custom_command(
+                    OUTPUT "${gen_cc}" "${gen_h}"
+                    COMMAND "${_KESTREL_CODEC_PROTOC}" "--cpp_out=${GCLIENT_PROTO_GEN_DIR}" "-I${GCLIENT_PROTO_DIR}" "${proto_file}"
+                    DEPENDS "${proto_file}"
+                    VERBATIM
+                )
+                list(APPEND _KESTREL_CODEC_PROTO_SRCS "${gen_cc}")
+                list(APPEND _KESTREL_CODEC_PROTO_HDRS "${gen_h}")
+            endforeach()
+            add_library(gclient_proto STATIC ${_KESTREL_CODEC_PROTO_SRCS} ${_KESTREL_CODEC_PROTO_HDRS})
+            target_include_directories(gclient_proto SYSTEM PUBLIC "${GCLIENT_PROTO_GEN_DIR}")
+            target_link_libraries(gclient_proto PUBLIC protobuf::libprotobuf)
+        endif()
+    endif()
+    kestrel_define_codec_core_target()
+    if(KESTREL_BUILD_FUZZERS AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/fuzz/CMakeLists.txt")
+        add_subdirectory(fuzz)
+    endif()
+    return()
 endif()
 
 # ==============================================================================
@@ -340,7 +476,7 @@ target_compile_definitions(gclient_build_options INTERFACE
     GCLIENT_ENABLE_COCOS2DX=1
     AX_ENABLE_EXT_SPINE=1
     $<$<BOOL:${GCLIENT_ENABLE_LUAPROFILER}>:GCLIENT_ENABLE_LUAPROFILER=1>
-    $<$<BOOL:${KESTREL_STRICT_QA}>:KESTREL_STRICT_QA=1>
+    $<$<BOOL:${_KESTREL_STRICT_QA_ACTIVE}>:KESTREL_STRICT_QA=1;KESTREL_STRICT_TEST_MODE=1>
 )
 
 if(NOT KESTREL_DEFAULT_MAPI_URL STREQUAL "")
@@ -413,6 +549,36 @@ function(gclient_apply_exe_link_options TARGET_NAME)
 endfunction()
 
 # ==============================================================================
+# 5.5 Pure Codec Core & Shared Precompiled Header Anchor (`kestrel_pch_anchor`)
+# ==============================================================================
+kestrel_define_codec_core_target()
+
+if(GCLIENT_EXPERIMENT_PCH)
+    add_library(kestrel_pch_anchor STATIC src/common/KestrelPchAnchor.cpp)
+    target_include_directories(kestrel_pch_anchor PUBLIC ${GCLIENT_INCLUDE_DIRS})
+    target_link_libraries(kestrel_pch_anchor PUBLIC gclient_build_options gclient_axmol_interface)
+    target_precompile_headers(kestrel_pch_anchor PUBLIC
+        "$<$<COMPILE_LANGUAGE:CXX>:<algorithm$<ANGLE-R>>"
+        "$<$<COMPILE_LANGUAGE:CXX>:<atomic$<ANGLE-R>>"
+        "$<$<COMPILE_LANGUAGE:CXX>:<chrono$<ANGLE-R>>"
+        "$<$<COMPILE_LANGUAGE:CXX>:<cmath$<ANGLE-R>>"
+        "$<$<COMPILE_LANGUAGE:CXX>:<cstdint$<ANGLE-R>>"
+        "$<$<COMPILE_LANGUAGE:CXX>:<cstdio$<ANGLE-R>>"
+        "$<$<COMPILE_LANGUAGE:CXX>:<cstring$<ANGLE-R>>"
+        "$<$<COMPILE_LANGUAGE:CXX>:<functional$<ANGLE-R>>"
+        "$<$<COMPILE_LANGUAGE:CXX>:<memory$<ANGLE-R>>"
+        "$<$<COMPILE_LANGUAGE:CXX>:<mutex$<ANGLE-R>>"
+        "$<$<COMPILE_LANGUAGE:CXX>:<optional$<ANGLE-R>>"
+        "$<$<COMPILE_LANGUAGE:CXX>:<span$<ANGLE-R>>"
+        "$<$<COMPILE_LANGUAGE:CXX>:<string$<ANGLE-R>>"
+        "$<$<COMPILE_LANGUAGE:CXX>:<string_view$<ANGLE-R>>"
+        "$<$<COMPILE_LANGUAGE:CXX>:<unordered_map$<ANGLE-R>>"
+        "$<$<COMPILE_LANGUAGE:CXX>:<unordered_set$<ANGLE-R>>"
+        "$<$<COMPILE_LANGUAGE:CXX>:<vector$<ANGLE-R>>"
+    )
+endif()
+
+# ==============================================================================
 # 6. Modular src/ Subsystems
 # ==============================================================================
 add_library(gclient_diagnostics STATIC
@@ -430,6 +596,12 @@ target_link_libraries(gclient_diagnostics
     PRIVATE
         $<$<PLATFORM_ID:Windows>:dbghelp psapi ws2_32>
 )
+if(GCLIENT_EXPERIMENT_PCH)
+    target_precompile_headers(gclient_diagnostics REUSE_FROM kestrel_pch_anchor)
+endif()
+if(GCLIENT_EXPERIMENT_UNITY)
+    set_target_properties(gclient_diagnostics PROPERTIES UNITY_BUILD ON UNITY_BUILD_BATCH_SIZE 8)
+endif()
 
 add_library(gclient_compat STATIC
     src/compat/Axmol226Compat.h
@@ -444,6 +616,12 @@ target_link_libraries(gclient_compat PUBLIC
     gclient_axmol_interface
     gclient_diagnostics
 )
+if(GCLIENT_EXPERIMENT_PCH)
+    target_precompile_headers(gclient_compat REUSE_FROM kestrel_pch_anchor)
+endif()
+if(GCLIENT_EXPERIMENT_UNITY)
+    set_target_properties(gclient_compat PROPERTIES UNITY_BUILD ON UNITY_BUILD_BATCH_SIZE 8)
+endif()
 
 function(gclient_add_module MODULE_NAME SUBDIR)
     set(mod_dir "${CMAKE_CURRENT_SOURCE_DIR}/src/${SUBDIR}")
@@ -457,12 +635,7 @@ function(gclient_add_module MODULE_NAME SUBDIR)
 
     add_library(${MODULE_NAME} STATIC ${mod_sources} ${GCLIENT_COMMON_HEADERS})
     if(GCLIENT_EXPERIMENT_PCH)
-        target_precompile_headers(${MODULE_NAME} PRIVATE
-            "$<$<COMPILE_LANGUAGE:CXX>:<vector$<ANGLE-R>>"
-            "$<$<COMPILE_LANGUAGE:CXX>:<string$<ANGLE-R>>"
-            "$<$<COMPILE_LANGUAGE:CXX>:<memory$<ANGLE-R>>"
-            "$<$<COMPILE_LANGUAGE:CXX>:<algorithm$<ANGLE-R>>"
-        )
+        target_precompile_headers(${MODULE_NAME} REUSE_FROM kestrel_pch_anchor)
     endif()
     # Generated/manual Lua bindings deliberately define translation-unit-local
     # ToluaObjTag specializations. Combining them violates the ODR in a unity TU.
@@ -511,6 +684,22 @@ target_link_libraries(gclient_bindings PUBLIC
 )
 target_link_libraries(gclient_platform PUBLIC gclient_assets)
 
+# Aggregate Axmol runtime target grouping all engine-coupled subsystems
+add_library(kestrel_axmol_runtime INTERFACE)
+target_link_libraries(kestrel_axmol_runtime INTERFACE
+    gclient_build_options
+    gclient_bindings
+    gclient_assets
+    gclient_net
+    gclient_platform
+    gclient_update
+    gclient_ui
+    gclient_compat
+    gclient_diagnostics
+    gclient_proto
+    gclient_axmol_interface
+)
+
 # ==============================================================================
 # 7. Main Windows x64 Executable Target (GCLIENT.exe + GCLIENT.pdb + axslc)
 # ==============================================================================
@@ -530,20 +719,13 @@ else()
 endif()
 
 target_include_directories(${APP_NAME} PRIVATE ${GCLIENT_INCLUDE_DIRS})
+if(GCLIENT_EXPERIMENT_PCH)
+    target_precompile_headers(${APP_NAME} REUSE_FROM kestrel_pch_anchor)
+endif()
 
 # Plain target_link_libraries signature MUST be retained for ax_setup_app_config() compatibility (CMP0023)
 target_link_libraries(${APP_NAME}
-    gclient_build_options
-    gclient_bindings
-    gclient_assets
-    gclient_net
-    gclient_platform
-    gclient_update
-    gclient_ui
-    gclient_compat
-    gclient_diagnostics
-    gclient_proto
-    gclient_axmol_interface
+    kestrel_axmol_runtime
     ${_AX_EXTENSION_LIBS}
     ${_AX_CORE_LIB}
     SQLite::SQLite3
@@ -602,7 +784,7 @@ if(GCLIENT_BUILD_TESTS)
         )
         target_compile_definitions(${TARGET_NAME} PRIVATE
             ${TEST_DEFINITIONS}
-            $<$<BOOL:${KESTREL_STRICT_QA}>:KESTREL_STRICT_QA=1>
+            $<$<BOOL:${_KESTREL_STRICT_QA_ACTIVE}>:KESTREL_STRICT_QA=1;KESTREL_STRICT_TEST_MODE=1>
             $<$<PLATFORM_ID:Windows>:WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE _CRT_SECURE_NO_WARNINGS>
         )
         target_link_libraries(${TARGET_NAME} PRIVATE
@@ -704,4 +886,8 @@ if(GCLIENT_BUILD_TESTS)
             WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
         )
     endif()
+endif()
+
+if(KESTREL_BUILD_FUZZERS AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/fuzz/CMakeLists.txt")
+    add_subdirectory(fuzz)
 endif()

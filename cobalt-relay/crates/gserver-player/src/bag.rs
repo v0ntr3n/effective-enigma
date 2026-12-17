@@ -618,7 +618,11 @@ fn sync_va_item_key_aliases(item_template_id: u32, va: &mut BTreeMap<String, Jso
                 .get("upgrade_level")
                 .and_then(JsonValue::as_u64)
                 .unwrap_or(0)
-                .max(va.get("reinforce_level").and_then(JsonValue::as_u64).unwrap_or(0));
+                .max(
+                    va.get("reinforce_level")
+                        .and_then(JsonValue::as_u64)
+                        .unwrap_or(0),
+                );
             va.insert("upgrade_level".into(), JsonValue::from(lv));
             va.insert("reinforce_level".into(), JsonValue::from(lv));
         }

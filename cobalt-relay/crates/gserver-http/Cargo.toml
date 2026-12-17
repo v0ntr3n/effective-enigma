@@ -6,6 +6,9 @@ publish = false
 description = "Zero-dependency pure-Rust HTTP Platform / MAPI & Platform Auth SDK server for GServer (vnsg2)"
 license = "MIT"
 
+[lib]
+doctest = false
+
 [lints]
 workspace = true
 

@@ -386,6 +386,11 @@ impl GameDataStore {
         self.export_dir.as_ref()
     }
 
+    /// Returns `true` when `GSERVER_BAKED_TABLES` was validated and mmap'd zero-copy.
+    pub fn is_using_baked_tables(&self) -> bool {
+        crate::baked_tables::baked_tables().is_some()
+    }
+
     /// Checks whether a hero `htid` exists in either the exported `hero`/`timeMachine_hero` tables or embedded consts.
     pub fn contains_hero_htid(&self, htid: u32) -> bool {
         if is_valid_hero_htid(htid) {

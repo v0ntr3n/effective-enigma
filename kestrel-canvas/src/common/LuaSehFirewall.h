@@ -34,7 +34,7 @@ extern "C" {
 namespace gclient::lua {
 
 inline constexpr int kLuaFirewallError = -1;
-#ifdef KESTREL_STRICT_QA
+#if defined(KESTREL_STRICT_QA) || defined(KESTREL_STRICT_TEST_MODE)
 inline constexpr bool kStrictQaFailFastEnabled = true;
 #else
 inline constexpr bool kStrictQaFailFastEnabled = false;
@@ -43,12 +43,13 @@ inline constexpr bool kStrictQaFailFastEnabled = false;
 // Runs `fn(L, errBuf, errCap)` inside a C++ scope that unwinds RAII locals
 // BEFORE raising `lua_error(L)` from a POD-only frame.
 //
-// In shipping builds (`#ifndef KESTREL_STRICT_QA`), C++ exceptions are caught
-// and converted into a Lua error string so a single bad binding cannot crash
-// the player client. In Strict QA / Headless / Sanitizer builds
-// (`#ifdef KESTREL_STRICT_QA`), exception swallowing is disabled so memory
-// corruption, SEH faults, and uncaught C++ exceptions fail fast with exact
-// native stack traces under ASan/UBSan/debuggers.
+// In shipping builds (`!KESTREL_STRICT_QA && !KESTREL_STRICT_TEST_MODE`), C++
+// exceptions are caught and converted into a Lua error string so a single bad
+// binding cannot crash the player client. In Strict QA / Test / Headless /
+// Sanitizer builds (`KESTREL_STRICT_QA` or `KESTREL_STRICT_TEST_MODE`),
+// exception swallowing is disabled so memory corruption, SEH faults, and
+// uncaught C++ exceptions fail fast with exact native stack traces under
+// ASan/UBSan/debuggers.
 template <typename Fn>
 inline int invokeWithErrorFirewall(lua_State* L, Fn&& fn) {
     char errBuf[512];
@@ -57,7 +58,7 @@ inline int invokeWithErrorFirewall(lua_State* L, Fn&& fn) {
     bool shouldRaise = false;
 
     {
-#ifndef KESTREL_STRICT_QA
+#if !defined(KESTREL_STRICT_QA) && !defined(KESTREL_STRICT_TEST_MODE)
         try {
             resultCount = fn(L, errBuf, sizeof(errBuf));
             if (resultCount < 0) {

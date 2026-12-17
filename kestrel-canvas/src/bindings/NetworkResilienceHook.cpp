@@ -1,6 +1,7 @@
 #include "bindings/NetworkResilienceHook.h"
 
 #include "common/KestrelUtf8.h"
+#include "diagnostics/UiDevToolsServer.h"
 
 #if !defined(GCLIENT_STANDALONE_BUILD)
 #include "compat/Axmol226Compat.h"
@@ -92,10 +93,32 @@ bool tryLoadFromHostFilesystem(lua_State* L) {
     return false;
 }
 
+void installInFlightNetHelpers(lua_State* L) {
+    if (!L) return;
+    lua_pushcfunction(L, [](lua_State* s) -> int {
+        const int delta = static_cast<int>(luaL_optinteger(s, 1, 1));
+        gclient::diagnostics::InFlightTracker::instance().increment(
+            gclient::diagnostics::InFlightChannel::Network, delta);
+        return 0;
+    });
+    lua_setglobal(L, "__KESTREL_INFLIGHT_NET_INC__");
+
+    lua_pushcfunction(L, [](lua_State* s) -> int {
+        const int delta = static_cast<int>(luaL_optinteger(s, 1, 1));
+        gclient::diagnostics::InFlightTracker::instance().decrement(
+            gclient::diagnostics::InFlightChannel::Network, delta);
+        return 0;
+    });
+    lua_setglobal(L, "__KESTREL_INFLIGHT_NET_DEC__");
+}
+
 } // namespace
 
 void InstallNetworkResilienceHookImpl(lua_State* L) {
     if (L == nullptr) return;
+    installInFlightNetHelpers(L);
+    gclient::diagnostics::InFlightTracker::ScopedGuard netGuard(
+        gclient::diagnostics::InFlightChannel::Network);
 
     const int savedTop = lua_gettop(L);
     lua_getglobal(L, "__gclient_apply_net_resilience_sweep");

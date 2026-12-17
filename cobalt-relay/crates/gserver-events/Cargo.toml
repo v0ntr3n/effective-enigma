@@ -6,6 +6,13 @@ publish = false
 description = "Domain RPC handlers for Hoạt động, Welfare, Payment, Player Progression & Combat Modes (extracted from gserver per #12)"
 license = "MIT OR Apache-2.0"
 
+[lib]
+doctest = false
+
+[features]
+default = []
+turmoil-sim = ["dep:turmoil"]
+
 [lints]
 workspace = true
 
@@ -14,9 +21,14 @@ arc-swap = { workspace = true }
 bytes = { workspace = true }
 rustc-hash = { workspace = true }
 tracing = { workspace = true }
+turmoil = { workspace = true, optional = true }
 gserver-protocol = { path = "../gserver-protocol" }
 gserver-http = { path = "../gserver-http" }
 gserver-rpc-catalog = { path = "../gserver-rpc-catalog" }
 gserver-data = { path = "../gserver-data" }
 gserver-player = { path = "../gserver-player" }
 gserver-gameplay = { path = "../gserver-gameplay" }
+
+[dev-dependencies]
+turmoil = { workspace = true }
+tokio = { version = "1", features = ["io-util", "macros", "rt", "sync", "time"] }

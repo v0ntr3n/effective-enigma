@@ -1,17 +1,26 @@
-//! Pillar 2: Sans-I/O Stateful Property-Based Testing (`proptest-state-machine`).
+//! Phase 4: Sans-I/O Stateful Property-Based Testing (`proptest-state-machine`).
 //!
 //! Models a lightweight accounting reference (`AccountingModel`) against the real
 //! Sans-I/O `PlayerProfile` + `GameplayEngine` + `state_sync` + `ShadowClientProfile`
 //! stack entirely in RAM (zero sockets, zero disk, zero `SystemTime::now()`).
 //!
+//! Covers all 10 `gserver-player/src/mutations/*.rs` modules (`bag_expand`, `inventory_use`,
+//! `forge_furnace`, `forge_companions`, `forge_godarm`, `hero_roster`, `hero_pill`,
+//! `refinery`, `tm_treasure_box`, `mod`), `gserver-gameplay/src/state_sync/wire_codec.rs`,
+//! and all daily rollover / reset subsystems (`gserver-player`, `battle_copy`, `shop_pub`,
+//! `engine/daily_rollover`).
+//!
 //! After EVERY single transition, `check_invariants` verifies:
-//! 1. Currency conservation & `MAX_LUA_SAFE_INT` clamping across all currencies.
-//! 2. Bag capacity limits, open-times bounds, and daily-use rollover invariants.
-//! 3. Incremental delta (`BagDelta` + `to_vnsg2_user_update()`) vs full `wire_vnsg2`
+//! 1. Currency conservation & `MAX_LUA_SAFE_INT` / `COPPER_CAP` clamping across all currencies.
+//! 2. Bag capacity limits, open-times bounds, and UTC+7 daily-rollover idempotency.
+//! 3. `squad_calc` Fight Force (`fc`) parity (`recalculate_fight_force()` matches live `fc`).
+//! 4. Incremental delta (`BagDelta` + `to_vnsg2_user_update()`) vs full `wire_vnsg2`
 //!    snapshot parity (`inventory.to_vnsg2_bag_info()` & `to_vnsg2_get_user()`).
-//! 4. Bidirectional `state_sync` (`profile_to_gameplay_state` <-> `sync_gameplay_back_to_profile`)
+//! 5. `wire_codec` (`player_json_to_amf3` <-> `amf3_to_player_json`, `player_json_to_dto` <->
+//!    `dto_to_amf3` <-> `amf3_to_dto` <-> `dto_to_player_json`) roundtrip integrity.
+//! 6. Bidirectional `state_sync` (`profile_to_gameplay_state` <-> `sync_gameplay_back_to_profile`)
 //!    parity with zero currency/hero/bag drift.
-//! 5. `storage_serde` (`to_storage_json_string()` -> `JsonValue::parse` -> `from_storage_json`)
+//! 7. `storage_serde` (`to_storage_json_string()` -> `JsonValue::parse` -> `from_storage_json`)
 //!    lossless roundtrip parity.
 
 use std::collections::BTreeMap;
@@ -20,13 +29,16 @@ use gserver_gameplay::engine::GameplayEngine;
 use gserver_gameplay::player::PlayerState as GameplayPlayer;
 use gserver_gameplay::protocol::{DtoValue, RpcRequest};
 use gserver_gameplay::state_sync::{
-    export_gameplay_engines_to_profile, import_gameplay_engines_from_profile,
-    profile_to_gameplay_state, sync_gameplay_back_to_profile,
+    amf3_to_dto, amf3_to_player_json, dto_to_amf3, dto_to_player_json,
+    export_gameplay_engines_to_profile, import_gameplay_engines_from_profile, player_json_to_amf3,
+    player_json_to_dto, profile_to_gameplay_state, profile_to_gameplay_state_with_realm,
+    sync_gameplay_back_to_profile,
 };
 use gserver_player::bag::{BagDelta, BagItem, BagType};
 use gserver_player::json::JsonValue;
 use gserver_player::{
-    utc7_day_index, CurrencyType, PlayerProfile, StarterPackConfig, UseItemEffect, MAX_LUA_SAFE_INT,
+    utc7_day_index, Clock, CurrencyType, LogicalClock, PlayerProfile, RefineryDecomposeKind,
+    StarterPackConfig, UseItemEffect, MAX_LUA_SAFE_INT,
 };
 use proptest::prelude::*;
 use proptest_state_machine::{prop_state_machine, ReferenceStateMachine, StateMachineTest};
@@ -37,9 +49,18 @@ const TEST_LEVEL: u32 = 50;
 const CONSUMABLE_TID: u32 = 10_012;
 const CONSUMABLE_COPPER_PER_ITEM: u64 = 250;
 const WASH_STONE_TID: u32 = 15_103;
+const PET_SOUL_TID: u32 = 10_020;
+const TM_BOX_1_TID: u32 = 19_178;
+const GODARM_TID: u32 = 500_001;
+const PET_TID: u32 = 400_001;
+const SUMMON_HERO_HTID: u32 = 201;
 const ARM_WASH_GOLD_COST: u64 = 50;
 const ARM_WASH_TOWER_COST: u64 = 500;
+const EXPLORE_SOUL_GOLD_COST: u64 = 20;
+const EXPLORE_SOUL_COPPER_COST: u64 = 8_000;
+const PET_UPGRADE_STAGE1_COPPER: u64 = 200_000;
 const MAX_ARM_ITEMS: usize = 6;
+const MAX_SUMMONED_HEROES: usize = 6;
 
 const EXPANDABLE_BAGS: [BagType; 3] = [BagType::Arm, BagType::Treasure, BagType::Spirit];
 const TRACKED_CURRENCIES: [CurrencyType; 6] = [
@@ -100,6 +121,7 @@ fn make_initial_profile(
     profile
         .currencies
         .insert(CurrencyType::TowerCoin, initial_tower_coin);
+    profile.recalculate_fight_force();
     profile.rollover_daily_if_needed(BASE_START_TS);
     profile
 }
@@ -120,6 +142,10 @@ pub struct AccountingModel {
     pub wash_stone_count: u32,
     pub arm_reinforce_levels: Vec<u32>,
     pub arm_has_pending_wash: Vec<bool>,
+    pub has_godarm: bool,
+    pub has_pet_stage1: bool,
+    pub summoned_heroes: usize,
+    pub pill_inlays_done: u32,
     pub daily_used_consumables: u32,
 }
 
@@ -146,17 +172,33 @@ impl AccountingModel {
 
 #[derive(Clone, Debug)]
 pub enum GameTransition {
+    // Currency & Bag (`bag_expand.rs`, `inventory_use.rs`)
     GrantCurrency { currency_idx: u8, amount: u64 },
     SpendCurrency { currency_idx: u8, amount: u64 },
     ExpandBagByGold { bag_idx: u8, steps: u32 },
     GrantConsumable { count: u32 },
     UseConsumableItem { count: u32 },
     GrantWashStones { count: u32 },
+    // Furnace (`forge_furnace.rs`)
     GrantArmItem,
     ReinforceArm { arm_idx: usize, is_once: bool },
     WashArm { arm_idx: usize, use_gold: bool },
     ReplaceArmWash { arm_idx: usize },
+    // GodArm & Soul Explore (`forge_godarm.rs`)
+    ToggleGodArmLock { locked: bool },
+    ExploreSoul { use_gold: bool },
+    // Companions (`forge_companions.rs`)
+    UpgradePetStage1,
+    // Hero Roster & Refinery (`hero_roster.rs`, `refinery.rs`)
+    SummonAndLockHero { locked: bool },
+    DecomposeSummonedHero,
+    // Hero Pill (`hero_pill.rs`)
+    InlayProtagonistPill,
+    // Time Machine Treasure Box (`tm_treasure_box.rs`)
+    OpenTmTreasureBox,
+    // Daily Rollover (`daily_rollover.rs`, `battle_copy/daily_reset.rs`, `shop_pub/daily_reset.rs`)
     AdvanceLogicalDay { days: u8 },
+    // State Sync & Storage (`state_sync/*`, `wire_codec.rs`, `storage_serde.rs`)
     GameplayEngineRoundtripSync,
     VerifyStorageRoundtrip,
 }
@@ -168,7 +210,7 @@ impl ReferenceStateMachine for GameplayRefMachine {
     type Transition = GameTransition;
 
     fn init_state() -> BoxedStrategy<Self::State> {
-        (10_000u64..100_000, 200_000u64..2_000_000, 1_000u64..10_000)
+        (10_000u64..100_000, 300_000u64..2_000_000, 1_000u64..10_000)
             .prop_map(|(initial_gold, initial_copper, initial_tower_coin)| {
                 let baseline =
                     make_initial_profile(initial_gold, initial_copper, initial_tower_coin);
@@ -209,6 +251,10 @@ impl ReferenceStateMachine for GameplayRefMachine {
                     wash_stone_count: baseline.inventory.count_by_template(WASH_STONE_TID) as u32,
                     arm_reinforce_levels: Vec::new(),
                     arm_has_pending_wash: Vec::new(),
+                    has_godarm: false,
+                    has_pet_stage1: false,
+                    summoned_heroes: 0,
+                    pill_inlays_done: 0,
                     daily_used_consumables: 0,
                 }
             })
@@ -236,6 +282,10 @@ impl ReferenceStateMachine for GameplayRefMachine {
             (1u32..4)
                 .prop_map(|count| GameTransition::GrantWashStones { count })
                 .boxed(),
+            any::<bool>()
+                .prop_map(|locked| GameTransition::ToggleGodArmLock { locked })
+                .boxed(),
+            Just(GameTransition::OpenTmTreasureBox).boxed(),
             (1u8..4)
                 .prop_map(|days| GameTransition::AdvanceLogicalDay { days })
                 .boxed(),
@@ -298,6 +348,38 @@ impl ReferenceStateMachine for GameplayRefMachine {
         // GrantArmItem up to MAX_ARM_ITEMS
         if state.arm_reinforce_levels.len() < MAX_ARM_ITEMS {
             choices.push(Just(GameTransition::GrantArmItem).boxed());
+        }
+
+        // ExploreSoul (`forge_godarm.rs`)
+        if state.gold >= EXPLORE_SOUL_GOLD_COST {
+            choices.push(Just(GameTransition::ExploreSoul { use_gold: true }).boxed());
+        }
+        if state.copper >= EXPLORE_SOUL_COPPER_COST {
+            choices.push(Just(GameTransition::ExploreSoul { use_gold: false }).boxed());
+        }
+
+        // UpgradePetStage1 (`forge_companions.rs`)
+        if !state.has_pet_stage1 && state.copper >= PET_UPGRADE_STAGE1_COPPER {
+            choices.push(Just(GameTransition::UpgradePetStage1).boxed());
+        }
+
+        // SummonAndLockHero (`hero_roster.rs`)
+        if state.summoned_heroes < MAX_SUMMONED_HEROES {
+            choices.push(
+                any::<bool>()
+                    .prop_map(|locked| GameTransition::SummonAndLockHero { locked })
+                    .boxed(),
+            );
+        }
+
+        // DecomposeSummonedHero (`refinery.rs`)
+        if state.summoned_heroes > 0 {
+            choices.push(Just(GameTransition::DecomposeSummonedHero).boxed());
+        }
+
+        // InlayProtagonistPill (`hero_pill.rs`)
+        if state.pill_inlays_done < 8 {
+            choices.push(Just(GameTransition::InlayProtagonistPill).boxed());
         }
 
         // Forge operations (ReinforceArm, WashArm, ReplaceArmWash) on owned arms
@@ -420,6 +502,20 @@ impl ReferenceStateMachine for GameplayRefMachine {
                 .get(*arm_idx)
                 .copied()
                 .unwrap_or(false),
+            GameTransition::ToggleGodArmLock { .. } | GameTransition::OpenTmTreasureBox => true,
+            GameTransition::ExploreSoul { use_gold } => {
+                if *use_gold {
+                    state.gold >= EXPLORE_SOUL_GOLD_COST
+                } else {
+                    state.copper >= EXPLORE_SOUL_COPPER_COST
+                }
+            }
+            GameTransition::UpgradePetStage1 => {
+                !state.has_pet_stage1 && state.copper >= PET_UPGRADE_STAGE1_COPPER
+            }
+            GameTransition::SummonAndLockHero { .. } => state.summoned_heroes < MAX_SUMMONED_HEROES,
+            GameTransition::DecomposeSummonedHero => state.summoned_heroes > 0,
+            GameTransition::InlayProtagonistPill => state.pill_inlays_done < 8,
             GameTransition::AdvanceLogicalDay { days } => *days > 0,
             GameTransition::GameplayEngineRoundtripSync
             | GameTransition::VerifyStorageRoundtrip => true,
@@ -491,9 +587,34 @@ impl ReferenceStateMachine for GameplayRefMachine {
             GameTransition::ReplaceArmWash { arm_idx } => {
                 state.arm_has_pending_wash[*arm_idx] = false;
             }
+            GameTransition::ToggleGodArmLock { .. } => {
+                state.has_godarm = true;
+            }
+            GameTransition::ExploreSoul { use_gold } => {
+                if *use_gold {
+                    state.gold -= EXPLORE_SOUL_GOLD_COST;
+                } else {
+                    state.copper -= EXPLORE_SOUL_COPPER_COST;
+                }
+            }
+            GameTransition::UpgradePetStage1 => {
+                state.copper -= PET_UPGRADE_STAGE1_COPPER;
+                state.has_pet_stage1 = true;
+            }
+            GameTransition::SummonAndLockHero { .. } => {
+                state.summoned_heroes += 1;
+            }
+            GameTransition::DecomposeSummonedHero => {
+                state.summoned_heroes -= 1;
+            }
+            GameTransition::InlayProtagonistPill => {
+                state.pill_inlays_done += 1;
+            }
+            GameTransition::OpenTmTreasureBox => {}
             GameTransition::AdvanceLogicalDay { days } => {
                 state.now_ts = state.now_ts.saturating_add(u64::from(*days) * 86_400);
-                let new_day = utc7_day_index(state.now_ts);
+                let clock = LogicalClock::from_unix_ts(state.now_ts);
+                let new_day = clock.logical_day();
                 if new_day > state.logical_day {
                     state.logical_day = new_day;
                     state.daily_used_consumables = 0;
@@ -579,7 +700,6 @@ impl ShadowClientProfile {
         let full_bag = profile.inventory.to_vnsg2_bag_info();
         let full_bag_obj = full_bag.as_object().expect("bagInfo must be object");
 
-        // Compare grid_max_num for all bags present in wire snapshot
         let wire_grid_max = full_bag_obj
             .get("gridMaxNum")
             .and_then(JsonValue::as_object)
@@ -597,7 +717,6 @@ impl ShadowClientProfile {
             );
         }
 
-        // Compare every item in every non-WareHouse sub-bag against shadow delta mirror
         let mut wire_item_count = 0usize;
         for bt in BagType::ALL {
             if bt == BagType::WareHouse {
@@ -658,9 +777,13 @@ impl ShadowClientProfile {
 
 pub struct SansIoGameplaySut {
     profile: PlayerProfile,
+    tm_profile: PlayerProfile,
+    tm_shadow: ShadowClientProfile,
     engine: GameplayEngine,
     shadow: ShadowClientProfile,
     arm_item_ids: Vec<u64>,
+    godarm_item_id: Option<u64>,
+    summoned_hids: Vec<u64>,
     now_ts: u64,
 }
 
@@ -674,14 +797,32 @@ impl StateMachineTest for SansIoGameplaySut {
             ref_state.initial_copper,
             ref_state.initial_tower_coin,
         );
+        let mut tm_profile = make_initial_profile(
+            ref_state.initial_gold,
+            ref_state.initial_copper,
+            ref_state.initial_tower_coin,
+        );
+        tm_profile
+            .va_config
+            .insert("is_tm_profile".into(), JsonValue::Bool(true));
         let mut engine = GameplayEngine::new(0x5042_545F_5355_5401);
         engine.register_player(profile_to_gameplay_state(&profile));
+        engine.register_player(profile_to_gameplay_state_with_realm(
+            &tm_profile,
+            None,
+            true,
+        ));
         let shadow = ShadowClientProfile::from_profile(&profile);
+        let tm_shadow = ShadowClientProfile::from_profile(&tm_profile);
         Self {
             profile,
+            tm_profile,
+            tm_shadow,
             engine,
             shadow,
             arm_item_ids: Vec::new(),
+            godarm_item_id: None,
+            summoned_hids: Vec::new(),
             now_ts: ref_state.now_ts,
         }
     }
@@ -817,20 +958,171 @@ impl StateMachineTest for SansIoGameplaySut {
                 sut.shadow
                     .apply_user_update_delta(sut.profile.to_vnsg2_user_update());
             }
+            GameTransition::ToggleGodArmLock { locked } => {
+                let item_id = if let Some(id) = sut.godarm_item_id {
+                    id
+                } else {
+                    let (items, add_delta) = sut
+                        .profile
+                        .add_item_with_delta(GODARM_TID, 1, now_ts)
+                        .expect("add godarm");
+                    sut.shadow.apply_bag_delta(&add_delta);
+                    let id = items[0].item_id;
+                    sut.godarm_item_id = Some(id);
+                    id
+                };
+                let delta = sut
+                    .profile
+                    .godarm_set_lock(item_id, locked)
+                    .expect("godarm_set_lock");
+                sut.shadow.apply_bag_delta(&delta);
+            }
+            GameTransition::ExploreSoul { use_gold } => {
+                let outcome = sut
+                    .profile
+                    .explore_soul(1, false, use_gold, now_ts)
+                    .expect("explore_soul");
+                sut.shadow.apply_bag_delta(&outcome.bag_deltas);
+                sut.shadow
+                    .apply_user_update_delta(sut.profile.to_vnsg2_user_update());
+            }
+            GameTransition::UpgradePetStage1 => {
+                let (pet_items, pet_delta) = sut
+                    .profile
+                    .add_item_with_delta(PET_TID, 1, now_ts)
+                    .expect("add pet");
+                sut.shadow.apply_bag_delta(&pet_delta);
+                let (_, soul_delta) = sut
+                    .profile
+                    .add_item_with_delta(PET_SOUL_TID, 100, now_ts)
+                    .expect("add pet souls");
+                sut.shadow.apply_bag_delta(&soul_delta);
+                let (next_prog, up_delta) = sut
+                    .profile
+                    .upgrade_pet_vnsg2(pet_items[0].item_id, now_ts)
+                    .expect("upgrade_pet_vnsg2");
+                assert_eq!(next_prog, 2);
+                sut.shadow.apply_bag_delta(&up_delta);
+                sut.shadow
+                    .apply_user_update_delta(sut.profile.to_vnsg2_user_update());
+            }
+            GameTransition::SummonAndLockHero { locked } => {
+                let hid = sut
+                    .profile
+                    .summon_hero(SUMMON_HERO_HTID, 1)
+                    .expect("summon_hero");
+                sut.profile
+                    .set_hero_lock(hid, locked)
+                    .expect("set_hero_lock");
+                sut.summoned_hids.push(hid);
+                sut.shadow
+                    .apply_user_update_delta(sut.profile.to_vnsg2_user_update());
+            }
+            GameTransition::DecomposeSummonedHero => {
+                let hid = sut
+                    .summoned_hids
+                    .pop()
+                    .expect("precondition guarantees hid");
+                // Ensure unlocked before decomposing
+                sut.profile.set_hero_lock(hid, false).expect("unlock hero");
+                let _preview = sut
+                    .profile
+                    .refinery_decompose(RefineryDecomposeKind::Heroes, &[hid], true, now_ts)
+                    .expect("refinery preview");
+                assert!(
+                    sut.profile.heroes.contains_key(&hid),
+                    "refinery preview_only must not mutate hero roster"
+                );
+                let outcome = sut
+                    .profile
+                    .refinery_decompose(RefineryDecomposeKind::Heroes, &[hid], false, now_ts)
+                    .expect("refinery decompose");
+                assert_eq!(outcome.removed_hids, vec![hid]);
+                assert!(!sut.profile.heroes.contains_key(&hid));
+                sut.shadow.apply_bag_delta(&outcome.bag_deltas);
+                sut.shadow
+                    .apply_user_update_delta(sut.profile.to_vnsg2_user_update());
+            }
+            GameTransition::InlayProtagonistPill => {
+                let protag_hid = sut.profile.protagonist_hid;
+                let (_, _, cfg_id, _, cur_map) =
+                    sut.profile.heroes[&protag_hid].normalized_pill_view();
+                let costs = gserver_player::models::pill_config_cost_items(cfg_id);
+                if let Some((idx, &(pill_tid, req_cnt))) = costs
+                    .iter()
+                    .enumerate()
+                    .find(|(i, _)| !cur_map.contains_key(&(i + 1).to_string()))
+                {
+                    let (_, add_delta) = sut
+                        .profile
+                        .add_item_with_delta(pill_tid, req_cnt, now_ts)
+                        .expect("grant pill item");
+                    sut.shadow.apply_bag_delta(&add_delta);
+                    let (_, _, inlay_delta) = sut
+                        .profile
+                        .hero_pill_inlay(protag_hid, Some((idx + 1) as u32), now_ts)
+                        .expect("hero_pill_inlay");
+                    sut.shadow.apply_bag_delta(&inlay_delta);
+                } else {
+                    // All slots filled -> promote to next level via `req_pos = None`
+                    let next_cfg_id = (cfg_id + 1).min(35);
+                    let next_costs = gserver_player::models::pill_config_cost_items(next_cfg_id);
+                    if let Some(&(pill_tid, req_cnt)) = next_costs.first() {
+                        let (_, add_delta) = sut
+                            .profile
+                            .add_item_with_delta(pill_tid, req_cnt, now_ts)
+                            .expect("grant next-level pill item");
+                        sut.shadow.apply_bag_delta(&add_delta);
+                    }
+                    let (_, _, inlay_delta) = sut
+                        .profile
+                        .hero_pill_inlay(protag_hid, None, now_ts)
+                        .expect("hero_pill_inlay advance");
+                    sut.shadow.apply_bag_delta(&inlay_delta);
+                }
+                sut.shadow
+                    .apply_user_update_delta(sut.profile.to_vnsg2_user_update());
+            }
+            GameTransition::OpenTmTreasureBox => {
+                let (_, add_delta) = sut
+                    .tm_profile
+                    .add_item_with_delta(TM_BOX_1_TID, 1, now_ts)
+                    .expect("grant tm box");
+                sut.tm_shadow.apply_bag_delta(&add_delta);
+                let out = sut
+                    .tm_profile
+                    .open_tm_treasure_box(1, Some(1), now_ts)
+                    .expect("open_tm_treasure_box");
+                sut.tm_shadow.apply_bag_delta(&out.bag_deltas);
+                sut.tm_shadow
+                    .apply_user_update_delta(sut.tm_profile.to_vnsg2_user_update());
+                let info = sut.tm_profile.get_tm_treasure_box_info();
+                assert!(info.as_array().is_some_and(|a| a.len() == 4));
+                sut.tm_shadow
+                    .assert_matches_full_wire_snapshot(&sut.tm_profile);
+            }
             GameTransition::AdvanceLogicalDay { days } => {
                 sut.now_ts = sut.now_ts.saturating_add(u64::from(days) * 86_400);
-                let ts = sut.now_ts;
-                let rolled = sut.profile.rollover_daily_if_needed(ts);
+                let clock = LogicalClock::from_unix_ts(sut.now_ts);
+                let ts = clock.now_unix_ts();
+                let rolled = sut.profile.rollover_daily_at(clock);
                 assert!(
                     rolled,
                     "advancing by {days} days must trigger UTC+7 rollover"
                 );
-                let _pushes = sut.engine.rollover_player_daily(TEST_UID, false, ts);
+                // Daily-rollover idempotency invariant: second rollover on same logical day MUST be a no-op
+                let rolled_again = sut.profile.rollover_daily_at(clock);
+                assert!(
+                    !rolled_again,
+                    "daily rollover must be strictly idempotent within the same UTC+7 logical day"
+                );
+                // Roll over BOTH Mainline and Time Machine GameplayEngine subsystems
+                let _main_pushes = sut.engine.rollover_player_daily(TEST_UID, false, ts);
+                let _tm_pushes = sut.engine.rollover_player_daily(TEST_UID, true, ts);
                 sut.shadow
                     .apply_user_update_delta(sut.profile.to_vnsg2_user_update());
             }
             GameTransition::GameplayEngineRoundtripSync => {
-                // Hydrate profile -> GameplayEngine, dispatch read/query RPCs, export & sync back
                 let gp = profile_to_gameplay_state(&sut.profile);
                 sut.engine.register_player(gp);
                 import_gameplay_engines_from_profile(&mut sut.engine, &sut.profile);
@@ -903,7 +1195,7 @@ impl StateMachineTest for SansIoGameplaySut {
             );
         }
 
-        // 3. Item count & daily rollover invariants
+        // 3. Item count, hero roster, & daily rollover invariants
         assert_eq!(
             sut.profile.inventory.count_by_template(CONSUMABLE_TID) as u32,
             ref_state.consumable_count,
@@ -930,10 +1222,60 @@ impl StateMachineTest for SansIoGameplaySut {
             "daily_use counter mismatch"
         );
 
-        // 4. ShadowClientProfile delta vs wire_vnsg2 full snapshot parity
+        // 4. `squad_calc` Fight Force parity
+        let mut fc_check = sut.profile.clone();
+        fc_check.recalculate_fight_force();
+        assert_eq!(
+            fc_check.fc, sut.profile.fc,
+            "squad_calc fight_force drift: stored={} recalculated={}",
+            sut.profile.fc, fc_check.fc
+        );
+        assert!(
+            sut.profile.fc <= MAX_LUA_SAFE_INT,
+            "fight_force exceeded MAX_LUA_SAFE_INT"
+        );
+
+        // 5. ShadowClientProfile delta vs wire_vnsg2 full snapshot parity
         sut.shadow.assert_matches_full_wire_snapshot(&sut.profile);
 
-        // 5. Bidirectional state_sync non-drift check (on a clone so we don't mutate SUT)
+        // 6. `wire_codec` AMF3 <-> DtoValue <-> PlayerJson roundtrip & idempotency integrity
+        let user_update = sut.profile.to_vnsg2_user_update();
+        let amf_direct = player_json_to_amf3(&user_update);
+        let roundtrip_direct = amf3_to_player_json(&amf_direct);
+        let dto = player_json_to_dto(&user_update);
+        let amf_via_dto = dto_to_amf3(&dto, false);
+        let dto_back = amf3_to_dto(&amf_via_dto);
+        let json_via_dto = dto_to_player_json(&dto_back);
+        assert_eq!(
+            amf_direct, amf_via_dto,
+            "wire_codec direct vs dto->amf3 encoding mismatch"
+        );
+        assert_eq!(
+            roundtrip_direct.to_json_string(),
+            json_via_dto.to_json_string(),
+            "wire_codec amf3->player_json vs amf3->dto->player_json mismatch"
+        );
+        assert_eq!(
+            player_json_to_amf3(&roundtrip_direct),
+            amf_direct,
+            "wire_codec player_json <-> amf3 must be strictly idempotent"
+        );
+        for key in [
+            "gold_num",
+            "silver_num",
+            "tower_num",
+            "fight_force",
+            "level",
+            "vip",
+        ] {
+            assert_eq!(
+                roundtrip_direct.get(key).and_then(JsonValue::as_u64),
+                user_update.get(key).and_then(JsonValue::as_u64),
+                "wire_codec scalar drift on key '{key}'"
+            );
+        }
+
+        // 7. Bidirectional state_sync non-drift check (on a clone so we don't mutate SUT)
         let gp = profile_to_gameplay_state(&sut.profile);
         assert_eq!(gp.gold as u64, sut.profile.currency(CurrencyType::Gold));
         assert_eq!(gp.tower_num, sut.profile.currency(CurrencyType::TowerCoin));
@@ -949,7 +1291,7 @@ impl StateMachineTest for SansIoGameplaySut {
         );
         assert_eq!(synced_clone.heroes.len(), sut.profile.heroes.len());
 
-        // 6. storage_serde lossless roundtrip parity on every step
+        // 8. storage_serde lossless roundtrip parity on every step
         let raw_storage = sut.profile.to_storage_json_string();
         let parsed = JsonValue::parse(&raw_storage).expect("storage JSON must parse");
         let decoded =

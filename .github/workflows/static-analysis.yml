@@ -30,11 +30,14 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
-      - name: Install cargo-deny
-        uses: taiki-e/install-action@cargo-deny
-      - name: Verify Rust formatting, dependency policy and strict workspace lints
+      - name: Install cargo-deny & cargo-machete
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deny,cargo-machete
+      - name: Verify Rust formatting, dependency policy, unused deps and strict workspace lints
         working-directory: cobalt-relay
         run: |
           cargo fmt --all -- --check
           cargo deny check advisories bans licenses sources
+          cargo machete
           cargo clippy --locked --workspace --all-targets -- -D warnings

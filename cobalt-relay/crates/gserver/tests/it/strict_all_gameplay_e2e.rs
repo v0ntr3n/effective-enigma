@@ -1,11 +1,8 @@
-#![forbid(unsafe_code)]
 //! Strict All-Gameplay End-to-End Integration Suite (`--strict-all`) for `cobalt-relay` (`gserver`).
-
-mod common;
 
 use std::path::PathBuf;
 
-use common::*;
+use crate::common::*;
 use gserver::{DaemonConfig, RunningServer};
 use gserver_http::JsonValue;
 use gserver_protocol::{amf3, zlib_decompress, Value};

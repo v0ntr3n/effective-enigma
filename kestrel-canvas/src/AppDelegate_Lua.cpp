@@ -554,7 +554,154 @@ void AppDelegate::registerLuaBindings(lua_State* L) {
         lua_setglobal(L, "__KESTREL_UI_AUTOTEST_ENABLED__");
         diagnostics::UiDevToolsServer::installLuaHelpers(L);
     }
+
+    setGlobalFn("__KESTREL_SET_LUA_INSTRUCTION_BUDGET__", [](lua_State* s) -> int {
+        const int budget = static_cast<int>(luaL_optinteger(s, 1, 0));
+        if (budget > 0) AppDelegate::installLuaInstructionBudget(s, budget);
+        else AppDelegate::clearLuaInstructionBudget(s);
+        lua_pushboolean(s, 1);
+        return 1;
+    });
+    setGlobalFn("__KESTREL_RESET_LUA_PACKAGE_LOADED__", [](lua_State* s) -> int {
+        AppDelegate::resetLuaPackageLoadedForTestReuse(s);
+        lua_pushboolean(s, 1);
+        return 1;
+    });
+    setGlobalFn("__KESTREL_STEP_VIRTUAL_FRAMES__", [](lua_State* s) -> int {
+        const int count = static_cast<int>(luaL_optinteger(s, 1, 1));
+        const float dt  = static_cast<float>(luaL_optnumber(s, 2, 1.0 / 60.0));
+        lua_pushinteger(s, diagnostics::UiDevToolsServer::stepVirtualFrames(s, count, dt));
+        return 1;
+    });
+
     gclient::compat::InstallLua226CompatShim(L);
+}
+
+namespace {
+
+constexpr const char* kLuaBudgetExceededRegKey = "__kestrel_lua_budget_exceeded__";
+
+void kestrelLuaInstructionBudgetHook(lua_State* L, lua_Debug* /*ar*/) {
+    if (!L) return;
+    lua_pushboolean(L, 1);
+    lua_setfield(L, LUA_REGISTRYINDEX, kLuaBudgetExceededRegKey);
+    lua_sethook(L, nullptr, 0, 0);
+    luaL_error(L, "KESTREL_LUA_INSTRUCTION_BUDGET_EXCEEDED");
+}
+
+bool isCoreLuaStdlibModule(std::string_view name) noexcept {
+    static constexpr std::string_view kCore[] = {
+        "_G", "package", "string", "table", "math", "io", "os", "debug",
+        "coroutine", "bit", "jit", "jit.opt", "jit.util", "ffi", "cjson", "cjson.safe",
+    };
+    for (std::string_view core : kCore) {
+        if (name == core) return true;
+    }
+    return false;
+}
+
+} // namespace
+
+void AppDelegate::installLuaInstructionBudget(lua_State* L, int maxInstructions) noexcept {
+    if (!L) return;
+    lua_pushboolean(L, 0);
+    lua_setfield(L, LUA_REGISTRYINDEX, kLuaBudgetExceededRegKey);
+    if (maxInstructions > 0) {
+        lua_sethook(L, &kestrelLuaInstructionBudgetHook, LUA_MASKCOUNT, maxInstructions);
+    } else {
+        lua_sethook(L, nullptr, 0, 0);
+    }
+}
+
+void AppDelegate::clearLuaInstructionBudget(lua_State* L) noexcept {
+    if (!L) return;
+    lua_sethook(L, nullptr, 0, 0);
+}
+
+bool AppDelegate::wasLuaInstructionBudgetExceeded(lua_State* L) noexcept {
+    if (!L) return false;
+    lua_getfield(L, LUA_REGISTRYINDEX, kLuaBudgetExceededRegKey);
+    const bool exceeded = (lua_toboolean(L, -1) != 0);
+    lua_pop(L, 1);
+    return exceeded;
+}
+
+void AppDelegate::resetLuaPackageLoadedForTestReuse(
+    lua_State* L, const std::vector<std::string>& preserveModules) {
+    if (!L) return;
+    const int top = lua_gettop(L);
+    std::unordered_set<std::string> keep(preserveModules.begin(), preserveModules.end());
+
+    lua_getglobal(L, "package");
+    if (lua_istable(L, -1)) {
+        lua_getfield(L, -1, "loaded");
+        if (lua_istable(L, -1)) {
+            std::vector<std::string> toErase;
+            lua_pushnil(L);
+            while (lua_next(L, -2) != 0) {
+                if (lua_type(L, -2) == LUA_TSTRING) {
+                    size_t len = 0;
+                    const char* k = lua_tolstring(L, -2, &len);
+                    std::string key(k ? k : "", len);
+                    if (!isCoreLuaStdlibModule(key) && keep.find(key) == keep.end()) {
+                        toErase.push_back(std::move(key));
+                    }
+                }
+                lua_pop(L, 1);
+            }
+            for (const std::string& key : toErase) {
+                lua_pushlstring(L, key.data(), key.size());
+                lua_pushnil(L);
+                lua_rawset(L, -3);
+            }
+        }
+        lua_pop(L, 1);
+    }
+    lua_settop(L, top);
+    lua_gc(L, LUA_GCCOLLECT, 0);
+    lua_gc(L, LUA_GCCOLLECT, 0);
+}
+
+bool AppDelegate::executeLuaChunkWithBudget(
+    lua_State*& ioL,
+    std::string_view chunk,
+    int maxInstructions,
+    std::string* outError,
+    const std::function<lua_State*()>& recreateVmFn) {
+    if (!ioL) {
+        if (outError) *outError = "null_lua_state";
+        return false;
+    }
+    installLuaInstructionBudget(ioL, maxInstructions);
+    const int loadRc = luaL_loadbuffer(ioL, chunk.data(), chunk.size(), "@kestrel_budgeted_chunk");
+    if (loadRc != 0) {
+        if (outError) {
+            const char* err = lua_tostring(ioL, -1);
+            *outError = err ? err : "lua_load_error";
+        }
+        lua_pop(ioL, 1);
+        clearLuaInstructionBudget(ioL);
+        return false;
+    }
+    const int callRc = lua_pcall(ioL, 0, 0, 0);
+    const bool budgetExceeded = wasLuaInstructionBudgetExceeded(ioL);
+    clearLuaInstructionBudget(ioL);
+
+    if (callRc == 0) return true;
+
+    if (outError) {
+        const char* err = lua_tostring(ioL, -1);
+        *outError = err ? err : "lua_pcall_error";
+    }
+    lua_pop(ioL, 1);
+
+    if (budgetExceeded) {
+        // Runaway Lua loop hit instruction budget: destroy and recreate the VM so
+        // partial mutations or corrupted coroutines never leak into subsequent tests.
+        lua_close(ioL);
+        ioL = recreateVmFn ? recreateVmFn() : nullptr;
+    }
+    return false;
 }
 
 } // namespace gclient

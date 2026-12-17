@@ -230,7 +230,10 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 |p| {
                     p.consume_currency(CurrencyType::Copper, 5_000, now_ts)?;
                     let (lv, d) = mutate_item_anywhere(p, item_id, |it| {
-                        let next = va_u32_p(it, "progress_level", 1).max(1).saturating_add(1).min(50);
+                        let next = va_u32_p(it, "progress_level", 1)
+                            .max(1)
+                            .saturating_add(1)
+                            .min(50);
                         it.va_item_text
                             .insert("progress_level".into(), PlayerJson::from(next));
                         next
@@ -352,8 +355,8 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 p.consume_currency(CurrencyType::Copper, 5_000, now_ts)?;
                 let (_, d) = mutate_item_anywhere(p, item_id, |it| {
                     if is_awake {
-                        let cur = va_u32_p(it, "progress_level", 0)
-                            .max(va_u32_p(it, "awake_level", 0));
+                        let cur =
+                            va_u32_p(it, "progress_level", 0).max(va_u32_p(it, "awake_level", 0));
                         let next = cur.saturating_add(1).min(50);
                         it.va_item_text
                             .insert("progress_level".into(), PlayerJson::from(next));

@@ -35,6 +35,7 @@ extern "C" {
 #include "common/KestrelCrypto.h"
 #include "common/KestrelHttp.h"
 #include "common/KestrelJson.h"
+#include "diagnostics/UiDevToolsServer.h"
 #include "common/KestrelUtf8.h"
 
 #include <curl/curl.h>
@@ -841,7 +842,13 @@ public:
         auto cancelToken = std::make_shared<std::atomic<bool>>(false);
 
         req->retain();
-        activeRequests_.emplace(requestId, ActiveRequestSlot{req, cancelToken});
+        activeRequests_.emplace(
+            requestId,
+            ActiveRequestSlot{
+                req,
+                cancelToken,
+                gclient::diagnostics::InFlightTracker::ScopedGuard(gclient::diagnostics::InFlightChannel::Http)
+            });
         ensureScheduled();
 
         bool wasStagingRewritten = false;
@@ -943,6 +950,8 @@ private:
     struct ActiveRequestSlot {
         WinHttpRequest* req = nullptr;
         std::shared_ptr<std::atomic<bool>> cancelToken;
+        gclient::diagnostics::InFlightTracker::ScopedGuard inFlightGuard{
+            gclient::diagnostics::InFlightChannel::Http};
     };
 
     struct RequestSnapshot {

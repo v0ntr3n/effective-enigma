@@ -67,10 +67,18 @@ struct DestinyAndCopyRewardsDb {
 fn db() -> &'static DestinyAndCopyRewardsDb {
     static DB: OnceLock<DestinyAndCopyRewardsDb> = OnceLock::new();
     DB.get_or_init(|| {
-        let mut dec = flate2::read::ZlibDecoder::new(DESTINY_COPY_REWARDS_ZLIB);
-        let mut raw = String::new();
-        dec.read_to_string(&mut raw)
-            .expect("valid destiny_and_copy_rewards.tsv.zlib");
+        let owned_fallback;
+        let raw: &str =
+            if let Some(baked) = crate::baked_tables::baked_destiny_and_copy_rewards_tsv() {
+                baked
+            } else {
+                let mut dec = flate2::read::ZlibDecoder::new(DESTINY_COPY_REWARDS_ZLIB);
+                let mut buf = String::new();
+                dec.read_to_string(&mut buf)
+                    .expect("valid destiny_and_copy_rewards.tsv.zlib");
+                owned_fallback = buf;
+                &owned_fallback
+            };
 
         let mut destiny_by_id = BTreeMap::new();
         let mut destiny_first_id = 1002i32;

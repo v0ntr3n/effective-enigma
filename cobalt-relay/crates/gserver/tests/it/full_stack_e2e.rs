@@ -1,11 +1,8 @@
-#![forbid(unsafe_code)]
 //! End-to-End full-stack integration test suite for `gserver`:
 //! HTTP MAPI / Guest Auth + Cookie `102`, 28-step `MainTown` bootstrap + Lua schema checks,
 //! 2-client concurrent multiplayer town/chat/GM pushes, full gameplay loop, and WAL restart recovery.
 
-mod common;
-
-use common::*;
+use crate::common::*;
 use gserver::{DaemonConfig, RunningServer};
 use gserver_http::JsonValue;
 use gserver_protocol::{amf3, zlib_decompress, Value};

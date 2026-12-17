@@ -1,14 +1,30 @@
 //! Compact runtime loader for authentic `hero.db` + `timeMachine_hero.db` skill entries
 //! and `skill.db` validated skill IDs unpacked from `gserver_tables.bin.z`.
 
-use std::sync::{LazyLock, OnceLock};
+use std::sync::OnceLock;
 
-use crate::hero_skills::HeroSkillEntry;
+/// Authentic hero skill configuration row extracted from `timeMachine_hero.db` (`HeroReader.lua`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct HeroSkillEntry {
+    pub htid: u32,
+    pub name_vi: &'static str,
+    pub prototype_htid: u32,
+    pub country: u8,
+    pub init_quality: u8,
+    pub is_protagonist: bool,
+    pub is_show: bool,
+    pub com_atk: Option<u32>,
+    pub angry_atk: Option<u32>,
+    pub awake_com_atk: Option<u32>,
+    pub awake_angry_atk: Option<u32>,
+    pub tray_gold_htid: u32,
+    pub gild_gold_htid: u32,
+}
 
 static HERO_SKILL_VEC: OnceLock<Vec<HeroSkillEntry>> = OnceLock::new();
 static VALIDATED_SKILL_VEC: OnceLock<Vec<u32>> = OnceLock::new();
 
-fn parse_hero_skills(raw: &'static str) -> Vec<HeroSkillEntry> {
+pub fn parse_hero_skills(raw: &'static str) -> Vec<HeroSkillEntry> {
     let mut out = Vec::with_capacity(960);
     for line in raw.lines() {
         if line.is_empty() {
@@ -39,44 +55,35 @@ fn parse_hero_skills(raw: &'static str) -> Vec<HeroSkillEntry> {
     out
 }
 
-fn parse_validated_skill_ids(raw: &str) -> Vec<u32> {
+pub fn parse_validated_skill_ids(raw: &str) -> Vec<u32> {
     raw.lines()
         .filter_map(|s| s.trim().parse::<u32>().ok())
         .collect()
 }
 
-pub(crate) fn hydrate_from_sections(hero_skills_raw: &'static str, validated_skills_raw: &str) {
+pub fn hydrate_from_sections(hero_skills_raw: &'static str, validated_skills_raw: &str) {
     let _ = HERO_SKILL_VEC.get_or_init(|| parse_hero_skills(hero_skills_raw));
     let _ = VALIDATED_SKILL_VEC.get_or_init(|| parse_validated_skill_ids(validated_skills_raw));
 }
 
-fn hero_skill_vec() -> &'static Vec<HeroSkillEntry> {
+pub fn hero_skill_entries_slice_with(ensure_hydrated: fn()) -> &'static [HeroSkillEntry] {
     if let Some(v) = HERO_SKILL_VEC.get() {
-        return v;
+        return v.as_slice();
     }
-    crate::ensure_core_tables_hydrated();
-    HERO_SKILL_VEC.get().expect("HERO_SKILL_VEC hydrated")
+    ensure_hydrated();
+    HERO_SKILL_VEC
+        .get()
+        .expect("HERO_SKILL_VEC hydrated")
+        .as_slice()
 }
 
-fn validated_skill_vec() -> &'static Vec<u32> {
+pub fn validated_skill_ids_slice_with(ensure_hydrated: fn()) -> &'static [u32] {
     if let Some(v) = VALIDATED_SKILL_VEC.get() {
-        return v;
+        return v.as_slice();
     }
-    crate::ensure_core_tables_hydrated();
+    ensure_hydrated();
     VALIDATED_SKILL_VEC
         .get()
         .expect("VALIDATED_SKILL_VEC hydrated")
+        .as_slice()
 }
-
-pub(crate) fn hero_skill_entries_slice() -> &'static [HeroSkillEntry] {
-    hero_skill_vec().as_slice()
-}
-
-pub(crate) fn validated_skill_ids_slice() -> &'static [u32] {
-    validated_skill_vec().as_slice()
-}
-
-pub static HERO_SKILL_ENTRIES: LazyLock<&'static [HeroSkillEntry]> =
-    LazyLock::new(hero_skill_entries_slice);
-
-pub static VALIDATED_SKILL_IDS: LazyLock<&'static [u32]> = LazyLock::new(validated_skill_ids_slice);

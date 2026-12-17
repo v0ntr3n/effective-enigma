@@ -351,11 +351,13 @@ gclient::AppConfig parseArgs(const std::vector<std::string>& args) {
         else if (takeValue(i, arg, "--entry-script", val))    cfg.entryScript = val;
         else if (takeValue(i, arg, "--width", val))           parseBoundedInt(val, 320, 7680, cfg.windowWidth);
         else if (takeValue(i, arg, "--height", val))          parseBoundedInt(val, 240, 4320, cfg.windowHeight);
-        else if (takeValue(i, arg, "--devtools-port", val)) {
+        else if (takeValue(i, arg, "--devtools-port", val) || takeValue(i, arg, "--ui-devtools-port", val)) {
             if (val == "0" || val == "auto") cfg.devtoolsPort = 0;
             else parseBoundedInt(val, 1, 65535, cfg.devtoolsPort);
         }
-        else if (takeValue(i, arg, "--devtools-port-file", val)) cfg.devtoolsPortFile = val;
+        else if (takeValue(i, arg, "--devtools-port-file", val) || takeValue(i, arg, "--ui-devtools-port-file", val)) {
+            cfg.devtoolsPortFile = val;
+        }
         else if (takeBoolFlag(arg, "--mute", cfg.muteAudio)) {}
         else if (takeBoolFlag(arg, "--validate-assets", cfg.validateAssetsOnly)) {}
         else if (takeBoolFlag(arg, "--skip-hotupdate", cfg.skipHotupdate)) {}

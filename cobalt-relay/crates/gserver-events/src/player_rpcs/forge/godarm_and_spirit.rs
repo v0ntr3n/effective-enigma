@@ -273,16 +273,20 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 })
                 .unwrap_or((1, 0, 205_001));
             let spirit_coin_exp = if is_one_key {
-                let up_levels = match parse_optional_positive_u32(arg_val(req, 1), "invalid_spirit_exp") {
-                    Ok(Some(n)) => n.clamp(1, 149),
-                    Ok(None) => 1,
-                    Err(code) => return rpc_err(code),
-                };
+                let up_levels =
+                    match parse_optional_positive_u32(arg_val(req, 1), "invalid_spirit_exp") {
+                        Ok(Some(n)) => n.clamp(1, 149),
+                        Ok(None) => 1,
+                        Err(code) => return rpc_err(code),
+                    };
                 let curve_id = gserver_player::PlayerProfile::spirit_exp_curve_id(item_tid);
                 if let Some(curve) = gserver_data::authentic_exp_curve(curve_id) {
                     let target_lv = prev_lv.saturating_add(up_levels).min(curve.max_level());
                     let cur_floor = prev_exp.max(curve.total_exp_for_level(prev_lv));
-                    curve.total_exp_for_level(target_lv).saturating_sub(cur_floor).max(1)
+                    curve
+                        .total_exp_for_level(target_lv)
+                        .saturating_sub(cur_floor)
+                        .max(1)
                 } else {
                     u64::from(up_levels) * 1_000
                 }
