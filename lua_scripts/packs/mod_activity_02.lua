@@ -609,7 +609,7 @@ ret.vipExp)end local timeFinished=function()if self.delay_timer then g.timerMana
 =nil end if ret.voucherNum and ret.voucherNum>0 then g.alertManager:showAlert(lang("translate_2672"),function(...)end,
 lang("friend_18"),nil,lang("ui_2568"),lang("friend_20"),true)return end if#rewardDataTable>0 then g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,
 rewardDataTable)else g.alertSuspend:showAlert(lang("qw_33"))end sendNotification(g.noteConst.NOTE_EIGHT_YERAS_PAGE_CHANGE)
-g.actEightYearsRedManager:updateRedPoint()end self.delay_timer=g.timerManager:addTimer(1,nil,timeFinished,1)end function
+g.actEightYearsRedManager:updateRedPoint()end self.delay_timer=g.timerManager:addTimer(0.01,nil,timeFinished,1)end function
 getTimeStrBySec(self,pSec)local timeTable=g.timeUtil:getDateByTime(pSec)local str=string.format(lang("translate_3757"),
 timeTable.year,timeTable.month,timeTable.day,timeTable.hour,timeTable.min,timeTable.sec)return str end function dataTip(
 self,pStr,pData)if g.openTest then return end local stackInfo="\n\t"..string.trim(string.split(debug.traceback("",2),

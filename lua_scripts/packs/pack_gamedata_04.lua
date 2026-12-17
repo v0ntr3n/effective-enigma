@@ -175,7 +175,7 @@ nil end if b.voucher and b.voucher>0 then g.alertManager:showAlert(lang("transla
 _robGrainRechargeReader:getRowById(1)g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,c.reward)g.
 rewardManager:addRewardsByFixTb(c.reward,false)a._cardEndTime=g.timeUtil:getToday0AmTimeStamp(g.timeManager:
 getServerTime())+c.last_time a:weekCardBenefits()sendNotification(g.noteConst.
-NOTE_LEGION_CROSS_FREIGHT_REFRESH_DAILY_REMAINNUM)end a.delay_timer=g.timerManager:addTimer(1,nil,c,1)end function
+NOTE_LEGION_CROSS_FREIGHT_REFRESH_DAILY_REMAINNUM)end a.delay_timer=g.timerManager:addTimer(0.01,nil,c,1)end function
 payCallback(a,b)if b.id==30 then a:payWeekCardCallback(b)return end if b.voucher and b.voucher>0 then else a.
 _rechargeNum=a._rechargeNum+1 if a._remainNum then local c=a._remainNum.specialFreight or 0 a._remainNum.specialFreight=
 c+1 end local d=g.databaseManager.legionCrossFreightRechargeReader:getRowById(b.id)local e=d.reward for f,h in ipairs(e)
@@ -185,7 +185,7 @@ voucher and b.voucher>0 then g.alertManager:showAlert(lang("translate_2672"),fun
 lang("ui_2568"),lang("friend_20"),true)return end local c=g.databaseManager.legionCrossFreightRechargeReader:getRowById(
 1).reward g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,c)sendNotification(g.noteConst.
 NOTE_LEGION_CROSS_FREIGHT_REFRESH_SHOP)sendNotification(g.noteConst.NOTE_LEGION_CROSS_FREIGHT_REFRESH_DAILY_REMAINNUM)
-end a.delay_timer=g.timerManager:addTimer(1,nil,i,1)end _B(_M,"freightSuccessCallback",6713,"autoDepartTreasureCart",
+end a.delay_timer=g.timerManager:addTimer(0.01,nil,i,1)end _B(_M,"freightSuccessCallback",6713,"autoDepartTreasureCart",
 6473,"enterScene",4748,"leaveScene",3900,"checkErrorStr",6685,"getTimeStrBySec",5337,"_onTimerHandler",2,
 "_onTimerComplete",1744,"dataTip",6899)end)_R("game/gamedata/LegionCrossServerAdapterData",function(...)module(...,_SC
 "BindableData",_PS)LegionCrossServerProxy=_RM"legionCrossServer.LegionCrossServerProxy"LegionCrossServerConst=_RC
@@ -2036,7 +2036,7 @@ timeManager:getServerTime(),uname=g.mainData.userdata.uname,_type=b.id=="1"and"a
 mainData.unifyWorldData:getMyCountryId(),})g.alertSuspend:showAlert(str)local c=a:getBuyNumTab()local d={}for e,f in
 pairs(c)do local h=f if tonumber(e)==tonumber(b.id)then h=h+1 end d[e]=h end info.va_buy=d info.flag_for_client=(not
 info.flag_for_client)and true or false a:setInfo(info)sendNotification(g.unifyWorldConst.UNIFY_WORLD_REFRESH_BUY_TIMES)
-end a.delay_timer=g.timerManager:addTimer(1,nil,c,1)end function useVoucher(a,b)if not a:unifyWorldIsOpen()then Logger.
+end a.delay_timer=g.timerManager:addTimer(0.01,nil,c,1)end function useVoucher(a,b)if not a:unifyWorldIsOpen()then Logger.
 showWarning("一统天下未开启！")return false end g.network:sendMsg(g.netConst.CS_UNIFY_WORLD_USE_VOUCHER,function(a,b)end,{b})end
 function getGrainData(a)local b=a:getInfo().unify_food local c=g.mainData.unifyWorldData:getDbConfigData()local d=c.
 grain_replay[1][1]local e=c.grain_replay[1][2]local f=a:getInfo().unify_food_time local h=g.timeManager:getServerTime()

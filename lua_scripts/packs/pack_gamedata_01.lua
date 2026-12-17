@@ -1614,7 +1614,7 @@ and b.voucher>0 then g.alertManager:showAlert(lang("translate_2672"),function(..
 "ui_2568"),lang("friend_20"),true)return end local c=g.databaseManager_TM.legionCrossFreightRechargeReader:getRowById(1).reward
 g.moduleManager.open(g.panelNameConst_TM.gainItemListInfoPanel,c)sendNotification(g.noteConst_TM.NOTE_LEGION_CROSS_FREIGHT_REFRESH_SHOP)
 sendNotification(g.noteConst_TM.NOTE_LEGION_CROSS_FREIGHT_REFRESH_DAILY_REMAINNUM)end a.delay_timer=g.timerManager:addTimer(
-1,nil,i,1)end _BT(_M,"freightSuccessCallback",6713,"autoDepartTreasureCart",6473)_B(_M,"enterScene",4748,"leaveScene",
+0.01,nil,i,1)end _BT(_M,"freightSuccessCallback",6713,"autoDepartTreasureCart",6473)_B(_M,"enterScene",4748,"leaveScene",
 3900,"checkErrorStr",6685,"getTimeStrBySec",5337,"_onTimerHandler",2,"_onTimerComplete",1744,"dataTip",6899)end)_R(
 "game/game_TM/gamedata_TM/LegionCrossServerData",function()return function(...)module(...,seeall("core.BindableData"),
 package.seeall)LegionCrossServerConst=require("game.game_TM.consts_TM.LegionCrossServerConst")FormationTipUtil=require(
@@ -1992,7 +1992,7 @@ _pushBuySuccessHandler(a,b)local c=function()if a.delay_timer then g.timerManage
 "friend_18"),nil,lang("ui_2568"),lang("friend_20"),true)return end if tonumber(b.id)~=30 then a.chargeConfig=a:getChargeData()
 g.rewardManager_TM:addRewardsByFixTb(a.chargeConfig[tonumber(b.id)].charge_reward_content,false)g.moduleManager.open(g.panelNameConst_TM.gainItemListInfoPanel,
 a.chargeConfig[tonumber(b.id)].charge_reward_content)a:addGiftInfoBuyNumByID(b.id,1)else a.fund_high=true a:checkRPFun()end
-sendNotification(g.noteConst_TM.NOTE_TIME_MACHINE_PAY_CHANGE)end a.delay_timer=g.timerManager:addTimer(1,nil,c,1)end
+sendNotification(g.noteConst_TM.NOTE_TIME_MACHINE_PAY_CHANGE)end a.delay_timer=g.timerManager:addTimer(0.01,nil,c,1)end
 function methodName(a)return g.netConst_TM.CS_TIME_MACHINE_TRADER_GETINFO end function parseData(a,b)if type(b)~="table"
 then return end a.fund_exp=0 a.gift_info=a.gift_info or{}for c,d in pairs(b)do a[c]=d end a.fund_exp=tonumber(a.fund_exp)
 or 0 a.fundLv=0 a:setFundLevel()a:checkRPFun()a:push2FixedTimeRefreshData()end function fixedTimeRefreshData(a)a:resetState()
@@ -2283,7 +2283,7 @@ _pushBuySuccessHandler(a,b)local c=function()if a.delay_timer then g.timerManage
 b.all_buy_num)a:setSelfBuyArray(b.day)local c=a.config.recharge_id local d=g.databaseManager.allServersGiftReader:getRowById(
 c[b.day]).buy_reward g.rewardManager:addRewardsByFixTb(d,false)g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,
 d)sendNotification(g.noteConst.NOTE_ALL_SERVER_GIFT_RECHARGE_REFRESH)a:updataRedPoint()end a.delay_timer=g.timerManager:addTimer(
-1,nil,c,1)end function methodName(a)return g.netConst.CS_ACTIVITY_ALLSERVERGIFT_GETINFO end function toString(a)return
+0.01,nil,c,1)end function methodName(a)return g.netConst.CS_ACTIVITY_ALLSERVERGIFT_GETINFO end function toString(a)return
 "ActAllServerGiftData"end function parseData(a,b)if type(b)~="table"then return end local c=g.festivalManager and g.festivalManager:getDb(
 g.festivalConst.ACTIVITY_ALLSERVER_GIFT)or nil if not c then return end a:push2FixedTimeRefreshData()a.free=b.free a.all_buy_reward
 =b.all_buy_reward a.all_buy_limit_reward=b.all_buy_limit_reward a.buy=b.buy a.task={}for d,e in pairs(type(b.task)==
@@ -2345,7 +2345,7 @@ then g.timerManager:removeTimer(a.delay_timer)end a.delay_timer=nil if b.voucher
 lang("translate_2672"),function(...)end,lang("friend_18"),nil,lang("ui_2568"),lang("friend_20"),true)return end g.mainData.userdata:addVipExp(
 b.vipExp)a.passId=b.id local c=g.databaseManager.actBattlePassOptionalReader:getRowById(a.passId)local d=c["buy_reward"]
 g.rewardManager:addRewardsByFixTb(d,false)g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,d,true)a:updateRedPoint()
-end a.delay_timer=g.timerManager:addTimer(1,nil,c,1)end function methodName(a)return g.netConst.CS_ACTIVITY_BATTLE_PASS_GETINFO
+end a.delay_timer=g.timerManager:addTimer(0.01,nil,c,1)end function methodName(a)return g.netConst.CS_ACTIVITY_BATTLE_PASS_GETINFO
 end function parseData(a,b)if b=="not open"then a.notOpen=true return end if b=="cfg error"then a.cfgError=true return
 end if type(b)~="table"then return end a.passId=tonumber(b["pass_id"])a.passScore=b["pass_score"]a.passInfo=b[
 "pass_info"]if not hasNotification(g.act4YearConst.ADD_SCORE,a)then regNotification(g.act4YearConst.ADD_SCORE,a.addScore,
@@ -2456,13 +2456,13 @@ end a.delay_timer=nil if b.currencyNum then a.rechargeSum=a.rechargeSum+b.curren
 then g.alertManager:showAlert(lang("translate_2672"),function(...)a.canDayPreBuy=false end,lang("friend_18"),nil,lang(
 "ui_2568"),lang("friend_20"),true)return end g.alertSuspend:showAlert(lang("qw_33"))g.mainData.userdata:addVipExp(b.vipExp)
 a:setCanGetArray(b.canRec)a.canDayPreBuy=false a.tomorrow=b.dayPreBuyTomorrow sendNotification(g.noteConst.NOTE_DAILY_REFRESH)
-end a.delay_timer=g.timerManager:addTimer(1,nil,c,1)end function _pushBuySuccessHandler(a,b)local c=function()if a.delay_timer
+end a.delay_timer=g.timerManager:addTimer(0.01,nil,c,1)end function _pushBuySuccessHandler(a,b)local c=function()if a.delay_timer
 then g.timerManager:removeTimer(a.delay_timer)end a.delay_timer=nil if b.currencyNum then a.rechargeSum=(tonumber(a.rechargeSum)
 or 0)+(tonumber(b.currencyNum)or 0)if a.buyArray and a.rechargePointRec then a:setRechargePointData()end end if b.voucher
 then g.alertManager:showAlert(lang("translate_2672"),function(...)end,lang("friend_18"),nil,lang("ui_2568"),lang(
 "friend_20"),true)return end g.mainData.userdata:addVipExp(b.vipExp)a:setGetArray(b.id)g.rewardManager:addRewardsByFixTb(
 b.reward,false)g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,b.reward)sendNotification(g.noteConst.NOTE_DAILY_REFRESH)
-end a.delay_timer=g.timerManager:addTimer(1,nil,c,1)end function setRechargePointData(a)local b=a.buyArray[5]g.util.dump(
+end a.delay_timer=g.timerManager:addTimer(0.01,nil,c,1)end function setRechargePointData(a)local b=a.buyArray[5]g.util.dump(
 a.rechargeSum,"rechargeSumrechargeSumrechargeSum")for c,d in ipairs(a.rechargePointRec)do g.util.dump(b[c].point,
 "static_data[i].pointstatic_data[i].pointstatic_data[i].point")if a.rechargeSum>=b[c].point and d==1 then a.rechargePointRec[
 c]=2 end end g.util.dump(a.rechargePointRec,"rechargePointRecrechargePointRecrechargePointRec")end function methodName(a)
@@ -2536,7 +2536,7 @@ then g.timerManager:removeTimer(a.delay_timer)end a.delay_timer=nil if b.voucher
 lang("translate_2672"),function(...)end,lang("friend_18"),nil,lang("ui_2568"),lang("friend_20"),true)return end local cfg=a:getChargeItemInfo()local row=cfg[tonumber(b.id)]local rw=row and row.charge_reward_content or{}g.mainData.userdata:addVipExp(
 b.vipExp)g.rewardManager:addRewardsByFixTb(rw,false)g.moduleManager.open(
 g.panelNameConst.gainItemListInfoPanel,rw)a:setBuyList(b.id)
-sendNotification(g.noteConst.NOTE_DAILYFUNDRAW_CHARGE_CHANGE)end a.delay_timer=g.timerManager:addTimer(1,nil,c,1)end _B(
+sendNotification(g.noteConst.NOTE_DAILYFUNDRAW_CHARGE_CHANGE)end a.delay_timer=g.timerManager:addTimer(0.01,nil,c,1)end _B(
 _M,"fixedTimeRefreshData",2)end)_R("game/gamedata/ActDailyFundDrawData",function(...)module(...,_SC"BindableData",_PS)_B(
 _M,"ctor",1435)function methodName(a)return g.netConst.CS_DAILYFUNDRAW_GETSIGNINFO end function parseData(a,b)g.util.dump(
 b,"CS_DAILYFUNDRAW_GETSIGNINFOCS_DAILYFUNDRAW_GETSIGNINFO==========")a:push2FixedTimeRefreshData()if type(b)~="table"
@@ -2594,7 +2594,7 @@ _pushBuySuccessHandler(a,b)local c=function()if a.delay_timer then g.timerManage
 "friend_18"),nil,lang("ui_2568"),lang("friend_20"),true)return end local c={}for d,e in ipairs(a:getAllBuyArray())do if tonumber(
 b.id)==tonumber(e.id)then c=e.reward break end end g.mainData.userdata:addVipExp(b.vipExp)g.rewardManager:addRewardsByFixTb(
 c,false)g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,c)a:setRewardNum(b.id)sendNotification(g.noteConst.NOTE_DAILYGIFTBAG_INFO_CHANGE)
-end a.delay_timer=g.timerManager:addTimer(1,nil,c,1)end function fixedTimeRefreshData(a)a:resetState()for b,c in ipairs(
+end a.delay_timer=g.timerManager:addTimer(0.01,nil,c,1)end function fixedTimeRefreshData(a)a:resetState()for b,c in ipairs(
 a.buyArray)do if a.getReward[tostring(c.id)]and c.refresh_type==1 then a.getReward[tostring(c.id)]=0 end end
 sendNotification(g.noteConst.NOTE_DAILYGIFTBAG_INFO_CHANGE)end _B(_M,"isFunctionOpen",540,"isOpen",102)function
 getOpenSwitchEnums(a)return{g.openSwitchConst.NODE_220}end end)_R("game/gamedata/ActDoubleGiftData",function(...)module(
@@ -2619,7 +2619,7 @@ end a.delay_timer=nil if b.voucher then g.alertManager:showAlert(lang("translate
 "friend_18"),nil,lang("ui_2568"),lang("friend_20"),true)return end g.mainData.userdata:addVipExp(b.exp)a:resetBuySt(
 tonumber(b.index)+1)a.total_score=b.integral_num or a.total_score a.total_pay=b.gold_num or a.total_pay g.rewardManager:addRewardByFixSingleData(
 b.reward,false)g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,{b.reward})sendNotification(g.noteConst.NOTE_DOUBLEGIFT_REFRESH)
-end a.delay_timer=g.timerManager:addTimer(1,nil,c,1)end function resetBuySt(a,b)if a.gift_data[b]then a.gift_data[b]:setBuySt(
+end a.delay_timer=g.timerManager:addTimer(0.01,nil,c,1)end function resetBuySt(a,b)if a.gift_data[b]then a.gift_data[b]:setBuySt(
 true)end end function checkRpNode1(a)if not a:isOpen(true)then return false end return false end end)_R(
 "game/gamedata/ActEightYearsData",function()return function(...)module(...,seeall("core.BindableData"),package.seeall)
 ActEightYearsBaseData=require("game.modules.activity.actEightYears.actEightYearsInfo.ActEightYearsBaseData")
@@ -2679,7 +2679,7 @@ end a.delay_timer=nil if b.voucher then g.alertManager:showAlert(lang("translate
 c.voucher=b.voucher c.flag_for_client=not c.flag_for_client a:setInfo(c)end,lang("friend_18"),nil,lang("ui_2568"),lang(
 "friend_20"),true)return end g.mainData.userdata:addVipExp(b.vipExp)g.rewardManager:addRewardsByFixTb(b.reward,false)g.moduleManager.open(
 g.panelNameConst.gainItemListInfoPanel,b.reward)local c=a:getInfo()c.va_buy=b.va_buy c.flag_for_client=not c.flag_for_client
-a:setInfo(c)end a.delay_timer=g.timerManager:addTimer(1,nil,c,1)end end)_R("game/gamedata/ActGrowUpData",function(...)
+a:setInfo(c)end a.delay_timer=g.timerManager:addTimer(0.01,nil,c,1)end end)_R("game/gamedata/ActGrowUpData",function(...)
 module(...,_SC"BindableData",_PS)growUpData={}function toString(a)return"ActGrowUpData"end function methodName(a)return
 g.netConst.CS_ACTIVITY_GROW_UP_GETINFO end function parseData(a,b)Logger.showInfo("ActGrowUpData--%s",b)a.growUpData=b
 end function showRedPoint(a)local b=g.databaseManager.activityReader:getNodeIdById(g.activityConst.ACTIVITY_2)if not g.mainData.openSwitchData:isAlreadyOpen(

@@ -12,7 +12,7 @@ a.edict_high_status=true elseif tonumber(b.id)==5 then a.edict_rare_status=true 
 edict_high_status=true a.edict_rare_status=true a.edict_all_status=true local c=a.fdb and a.fdb["battlePass_buy_score"]if c then g.
 rewardManager:addRewardsByFixTb(c,false)g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,c,true)end else
 sendNotification(g.noteConst.NOTE_NINE_YERAS_GIFT_REFRESH,b.id)end sendNotification(g.noteConst.
-NOTE_NINE_YERAS_ITEM_REFRESH)end a.delay_timer=g.timerManager:addTimer(1,nil,c,1)end function _updateTaskHandler(a,b)if
+NOTE_NINE_YERAS_ITEM_REFRESH)end a.delay_timer=g.timerManager:addTimer(0.01,nil,c,1)end function _updateTaskHandler(a,b)if
 a.taskData then local c=a:getTaskReader()for d,e in pairs(b)do for f,h in pairs(e)do a.taskData[f].rate=h if a.taskData[
 f].status==1 and a.taskData[f].rate>=c[tonumber(f)].taskGoal then a.taskData[f].status=2 a:updateRedPoint()end end end
 sendNotification(g.noteConst.NOTE_NINE_YERAS_ITEM_REFRESH)sendNotification(g.noteConst.NOTE_NINE_YERAS_RED_POINT_REFRESH
@@ -219,7 +219,7 @@ delay_timer=nil if b.voucher then g.alertManager:showAlert(lang("translate_2672"
 ,lang("ui_2568"),lang("friend_20"),true)return end g.mainData.userdata:addVipExp(b.vipExp)a.info=b.info a:
 setQuarterAttrMap()g.mainData.heroFormationData:updateState()FormationTipUtil:showFcTip()sendNotification(g.noteConst.
 ACT_QUARTER_REFRESH)g.actRedPointManager.rpNodes[g.activityConst.ACTIVITY_67]:clearState()g.actRedPointManager:
-setActBtnRp(g.activityConst.ACTIVITY_67)end a.delay_timer=g.timerManager:addTimer(1,nil,c,1)end function
+setActBtnRp(g.activityConst.ACTIVITY_67)end a.delay_timer=g.timerManager:addTimer(0.01,nil,c,1)end function
 setQuarterAttrMap(a)a.quarter_attr_map={}if not a:actQuarterIsOpen()then return end if not a:actQuarterIsActive()then
 return end local b=a:getDbData()[1].attr for c,d in ipairs(b)do local e=g.databaseManager.herogiftReader:getRowById(d).
 attri_ids a:addQuarterAttr(e)end end function addQuarterAttr(a,b)if(not b)or(#b<=0)then return end for c,d in ipairs(b)
@@ -761,7 +761,7 @@ showAlert(lang("translate_2672"),function(...)a.recharge=true end,lang("friend_1
 ),true)return end g.mainData.userdata:addVipExp(b.vipExp)g.rewardManager:addRewardsByFixTb(b.reward,false)g.
 moduleManager.open(g.panelNameConst.gainItemListInfoPanel,b.reward)a.recharge=true a:getCurProy():updateTaskNum()if b.
 quarterInfo then g.mainData.actQuarterData:setQuarterData(b.quarterInfo)sendNotification(g.noteConst.ACT_QUARTER_REFRESH
-)end end a.delay_timer=g.timerManager:addTimer(1,nil,c,1)end function getCurProy(a)return a[a._proxyField]end function
+)end end a.delay_timer=g.timerManager:addTimer(0.01,nil,c,1)end function getCurProy(a)return a[a._proxyField]end function
 setVaScore(a,b)a.vaScore[tostring(b)]=true end function getVaScore(a)return a.vaScore or{}end function setVaTask(a,b)a.
 vaTask[tostring(b)]=true end function getVaTask(a)return a.vaTask or{}end function setTaskNum(a,b)a.taskNum=b end
 function getTaskNum(a)if a._taskNumDefaultTable then return type(a.taskNum)=="table"and a.taskNum or{}end return
@@ -835,7 +835,7 @@ spendManager:spendByInfo(g.priceTypeConst.GOLD,j)end a._testBuyRecord[b]=c end f
 g.alertManager:showAlert(lang("translate_2672"),function(...)end,lang("friend_18"),nil,lang("ui_2568"),lang("friend_20")
 ,true)return end g.mainData.userdata:addVipExp(b.vipExp)local c=tonumber(b.id)local d=a:getWareData(SHOP_ACTIVITY,c).
 reward g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,d)a:refreshExchangeCoinNum()a:buyReward(SHOP_ACTIVITY
-,c,1)sendNotification(g.noteConst.NOTE_ACTIVE_TASK_SHOP_REFRESH_SHOP)end a.delay_timer=g.timerManager:addTimer(1,nil,c,1
+,c,1)sendNotification(g.noteConst.NOTE_ACTIVE_TASK_SHOP_REFRESH_SHOP)end a.delay_timer=g.timerManager:addTimer(0.01,nil,c,1
 )end end)_R("game/gamedata/ActiveTaskShopTaskData",function(...)module(...,_SC"BindableData",_PS)TASK_DAILY=1 TASK_ACT=2
 STATE_UNDONE=1 STATE_DONE=2 STATE_RECEIVED=3 function ctor(a)super.ctor(a)Logger.showTrace("ActiveTaskShopTaskData初始化")a
 .rewardReceiveState={}a.rewardReceiveState[TASK_DAILY]={}a.rewardReceiveState[TASK_ACT]={}regNotification(g.noteConst.
@@ -1075,7 +1075,7 @@ c=function()if a.delay_timer then g.timerManager:removeTimer(a.delay_timer)end a
 voucherNum>0 then g.alertManager:showAlert(lang("translate_2672"),function(...)end,lang("friend_18"),nil,lang("ui_2568")
 ,lang("friend_20"),true)return end a._data.fund_high=true g.mainData.userdata:addVipExp(b.vipExp)a._data.charge_num=b.
 charge_num g.alertSuspend:showAlert(lang("translate_4330"))sendNotification(g.noteConst.
-NOTE_ACTIVITY_COUNSELLORXILIAN_ACT_REFRESH_FUN_RECHARGE)a:refreshRedpoint()end a.delay_timer=g.timerManager:addTimer(1,
+NOTE_ACTIVITY_COUNSELLORXILIAN_ACT_REFRESH_FUN_RECHARGE)a:refreshRedpoint()end a.delay_timer=g.timerManager:addTimer(0.01,
 nil,c,1)end function _pushBuySuccessHandler(a,b)local c=function()if a.delay_timer then g.timerManager:removeTimer(a.
 delay_timer)end a.delay_timer=nil local c=tostring(b.id)a._data.gift_list[c]=(a._data.gift_list[c]or 0)+1 if b.
 voucherNum and b.voucherNum>0 then g.alertManager:showAlert(lang("translate_2672"),function(...)end,lang("friend_18"),
@@ -1363,7 +1363,7 @@ userdata:addVipExp(b.vipExp)end local f=function()if a.delay_timer then g.timerM
 delay_timer=nil end if b.voucherNum and b.voucherNum>0 then g.alertManager:showAlert(lang("translate_2672"),function(...
 )end,lang("friend_18"),nil,lang("ui_2568"),lang("friend_20"),true)return end local e=d.charge_reward_content g.
 moduleManager.open(g.panelNameConst.gainItemListInfoPanel,e)sendNotification(g.noteConst.
-NOTE_ACTIVITY_FANTASYTREASURE_REFRESH,c)a:refreshRedpoint()end a.delay_timer=g.timerManager:addTimer(1,nil,f,1)end
+NOTE_ACTIVITY_FANTASYTREASURE_REFRESH,c)a:refreshRedpoint()end a.delay_timer=g.timerManager:addTimer(0.01,nil,f,1)end
 function checkErrorStr(a,b)local c={}if b==nil then g.alertSuspend:showAlert(lang("translate_3923"))return false else
 for d,e in ipairs(c)do end end if type(b)=="string"then if b=="no team"then g.alertSuspend:showAlert(lang(
 "translate_3840"))elseif b=="not open"or b=="close"then g.alertSuspend:showAlert(lang("ui_1718"))else g.alertSuspend:
@@ -1498,7 +1498,7 @@ refreshRedpoint()end function payCallback(a,b)if not(b.voucher and b.voucher>0)t
 delay_timer)a.delay_timer=nil end if b.voucher and b.voucher>0 then g.alertManager:showAlert(lang("translate_2672"),
 function(...)end,lang("friend_18"),nil,lang("ui_2568"),lang("friend_20"),true)return end local c=tonumber(b.id)local d=a
 :getRechargeData(c).charge_reward_content g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,d)
-sendNotification(g.noteConst.NOTE_ACTIVITY_HUNSHIXILIAN_ACT_REFRESH_RECHARGE)end a.delay_timer=g.timerManager:addTimer(1
+sendNotification(g.noteConst.NOTE_ACTIVITY_HUNSHIXILIAN_ACT_REFRESH_RECHARGE)end a.delay_timer=g.timerManager:addTimer(0.01
 ,nil,c,1)end function refreshRedpoint(a)if not a:isFunctionOpen()then return end local b=(a:isScoreBoxAvailable()or
 false)or(a:hasAvailableTaskReward()or false)sendNotification(g.menuConst.NOTE_MAIN_MENU_SHOW_RED_POINT,{key=g.menuConst.
 MAIN_MENU_ACTIVITY_HUNSHIXILIAN_ACT,isShow=b,isAct=true,})end end)_R("game/gamedata/ActivityJigsawData",function(...)
@@ -1811,7 +1811,7 @@ userdata:addVipExp(b.vipExp)end local f=function()if a.delay_timer then g.timerM
 delay_timer=nil end if b.voucherNum and b.voucherNum>0 then g.alertManager:showAlert(lang("translate_2672"),function(...
 )end,lang("friend_18"),nil,lang("ui_2568"),lang("friend_20"),true)return end if c>2 then local e=d.charge_reward_content
 g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,e)else g.alertSuspend:showAlert(lang("qw_33"))end
-sendNotification(g.noteConst.NOTE_ACTIVITY_SECRET_PASS_REFRESH)end a.delay_timer=g.timerManager:addTimer(1,nil,f,1)end
+sendNotification(g.noteConst.NOTE_ACTIVITY_SECRET_PASS_REFRESH)end a.delay_timer=g.timerManager:addTimer(0.01,nil,f,1)end
 function checkErrorStr(a,b)local c={}if b==nil then return false else for d,e in ipairs(c)do end end if type(b)==
 "string"then if b=="no team"then elseif b=="not open"or b=="close"then elseif b=="cfg error"then else end return false
 end return true end _B(_M,"getTimeStrBySec",5337,"_onTimerHandler",2,"_onTimerComplete",1744)function dataTip(a,b,c)if g

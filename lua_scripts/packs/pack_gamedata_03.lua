@@ -589,7 +589,7 @@ buyNum[tostring(ret.id)]+1 end if ret.voucher_num>0 then g.alertManager:showAler
 end,lang("friend_18"),nil,lang("ui_2568"),lang("friend_20"),true)return end local reward=self:getRechargeReward(
 tonumber(ret.id))g.rewardManager:addRewardsByFixTb(reward,false)g.moduleManager.open(g.panelNameConst.
 gainItemListInfoPanel,reward)g.mainData.userdata:addVipExp(ret.exp)sendNotification(g.noteConst.
-NOTE_CLEANBATTLE_CHARGE_CHANGE)end self.delay_timer=g.timerManager:addTimer(1,nil,timeFinished,1)end function
+NOTE_CLEANBATTLE_CHARGE_CHANGE)end self.delay_timer=g.timerManager:addTimer(0.01,nil,timeFinished,1)end function
 getRechargeReward(self,id)return g.databaseManager.clanBattleChargeReader:getRowById(id).charge_reward_content end
 function getRankReward(self,index)if self.reward and self.reward[index]then table.sort(self.reward[index],function(a,b)
 return tonumber(a.id)<tonumber(b.id)end)return self.reward[index]end self.reward={}local ids=g.databaseManager.
@@ -1956,7 +1956,7 @@ removeTimer(a.delay_timer)a.delay_timer=nil end if b.voucher and b.voucher>0 the
 _weeklyPlandbReader=g.databaseManager.halidomIdleWeeklyPlanReader:getRowById(1)g.rewardManager:addRewardsByFixTb(a.
 _weeklyPlandbReader.reward,false)g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,a._weeklyPlandbReader.
 reward)a.card_end_time=g.timeUtil:getToday0AmTimeStamp(g.timeManager:getServerTime())+a._weeklyPlandbReader.last_time a.
-fast_recv=a.fast_recv+a._weeklyPlandbReader.privilege1 end a.delay_timer=g.timerManager:addTimer(0.3,nil,c,1)end
+fast_recv=a.fast_recv+a._weeklyPlandbReader.privilege1 end a.delay_timer=g.timerManager:addTimer(0.01,nil,c,1)end
 function autoRecvReward(a,b)a.last_recv_time=b["last_recv_time"]a.last_calcu_time=b["last_calcu_time"]a.cur_reward=b[
 "remain_reward"]if a.isAutoRecvRewardTips then g.alertSuspend:showAlert(lang("translate_4493"))end end function
 methodName(a)return g.netConst.CS_HALIDOMCOLLECTION_GETINFO end function parseData(a,b)if type(b)~="table"then return
