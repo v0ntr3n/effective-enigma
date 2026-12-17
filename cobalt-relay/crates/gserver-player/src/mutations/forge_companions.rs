@@ -465,14 +465,21 @@ impl PlayerProfile {
         };
 
         let stone_tid = 10_014u32;
+        let univ_awake_tid = 305_001u32;
+        let univ_ratio = 2u32;
         let dup_tid = self.resolve_dup_tid(item_id, snap.item_template_id, first_dup);
         let mut avail_stone = self.inventory.count_by_template(stone_tid);
         let mut avail_copper = self.currency(CurrencyType::Copper);
         let mut avail_dups = self.count_unequipped_dups(item_id, dup_tid);
+        let mut avail_univ = if dup_tid == univ_awake_tid {
+            0
+        } else {
+            self.count_unequipped_dups(item_id, univ_awake_tid)
+        };
         let step_limit = if one_key { 10u32 } else { 1u32 };
 
-        let (mut steps, mut total_stones, mut total_dups, mut total_copper) =
-            (0u32, 0u32, 0u32, 0u64);
+        let (mut steps, mut total_stones, mut total_dups, mut total_univ, mut total_copper) =
+            (0u32, 0u32, 0u32, 0u32, 0u64);
         for offset in 0..step_limit {
             let Some((need_dup, need_stone, need_copper)) =
                 gserver_data::equip_progression::awake_progress_cost(quality, cur_p + offset)
@@ -489,13 +496,18 @@ impl PlayerProfile {
                 }
                 break;
             }
-            if avail_stone >= u64::from(need_stone) && avail_dups >= need_dup {
+            let use_dup = need_dup.min(avail_dups);
+            let missing_dup = need_dup - use_dup;
+            let need_univ = missing_dup.saturating_mul(univ_ratio);
+            if avail_stone >= u64::from(need_stone) && avail_univ >= need_univ {
                 avail_copper -= need_copper;
                 avail_stone -= u64::from(need_stone);
-                avail_dups -= need_dup;
+                avail_dups -= use_dup;
+                avail_univ -= need_univ;
                 total_copper = total_copper.saturating_add(need_copper);
                 total_stones = total_stones.saturating_add(need_stone);
-                total_dups = total_dups.saturating_add(need_dup);
+                total_dups = total_dups.saturating_add(use_dup);
+                total_univ = total_univ.saturating_add(need_univ);
                 steps += 1;
             } else {
                 if steps == 0 {
@@ -508,7 +520,7 @@ impl PlayerProfile {
                     }
                     return Err(PlayerError::InsufficientItemCount {
                         template_id: dup_tid,
-                        available: u64::from(avail_dups),
+                        available: u64::from(avail_dups + avail_univ / univ_ratio),
                         required: u64::from(first_dup),
                     });
                 }
@@ -528,6 +540,9 @@ impl PlayerProfile {
         }
         if total_dups > 0 {
             bag_deltas.merge(self.consume_unequipped_dups(item_id, dup_tid, total_dups)?);
+        }
+        if total_univ > 0 {
+            bag_deltas.merge(self.consume_unequipped_dups(item_id, univ_awake_tid, total_univ)?);
         }
         let (reinforce_level, progress_level) =
             self.mutate_item_and_finish(item_id, &mut bag_deltas, |it| {
