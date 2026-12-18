@@ -833,6 +833,8 @@ impl PlayerProfile {
             hero.awake_rank,
             hero.gold_rank,
         );
+        let db = gserver_data::progression_costs::progression_costs_db();
+        let db_base_htid = db.hero_base_htid(is_tm, target_htid);
         let lookup_htid = if is_protag {
             if target_htid % 2 == 1 {
                 1
@@ -841,10 +843,12 @@ impl PlayerProfile {
             }
         } else if gserver_data::mainline_hero_max_evolve_level(target_htid).is_some() {
             target_htid
+        } else if gserver_data::mainline_hero_max_evolve_level(db_base_htid).is_some() {
+            db_base_htid
         } else if let Some(tpl) = gserver_data::hero_by_htid(target_htid) {
             tpl.htid
         } else {
-            target_htid
+            db_base_htid
         };
         let has_curve = gserver_data::mainline_hero_max_evolve_level(lookup_htid).is_some();
 
@@ -921,7 +925,7 @@ impl PlayerProfile {
 
             let need_dup = usize::from(step.dup_hero_cnt);
             let base_dupe_htid =
-                gserver_data::hero_by_htid(target_htid).map_or(target_htid, |t| t.htid);
+                gserver_data::hero_by_htid(target_htid).map_or(db_base_htid, |t| t.htid);
             let mut step_dups = Vec::new();
             if need_dup > 0 {
                 let mut candidates: Vec<(u32, u32, u32, u32, u64)> = self
@@ -1043,42 +1047,8 @@ impl PlayerProfile {
         })
     }
 
-    pub fn upgrade_hero(&mut self, hid: u64, copper_cost: u64, now_ts: u64) -> Result<u32> {
-        let (cur_lv, cur_htid, is_protag) = {
-            let h = self
-                .heroes
-                .get(&hid)
-                .ok_or(PlayerError::HeroNotFound(hid))?;
-            (h.upgrade_level, h.htid, h.is_protagonist())
-        };
-        let red_target = if !is_protag {
-            gserver_data::hero_by_htid(cur_htid)
-                .filter(|tpl| cur_htid == tpl.htid && tpl.red_evolved_htid > 0)
-                .map(|tpl| tpl.red_evolved_htid)
-        } else {
-            None
-        };
-        let max_lv = if red_target.is_some() { 5u32 } else { 10u32 };
-        if cur_lv >= max_lv {
-            return Err(PlayerError::InvalidParameter(
-                "hero_max_upgrade_level".into(),
-            ));
-        }
-        let step_cost = copper_cost.saturating_mul(u64::from(cur_lv + 1));
-        if step_cost > 0 {
-            self.consume_currency(CurrencyType::Copper, step_cost, now_ts)?;
-        }
-        let h = self.heroes.get_mut(&hid).expect("verified");
-        let next = cur_lv.saturating_add(1);
-        if let Some(new_htid) = red_target.filter(|_| next >= 5) {
-            h.htid = new_htid;
-            h.upgrade_level = 0;
-        } else {
-            h.upgrade_level = next;
-        }
-        let out_lv = h.upgrade_level;
-        self.recalculate_fight_force();
-        self.bump_revision();
+    pub fn upgrade_hero(&mut self, hid: u64, _copper_cost: u64, now_ts: u64) -> Result<u32> {
+        let (out_lv, _, _, _) = self.upgrade_hero_db(hid, now_ts)?;
         Ok(out_lv)
     }
 
@@ -1130,34 +1100,8 @@ impl PlayerProfile {
     }
 
     pub fn awake_hero(&mut self, hid: u64, now_ts: u64) -> Result<(u32, u32, BagDelta)> {
-        if !self.heroes.contains_key(&hid) {
-            return Err(PlayerError::HeroNotFound(hid));
-        }
-        let mut delta = BagDelta::new();
-        let avail_10031 = self.inventory.count_by_template(10_031);
-        if avail_10031 < 5 {
-            return Err(PlayerError::InsufficientItemCount {
-                template_id: 10_031,
-                available: avail_10031,
-                required: 5,
-            });
-        }
-        self.consume_currency(CurrencyType::Copper, 10_000, now_ts)?;
-        delta.merge(self.remove_item_by_template_with_delta(10_031, 5)?.1);
-
-        let h = self.heroes.get_mut(&hid).expect("verified");
-        if h.awake_rank >= 5 && h.awake_level >= 9 {
-            return Err(PlayerError::InvalidParameter("hero_awake_max".into()));
-        }
-        h.awake_level += 1;
-        if h.awake_level >= 10 {
-            h.awake_level = 0;
-            h.awake_rank = h.awake_rank.saturating_add(1).min(5);
-        }
-        let res = (h.awake_rank, h.awake_level, delta);
-        self.recalculate_fight_force();
-        self.bump_revision();
-        Ok(res)
+        let (rank, lv, _, delta) = self.awake_hero_db(hid, now_ts)?;
+        Ok((rank, lv, delta))
     }
 
     pub fn set_hero_lock(&mut self, hid: u64, locked: bool) -> Result<()> {
@@ -1169,23 +1113,23 @@ impl PlayerProfile {
         Ok(())
     }
 
-    fn hero_star_stone_cost(pos: u32, star_level_idx: u32) -> u32 {
-        let t = star_level_idx / 5;
-        match pos {
-            1 => 1 + t,
-            2 => 2 + 2 * t,
-            3 => 2 + 3 * t,
-            4 => 3 + 3 * t,
-            5 | 6 => 4 + 4 * t,
-            7 => 5 + 5 * t,
-            _ => 6 + 6 * t,
-        }
+    fn hero_star_stone_cost(pos: u32, star_level_idx: u32) -> Option<u32> {
+        gserver_data::progression_costs::progression_costs_db().hero_star_cost(pos, star_level_idx)
     }
 
     pub fn upgrade_hero_star(
         &mut self,
         hid: u64,
         auto_steps: bool,
+        now_ts: u64,
+    ) -> Result<(u32, u32, BagDelta)> {
+        self.upgrade_hero_star_steps(hid, if auto_steps { 50 } else { 1 }, now_ts)
+    }
+
+    pub fn upgrade_hero_star_steps(
+        &mut self,
+        hid: u64,
+        max_steps: u32,
         _now_ts: u64,
     ) -> Result<(u32, u32, BagDelta)> {
         let h_ref = self
@@ -1196,7 +1140,7 @@ impl PlayerProfile {
         let mut remaining = self.inventory.count_by_template(15_005);
         let (mut total_needed, mut steps_done, mut first_need) = (0u32, 0u32, 0u32);
 
-        for _ in 0..(if auto_steps { 50 } else { 1 }) {
+        for _ in 0..max_steps.clamp(1, 200) {
             let (next_pos, cost_lv_idx, next_lv) = if cur_pos >= 8 {
                 (1, cur_lv, cur_lv.saturating_add(1))
             } else if cur_pos == 0 && cur_lv == 0 {
@@ -1208,7 +1152,12 @@ impl PlayerProfile {
                     cur_lv.max(1),
                 )
             };
-            let need = Self::hero_star_stone_cost(next_pos, cost_lv_idx);
+            let Some(need) = Self::hero_star_stone_cost(next_pos, cost_lv_idx) else {
+                if steps_done == 0 {
+                    return Err(PlayerError::InvalidParameter("hero_star_max".into()));
+                }
+                break;
+            };
             if steps_done == 0 {
                 first_need = need;
             }

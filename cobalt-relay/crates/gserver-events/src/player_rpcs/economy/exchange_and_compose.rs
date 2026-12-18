@@ -21,6 +21,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
         | "exchange.composeCounsellor"
         | "exchange.composeCounsellorEquip"
         | "exchange.composeSoulStone"
+        | "exchange.composeSoulStoneEquip"
         | "exchange.composeSoulJade"
         | "exchange.composeHeroLegend" => {
             let raw_id = arg_i64(req, 0).unwrap_or(0);
@@ -42,7 +43,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
             let Some(frag_tid) = u32::try_from(raw_id)
                 .ok()
                 .filter(|&tid| {
-                    PlayerProfile::resolve_item_frag_recipe(tid, Some(ds)).is_ok()
+                    PlayerProfile::resolve_item_frag_recipe_for(tid, is_tm, Some(ds)).is_ok()
                         && cur.inventory.count_by_template(tid) > 0
                 })
                 .or_else(|| {
@@ -53,7 +54,12 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                                 .get_by_gid(g)
                                 .map(|it| it.item_template_id)
                                 .filter(|&tid| {
-                                    PlayerProfile::resolve_item_frag_recipe(tid, Some(ds)).is_ok()
+                                    PlayerProfile::resolve_item_frag_recipe_for(
+                                        tid,
+                                        is_tm,
+                                        Some(ds),
+                                    )
+                                    .is_ok()
                                 })
                         })
                         .or_else(|| {
@@ -95,7 +101,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 return rpc_err("invalid_fragment_id");
             };
             let mat_ids = resolve_req_mat_ids(ctx.store, uid, req);
-            if PlayerProfile::resolve_item_frag_recipe(target_tid, Some(ds)).is_ok() {
+            if PlayerProfile::resolve_item_frag_recipe_for(target_tid, is_tm, Some(ds)).is_ok() {
                 return ctx.mutate_sync_bag_only(
                     |p| {
                         Ok((
@@ -317,7 +323,6 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 Ok(id) => id,
                 Err(code) => return rpc_err(code),
             };
-            let max_star = 30u32;
             ctx.mutate_sync(
                 |p| {
                     let cur_item = p.peek_item_anywhere(item_id).map(|(it, _)| it)?;
@@ -326,58 +331,34 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                         .get("star_level")
                         .and_then(PlayerJson::as_u64)
                         .unwrap_or(0) as u32;
+                    let db = gserver_data::progression_costs::progression_costs_db();
+                    let sched = db.schedule(is_tm, "arm_star", cur_item.item_template_id);
+                    let max_star = sched.map_or(30u32, |(m, _)| m.max_step);
                     if cur_lv >= max_star {
                         return Err(PlayerError::InvalidParameter("already_max_star".into()));
                     }
                     let target_step = (max_star - cur_lv).min(5);
                     let mut steps = 0u32;
-                    let mut total_copper = 0u64;
-                    let mut avail_copper = p.currency(CurrencyType::Copper);
-                    let mut avail_21 = p.inventory.count_by_template(10_021);
-                    let mut avail_22 = p.inventory.count_by_template(10_022);
-                    for s in 0..target_step {
-                        let c = u64::from(cur_lv + s + 1) * 10_000;
-                        if avail_21 < 15 {
-                            if steps == 0 {
-                                return Err(PlayerError::InsufficientItemCount {
-                                    template_id: 10_021,
-                                    required: 15,
-                                    available: avail_21,
-                                });
-                            }
-                            break;
-                        }
-                        if avail_22 < 5 {
-                            if steps == 0 {
-                                return Err(PlayerError::InsufficientItemCount {
-                                    template_id: 10_022,
-                                    required: 5,
-                                    available: avail_22,
-                                });
-                            }
-                            break;
-                        }
-                        if avail_copper < c {
-                            if steps == 0 {
-                                return Err(PlayerError::InsufficientCurrency {
-                                    currency: CurrencyType::Copper.vnsg2_key(),
-                                    available: avail_copper,
-                                    required: c,
-                                });
-                            }
-                            break;
-                        }
-                        avail_21 -= 15;
-                        avail_22 -= 5;
-                        avail_copper -= c;
-                        total_copper = total_copper.saturating_add(c);
-                        steps += 1;
-                    }
                     let mut delta = BagDelta::new();
-                    delta.merge(p.remove_item_by_template_with_delta(10_021, steps * 15)?.1);
-                    delta.merge(p.remove_item_by_template_with_delta(10_022, steps * 5)?.1);
-                    if total_copper > 0 {
-                        p.consume_currency(CurrencyType::Copper, total_copper, now_ts)?;
+                    for s in 0..target_step {
+                        let step_idx = cur_lv.saturating_add(s);
+                        let step_cost = sched
+                            .and_then(|(_, st)| st.get(step_idx as usize))
+                            .cloned()
+                            .unwrap_or_else(|| gserver_data::progression_costs::ProgressionStep {
+                                items: vec![(10_021, 15), (10_022, 5)],
+                                copper: 500_000,
+                                gold: 0,
+                                extra: Vec::new(),
+                            });
+                        match p.consume_progression_step(&step_cost, Some(item_id), 0, now_ts) {
+                            Ok(d) => {
+                                delta.merge(d);
+                                steps += 1;
+                            }
+                            Err(e) if steps == 0 => return Err(e),
+                            Err(_) => break,
+                        }
                     }
                     let mut ups = Vec::new();
                     let next_lv = (cur_lv + steps).min(max_star);
@@ -454,7 +435,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                     };
                     for tid in candidate_tids {
                         if let Ok((aim_tid, need)) =
-                            PlayerProfile::resolve_item_frag_recipe(tid, Some(ds))
+                            PlayerProfile::resolve_item_frag_recipe_for(tid, is_tm, Some(ds))
                         {
                             let avail = p.inventory.count_by_template(tid);
                             let times = (avail / u64::from(need.max(1))).min(50) as u32;

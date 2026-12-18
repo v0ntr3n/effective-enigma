@@ -45,7 +45,7 @@ setText("")j:setText("")k:setText("")l:setVisible(false)m:setVisible(false)end e
 HeroProgressItemSlot=_RM"heroFormation.component.HeroProgressItemSlot"HeroProxy=_RM"hero.HeroProxy"ArmSucessEffectUtil=_RM
 "arm.ArmSucessEffectUtil"FormationTipUtil=_RM"heroFormation.FormationTipUtil"UIEffectUtil=_RU"UIEffectUtil"HeroGoldJieItem=
 _RM"heroGold.HeroGoldJieItem"is_level_up=nil select_level=nil _heroMode="gold"_utilField="HeroGoldUtil"_hasAcceptBtn=true
-_hasResourceUI=true _callPanelReady=false _simpleOperate=true _refreshMaterialsAfterUp=false _attrRowCount=4 _lihuiFixedScale
+_hasResourceUI=true _callPanelReady=false _simpleOperate=true _refreshMaterialsAfterUp=true _attrRowCount=4 _lihuiFixedScale
 =0.8 _resList={"common/UI_renwushengjinTX_baoshi1","common/UI_renwushengjinTX_baoshi2","common/UI_renwushengjinTX_changjing",
 "common/UI_renwushengjinTX_xingxing","heroStar/tishidianliang",}_configNumKey="hero_gold_number"_rankField="gold_rank"
 _levelField="gold_level"_isMaxMethod="isGoldMax"_getRankLevelMethod="getGoldRankAndLevel"_getNextRankLevelMethod=

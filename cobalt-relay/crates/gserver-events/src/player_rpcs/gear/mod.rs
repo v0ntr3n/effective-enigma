@@ -12,7 +12,9 @@ use crate::rpc_ctx::*;
 use gserver_gameplay::state_sync::player_json_to_amf3;
 
 mod helpers;
+mod progression_ops;
 use helpers::*;
+use progression_ops::*;
 
 mod beast_temple_and_book;
 mod brochure_and_soul_jade;

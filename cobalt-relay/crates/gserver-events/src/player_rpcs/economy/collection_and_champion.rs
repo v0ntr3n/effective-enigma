@@ -287,38 +287,38 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 Err(code) => return rpc_err(code),
             };
             ctx.mutate_sync_ok(|p| {
-                let cur_ev = p.peek_item_anywhere(item_id).map(|(it, _)| {
-                    it.va_item_text
-                        .get("evolve_level")
-                        .and_then(PlayerJson::as_u64)
-                        .unwrap_or(0) as u32
-                })?;
-                let mut delta = BagDelta::new();
-                for (tid, qty) in [(10_021u32, 50u32), (10_022, 10)] {
-                    let avail = p.inventory.count_by_template(tid);
-                    if avail < u64::from(qty) {
-                        return Err(PlayerError::InsufficientItemCount {
-                            template_id: tid,
-                            required: u64::from(qty),
-                            available: avail,
-                        });
-                    }
-                }
-                p.consume_currency(
-                    CurrencyType::Copper,
-                    20_000u64.saturating_mul(u64::from(cur_ev + 1)),
-                    now_ts,
-                )?;
-                for (tid, qty) in [(10_021u32, 50u32), (10_022, 10)] {
-                    delta.merge(p.remove_item_by_template_with_delta(tid, qty)?.1);
-                }
+                let snap = p.peek_item_anywhere(item_id).map(|(it, _)| it)?;
+                let cur_ev = snap
+                    .va_item_text
+                    .get("evolve_level")
+                    .and_then(PlayerJson::as_u64)
+                    .unwrap_or(0) as u32;
+                let db = gserver_data::progression_costs::progression_costs_db();
+                let (step_cost, db_next_tid) = if let Some((meta, step)) =
+                    db.step(is_tm, "arm_evolve", snap.item_template_id, 0)
+                {
+                    (step.clone(), (meta.next_tid > 0).then_some(meta.next_tid))
+                } else {
+                    (
+                        gserver_data::progression_costs::ProgressionStep {
+                            items: vec![(10_021, 50), (10_022, 10)],
+                            copper: 20_000u64.saturating_mul(u64::from(cur_ev + 1)),
+                            gold: 0,
+                            extra: Vec::new(),
+                        },
+                        None,
+                    )
+                };
+                let mut delta = p.consume_progression_step(&step_cost, Some(item_id), 0, now_ts)?;
                 let mut ups = Vec::new();
                 let evolve_it = |it: &mut BagItem| {
                     let old_tid = it.item_template_id;
-                    if let Some(new_tid) = gserver_data::equip_progression::next_evolution_tid(
-                        old_tid,
-                        gserver_data::equip_progression::EquipTransition::Evolve,
-                    ) {
+                    if let Some(new_tid) = db_next_tid.or_else(|| {
+                        gserver_data::equip_progression::next_evolution_tid(
+                            old_tid,
+                            gserver_data::equip_progression::EquipTransition::Evolve,
+                        )
+                    }) {
                         it.va_item_text
                             .insert("to_evolve".into(), PlayerJson::from(old_tid));
                         it.item_template_id = new_tid;
@@ -363,34 +363,46 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 Err(code) => return rpc_err(code),
             };
             ctx.mutate_sync_ok(|p| {
-                let cur_lv = p.peek_item_anywhere(item_id).map(|(it, _)| {
-                    it.va_item_text
-                        .get("star_level")
-                        .and_then(PlayerJson::as_u64)
-                        .unwrap_or(0) as u32
-                })?;
-                if cur_lv >= 30 {
+                let snap = p.peek_item_anywhere(item_id).map(|(it, _)| it)?;
+                let cur_lv = snap
+                    .va_item_text
+                    .get("star_level")
+                    .and_then(PlayerJson::as_u64)
+                    .unwrap_or(0) as u32;
+                let (kind, default_cap) = match m {
+                    "forge.upgradeStarTreasure" => ("treasure_star", 5u32),
+                    "forge.upgradeStarAwake" => ("awake_star", 7u32),
+                    _ => ("arm_star", 30u32),
+                };
+                let db = gserver_data::progression_costs::progression_costs_db();
+                let (max_star, univ_ratio, step_cost) = if let Some((meta, step)) =
+                    db.step(is_tm, kind, snap.item_template_id, cur_lv)
+                {
+                    (meta.max_step, meta.univ_ratio, step.clone())
+                } else if cur_lv >= default_cap {
+                    return Err(PlayerError::InvalidParameter("already_max_star".into()));
+                } else {
+                    let fallback_items = match m {
+                        "forge.upgradeStarTreasure" => vec![(10_026, 240)],
+                        "forge.upgradeStarAwake" => vec![(10_028, 30)],
+                        _ => vec![(10_021, 15), (10_022, 5)],
+                    };
+                    (
+                        default_cap,
+                        if m == "forge.upgradeStarAwake" { 2 } else { 0 },
+                        gserver_data::progression_costs::ProgressionStep {
+                            items: fallback_items,
+                            copper: 500_000,
+                            gold: 0,
+                            extra: Vec::new(),
+                        },
+                    )
+                };
+                if cur_lv >= max_star {
                     return Err(PlayerError::InvalidParameter("already_max_star".into()));
                 }
-                for (tid, qty) in [(10_021u32, 15u32), (10_022, 5)] {
-                    let avail = p.inventory.count_by_template(tid);
-                    if avail < u64::from(qty) {
-                        return Err(PlayerError::InsufficientItemCount {
-                            template_id: tid,
-                            required: u64::from(qty),
-                            available: avail,
-                        });
-                    }
-                }
-                p.consume_currency(
-                    CurrencyType::Copper,
-                    10_000u64.saturating_mul(u64::from(cur_lv + 1)),
-                    now_ts,
-                )?;
-                let mut delta = BagDelta::new();
-                for (tid, qty) in [(10_021u32, 15u32), (10_022, 5)] {
-                    delta.merge(p.remove_item_by_template_with_delta(tid, qty)?.1);
-                }
+                let mut delta =
+                    p.consume_progression_step(&step_cost, Some(item_id), univ_ratio, now_ts)?;
                 delta.merge(bag_delta_from_upserted(bump_item_va_u32_anywhere(
                     p,
                     item_id,

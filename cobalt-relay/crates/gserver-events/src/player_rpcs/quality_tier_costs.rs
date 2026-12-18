@@ -8,6 +8,7 @@
 //! `gildGold.db`, `ironGold.db`, and `item.db`.
 
 use crate::rpc_ctx::{bag_delta_from_upserted, resolve_bag_gid};
+use gserver_data::progression_costs::{progression_costs_db, ProgressionStep};
 use gserver_player::{
     BagDelta, BagItem, BagType, CurrencyType, HeroInstance, JsonValue as PlayerJson, PlayerError,
     PlayerProfile,
@@ -15,166 +16,84 @@ use gserver_player::{
 
 use super::quality_tier::{item_category_for_tid, QualityTierSpec};
 
-pub(super) struct TierStepCost {
-    pub(super) item_tid: u32,
-    pub(super) item_qty: u32,
-    pub(super) copper: u64,
-}
-
-/// Authentic per-step hero quality-tier promotion cost (`item_tid`, `qty`, `copper`).
-pub(super) fn hero_tier_step_cost(forge_tag: &str, cur_rank: u32) -> TierStepCost {
-    let scale = cur_rank.saturating_add(1).min(6);
-    match forge_tag {
-        "Red" => TierStepCost {
-            item_tid: 10_010,
-            item_qty: 20 * scale,
-            copper: 50_000 * u64::from(scale),
-        },
-        "Gold" => TierStepCost {
-            item_tid: 18_201,
-            item_qty: 40 * scale,
-            copper: 100_000 * u64::from(scale),
-        },
-        "DarkGold" => TierStepCost {
-            item_tid: 18_234,
-            item_qty: 40 * scale,
-            copper: 200_000 * u64::from(scale),
-        },
-        "PurpleGold" => TierStepCost {
-            item_tid: 19_062,
-            item_qty: 50 * scale,
-            copper: 200_000 * u64::from(scale),
-        },
-        "ColorGold" => TierStepCost {
-            item_tid: 19_108,
-            item_qty: 50 * scale,
-            copper: 200_000 * u64::from(scale),
-        },
-        "NirvanaGold" | "TrayGold" => TierStepCost {
-            item_tid: 19_141,
-            item_qty: 25 * scale,
-            copper: 500_000 * u64::from(scale),
-        },
-        "GildGold" => TierStepCost {
-            item_tid: 19_175,
-            item_qty: 25 * scale,
-            copper: 500_000 * u64::from(scale),
-        },
-        "IronGold" => TierStepCost {
-            item_tid: 19_248,
-            item_qty: 40 * scale,
-            copper: 500_000 * u64::from(scale),
-        },
-        _ => TierStepCost {
-            item_tid: 18_201,
-            item_qty: 20,
-            copper: 50_000,
-        },
+/// Authentic per-step hero quality-tier promotion cost from official DBs (Main + TM, Regular + Protag).
+pub(super) fn hero_tier_step_cost(
+    is_tm: bool,
+    is_protag: bool,
+    forge_tag: &str,
+    step_idx: u32,
+) -> ProgressionStep {
+    if let Some((_, step)) =
+        progression_costs_db().hero_tier_step(is_tm, is_protag, forge_tag, step_idx)
+    {
+        return step.clone();
+    }
+    let scale = (step_idx / 8).saturating_add(1).min(6);
+    let (tid, qty) = match forge_tag {
+        "Red" => (10_010, 20 * scale),
+        "Gold" => (18_201, 40 * scale),
+        "DarkGold" => (18_234, 40 * scale),
+        "PurpleGold" => (19_062, 50 * scale),
+        "ColorGold" => (19_108, 50 * scale),
+        "NirvanaGold" | "TrayGold" => (19_141, 25 * scale),
+        "GildGold" => (19_175, 25 * scale),
+        "IronGold" => (19_248, 40 * scale),
+        _ => (18_201, 20),
+    };
+    ProgressionStep {
+        items: vec![(tid, qty)],
+        copper: 0,
+        gold: 0,
+        extra: Vec::new(),
     }
 }
 
-/// Authentic per-step equipment/companion quality-tier promotion cost (`item_tid`, `qty`, `copper`).
-pub(super) fn item_tier_step_cost(category: &str, forge_tag: &str, cur_rank: u32) -> TierStepCost {
-    let scale = cur_rank.saturating_add(1).min(6);
-    match forge_tag {
-        "Red" => TierStepCost {
-            item_tid: 10_021,
-            item_qty: if category == "GodArm" { 0 } else { 50 * scale },
-            copper: 200_000 * u64::from(scale),
-        },
-        "Gold" => TierStepCost {
-            item_tid: 18_219,
-            item_qty: if category == "GodArm" { 0 } else { 50 * scale },
-            copper: 50_000 * u64::from(scale),
-        },
-        "DarkGold" => {
-            let (tid, qty) = match category {
-                "Treasure" | "Awake" => (18_236, 30),
-                "Brochure" => (19_046, 30),
-                _ => (19_038, 10),
-            };
-            TierStepCost {
-                item_tid: tid,
-                item_qty: qty * scale,
-                copper: 200_000,
-            }
-        }
-        "PurpleGold" => {
-            let (tid, qty, coin) = match category {
-                "Treasure" => (19_083, 50, 400_000),
-                "Brochure" => (19_046, 30, 200_000),
-                _ => (19_038, 10, 200_000),
-            };
-            TierStepCost {
-                item_tid: tid,
-                item_qty: qty * scale,
-                copper: coin,
-            }
-        }
-        "ColorGold" => TierStepCost {
-            item_tid: 19_105,
-            item_qty: 10 * scale,
-            copper: 200_000,
-        },
-        "NirvanaGold" | "TrayGold" => TierStepCost {
-            item_tid: 19_166,
-            item_qty: 10 * scale,
-            copper: 500_000,
-        },
-        "GildGold" => TierStepCost {
-            item_tid: 19_202,
-            item_qty: 10 * scale,
-            copper: 500_000,
-        },
-        "IronGold" => TierStepCost {
-            item_tid: 19_248,
-            item_qty: 20 * scale,
-            copper: 500_000,
-        },
-        _ => TierStepCost {
-            item_tid: 18_219,
-            item_qty: 20,
-            copper: 50_000,
-        },
+/// Authentic per-step equipment/companion quality-tier promotion cost `(step, univ_awake_ratio)`.
+pub(super) fn item_tier_step_cost(
+    is_tm: bool,
+    category: &str,
+    forge_tag: &str,
+    item_tid: u32,
+    step_idx: u32,
+) -> (ProgressionStep, u32) {
+    if let Some((meta, step)) =
+        progression_costs_db().item_tier_step(is_tm, category, forge_tag, item_tid, step_idx)
+    {
+        return (step.clone(), meta.univ_ratio);
     }
-}
-
-/// Validates and atomically deducts a single quality-tier step's item + Copper cost,
-/// merging the removed items into `delta`.
-pub(super) fn deduct_tier_step(
-    p: &mut PlayerProfile,
-    cost: &TierStepCost,
-    now_ts: u64,
-    delta: &mut BagDelta,
-) -> Result<(), PlayerError> {
-    if cost.item_qty > 0 {
-        let have = p.inventory.count_by_template(cost.item_tid);
-        if have < u64::from(cost.item_qty) {
-            return Err(PlayerError::InsufficientItemCount {
-                template_id: cost.item_tid,
-                required: u64::from(cost.item_qty),
-                available: have,
-            });
-        }
-    }
-    if cost.copper > 0 {
-        let copper = p.currency(CurrencyType::Copper);
-        if copper < cost.copper {
-            return Err(PlayerError::InsufficientCurrency {
-                currency: CurrencyType::Copper.vnsg2_key(),
-                required: cost.copper,
-                available: copper,
-            });
-        }
-    }
-    if cost.item_qty > 0 {
-        let (_, rm_delta) = p.remove_item_by_template_with_delta(cost.item_tid, cost.item_qty)?;
-        delta.merge(rm_delta);
-    }
-    if cost.copper > 0 {
-        p.consume_currency(CurrencyType::Copper, cost.copper, now_ts)?;
-    }
-    Ok(())
+    let scale = (step_idx / 8).saturating_add(1).min(6);
+    let (tid, qty, copper) = match forge_tag {
+        "Red" => (10_021, 50 * scale, 200_000 * u64::from(scale)),
+        "Gold" => (18_219, 100 * scale, 50_000),
+        "DarkGold" => match category {
+            "Treasure" | "Awake" => (18_236, 30 * scale, 200_000),
+            "Brochure" => (19_046, 30 * scale, 200_000),
+            _ => (19_038, 10 * scale, 200_000),
+        },
+        "PurpleGold" => match category {
+            "Treasure" => (19_083, 50 * scale, 400_000),
+            "Brochure" => (19_092, 40 * scale, 200_000),
+            _ => (19_075, 25 * scale, 200_000),
+        },
+        "ColorGold" => (19_105, 25 * scale, 1_000_000),
+        "NirvanaGold" | "TrayGold" => (19_166, 30 * scale, 1_000_000),
+        "GildGold" => (19_202, 35 * scale, 1_000_000),
+        "IronGold" => (19_245, 120 * scale, 1_000_000),
+        _ => (18_219, 20, 50_000),
+    };
+    (
+        ProgressionStep {
+            items: if qty > 0 {
+                vec![(tid, qty)]
+            } else {
+                Vec::new()
+            },
+            copper,
+            gold: 0,
+            extra: Vec::new(),
+        },
+        if category == "Awake" { 2 } else { 0 },
+    )
 }
 
 /// Checks whether a hero has unspent talent gift points for the given gift tier.
@@ -385,6 +304,17 @@ fn apply_item_tier_promotion(
                     .entry("star_level".into())
                     .or_insert_with(|| PlayerJson::from(0u32));
             }
+            if category == "Awake" {
+                let cur_prog = it
+                    .va_item_text
+                    .get("progress_level")
+                    .and_then(PlayerJson::as_u64)
+                    .unwrap_or(0) as u32;
+                if cur_prog > 40 {
+                    it.va_item_text
+                        .insert("progress_level".into(), PlayerJson::from(40u32));
+                }
+            }
         }
         "Gold" => {
             if category == "GodArm" {
@@ -494,14 +424,39 @@ pub(super) fn promote_item_quality_tier_anywhere(
         } else {
             1
         };
-        let step_cost = item_tier_step_cost(category, spec.forge_tag, cur_rank);
-        deduct_tier_step(p, &step_cost, now_ts, &mut delta)?;
+        let is_tm = p.is_tm_profile();
+        let base_step_idx = cur_rank
+            .saturating_mul(levels_per_rank)
+            .saturating_add(cur_level);
+        let (first_cost, univ_ratio) = item_tier_step_cost(
+            is_tm,
+            category,
+            spec.forge_tag,
+            snap.item_template_id,
+            base_step_idx,
+        );
+        delta.merge(p.consume_progression_step(
+            &first_cost,
+            Some(snap.item_id),
+            univ_ratio,
+            now_ts,
+        )?);
         steps_done = 1;
-        for _ in 1..max_steps {
-            if deduct_tier_step(p, &step_cost, now_ts, &mut delta).is_err() {
-                break;
+        for offset in 1..max_steps {
+            let (next_cost, nr) = item_tier_step_cost(
+                is_tm,
+                category,
+                spec.forge_tag,
+                snap.item_template_id,
+                base_step_idx.saturating_add(offset),
+            );
+            match p.consume_progression_step(&next_cost, Some(snap.item_id), nr, now_ts) {
+                Ok(d) => {
+                    delta.merge(d);
+                    steps_done += 1;
+                }
+                Err(_) => break,
             }
-            steps_done += 1;
         }
     }
 

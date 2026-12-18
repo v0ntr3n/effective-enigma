@@ -1366,23 +1366,28 @@ impl PlayerProfile {
             )));
         }
 
-        let resolved = data_store
-            .and_then(|ds| lookup_item_db_row(ds, frag_tid, self.is_tm_profile()))
-            .and_then(|row| {
-                let htid = parse_db_u64(
-                    row.get("composit_hero_id")
-                        .or_else(|| row.get("aimItem"))
-                        .or_else(|| row.get("composit_id")),
-                )
-                .unwrap_or(0) as u32;
-                let need = parse_db_u64(
-                    row.get("need_part_num")
-                        .or_else(|| row.get("frag_count"))
-                        .or_else(|| row.get("maxStack"))
-                        .or_else(|| row.get("top_limit")),
-                )
-                .unwrap_or(0) as u32;
-                (htid > 0 && (1..=500).contains(&need)).then_some((htid, need))
+        let resolved = gserver_data::progression_costs::progression_costs_db()
+            .frag_recipe(self.is_tm_profile(), frag_tid)
+            .filter(|&(htid, need)| htid > 0 && need > 0)
+            .or_else(|| {
+                data_store
+                    .and_then(|ds| lookup_item_db_row(ds, frag_tid, self.is_tm_profile()))
+                    .and_then(|row| {
+                        let htid = parse_db_u64(
+                            row.get("composit_hero_id")
+                                .or_else(|| row.get("aimItem"))
+                                .or_else(|| row.get("composit_id")),
+                        )
+                        .unwrap_or(0) as u32;
+                        let need = parse_db_u64(
+                            row.get("need_part_num")
+                                .or_else(|| row.get("frag_count"))
+                                .or_else(|| row.get("maxStack"))
+                                .or_else(|| row.get("top_limit")),
+                        )
+                        .unwrap_or(0) as u32;
+                        (htid > 0 && (1..=500).contains(&need)).then_some((htid, need))
+                    })
             })
             .or_else(|| {
                 gserver_data::HEROES
@@ -1393,7 +1398,7 @@ impl PlayerProfile {
             .unwrap_or_else(|| {
                 let htid = frag_tid - 50_000;
                 let need = match gserver_data::hero_by_htid(htid).map(|h| h.init_quality) {
-                    Some(6..=u8::MAX) => 120,
+                    Some(6..=u8::MAX) => 160,
                     Some(5) => 80,
                     Some(4) => 40,
                     _ if htid < 400 => 80,
@@ -1438,9 +1443,30 @@ impl PlayerProfile {
         frag_tid: u32,
         data_store: Option<&gserver_data::GameDataStore>,
     ) -> Result<(u32, u32)> {
-        if let Some(row) = data_store.and_then(|ds| lookup_item_db_row(ds, frag_tid, false)) {
+        Self::resolve_item_frag_recipe_for(frag_tid, false, data_store)
+    }
+
+    pub fn resolve_item_frag_recipe_for(
+        frag_tid: u32,
+        is_tm: bool,
+        data_store: Option<&gserver_data::GameDataStore>,
+    ) -> Result<(u32, u32)> {
+        if let Some((aim, need)) =
+            gserver_data::progression_costs::progression_costs_db().frag_recipe(is_tm, frag_tid)
+        {
+            if aim == 0 || need == 0 {
+                return Err(PlayerError::InvalidParameter(format!(
+                    "tid={frag_tid} is already max level and cannot be composed further"
+                )));
+            }
+            if classify_template_id(aim).is_ok() {
+                return Ok((aim, need));
+            }
+        }
+        if let Some(row) = data_store.and_then(|ds| lookup_item_db_row(ds, frag_tid, is_tm)) {
             let mut aim = parse_db_u64(
                 row.get("aimItem")
+                    .or_else(|| row.get("arm_id"))
                     .or_else(|| row.get("composit_id"))
                     .or_else(|| row.get("composit_item_id"))
                     .or_else(|| row.get("composite_after"))
@@ -1454,6 +1480,7 @@ impl PlayerProfile {
                 row.get("need_part_num")
                     .or_else(|| row.get("frag_count"))
                     .or_else(|| row.get("composite_number"))
+                    .or_else(|| row.get("compose_count"))
                     .or_else(|| row.get("maxStack")),
             )
             .unwrap_or_else(|| if row.get("after").is_some() { 3 } else { 0 })
@@ -1489,14 +1516,14 @@ impl PlayerProfile {
             ItemClass::HeroLegendFragment => (700_000 + (frag_tid - 3_700_000), 30),
             ItemClass::BrochureFragment => (800_000 + (frag_tid - 3_800_000), 30),
             ItemClass::YanWuFragment => (3_900_000 + (frag_tid - 4_000_000), 20),
-            ItemClass::YanWuSoul if frag_tid < 4_200_000 => (frag_tid + 1, 3),
+            ItemClass::YanWuSoul if frag_tid < 4_200_000 && frag_tid % 100 < 8 => (frag_tid + 1, 3),
             ItemClass::CounsellorFragment => (4_300_000 + (frag_tid - 4_200_000), 50),
             ItemClass::CounsellorEquipFragment => (4_400_000 + (frag_tid - 4_500_000), 30),
             ItemClass::SoulStoneFragment => (4_600_000 + (frag_tid - 4_700_000), 40),
             ItemClass::SoulJadeFragment => (4_800_000 + (frag_tid - 4_900_000), 40),
             ItemClass::SoulSkillFragment => (1_400_000 + (frag_tid - 1_900_000), 40),
-            ItemClass::Gem if frag_tid < 1_100_000 => (frag_tid + 1, 3),
-            ItemClass::GodArmGem if frag_tid < 1_200_000 => (frag_tid + 1, 2),
+            ItemClass::Gem if frag_tid < 1_100_000 && frag_tid % 100 < 8 => (frag_tid + 1, 3),
+            ItemClass::GodArmGem if frag_tid < 1_199_900 => (frag_tid + 100, 2),
             _ => {
                 return Err(PlayerError::InvalidParameter(format!(
                     "tid={frag_tid} ({class:?}) is not a synthesizable item fragment"
@@ -1519,7 +1546,8 @@ impl PlayerProfile {
                 "compose_item_from_frag count must be > 0".into(),
             ));
         }
-        let (aim_tid, need_num) = Self::resolve_item_frag_recipe(frag_tid, data_store)?;
+        let (aim_tid, need_num) =
+            Self::resolve_item_frag_recipe_for(frag_tid, self.is_tm_profile(), data_store)?;
         let (_, aim_bag) = classify_template_id(aim_tid)?;
         if !aim_bag.is_template_stackable(aim_tid) {
             self.ensure_bag_grid_capacity(aim_bag, count)?;
@@ -1569,7 +1597,8 @@ impl PlayerProfile {
         let (mut created_items, mut consumed_fragments, mut bag_deltas) =
             (Vec::new(), BTreeMap::new(), BagDelta::new());
         for frag_tid in frag_tids {
-            let Ok((aim_tid, need_num)) = Self::resolve_item_frag_recipe(frag_tid, data_store)
+            let Ok((aim_tid, need_num)) =
+                Self::resolve_item_frag_recipe_for(frag_tid, self.is_tm_profile(), data_store)
             else {
                 continue;
             };

@@ -5,6 +5,7 @@ mod forge_godarm;
 mod hero_pill;
 mod hero_roster;
 mod inventory_use;
+pub mod progression_helpers;
 mod refinery;
 pub(crate) mod tm_treasure_box;
 
@@ -78,41 +79,54 @@ pub(super) fn lookup_item_db_row(
 ) -> Option<&gserver_data::JsonValue> {
     let dir = store.export_dir()?;
     let id64 = u64::from(tid);
-    const TM_FIRST: [(&str, &str); 14] = [
+    const TM_ONLY: [(&str, &str); 9] = [
         ("timeMachine_item", "timeMachine_item_direct"),
         ("timeMachine_item", "timeMachine_item_normal"),
         ("timeMachine_item", "timeMachine_item_randgift"),
+        ("timeMachine_item_arm", "timeMachine_item_fragment"),
+        ("timeMachine_item_arm", "timeMachine_item_jewel_fragment"),
         ("timeMachine_item_arm", "timeMachine_item_treasure_fragment"),
+        ("timeMachine_item_arm", "timeMachine_item_godarm_fragment"),
+        ("timeMachine_item_arm", "timeMachine_item_godarm_gem"),
         ("timeMachine_hero", "timeMachine_item_soul"),
+    ];
+    const MAIN_ONLY: [(&str, &str); 27] = [
         ("item_normal", "item_normal"),
         ("item", "item_direct"),
         ("item", "item_normal"),
         ("item", "item_randgift"),
         ("item", "item_arm"),
         ("item", "item_treasure"),
+        ("item", "item_fragment"),
+        ("item", "item_soul"),
+        ("item", "item_jewel_fragment"),
         ("item", "item_treasure_fragment"),
+        ("item", "item_pet_fragment"),
+        ("item", "item_godarm_fragment"),
+        ("item", "item_godAnimal_fragment"),
+        ("item", "item_brochure_fragment"),
+        ("item", "item_heroLegend_fragment"),
+        ("item", "item_yanwu_fragment"),
+        ("item", "item_yanwu_soul"),
+        ("item", "item_gem"),
+        ("item", "item_godarm_gem"),
+        ("item", "item_halidom_fragment"),
+        ("item", "item_statue_fragment"),
+        ("topAnimal", "item_topAnimal_fragment"),
         ("hunshi", "item_hunshi_fragment"),
         ("hunshi", "item_hunshi"),
+        ("hunyu", "item_hunyu_fragment"),
+        ("counsellor", "item_counsellor_fragment"),
+        ("counsellor", "item_counsellor_equip_fragment"),
     ];
-    const MAIN_FIRST: [(&str, &str); 14] = [
-        ("item_normal", "item_normal"),
-        ("item", "item_direct"),
-        ("item", "item_normal"),
-        ("item", "item_randgift"),
-        ("item", "item_arm"),
-        ("item", "item_treasure"),
-        ("item", "item_treasure_fragment"),
-        ("hunshi", "item_hunshi_fragment"),
-        ("hunshi", "item_hunshi"),
-        ("timeMachine_item", "timeMachine_item_direct"),
-        ("timeMachine_item", "timeMachine_item_normal"),
-        ("timeMachine_item", "timeMachine_item_randgift"),
-        ("timeMachine_item_arm", "timeMachine_item_treasure_fragment"),
-        ("timeMachine_hero", "timeMachine_item_soul"),
-    ];
-    let order = if is_tm { &TM_FIRST } else { &MAIN_FIRST };
-    order
+    let (first, second): (&[(&str, &str)], &[(&str, &str)]) = if is_tm {
+        (&TM_ONLY, &MAIN_ONLY)
+    } else {
+        (&MAIN_ONLY, &TM_ONLY)
+    };
+    first
         .iter()
+        .chain(second.iter())
         .find_map(|&(db, tbl)| dir.get_row_by_id(db, tbl, id64))
 }
 

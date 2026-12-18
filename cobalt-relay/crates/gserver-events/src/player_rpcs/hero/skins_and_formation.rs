@@ -77,22 +77,55 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
         "formationBook.levelUp" | "formationBook.useFormationBook" | "formationBook.reset" => {
             let book_id = arg_i64(req, 0).unwrap_or(1).max(1) as u32;
             let count = arg_i64(req, 1).unwrap_or(1).clamp(1, 20) as u32;
-            ctx.mutate_sync_user(
+            ctx.mutate_sync(
                 |p| {
+                    let mut delta = BagDelta::new();
                     match m {
                         "formationBook.levelUp" => {
-                            p.consume_currency(
-                                CurrencyType::Copper,
-                                u64::from(count).saturating_mul(10_000),
-                                now_ts,
-                            )?;
-                            let lv = p
+                            let cur_lv = *p
                                 .formation
                                 .formation_book
                                 .lv_info
-                                .entry(book_id)
-                                .or_insert(0);
-                            *lv = lv.saturating_add(count).min(100);
+                                .get(&book_id)
+                                .unwrap_or(&0);
+                            let db = gserver_data::progression_costs::progression_costs_db();
+                            let sched = db.schedule(false, "formationbook_lv", 0);
+                            let max_lv = sched.map_or(314u32, |(m, _)| m.max_step);
+                            if cur_lv >= max_lv {
+                                return Err(PlayerError::InvalidParameter(
+                                    "formation_book_max".into(),
+                                ));
+                            }
+                            let mut done = 0u32;
+                            for s in 0..count {
+                                let idx = cur_lv.saturating_add(s);
+                                if idx >= max_lv {
+                                    break;
+                                }
+                                let step_cost = sched
+                                    .and_then(|(_, st)| st.get(idx as usize))
+                                    .cloned()
+                                    .unwrap_or_else(|| {
+                                        gserver_data::progression_costs::ProgressionStep {
+                                            items: vec![(18_101, 1)],
+                                            copper: 10_000,
+                                            gold: 0,
+                                            extra: Vec::new(),
+                                        }
+                                    });
+                                match p.consume_progression_step(&step_cost, None, 0, now_ts) {
+                                    Ok(d) => {
+                                        delta.merge(d);
+                                        done += 1;
+                                    }
+                                    Err(e) if done == 0 => return Err(e),
+                                    Err(_) => break,
+                                }
+                            }
+                            p.formation
+                                .formation_book
+                                .lv_info
+                                .insert(book_id, cur_lv.saturating_add(done).min(max_lv));
                         }
                         "formationBook.useFormationBook" => {
                             p.formation.formation_book.cur_use = book_id;
@@ -122,7 +155,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                         }
                     }
                     p.recalculate_fight_force();
-                    Ok(())
+                    Ok((delta, ()))
                 },
                 |_, ()| Value::String("ok".into()),
             )

@@ -44,12 +44,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 Err(code) => return rpc_err(code),
             };
             ctx.mutate_sync_ok(|p| {
-                p.consume_currency(CurrencyType::Copper, 5_000, now_ts)?;
-                let (_, d) = mutate_item_anywhere(p, item_id, |it| {
-                    let next = va_u32_p(it, "star_level", 0).saturating_add(1).min(10);
-                    it.va_item_text.insert("star_level".into(), PlayerJson::from(next));
-                })?;
-                Ok(d)
+                Ok(advance_item_db_step(p, item_id, "topanimal_star", "star_level", 8, 1, now_ts)?.2)
             })
         }
 
@@ -191,12 +186,8 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
             };
             ctx.mutate_sync(
                 |p| {
-                    p.consume_currency(CurrencyType::Copper, 5_000, now_ts)?;
-                    let (lv, d) = mutate_item_anywhere(p, item_id, |it| {
-                        let next = va_u32_p(it, "progress_level", 0).saturating_add(1).min(50);
-                        it.va_item_text.insert("progress_level".into(), PlayerJson::from(next));
-                        next
-                    })?;
+                    let (lv, _, d) =
+                        advance_item_db_step(p, item_id, "brochure_progress", "progress_level", 5, 1, now_ts)?;
                     Ok((d, lv))
                 },
                 |_, lv| vmap!("level" => lv as i32, "progress_level" => lv as i32),
@@ -230,36 +221,9 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
         "brochureStrategy.evolve" | "brochureStrategy.oneKeyEvolve" | "brochureStrategy.upgrade" => {
             let idx = arg_i64(req, 0).unwrap_or(0).max(0) as u32;
             let is_one_key = m == "brochureStrategy.oneKeyEvolve";
+            let is_upgrade = m == "brochureStrategy.upgrade";
             ctx.mutate_sync_user(
-                |p| {
-                    let mut st = p.va_config.get("brochure_strategy").and_then(PlayerJson::as_object).cloned().unwrap_or_default();
-                    let out_attr = if m == "brochureStrategy.upgrade" {
-                        let lv = st.get("brochure_strategy_level").and_then(PlayerJson::as_u64).unwrap_or(1) as u32;
-                        if lv >= 100 {
-                            return Err(PlayerError::InvalidParameter("strategy_max_level".into()));
-                        }
-                        let cost = 150u64.saturating_add(u64::from(lv.saturating_sub(1)) * 65);
-                        p.consume_currency(CurrencyType::Strategy, cost, now_ts)?;
-                        let next_lv = lv.saturating_add(1).min(100);
-                        st.insert("brochure_strategy_level".into(), PlayerJson::from(next_lv));
-                        next_lv
-                    } else {
-                        let mut map = st.get("va_brochure_strategy").and_then(PlayerJson::as_object).cloned().unwrap_or_default();
-                        let cur = map.get(&idx.to_string()).and_then(PlayerJson::as_u64).unwrap_or(0) as u32;
-                        if cur >= 50 {
-                            return Err(PlayerError::InvalidParameter("strategy_max_evolve".into()));
-                        }
-                        let step = (if is_one_key { 5 } else { 1 }).min(50 - cur);
-                        p.consume_currency(CurrencyType::Strategy, u64::from(step) * 10, now_ts)?;
-                        let next_val = cur.saturating_add(step).min(50);
-                        map.insert(idx.to_string(), PlayerJson::from(next_val));
-                        st.insert("va_brochure_strategy".into(), PlayerJson::Object(map));
-                        next_val
-                    };
-                    p.va_config.insert("brochure_strategy".into(), PlayerJson::Object(st));
-                    p.recalculate_fight_force();
-                    Ok(out_attr)
-                },
+                |p| upgrade_brochure_strategy_db(p, is_upgrade, is_one_key, idx, now_ts),
                 |p, new_val| {
                     if is_one_key {
                         vmap!("attr" => new_val as i32, "strategy" => p.currency(CurrencyType::Strategy))
@@ -324,19 +288,11 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 Err(code) => return rpc_err(code),
             };
             let steps = arg_i64(req, 1).unwrap_or(1).clamp(1, 20) as u32;
+            let kind = if m.contains("Jade") { "souljade_progress" } else { "soulstone_progress" };
             ctx.mutate_sync(
                 |p| {
-                    p.consume_currency(CurrencyType::Copper, u64::from(steps) * 5_000, now_ts)?;
-                    let ((lv, exp), d) = mutate_item_anywhere(p, item_id, |it| {
-                        let cur_lv = va_u32_p(it, "upgrade_level", 0).max(va_u32_p(it, "reinforce_level", 0));
-                        let next_lv = cur_lv.saturating_add(steps).min(100);
-                        let next_exp = va_u32_p(it, "reinforce_exp", 0)
-                            .saturating_add(steps.saturating_mul(100));
-                        it.va_item_text.insert("upgrade_level".into(), PlayerJson::from(next_lv));
-                        it.va_item_text.insert("reinforce_level".into(), PlayerJson::from(next_lv));
-                        it.va_item_text.insert("reinforce_exp".into(), PlayerJson::from(next_exp));
-                        (next_lv, next_exp)
-                    })?;
+                    let (lv, exp, d) =
+                        advance_item_db_step(p, item_id, kind, "upgrade_level", 100, steps, now_ts)?;
                     Ok((d, (lv, exp)))
                 },
                 |_, (lv, exp)| vmap!("level" => lv as i32, "upgrade_level" => lv as i32, "exp" => exp as i32),
@@ -348,14 +304,11 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 Ok(id) => id,
                 Err(code) => return rpc_err(code),
             };
+            let kind = if m.contains("Jade") { "souljade_star" } else { "soulstone_star" };
             ctx.mutate_sync(
                 |p| {
-                    p.consume_currency(CurrencyType::Copper, 10_000, now_ts)?;
-                    let (next_star, d) = mutate_item_anywhere(p, item_id, |it| {
-                        let next = va_u32_p(it, "star_level", 0).saturating_add(1).min(10);
-                        it.va_item_text.insert("star_level".into(), PlayerJson::from(next));
-                        next
-                    })?;
+                    let (next_star, _, d) =
+                        advance_item_db_step(p, item_id, kind, "star_level", 20, 1, now_ts)?;
                     Ok((d, next_star))
                 },
                 |_, next_star| vmap!("star" => next_star as i32, "star_level" => next_star as i32),
@@ -377,15 +330,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
             let dir_attr_id = arg_i64(req, 3).filter(|&v| v > 0).map(|v| v as u32);
             ctx.mutate_sync(
                 |p| {
-                    let mut delta = BagDelta::default();
-                    let wash_mat_tid = 19_135u32;
-                    let avail = p.inventory.count_by_template(wash_mat_tid);
-                    let need = if avail >= 100 { 100 } else if avail >= 30 { 30 } else { 0 };
-                    if need > 0 {
-                        if let Ok((_, d_mat)) = p.remove_item_by_template_with_delta(wash_mat_tid, need) {
-                            delta.merge(d_mat);
-                        }
-                    }
+                    let mut delta = consume_soul_wash_cost(p, item_id, now_ts)?;
                     let ((wash_json, halo_json, power), d_item) = mutate_item_anywhere(p, item_id, |it| {
                         let next_wash_num = va_u32_p(it, "wash_num", 0).saturating_add(1);
                         let item_unlock_count = it
@@ -554,6 +499,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
             let slot_idx = arg_i64(req, 1).unwrap_or(1).max(1) as u32;
             ctx.mutate_sync(
                 |p| {
+                    let mut delta = p.remove_item_by_template_with_delta(19_149, 1)?.1;
                     let ((item_unlock_json, wash_json), d) = mutate_item_anywhere(p, item_id, |it| {
                         let mut item_unlock = it
                             .va_item_text
@@ -586,7 +532,8 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                         it.va_item_text.insert("wash_attr".into(), w_j.clone());
                         (iu_j, w_j)
                     })?;
-                    Ok((d, (item_unlock_json, wash_json)))
+                    delta.merge(d);
+                    Ok((delta, (item_unlock_json, wash_json)))
                 },
                 |_, (item_unlock_json, wash_json)| {
                     vmap!(
@@ -598,27 +545,9 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
         }
 
         "forge.upgradeSoulJadeQiGift" | "forge.upgradeSoulPowerGift" => {
-            let va_key = if m.contains("Jade") {
-                "soul_jade_qi_gift_level"
-            } else {
-                "soul_power_gift_level"
-            };
-            ctx.mutate_sync_user(
-                |p| {
-                    let cur_lv = p
-                        .va_config
-                        .get(va_key)
-                        .and_then(PlayerJson::as_u64)
-                        .unwrap_or(0) as u32;
-                    if cur_lv >= 50 {
-                        return Err(PlayerError::InvalidParameter("qi_gift_max".into()));
-                    }
-                    p.consume_currency(CurrencyType::Copper, 10_000, now_ts)?;
-                    let next_lv = cur_lv.saturating_add(1).min(50);
-                    p.va_config.insert(va_key.into(), PlayerJson::from(next_lv));
-                    p.recalculate_fight_force();
-                    Ok(next_lv)
-                },
+            let is_jade = m.contains("Jade");
+            ctx.mutate_sync(
+                |p| upgrade_soul_gift_db(p, is_jade, now_ts),
                 |_, next_lv| vmap!("ret" => "ok", "level" => next_lv as i32),
             )
         }

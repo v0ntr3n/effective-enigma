@@ -1191,7 +1191,7 @@ g.panelNameConst.bagGuidePanel,{type="item",data=l})end return false end end loc
 "brochure_darkGold_num"][2]if b.darkGold_level==n-1 then if b.dbItem.darkGold_cost_id then local o=b.dbItem.darkGold_cost_num[
 b.darkGold_rank+1]if o>a:getBrochureItemMaterialNum(b.dbItem.darkGold_cost_id,b)then if c then g.moduleManager.open(g.panelNameConst.bagGuidePanel,{
 type="item",data=b.dbItem.darkGold_cost_id})end return false end end end return true end function onToDarkGold(a,b,c,d,e)
-if(b=="ok")then local f=d.darkGold_level_attr_index+1 local h=g.databaseManager.awakeDarkGoldUpReader:getRowById(f).coin
+if(b=="ok")then local f=d.darkGold_level_attr_index+1 local dr=g.databaseManager.brochureDarkGoldUpReader:getRowById(f)local h=(dr and dr.coin)or 0
 g.mainData.userdata:delCopper(h)d:darkGoldLevelUp()if(d:isDarkGoldMax())then sendNotification(g.noteConst.BROCHURE_PROGRESS_OK,
 d)end if(e)then e()end end end function sendBrochureToPurpleGold(a,b,c)if(a:isBrochureCanToPurpleGold(b,true)==false)
 then return end g.network:sendMsg("forge.toPurpleGoldBrochure",function(d,e)a:onToPurpleGold(d,e,b,c)end,{b.id})return
@@ -1208,8 +1208,7 @@ e]if l>0 and l>g.mainData.bagData:getNumByTempId(k)then if c then g.moduleManage
 type="item",data=k})end return false end end local m=g.mainData.userdata.currentConfig["brochure_purpleGold_number"][2]
 if e%m==0 then local n=b["dbItem"].purpleGold_cost_item2 local o=b["dbItem"].purpleGold_cost_num2[e/m]if o>a:getBrochureItemMaterialNum(
 n,b)then if c then g.moduleManager.open(g.panelNameConst.bagGuidePanel,{type="item",data=n})end return false end end
-return true end function onToPurpleGold(a,b,c,d,e)if(b=="ok")then local f=d.purpleGold_level_attr_index+1 local h=g.databaseManager.awakePurpleGoldUpReader:getRowById(
-f).coin g.mainData.userdata:delCopper(h)d:purpleGoldLevelUp()if(d:isPurpleGoldMax())then sendNotification(g.noteConst.BROCHURE_PROGRESS_OK,
+return true end function onToPurpleGold(a,b,c,d,e)if(b=="ok")then local f=d.purpleGold_level_attr_index+1 local pr=g.databaseManager.brochurePurpleGoldUpReader:getRowById(f)local h=(pr and pr.coin)or(d.dbItem and d.dbItem.purpleGold_cost_coin)or 0 g.mainData.userdata:delCopper(h)d:purpleGoldLevelUp()if(d:isPurpleGoldMax())then sendNotification(g.noteConst.BROCHURE_PROGRESS_OK,
 d)end if(e)then e()end end end function brochureChangeRoute(a,b,c,d)local e=b.dbItem.item_transfer_cost[1]if not g.spendManager:checkIsEnoughByInfo(
 e[1],e[2],true)then return false end g.network:sendMsg("forge.changePurpleGoldBrochureRoute",function(e,f)a:onBrochureChangeRoute(
 e,f,b,c,d)end,{b.id,c})return true end function onBrochureChangeRoute(a,b,c,d,e,f)d.route=e local h=d.dbItem.item_transfer_cost[

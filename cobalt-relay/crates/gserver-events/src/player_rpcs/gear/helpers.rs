@@ -216,8 +216,10 @@ pub(super) fn handle_bing_collection_rpc(
     let now_ts = ctx.now_ts;
     let id_or_pos = arg_i64(req, 0).unwrap_or(1).max(1) as u32;
     let arg1 = arg_i64(req, 1).unwrap_or(1).max(1) as u32;
-    ctx.mutate_sync_user(
+    let is_bingshu = va_key == "bingshu_state";
+    ctx.mutate_sync(
         |p| {
+            let mut delta = BagDelta::new();
             let mut entries = p
                 .va_config
                 .get(va_key)
@@ -241,9 +243,15 @@ pub(super) fn handle_bing_collection_rpc(
                 });
             let mut lv = entry.get("level").and_then(PlayerJson::as_u64).unwrap_or(1) as u32;
             let mut exp = entry.get("exp").and_then(PlayerJson::as_u64).unwrap_or(0) as u32;
+            let db = gserver_data::progression_costs::progression_costs_db();
             match action {
                 "compose" => {
-                    p.consume_currency(CurrencyType::Copper, 20_000, now_ts)?;
+                    let kind = if is_bingshu { "bingshu_compose" } else { "bingfu_compose" };
+                    if let Some((_, step)) = db.step(false, kind, id_or_pos, 0) {
+                        delta.merge(p.consume_progression_step(step, None, 0, now_ts)?);
+                    } else {
+                        p.consume_currency(CurrencyType::Copper, 20_000, now_ts)?;
+                    }
                 }
                 "levelUp" => {
                     let steps = arg1.clamp(1, 50);
@@ -252,7 +260,16 @@ pub(super) fn handle_bing_collection_rpc(
                         u64::from(steps).saturating_mul(5_000),
                         now_ts,
                     )?;
-                    let (curve_id, max_lv): (u32, u32) = if va_key == "bingshu_state" {
+                    if let Some(mat_tid) = [10_046u32, 10_047, 10_048, 10_049]
+                        .into_iter()
+                        .find(|&t| p.inventory.count_by_template(t) > 0)
+                    {
+                        let take = (p.inventory.count_by_template(mat_tid) as u32).min(steps);
+                        if take > 0 {
+                            delta.merge(p.remove_item_by_template_with_delta(mat_tid, take)?.1);
+                        }
+                    }
+                    let (curve_id, max_lv): (u32, u32) = if is_bingshu {
                         (1304, 210)
                     } else {
                         (1004, 150)
@@ -271,14 +288,24 @@ pub(super) fn handle_bing_collection_rpc(
                 }
                 "addStar" | "upgrade" => {
                     let st = entry.get("star").and_then(PlayerJson::as_u64).unwrap_or(0) as u32;
-                    p.consume_currency(
-                        CurrencyType::Copper,
-                        u64::from(st + 1).saturating_mul(15_000),
-                        now_ts,
-                    )?;
+                    let kind = if is_bingshu { "bingshu_step" } else { "bingfu_star" };
+                    let cap = if let Some((meta, step)) = db.step(false, kind, id_or_pos, st) {
+                        if st >= meta.max_step {
+                            return Err(PlayerError::InvalidParameter("bing_star_max".into()));
+                        }
+                        delta.merge(p.consume_progression_step(step, None, 0, now_ts)?);
+                        meta.max_step
+                    } else {
+                        p.consume_currency(
+                            CurrencyType::Copper,
+                            u64::from(st + 1).saturating_mul(15_000),
+                            now_ts,
+                        )?;
+                        if is_bingshu { 60 } else { 5 }
+                    };
                     entry.insert(
                         "star".into(),
-                        PlayerJson::from(st.saturating_add(1).min(60)),
+                        PlayerJson::from(st.saturating_add(1).min(cap)),
                     );
                 }
                 "equip" => {
@@ -291,7 +318,7 @@ pub(super) fn handle_bing_collection_rpc(
                     }
                     entry.insert("pos".into(), PlayerJson::from(arg1));
                     if (1..=6).contains(&arg1) {
-                        let f_map = if va_key == "bingshu_state" {
+                        let f_map = if is_bingshu {
                             &mut p.formation.bingshu
                         } else {
                             &mut p.formation.bingfu
@@ -312,7 +339,7 @@ pub(super) fn handle_bing_collection_rpc(
                             }
                         }
                     }
-                    let f_map = if va_key == "bingshu_state" {
+                    let f_map = if is_bingshu {
                         &mut p.formation.bingshu
                     } else {
                         &mut p.formation.bingfu
@@ -326,7 +353,7 @@ pub(super) fn handle_bing_collection_rpc(
                         p.va_config
                             .insert(va_key.into(), PlayerJson::Object(entries));
                         p.recalculate_fight_force();
-                        return Ok((lv, exp));
+                        return Ok((delta, (lv, exp)));
                     }
                     entry.insert("pos".into(), PlayerJson::from(0u32));
                 }
@@ -342,7 +369,7 @@ pub(super) fn handle_bing_collection_rpc(
                         }
                     }
                     if (1..=6).contains(&id_or_pos) && (1..=6).contains(&arg1) {
-                        let f_map = if va_key == "bingshu_state" {
+                        let f_map = if is_bingshu {
                             &mut p.formation.bingshu
                         } else {
                             &mut p.formation.bingfu
@@ -359,7 +386,7 @@ pub(super) fn handle_bing_collection_rpc(
                     p.va_config
                         .insert(va_key.into(), PlayerJson::Object(entries));
                     p.recalculate_fight_force();
-                    return Ok((lv, exp));
+                    return Ok((delta, (lv, exp)));
                 }
                 "reborn" => {
                     let old_star = entry.get("star").and_then(PlayerJson::as_u64).unwrap_or(0);
@@ -382,14 +409,15 @@ pub(super) fn handle_bing_collection_rpc(
             p.va_config
                 .insert(va_key.into(), PlayerJson::Object(entries));
             p.recalculate_fight_force();
-            Ok((lv, exp))
+            Ok((delta, (lv, exp)))
         },
         |p, (lv, exp)| match action {
-            "levelUp" if va_key == "bingshu_state" => {
+            "levelUp" if is_bingshu => {
                 vmap!("info" => vmap!("level" => lv as i32, "exp" => exp as i32), "level" => lv as i32, "exp" => exp as i32)
             }
             "levelUp" => vmap!("level" => lv as i32, "exp" => exp as i32),
             "reborn" => vmap!("ret" => "ok"),
+            "compose" if !is_bingshu => Value::String("ok".into()),
             "compose" => {
                 let key = id_or_pos.to_string();
                 if let Some(entry) = p.va_config.get(va_key).and_then(|v| v.get(&key)) {

@@ -776,7 +776,7 @@ pub fn item_tier_rank_levels(item_category: &str, tier_tag: &str) -> (u32, u32) 
         ("Pet", "Gold") => (3, 5),
         ("GodArm", "Red") => (3, 1),
         ("GodArm", "Gold") => (5, 1),
-        ("GodArm", "DarkGold") => (5, 5),
+        ("GodArm", "DarkGold" | "PurpleGold") => (5, 5),
         ("GodAnimal", "Red") => (3, 5),
         ("GodAnimal", "Gold") => (5, 5),
         ("Brochure", "Red") => (3, 3),
@@ -785,8 +785,8 @@ pub fn item_tier_rank_levels(item_category: &str, tier_tag: &str) -> (u32, u32) 
         ("Arm" | "Treasure" | "Awake", "Red") => (1, 1),
         (
             _,
-            "Gold" | "DarkGold" | "PurpleGold" | "ColorGold" | "NirvanaGold" | "GildGold"
-            | "IronGold",
+            "Gold" | "DarkGold" | "PurpleGold" | "ColorGold" | "NirvanaGold" | "TrayGold"
+            | "GildGold" | "IronGold",
         ) => (3, 8),
         _ => (3, 5),
     }

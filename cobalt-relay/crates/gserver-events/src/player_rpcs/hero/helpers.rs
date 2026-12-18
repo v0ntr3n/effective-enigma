@@ -12,6 +12,73 @@ pub(super) fn load_json_map(p: &PlayerProfile, key: &str) -> BTreeMap<String, Pl
         .unwrap_or_default()
 }
 
+pub(super) fn upgrade_star_soul_node_db(
+    p: &mut PlayerProfile,
+    point_id: u32,
+    now_ts: u64,
+) -> Result<(), gserver_player::PlayerError> {
+    let page_id = (point_id / 10_000).max(1);
+    let mut st = load_json_map(p, "star_soul_state");
+    let pts = st
+        .entry("pages".into())
+        .or_insert_with(PlayerJson::empty_object)
+        .as_object_mut()
+        .expect("object")
+        .entry(page_id.to_string())
+        .or_insert_with(PlayerJson::empty_object)
+        .as_object_mut()
+        .expect("object")
+        .entry("star_soul".into())
+        .or_insert_with(PlayerJson::empty_object)
+        .as_object_mut()
+        .expect("object");
+    let cur_lv = pts
+        .get(&point_id.to_string())
+        .and_then(PlayerJson::as_u64)
+        .unwrap_or(0) as u32;
+    let db = gserver_data::progression_costs::progression_costs_db();
+    let (ss_cost, copper_cost) =
+        if let Some((meta, step)) = db.step(false, "starsoul_node", point_id, cur_lv) {
+            if cur_lv >= meta.max_step {
+                return Err(gserver_player::PlayerError::InvalidParameter(
+                    "star_soul_max".into(),
+                ));
+            }
+            let ss = step.extra.first().map_or(0, |&(_, q)| u64::from(q));
+            (ss, step.copper)
+        } else {
+            (
+                50 + u64::from(cur_lv) * 50,
+                30_000 + u64::from(cur_lv) * 10_000,
+            )
+        };
+    let cur_ss = p
+        .va_config
+        .get("_ext_star_soul")
+        .and_then(PlayerJson::as_u64)
+        .unwrap_or(0);
+    if cur_ss < ss_cost {
+        return Err(gserver_player::PlayerError::InsufficientCurrency {
+            currency: "star_soul",
+            available: cur_ss,
+            required: ss_cost,
+        });
+    }
+    if copper_cost > 0 {
+        p.consume_currency(gserver_player::CurrencyType::Copper, copper_cost, now_ts)?;
+    }
+    p.va_config
+        .insert("_ext_star_soul".into(), PlayerJson::from(cur_ss - ss_cost));
+    pts.insert(
+        point_id.to_string(),
+        PlayerJson::from(cur_lv.saturating_add(1)),
+    );
+    p.va_config
+        .insert("star_soul_state".into(), PlayerJson::Object(st));
+    p.recalculate_fight_force();
+    Ok(())
+}
+
 pub(super) fn ensure_skin_entry_defaults(entry: &mut BTreeMap<String, PlayerJson>, skin_id: u32) {
     entry.insert("skin_id".into(), PlayerJson::from(skin_id));
     for key in ["lv", "cur_exp", "start_lv", "star_lv", "num", "pos"] {

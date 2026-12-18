@@ -2369,21 +2369,25 @@ fn invariant_8_upgrade_material_deductions() {
     c.flush();
     drop(c);
 
-    // 2. SEED EXACT MATERIALS (Mainline + TM), then verify POSITIVE DEDUCTIONS + BagDelta!
+    // 2. SEED EXACT AUTHENTIC DB MATERIALS (Mainline + TM), then verify POSITIVE DEDUCTIONS + BagDelta!
     mutate_db_offline(&dir.path, uid, ts + 10, |p| {
         for (tid, qty) in [
             (18_201u32, 40u32),
-            (18_219, 50),
-            (10_021, 95),
-            (10_022, 25),
-            (10_020, 150),
-            (420_001, 1),
+            (18_205, 25),
+            (18_219, 100),
+            (10_021, 1_162),
+            (10_022, 163),
+            (115_003, 2),
+            (10_020, 100),
+            (10_037, 400),
+            (3_601_001, 15),
             (18_005, 400),
             (19_005, 1),
+            (500_501, 1),
             (19_008, 360),
             (19_007, 10),
             (15_103, 1),
-            (10_031, 5),
+            (10_031, 60),
             (10_030, 1),
             (19_066, 25),
             (19_049, 1),
@@ -2478,8 +2482,9 @@ fn invariant_8_upgrade_material_deductions() {
     read_db_offline(&dir.path, |store| {
         let mp = store.get_main_player(uid).expect("main player");
         for tid in [
-            18_201u32, 18_219, 10_021, 10_022, 10_020, 18_005, 19_005, 19_008, 15_103, 10_031,
-            10_030, 19_066, 19_049, 15_200, 5_310_001, 5_600_001, 900_001,
+            18_201u32, 18_205, 18_219, 10_021, 10_022, 115_003, 10_020, 10_037, 3_601_001, 18_005,
+            19_005, 500_501, 19_008, 15_103, 10_031, 10_030, 19_066, 19_049, 15_200, 5_310_001,
+            5_600_001, 900_001,
         ] {
             assert_eq!(
                 mp.inventory.count_by_template(tid),

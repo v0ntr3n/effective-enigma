@@ -84,6 +84,7 @@ pub mod item_direct;
 pub mod json;
 pub mod loader;
 pub mod open_carnival;
+pub mod progression_costs;
 pub mod templates;
 pub mod tm_box_drops;
 pub mod tm_hero_progress;

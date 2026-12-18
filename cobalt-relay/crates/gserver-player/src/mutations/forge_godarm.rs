@@ -90,24 +90,33 @@ impl PlayerProfile {
         };
         let mut bag_deltas = BagDelta::new();
         let mut spent_19007 = 0u32;
+        let mut upgrade_steps_done = steps;
         match action {
             GodArmAction::Upgrade => {
-                let need_19008: u32 = (0..steps)
-                    .map(|s| cur_up.saturating_add(s + 1).saturating_mul(360))
-                    .fold(0u32, u32::saturating_add);
-                let avail = self.inventory.count_by_template(19_008);
-                if avail < u64::from(need_19008) {
-                    return Err(PlayerError::InsufficientItemCount {
-                        template_id: 19_008,
-                        available: avail,
-                        required: u64::from(need_19008),
-                    });
+                let is_tm = self.is_tm_profile();
+                let db = gserver_data::progression_costs::progression_costs_db();
+                let mut done = 0u32;
+                for s in 0..steps {
+                    let idx = cur_up.saturating_add(s);
+                    let step_cost = db
+                        .step(is_tm, "godarm_upgrade", snap.item_template_id, idx)
+                        .map(|(_, st)| st.clone())
+                        .unwrap_or_else(|| gserver_data::progression_costs::ProgressionStep {
+                            items: vec![(19_008, idx.saturating_add(1).saturating_mul(360))],
+                            copper: u64::from(idx.saturating_add(1)) * 100_000,
+                            gold: 0,
+                            extra: Vec::new(),
+                        });
+                    match self.consume_progression_step(&step_cost, Some(item_id), 0, now_ts) {
+                        Ok(d) => {
+                            bag_deltas.merge(d);
+                            done += 1;
+                        }
+                        Err(e) if done == 0 => return Err(e),
+                        Err(_) => break,
+                    }
                 }
-                self.consume_currency(CurrencyType::Copper, u64::from(steps) * 5_000, now_ts)?;
-                bag_deltas.merge(
-                    self.remove_item_by_template_with_delta(19_008, need_19008)?
-                        .1,
-                );
+                upgrade_steps_done = done;
             }
             GodArmAction::Evolve => {
                 let cur_prog = va_u32(&snap, "progress_level", 0);
@@ -153,7 +162,7 @@ impl PlayerProfile {
             let max_v = godarm_wash_max(up);
             match action {
                 GodArmAction::Upgrade => {
-                    let next = up.saturating_add(steps).min(max_up);
+                    let next = up.saturating_add(upgrade_steps_done).min(max_up);
                     it.va_item_text
                         .insert("upgrade_level".into(), JsonValue::from(next));
                     it.va_item_text

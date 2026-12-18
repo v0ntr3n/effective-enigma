@@ -105,7 +105,7 @@ heroInfo["upgrade_level"]local c=b+1 local d=a.heroInfo["record"]["hero_upgrade_
 showAlert(lang("translate_869"))return end a.quality_old=a.heroInfo["quality"]a.level_old=a.heroInfo["upgrade_level"]a.
 attrMap_before_temp=a.attrMap_before a.attrMap_after_temp=a.attrMap_after if(a.proxy:isHeroCanUpgrade(a.heroInfo,true)==false
 )then return end a:setCanOperate(false)a.proxy:sendHeroUpgrade(a.heroInfo,function(b)a:showRotateItemOK(a.level_old+1,b)a:
-updateValue()end)end function showRotateItemOK(a,b,c)a._astrolabeListItemAdapter:scorllToIndex(b,function()a:onScrollFinish(b
+updateValue()a:updateMaterials()end)end function showRotateItemOK(a,b,c)a._astrolabeListItemAdapter:scorllToIndex(b,function()a:onScrollFinish(b
 ,c)end)end function onScrollFinish(a,b,c)if(c)then a._astrolabeListItemAdapter:removeFromParentAndCleanup(true)a:
 initRotateList()a:addLihuiSprite()end local d=function()a:showUpgradeOkPanel()local d=#a.heroInfo["record"][
 "hero_upgrade_ids"]a._astrolabeListItemAdapter:jumpToIndex(math.min(b+1,d))if(c)then local e={}for f=1,d do table.insert(e,{

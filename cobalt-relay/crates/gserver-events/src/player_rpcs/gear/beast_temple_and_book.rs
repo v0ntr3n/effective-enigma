@@ -31,8 +31,9 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
         | "beastTemple.giftLevelUp" => {
             let bid = arg_i64(req, 0).unwrap_or(1).max(1) as u32;
             let gift_id = arg_i64(req, 1).unwrap_or(1).max(1) as u32;
-            ctx.mutate_sync_user(
+            ctx.mutate_sync(
                 |p| {
+                    let delta = BagDelta::new();
                     let mut st = p
                         .va_config
                         .get("tm_beast_temple")
@@ -108,7 +109,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                     p.va_config
                         .insert("tm_beast_temple".into(), PlayerJson::Object(st));
                     p.recalculate_fight_force();
-                    Ok(())
+                    Ok((delta, ()))
                 },
                 |_, ()| Value::String("ok".into()),
             )
@@ -143,9 +144,16 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 .and_then(Value::as_str)
                 .map(str::to_owned)
                 .unwrap_or_else(|| arg_i64(req, 0).unwrap_or(1).to_string());
-            let suit_id = arg_i64(req, 1).unwrap_or(1).max(1).to_string();
-            ctx.mutate_sync_user(
+            let suit_id_u32 = arg_i64(req, 1).unwrap_or(1).max(1) as u32;
+            let suit_id = suit_id_u32.to_string();
+            let db_kind = match book_key.to_ascii_lowercase().as_str() {
+                "pet" | "2" => "book_pet",
+                "spirit" | "3" => "book_spirit",
+                _ => "book_godarm",
+            };
+            ctx.mutate_sync(
                 |p| {
+                    let mut delta = BagDelta::new();
                     let mut st = p
                         .va_config
                         .get("book_state")
@@ -162,20 +170,49 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                         .and_then(PlayerJson::as_object)
                         .cloned()
                         .unwrap_or_default();
+                    let db = gserver_data::progression_costs::progression_costs_db();
                     if m == "book.promoteBook" {
                         let cur =
                             cat.get(&suit_id).and_then(PlayerJson::as_u64).unwrap_or(0) as u32;
-                        p.consume_currency(
-                            CurrencyType::Copper,
-                            u64::from(cur + 1).saturating_mul(15_000),
-                            now_ts,
-                        )?;
-                        cat.insert(suit_id, PlayerJson::from(cur.saturating_add(1).min(10)));
+                        let cap = if let Some((meta, step)) =
+                            db.step(false, db_kind, suit_id_u32, cur)
+                        {
+                            if cur >= meta.max_step {
+                                return Err(PlayerError::InvalidParameter("book_max_star".into()));
+                            }
+                            delta.merge(p.consume_progression_step(step, None, 0, now_ts)?);
+                            meta.max_step
+                        } else {
+                            p.consume_currency(
+                                CurrencyType::Copper,
+                                u64::from(cur + 1).saturating_mul(15_000),
+                                now_ts,
+                            )?;
+                            10
+                        };
+                        cat.insert(suit_id, PlayerJson::from(cur.saturating_add(1).min(cap)));
                     } else {
-                        let old = cat.remove(&suit_id).and_then(|v| v.as_u64()).unwrap_or(0);
+                        let old = cat.remove(&suit_id).and_then(|v| v.as_u64()).unwrap_or(0) as u32;
                         if old > 0 {
-                            p.consume_currency(CurrencyType::Gold, 50, now_ts)?;
-                            p.grant_currency(CurrencyType::Copper, old * 10_000, now_ts);
+                            p.consume_currency(CurrencyType::Gold, 500, now_ts)?;
+                            if let Some((_, steps)) = db.schedule(false, db_kind, suit_id_u32) {
+                                for step in steps.iter().take(old as usize) {
+                                    if step.copper > 0 {
+                                        p.grant_currency(CurrencyType::Copper, step.copper, now_ts);
+                                    }
+                                    for &(tid, qty) in &step.items {
+                                        if tid > 0 && qty > 0 {
+                                            delta.merge(p.add_item_with_delta(tid, qty, now_ts)?.1);
+                                        }
+                                    }
+                                }
+                            } else {
+                                p.grant_currency(
+                                    CurrencyType::Copper,
+                                    u64::from(old) * 10_000,
+                                    now_ts,
+                                );
+                            }
                         }
                         let rc = st
                             .get("reset_count")
@@ -188,7 +225,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                     p.va_config
                         .insert("book_state".into(), PlayerJson::Object(st));
                     p.recalculate_fight_force();
-                    Ok(())
+                    Ok((delta, ()))
                 },
                 |_, ()| Value::String("ok".into()),
             )

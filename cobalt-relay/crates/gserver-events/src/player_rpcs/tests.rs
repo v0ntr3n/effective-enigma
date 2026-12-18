@@ -455,3 +455,255 @@ fn costume_chests_both_realms_and_categories_emit_s2c_pushes_and_equip() {
     store.set_tm_scope(false);
     let _ = std::fs::remove_dir_all(&tmp_dir);
 }
+
+#[test]
+fn authentic_db_progression_costs_and_ui_sync_pushes() {
+    use gserver_player::CurrencyType;
+    let now_ts = 1_700_100_000u64;
+    let (tmp_dir, mut store, mut gameplay, data_store, uid) =
+        boot_player_env("db_prog_costs", "pid_dbprog", "DbProgTester", now_ts);
+
+    let (hero_hid, spirit_id, pet_id) =
+        store
+            .mutate_player(uid, now_ts, |p| {
+                p.grant_currency(CurrencyType::Gold, 10_000, now_ts);
+                p.grant_currency(CurrencyType::Copper, 20_000_000, now_ts);
+                p.grant_currency(CurrencyType::Strategy, 500, now_ts);
+                let h = p.summon_hero(101, 1)?;
+                let _dup_h = p.summon_hero(101, 1)?;
+                let sp = p.add_item(204_001, 1, now_ts)?[0].item_id;
+                let pet = p.add_item(450_001, 1, now_ts)?[0].item_id;
+                for _ in 0..4 {
+                    p.add_item(450_001, 1, now_ts)?;
+                }
+                for (tid, qty) in [
+                    (10_029u32, 750u32),
+                    (10_031, 600),
+                    (10_043, 1_000),
+                    (10_037, 400),
+                    (4_700_102, 5),
+                    (4_100_108, 3),
+                    (19_155, 100),
+                ] {
+                    p.add_item(tid, qty, now_ts)?;
+                }
+                // Seed exact bingfu 1 compose fragment from DB
+                if let Some((_, step)) = gserver_data::progression_costs::progression_costs_db()
+                    .step(false, "bingfu_compose", 1, 0)
+                {
+                    for &(tid, qty) in &step.items {
+                        p.add_item(tid, qty, now_ts)?;
+                    }
+                }
+                Ok((h, sp, pet))
+            })
+            .expect("seed fixtures");
+
+    // 1. hero.upgrade deducts 10029 x 750 + dup hero 101, returns delHeroHids, emits bag.update
+    let up = call(
+        &mut store,
+        &mut gameplay,
+        &data_store,
+        uid,
+        now_ts + 1,
+        1,
+        "hero.upgrade",
+        vec![Value::Int(hero_hid as i32)],
+    )
+    .expect("hero.upgrade ok");
+    assert!(up
+        .caller_pushes
+        .iter()
+        .any(|e| e.callback_name.as_deref() == Some("bag.update")));
+    assert_eq!(
+        store
+            .get_player(uid)
+            .unwrap()
+            .inventory
+            .count_by_template(10_029),
+        0
+    );
+
+    // 2. hero.awake rolls over at 5 levels per rank (rank 0 lv 0 -> 5 steps -> rank 1 lv 0), 0 Copper!
+    let copper_pre_awake = store
+        .get_player(uid)
+        .unwrap()
+        .currency(CurrencyType::Copper);
+    let protag_hid = store.get_player(uid).unwrap().protagonist_hid;
+    for i in 0..5u64 {
+        call(
+            &mut store,
+            &mut gameplay,
+            &data_store,
+            uid,
+            now_ts + 10 + i,
+            10 + i,
+            "hero.awake",
+            vec![Value::Int(protag_hid as i32)],
+        )
+        .expect("hero.awake ok");
+    }
+    let p_aw = store.get_player(uid).unwrap();
+    assert_eq!(p_aw.heroes[&protag_hid].awake_rank, 1);
+    assert_eq!(p_aw.heroes[&protag_hid].awake_level, 0);
+    assert_eq!(p_aw.currency(CurrencyType::Copper), copper_pre_awake);
+
+    // 3. forge.toRedSpirit deducts 10043 x 1000 + 500 Gold (0 Copper)
+    let gold_pre = p_aw.currency(CurrencyType::Gold);
+    let sp_res = call(
+        &mut store,
+        &mut gameplay,
+        &data_store,
+        uid,
+        now_ts + 20,
+        20,
+        "forge.toRedSpirit",
+        vec![Value::Int(spirit_id as i32)],
+    )
+    .expect("forge.toRedSpirit ok");
+    assert!(sp_res
+        .caller_pushes
+        .iter()
+        .any(|e| e.callback_name.as_deref() == Some("bag.update")));
+    let p_sp = store.get_player(uid).unwrap();
+    assert_eq!(gold_pre - p_sp.currency(CurrencyType::Gold), 500);
+    assert_eq!(p_sp.inventory.count_by_template(10_043), 0);
+
+    // 4. forge.breakPet (450001) deducts 10037 x 400 + 4 dup pets, 0 Copper
+    let copper_pre_pet = p_sp.currency(CurrencyType::Copper);
+    call(
+        &mut store,
+        &mut gameplay,
+        &data_store,
+        uid,
+        now_ts + 21,
+        21,
+        "forge.breakPet",
+        vec![Value::Int(pet_id as i32)],
+    )
+    .expect("forge.breakPet ok");
+    let p_pet = store.get_player(uid).unwrap();
+    assert_eq!(p_pet.currency(CurrencyType::Copper), copper_pre_pet);
+    assert_eq!(p_pet.inventory.count_by_template(10_037), 0);
+    assert_eq!(p_pet.inventory.count_by_template(450_001), 1);
+
+    // 5. exchange.composeSoulStoneEquip works & emits bag.update
+    let ss_res = call(
+        &mut store,
+        &mut gameplay,
+        &data_store,
+        uid,
+        now_ts + 22,
+        22,
+        "exchange.composeSoulStoneEquip",
+        vec![Value::Int(4_700_102), Value::Int(1)],
+    )
+    .expect("composeSoulStoneEquip ok");
+    assert_eq!(ss_res.ret, Value::String("ok".into()));
+    assert!(ss_res
+        .caller_pushes
+        .iter()
+        .any(|e| e.callback_name.as_deref() == Some("bag.update")));
+
+    // 6. exchange.composeYanWuSoul refuses Lv8 max soul (4100108)
+    let yw_err = call(
+        &mut store,
+        &mut gameplay,
+        &data_store,
+        uid,
+        now_ts + 23,
+        23,
+        "exchange.composeYanWuSoul",
+        vec![Value::Int(4_100_108), Value::Int(1)],
+    );
+    assert!(yw_err.is_err(), "Lv8 YanWu soul must refuse overflow");
+
+    // 7. bingfu.compose returns "ok" and emits bag.update
+    let bf_res = call(
+        &mut store,
+        &mut gameplay,
+        &data_store,
+        uid,
+        now_ts + 24,
+        24,
+        "bingfu.compose",
+        vec![Value::Int(1)],
+    )
+    .expect("bingfu.compose ok");
+    assert_eq!(bf_res.ret, Value::String("ok".into()));
+    assert!(bf_res
+        .caller_pushes
+        .iter()
+        .any(|e| e.callback_name.as_deref() == Some("bag.update")));
+
+    // 8. brochureStrategy.evolve + upgrade resets va_brochure_strategy and uses DB cost=1 / 150
+    let strat_pre = store
+        .get_player(uid)
+        .unwrap()
+        .currency(CurrencyType::Strategy);
+    call(
+        &mut store,
+        &mut gameplay,
+        &data_store,
+        uid,
+        now_ts + 25,
+        25,
+        "brochureStrategy.evolve",
+        vec![Value::Int(0)],
+    )
+    .expect("brochureStrategy.evolve ok");
+    assert_eq!(
+        strat_pre
+            - store
+                .get_player(uid)
+                .unwrap()
+                .currency(CurrencyType::Strategy),
+        1
+    );
+    call(
+        &mut store,
+        &mut gameplay,
+        &data_store,
+        uid,
+        now_ts + 26,
+        26,
+        "brochureStrategy.upgrade",
+        vec![],
+    )
+    .expect("brochureStrategy.upgrade ok");
+    assert_eq!(
+        strat_pre
+            - store
+                .get_player(uid)
+                .unwrap()
+                .currency(CurrencyType::Strategy),
+        151
+    );
+
+    // 9. forge.upgradeSoulPowerGift deducts 19155 and emits bag.update
+    let sg_res = call(
+        &mut store,
+        &mut gameplay,
+        &data_store,
+        uid,
+        now_ts + 27,
+        27,
+        "forge.upgradeSoulPowerGift",
+        vec![],
+    )
+    .expect("upgradeSoulPowerGift ok");
+    assert!(sg_res
+        .caller_pushes
+        .iter()
+        .any(|e| e.callback_name.as_deref() == Some("bag.update")));
+    assert!(
+        store
+            .get_player(uid)
+            .unwrap()
+            .inventory
+            .count_by_template(19_155)
+            < 100
+    );
+
+    let _ = std::fs::remove_dir_all(&tmp_dir);
+}

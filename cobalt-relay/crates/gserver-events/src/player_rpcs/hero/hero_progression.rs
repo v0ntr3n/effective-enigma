@@ -113,11 +113,10 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
             ctx.mutate_sync(
                 |p| {
                     if !explicit_sac_hids.is_empty() {
-                        let cur_ev = p
-                            .heroes
-                            .get(&(hid as u64))
-                            .ok_or(PlayerError::HeroNotFound(hid as u64))?
-                            .evolve_level;
+                        let (cur_ev, htid) = {
+                            let h = p.heroes.get(&(hid as u64)).ok_or(PlayerError::HeroNotFound(hid as u64))?;
+                            (h.evolve_level, h.htid)
+                        };
                         for &shid in &explicit_sac_hids {
                             let sh = p.heroes.get(&shid).ok_or(PlayerError::HeroNotFound(shid))?;
                             if sh.is_lock != 0 {
@@ -131,17 +130,22 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                                 ));
                             }
                         }
-                        let need_pills = cur_ev.saturating_add(1).saturating_mul(20);
-                        let avail_pills = p.inventory.count_by_template(10_010);
-                        if avail_pills < u64::from(need_pills) {
-                            return Err(PlayerError::InsufficientItemCount {
-                                template_id: 10_010,
-                                available: avail_pills,
-                                required: u64::from(need_pills),
-                            });
+                        let base_id = gserver_data::progression_costs::progression_costs_db().hero_base_htid(is_tm, htid);
+                        let step = if is_tm {
+                            gserver_data::tm_hero_progress_step(base_id, cur_ev + 1)
+                        } else {
+                            gserver_data::mainline_hero_progress_step(base_id, cur_ev + 1)
+                        };
+                        let mut ps = gserver_data::progression_costs::ProgressionStep::default();
+                        if let Some(st) = step {
+                            if st.pills_10010 > 0 { ps.items.push((10_010, st.pills_10010)); }
+                            if st.extra_10031 > 0 { ps.items.push((10_031, st.extra_10031)); }
+                            if st.frag_tid > 0 && st.frag_cnt > 0 { ps.items.push((st.frag_tid, st.frag_cnt)); }
+                        } else {
+                            ps.items.push((10_010, cur_ev.saturating_add(1).saturating_mul(20)));
                         }
-                        let ev = p.evolve_hero(hid as u64, &explicit_sac_hids, 5_000, now_ts)?;
-                        let (_, d) = p.remove_item_by_template_with_delta(10_010, need_pills)?;
+                        let d = p.consume_progression_step(&ps, None, 0, now_ts)?;
+                        let ev = p.evolve_hero(hid as u64, &explicit_sac_hids, 0, now_ts)?;
                         Ok((d, (ev, explicit_sac_hids)))
                     } else if is_tm {
                         let out = p.evolve_hero_tm_vnsg2(hid as u64, one_key, now_ts)?;
@@ -167,14 +171,17 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
             if hid <= 0 {
                 return rpc_err("invalid_hid");
             }
-            ctx.mutate_sync_user(
-                |p| p.upgrade_hero(hid as u64, 5_000, now_ts),
-                |updated, new_up| {
-                    let htid = updated.heroes.get(&(hid as u64)).map_or(0, |h| h.htid);
+            ctx.mutate_sync(
+                |p| {
+                    let (lv, htid, dels, d) = p.upgrade_hero_db(hid as u64, now_ts)?;
+                    Ok((d, (lv, htid, dels)))
+                },
+                |updated, (new_up, htid, dels)| {
                     vmap!(
                         "ret" => "ok", "hid" => hid as u64, "htid" => htid as i32,
                         "upgrade_level" => new_up as i32,
-                        "delHeroHids" => Value::empty_array(), "fight_force" => updated.fc,
+                        "delHeroHids" => Value::dense_array(dels.into_iter().map(u64_to_amf3).collect()),
+                        "fight_force" => updated.fc,
                     )
                 },
             )
@@ -187,14 +194,15 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
             }
             ctx.mutate_sync(
                 |p| {
-                    let (rk, lv, d) = p.awake_hero(hid as u64, now_ts)?;
-                    Ok((d, (rk, lv)))
+                    let (rk, lv, dels, d) = p.awake_hero_db(hid as u64, now_ts)?;
+                    Ok((d, (rk, lv, dels)))
                 },
-                |updated, (rk, lv)| {
+                |updated, (rk, lv, dels)| {
                     vmap!(
                         "ret" => "ok", "hid" => hid as u64,
                         "awake_rank" => rk as i32, "awake_level" => lv as i32,
-                        "delHeroHids" => Value::empty_array(), "fight_force" => updated.fc,
+                        "delHeroHids" => Value::dense_array(dels.into_iter().map(u64_to_amf3).collect()),
+                        "fight_force" => updated.fc,
                     )
                 },
             )
@@ -225,9 +233,16 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 return rpc_err("invalid_hid");
             }
             let is_auto = m != "herostar.levelUp";
+            let max_steps = if !is_auto {
+                1u32
+            } else if m == "herostar.levelUpToMax" {
+                200u32
+            } else {
+                arg_i64(req, 1).filter(|&v| v > 0).map_or(50, |v| v as u32)
+            };
             ctx.mutate_sync(
                 |p| {
-                    let (lv, pos, d) = p.upgrade_hero_star(hid as u64, is_auto, now_ts)?;
+                    let (lv, pos, d) = p.upgrade_hero_star_steps(hid as u64, max_steps, now_ts)?;
                     Ok((d, (lv, pos)))
                 },
                 |_, (lv, pos)| {
@@ -447,56 +462,8 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
 
         "starSoul.upgradeStarSoul" => {
             let point_id = arg_i64(req, 0).unwrap_or(10101).max(1) as u32;
-            let page_id = (point_id / 10_000).max(1);
             ctx.mutate_sync_user(
-                |p| {
-                    let mut st = load_json_map(p, "star_soul_state");
-                    let pts = st
-                        .entry("pages".into())
-                        .or_insert_with(PlayerJson::empty_object)
-                        .as_object_mut()
-                        .expect("object")
-                        .entry(page_id.to_string())
-                        .or_insert_with(PlayerJson::empty_object)
-                        .as_object_mut()
-                        .expect("object")
-                        .entry("star_soul".into())
-                        .or_insert_with(PlayerJson::empty_object)
-                        .as_object_mut()
-                        .expect("object");
-                    let cur_lv = pts
-                        .get(&point_id.to_string())
-                        .and_then(PlayerJson::as_u64)
-                        .unwrap_or(0) as u32;
-                    let ss_cost = 50 + u64::from(cur_lv) * 50;
-                    let cur_ss = p
-                        .va_config
-                        .get("_ext_star_soul")
-                        .and_then(PlayerJson::as_u64)
-                        .unwrap_or(0);
-                    if cur_ss < ss_cost {
-                        return Err(PlayerError::InsufficientCurrency {
-                            currency: "star_soul",
-                            available: cur_ss,
-                            required: ss_cost,
-                        });
-                    }
-                    p.consume_currency(
-                        CurrencyType::Copper,
-                        30_000 + u64::from(cur_lv) * 10_000,
-                        now_ts,
-                    )?;
-                    p.va_config
-                        .insert("_ext_star_soul".into(), PlayerJson::from(cur_ss - ss_cost));
-                    pts.insert(
-                        point_id.to_string(),
-                        PlayerJson::from(cur_lv.saturating_add(1)),
-                    );
-                    p.va_config
-                        .insert("star_soul_state".into(), PlayerJson::Object(st));
-                    p.recalculate_fight_force();
-                    Ok(())
-                },
+                |p| upgrade_star_soul_node_db(p, point_id, now_ts),
                 |_, ()| Value::String("ok".into()),
             )
         }

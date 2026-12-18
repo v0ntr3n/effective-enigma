@@ -202,19 +202,15 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
             let steps = arg_i64(req, 1).unwrap_or(1).clamp(1, 20) as u32;
             ctx.mutate_sync(
                 |p| {
-                    p.consume_currency(CurrencyType::Copper, u64::from(steps) * 2_000, now_ts)?;
-                    let ((lv, exp), d) = mutate_item_anywhere(p, item_id, |it| {
-                        let next_lv = va_u32_p(it, "reinforce_level", 1)
-                            .saturating_add(steps)
-                            .min(100);
-                        let next_exp = va_u32_p(it, "reinforce_exp", 0)
-                            .saturating_add(steps.saturating_mul(100));
-                        it.va_item_text
-                            .insert("reinforce_level".into(), PlayerJson::from(next_lv));
-                        it.va_item_text
-                            .insert("reinforce_exp".into(), PlayerJson::from(next_exp));
-                        (next_lv, next_exp)
-                    })?;
+                    let (lv, exp, d) = advance_item_db_step(
+                        p,
+                        item_id,
+                        "yanwu_reinforce",
+                        "reinforce_level",
+                        100,
+                        steps,
+                        now_ts,
+                    )?;
                     Ok((d, (lv, exp)))
                 },
                 |_, (lv, exp)| vmap!("level" => lv as i32, "exp" => exp as i32),
@@ -228,16 +224,15 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
             };
             ctx.mutate_sync(
                 |p| {
-                    p.consume_currency(CurrencyType::Copper, 5_000, now_ts)?;
-                    let (lv, d) = mutate_item_anywhere(p, item_id, |it| {
-                        let next = va_u32_p(it, "progress_level", 1)
-                            .max(1)
-                            .saturating_add(1)
-                            .min(50);
-                        it.va_item_text
-                            .insert("progress_level".into(), PlayerJson::from(next));
-                        next
-                    })?;
+                    let (lv, _, d) = advance_item_db_step(
+                        p,
+                        item_id,
+                        "yanwu_progress",
+                        "progress_level",
+                        20,
+                        1,
+                        now_ts,
+                    )?;
                     Ok((d, lv))
                 },
                 |_, lv| vmap!("level" => lv as i32, "progress_level" => lv as i32),
@@ -306,10 +301,19 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 Ok(id) => id,
                 Err(code) => return rpc_err(code),
             };
+            let mat_ids = resolve_req_mat_ids(ctx.store, uid, req);
             let steps = arg_i64(req, 1).unwrap_or(1).clamp(1, 20) as u32;
             ctx.mutate_sync(
                 |p| {
+                    let mut delta = BagDelta::new();
                     p.consume_currency(CurrencyType::Copper, u64::from(steps) * 3_000, now_ts)?;
+                    for &mid in &mat_ids {
+                        if mid != item_id {
+                            if let Some(gid) = resolve_bag_gid(p, mid) {
+                                delta.merge(p.remove_item_by_gid_with_delta(gid, 1)?.1);
+                            }
+                        }
+                    }
                     let ((lv, exp), d) = mutate_item_anywhere(p, item_id, |it| {
                         let q = gserver_data::AuthenticGameDb::global()
                             .equips
@@ -339,7 +343,8 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                             .insert("reinforce_exp".into(), PlayerJson::from(next_exp_u32));
                         (next_lv, next_exp_u32)
                     })?;
-                    Ok((d, (lv, exp)))
+                    delta.merge(d);
+                    Ok((delta, (lv, exp)))
                 },
                 |_, (lv, exp)| vmap!("level" => lv as i32, "exp" => exp as i32),
             )
@@ -350,25 +355,10 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 Ok(id) => id,
                 Err(code) => return rpc_err(code),
             };
+            let mat_ids = resolve_req_mat_ids(ctx.store, uid, req);
             let is_awake = m == "forge.awakeSoulSkill";
             ctx.mutate_sync_ok(|p| {
-                p.consume_currency(CurrencyType::Copper, 5_000, now_ts)?;
-                let (_, d) = mutate_item_anywhere(p, item_id, |it| {
-                    if is_awake {
-                        let cur =
-                            va_u32_p(it, "progress_level", 0).max(va_u32_p(it, "awake_level", 0));
-                        let next = cur.saturating_add(1).min(50);
-                        it.va_item_text
-                            .insert("progress_level".into(), PlayerJson::from(next));
-                        it.va_item_text
-                            .insert("awake_level".into(), PlayerJson::from(next));
-                    } else {
-                        let next = va_u32_p(it, "star_level", 0).saturating_add(1).min(15);
-                        it.va_item_text
-                            .insert("star_level".into(), PlayerJson::from(next));
-                    }
-                })?;
-                Ok(d)
+                handle_soul_skill_upgrade_awake(p, item_id, is_awake, &mat_ids, now_ts)
             })
         }
 

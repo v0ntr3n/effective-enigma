@@ -30,20 +30,22 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                         .and_then(PlayerJson::as_object)
                         .cloned()
                         .unwrap_or_default();
-                    let frag_tid = 5_300_000 + a0.clamp(1, 9) * 10_000 + 1;
+                    let db = gserver_data::progression_costs::progression_costs_db();
+                    let fallback_frag = 5_300_000 + a0.clamp(1, 9) * 10_000 + 1;
                     match m {
                         "ploy.getPloy" => {
-                            let need = 50u32;
-                            let avail = p.inventory.count_by_template(frag_tid);
-                            if avail < u64::from(need) {
-                                return Err(PlayerError::InsufficientItemCount {
-                                    template_id: frag_tid,
-                                    available: avail,
-                                    required: u64::from(need),
+                            let step_cost = db
+                                .step(false, "ploy_compose", a0, 0)
+                                .map(|(_, s)| s.clone())
+                                .unwrap_or_else(|| {
+                                    gserver_data::progression_costs::ProgressionStep {
+                                        items: vec![(fallback_frag, 50)],
+                                        copper: 0,
+                                        gold: 0,
+                                        extra: Vec::new(),
+                                    }
                                 });
-                            }
-                            p.consume_currency(CurrencyType::Copper, 20_000, now_ts)?;
-                            delta.merge(p.remove_item_by_template_with_delta(frag_tid, need)?.1);
+                            delta.merge(p.consume_progression_step(&step_cost, None, 0, now_ts)?);
                             ploys
                                 .entry(a0.to_string())
                                 .or_insert_with(|| PlayerJson::from(0u32));
@@ -53,27 +55,33 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                                 .get(&a0.to_string())
                                 .and_then(PlayerJson::as_i64)
                                 .unwrap_or(0) as u32;
-                            if cur >= 50 {
+                            let (max_lv, step_cost) = if let Some((meta, s)) =
+                                db.step(false, "ploy_star", a0, cur)
+                            {
+                                (meta.max_step, s.clone())
+                            } else if cur >= 5 {
+                                return Err(PlayerError::InvalidParameter("ploy_max_level".into()));
+                            } else {
+                                (
+                                    5,
+                                    gserver_data::progression_costs::ProgressionStep {
+                                        items: vec![(
+                                            fallback_frag,
+                                            80u32.saturating_add(cur.saturating_mul(40)),
+                                        )],
+                                        copper: 0,
+                                        gold: 0,
+                                        extra: Vec::new(),
+                                    },
+                                )
+                            };
+                            if cur >= max_lv {
                                 return Err(PlayerError::InvalidParameter("ploy_max_level".into()));
                             }
-                            let need = 80u32.saturating_add(cur.saturating_mul(40));
-                            let avail = p.inventory.count_by_template(frag_tid);
-                            if avail < u64::from(need) {
-                                return Err(PlayerError::InsufficientItemCount {
-                                    template_id: frag_tid,
-                                    available: avail,
-                                    required: u64::from(need),
-                                });
-                            }
-                            p.consume_currency(
-                                CurrencyType::Copper,
-                                u64::from(cur + 1).saturating_mul(10_000),
-                                now_ts,
-                            )?;
-                            delta.merge(p.remove_item_by_template_with_delta(frag_tid, need)?.1);
+                            delta.merge(p.consume_progression_step(&step_cost, None, 0, now_ts)?);
                             ploys.insert(
                                 a0.to_string(),
-                                PlayerJson::from(cur.saturating_add(1).min(50)),
+                                PlayerJson::from(cur.saturating_add(1).min(max_lv)),
                             );
                         }
                         "ploy.equipPloy" => {
@@ -168,19 +176,20 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                         entry.get("level").and_then(PlayerJson::as_i64).unwrap_or(1) as u32,
                         entry.get("exp").and_then(PlayerJson::as_i64).unwrap_or(0) as u32,
                     );
-                    let frag_tid = 5_600_000 + seal_id.min(999);
+                    let db = gserver_data::progression_costs::progression_costs_db();
+                    let fallback_frag = 5_600_000 + seal_id.min(999);
                     match m {
                         "greatSeal.compose" => {
-                            let avail = p.inventory.count_by_template(frag_tid);
-                            if avail < 100 {
-                                return Err(PlayerError::InsufficientItemCount {
-                                    template_id: frag_tid,
-                                    available: avail,
-                                    required: 100,
+                            let step_cost = db
+                                .step(false, "greatseal_compose", seal_id, 0)
+                                .map(|(_, s)| s.clone())
+                                .unwrap_or_else(|| gserver_data::progression_costs::ProgressionStep {
+                                    items: vec![(fallback_frag, 100)],
+                                    copper: 0,
+                                    gold: 0,
+                                    extra: Vec::new(),
                                 });
-                            }
-                            p.consume_currency(CurrencyType::Copper, 20_000, now_ts)?;
-                            delta.merge(p.remove_item_by_template_with_delta(frag_tid, 100)?.1);
+                            delta.merge(p.consume_progression_step(&step_cost, None, 0, now_ts)?);
                         }
                         "greatSeal.levelUp" => {
                             let step = pos_or_cnt.clamp(1, 50);
@@ -198,8 +207,9 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                                     delta.merge(p.remove_item_by_template_with_delta(mat_tid, take)?.1);
                                 }
                             }
-                            let curve = gserver_data::authentic_exp_curve(1501);
-                            let cap = curve.map_or(200u32, |c| c.max_level());
+                            let curve = gserver_data::authentic_exp_curve(1701)
+                                .or_else(|| gserver_data::authentic_exp_curve(1501));
+                            let cap = curve.map_or(150u32, |c| c.max_level().min(150));
                             let lv = out_lv_exp.0.max(1).saturating_add(step).min(cap);
                             let target_exp = curve
                                 .map_or(u64::from(out_lv_exp.1).saturating_add(u64::from(step) * 100), |c| {
@@ -214,27 +224,33 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                         "greatSeal.addStar" => {
                             let st =
                                 entry.get("star").and_then(PlayerJson::as_i64).unwrap_or(0) as u32;
-                            if st >= 15 {
+                            let (max_star, step_cost) = if let Some((meta, s)) =
+                                db.step(false, "greatseal_star", seal_id, st)
+                            {
+                                (meta.max_step, s.clone())
+                            } else if st >= 5 {
+                                return Err(PlayerError::InvalidParameter("seal_star_max".into()));
+                            } else {
+                                (
+                                    5,
+                                    gserver_data::progression_costs::ProgressionStep {
+                                        items: vec![(
+                                            fallback_frag,
+                                            st.saturating_add(1).saturating_mul(50),
+                                        )],
+                                        copper: u64::from(st + 1).saturating_mul(1_500_000),
+                                        gold: 0,
+                                        extra: Vec::new(),
+                                    },
+                                )
+                            };
+                            if st >= max_star {
                                 return Err(PlayerError::InvalidParameter("seal_star_max".into()));
                             }
-                            let need = st.saturating_add(1).saturating_mul(50);
-                            let avail = p.inventory.count_by_template(frag_tid);
-                            if avail < u64::from(need) {
-                                return Err(PlayerError::InsufficientItemCount {
-                                    template_id: frag_tid,
-                                    available: avail,
-                                    required: u64::from(need),
-                                });
-                            }
-                            p.consume_currency(
-                                CurrencyType::Copper,
-                                u64::from(st + 1).saturating_mul(15_000),
-                                now_ts,
-                            )?;
-                            delta.merge(p.remove_item_by_template_with_delta(frag_tid, need)?.1);
+                            delta.merge(p.consume_progression_step(&step_cost, None, 0, now_ts)?);
                             entry.insert(
                                 "star".into(),
-                                PlayerJson::from(st.saturating_add(1).min(15)),
+                                PlayerJson::from(st.saturating_add(1).min(max_star)),
                             );
                         }
                         "greatSeal.equip" => {

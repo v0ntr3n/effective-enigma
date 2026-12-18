@@ -92,6 +92,19 @@ impl HeroTierField {
         }
     }
 
+    fn level_of(self, h: &HeroInstance) -> u32 {
+        match self {
+            Self::Red => 0,
+            Self::Gold => h.gold_level,
+            Self::DarkGold => h.dark_gold_level,
+            Self::PurpleGold => h.purple_gold_level,
+            Self::ColorGold => h.color_gold_level,
+            Self::NirvanaGold => h.nirvana_gold_level,
+            Self::GildGold => h.gild_gold_level,
+            Self::IronGold => h.iron_gold_level,
+        }
+    }
+
     fn steps_per_rank(self) -> u32 {
         match self {
             Self::Red => 5,
@@ -359,26 +372,71 @@ pub(super) fn handle_quality_promotion(
                     let m2 = gm.clone();
                     p.va_config.insert(ck, PlayerJson::Object(m2));
                 } else {
-                    let start_rank = spec.hero_field.rank_of(&p.heroes[&tid_u64]);
-                    if start_rank >= spec.hero_field.max_rank() {
+                    let is_tm = p.is_tm_profile();
+                    let (start_rank, start_lv, is_protag) = {
+                        let h = &p.heroes[&tid_u64];
+                        (
+                            spec.hero_field.rank_of(h),
+                            spec.hero_field.level_of(h),
+                            h.is_protagonist(),
+                        )
+                    };
+                    let max_r = spec.hero_field.max_rank();
+                    if start_rank >= max_r {
                         return Err(PlayerError::InvalidParameter("max_rank_reached".into()));
                     }
-                    let step_cost = qtc::hero_tier_step_cost(spec.forge_tag, start_rank);
-                    qtc::deduct_tier_step(p, &step_cost, now_ts, &mut delta)?;
-                    let h = p.heroes.get_mut(&tid_u64).unwrap();
-                    if m == "heroGold.receiveTask" {
-                        h.gold_status = 2;
+                    let spr = spec.hero_field.steps_per_rank();
+                    let base_step_idx = start_rank.saturating_mul(spr).saturating_add(start_lv);
+                    let first_cost =
+                        qtc::hero_tier_step_cost(is_tm, is_protag, spec.forge_tag, base_step_idx);
+                    delta.merge(p.consume_progression_step(&first_cost, None, 0, now_ts)?);
+                    {
+                        let h = p.heroes.get_mut(&tid_u64).unwrap();
+                        if m == "heroGold.receiveTask" {
+                            h.gold_status = 0;
+                        }
+                        spec.hero_field.roll(h);
                     }
-                    spec.hero_field.roll(h);
                     if is_hero_one_key {
-                        for _ in 1..spec.hero_field.steps_per_rank() {
-                            if spec.hero_field.rank_of(&p.heroes[&tid_u64]) > start_rank {
+                        for offset in 1..spr {
+                            let h_now = &p.heroes[&tid_u64];
+                            if spec.hero_field.rank_of(h_now) > start_rank {
                                 break;
                             }
-                            if qtc::deduct_tier_step(p, &step_cost, now_ts, &mut delta).is_err() {
-                                break;
+                            let next_cost = qtc::hero_tier_step_cost(
+                                is_tm,
+                                is_protag,
+                                spec.forge_tag,
+                                base_step_idx.saturating_add(offset),
+                            );
+                            match p.consume_progression_step(&next_cost, None, 0, now_ts) {
+                                Ok(d) => {
+                                    delta.merge(d);
+                                    spec.hero_field.roll(p.heroes.get_mut(&tid_u64).unwrap());
+                                }
+                                Err(_) => break,
                             }
-                            spec.hero_field.roll(p.heroes.get_mut(&tid_u64).unwrap());
+                        }
+                    }
+                    // Evolve hero `htid` when hitting max_rank for this quality tier!
+                    let h = p.heroes.get_mut(&tid_u64).unwrap();
+                    if spec.hero_field.rank_of(h) >= max_r {
+                        let db = gserver_data::progression_costs::progression_costs_db();
+                        let base_htid = db.hero_base_htid(is_tm, h.htid);
+                        let target_htid = db
+                            .hero_meta(is_tm, h.htid)
+                            .and_then(|m| m.tier_target_htid(spec.forge_tag))
+                            .or_else(|| {
+                                db.hero_meta(is_tm, base_htid)
+                                    .and_then(|m| m.tier_target_htid(spec.forge_tag))
+                            });
+                        if let Some(new_htid) = target_htid {
+                            if new_htid != h.htid {
+                                h.htid = new_htid;
+                                if is_protag {
+                                    p.utid = new_htid;
+                                }
+                            }
                         }
                     }
                 }
@@ -446,14 +504,14 @@ pub(super) fn handle_quality_promotion(
                     Value::Int(va_i("nirvana_gold_level")),
                 ));
                 for (tier, kinds) in [
-                    ("gold", &["arm", "treasure", "pet", "awake"][..]),
+                    ("gold", &["arm", "treasure", "pet", "awake", "brochure"][..]),
                     (
                         "dark_gold",
-                        &["arm", "treasure", "pet", "awake", "god_arm"][..],
+                        &["arm", "treasure", "pet", "awake", "god_arm", "brochure"][..],
                     ),
                     (
                         "purple_gold",
-                        &["arm", "treasure", "pet", "awake", "god_arm"][..],
+                        &["arm", "treasure", "pet", "awake", "god_arm", "brochure"][..],
                     ),
                 ] {
                     let (r, l) = (

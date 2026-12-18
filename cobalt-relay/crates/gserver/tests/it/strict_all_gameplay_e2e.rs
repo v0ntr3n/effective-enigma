@@ -282,6 +282,10 @@ fn strict_all_12_domains_gameplay_security_and_wal_recovery() {
 
     client_a.ok("hero.skillLevelUp", vargs![composed_hid as i32, 2001]);
 
+    // Authentic hero_upgrade.db for htid=101 step 0 requires 10029 x 750 + 1 undeployed dup htid=101
+    client_a.gm("/item 10029 750");
+    client_a.gm("/hero 101");
+    let _ = client_a.call_rpc("formation.unsetHeroFromPosition", vargs![4], false);
     let surmount = client_a.ok("evolve.surmount", vargs![composed_hid as i32]);
     assert_eq!(surmount.i64("upgrade_level"), Some(1));
 
@@ -314,9 +318,9 @@ fn strict_all_12_domains_gameplay_security_and_wal_recovery() {
         "deployed_hero_cannot_sacrifice",
     );
 
-    // Unset fodder_hid from squad slot 4, seed 10_010 evolve pills, then sacrifice succeeds!
+    // Unset fodder_hid from squad slot 4, seed authentic 10_010 evolve pills for Q6 htid=101, then sacrifice succeeds!
     client_a.ok("formation.unsetHeroFromPosition", vargs![4]);
-    client_a.ok("chat.sendWorld", vargs!["/item 10010 50"]);
+    client_a.ok("chat.sendWorld", vargs!["/item 10010 200"]);
     let ok_ev = client_a.ok(
         "evolve.doEvolve",
         vargs![composed_hid as i32, tdense![fodder_hid]],
