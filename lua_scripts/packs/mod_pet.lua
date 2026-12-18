@@ -279,7 +279,7 @@ a.panel:addTouchBeginSoundMap(a:createTabSound())a.pl_star=a.panel:getUIByName("
 string.format("Label_att_name%s",b))a[string.format("label_att_old%s",b)]=a.panel:getUIByName(string.format(
 "Label_att_old%s",b))a[string.format("label_att_new%s",b)]=a.panel:getUIByName(string.format("Label_att_new%s",b))a[
 string.format("image_point%s",b)]=a.panel:getUIByName(string.format("Image_point%s",b))end a.button_progress=a.panel:getUIByName(
-"Button_progress")a.button_progress:enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true)a:initSlot()a.star1=PetAdvanceStarView:new()
+"Button_progress")a.button_progress:enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true)if a.button_progress and a.button_progress.clone then local qb=a.button_progress:clone()local px,py=a.button_progress:getPosition()a.button_progress:setPosition(ccp(px-95,py))qb:setName("Button_quickProgress")qb:setPosition(ccp(px+95,py))qb:setTitleText("Tăng nhanh")qb:enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true)qb:addTouchEventListener(function(_,et)if et==TOUCH_EVENT_ENDED and a.onButtonProgress then for _=1,10 do if a.item and a.item.progress_level<a.item:getProgressMax()then a:onButtonProgress()else break end end end end)a.button_progress:getParent():addChild(qb,10)a.btn_quickProgress=qb end a:initSlot()a.star1=PetAdvanceStarView:new()
 a.star2=PetAdvanceStarView:new()a.star1:regUI(a.pl_star,180,nil,-12,nil,30,30)a.star2:regUI(a.pl_starNext,180,nil,-12,
 nil,30,30)end _B(_M,"createEventTable",5218,"createTabSound",3607,"setItem",1243,"update",1243)function onBagChange(a)
 local b=a.item.progress_level if a.item:getProgressMax()==b then a.label_num1:setVisible(false)a.label_num2:setVisible(

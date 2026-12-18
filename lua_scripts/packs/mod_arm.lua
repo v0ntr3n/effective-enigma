@@ -1153,8 +1153,8 @@ _B(_M,"ctor",5287)function setArm(a,b)a.arm=b a:update()end function initLayout(
 "Label_num1"a.label_num2=a.panel:getUIByName"Label_num2"a.label_cost=a.panel:getUIByName"Label_cost"a.label_attr_name1=a.panel:getUIByName
 "Label_att_name1"a.label_attr_value1=a.panel:getUIByName"Label_att_value1"a.label_attr_add1=a.panel:getUIByName
 "Label_att_add1"a.label_attr_name2=a.panel:getUIByName"Label_att_name2"a.label_attr_value2=a.panel:getUIByName
-"Label_att_value2"a.label_attr_add2=a.panel:getUIByName"Label_att_add2"a.panel:getUIByName"Button_progress":enableTitleStroke(
-ccc3(0x82,0x3d,0x0f),1,true)for b=1,4 do a["label_attr_name"..b]=a.panel:getUIByName("Label_att_name"..b)a[
+"Label_att_value2"a.label_attr_add2=a.panel:getUIByName"Label_att_add2"local pb=a.panel:getUIByName"Button_progress"pb:enableTitleStroke(
+ccc3(0x82,0x3d,0x0f),1,true)if pb and pb.clone then local qb=pb:clone()local px,py=pb:getPosition()pb:setPosition(ccp(px-95,py))qb:setName("Button_quickProgress")qb:setPosition(ccp(px+95,py))qb:setTitleText("Tăng nhanh")qb:enableTitleStroke(ccc3(0x82,0x3d,0x0f),1,true)qb:addTouchEventListener(function(_,et)if et==TOUCH_EVENT_ENDED then a:onQuickProgress()end end)pb:getParent():addChild(qb,10)a.btn_quickProgress=qb end for b=1,4 do a["label_attr_name"..b]=a.panel:getUIByName("Label_att_name"..b)a[
 "label_attr_value"..b]=a.panel:getUIByName("Label_att_value"..b)a["label_attr_add"..b]=a.panel:getUIByName(
 "Label_att_add"..b)end a.panel_talent=a.panel:getUIByName"Panel_talent"a.label_max=a.panel:getUIByName"Label_max"a.label_max:setVisible(
 false)a.slot1=BaseItemSlot:new()a.slot1:regUi(a.image_frame1)a.slot2=BaseItemSlot:new()a.slot2:regUi(a.image_frame2)end
@@ -1163,7 +1163,7 @@ _B(_M,"updateMax",2708,"updateNormal",7555,"update",4854,"isProgressLimit",3601,
 function()a:onButtonProgress()end b.Image_frame1=function()a:onTouchSlot(1)end b.Image_frame2=function()a:onTouchSlot(2)
 end b.Button_shuoming=function()a:onButtonShuoming()end return b end function createTabSound(a)local b={}b.Button_progress
 =2 b.Image_frame1=58 b.Image_frame2=58 b.Button_shuoming=58 return b end _B(_M,"regNote",3452,"removeNote",2375,
-"onButtonShuoming",1417,"updateButtonChange",2,"onButtonChange",7694)function onAdvanceOK(a)a:update()local b=a.arm:getAdvancedGift(
+"onButtonShuoming",1417,"updateButtonChange",2,"onButtonChange",7694)function onQuickProgress(a)if a._quickAwake then return end if not a.arm or a:isProgressLimit()then return end a._quickAwake=true a._quickAwakeSteps=0 a._quickAwakeLastLv=a.arm.progress_level a:onButtonProgress()if a.arm.progress_level==a._quickAwakeLastLv and a.isBtnClickValid then a._quickAwake=false end end function onAdvanceOK(a)a:update()if a._quickAwake then a._quickAwakeSteps=(a._quickAwakeSteps or 0)+1 a.isBtnClickValid=true if not a:isProgressLimit()and a._quickAwakeSteps<50 and not tolua.isnull(a.panel)then local prev=a.arm.progress_level a:onButtonProgress()if a.arm.progress_level==prev and a.isBtnClickValid then a._quickAwake=false g.alertSuspend:showAlert("Đã tiến cấp nhanh +"..a._quickAwakeSteps.." bậc!")end return end a._quickAwake=false g.alertSuspend:showAlert("Đã tiến cấp nhanh +"..a._quickAwakeSteps.." bậc!")return end local b=a.arm:getAdvancedGift(
 a.arm.progress_level)if b then g.moduleManager.open(g.panelNameConst.awakeArmAdvanceOk,{arm=a.arm,type=1})a.isBtnClickValid
 =true elseif a.arm.progress_level==a.arm.dbItem.exclusive_level then g.moduleManager.open(g.panelNameConst.awakeArmAdvanceOk,{
 arm=a.arm,type=2})a.isBtnClickValid=true else a:playBezier()end end function playBezier(a,b)a:playEffect(b)end _B(_M,
@@ -1253,7 +1253,7 @@ ArmAttCell=_RM"arm.component.ArmAttCell"BaseItemIcon=_RS"itemIcon.MaterialIcon"T
 FormationTipUtil=_RM"heroFormation.FormationTipUtil"UIEffectUtil=require"ui.UIEffectUtil"_B(_M,"addNoter",3448,
 "removeNoter",2372,"dispose",6771,"ctor",5289)function initLayout(a)a.panel=g.baseJsonUI:new
 "UI_armAndTreasure_treasureStrength_0"a.panel:addEvent(a:createEventTable())local b=a.panel:getUIByName"Button_advance"b:setTitleText(
-lang"advance")b:enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true)local c=a.panel:getUIByName"Label_level_name"c:setText(
+lang"advance")b:enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true)if b and b.clone then local qb=b:clone()local px,py=b:getPosition()b:setPosition(ccp(px-95,py))qb:setName("Button_quickAdvance")qb:setPosition(ccp(px+95,py))qb:setTitleText("Tăng nhanh")qb:enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true)qb:addTouchEventListener(function(_,et)if et==TOUCH_EVENT_ENDED then a:onQuickAdvance()end end)b:getParent():addChild(qb,10)a.btn_quickAdvance=qb end local c=a.panel:getUIByName"Label_level_name"c:setText(
 lang"advance_level"..":")local d=a.panel:getUIByName"Label_levelMax"d:setText(lang"advance_limit_level")a.panel:getUIByName
 "Label_cost_name":setText(lang"consume")a._lb_level=a.panel:getUIByName"Label_level"a._lb_next_level=a.panel:getUIByName
 "Label_next_level"a._lb_cost=a.panel:getUIByName"Label_cost"a._img_cost_icon=a.panel:getUIByName"Image_cost"a._list_view
@@ -1268,7 +1268,7 @@ if a.armExtMainPanel then local b=a._arm:getProgressAdd(1)a.armExtMainPanel:play
 b=function()a.armExtMainPanel:setIsPlayEffect()end a.armExtMainPanel:playShowGiftAndMaster(1,0,0,b)end)end end a.armExtMainPanel:playAdvanceEffect(
 b)AudioEngine.playEffectByID(g.soundConst.SOUND_HERO_LV_UP)end a:addArm()a._is_play_effect=nil end if a.armExtMainPanel
 then a.armExtMainPanel:setIsPlayEffect(true)end j()if a.armExtMainPanel then a.armExtMainPanel:setIsPlayEffect(false)end
-a._is_play_effect=nil a._lst_send_success=true a._bag_is_update=true end _B(_M,"playMaterialEffect",7089,
+a._is_play_effect=nil a._lst_send_success=true a._bag_is_update=true if a._quickAdv then a._quickAdvSteps=(a._quickAdvSteps or 0)+1 if a._quickAdvSteps<50 and not tolua.isnull(a.panel)then a:onButtonAdvance()if not a._in_advance_req then a._quickAdv=false g.alertSuspend:showAlert("Đã tinh luyện nhanh +"..a._quickAdvSteps.." bậc!")end return end a._quickAdv=false g.alertSuspend:showAlert("Đã tinh luyện nhanh +"..a._quickAdvSteps.." bậc!")end end function onQuickAdvance(a)if a._quickAdv then return end a._quickAdv=true a._quickAdvSteps=0 a:onButtonAdvance()if not a._in_advance_req then a._quickAdv=false end end _B(_M,"playMaterialEffect",7089,
 "playAdvanceCostFlyEffect",7942,"playArrowEffect",6048,"onButtonAdvance",5634)function createEventTable(a)local b={}b.Button_advance
 =function()a:onButtonAdvance()end return b end _B(_M,"createTabSound",1816)end)_R(
 "game/modules/arm/component/BaoWuStrengthUIAdapter",function(...)module(...,seeall"lib.Class",_PS)ArmProxy=_RM
