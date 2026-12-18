@@ -509,8 +509,8 @@ buyLimit==-1 then if nums>buyMax then return buyMax else return nums end else if
 then return nums else return buyLimit end else if nums<buyMax then return nums else return buyMax end end end end
 function getBuyNums(self,iteminfo)local money1,money2=self:getHasPrice(iteminfo)local price1=iteminfo.price1 local
 price2=iteminfo.price2 local hasPrice1=0 local hasPrice2=0 if iteminfo:hasIncreaseGold()then local totlePrice=0 local
-hasNum=0 local lim=iteminfo:getCanBuyNum()while totlePrice<money1 do hasNum=hasNum+1 if lim~=-1 and hasNum>lim then return lim end if hasNum>10000 then return 10000 end local step=iteminfo.basePrice+iteminfo:getCurrentIncreaseGold(iteminfo.dbShopItem.increase_array,iteminfo.buyNum
-+hasNum-1)if step<=0 then return lim~=-1 and lim or 10000 end totlePrice=totlePrice+step if totlePrice>money1 then return hasNum-1 end end return hasNum else hasPrice1=math.floor(money1/price1)if money2 then hasPrice2=math.floor(money2/price2)
+hasNum=0 local lim=iteminfo:getCanBuyNum()while totlePrice<money1 do hasNum=hasNum+1 if lim~=-1 and hasNum>lim then return lim end if hasNum>100000 then return 100000 end local step=iteminfo.basePrice+iteminfo:getCurrentIncreaseGold(iteminfo.dbShopItem.increase_array,iteminfo.buyNum
++hasNum-1)if step<=0 then return lim~=-1 and lim or 100000 end totlePrice=totlePrice+step if totlePrice>money1 then return hasNum-1 end end return hasNum else hasPrice1=math.floor(money1/price1)if money2 then hasPrice2=math.floor(money2/price2)
 return hasPrice1<hasPrice2 and hasPrice1 or hasPrice2 else return hasPrice1 end end end function getHasPrice(self,
 iteminfo)local _,money1=g.spendManager:checkIsEnoughByInfo(iteminfo.priceType1,0,false)local __,money2 if iteminfo.priceType2
 then if iteminfo.priceType2==g.priceTypeConst.ITEM then if g.itemFactory:getItemTypeByTid(iteminfo["price2Id"])==g.itemConsts.ITEM_TYPE_ARM

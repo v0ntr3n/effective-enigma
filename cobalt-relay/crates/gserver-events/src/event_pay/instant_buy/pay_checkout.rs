@@ -66,7 +66,10 @@ pub(super) fn try_handle(
             let effective_is_tm = req_is_tm_pay || matches!(params.buy_type, 23 | 26 | 27 | 31);
             let target_tm_scope = effective_is_tm && has_tm;
             ctx.store.set_tm_scope(target_tm_scope);
-            let gold_equiv = resolve_instant_buy_nb(&params, effective_is_tm).max(1);
+            const RECHARGE_MULT: u64 = 100;
+            let gold_equiv = resolve_instant_buy_nb(&params, effective_is_tm)
+                .max(1)
+                .saturating_mul(RECHARGE_MULT);
             let mut out = InstantBuyOutcome::new();
 
             if let Err(e) = ctx.store.mutate_player(uid, now_ts, |p| {
@@ -88,7 +91,10 @@ pub(super) fn try_handle(
                             params
                                 .row_daily_reward
                                 .unwrap_or(if slot == 2 { 200 } else { 150 });
-                        let base_nb = params.row_base_reward.unwrap_or(gold_equiv);
+                        let base_nb = params
+                            .row_base_reward
+                            .map(|v| v.saturating_mul(RECHARGE_MULT))
+                            .unwrap_or(gold_equiv);
                         if base_nb > 0 {
                             p.grant_currency(CurrencyType::Gold, base_nb, now_ts);
                             out.granted_triplets.push((2, 0, base_nb));
@@ -106,7 +112,7 @@ pub(super) fn try_handle(
                     "05" => {
                         let (dq_id, coins) = lookup_dianquan_row(params.item_id, params.pay_id)
                             .map_or((params.item_id.max(1), gold_equiv), |&(id, c, _, _)| {
-                                (id, c)
+                                (id, c.saturating_mul(RECHARGE_MULT))
                             });
                         p.grant_currency(
                             if effective_is_tm {
@@ -152,7 +158,10 @@ pub(super) fn try_handle(
                         }
                     }
                     _ => {
-                        let base_nb = params.row_base_reward.unwrap_or(gold_equiv);
+                        let base_nb = params
+                            .row_base_reward
+                            .map(|v| v.saturating_mul(RECHARGE_MULT))
+                            .unwrap_or(gold_equiv);
                         let pay_key = params.pay_id.max(1).to_string();
                         let mut bought_ids = p
                             .va_recharge
@@ -161,9 +170,15 @@ pub(super) fn try_handle(
                             .cloned()
                             .unwrap_or_default();
                         let bonus_nb = if !bought_ids.contains_key(&pay_key) {
-                            params.row_first_reward.unwrap_or(base_nb)
+                            params
+                                .row_first_reward
+                                .map(|v| v.saturating_mul(RECHARGE_MULT))
+                                .unwrap_or(base_nb)
                         } else {
-                            params.row_extra_reward.unwrap_or(0)
+                            params
+                                .row_extra_reward
+                                .map(|v| v.saturating_mul(RECHARGE_MULT))
+                                .unwrap_or(0)
                         };
                         bought_ids.insert(pay_key, PlayerJson::from(1u32));
                         p.va_recharge
