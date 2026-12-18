@@ -61,6 +61,18 @@
 
 #include "AppDelegateInternal.h"
 
+namespace gclient::app_detail {
+void resetHeadlessErrorTrap() noexcept;
+uint64_t headlessErrorTrapCount() noexcept;
+void emitHeadlessErrorTrapRecord(
+    std::string_view kind,
+    std::string_view message,
+    std::string_view stacktrace,
+    std::string_view lastRpc = {},
+    std::string_view assetPath = {});
+void installHeadlessLuaErrorTrap(lua_State* L);
+} // namespace gclient::app_detail
+
 namespace gclient {
 
 namespace fs = std::filesystem;
@@ -231,6 +243,7 @@ bool AppDelegate::executeHeadlessAssetValidation() {
 #endif
     diagnostics::CrashAndTelemetry::setStrictQaFailFast(strictQa);
     diagnostics::CrashAndTelemetry::resetStrictQaErrors();
+    resetHeadlessErrorTrap();
 
     const std::string targetEntry = resolveEntryScriptRelativePath();
     diagnostics::CrashAndTelemetry::log(
@@ -275,6 +288,7 @@ bool AppDelegate::executeHeadlessAssetValidation() {
     unsigned long dataSize = 0;
     unsigned char* data = gclient::assets::LoadAndDecryptFileData(resolvedUtf8, &dataSize);
     const bool ok = (data != nullptr && dataSize > 0) &&
+                    (headlessErrorTrapCount() == 0) &&
                     (!strictQa || diagnostics::CrashAndTelemetry::strictQaErrorCount() == 0);
     delete[] data;
 
@@ -344,6 +358,7 @@ bool AppDelegate::executeHeadlessServer() {
 #endif
     diagnostics::CrashAndTelemetry::setStrictQaFailFast(strictQa);
     diagnostics::CrashAndTelemetry::resetStrictQaErrors();
+    resetHeadlessErrorTrap();
     diagnostics::UiDevToolsServer::setVirtualFrameStepper(
         [](lua_State*, int count, float fixedDt) -> int {
             return AppDelegate::stepVirtualFrames(count, fixedDt);
@@ -373,11 +388,21 @@ bool AppDelegate::executeHeadlessServer() {
         diagnostics::LogLevel::Info, "HeadlessServer", "Booting headless Lua VM entry script '%s'", entryScript.c_str());
 
     const int status = executeBootstrapScript(engine, entryScript);
-    if (status != 0 || (strictQa && diagnostics::CrashAndTelemetry::strictQaErrorCount() > 0)) {
+    installHeadlessLuaErrorTrap(L);
+    if (status != 0 && headlessErrorTrapCount() == 0) {
+        emitHeadlessErrorTrapRecord(
+            "lua_error",
+            std::string("Headless bootstrap script '") + entryScript + "' failed with status " + std::to_string(status),
+            "");
+    }
+    if (status != 0 || headlessErrorTrapCount() > 0 ||
+        (strictQa && diagnostics::CrashAndTelemetry::strictQaErrorCount() > 0)) {
         diagnostics::CrashAndTelemetry::log(
             diagnostics::LogLevel::Fatal, "HeadlessServer",
-            "Headless bootstrap script '%s' failed (status=%d, strictQa=%d, strictQaErrors=%llu)",
-            entryScript.c_str(), status, strictQa ? 1 : 0,
+            "Headless bootstrap script '%s' failed (status=%d, trapErrors=%llu, strictQa=%d, strictQaErrors=%llu)",
+            entryScript.c_str(), status,
+            static_cast<unsigned long long>(headlessErrorTrapCount()),
+            strictQa ? 1 : 0,
             static_cast<unsigned long long>(diagnostics::CrashAndTelemetry::strictQaErrorCount()));
         diagnostics::CrashAndTelemetry::flushLogs();
         teardownSubsystems(LifecycleState::Failed);
@@ -419,6 +444,7 @@ bool AppDelegate::executeHeadlessServer() {
         }
 
         stepVirtualFrames(1, kHeadlessStepSec);
+        installHeadlessLuaErrorTrap(L);
 
         if (hasTickFn) {
             lua_getglobal(L, "__G__TRACKBACK__");
@@ -433,6 +459,12 @@ bool AppDelegate::executeHeadlessServer() {
             const int callRc = lua_pcall(L, 1, 1, errFuncIdx);
             if (callRc != 0) {
                 const char* err = lua_tostring(L, -1);
+                if (headlessErrorTrapCount() == 0) {
+                    emitHeadlessErrorTrapRecord(
+                        "lua_error",
+                        std::string("__KESTREL_SERVER_TICK__ error: ") + (err ? err : "(null)"),
+                        "");
+                }
                 diagnostics::CrashAndTelemetry::log(
                     diagnostics::LogLevel::Error, "HeadlessServer", "__KESTREL_SERVER_TICK__ error: %s", err ? err : "(null)");
                 lua_pop(L, 1);
@@ -444,10 +476,12 @@ bool AppDelegate::executeHeadlessServer() {
             const bool continueTick = lua_isnil(L, -1) ? keepAlive : (lua_toboolean(L, -1) != 0);
             lua_pop(L, 1);
             if (errFuncIdx != 0) lua_remove(L, errFuncIdx);
-            if (strictQa && diagnostics::CrashAndTelemetry::strictQaErrorCount() > 0) {
+            if (headlessErrorTrapCount() > 0 ||
+                (strictQa && diagnostics::CrashAndTelemetry::strictQaErrorCount() > 0)) {
                 diagnostics::CrashAndTelemetry::log(
                     diagnostics::LogLevel::Fatal, "HeadlessServer",
-                    "Strict QA fail-fast triggered during headless tick (strictQaErrors=%llu)",
+                    "Headless error trap / Strict QA fail-fast triggered during headless tick (trapErrors=%llu, strictQaErrors=%llu)",
+                    static_cast<unsigned long long>(headlessErrorTrapCount()),
                     static_cast<unsigned long long>(diagnostics::CrashAndTelemetry::strictQaErrorCount()));
                 diagnostics::CrashAndTelemetry::flushLogs();
                 teardownSubsystems(LifecycleState::Failed);
@@ -456,10 +490,12 @@ bool AppDelegate::executeHeadlessServer() {
             if (!continueTick) break;
         } else {
             lua_pop(L, 1);
-            if (strictQa && diagnostics::CrashAndTelemetry::strictQaErrorCount() > 0) {
+            if (headlessErrorTrapCount() > 0 ||
+                (strictQa && diagnostics::CrashAndTelemetry::strictQaErrorCount() > 0)) {
                 diagnostics::CrashAndTelemetry::log(
                     diagnostics::LogLevel::Fatal, "HeadlessServer",
-                    "Strict QA fail-fast triggered in headless keepalive loop (strictQaErrors=%llu)",
+                    "Headless error trap / Strict QA fail-fast triggered in headless keepalive loop (trapErrors=%llu, strictQaErrors=%llu)",
+                    static_cast<unsigned long long>(headlessErrorTrapCount()),
                     static_cast<unsigned long long>(diagnostics::CrashAndTelemetry::strictQaErrorCount()));
                 diagnostics::CrashAndTelemetry::flushLogs();
                 teardownSubsystems(LifecycleState::Failed);
@@ -478,6 +514,10 @@ bool AppDelegate::executeHeadlessServer() {
 
     lua_settop(L, 0);
     diagnostics::CrashAndTelemetry::flushLogs();
+    if (headlessErrorTrapCount() > 0) {
+        teardownSubsystems(LifecycleState::Failed);
+        return false;
+    }
     teardownSubsystems(LifecycleState::Terminated);
     return true;
 }

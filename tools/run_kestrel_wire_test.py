@@ -585,7 +585,22 @@ def verify_golden_corpus(repo_root: Path, golden_dir: Path, kestrel_dir: Path, c
 # Zero-Sleep Ephemeral-Port UiDevToolsServer JSON-RPC 2.0 Client (with Batch)
 # ==============================================================================
 _DEVTOOLS_LISTENING_RE = re.compile(r"\[UiDevTools\]\s+LISTENING\s+([0-9a-zA-Z\.\-:]+):(\d+)")
-_LUA_ERROR_RE = re.compile(r"\[LUA ERROR\]|__G__TRACKBACK__|stack traceback:", re.IGNORECASE)
+_TRAP_PREFIX = "[KESTREL_LUA_ERROR_TRAP]"
+_LUA_ERROR_RE = re.compile(
+    r"\[LUA ERROR\]|LUA ERROR\b|__G__TRACKBACK__|stack traceback:|"
+    r"\[KESTREL_LUA_ERROR_TRAP\]|"
+    r"\[(?:PbGuiLoader|PlistbLoader|XmlbArmatureLoader)\].*(?:fail|missing|error|not found)|"
+    r"unhandled\s+rpc|no\s+callback\s+for\s+rpc|rpc\s+callback\s+error",
+    re.IGNORECASE,
+)
+_MISSING_ASSET_RE = re.compile(
+    r"(?P<path>[^\s'\"()\[\]<>]+\.(?:plistb|xmlb|pb))\b",
+    re.IGNORECASE,
+)
+_NIL_VAR_RE = re.compile(
+    r"(?:global|local|field|upvalue|method|index|call|concatenate|arithmetic on|length of|compare)\s+'([^']+)'",
+    re.IGNORECASE,
+)
 _DESTRUCTIVE_WIDGET_RE = re.compile(
     r"(?:logout|quit|exitgame|switchaccount|relogin|backtologin|deleteaccount|"
     r"unbind|sdk|pay_real|webview|record_share|share_btn)",
@@ -604,6 +619,95 @@ def allocate_ephemeral_port(host: str = "127.0.0.1") -> int:
         s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         s.bind((host, 0))
         return int(s.getsockname()[1])
+
+
+@dataclass
+class LuaErrorTrapRecord:
+    """Structured record emitted by kestrel-canvas headless Lua Error Trap."""
+
+    kind: str
+    message: str
+    last_rpc: str = ""
+    stacktrace: str = ""
+    nil_var: str = ""
+    asset_path: str = ""
+    seq: int = 0
+    timestamp_ms: int = 0
+    raw: str = ""
+
+
+def parse_lua_error_trap_line(line: str) -> Optional[LuaErrorTrapRecord]:
+    """Parse a structured `[KESTREL_LUA_ERROR_TRAP] {...}` or raw NDJSON trap line.
+
+    Falls back to synthesizing a structured record when an uninstrumented stderr/stdout
+    line matches `LUA ERROR`, missing `.pb/.plistb/.xmlb`, or unhandled RPC patterns.
+    """
+    stripped = line.strip()
+    if not stripped:
+        return None
+
+    json_payload: Optional[str] = None
+    if _TRAP_PREFIX in stripped:
+        json_payload = stripped.split(_TRAP_PREFIX, 1)[1].strip()
+    elif stripped.startswith("{") and '"kestrel_lua_error_trap"' in stripped:
+        json_payload = stripped
+
+    if json_payload:
+        try:
+            obj = json.loads(json_payload)
+            if isinstance(obj, dict) and (
+                obj.get("type") == "kestrel_lua_error_trap" or "kind" in obj
+            ):
+                return LuaErrorTrapRecord(
+                    kind=str(obj.get("kind") or "lua_error"),
+                    message=str(obj.get("message") or ""),
+                    last_rpc=str(obj.get("last_rpc") or ""),
+                    stacktrace=str(obj.get("stacktrace") or ""),
+                    nil_var=str(obj.get("nil_var") or ""),
+                    asset_path=str(obj.get("asset_path") or ""),
+                    seq=int(obj.get("seq") or 0),
+                    timestamp_ms=int(obj.get("timestamp_ms") or 0),
+                    raw=stripped,
+                )
+        except (json.JSONDecodeError, TypeError, ValueError):
+            pass
+
+    if not _LUA_ERROR_RE.search(stripped):
+        return None
+
+    low = stripped.lower()
+    asset_m = _MISSING_ASSET_RE.search(stripped)
+    asset_path = asset_m.group("path") if asset_m else ""
+    if "unhandled rpc" in low or "no callback for rpc" in low or "rpc callback error" in low:
+        kind = "unhandled_rpc"
+    elif asset_path and any(tok in low for tok in ("fail", "missing", "not found", "error", "warn")):
+        kind = "missing_asset"
+    else:
+        kind = "lua_error"
+
+    nil_m = _NIL_VAR_RE.search(stripped) if "nil" in low else None
+    return LuaErrorTrapRecord(
+        kind=kind,
+        message=stripped,
+        nil_var=nil_m.group(1) if nil_m else "",
+        asset_path=asset_path,
+        raw=stripped,
+    )
+
+
+def load_trap_records_from_file(path: Optional[Path]) -> List[LuaErrorTrapRecord]:
+    """Load structured NDJSON trap records from `KESTREL_ERROR_TRAP_REPORT` if present."""
+    if path is None or not path.is_file():
+        return []
+    records: List[LuaErrorTrapRecord] = []
+    try:
+        for raw_line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+            rec = parse_lua_error_trap_line(raw_line)
+            if rec is not None:
+                records.append(rec)
+    except OSError:
+        return []
+    return records
 
 
 class UiDevToolsClient:
@@ -794,7 +898,10 @@ class EphemeralSandboxStack:
         self.devtools_host: str = "127.0.0.1"
         self.devtools_port: int = 0
         self.db_path: Optional[Path] = None
+        self.trap_report_path: Optional[Path] = None
         self.stderr_lines: List[str] = []
+        self.trap_records: List[LuaErrorTrapRecord] = []
+        self._seen_trap_keys: Set[Tuple[int, str, str]] = set()
         self._ready_event = threading.Event()
         self._lock = threading.Lock()
 
@@ -828,12 +935,22 @@ class EphemeralSandboxStack:
                     return p
         return None
 
+    def _record_line_locked(self, line: str) -> None:
+        rec = parse_lua_error_trap_line(line)
+        if rec is not None:
+            key = (rec.seq, rec.kind, rec.message)
+            if key not in self._seen_trap_keys:
+                self._seen_trap_keys.add(key)
+                self.trap_records.append(rec)
+            self.stderr_lines.append(line)
+        elif _LUA_ERROR_RE.search(line):
+            self.stderr_lines.append(line)
+
     def _pump_gclient_stdout(self, pipe: Any) -> None:
         for raw_line in iter(pipe.readline, ""):
             line = raw_line.rstrip("\r\n")
             with self._lock:
-                if _LUA_ERROR_RE.search(line):
-                    self.stderr_lines.append(line)
+                self._record_line_locked(line)
             m = _DEVTOOLS_LISTENING_RE.search(line)
             if m:
                 self.devtools_host = m.group(1)
@@ -844,10 +961,28 @@ class EphemeralSandboxStack:
     def _pump_errors(self, pipe: Any) -> None:
         for raw_line in iter(pipe.readline, ""):
             line = raw_line.rstrip("\r\n")
-            if _LUA_ERROR_RE.search(line):
-                with self._lock:
-                    self.stderr_lines.append(line)
+            with self._lock:
+                self._record_line_locked(line)
         pipe.close()
+
+    def drain_trap_records(self) -> List[LuaErrorTrapRecord]:
+        """Collect all newly captured structured Lua Error Trap records (stderr + report file)."""
+        out: List[LuaErrorTrapRecord] = []
+        with self._lock:
+            if self.trap_records:
+                out.extend(self.trap_records)
+                self.trap_records.clear()
+            for rec in load_trap_records_from_file(self.trap_report_path):
+                key = (rec.seq, rec.kind, rec.message)
+                if key not in self._seen_trap_keys:
+                    self._seen_trap_keys.add(key)
+                    out.append(rec)
+        return out
+
+    def client_exit_code(self) -> Optional[int]:
+        if self.gclient_proc is None:
+            return None
+        return self.gclient_proc.poll()
 
     def start(self) -> Tuple[str, int]:
         if not self.gserver_bin or not self.gserver_bin.is_file():
@@ -858,6 +993,7 @@ class EphemeralSandboxStack:
         self._tmpdir = tempfile.TemporaryDirectory(prefix="kestrel_wire_sandbox_")
         tmp = Path(self._tmpdir.name)
         self.db_path = tmp / "sandbox_players.sqlite3"
+        self.trap_report_path = tmp / "lua_error_trap.ndjson"
         port_file = tmp / "ui_devtools_port.txt"
 
         # Bind ephemeral loopback ports for sandbox gserver TCP + HTTP
@@ -883,6 +1019,11 @@ class EphemeralSandboxStack:
         # Launch headless GCLIENT bound to ephemeral DevTools port 0
         cli_env = os.environ.copy()
         cli_env["GCLIENT_UI_DEVTOOLS_PORT"] = "0"
+        cli_env["KESTREL_HEADLESS"] = "1"
+        cli_env["GCLIENT_HEADLESS"] = "1"
+        cli_env["KESTREL_STRICT_QA"] = "1"
+        cli_env["KESTREL_SKIP_HOTUPDATE"] = "1"
+        cli_env["KESTREL_ERROR_TRAP_REPORT"] = str(self.trap_report_path)
         cli_env["KESTREL_GAME_HOST"] = "127.0.0.1"
         cli_env["KESTREL_GAME_PORT"] = str(self.game_port)
         cli_env["KESTREL_MAPI_URL"] = f"http://127.0.0.1:{self.http_port}"
@@ -1311,6 +1452,332 @@ def run_seeded_dfs_crawler(
     )
 
 
+# ==============================================================================
+# Deterministic Player Lifecycle Smoke Test (`--bot-lifecycle`)
+# ==============================================================================
+@dataclass
+class BotLifecycleStageResult:
+    stage: str
+    rpc_methods: List[str]
+    passed: bool
+    elapsed_ms: int
+    frames_stepped: int
+    detail: str = ""
+    trap_errors: List[Dict[str, Any]] = field(default_factory=list)
+
+
+@dataclass
+class BotLifecycleReport:
+    mode: str = "bot_lifecycle"
+    passed: bool = False
+    stages_total: int = 0
+    stages_passed: int = 0
+    elapsed_ms: int = 0
+    virtual_frames_total: int = 0
+    client_exit_code: Optional[int] = None
+    trap_error_count: int = 0
+    trap_errors: List[Dict[str, Any]] = field(default_factory=list)
+    failure_reasons: List[str] = field(default_factory=list)
+    stages: List[BotLifecycleStageResult] = field(default_factory=list)
+
+
+BOT_LIFECYCLE_STAGES: List[Tuple[str, List[str], List[Tuple[str, str]]]] = [
+    (
+        "Login",
+        ["user.userLogin", "user.getUser"],
+        [
+            ("user.getUser", "{}"),
+            ("user.ping", "{}"),
+        ],
+    ),
+    (
+        "Bootstrap",
+        ["bag.bagInfo", "hero.getAllHeroes", "copy.getCopyList"],
+        [
+            ("bag.bagInfo", "{}"),
+            ("hero.getAllHeroes", "{}"),
+            ("copy.getCopyList", "{}"),
+        ],
+    ),
+    (
+        "Daily Sign-in",
+        ["sign.getSignInfo", "sign.signToday"],
+        [
+            ("sign.getSignInfo", "{}"),
+            ("sign.signToday", "{}"),
+        ],
+    ),
+    (
+        "Recruit",
+        ["pub.goldRecruit", "shop.getShopInfo"],
+        [
+            ("shop.getShopInfo", "{}"),
+            ("pub.goldRecruit", "{}"),
+        ],
+    ),
+    (
+        "Equip/Enhance",
+        ["forge.reinforce", "hero.heroLevelUp"],
+        [
+            ("bag.bagInfo", "{}"),
+            ("forge.reinforce", "{1, 1}"),
+        ],
+    ),
+    (
+        "Copy",
+        ["copy.getList", "copy.attack"],
+        [
+            ("copy.getList", "{}"),
+            ("copy.attack", "{1, 1, 1}"),
+        ],
+    ),
+    (
+        "Arena",
+        ["arena.getArenaInfo", "arena.challenge"],
+        [
+            ("arena.getArenaInfo", "{}"),
+            ("arena.challenge", "{1, 1}"),
+        ],
+    ),
+    (
+        "Shop",
+        ["shop.getInfo", "shop.buy"],
+        [
+            ("shop.getInfo", "{}"),
+            ("shop.buy", "{1, 1}"),
+        ],
+    ),
+    (
+        "Daily Rollover",
+        ["sign.getSignInfo", "task.getAllTask", "user.ping"],
+        [
+            ("sign.getSignInfo", "{}"),
+            ("task.getAllTask", "{}"),
+            ("user.ping", "{}"),
+        ],
+    ),
+]
+
+
+def _build_stage_dispatch_lua(stage_name: str, rpcs: List[Tuple[str, str]]) -> str:
+    """Build deterministic Lua snippet to drive a lifecycle stage via `g.network:sendMsg`."""
+    entries = ", ".join(f'{{method={json.dumps(m)}, args={args_lua}}}' for m, args_lua in rpcs)
+    stage_json = json.dumps(stage_name)
+    return (
+        "local stage = " + stage_json + "; "
+        "local rpcs = {" + entries + "}; "
+        "if type(_G.__KESTREL_INSTALL_HEADLESS_TRAP__) == 'function' then "
+        "  pcall(_G.__KESTREL_INSTALL_HEADLESS_TRAP__) "
+        "end; "
+        "local net = (type(g) == 'table' and g.network) or rawget(_G, 'Network'); "
+        "local dispatched = 0; "
+        "local last_rpc = ''; "
+        "for _, item in ipairs(rpcs) do "
+        "  last_rpc = item.method; "
+        "  rawset(_G, '__KESTREL_LAST_RPC__', last_rpc); "
+        "  if type(_G.__KESTREL_SET_LAST_RPC__) == 'function' then "
+        "    pcall(_G.__KESTREL_SET_LAST_RPC__, last_rpc) "
+        "  end; "
+        "  if type(net) == 'table' and type(net.sendMsg) == 'function' then "
+        "    local m = item.method; "
+        "    local ok, err = xpcall(function() "
+        "      net:sendMsg(m, function(ret, errFlag) "
+        "        if errFlag == true or (type(ret) == 'table' and ret.err == 'unhandled') then "
+        "          if type(_G.__KESTREL_EMIT_ERROR_TRAP__) == 'function' then "
+        "            _G.__KESTREL_EMIT_ERROR_TRAP__('unhandled_rpc', 'Unhandled RPC response: ' .. m, debug.traceback('', 2), m, '') "
+        "          end "
+        "        end "
+        "      end, item.args) "
+        "    end, rawget(_G, '__G__TRACKBACK__') or debug.traceback); "
+        "    if ok then dispatched = dispatched + 1 else "
+        "      return string.format('{\"ok\":false,\"stage\":%q,\"last_rpc\":%q,\"error\":%q}', stage, m, tostring(err)) "
+        "    end "
+        "  end "
+        "end; "
+        "local trap_cnt = (type(_G.__KESTREL_ERROR_TRAP_COUNT__) == 'function') and tonumber(_G.__KESTREL_ERROR_TRAP_COUNT__()) or 0; "
+        "return string.format('{\"ok\":true,\"stage\":%q,\"dispatched\":%d,\"last_rpc\":%q,\"trap_count\":%d}', stage, dispatched, last_rpc, trap_cnt)"
+    )
+
+
+def run_bot_lifecycle(
+    client: UiDevToolsClient,
+    sandbox: Optional[EphemeralSandboxStack] = None,
+    virtual_frames_per_stage: int = 30,
+) -> BotLifecycleReport:
+    """Drive the deterministic 9-stage player lifecycle smoke test in headless mode.
+
+    Stages:
+      Login -> Bootstrap -> Daily Sign-in -> Recruit -> Equip/Enhance
+      -> Copy -> Arena -> Shop -> Daily Rollover
+
+    Parses the structured JSON Lua Error Trap (`[KESTREL_LUA_ERROR_TRAP]` +
+    `KESTREL_ERROR_TRAP_REPORT`) after every stage and fails immediately if ANY
+    `LUA ERROR`, missing `.pb/.plistb/.xmlb` asset, unhandled RPC, `strict_qa_errors`,
+    or non-zero headless client exit code occurs.
+    """
+    t0 = time.monotonic()
+    all_traps: List[Dict[str, Any]] = []
+    failure_reasons: List[str] = []
+    stage_results: List[BotLifecycleStageResult] = []
+    total_vframes = 0
+
+    # Wait for initial client boot quiescence (zero sleep)
+    init_q = client.wait_quiescent(max_frames=600, quiet_frames=2)
+    total_vframes += int(init_q.get("frames_stepped", 0))
+
+    for stage_name, rpc_methods, rpc_calls in BOT_LIFECYCLE_STAGES:
+        st0 = time.monotonic()
+        stage_traps: List[Dict[str, Any]] = []
+        stage_failed = False
+        detail = ""
+        stepped = 0
+
+        try:
+            eval_resp = client.call("eval_lua", {"code": _build_stage_dispatch_lua(stage_name, rpc_calls)})
+            eval_res = eval_resp.get("result", eval_resp)
+            val = eval_res.get("value", eval_res) if isinstance(eval_res, dict) else eval_res
+            if isinstance(val, str):
+                try:
+                    parsed = json.loads(val)
+                except json.JSONDecodeError:
+                    parsed = {"raw": val}
+            elif isinstance(val, dict):
+                parsed = val
+            else:
+                parsed = {"raw": str(val)}
+
+            if isinstance(parsed, dict) and parsed.get("ok") is False:
+                stage_failed = True
+                err_txt = str(parsed.get("error") or "stage dispatch failed")
+                failure_reasons.append(f"[{stage_name}] Lua dispatch error: {err_txt}")
+                detail = err_txt
+            else:
+                dispatched = parsed.get("dispatched", 0) if isinstance(parsed, dict) else 0
+                detail = f"dispatched={dispatched}/{len(rpc_calls)}"
+
+            # Advance virtual frames (including day rollover step on final stage)
+            step_n = virtual_frames_per_stage * (2 if stage_name == "Daily Rollover" else 1)
+            step_res = client.step_virtual_frames(step_n, dt=1.0 / 60.0)
+            stepped += int(step_res.get("frames_stepped", step_n))
+            q_res = client.wait_quiescent(max_frames=300, quiet_frames=2)
+            stepped += int(q_res.get("frames_stepped", 0))
+            total_vframes += stepped
+
+            state_resp = client.call("get_state", {})
+            state_payload = state_resp.get("result", state_resp)
+            if not isinstance(state_payload, dict):
+                state_payload = {}
+
+            stderr_snap: List[str] = []
+            if sandbox is not None:
+                for rec in sandbox.drain_trap_records():
+                    rec_dict = asdict(rec)
+                    stage_traps.append(rec_dict)
+                    all_traps.append(rec_dict)
+                with sandbox._lock:
+                    stderr_snap = list(sandbox.stderr_lines)
+                    sandbox.stderr_lines.clear()
+
+            lua_errs = _extract_lua_errors(state_payload, stderr_snap)
+            if int(q_res.get("strict_qa_errors", 0) or 0) > 0:
+                lua_errs.append(f"strict_qa_errors={q_res.get('strict_qa_errors')}")
+
+            for err_line in lua_errs:
+                parsed_rec = parse_lua_error_trap_line(err_line)
+                rec_dict = (
+                    asdict(parsed_rec)
+                    if parsed_rec is not None
+                    else asdict(LuaErrorTrapRecord(kind="lua_error", message=err_line, raw=err_line))
+                )
+                if not any(
+                    t.get("kind") == rec_dict.get("kind") and t.get("message") == rec_dict.get("message")
+                    for t in stage_traps
+                ):
+                    stage_traps.append(rec_dict)
+                    all_traps.append(rec_dict)
+
+            if stage_traps:
+                stage_failed = True
+                first = stage_traps[0]
+                failure_reasons.append(
+                    f"[{stage_name}] {len(stage_traps)} trap error(s): "
+                    f"kind={first.get('kind')} last_rpc={first.get('last_rpc')!r} "
+                    f"nil_var={first.get('nil_var')!r} asset={first.get('asset_path')!r} "
+                    f"msg={str(first.get('message', ''))[:200]}"
+                )
+
+            if sandbox is not None:
+                rc = sandbox.client_exit_code()
+                if rc is not None and rc != 0:
+                    stage_failed = True
+                    failure_reasons.append(
+                        f"[{stage_name}] headless client exited prematurely with code {rc}"
+                    )
+        except Exception as exc:
+            stage_failed = True
+            detail = f"exception: {exc}"
+            if sandbox is not None:
+                for rec in sandbox.drain_trap_records():
+                    rec_dict = asdict(rec)
+                    stage_traps.append(rec_dict)
+                    all_traps.append(rec_dict)
+            failure_reasons.append(f"[{stage_name}] driver error: {exc}")
+
+        stage_ms = int((time.monotonic() - st0) * 1000)
+        stage_results.append(
+            BotLifecycleStageResult(
+                stage=stage_name,
+                rpc_methods=list(rpc_methods),
+                passed=(not stage_failed),
+                elapsed_ms=stage_ms,
+                frames_stepped=stepped,
+                detail=detail,
+                trap_errors=stage_traps,
+            )
+        )
+        print(
+            f"[bot-lifecycle] {'PASS' if not stage_failed else 'FAIL'} stage='{stage_name}' "
+            f"({detail}, vframes={stepped}, traps={len(stage_traps)}, {stage_ms}ms)",
+            flush=True,
+        )
+        if stage_failed:
+            break
+
+    # Final drain of trap report file & check exit status
+    client_rc: Optional[int] = None
+    if sandbox is not None:
+        for rec in sandbox.drain_trap_records():
+            rec_dict = asdict(rec)
+            all_traps.append(rec_dict)
+            failure_reasons.append(
+                f"[shutdown] trap error: kind={rec.kind} last_rpc={rec.last_rpc!r} msg={rec.message[:200]}"
+            )
+        client_rc = sandbox.client_exit_code()
+        if client_rc is not None and client_rc != 0:
+            failure_reasons.append(f"headless client exited with non-zero code {client_rc}")
+
+    elapsed_ms = int((time.monotonic() - t0) * 1000)
+    stages_passed = sum(1 for s in stage_results if s.passed)
+    passed = (
+        len(failure_reasons) == 0
+        and len(all_traps) == 0
+        and stages_passed == len(BOT_LIFECYCLE_STAGES)
+    )
+    return BotLifecycleReport(
+        mode="bot_lifecycle",
+        passed=passed,
+        stages_total=len(BOT_LIFECYCLE_STAGES),
+        stages_passed=stages_passed,
+        elapsed_ms=elapsed_ms,
+        virtual_frames_total=total_vframes,
+        client_exit_code=client_rc,
+        trap_error_count=len(all_traps),
+        trap_errors=all_traps,
+        failure_reasons=failure_reasons,
+        stages=stage_results,
+    )
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description=(
@@ -1337,6 +1804,22 @@ def main() -> int:
         help="Run Seeded Model-Based DFS UI Graph Crawler with deterministic u64 seed (zero sleep)",
     )
     parser.add_argument(
+        "--bot-lifecycle",
+        action="store_true",
+        help=(
+            "Launch gserver + kestrel-canvas --headless and drive deterministic 9-stage player "
+            "lifecycle smoke test (Login -> Bootstrap -> Daily Sign-in -> Recruit -> "
+            "Equip/Enhance -> Copy -> Arena -> Shop -> Daily Rollover), failing on any "
+            "structured JSON Lua Error Trap record"
+        ),
+    )
+    parser.add_argument(
+        "--virtual-frames-per-stage",
+        type=int,
+        default=30,
+        help="Virtual frames to step per --bot-lifecycle stage (default: 30)",
+    )
+    parser.add_argument(
         "--devtools-addr",
         default=None,
         help="Attach to an existing UiDevToolsServer host:port instead of spawning ephemeral sandbox",
@@ -1356,6 +1839,67 @@ def main() -> int:
     args = parser.parse_args()
 
     repo_root = Path(__file__).resolve().parent.parent
+
+    # Mode 0: Deterministic Player Lifecycle Smoke Test (--bot-lifecycle)
+    if args.bot_lifecycle:
+        sandbox_bl: Optional[EphemeralSandboxStack] = None
+        report_bl: Optional[BotLifecycleReport] = None
+        try:
+            if args.devtools_addr:
+                client_bl = UiDevToolsClient.from_addr(args.devtools_addr)
+            else:
+                sandbox_bl = EphemeralSandboxStack(
+                    repo_root=repo_root,
+                    gserver_bin=Path(args.gserver_bin).resolve() if args.gserver_bin else None,
+                    gclient_bin=Path(args.gclient_bin).resolve() if args.gclient_bin else None,
+                )
+                try:
+                    host, port = sandbox_bl.start()
+                except FileNotFoundError as exc:
+                    if args.skip_if_missing:
+                        print(f"[SKIP] {exc}", flush=True)
+                        return 0
+                    print(f"[FAIL] {exc}", file=sys.stderr)
+                    return 1
+                print(
+                    f"[bot-lifecycle] Ephemeral sandbox ready: gserver=127.0.0.1:{sandbox_bl.game_port} "
+                    f"http=127.0.0.1:{sandbox_bl.http_port} devtools={host}:{port} "
+                    f"trap_report={sandbox_bl.trap_report_path}",
+                    flush=True,
+                )
+                client_bl = UiDevToolsClient(host, port)
+
+            try:
+                report_bl = run_bot_lifecycle(
+                    client=client_bl,
+                    sandbox=sandbox_bl,
+                    virtual_frames_per_stage=max(1, int(args.virtual_frames_per_stage)),
+                )
+            finally:
+                client_bl.close()
+        finally:
+            if sandbox_bl is not None:
+                sandbox_bl.stop()
+
+        assert report_bl is not None
+        if args.report_json:
+            Path(args.report_json).write_text(
+                json.dumps(asdict(report_bl), indent=2, ensure_ascii=False),
+                encoding="utf-8",
+            )
+
+        status_bl = "PASS" if report_bl.passed else "FAIL"
+        print(
+            f"[bot-lifecycle] {status_bl}: stages={report_bl.stages_passed}/{report_bl.stages_total} "
+            f"traps={report_bl.trap_error_count} vframes={report_bl.virtual_frames_total} "
+            f"elapsed={report_bl.elapsed_ms}ms",
+            flush=True,
+        )
+        if not report_bl.passed:
+            for reason in report_bl.failure_reasons:
+                print(f"  [FAIL] {reason}", file=sys.stderr)
+            return 1
+        return 0
 
     # Mode 1: Seeded Model-Based DFS UI Graph Crawler (zero-sleep, ephemeral port 0, JSON-RPC 2.0 Batch)
     if args.crawl_seed is not None:

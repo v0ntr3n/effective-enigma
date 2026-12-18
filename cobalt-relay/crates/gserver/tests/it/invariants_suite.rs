@@ -2518,3 +2518,219 @@ fn invariant_8_upgrade_material_deductions() {
         );
     });
 }
+
+// ============================================================================
+// INVARIANT 9: Atomic Rollback (RAM + SQLite WAL unchanged on failed RPC)
+// ============================================================================
+#[test]
+fn invariant_9_atomic_rollback_on_midway_failure() {
+    let dir = TempDirGuard::new("inv9_atomic_rollback");
+    let cfg = direct_cfg(dir.path.clone());
+    let ts: u64 = 1_797_400_000;
+    let pid = "inv9_rollback_pid";
+
+    let mut c = DirectWorldClient::open(cfg.clone());
+    let uid = c.login_new(pid, "RollbackHero", ts);
+    c.flush();
+    drop(c);
+
+    let (protag_hid, arm_id) = {
+        let mut ids = (0u64, 0u64);
+        mutate_db_offline(&dir.path, uid, ts + 1, |p| {
+            p.grant_currency(CurrencyType::Copper, 10_000_000, ts + 1);
+            p.grant_currency(CurrencyType::Gold, 10_000, ts + 1);
+            // Provide primary material 10_021, omit secondary 10_022 so armEvolve fails mid-check.
+            for tid in [10_021u32, 10_022, 18_201, 10_031] {
+                let n = p.inventory.count_by_template(tid) as u32;
+                if n > 0 {
+                    let _ = p.remove_item_by_template_with_delta(tid, n);
+                }
+            }
+            p.add_item(10_021, 50, ts + 1)?;
+            p.add_item(3_116_001, 20, ts + 1)?;
+            ids.0 = p.protagonist_hid;
+            ids.1 = p.add_item(116_001, 1, ts + 1)?[0].item_id;
+            // Fill Arm bag to capacity so non-stackable compose fails with bag full.
+            let used = p
+                .inventory
+                .bags
+                .get(&gserver_player::bag::BagType::Arm)
+                .map_or(0, |m| m.len() as u32);
+            let max_g = p
+                .inventory
+                .grid_max_num
+                .get(&gserver_player::bag::BagType::Arm)
+                .copied()
+                .unwrap_or_else(|| gserver_player::bag::BagType::Arm.default_max_grids());
+            for _ in used..max_g {
+                p.add_item(116_001, 1, ts + 1)?;
+            }
+            Ok(())
+        });
+        ids
+    };
+
+    let mut c = DirectWorldClient::open(cfg);
+    c.relogin(pid, uid, ts + 5);
+    c.flush();
+
+    let before_user = c.ok("user.getUser", vec![], ts + 6);
+    let before_bag = c.ok("bag.bagInfo", vec![Value::empty_array()], ts + 6);
+    let (before_rev, before_wal) = read_db_offline(&dir.path, |store| {
+        let mp = store.get_main_player(uid).expect("main player");
+        (mp.revision, mp.to_storage_json_string())
+    });
+
+    // Trigger all 3 failure classes: insufficient secondary material, bag full, invalid IDs.
+    let _ = c.err("forge.armEvolve", vargs![arm_id as i32], ts + 7);
+    let _ = c.err("exchange.composeArm", vargs![3_116_001, 1], ts + 8);
+    let _ = c.err("hero.upgrade", vargs![-42], ts + 9);
+    let _ = c.err("hero.awake", vargs![protag_hid as i32], ts + 10);
+    let _ = c.err("exchange.composeNormal", vargs![0, 1], ts + 11);
+    c.flush();
+
+    let after_user = c.ok("user.getUser", vec![], ts + 12);
+    let after_bag = c.ok("bag.bagInfo", vec![Value::empty_array()], ts + 12);
+    let (after_rev, after_wal) = read_db_offline(&dir.path, |store| {
+        let mp = store.get_main_player(uid).expect("main player");
+        (mp.revision, mp.to_storage_json_string())
+    });
+
+    assert_eq!(
+        after_user, before_user,
+        "RAM user state must remain identical"
+    );
+    assert_eq!(after_bag, before_bag, "RAM bag state must remain identical");
+    assert_eq!(
+        after_rev, before_rev,
+        "SQLite WAL revision must remain identical"
+    );
+    assert_eq!(
+        after_wal, before_wal,
+        "SQLite WAL profile JSON must remain identical"
+    );
+}
+
+// ============================================================================
+// INVARIANT 10: Time-Travel Daily / Weekly / Monthly UTC+7 Rollover
+// ============================================================================
+#[test]
+fn invariant_10_time_travel_daily_weekly_monthly_rollover() {
+    use gserver_player::{
+        utc7_month_index, utc7_week_index, LogicalClock, SECS_PER_DAY, UTC7_OFFSET_SECS,
+    };
+
+    let dir = TempDirGuard::new("inv10_time_travel_rollover");
+    let cfg = direct_cfg(dir.path.clone());
+    let pid = "inv10_clock_pid";
+
+    // 2026-01-04 23:55:00 UTC+7 (Sunday night -> +600s crosses BOTH midnight AND Monday weekly!)
+    let sun_midnight = 1_767_459_600u64;
+    assert_eq!((sun_midnight + UTC7_OFFSET_SECS) % SECS_PER_DAY, 0);
+    let clk_sun = LogicalClock::from_unix_ts(sun_midnight + SECS_PER_DAY - 300);
+    let clk_mon = clk_sun.advance_secs(600);
+    let clk_next_month = clk_mon.advance_days(30);
+
+    assert_eq!(clk_sun.logical_day() + 1, clk_mon.logical_day());
+    assert_eq!(
+        utc7_week_index(clk_sun.unix_ts()) + 1,
+        utc7_week_index(clk_mon.unix_ts()),
+        "Sunday 23:55 -> Monday 00:05 UTC+7 must cross weekly boundary"
+    );
+    assert_eq!(
+        utc7_month_index(clk_mon.unix_ts()) + 1,
+        utc7_month_index(clk_next_month.unix_ts()),
+        "+30 days must cross monthly boundary"
+    );
+
+    let mut c = DirectWorldClient::open(cfg.clone());
+    let uid = c.login_new(pid, "ClockHero", clk_sun.unix_ts() - 60);
+    c.ok("sign.signToday", vec![], clk_sun.unix_ts());
+    c.ok(
+        "activity8Years.recvLuckyDailyReward",
+        vec![],
+        clk_sun.unix_ts() + 1,
+    );
+    let _ = c.err("sign.signToday", vec![], clk_sun.unix_ts() + 2);
+    c.flush();
+    drop(c);
+
+    // Cold restart across daily + weekly boundary (Monday 00:05 UTC+7).
+    let mut c = DirectWorldClient::open(cfg.clone());
+    c.relogin(pid, uid, clk_mon.unix_ts());
+    c.ok("sign.signToday", vec![], clk_mon.unix_ts() + 1);
+    c.ok(
+        "activity8Years.recvLuckyDailyReward",
+        vec![],
+        clk_mon.unix_ts() + 2,
+    );
+    let _ = c.err("sign.signToday", vec![], clk_mon.unix_ts() + 3);
+    c.flush();
+    drop(c);
+
+    // Cold restart across monthly boundary (+30 days).
+    let mut c = DirectWorldClient::open(cfg);
+    c.relogin(pid, uid, clk_next_month.unix_ts());
+    c.ok("sign.signToday", vec![], clk_next_month.unix_ts() + 1);
+    c.ok(
+        "activity8Years.recvLuckyDailyReward",
+        vec![],
+        clk_next_month.unix_ts() + 2,
+    );
+    let _ = c.err("sign.signToday", vec![], clk_next_month.unix_ts() + 3);
+    let u = c.ok("user.getUser", vec![], clk_next_month.unix_ts() + 4);
+    assert!(u.i64("copper").unwrap_or(-1) >= 0);
+    assert!(u.i64("gold_num").unwrap_or(-1) >= 0);
+    c.flush();
+
+    read_db_offline(&dir.path, |store| {
+        let mp = store.get_main_player(uid).expect("main player");
+        assert_eq!(mp.last_daily_reset_day(), clk_next_month.logical_day());
+    });
+}
+
+// ============================================================================
+// INVARIANT 11: Combat Parity (`gserver-data::combat_calc` vs `gserver-player::squad_calc`)
+// ============================================================================
+#[test]
+fn invariant_11_combat_calc_and_squad_calc_parity() {
+    let dir = TempDirGuard::new("inv11_combat_parity");
+    let cfg = direct_cfg(dir.path.clone());
+    let ts: u64 = 1_797_420_000;
+    let pid = "inv11_combat_parity_pid";
+
+    let mut c = DirectWorldClient::open(cfg.clone());
+    let uid = c.login_new(pid, "CombatParity", ts);
+    c.flush();
+    drop(c);
+
+    mutate_db_offline(&dir.path, uid, ts + 1, |p| {
+        p.level = 100;
+        p.hero_bag_buy_times = 20;
+        for (idx, &htid) in [101u32, 102, 201, 202, 302].iter().enumerate() {
+            let hid = p.summon_hero(htid, 60)?;
+            p.set_hero_to_position((idx + 2) as u8, hid)?;
+        }
+        p.recalculate_fight_force();
+        Ok(())
+    });
+
+    read_db_offline(&dir.path, |store| {
+        let mp = store.get_main_player(uid).expect("main player");
+        let input = mp.build_squad_calc_input();
+        let data_out = gserver_data::AuthenticGameDb::global().compute_squad(&input);
+        let player_out = mp.compute_squad_combat_stats();
+
+        assert!(data_out.total_fight_force > 0);
+        assert_eq!(data_out.total_fight_force, player_out.total_fight_force);
+        assert_eq!(mp.fc, data_out.total_fight_force);
+        for slot_idx in 0..6 {
+            assert_eq!(
+                data_out.slot_stats[slot_idx],
+                player_out.slot_stats[slot_idx],
+                "slot {} stats must match exactly between combat_calc and squad_calc",
+                slot_idx + 1
+            );
+        }
+    });
+}

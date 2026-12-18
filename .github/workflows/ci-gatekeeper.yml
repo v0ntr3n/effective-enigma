@@ -1,0 +1,440 @@
+name: CI Gatekeeper
+
+# 3-tier gatekeeper (see docs/TESTING_STRATEGY.md):
+#   Tier 1  Fast PR / Push gate  (< 3 min warm): nextest, clippy -D warnings, static_verify.py
+#   Tier 2  Pre-Merge gate       (main push / merge queue): high-iteration PBT + invariants
+#                                 + headless client<->server wire test (--bot-lifecycle)
+#   Tier 3  Nightly              (cron): turmoil VOPR multi-seed + Rust & C++ fuzzers
+# The final `gatekeeper` job is the single required status check for branch protection.
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, 'arch/**']
+  merge_group:
+  schedule:
+    - cron: '17 19 * * *' # 02:17 UTC+7 every night
+  workflow_dispatch:
+    inputs:
+      tier:
+        description: Which tier to run
+        type: choice
+        options: [fast, premerge, nightly, all]
+        default: fast
+      proptest_cases:
+        description: PROPTEST_CASES for pre-merge / nightly property tests
+        type: string
+        default: '2000'
+      fuzz_seconds:
+        description: Seconds per fuzz target (nightly)
+        type: string
+        default: '600'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-gatekeeper-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_INCREMENTAL: '0'
+  CARGO_TERM_COLOR: always
+  CARGO_PROFILE_DEV_DEBUG: '0'
+  CARGO_PROFILE_TEST_DEBUG: '0'
+  RUST_BACKTRACE: '1'
+  PROPTEST_CASES_HIGH: ${{ inputs.proptest_cases || '2000' }}
+  FUZZ_SECONDS: ${{ inputs.fuzz_seconds || '600' }}
+
+jobs:
+  plan:
+    name: Plan tiers
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      fast: ${{ steps.plan.outputs.fast }}
+      premerge: ${{ steps.plan.outputs.premerge }}
+      nightly: ${{ steps.plan.outputs.nightly }}
+    steps:
+      - id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          TIER: ${{ inputs.tier }}
+        run: |
+          fast=false; premerge=false; nightly=false
+          case "$EVENT" in
+            pull_request) fast=true ;;
+            push)
+              fast=true
+              if [ "$REF" = "refs/heads/main" ]; then premerge=true; fi ;;
+            merge_group) fast=true; premerge=true ;;
+            schedule) nightly=true ;;
+            workflow_dispatch)
+              case "$TIER" in
+                fast) fast=true ;;
+                premerge) premerge=true ;;
+                nightly) nightly=true ;;
+                all) fast=true; premerge=true; nightly=true ;;
+              esac ;;
+          esac
+          {
+            echo "fast=$fast"
+            echo "premerge=$premerge"
+            echo "nightly=$nightly"
+          } >> "$GITHUB_OUTPUT"
+          echo "plan: fast=$fast premerge=$premerge nightly=$nightly"
+
+  # ---------------------------------------------------------------------------
+  # Tier 1: Fast PR / Push gate (jobs run in parallel, target < 3 min warm)
+  # ---------------------------------------------------------------------------
+  fast-nextest:
+    name: "Tier 1 / cargo nextest (unit + integration + RPC snapshot + historical bugs)"
+    needs: plan
+    if: needs.plan.outputs.fast == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: cobalt-relay
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: cobalt-relay
+          shared-key: gatekeeper-test
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: nextest
+      - name: Install wire-test C++ build deps
+        working-directory: .
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends luajit libluajit-5.1-dev libssl-dev zlib1g-dev pkg-config g++
+      - name: cargo nextest run (profile ci, workspace)
+        run: cargo nextest run --locked --workspace --profile ci --no-fail-fast
+      - name: Upload nextest JUnit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gatekeeper-nextest-junit
+          path: cobalt-relay/target/nextest/ci/ci-results.xml
+          if-no-files-found: ignore
+          retention-days: 7
+
+  fast-clippy:
+    name: "Tier 1 / cargo clippy -D warnings"
+    needs: plan
+    if: needs.plan.outputs.fast == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: cobalt-relay
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: cobalt-relay
+          shared-key: gatekeeper-clippy
+      - name: cargo clippy --workspace --all-targets -- -D warnings
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
+
+  fast-static-verify:
+    name: "Tier 1 / tools/static_verify.py"
+    needs: plan
+    if: needs.plan.outputs.fast == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install LuaJIT 2.1 bytecode verifier
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends luajit
+      - name: Cross-layer static verifier (Lua AST/bytecode, PAK widgets, Rust DAG, C++ headers)
+        run: python tools/static_verify.py --repo-root .
+
+  # ---------------------------------------------------------------------------
+  # Tier 2: Pre-Merge gate (push to main / merge queue / manual)
+  # ---------------------------------------------------------------------------
+  premerge-pbt:
+    name: "Tier 2 / high-iteration state_machine_pbt + invariants_suite"
+    needs: plan
+    if: needs.plan.outputs.premerge == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: cobalt-relay
+    env:
+      # Property-test depth knobs. proptest reads PROPTEST_CASES natively; the suites
+      # must not hard-code `cases` above this value (see docs/TESTING_STRATEGY.md).
+      PROPTEST_CASES: ${{ inputs.proptest_cases || '2000' }}
+      PROPTEST_MAX_SHRINK_ITERS: '4096'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: cobalt-relay
+          shared-key: gatekeeper-premerge
+      - name: Install wire-test C++ build deps
+        working-directory: .
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends luajit libluajit-5.1-dev libssl-dev zlib1g-dev pkg-config g++
+      - name: Bake static tables
+        run: cargo run --locked --quiet -p gserver-data --bin bake_tables
+      - name: state_machine_pbt (standalone gserver-gameplay test binary, if present)
+        run: |
+          if [ -f crates/gserver-gameplay/tests/state_machine_pbt.rs ]; then
+            cargo test --locked --profile dev-fast -p gserver-gameplay --test state_machine_pbt -- --test-threads=2
+          else
+            echo "state_machine_pbt lives in gserver --test it; covered by next step"
+          fi
+      - name: state_machine_pbt + invariants_suite + pbt_historical_bugs (gserver --test it)
+        run: cargo test --locked --profile dev-fast -p gserver --test it -- state_machine_pbt invariants_suite pbt_historical_bugs --test-threads=2
+      - name: Upload proptest regressions on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gatekeeper-proptest-regressions
+          path: |
+            cobalt-relay/**/proptest-regressions/**
+          if-no-files-found: ignore
+
+  premerge-build-client:
+    name: "Tier 2 / build headless client (reusable native build)"
+    needs: plan
+    if: needs.plan.outputs.premerge == 'true'
+    uses: ./.github/workflows/kestrel-native-build.yml
+    with:
+      artifact_suffix: '-gatekeeper'
+
+  premerge-wire-test:
+    name: "Tier 2 / headless client-server wire test (--bot-lifecycle)"
+    needs: [plan, premerge-build-client]
+    if: needs.plan.outputs.premerge == 'true'
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - name: Preserve LF checkout
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: cobalt-relay
+          shared-key: gatekeeper-wire
+      - name: Build gserver (debug, reuses test dependencies)
+        working-directory: cobalt-relay
+        run: cargo build --locked --bin gserver
+      - name: Download headless GCLIENT build
+        uses: actions/download-artifact@v4
+        with:
+          name: gclient-axmol-win64-release-gatekeeper
+          path: gclient-dist
+      - name: Run bot-lifecycle wire test (fails on any LUA ERROR / missing asset / unhandled RPC)
+        shell: pwsh
+        run: |
+          $gserver = Join-Path $env:GITHUB_WORKSPACE 'cobalt-relay/target/debug/gserver.exe'
+          $gclient = Join-Path $env:GITHUB_WORKSPACE 'gclient-dist/GCLIENT.exe'
+          foreach ($p in @($gserver, $gclient)) {
+            if (-not (Test-Path -LiteralPath $p)) { throw "Missing binary: $p" }
+          }
+          python tools/run_kestrel_wire_test.py --bot-lifecycle `
+            --kestrel-dir kestrel-canvas `
+            --gserver-bin $gserver `
+            --gclient-bin $gclient `
+            --report-json wire-bot-lifecycle-report.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Upload wire-test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gatekeeper-wire-bot-lifecycle-report
+          path: wire-bot-lifecycle-report.json
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # ---------------------------------------------------------------------------
+  # Tier 3: Nightly (cron) - deterministic simulation + fuzzers
+  # ---------------------------------------------------------------------------
+  nightly-vopr:
+    name: "Tier 3 / turmoil_vopr_sim seeds (shard ${{ matrix.shard }})"
+    needs: plan
+    if: needs.plan.outputs.nightly == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+    defaults:
+      run:
+        working-directory: cobalt-relay
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: cobalt-relay
+          shared-key: gatekeeper-vopr
+      - name: Compute seed list (printed for local reproduction)
+        id: seeds
+        run: |
+          base=$(( ${{ github.run_number }} * 64 + ${{ matrix.shard }} * 16 ))
+          seeds=""
+          for i in $(seq 0 15); do seeds="$seeds$(( base + i )),"; done
+          seeds="${seeds%,}"
+          echo "seeds=$seeds" >> "$GITHUB_OUTPUT"
+          echo "VOPR seeds: $seeds"
+      - name: turmoil_vopr_sim (multi-seed)
+        env:
+          VOPR_SEEDS: ${{ steps.seeds.outputs.seeds }}
+          PROPTEST_CASES: ${{ env.PROPTEST_CASES_HIGH }}
+        run: cargo test --locked --profile dev-fast -p gserver-events --test turmoil_vopr_sim -- --nocapture --test-threads=1
+
+  nightly-fuzz-rust:
+    name: "Tier 3 / cargo-fuzz ${{ matrix.target }} (cobalt-relay/fuzz)"
+    needs: plan
+    if: needs.plan.outputs.nightly == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [fuzz_amf3_structured, fuzz_amf3_raw_refs]
+    defaults:
+      run:
+        working-directory: cobalt-relay
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@nightly
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: cobalt-relay/fuzz
+          shared-key: gatekeeper-fuzz-${{ matrix.target }}
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-fuzz
+      - name: Restore evolved corpus
+        uses: actions/cache@v4
+        with:
+          path: cobalt-relay/fuzz/corpus/${{ matrix.target }}
+          key: fuzz-corpus-rust-${{ matrix.target }}-${{ github.run_id }}
+          restore-keys: fuzz-corpus-rust-${{ matrix.target }}-
+      - name: cargo fuzz run ${{ matrix.target }}
+        run: cargo +nightly fuzz run ${{ matrix.target }} -- -max_total_time=${{ env.FUZZ_SECONDS }} -rss_limit_mb=4096
+      - name: Upload crash artifacts
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gatekeeper-fuzz-rust-crashes-${{ matrix.target }}
+          path: cobalt-relay/fuzz/artifacts/${{ matrix.target }}/**
+          if-no-files-found: ignore
+
+  nightly-fuzz-cpp:
+    name: "Tier 3 / libFuzzer ${{ matrix.target }} (kestrel-canvas/fuzz)"
+    needs: plan
+    if: needs.plan.outputs.nightly == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [fuzz_bt_decrypt, fuzz_pb_gui, fuzz_plistb, fuzz_xmlb_armature, fuzz_spine_json, fuzz_bcdec]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install clang, cmake, ninja, protobuf, zlib
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends clang cmake ninja-build protobuf-compiler libprotobuf-dev zlib1g-dev libzstd-dev libsqlite3-dev
+      - name: Configure codec-core-only fuzz build (Clang libFuzzer + ASan + UBSan)
+        working-directory: kestrel-canvas
+        run: |
+          cmake -S . -B build-fuzz -G Ninja \
+            -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+            -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
+            -DKESTREL_CODEC_CORE_ONLY=ON -DKESTREL_BUILD_FUZZERS=ON
+      - name: Build ${{ matrix.target }}
+        working-directory: kestrel-canvas
+        run: cmake --build build-fuzz --target ${{ matrix.target }} --parallel
+      - name: Restore evolved corpus
+        uses: actions/cache@v4
+        with:
+          path: kestrel-canvas/fuzz-corpus/${{ matrix.target }}
+          key: fuzz-corpus-cpp-${{ matrix.target }}-${{ github.run_id }}
+          restore-keys: fuzz-corpus-cpp-${{ matrix.target }}-
+      - name: Run ${{ matrix.target }}
+        working-directory: kestrel-canvas
+        run: |
+          mkdir -p "fuzz-corpus/${{ matrix.target }}" fuzz-artifacts
+          bin=$(find build-fuzz -type f -name '${{ matrix.target }}' -perm -u+x | head -n1)
+          test -n "$bin" || { echo "fuzz binary not found"; exit 1; }
+          "$bin" "fuzz-corpus/${{ matrix.target }}" \
+            -max_total_time=${{ env.FUZZ_SECONDS }} -rss_limit_mb=4096 \
+            -artifact_prefix=fuzz-artifacts/
+      - name: Upload crash artifacts
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gatekeeper-fuzz-cpp-crashes-${{ matrix.target }}
+          path: kestrel-canvas/fuzz-artifacts/**
+          if-no-files-found: ignore
+
+  # ---------------------------------------------------------------------------
+  # Single required status check: every tier that was planned must be green.
+  # ---------------------------------------------------------------------------
+  gatekeeper:
+    name: CI Gatekeeper (required check)
+    if: always()
+    needs:
+      - plan
+      - fast-nextest
+      - fast-clippy
+      - fast-static-verify
+      - premerge-pbt
+      - premerge-build-client
+      - premerge-wire-test
+      - nightly-vopr
+      - nightly-fuzz-rust
+      - nightly-fuzz-cpp
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Aggregate results (skipped = tier not planned, anything else non-success fails)
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          python3 - <<'PY'
+          import json, os, sys
+          needs = json.loads(os.environ["NEEDS"])
+          bad = {k: v["result"] for k, v in needs.items() if v["result"] not in ("success", "skipped")}
+          for k, v in sorted(needs.items()):
+              print(f"{k:28s} {v['result']}")
+          if bad:
+              print(f"GATEKEEPER FAILED: {bad}")
+              sys.exit(1)
+          print("GATEKEEPER PASSED")
+          PY

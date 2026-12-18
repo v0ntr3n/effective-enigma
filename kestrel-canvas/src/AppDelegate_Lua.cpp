@@ -48,8 +48,10 @@
 #include <atomic>
 #include <chrono>
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
 #include <initializer_list>
 #include <mutex>
 #include <string>
@@ -60,6 +62,344 @@
 #include <vector>
 
 #include "AppDelegateInternal.h"
+
+namespace gclient::app_detail {
+
+namespace {
+
+std::mutex g_headlessTrapMutex;
+std::atomic<uint64_t> g_headlessTrapCount{0};
+std::atomic<uint64_t> g_headlessTrapSeq{0};
+std::string g_headlessLastRpc;
+thread_local bool s_inHeadlessTrapEmit = false;
+
+char toLowerAscii(char c) noexcept {
+    return (c >= 'A' && c <= 'Z') ? static_cast<char>(c - 'A' + 'a') : c;
+}
+
+bool containsCaseInsensitive(std::string_view haystack, std::string_view needle) noexcept {
+    if (needle.empty() || haystack.size() < needle.size()) return false;
+    for (size_t i = 0; i + needle.size() <= haystack.size(); ++i) {
+        size_t j = 0;
+        for (; j < needle.size(); ++j) {
+            if (toLowerAscii(haystack[i + j]) != toLowerAscii(needle[j])) break;
+        }
+        if (j == needle.size()) return true;
+    }
+    return false;
+}
+
+bool hasTrackedBinaryAssetExtension(std::string_view path) noexcept {
+    static constexpr std::string_view kExts[] = {".pb", ".plistb", ".xmlb"};
+    for (std::string_view ext : kExts) {
+        if (path.size() >= ext.size()) {
+            bool match = true;
+            const size_t offset = path.size() - ext.size();
+            for (size_t i = 0; i < ext.size(); ++i) {
+                if (toLowerAscii(path[offset + i]) != ext[i]) {
+                    match = false;
+                    break;
+                }
+            }
+            if (match) return true;
+        }
+    }
+    return false;
+}
+
+std::string extractAssetPathFromText(std::string_view text) {
+    static constexpr std::string_view kExts[] = {".plistb", ".xmlb", ".pb"};
+    for (std::string_view ext : kExts) {
+        for (size_t i = 0; i + ext.size() <= text.size(); ++i) {
+            bool match = true;
+            for (size_t j = 0; j < ext.size(); ++j) {
+                if (toLowerAscii(text[i + j]) != ext[j]) {
+                    match = false;
+                    break;
+                }
+            }
+            if (!match) continue;
+            const size_t end = i + ext.size();
+            if (end < text.size()) {
+                const char next = text[end];
+                if ((next >= 'a' && next <= 'z') || (next >= 'A' && next <= 'Z') ||
+                    (next >= '0' && next <= '9') || next == '_') {
+                    continue;
+                }
+            }
+            size_t start = i;
+            while (start > 0) {
+                const char c = text[start - 1];
+                if (c == ' ' || c == '\t' || c == '\n' || c == '\r' ||
+                    c == '\'' || c == '"' || c == '(' || c == '[' || c == '<') {
+                    break;
+                }
+                --start;
+            }
+            if (end > start) return std::string(text.substr(start, end - start));
+        }
+    }
+    return {};
+}
+
+std::string extractNilVariableName(std::string_view msg) {
+    // Handles LuaJIT / Lua 5.1 nil-access messages such as:
+    //   "attempt to index global 'foo' (a nil value)"
+    //   "attempt to call field 'bar' (a nil value)"
+    //   "attempt to perform arithmetic on local 'hp' (a nil value)"
+    //   "attempt to index a nil value (global 'foo')"
+    if (!containsCaseInsensitive(msg, "nil")) return {};
+    static constexpr std::string_view kMarkers[] = {
+        "global '", "local '", "field '", "upvalue '", "method '",
+        "index '", "call '", "concatenate '", "arithmetic on '",
+        "length of '", "compare '"
+    };
+    for (std::string_view marker : kMarkers) {
+        size_t pos = 0;
+        while (pos + marker.size() <= msg.size()) {
+            bool match = true;
+            for (size_t j = 0; j < marker.size(); ++j) {
+                if (toLowerAscii(msg[pos + j]) != marker[j]) {
+                    match = false;
+                    break;
+                }
+            }
+            if (match) {
+                const size_t nameStart = pos + marker.size();
+                const size_t nameEnd = msg.find('\'', nameStart);
+                if (nameEnd != std::string_view::npos && nameEnd > nameStart) {
+                    return std::string(msg.substr(nameStart, nameEnd - nameStart));
+                }
+            }
+            ++pos;
+        }
+    }
+    return {};
+}
+
+std::string captureLuaTracebackSafe(lua_State* L, int level = 2) {
+    if (!L) return {};
+    const int top = lua_gettop(L);
+    std::string trace;
+    lua_getglobal(L, "debug");
+    if (lua_istable(L, -1)) {
+        lua_getfield(L, -1, "traceback");
+        if (lua_isfunction(L, -1)) {
+            lua_pushliteral(L, "");
+            lua_pushinteger(L, level);
+            if (lua_pcall(L, 2, 1, 0) == 0 && lua_isstring(L, -1)) {
+                size_t len = 0;
+                const char* s = lua_tolstring(L, -1, &len);
+                if (s && len > 0) trace.assign(s, len);
+            }
+        }
+    }
+    lua_settop(L, top);
+    return trace;
+}
+
+} // namespace
+
+void resetHeadlessErrorTrap() noexcept {
+    g_headlessTrapCount.store(0, std::memory_order_release);
+    g_headlessTrapSeq.store(0, std::memory_order_release);
+    std::lock_guard<std::mutex> lock(g_headlessTrapMutex);
+    g_headlessLastRpc.clear();
+}
+
+uint64_t headlessErrorTrapCount() noexcept {
+    return g_headlessTrapCount.load(std::memory_order_acquire);
+}
+
+void setHeadlessLastRpcName(std::string_view rpcName) {
+    std::lock_guard<std::mutex> lock(g_headlessTrapMutex);
+    g_headlessLastRpc.assign(rpcName.data(), rpcName.size());
+}
+
+std::string getHeadlessLastRpcName() {
+    std::lock_guard<std::mutex> lock(g_headlessTrapMutex);
+    return g_headlessLastRpc;
+}
+
+void emitHeadlessErrorTrapRecord(
+    std::string_view kind,
+    std::string_view message,
+    std::string_view stacktrace,
+    std::string_view lastRpc,
+    std::string_view assetPath) {
+    if (s_inHeadlessTrapEmit) return;
+    s_inHeadlessTrapEmit = true;
+    struct Guard {
+        ~Guard() { s_inHeadlessTrapEmit = false; }
+    } guard;
+
+    const std::string resolvedRpc = lastRpc.empty()
+        ? getHeadlessLastRpcName()
+        : std::string(lastRpc);
+    const std::string resolvedAsset = assetPath.empty()
+        ? extractAssetPathFromText(message)
+        : std::string(assetPath);
+    const std::string nilVar = extractNilVariableName(message);
+    const uint64_t seq = g_headlessTrapSeq.fetch_add(1, std::memory_order_acq_rel) + 1;
+    const int64_t tsMs = std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::system_clock::now().time_since_epoch()).count();
+
+    gclient::json::JsonObjectBuilder jb;
+    jb.kv("type", "kestrel_lua_error_trap")
+      .kv("kind", kind.empty() ? "lua_error" : kind)
+      .kvInt("seq", static_cast<int64_t>(seq))
+      .kvInt("timestamp_ms", tsMs)
+      .kvBool("headless", isHeadlessEnvironmentActive())
+      .kv("last_rpc", resolvedRpc)
+      .kv("message", message)
+      .kv("stacktrace", stacktrace)
+      .kv("nil_var", nilVar)
+      .kv("asset_path", resolvedAsset);
+    const std::string jsonLine = jb.finish();
+
+    g_headlessTrapCount.fetch_add(1, std::memory_order_acq_rel);
+    diagnostics::CrashAndTelemetry::recordStrictQaError(
+        kind.empty() ? "LuaErrorTrap" : std::string(kind).c_str(),
+        message.empty() ? nullptr : std::string(message).c_str());
+
+    {
+        std::lock_guard<std::mutex> lock(g_headlessTrapMutex);
+        const std::string stderrLine = "[KESTREL_LUA_ERROR_TRAP] " + jsonLine + "\n";
+        std::fwrite(stderrLine.data(), 1, stderrLine.size(), stderr);
+        std::fflush(stderr);
+
+        const std::string reportPath = gclient::utf8::firstNonEmptyEnv({
+            "KESTREL_ERROR_TRAP_REPORT",
+            "KESTREL_LUA_ERROR_TRAP_FILE",
+            "GCLIENT_ERROR_TRAP_REPORT"
+        });
+        if (!reportPath.empty()) {
+            std::error_code ec;
+            const std::filesystem::path fsPath = gclient::utf8::utf8ToFsPath(reportPath);
+            if (fsPath.has_parent_path()) {
+                std::filesystem::create_directories(fsPath.parent_path(), ec);
+            }
+            std::ofstream ofs(fsPath, std::ios::out | std::ios::app | std::ios::binary);
+            if (ofs.is_open()) {
+                ofs.write(jsonLine.data(), static_cast<std::streamsize>(jsonLine.size()));
+                ofs.put('\n');
+                ofs.flush();
+            }
+        }
+    }
+}
+
+void inspectLogLineForHeadlessTrap(lua_State* L, std::string_view text) {
+    if (!isHeadlessEnvironmentActive() || text.empty() || s_inHeadlessTrapEmit) return;
+    if (text.find("[KESTREL_LUA_ERROR_TRAP]") != std::string_view::npos) return;
+
+    if (text.find("LUA ERROR") != std::string_view::npos ||
+        text.find("[LUA ERROR]") != std::string_view::npos) {
+        emitHeadlessErrorTrapRecord("lua_error", text, captureLuaTracebackSafe(L, 2));
+        return;
+    }
+
+    if (containsCaseInsensitive(text, "unhandled rpc") ||
+        containsCaseInsensitive(text, "no callback for rpc") ||
+        containsCaseInsensitive(text, "rpc callback error") ||
+        containsCaseInsensitive(text, "unknown rpc")) {
+        emitHeadlessErrorTrapRecord("unhandled_rpc", text, captureLuaTracebackSafe(L, 2));
+        return;
+    }
+
+    const std::string asset = extractAssetPathFromText(text);
+    if (!asset.empty() &&
+        (containsCaseInsensitive(text, "failed") ||
+         containsCaseInsensitive(text, "missing") ||
+         containsCaseInsensitive(text, "not found") ||
+         containsCaseInsensitive(text, "cannot open") ||
+         containsCaseInsensitive(text, "error") ||
+         containsCaseInsensitive(text, "warn"))) {
+        emitHeadlessErrorTrapRecord("missing_asset", text, captureLuaTracebackSafe(L, 2), {}, asset);
+    }
+}
+
+void installHeadlessLuaErrorTrap(lua_State* L) {
+    if (!L || !isHeadlessEnvironmentActive()) return;
+    static constexpr const char* kHeadlessTrapLua = R"LUA(
+        do
+          local emit = rawget(_G, "__KESTREL_EMIT_ERROR_TRAP__")
+          local setRpc = rawget(_G, "__KESTREL_SET_LAST_RPC__")
+          local getRpc = rawget(_G, "__KESTREL_GET_LAST_RPC__")
+          if type(emit) ~= "function" then return end
+
+          -- 1. Wrap __G__TRACKBACK__ idempotently even if Bootstrap.lua replaced it.
+          local curTb = rawget(_G, "__G__TRACKBACK__")
+          local prevWrapped = rawget(_G, "__KESTREL_TRACKBACK_WRAPPER__")
+          if curTb ~= prevWrapped then
+            local origTb = (type(curTb) == "function") and curTb or nil
+            local inTrap = false
+            local wrapped = function(msg)
+              if inTrap then return tostring(msg) end
+              inTrap = true
+              local msgStr = tostring(msg)
+              local tb = (type(debug) == "table" and type(debug.traceback) == "function")
+                and tostring(debug.traceback("", 2)) or ""
+              local lastRpc = (type(getRpc) == "function") and (getRpc() or "") or tostring(rawget(_G, "__KESTREL_LAST_RPC__") or "")
+              pcall(emit, "lua_error", msgStr, tb, lastRpc, "")
+              local ret = msgStr
+              if origTb then
+                local ok, r = pcall(origTb, msg)
+                if ok and r ~= nil then ret = r end
+              end
+              inTrap = false
+              return ret
+            end
+            rawset(_G, "__KESTREL_TRACKBACK_WRAPPER__", wrapped)
+            rawset(_G, "__G__TRACKBACK__", wrapped)
+            rawset(_G, "__G__TRACEBACK__", wrapped)
+          end
+
+          -- 2. Hook g.network.sendMsg / Network.sendMsg to track last_rpc and trap unhandled callbacks.
+          local function hookNetTable(net)
+            if type(net) ~= "table" or type(net.sendMsg) ~= "function" then return end
+            if rawget(net, "__kestrel_trap_sendmsg_hooked__") then return end
+            rawset(net, "__kestrel_trap_sendmsg_hooked__", true)
+            local origSend = net.sendMsg
+            net.sendMsg = function(self, method, callback, ...)
+              local mName = (type(method) == "string") and method or tostring(method or "")
+              rawset(_G, "__KESTREL_LAST_RPC__", mName)
+              if type(setRpc) == "function" then pcall(setRpc, mName) end
+              local wrappedCb = callback
+              if type(callback) == "function" then
+                wrappedCb = function(...)
+                  local ok, a, b, c, d = xpcall(function(...) return callback(...) end, function(err)
+                    local tb = (type(debug) == "table" and type(debug.traceback) == "function")
+                      and tostring(debug.traceback("", 2)) or ""
+                    pcall(emit, "unhandled_rpc", "RPC callback error (" .. mName .. "): " .. tostring(err), tb, mName, "")
+                    return err
+                  end, ...)
+                  if ok then return a, b, c, d end
+                  return nil
+                end
+              end
+              return origSend(self, method, wrappedCb, ...)
+            end
+          end
+
+          local gTbl = rawget(_G, "g")
+          if type(gTbl) == "table" then hookNetTable(gTbl.network) end
+          hookNetTable(rawget(_G, "Network"))
+        end
+    )LUA";
+
+    const int top = lua_gettop(L);
+    if (luaL_loadbuffer(L, kHeadlessTrapLua, std::strlen(kHeadlessTrapLua), "@KestrelHeadlessTrap") == 0) {
+        if (lua_pcall(L, 0, 0, 0) != 0) {
+            diagnostics::CrashAndTelemetry::log(
+                diagnostics::LogLevel::Error, "AppDelegate",
+                "Headless error trap installer failed: %s", gclient::lua_bind::optCString(L, -1, "(null)"));
+        }
+    }
+    lua_settop(L, top);
+}
+
+} // namespace gclient::app_detail
 
 namespace gclient {
 
@@ -227,15 +567,51 @@ void AppDelegate::registerLuaBindings(lua_State* L) {
     };
 
     setGlobalFn("__GCLIENT_LOG_ERR__", [](lua_State* s) -> int {
+        const char* msg = gclient::lua_bind::optCString(s, 1, "(null)");
         diagnostics::CrashAndTelemetry::log(
-            diagnostics::LogLevel::Error, "LuaErr", "%s", gclient::lua_bind::optCString(s, 1, "(null)"));
+            diagnostics::LogLevel::Error, "LuaErr", "%s", msg);
         diagnostics::CrashAndTelemetry::flushLogs();
+        inspectLogLineForHeadlessTrap(s, msg ? msg : "");
         return 0;
     });
 
     setGlobalFn("__GCLIENT_LOG_INFO__", [](lua_State* s) -> int {
         const std::string out = gclient::lua_bind::formatLuaArgsWithTostring(s);
         diagnostics::CrashAndTelemetry::log(diagnostics::LogLevel::Info, "Lua", "%s", out.c_str());
+        inspectLogLineForHeadlessTrap(s, out);
+        return 0;
+    });
+
+    setGlobalFn("__KESTREL_SET_LAST_RPC__", [](lua_State* s) -> int {
+        const char* rpc = gclient::lua_bind::optCString(s, 1, "");
+        setHeadlessLastRpcName(rpc ? rpc : "");
+        return 0;
+    });
+    setGlobalFn("__KESTREL_GET_LAST_RPC__", [](lua_State* s) -> int {
+        const std::string rpc = getHeadlessLastRpcName();
+        lua_pushlstring(s, rpc.data(), rpc.size());
+        return 1;
+    });
+    setGlobalFn("__KESTREL_EMIT_ERROR_TRAP__", [](lua_State* s) -> int {
+        const char* kind = gclient::lua_bind::optCString(s, 1, "lua_error");
+        const char* message = gclient::lua_bind::optCString(s, 2, "");
+        const char* stacktrace = gclient::lua_bind::optCString(s, 3, "");
+        const char* lastRpc = gclient::lua_bind::optCString(s, 4, "");
+        const char* assetPath = gclient::lua_bind::optCString(s, 5, "");
+        emitHeadlessErrorTrapRecord(
+            kind ? kind : "lua_error",
+            message ? message : "",
+            stacktrace ? stacktrace : "",
+            lastRpc ? lastRpc : "",
+            assetPath ? assetPath : "");
+        return 0;
+    });
+    setGlobalFn("__KESTREL_ERROR_TRAP_COUNT__", [](lua_State* s) -> int {
+        lua_pushinteger(s, static_cast<lua_Integer>(headlessErrorTrapCount()));
+        return 1;
+    });
+    setGlobalFn("__KESTREL_INSTALL_HEADLESS_TRAP__", [](lua_State* s) -> int {
+        installHeadlessLuaErrorTrap(s);
         return 0;
     });
 
@@ -422,6 +798,7 @@ void AppDelegate::registerLuaBindings(lua_State* L) {
         diagnostics::CrashAndTelemetry::log(
             diagnostics::LogLevel::Error, "CCMessageBox", "[%s] %s", titleStr.c_str(), msgStr.c_str());
         diagnostics::CrashAndTelemetry::flushLogs();
+        inspectLogLineForHeadlessTrap(s, msgStr);
 
         const bool showAlert = shouldDisplayAlertDialogPopup(
             titleStr + "\n" + msgStr, isHeadlessEnvironmentActive());
@@ -516,6 +893,14 @@ void AppDelegate::registerLuaBindings(lua_State* L) {
                         lua_pushlstring(s, dirResolved.data(), dirResolved.size());
                         return 1;
                     }
+                    if (isHeadlessEnvironmentActive() && hasTrackedBinaryAssetExtension(rel)) {
+                        emitHeadlessErrorTrapRecord(
+                            "missing_asset",
+                            std::string("Missing binary asset in FileUtils::fullPathForFilename: ") + rel,
+                            captureLuaTracebackSafe(s, 2),
+                            {},
+                            rel);
+                    }
                 }
                 return 1;
             }, 1);
@@ -575,6 +960,7 @@ void AppDelegate::registerLuaBindings(lua_State* L) {
     });
 
     gclient::compat::InstallLua226CompatShim(L);
+    installHeadlessLuaErrorTrap(L);
 }
 
 namespace {

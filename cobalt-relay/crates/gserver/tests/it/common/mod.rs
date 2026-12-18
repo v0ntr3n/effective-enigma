@@ -162,6 +162,7 @@ impl SimulatedGameClient {
                     }
                 }
                 if let Some(found) = matched {
+                    assert_envelope_lua_compatible(method, &found);
                     return found;
                 }
             }
@@ -316,6 +317,7 @@ impl SimulatedGameClient {
         let _ = self.stream.set_read_timeout(Some(self.read_timeout));
         let idx = main_idx.expect("main RPC response present");
         let main_env = ordered[idx].clone();
+        assert_envelope_lua_compatible(&cb_name, &main_env);
         (ordered, idx, main_env)
     }
 
@@ -646,6 +648,110 @@ pub fn strict_login_or_create_on_server(
     (client, uid, pid)
 }
 
+/// Largest integer magnitude a Lua 5.1 `number` (IEEE-754 double) represents exactly (2^53).
+pub const LUA_EXACT_INT_MAX: f64 = 9_007_199_254_740_992.0;
+
+fn amf3_key_is_integral(key: &str) -> bool {
+    !key.is_empty() && key.bytes().all(|b| b.is_ascii_digit()) && key.parse::<i64>().is_ok()
+}
+
+/// Known optional map keys where Lua 5.1 explicitly checks `if tbl.<key> then ... end`
+/// or where official BXH snapshots carry JSON `null` for unguilded players.
+/// Every other map key (and every dense-array element) must never be `Null`/`Undefined`.
+const ALLOWED_NULLABLE_MAP_KEYS: &[&str] = &["cart", "guild_icon", "guild_name"];
+
+fn amf3_check_members(members: &[(String, Value)], path: &str, seen: &mut Vec<String>) {
+    for (key, member) in members {
+        assert!(
+            !seen.iter().any(|k| k == key),
+            "AMF3/Lua compat: duplicate key {key:?} at {path}"
+        );
+        seen.push(key.clone());
+        let child = format!("{path}.{key}");
+        assert!(
+            !matches!(member, Value::Undefined),
+            "AMF3/Lua compat: unexpected Undefined at {child}"
+        );
+        if matches!(member, Value::Null) {
+            assert!(
+                ALLOWED_NULLABLE_MAP_KEYS.contains(&key.as_str()),
+                "AMF3/Lua compat: unexpected Null at {child} (Lua 5.1 decodes it as nil and silently drops the key)"
+            );
+            continue;
+        }
+        assert_amf3_lua_compatible(member, &child);
+    }
+}
+
+/// Recursively asserts that an S2C AMF3 payload is safe for the Lua 5.1 client:
+/// - no NaN / +-Infinity doubles (or Date values);
+/// - no double beyond the exact f64 integer range (2^53) unless the server stringified it;
+/// - no `Null`/`Undefined` nested inside Lua-consumed map/array payloads (a nil table value
+///   drops the key and punches holes into `#t`);
+/// - dense arrays are 1-based and gap-free in Lua: no hole values, and no extra associative
+///   members whose integer-like key would collide with or leave a gap in `1..=n`;
+/// - no duplicate keys inside one object / associative portion.
+///
+/// A top-level `Null` is allowed (bare acknowledgement); only nested nulls are rejected.
+pub fn assert_amf3_lua_compatible(val: &Value, path: &str) {
+    match val {
+        Value::Double(f) => {
+            assert!(
+                f.is_finite(),
+                "AMF3/Lua compat: non-finite float {f} at {path}"
+            );
+            assert!(
+                f.abs() <= LUA_EXACT_INT_MAX,
+                "AMF3/Lua compat: number {f} at {path} exceeds exact f64 integer range 2^53; stringify it"
+            );
+        }
+        Value::Date(ms) => {
+            assert!(
+                ms.is_finite(),
+                "AMF3/Lua compat: non-finite Date {ms} at {path}"
+            );
+        }
+        Value::Array { dense, assoc } => {
+            for (i, item) in dense.iter().enumerate() {
+                let lua_idx = i + 1;
+                let child = format!("{path}[{lua_idx}]");
+                assert!(
+                    !matches!(item, Value::Null | Value::Undefined),
+                    "AMF3/Lua compat: hole (Null/Undefined) in dense array at {child}; Lua `#` would truncate"
+                );
+                assert_amf3_lua_compatible(item, &child);
+            }
+            for (key, _) in assoc {
+                if amf3_key_is_integral(key) {
+                    let n: i64 = key.parse().unwrap_or(0);
+                    assert!(
+                        n >= 1 && (dense.is_empty() || n > dense.len() as i64),
+                        "AMF3/Lua compat: assoc key {key:?} at {path} collides with 1-based dense range 1..={} (0-based or duplicate index)",
+                        dense.len()
+                    );
+                }
+            }
+            let mut seen = Vec::new();
+            amf3_check_members(assoc, path, &mut seen);
+        }
+        Value::Object(obj) => {
+            let mut seen = Vec::new();
+            amf3_check_members(&obj.sealed_members, path, &mut seen);
+            amf3_check_members(&obj.dynamic_members, path, &mut seen);
+            if let Some(ext) = &obj.externalized {
+                assert_amf3_lua_compatible(ext, &format!("{path}.<externalized>"));
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Validates one S2C envelope payload (`ret` of an `ok` response or push) for Lua 5.1 compatibility.
+pub fn assert_envelope_lua_compatible(method: &str, env: &S2cEnvelope) {
+    if env.err == "ok" {
+        assert_amf3_lua_compatible(&env.ret, &format!("{method}.ret"));
+    }
+}
 pub fn assert_catalog_valid(method: &str, args: &[Value], env: &S2cEnvelope) {
     let mut normalized_env;
     let target = if env.time.is_some() {
@@ -655,6 +761,7 @@ pub fn assert_catalog_valid(method: &str, args: &[Value], env: &S2cEnvelope) {
         normalized_env.time = Some(1_795_501_000);
         &normalized_env
     };
+    assert_envelope_lua_compatible(method, env);
     if let Err(violations) = validate_response_for_method(method, args, target, true) {
         panic!("Lua schema violation(s) on {method}: {violations:#?}");
     }
@@ -863,6 +970,9 @@ impl DirectWorldClient {
         let cb = format!("{method}_{}", self.seq);
         let req = RpcRequest::new(method, args, self.session.session_token.clone(), cb.clone());
         let out = self.world.handle_rpc_at(&mut self.session, &req, ts);
+        for env in &out.caller_envelopes {
+            assert_envelope_lua_compatible(env.callback_name.as_deref().unwrap_or(method), env);
+        }
         let main = out
             .caller_envelopes
             .iter()
