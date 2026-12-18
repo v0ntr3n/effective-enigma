@@ -925,7 +925,7 @@ impl CopyCampaignEngine {
         let exec_cost = Self::exec_cost_for_stage(chapter_id, copy_id, is_tm);
         let daily_cap = Self::max_daily_attacks_for_stage(chapter_id, copy_id, is_tm);
         let max_n = if ignore_daily_cap {
-            daily_cap.max(1_000)
+            daily_cap.max(10_000)
         } else {
             daily_cap.max(1)
         };
@@ -970,18 +970,35 @@ impl CopyCampaignEngine {
         let prev_level = player.level;
         player.execution -= needed_exec;
         player.execution_time = now_ts;
-        let mut sweep_rounds = Vec::with_capacity(n as usize);
-        for round_drop in round_drops {
-            let exp_per_round = Self::stage_exp_gain(copy_id, is_tm, player.level);
-            Self::add_player_exp_with_level_up(player, exp_per_round);
-            let mut drop_map = match build_copy_drop_dto(&round_drop) {
+        let sweep_rounds = if n > 50 {
+            let mut total_exp = 0u64;
+            for _ in 0..n {
+                let exp_per_round = Self::stage_exp_gain(copy_id, is_tm, player.level);
+                Self::add_player_exp_with_level_up(player, exp_per_round);
+                total_exp = total_exp.saturating_add(exp_per_round);
+            }
+            let mut drop_map = match build_copy_drop_dto(&all_rewards) {
                 DtoValue::Map(m) => m,
                 _ => BTreeMap::new(),
             };
-            drop_map.insert("exp".to_owned(), DtoValue::from(exp_per_round));
+            drop_map.insert("exp".to_owned(), DtoValue::from(total_exp));
             drop_map.insert("extra".to_owned(), DtoValue::Map(BTreeMap::new()));
-            sweep_rounds.push(DtoValue::Map(drop_map));
-        }
+            vec![DtoValue::Map(drop_map)]
+        } else {
+            let mut rounds = Vec::with_capacity(n as usize);
+            for round_drop in round_drops {
+                let exp_per_round = Self::stage_exp_gain(copy_id, is_tm, player.level);
+                Self::add_player_exp_with_level_up(player, exp_per_round);
+                let mut drop_map = match build_copy_drop_dto(&round_drop) {
+                    DtoValue::Map(m) => m,
+                    _ => BTreeMap::new(),
+                };
+                drop_map.insert("exp".to_owned(), DtoValue::from(exp_per_round));
+                drop_map.insert("extra".to_owned(), DtoValue::Map(BTreeMap::new()));
+                rounds.push(DtoValue::Map(drop_map));
+            }
+            rounds
+        };
         if let Some(rec) = self
             .ensure_player_chapters(player.uid, is_tm, copy_type)
             .entry(chapter_id)
