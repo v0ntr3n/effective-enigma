@@ -599,7 +599,7 @@ end _B(_M,"dispose",1024)function getName(a)return g.panelNameConst.awakeShopBuy
 flag=true})a:addWidget(a.panel)a:setBlackBg()a:playShopSound()a:panelReady()end _B(_M,"dispose",2076)function getName(a)
 return g.panelNameConst.awakeShopPanel end end)_R("game/modules/shop/awakeShop/AwakeShopProxy",function(...)module(...,
 _SM"shop.BaseShopProxy",_PS)_B(_M,"ins",951)function ctor(a)super.ctor(a)a.shopType=g.shopConst.SHOP_TYPE_AWAKE a.bindableData
-=g.mainData.shopAwakeData a.isShowTip=true a.isShowBuyTip=true a.select=true a:readQuickBuyData()end end)_R(
+=g.mainData.shopAwakeData a.isShowTip=true a.isShowBuyTip=true a.select=false a:readQuickBuyData()end end)_R(
 "game/modules/shop/awakeShop/AwakeShopView",function(...)module(...,_SM"shop.BaseShopView",_PS)AwakeShopProxy=_RM
 "shop.awakeShop.AwakeShopProxy"AwakeShopItemCell=_RM"shop.awakeShop.AwakeShopItemCell"function ctor(a,b)super.ctor(a,b)a.proxy
 =AwakeShopProxy:ins()a:_initShopConfig()a:_initLayout()a:check()g.stat.sendStat(g.pointConst.POINT_SHOP_AWAKE)a.proxy:checkDataAvialable(
@@ -1371,7 +1371,7 @@ closeCb=function()a:close()end,flag=true})a:addWidget(a.panel)a:setBlackBg()a:pl
 "dispose",2076)function getName(a)return g.panelNameConst.gemShopPanel end end)_R(
 "game/modules/shop/gemShop/GemShopProxy",function(...)module(...,_SM"shop.BaseShopProxy",_PS)_B(_M,"ins",951)function
 ctor(a)super.ctor(a)a.shopType=g.shopConst.SHOP_TYPE_GEM a.bindableData=g.mainData.shopGemData a.isShowTip=true a.isShowBuyTip
-=true a.select=true a:readQuickBuyData()end end)_R("game/modules/shop/gemShop/GemShopView",function(...)module(...,_SM
+=true a.select=false a:readQuickBuyData()end end)_R("game/modules/shop/gemShop/GemShopView",function(...)module(...,_SM
 "shop.BaseShopView",_PS)GemShopProxy=_RM"shop.gemShop.GemShopProxy"GemShopItemCell=_RM"shop.gemShop.GemShopItemCell"
 function ctor(a,b)super.ctor(a,b)a.proxy=GemShopProxy:ins()a:_initShopConfig()a:_initLayout()a:check()a.proxy:checkDataAvialable(
 function(...)a:init()end)end function _addNoter(a)super._addNoter(a)regNotification(g.shopConst.NOTE_SHOP_GEM_BUY,a._buy,
@@ -1391,7 +1391,7 @@ closeCb=function()a:close()end,flag=true})a:addWidget(a.panel)a:setBlackBg()a:pl
 "dispose",2076)function getName(a)return g.panelNameConst.godAnimalShopPanel end end)_R(
 "game/modules/shop/godAnimalShop/GodAnimalShopProxy",function(...)module(...,_SM"shop.BaseShopProxy",_PS)_B(_M,"ins",951)
 function ctor(a)super.ctor(a)a.shopType=g.shopConst.SHOP_TYPE_GOD_ANIMAL a.bindableData=g.mainData.shopGodAnimalData a.isShowTip
-=true a.isShowBuyTip=true a.select=true a:readQuickBuyData()end end)_R(
+=true a.isShowBuyTip=true a.select=false a:readQuickBuyData()end end)_R(
 "game/modules/shop/godAnimalShop/GodAnimalShopView",function(...)module(...,_SM"shop.BaseShopView",_PS)
 GodAnimalShopProxy=_RM"shop.godAnimalShop.GodAnimalShopProxy"GodAnimalShopItemCell=_RM
 "shop.godAnimalShop.GodAnimalShopItemCell"function ctor(a,b)super.ctor(a,b)a.proxy=GodAnimalShopProxy:ins()a:_initShopConfig()

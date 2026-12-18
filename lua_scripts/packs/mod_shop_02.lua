@@ -154,7 +154,7 @@ super.ctor(a,b,...)a.proxy=PetShopProxy:ins()a:initLayout()local c={...}a.itemin
 )a:addWidget(a.panel)a:setBlackBg()a:playShopSound()a:panelReady()end _B(_M,"dispose",2076)function getName(a)return g.
 panelNameConst.petShopPanel end end)_R("game/modules/shop/petShop/PetShopProxy",function(...)module(...,_SM
 "shop.BaseShopProxy",_PS)_B(_M,"ins",951)function ctor(a)super.ctor(a)a.shopType=g.shopConst.SHOP_TYPE_PET a.bindableData=g.
-mainData.shopPetData a.isShowTip=true a.isShowBuyTip=true a.select=true a:readQuickBuyData()end end)_R(
+mainData.shopPetData a.isShowTip=true a.isShowBuyTip=true a.select=false a:readQuickBuyData()end end)_R(
 "game/modules/shop/petShop/PetShopView",function(...)module(...,_SM"shop.BaseShopView",_PS)PetShopProxy=_RM
 "shop.petShop.PetShopProxy"PetShopItemCell=_RM"shop.petShop.PetShopItemCell"function ctor(a,b)super.ctor(a,b)a.proxy=
 PetShopProxy:ins()a:_initShopConfig()a:_initLayout()a:check()a.proxy:checkDataAvialable(function(...)a:init()end)end function
@@ -420,7 +420,7 @@ ctor(a,b,...)a.proxy=SoulShopProxy:ins()a:initLayout()local c={...}a.iteminfo=c[
 new({closeCb=function()a:close()end,flag=true})a:addWidget(a.panel)a:setBlackBg()a:playShopSound()a:panelReady()end _B(_M,
 "dispose",2076)function getName(a)return g.panelNameConst.soulShopPanel end end)_R("game/modules/shop/soulShop/SoulShopProxy"
 ,function(...)module(...,_SM"shop.BaseShopProxy",_PS)_B(_M,"ins",951)function ctor(a)super.ctor(a)a.shopType=g.shopConst.
-SHOP_TYPE_SOUL a.bindableData=g.mainData.shopSoulData a.isShowTip=true a.isShowBuyTip=true a.select=true a:readQuickBuyData()
+SHOP_TYPE_SOUL a.bindableData=g.mainData.shopSoulData a.isShowTip=true a.isShowBuyTip=true a.select=false a:readQuickBuyData()
 end end)_R("game/modules/shop/soulShop/SoulShopView",function(...)module(...,_SM"shop.BaseShopView",_PS)SoulShopProxy=_RM
 "shop.soulShop.SoulShopProxy"SoulShopItemCell=_RM"shop.soulShop.SoulShopItemCell"function ctor(a,b)super.ctor(a,b)a.proxy=
 SoulShopProxy:ins()a:_initShopConfig()a:_initLayout()a:check()g.stat.sendStat(g.pointConst.POINT_SHOP_SOUL)a.proxy:
