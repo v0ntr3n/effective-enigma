@@ -824,14 +824,14 @@ a.godArmInfoItemAttr=GodArmInfoItemAttr:new()a.godArmInfoItemAttr:setItem(b)a.li
 a.godArmInfoItemSkill=GodArmInfoItemSkill:new()a.godArmInfoItemSkill:setItem(b)a.listView:pushBackCustomItem(a.godArmInfoItemSkill)
 a.godArmInfoItemGift=GodArmInfoItemGift:new()a.godArmInfoItemGift:setItem(b)a.listView:pushBackCustomItem(a.godArmInfoItemGift)
 if b.dbItem.union_godanimal_id and#b.dbItem.union_godanimal_id>0 then a.godAnimalUnion=GodAnimalUnion:new(2)a.godAnimalUnion:setGodAnimalInfo(
-b)a.listView:pushBackCustomItem(a.godAnimalUnion)end if#b.dbItem.red_gift>0 then local c=GodAnimalGoldAttrItemGift:new()
-c:setData(b.dbItem.red_gift,b.red_rank,1)a.listView:pushBackCustomItem(c)end if#b.dbItem.gold_gift>0 then local d=
+b)a.listView:pushBackCustomItem(a.godAnimalUnion)end if b.dbItem.red_gift and#b.dbItem.red_gift>0 then local c=GodAnimalGoldAttrItemGift:new()
+c:setData(b.dbItem.red_gift,b.red_rank,1)a.listView:pushBackCustomItem(c)end if b.dbItem.gold_gift and#b.dbItem.gold_gift>0 then local d=
 GodAnimalGoldAttrItemGift:new()d:setData(b.dbItem.gold_gift,b.gold_rank,2)a.listView:pushBackCustomItem(d)end local e=b.dbItem.gold_skill
 if e or b:isDarkGoldMax()then local f=GodAnimalGoldItemSkill:new()if b:isPurpleGoldMax()then local g=b.dbItem.purpleGold_skill
 f:addSkillItem2({g},{0},b)elseif b:isDarkGoldMax()then local h=b.dbItem.darkGold_skill f:addSkillItem2({h},{0},b)elseif
-b:isUpDarkGold()then f:addSkillItem2({e},{0},b)else f:setData({e},{0})end a.listView:pushBackCustomItem(f)end if#b.dbItem.darkGold_gift
+b:isUpDarkGold()then f:addSkillItem2({e},{0},b)else f:setData({e},{0})end a.listView:pushBackCustomItem(f)end if b.dbItem.darkGold_gift and#b.dbItem.darkGold_gift
 >0 then local i=ArmDarkGoldAttrItemGift:new()i:setData(b.dbItem.darkGold_gift,b.darkGold_rank,disableLevels)a.listView:pushBackCustomItem(
-i)end if b.route>0 and#b.dbItem.darkGold_gift>0 then local j=ArmPurpleGoldAttrItemGift:new()j:setData(b.dbItem[
+i)end if(tonumber(b.route)or 0)>0 and b.dbItem.darkGold_gift and#b.dbItem.darkGold_gift>0 then local j=ArmPurpleGoldAttrItemGift:new()j:setData(b.dbItem[
 "purpleGold_gift"..b.route],b.purpleGold_rank)a.listView:pushBackCustomItem(j)end if b:isCanUpColorGold()then local k={[
 1]=16,[2]=23,[3]=30,}local l=GodAnimalColorGoldSkillTitle:new()a.listView:pushBackCustomItem(l)for m,n in ipairs(k)do
 local o=GodAnimalColorGoldNewArmCell:new()o:setData(b,m,n)a.listView:pushBackCustomItem(o)end local p=b.dbItem.colorGold_skill
@@ -876,8 +876,8 @@ a:createEventTable())a.panel:addTouchBeginSoundMap(a:createTabSound())a.label_le
 b))a[string.format("label_attr%s",b)]=a.panel:getUIByName(string.format("Label_attr%s",b))a[string.format(
 "label_attrAdd%s",b)]=a.panel:getUIByName(string.format("Label_attrAdd%s",b))end for c=1,3 do a[string.format(
 "image_plus%s",c)]=a.panel:getUIByName(string.format("Image_plus%s",c))end a.giftBg=a.panel:getUIByName
-"Image_unlockGift"a.giftName=a.panel:getUIByName"Label_giftName"a.panel:getUIByName"Button_levelUp":enableTitleStroke(
-ccc3(0x5c,0x33,0x20),1,true)a.panel:getUIByName"Button_levelUp":setTitleOffsetPosition(ccp(0,2))end function initItem(a)
+"Image_unlockGift"a.giftName=a.panel:getUIByName"Label_giftName"local upBtn=a.panel:getUIByName"Button_levelUp"upBtn:enableTitleStroke(
+ccc3(0x5c,0x33,0x20),1,true)upBtn:setTitleOffsetPosition(ccp(0,2))if upBtn and upBtn.clone then local qb=upBtn:clone()local ux,uy=upBtn:getPosition()upBtn:setPosition(ccp(ux-95,uy))qb:setName("Button_quickProgress")qb:setPosition(ccp(ux+95,uy))qb:setTitleText("Tăng nhanh")qb:enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true)qb:setTitleOffsetPosition(ccp(0,2))qb:addTouchEventListener(function(_,et)if et==TOUCH_EVENT_ENDED then a:onQuickProgress()end end)upBtn:getParent():addChild(qb,10)a.btn_quickProgress=qb end end function onQuickProgress(a)if a._quickProg then return end if a:checkPetLevelUpRequest(a.item)==false then return end a._quickProg=true a._quickProgSteps=0 a:onButtonLvUp(1)end function initItem(a)
 a.itemIcon={}a.itemSlot={}a.itemPlus={}for b=1,3 do local c="Image_exp"..b local d=a.panel:getUIByName(c)local e=a.panel:getUIByName(
 "Image_plus"..b)local f=BaseItemIcon:new()local h=a.itemList[b]f:setTemplateId(h,g.itemIconSizeTypeConst.ITEM_ICON_TYPE_77)
 local i=g.mainData.bagData:getNumByTempId(h)f:updateNums(i)d:addChild(f)e:setVisible(i<=0)a.itemIcon[h]=f a.itemSlot[h]=
@@ -898,7 +898,7 @@ false then return end local c,d,e=a.item:getProgressExp()a.oldLv=c if d>=e then 
 =false end end function onProgress(a,b)ret=b.data a.isBtnAvailable=true local c=ret.newlv-a.v1 local d=ret.itemCost
 local e={}local f=a.item:getProgressExp()local h=a.item:getProgressAdd(f)local i=a.item:getProgressAdd(f-c)for j,k in
 ipairs(a.item.progressAttrMap)do h[j][2]=h[j][2]-i[j][2]table.insert(e,h[j])end a:updateValue()a.godAnimalMainPanel:updateRedPointById(
-4)if ret.newlv-a.oldLv>0 then g.moduleManager.open(g.panelNameConst.godAnimalProgressOkPanel,{item=a.item})else a:showAddExpArm(
+4)if a._quickProg then a._quickProgSteps=(a._quickProgSteps or 0)+1 local can=a.proxy:getCanTouchProgress(a.item)if can and a._quickProgSteps<50 and not tolua.isnull(a.panel)then a:onButtonLvUp(1)return end a._quickProg=false if a._quickProgSteps>0 then g.alertSuspend:showAlert("Đã tiến cấp nhanh +"..a._quickProgSteps.." bậc!")end return end if ret.newlv-a.oldLv>0 then g.moduleManager.open(g.panelNameConst.godAnimalProgressOkPanel,{item=a.item})else a:showAddExpArm(
 ret.addExp)AudioEngine.playEffectByID(412)end end _B(_M,"showAddExpArm",2862,"onTouchSlot",4017,"setItem",2762,"update",
 2762)function setHistoryExpInfo(a)a.v1,a.v2,a.v3=a.item:getProgressExp()end _B(_M,"getHistoryExpInfo",1221)function
 updateValue(a)local b,c,d=a.item:getProgressExp()a:setHistoryExpInfo()a.label_level:setText(b)a.label_exp:setText(string.format(
@@ -925,7 +925,7 @@ _B(_M,"updateValue",8395)function getName(a)return g.panelNameConst.godAnimalSta
 =_RM"heroFormation.component.HeroLvUpItemIcon"AttrCalculateUtil=_RM"heroFormation.AttrCalculateUtil"ProgressBarAdapter=
 require"ui.progressBar.ProgressBarAdapter"ItemFactory=_RS("item.ItemFactory"):ins()GodAnimalProxy=_RM
 "godAnimal.GodAnimalProxy"UIEffectUtil=require"ui.UIEffectUtil"function ctor(a)a.proxy=GodAnimalProxy:ins()a.isBtnAvailable
-=true a.itemList=a.proxy.expItemList a:initLayout()a:initItem()a:regNote()a:loadRes()end _B(_M,"initLayout",8225,
+=true a.itemList=a.proxy.expItemList a:initLayout()local b5=a.panel and a.panel:getUIByName("Button_levelUpFive")if b5 and b5.clone then local qb=b5:clone()local bx,by=b5:getPosition()qb:setName("Button_quickLvUp")qb:setPosition(ccp(bx,by+64))qb:setTitleText("Tăng nhanh")qb:enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true)qb:setTitleOffsetPosition(ccp(0,2))qb:addTouchEventListener(function(_,et)if et==TOUCH_EVENT_ENDED then a:onQuickLvUp()end end)b5:getParent():addChild(qb,10)a.btn_quickLvUp=qb end a:initItem()a:regNote()a:loadRes()end function onQuickLvUp(a)if a._quickLv then return end if a:checkPetLevelUpRequest(a.item)==false then return end a._quickLv=true a._quickLvSteps=0 a:onButtonLvUp(5)end _B(_M,"initLayout",8225,
 "initItem",7543,"createEventTable",6755,"createTabSound",4995)function regNote(a)regNotification(g.noteConst.BAG_DATA_CHANGE,
 a.onBagChange,a)regNotification(g.noteConst.GODANIMAL_REINFORCE_OK,a.onLvUp,a)end function removeNote(a)
 removeNotification(g.noteConst.BAG_DATA_CHANGE,a)removeNotification(g.noteConst.GODANIMAL_REINFORCE_OK,a)end _B(_M,
@@ -933,7 +933,7 @@ removeNotification(g.noteConst.BAG_DATA_CHANGE,a)removeNotification(g.noteConst.
 onLvUp(a,b)local c=b.data a.isBtnAvailable=true local d=c.newlv-a.v1 local e=c.itemCost local f={}local g=a.item:getReinforceExp()
 local h=a.item:getReinforceAdd(g)local i=a.item:getReinforceAdd(g-d)for j,k in ipairs(a.item.attrMap)do h[j][2]=h[j][2]-
 i[j][2]table.insert(f,h[j])end local l if c.newlv-a.oldLv>0 then l=function()a.godAnimalMainPanel:onLevelUp(d,f)end else
-l=function()a:showAddExpArm(c.addExp)end end a:playEffect(l,e)a:updateValue(true)a.godAnimalMainPanel:updateRedPointById(
+l=function()a:showAddExpArm(c.addExp)end end if a._quickLv then a._quickLvSteps=(a._quickLvSteps or 0)+1 a:updateValue(false)a.godAnimalMainPanel:updateRedPointById(2)local can=a.proxy:getCanTouchLevelUp(a.item)if can and a._quickLvSteps<60 and not tolua.isnull(a.panel)then a:onButtonLvUp(5)return end a._quickLv=false g.alertSuspend:showAlert("Đã tăng cấp nhanh Thần Thú!")return end a:playEffect(l,e)a:updateValue(true)a.godAnimalMainPanel:updateRedPointById(
 2)end _B(_M,"onTouchSlot",4017,"setItem",2762,"update",3615,"setHistoryExpInfo",2204,"getHistoryExpInfo",1221)function
 updateValue(a,b)if false and b then local c,d,e=a:getHistoryExpInfo()local f,h,i=a.item:getReinforceExp()local j=a:getStrengthExpMap(
 c,f)local k={lv=c,exp=d,total_exp=e}local l={lv=f,exp=h,total_exp=i}a.progressBarAdapter:play(k,l,j)a.label_exp:setText(
