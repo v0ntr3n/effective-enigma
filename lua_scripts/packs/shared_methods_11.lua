@@ -190,8 +190,8 @@ elseif b==2 then a.image_zhezhao:setVisible(false)a.image_gou:setVisible(false)a
 then a.image_zhezhao:setVisible(false)a.image_gou:setVisible(true)a.image_lock:setVisible(false)elseif b==4 then a.image_zhezhao:setVisible(
 true)a.image_gou:setVisible(false)a.image_lock:setVisible(true)end if b==2 then a.rewardEffect:setVisible(true)else a.rewardEffect:setVisible(
 false)end end S[7551]=function(a,b)local c,d=a:getHasPrice(b)local e=b.price1 local f=b.price2 local g=0 local h=0 if b:hasIncreaseGold()
-then local i=0 local j=0 local lim=b:getCanBuyNum()while i<c do j=j+1 if lim~=-1 and j>lim then return lim end if j>1000 then return 1000 end local step=b.basePrice+b:getCurrentIncreaseGold(
-b.dbShopItem.increase_array,b.buyNum+j-1)if step<=0 then return lim~=-1 and lim or 1000 end i=i+step if i>c then return j-1 end end return j else g=math.floor(c/e)if d then h=math.floor(d/f)return g<h and
+then local i=0 local j=0 local lim=b:getCanBuyNum()while i<c do j=j+1 if lim~=-1 and j>lim then return lim end if j>100000 then return 100000 end local step=b.basePrice+b:getCurrentIncreaseGold(
+b.dbShopItem.increase_array,b.buyNum+j-1)if step<=0 then return lim~=-1 and lim or 100000 end i=i+step if i>c then return j-1 end end return j else g=math.floor(c/e)if d then h=math.floor(d/f)return g<h and
 g or h else return g end end end S[7552]=function(a,b)local c={}local d=false if a._cur_level>=a._limit_level then d=
 true end if b and#b>0 then for e,f in pairs(b)do if f and"table"==type(f)then local h={}h.att_name=f[1]h.att_num=g.databaseManager.affixReader:getShowValue(
 f[1],f[2])local i=f[3]if i and not d then local j=i-f[2]h.add_value=g.databaseManager.affixReader:getShowValue(f[1],j)
