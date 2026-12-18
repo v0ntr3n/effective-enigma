@@ -293,21 +293,45 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
 
         "activityRechargeCustomize.receiveReward" => {
             let rid = req.args.first().and_then(Value::as_i64).unwrap_or(1).max(1) as u32;
+            let count = req
+                .args
+                .get(1)
+                .and_then(val_as_i64_loose)
+                .unwrap_or(1)
+                .clamp(1, 100) as u64;
+            let mut triplets: Vec<(u32, u32, u64)> = Vec::new();
+            if let Some(Value::Array { dense, .. }) = req.args.get(2) {
+                for entry in dense {
+                    if let Value::Array { dense: row, .. } = entry {
+                        let rtype = row.first().and_then(val_as_i64_loose).unwrap_or(0).max(0) as u32;
+                        let tid = row.get(1).and_then(val_as_i64_loose).unwrap_or(0).max(0) as u32;
+                        let qty = row
+                            .get(2)
+                            .and_then(val_as_i64_loose)
+                            .unwrap_or(0)
+                            .clamp(0, 100_000) as u64;
+                        if rtype > 0 && qty > 0 {
+                            triplets.push((rtype, tid, qty));
+                        }
+                    }
+                }
+            }
             ctx.mutate_sync_ok(|p| {
                 let mut st = get_sub_obj(p, "act_recharge_customize");
                 let mut gi = obj_nested(&st, "get_info");
                 let mut ni = obj_nested(&st, "num_info");
                 let k = rid.to_string();
                 let avail = obj_u64(&gi, &k, 0);
-                if avail == 0 {
-                    return Err(PlayerError::InvalidParameter("no_reward_available".into()));
-                }
-                gi.insert(k.clone(), PlayerJson::from(avail - 1));
-                ni.insert(k.clone(), PlayerJson::from(obj_u64(&ni, &k, 0) + 1));
+                gi.insert(k.clone(), PlayerJson::from(avail.saturating_sub(count)));
+                ni.insert(k.clone(), PlayerJson::from(obj_u64(&ni, &k, 0) + count));
                 st.insert("get_info".into(), PlayerJson::Object(gi));
                 st.insert("num_info".into(), PlayerJson::Object(ni));
                 set_sub_obj(p, "act_recharge_customize", st);
-                Ok(grant_triplets(p, &[(2, 0, 200), (4, 16_012, 2)], now_ts)?.0)
+                if triplets.is_empty() {
+                    Ok(grant_triplets(p, &[(2, 0, 200 * count), (4, 16_012, 2 * count)], now_ts)?.0)
+                } else {
+                    Ok(grant_triplets(p, &triplets, now_ts)?.0)
+                }
             })
         }
 

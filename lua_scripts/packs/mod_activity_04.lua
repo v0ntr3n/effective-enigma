@@ -623,13 +623,12 @@ true)a.button_recharge:setVisible(false)a.button_recharge:setTouchEnabled(false)
 false)a.button_recharge:setTouchEnabled(true)a.button_get:setVisible(a.state==2)a.button_recharge:setVisible(a.state==1)
 end a.labelNum:setText(a.record.charge_require*10)local b=a.record.reward_num-a.rewardInfo.recieve_num a.labelProgress:setText(
 b.."/"..a.record.reward_num)end function onRecharge(a)if not g.festivalManager:isOpen(g.festivalConst.ACTIVITY_RECHARGE_CUSTOMIZE)
-then g.alertSuspend:showAlert(lang("activity_2"))return end local nb=(tonumber(a.record and a.record.charge_require)or 6)*10 g.SDKUtil.pay(tostring(a.rechargeId or 1),tostring(nb),"04","RechargeCustomize","NB","",{38,tonumber(a.rechargeId)or 1,nb})
+then g.alertSuspend:showAlert(lang("activity_2"))return end a:onGetReward()
 end function onGetReward(a)if not g.festivalManager:isOpen(g.festivalConst.ACTIVITY_RECHARGE_CUSTOMIZE)then g.alertSuspend:showAlert(
 lang("activity_2"))return end local b=g.mainData.actRechargeCustomizeData:getSelectedById(a.rechargeId)local c=0 for d,e
-in pairs(b)do c=c+1 end if c~=a.record.group_num then g.alertSuspend:showAlert(lang("translate_2484"))return end local f
-=function()local c={}for d=1,a.record.group_num do table.insert(c,a.record["reward_group_"..d][b[d]])end g.rewardManager:addRewardsByFixTb(
-c,false)g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,c)sendNotification(g.noteConst.NOTE_ACT_RECHARGE_CUSTOMIZE_REFRESH)
-end a.proxy:recieveReward(a.rechargeId,f)end _B(_M,"dispose",965)end)_R(
+in pairs(b)do c=c+1 end if c~=a.record.group_num then g.alertSuspend:showAlert(lang("translate_2484"))return end local rem=math.max(1,(tonumber(a.record.reward_num)or 1)-(tonumber(a.rewardInfo and a.rewardInfo.recieve_num)or 0))local rw={}for d=1,a.record.group_num do local r=a.record["reward_group_"..d][b[d]]if r then table.insert(rw,{r[1],r[2],(tonumber(r[3])or 1)*rem})end end local f
+=function()g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,rw)sendNotification(g.noteConst.NOTE_ACT_RECHARGE_CUSTOMIZE_REFRESH)
+end a.proxy:recieveReward(a.rechargeId,f,rem,rw)end _B(_M,"dispose",965)end)_R(
 "game/modules/activity/actRechargeCustomize/ActRechargeCustomizeCellItem",function(...)module(...,_SU"BaseListViewCell",
 _PS)ActRechargeCustomizeProxy=_RM"activity.actRechargeCustomize.ActRechargeCustomizeProxy"ListViewWithBaseCellAdapter=
 _RU"ListViewWithBaseCellAdapter"UIEffectUtil=_RU"UIEffectUtil"function ctor(a)a.proxy=ActRechargeCustomizeProxy:ins()a.items
@@ -666,9 +665,9 @@ g.festivalConst.ACTIVITY_RECHARGE_CUSTOMIZE)local b=a.db:getAllIds()a.dateTab={}
 d)end end local e={}for f,h in ipairs(a.dateTab)do local i=a:getRewardInfoById(h.id)if h.reward_num>i.recieve_num and i.recieve_num
 <i.recharge_num then table.insert(e,h)end end for j,k in ipairs(a.dateTab)do local l=a:getRewardInfoById(k.id)if k.reward_num
 >l.recieve_num and l.recieve_num>=l.recharge_num then table.insert(e,k)end end for m,n in ipairs(a.dateTab)do local o=a:getRewardInfoById(
-n.id)if n.reward_num<=o.recieve_num then table.insert(e,n)end end return e end function recieveReward(a,b,c)local d=
-function(d,e)a:onReceiveReward(d,e,b,c)end g.network:sendMsg("activityRechargeCustomize.receiveReward",d,{b})end
-function onReceiveReward(a,b,c,d,e)g.mainData.actRechargeCustomizeData:setRecieveNumById(d)if e then e()end g.actRedPointManager.rpNodes[
+n.id)if n.reward_num<=o.recieve_num then table.insert(e,n)end end return e end function recieveReward(a,b,c,f,h)local d=
+function(d,e)a:onReceiveReward(d,e,b,c,f)end g.network:sendMsg("activityRechargeCustomize.receiveReward",d,{b,f or 1,h or{}})end
+function onReceiveReward(a,b,c,d,e,f)for _=1,(f or 1)do g.mainData.actRechargeCustomizeData:setRecieveNumById(d)end if e then e()end g.actRedPointManager.rpNodes[
 g.activityConst.ACTIVITY_61]:clearState()g.actRedPointManager:setActBtnRp(g.activityConst.ACTIVITY_61)end function
 chooseReward(a,b,c,d)local e={}for f,h in pairs(c)do e[tostring(f)]=h end g.network:sendMsg(
 "activityRechargeCustomize.chooseRewardGift",function(a,b)if d then d()end end,{b,e})end function getRewardInfoById(a,b)
