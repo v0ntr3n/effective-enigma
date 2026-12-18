@@ -279,7 +279,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 let slot = slot_opt.unwrap_or_else(|| {
                     let used = p.formation.soul_skill.get(&pos);
                     (1u8..=4)
-                        .find(|s| used.map_or(true, |m| !m.contains_key(s)))
+                        .find(|s| used.is_none_or(|m| !m.contains_key(s)))
                         .unwrap_or(1)
                 });
                 equip_nested_slot(

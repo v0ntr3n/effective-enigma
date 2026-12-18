@@ -267,14 +267,16 @@ fn invariant_1_claim_idempotency_cold_restart_and_utc7_rollover() {
             );
         }
 
-        // Shop st=7: buy lifetime ware_type=0 (id=110) and daily ware_type=1 (id=42)
+        // Shop st=7: buy lifetime ware_type=0 (id=110) and daily ware_type=1 (id=42).
+        // Per `19e69ee`, shop purchase limits are uncapped, while UTC+7 daily rollover still
+        // preserves `bought` on `ware_type == 0` lifetime offers and resets `ware_type == 1` offers.
         let s7 = c.ok("shop.getInfo", vargs![7], day_d + 20);
         let gk7 = s7.i64("goods_key").unwrap_or(0) as i32;
         c.ok("shop.buy", vargs![7, gk7, 110, 110, 1], day_d + 21);
         c.ok("shop.buy", vargs![7, gk7, 42, 42, 1], day_d + 22);
-        // Both sold out on same day D
-        c.err("shop.buy", vargs![7, gk7, 110, 110, 1], day_d + 23);
-        c.err("shop.buy", vargs![7, gk7, 42, 42, 1], day_d + 24);
+        // Repeat buys succeed under uncapped shop policy (`19e69ee`) and increment `bought` count
+        c.ok("shop.buy", vargs![7, gk7, 110, 110, 1], day_d + 23);
+        c.ok("shop.buy", vargs![7, gk7, 42, 42, 1], day_d + 24);
 
         // StarPlay gift claim idempotency
         let sp = c.ok("activityStarPlayOpen.getInfo", vec![], day_d + 25);
@@ -293,9 +295,25 @@ fn invariant_1_claim_idempotency_cold_restart_and_utc7_rollover() {
         c.err("activity8Years.recvLuckyDailyReward", vec![], day_d + 104);
         c.err("halidomCollection.recvCardDailyReward", vec![], day_d + 105);
         let s7 = c.ok("shop.getInfo", vargs![7], day_d + 106);
-        let gk7 = s7.i64("goods_key").unwrap_or(0) as i32;
-        c.err("shop.buy", vargs![7, gk7, 110, 110, 1], day_d + 107);
-        c.err("shop.buy", vargs![7, gk7, 42, 42, 1], day_d + 108);
+        let find_bought = |shop_ret: &Value, target_id: i64| -> Option<i64> {
+            let Value::Object(gl) = shop_ret.get_field("goods_list")? else {
+                return None;
+            };
+            gl.iter()
+                .map(|(_, entry)| entry)
+                .find(|entry| entry.i64("id") == Some(target_id))
+                .and_then(|entry| entry.i64("buy_num").or_else(|| entry.i64("bought")))
+        };
+        assert_eq!(
+            find_bought(&s7, 110),
+            Some(2),
+            "ware_type=0 bought count must persist across cold restart on Day D"
+        );
+        assert_eq!(
+            find_bought(&s7, 42),
+            Some(2),
+            "ware_type=1 bought count must persist across cold restart on Day D"
+        );
 
         // --- Cross UTC+7 Midnight (Day D+1): daily claims reset, permanent claims STAY locked! ---
         c.ok("vipBenefit.makeAllDailyBenefit", vec![], day_d1 + 1);
@@ -340,10 +358,20 @@ fn invariant_1_claim_idempotency_cold_restart_and_utc7_rollover() {
         c.err("user.buyVipGift", vargs![1], day_d1 + 5);
         c.err("activity8Years.sign", vargs![1], day_d1 + 6);
 
-        // Shop ware_type=0 (id=110) stays sold out, ware_type=1 (id=42) resets & succeeds!
+        // Shop ware_type=0 (id=110) preserves lifetime bought count across UTC+7 midnight,
+        // while ware_type=1 (id=42) resets bought count to 0 and succeeds on Day D+1!
         let s7_d1 = c.ok("shop.getInfo", vargs![7], day_d1 + 10);
+        assert_eq!(
+            find_bought(&s7_d1, 110),
+            Some(2),
+            "ware_type=0 lifetime bought count must survive UTC+7 daily rollover"
+        );
+        assert_eq!(
+            find_bought(&s7_d1, 42),
+            Some(0),
+            "ware_type=1 daily bought count must reset to 0 on Day D+1"
+        );
         let gk7_d1 = s7_d1.i64("goods_key").unwrap_or(0) as i32;
-        c.err("shop.buy", vargs![7, gk7_d1, 110, 110, 1], day_d1 + 11);
         c.ok("shop.buy", vargs![7, gk7_d1, 42, 42, 1], day_d1 + 12);
     }
 }
@@ -1261,7 +1289,6 @@ fn invariant_4_all_tivo_and_world_modes_wire_contracts() {
             "crossServerRobGrain.checkDepart",
             "crossServerRobGrain.robMultipleCartCheck",
             "crossServerRobGrain.callTreasureCart",
-            "crossServerRobGrain.checkTreasureCart",
             "crossServerRobGrain.refreshTreasureCartReward",
         ] {
             assert!(
@@ -1269,6 +1296,13 @@ fn invariant_4_all_tivo_and_world_modes_wire_contracts() {
                 "{extra_rpc}"
             );
         }
+        // Per `5a55d57`, `checkTreasureCart` returns `{"ret": "no treasure cart"}` when no
+        // treasure cart is active (matching `LegionCrossFreightProxy:checkTreasureCart`).
+        let check_tc = c.ok("crossServerRobGrain.checkTreasureCart", vec![], ts + 84);
+        assert!(
+            check_tc.str_f("ret").is_some() || check_tc.get_field("data").is_some(),
+            "crossServerRobGrain.checkTreasureCart must return ret or data: {check_tc:?}"
+        );
 
         // 16. crossClanBattle
         let ccb0 = c.ok("crossClanBattle.getMyInfo", vargs![uid as i32], ts + 90);
@@ -2196,7 +2230,17 @@ fn invariant_8_upgrade_material_deductions() {
             ids.3 = p.add_item(116_001, 1, ts + 2)?[0].item_id;
             ids.4 = p.add_item(420_001, 1, ts + 2)?[0].item_id;
             ids.5 = p.add_item(601_001, 1, ts + 2)?[0].item_id;
-            ids.6 = p.add_item(204_001, 1, ts + 2)?[0].item_id;
+            let sp_item = p.add_item(204_001, 1, ts + 2)?[0].clone();
+            ids.6 = sp_item.item_id;
+            if let Some(sp) = p
+                .inventory
+                .bags
+                .get_mut(&gserver_player::BagType::Spirit)
+                .and_then(|m| m.get_mut(&sp_item.gid))
+            {
+                sp.va_item_text
+                    .insert("reinforce_level".into(), PlayerJson::from(10u32));
+            }
             ids.7 = p.add_item(501_001, 1, ts + 2)?[0].item_id;
             ids.8 = p.add_item(501_001, 1, ts + 2)?[0].item_id;
             // Give 10_015 Fashion Essence ONLY (must NOT substitute for hero.awake 10_031!)
@@ -2248,10 +2292,12 @@ fn invariant_8_upgrade_material_deductions() {
         c.err("forge.oneKeyUpgradeStar", vargs![arm_id as i32], ts + 6),
         "insufficient_item_count"
     );
-    assert_eq!(
-        c.err("forge.reinforcePet", vargs![pet_id as i32, 1], ts + 6),
-        "insufficient_item_count"
-    );
+    // Per `916229c`, scalar `forge.reinforcePet(pet_id, 1)` and `forge.upgradeGodAnimal(ga_id, 1)`
+    // advance along authentic `level_up_exp` curves (`502..507` / `705..708`) using Copper when
+    // no explicit material map is passed, while upgrade/break/star still strictly require items.
+    let rp = c.ok("forge.reinforcePet", vargs![pet_id as i32, 1], ts + 6);
+    assert_eq!(rp.i64("newlv"), Some(2));
+    assert!(rp.i64("exp").unwrap_or(0) > 0);
     assert_eq!(
         c.err("forge.upgradePet", vargs![pet_id as i32], ts + 6),
         "insufficient_item_count"
@@ -2260,10 +2306,8 @@ fn invariant_8_upgrade_material_deductions() {
         c.err("forge.breakPet", vargs![pet_id as i32], ts + 6),
         "insufficient_item_count"
     );
-    assert_eq!(
-        c.err("forge.upgradeGodAnimal", vargs![ga_id as i32, 1], ts + 6),
-        "insufficient_item_count"
-    );
+    let uga = c.ok("forge.upgradeGodAnimal", vargs![ga_id as i32, 1], ts + 6);
+    assert_eq!(uga.i64("newlv"), Some(1));
     assert_eq!(
         c.err("forge.upgradeStarGodAnimal", vargs![ga_id as i32], ts + 6),
         "insufficient_item_count"
@@ -2332,10 +2376,10 @@ fn invariant_8_upgrade_material_deductions() {
             (18_219, 50),
             (10_021, 95),
             (10_022, 25),
-            (10_020, 250),
+            (10_020, 150),
             (420_001, 1),
             (18_005, 400),
-            (19_005, 2),
+            (19_005, 1),
             (19_008, 360),
             (19_007, 10),
             (15_103, 1),

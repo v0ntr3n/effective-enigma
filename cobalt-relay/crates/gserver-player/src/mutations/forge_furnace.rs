@@ -1486,13 +1486,7 @@ impl PlayerProfile {
             201 => 402,
             202 => 403,
             203 => 404,
-            204..=209 => {
-                if (15..=19).contains(&(tid % 1_000)) {
-                    406
-                } else {
-                    405
-                }
-            }
+            204..=209 if (15..=19).contains(&(tid % 1_000)) => 406,
             _ => 405,
         }
     }
@@ -1562,7 +1556,7 @@ impl PlayerProfile {
         if spirit_coin_exp > 0 {
             self.consume_currency(CurrencyType::SpiritCoin, spirit_coin_exp, now_ts)?;
         }
-        let (mut bag_deltas, mut exp_gain) = (BagDelta::new(), u64::from(spirit_coin_exp));
+        let (mut bag_deltas, mut exp_gain) = (BagDelta::new(), spirit_coin_exp);
         for (gid, cnt) in mat_counts {
             let mat = self.inventory.get_by_gid(gid).cloned().expect("verified");
             let unit_exp = u64::from(Self::spirit_material_base_exp(mat.item_template_id))

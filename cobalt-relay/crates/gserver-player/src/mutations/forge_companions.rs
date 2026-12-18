@@ -242,7 +242,7 @@ impl PlayerProfile {
             return Err(PlayerError::InvalidParameter("god_animal_max_level".into()));
         }
         let mut bag_deltas = BagDelta::new();
-        let mut added_exp = 0u64;
+        let added_exp: u64;
         if !mat_pairs.is_empty() {
             let mut gids = Vec::new();
             for &(mid, cnt) in mat_pairs {
@@ -359,7 +359,7 @@ impl PlayerProfile {
             ));
         }
         let mut bag_deltas = BagDelta::new();
-        let mut added_exp = 0u64;
+        let added_exp: u64;
         if !mat_pairs.is_empty() {
             let mut gids_to_consume: Vec<(u32, u32, u64)> = Vec::new();
             for &(mid, cnt) in mat_pairs {

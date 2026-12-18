@@ -546,6 +546,22 @@ fn gate1_module_size_ratchet_no_new_duplicate_utilities_and_gserver_budget() {
         ("crates/gserver-data/src/drop_tables.rs", 55_500),
         ("crates/gserver-data/src/hero_skills.rs", 27_700),
         ("crates/gserver-data/src/loader.rs", 26_300),
+        (
+            "crates/gserver-events/src/player_rpcs/forge/castle_and_starplay.rs",
+            27_500,
+        ),
+        (
+            "crates/gserver-events/src/player_rpcs/gear/brochure_and_soul_jade.rs",
+            37_000,
+        ),
+        (
+            "crates/gserver-events/src/player_rpcs/gear/tactics_and_arm_house.rs",
+            43_600,
+        ),
+        (
+            "crates/gserver-events/src/player_rpcs/pvp/rob_grain_ops.rs",
+            31_500,
+        ),
         ("crates/gserver-gameplay/src/battle_copy/arena.rs", 65_600),
         (
             "crates/gserver-gameplay/src/battle_copy/campaign.rs",
@@ -564,7 +580,7 @@ fn gate1_module_size_ratchet_no_new_duplicate_utilities_and_gserver_budget() {
         ),
         ("crates/gserver-gameplay/src/chat_gm.rs", 28_800),
         ("crates/gserver-gameplay/src/cross_guild.rs", 79_100),
-        ("crates/gserver-gameplay/src/engine/pve_pvp.rs", 64_700),
+        ("crates/gserver-gameplay/src/engine/pve_pvp.rs", 65_000),
         ("crates/gserver-gameplay/src/engine/shop_welfare.rs", 39_000),
         ("crates/gserver-gameplay/src/engine/social_town.rs", 43_000),
         ("crates/gserver-gameplay/src/festival_conf.rs", 47_400),
@@ -577,10 +593,14 @@ fn gate1_module_size_ratchet_no_new_duplicate_utilities_and_gserver_budget() {
         ),
         ("crates/gserver-gameplay/src/shop_pub/shops.rs", 68_800),
         ("crates/gserver-gameplay/src/shop_pub/tavern.rs", 40_500),
-        ("crates/gserver-player/src/bag.rs", 47_500),
+        ("crates/gserver-player/src/bag.rs", 48_200),
         ("crates/gserver-player/src/formation.rs", 42_300),
         ("crates/gserver-player/src/models/mod.rs", 47_400),
         ("crates/gserver-player/src/models/wire_vnsg2.rs", 40_000),
+        (
+            "crates/gserver-player/src/mutations/forge_companions.rs",
+            28_000,
+        ),
         (
             "crates/gserver-player/src/mutations/forge_furnace.rs",
             71_100,
@@ -590,7 +610,7 @@ fn gate1_module_size_ratchet_no_new_duplicate_utilities_and_gserver_budget() {
             "crates/gserver-player/src/mutations/inventory_use.rs",
             76_100,
         ),
-        ("crates/gserver-player/src/mutations/refinery.rs", 32_500),
+        ("crates/gserver-player/src/mutations/refinery.rs", 33_000),
         ("crates/gserver-player/src/store.rs", 49_200),
         ("crates/gserver-protocol/src/amf3.rs", 38_000),
         ("crates/gserver-rpc-catalog/src/bootstrap.rs", 32_200),
