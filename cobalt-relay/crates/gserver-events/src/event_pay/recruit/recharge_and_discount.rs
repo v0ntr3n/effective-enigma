@@ -40,11 +40,6 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                     };
                     let k = id.to_string();
                     let bought = obj_u64(&dc, &k, 0) as u32;
-                    if bought.saturating_add(num) > offer.buy_limit {
-                        return Err(PlayerError::InvalidParameter(
-                            "discount_limit_reached".into(),
-                        ));
-                    }
                     let total_gold = offer
                         .unit_gold
                         .checked_mul(u64::from(num))
@@ -98,7 +93,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                                 .and_then(val_as_i64_loose)
                                 .filter(|&v| v > 0)
                                 .and_then(|v| u32::try_from(v).ok())
-                                .unwrap_or(u32::MAX);
+                                .unwrap_or(200);
                             req_pairs.push((id, qty));
                         }
                     }
@@ -132,11 +127,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                         };
                         let k = id.to_string();
                         let prev = obj_u64(&dc, &k, 0) as u32;
-                        let rem = offer.buy_limit.saturating_sub(prev);
-                        if rem == 0 {
-                            continue;
-                        }
-                        let want = req_qty.min(rem);
+                        let want = req_qty.clamp(1, 100_000);
                         let afford = rem_gold
                             .checked_div(offer.unit_gold)
                             .map_or(want, |max_buy| max_buy.min(u64::from(want)) as u32);
