@@ -235,7 +235,9 @@ impl PlayerProfile {
         } else {
             let red_target = if !is_protag {
                 gserver_data::hero_by_htid(cur_htid)
-                    .filter(|tpl| cur_htid == tpl.htid && tpl.red_evolved_htid > 0)
+                    .filter(|tpl| {
+                        cur_htid == tpl.htid && tpl.init_quality < 6 && tpl.red_evolved_htid > 0
+                    })
                     .map(|tpl| tpl.red_evolved_htid)
             } else {
                 None

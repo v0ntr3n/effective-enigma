@@ -1076,9 +1076,12 @@ impl PlayerProfile {
                 self.utid = next_htid;
             }
         } else if let Some(tpl) = gserver_data::hero_by_htid(cur_htid) {
-            if cur_htid == tpl.htid && tpl.red_evolved_htid > 0 {
+            if cur_htid == tpl.htid && tpl.init_quality < 6 && tpl.red_evolved_htid > 0 {
                 h.htid = tpl.red_evolved_htid;
-            } else if cur_htid == tpl.red_evolved_htid && tpl.gold_htid > 0 {
+            } else if (cur_htid == tpl.red_evolved_htid
+                || (cur_htid == tpl.htid && tpl.init_quality >= 6))
+                && tpl.gold_htid > 0
+            {
                 h.gold_rank = h.gold_rank.max(1);
                 h.htid = tpl.gold_htid;
             } else if cur_htid == tpl.gold_htid && tpl.dark_gold_htid > 0 {
