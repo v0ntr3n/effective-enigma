@@ -438,7 +438,7 @@ id=self._data.id,num=self._data.num,select_max_num=self._data.dbItem.select_max_
 ==g.itemConsts.ITEM_TYPE_RANDGIFT then if self:checkIsDelay(self._data)then return end if self:checkBagIsFullByTable(
 self._data.dbItem.use_bag_ids)==false and self:randGiftUseLevel(self._data.dbItem.use_level_min,self._data.dbItem.use_level_max)
 and self:checkRequireIds(self._data.dbItem.require_ids)then if self._data.num>1 then g.moduleManager.open(g.panelNameConst.baseItemBatchUsePanel,{
-data=self._data,use_max=1000,cb=function(currentNum)local callback=function()g.moduleManager.close(g.panelNameConst.baseItemBatchUsePanel)
+data=self._data,use_max=100000,cb=function(currentNum)local callback=function()g.moduleManager.close(g.panelNameConst.baseItemBatchUsePanel)
 end self.proxy:useGoods(self._data.id,currentNum,{},true,callback)end})else self.proxy:useGoods(self._data.id,1,{})end
 end elseif self._data.tempItemType==g.itemConsts.ITEM_TYPE_NORMAL then if self._data.dbItem.type==g.itemConsts.NORMAL_ENVELOPE
 then g.moduleManager.open(g.panelNameConst.envelopeSendPanel,self._data)else g.linkTargetManager:linkById(self._data.dbItem.link_target_id,
@@ -510,7 +510,7 @@ l,n)end g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,l)else g.mod
 id=4,items=l})end g.rewardManager:addRewardsByFixTb(g.util:parseDropsToTable(b),false)AudioEngine.playEffectByID(g.soundConst.SOUND_GAIN)
 if e then e()end end _B(_M,"itemShow",7750)function useGoodsmethodName(a)return g.netConst.CS_BAG_USE_ITEM end _B(_M,
 "composeItem",4823,"onComposeItem",4734)function composeItemMethodName(a)return"exchange.composeNormal"end _B(_M,
-"checkIsExpire",3742)function calcuUseMax(a,b)local c=99999 if b.use_max_type==g.bagConsts.USEMAXTYPE.EXP then local d=g.databaseManager.levelUpExpReader
+"checkIsExpire",3742)function calcuUseMax(a,b)local c=100000 if b.use_max_type==g.bagConsts.USEMAXTYPE.EXP then local d=g.databaseManager.levelUpExpReader
 local e=d:getTotalExpByIdAndLevel(1,b.user_level_max)local f=g.mainData.herosData:getMajorHeroInfo()local h,i,j=f:getExpInfo()
 local k=d:getTotalExpByIdAndLevel(1,h)+i local l=e-k c=math.ceil(l/b.count)end return c end end)_R(
 "game/modules/bag/bagPet/BagPetCell",function(...)module(...,_SU"BaseListViewCell",_PS)PetItemIcon=_RS
@@ -955,7 +955,7 @@ b.des)a:setGuide(b.link)end function setGuide(a,b)local c=0 for d=#b,1,-1 do c=c
 a.panel_go:addChild(e)if#b==1 then e:setPositionY((a.panel_go:getSize().height-e:getSize().height)/2)else e:setPositionY((
 e:getSize().height+40)*(c-1))end end end _B(_M,"dispose",2)end)_R(
 "game/modules/bag/components/bagFragmentCompose/BagFragmentCompose",function(...)module(...,_SU"BasePanel",_PS)
-PageNavigator=require"ui.PageNavigatorUI"USEMAX=99999 _B(_M,"ctor",5784,"init",7857,"setItemInfo",7882,"addItemIcon",
+PageNavigator=require"ui.PageNavigatorUI"USEMAX=100000 _B(_M,"ctor",5784,"init",7857,"setItemInfo",7882,"addItemIcon",
 7130,"addTen",1645,"reduceTen",1646,"createTabEvent",7033,"createTabSound",6445,"dispose",3657,"getName",359,"min",606,
 "max",1392)function useItem(a)local b=(a._pageNavigator and tonumber(a._pageNavigator:getCurrentPage()))or 1 if b<1 then
 b=1 end if b>USEMAX then b=USEMAX end local c=a._callBack a._callBack=nil a:close()if c then pcall(c,b)end end function
@@ -1119,7 +1119,7 @@ end _B(_M,"setSelected",2,"cancelSelected",2,"dispose",956)end)_R(
 "game/modules/bag/components/bagItemChoose/BagItemChoosePanel",function(...)module(...,_SU"BasePanel",_PS)
 ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"BagChooseCell=_RM
 "bag.components.bagItemChoose.BagChooseCell"BagChooseProxy=_RM"bag.components.bagItemChoose.BagChooseProxy"PageNavigator
-=_RU"PageNavigatorUI"USEMAX=99999 function ctor(a,b,c)super.ctor(a,b,c)if type(c)~="table"then if a.abortCtor then a:abortCtor()
+=_RU"PageNavigatorUI"USEMAX=100000 function ctor(a,b,c)super.ctor(a,b,c)if type(c)~="table"then if a.abortCtor then a:abortCtor()
 else a._closedDuringCtor=true end return end a.proxy=a.BagChooseProxy:ins()a._data=c.data a._id=c.id a._sureCb=c.sureCb
 a._num=c.num or 1 a.select_max_num=c.select_max_num a.flag=c.flag a:init()a:addNoter()end function init(a)a.panel=g.baseJsonUI:new(
 "UI_Bag_ItemChoose")a.listview=a.panel:getUIByName("ListView_show")a.bt=a.panel:getUIByName("Button_confirm")a.lb_nums=a.panel:getUIByName(
@@ -1272,7 +1272,7 @@ tab["Button_return"]=g.soundConst.SOUND_UI_NORMAL_CLOSE return tab end function 
 function getName(self)return g.panelNameConst.bagAwakeTipPanel end end)_R(
 "game/modules/bag/components/bagItemBatchUse/BagItemBatchUsePanel",function(...)module(...,seeall("ui.BasePanel"),
 package.seeall)PageNavigator=require("ui.PageNavigatorUI")BaseItemIcon=require("game.struct.itemIcon.BaseItemIcon")
-BagItemProxy=require("game.modules.bag.bagItem.BagItemProxy")USEMAX=1000 function ctor(self,options,...)super.ctor(self,
+BagItemProxy=require("game.modules.bag.bagItem.BagItemProxy")USEMAX=100000 function ctor(self,options,...)super.ctor(self,
 options,...)self.proxy=BagItemProxy:ins()local arg={...}if type(arg[1])~="table"then if self.abortCtor then self:abortCtor()
 else self._closedDuringCtor=true end return end self._data=arg[1]self:init()end function init(self)self.panel=g.baseJsonUI:new(
 "UI_Bag_ItemUsePanel")self.img_icon=self.panel:getUIByName("Image_icon")self.lb_name=self.panel:getUIByName("Label_name")

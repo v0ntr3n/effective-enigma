@@ -200,7 +200,7 @@ function(...)module(...,_SU"BasePanel",_PS)_M=getfenv(1)PageNavigator=_RU"PageNa
 "item.TemplateItem"BaseItemIcon=_RS"itemIcon.BaseItemIcon"_uiJsonName="UI_Bag_ItemUsePanel"function ctor(a,b,...)super.ctor(
 a,b,...)local c={...}local d=c[1]if type(d)~="table"or not d.data then if a.abortCtor then a:abortCtor()else a._closedDuringCtor
 =true end return end a._data=d.data a._callBack=d.cb a._calcuUseMax=d.calcuUseMax a._initNum=d.initNum a.use_max=d.use_max
-or 99999 a:_parseExtraData(d)if a._calcuUseMax then a.use_max=a._calcuUseMax()end a:init()end _B(_M,"_parseExtraData",36,
+or 100000 a:_parseExtraData(d)if a._calcuUseMax then a.use_max=a._calcuUseMax()end a:init()end _B(_M,"_parseExtraData",36,
 "_initExtraWidgets",2,"_updateExtraWidgets",2)function init(a)a.panel=g.baseJsonUI:new(a._uiJsonName)a.img_icon=a.panel:getUIByName(
 "Image_icon")a.lb_name=a.panel:getUIByName("Label_name")a.lb_have=a.panel:getUIByName("Label_ownNum")a.lb_nums=a.panel:getUIByName(
 "Label_num")a.bt_use=a.panel:getUIByName("Button_use")a:_initExtraWidgets()a.bt_use:enableTitleStroke(ccc3(0x5c,0x33,
