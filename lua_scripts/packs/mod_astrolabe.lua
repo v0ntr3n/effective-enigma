@@ -111,7 +111,7 @@ ccp(40,40))b:addChild(a._rewardIcon)local c=a._layout:getUIByName"Image_title"a.
 "Panel_infoMotion"a._bgPanel=a._layout:getUIByName"Panel_bg"a._desBg=a._layout:getUIByName"Image_instructionBg"a._desLbl
 =a._layout:getUIByName"Label_instruction"a._desLbl:setText""a._desParent=a._desLbl:getParent()a._desLblX,a._desLblY=a._desLbl:getPosition()
 a._lightBtn=a._layout:getUIByName"Button_lighten"a._lightBtn:setTitleText(lang"shen_13")a._lightBtn:enableTitleStroke(
-ccc3(0x9a,0x32,0x1e),2,true)a._backBtn=a._layout:getUIByName"Button_back"a._btn_starsoul=a._layout:getUIByName
+ccc3(0x9a,0x32,0x1e),2,true)a._lightBtnAuto=a._layout:getUIByName"Button_auto"if a._lightBtnAuto then a._lightBtnAuto:setVisible(true)end a._backBtn=a._layout:getUIByName"Button_back"a._btn_starsoul=a._layout:getUIByName
 "Button_starSoul"local f=g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_108)a._btn_starsoul:setVisible(f)
 a._listViewAdapter=ListViewWithBaseCellAdapter:new()a._listViewAdapter:regUI(a._layout:getUIByName"ListView_bg2",
 AstrolabeTitleItem,110)a._listViewAdapter:regCellSelectedCallBack(a._pageSelected,a)a._listPanel=a._layout:getUIByName
@@ -128,14 +128,14 @@ ccc3(0xff,0,0))else a._spendNumLbl:setColor(ccc3(0xff,0xf8,0xd0))end else a._spe
 a._playLightenScollingEndCb=nil b()return end if a._isAllLighten then a._infoPanel:setVisible(false)a._infoPanel2:setVisible(
 false)return end if a._isTheLastStar then local c=a._selectedDto.astrolabeIds[#a._selectedDto.astrolabeIds]a._selectedId
 =c local d=g.databaseManager.astrolabeReader:getAstrolabeDto(c)a:_resetSpendLbl(d)a._attrLbl:setText(d.description)a._lightBtn:setTouchEnabled(
-true)g.util:shader(a._lightBtn,0,true)a._lightBtn:setTitleText(lang"shen_15")a._infoPanel:setVisible(true)a._infoPanel2:setVisible(
+true)g.util:shader(a._lightBtn,0,true)if a._lightBtnAuto then a._lightBtnAuto:setVisible(true)end a._lightBtn:setTitleText(lang"shen_15")a._infoPanel:setVisible(true)a._infoPanel2:setVisible(
 false)return end local e=a._astrolabeListItemAdapter:getSelectedIndex()if e then local f=proxy:getFirstCanLightId(a._selectedDto.id)
 if f==nil then a._infoPanel:setVisible(false)a._infoPanel2:setVisible(false)else a._infoPanel:setVisible(true)a._infoPanel2:setVisible(
 true)local h=a._selectedDto.astrolabeIds[e]local i=g.databaseManager.astrolabeReader:getAstrolabeDto(h)a:_resetSpendLbl(
 i)local j=function()a._attrLbl:setText(i.description)end a._attrLbl:setText""a:_showInfoMotion(j)a._selectedId=h a._selectedIndex
-=e if h==f then a._lightBtn:setTouchEnabled(true)g.util:shader(a._lightBtn,0,true)a._lightBtn:setTitleText(lang"shen_13")
+=e if h==f then a._lightBtn:setTouchEnabled(true)g.util:shader(a._lightBtn,0,true)a._lightBtn:setTitleText(lang"shen_13")if a._lightBtnAuto then a._lightBtnAuto:setVisible(true)end
 else a._lightBtn:setTouchEnabled(false)g.util:shader(a._lightBtn,1,true)if proxy:checkIsLightenById(h)then a._lightBtn:setTitleText(
-lang"shen_16")else a._lightBtn:setTitleText(lang"shen_17")end end end if a._guideDto==nil then a:regGuide()end else a._infoPanel:setVisible(
+lang"shen_16")else a._lightBtn:setTitleText(lang"shen_17")end if a._lightBtnAuto then a._lightBtnAuto:setVisible(false)end end end if a._guideDto==nil then a:regGuide()end else a._infoPanel:setVisible(
 false)a._infoPanel2:setVisible(false)end end function _pageSelected(a,b)local c=#b.astrolabeIds-1 a._astrolabeListItemAdapter:regUI(
 AstrolabeStarItem,360/c,345,124)local d={}local e=proxy:getFirstCanLightId(b.id)local f=1 for h=1,c do local i=b.astrolabeIds[
 h]d[h]={id=i,index=h}if e==i then f=h end end a._selectedDto=b local j=g.databaseManager.astrolabeReader:getAstrolabeDto(
@@ -160,7 +160,7 @@ b)local d=function()a._isTheLastStar=false a._isMoveEndSound=true a:_refreshLayo
 g.mainData.userdata:updateFc()g.fcChangeMotionItem:show()if not e and#c.rewards>0 then g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,{
 items=c.rewards,closeCb=d})else d()end end if a._isTheLastStar then a:_playLightenCenterStarMotion(f)else local h=a._selectedIndex
 local i=a._astrolabeListItemAdapter:getCellByIndex(h)a._isNewLastStar=(h==#a._selectedDto.astrolabeIds-1)if i then i:lightenStar(
-f,a._layout)else f()end end a:nextGuide()end proxy:lightNode(a._selectedId,c,nil,a._layout)end _B(_M,"_changeHeroId",
+f,a._layout)else f()end end a:nextGuide()end proxy:lightNode(a._selectedId,c,nil,a._layout)end function _lightBtnAutoHandler(a)local b=proxy:getHeroAttr()local function c(c)local d=g.databaseManager.astrolabeReader:getAstrolabeDto(c)local e=function()a._isTheLastStar=false a._isMoveEndSound=true a:_refreshLayout()end if d and d.changeHeroId and#d.changeHeroId>0 then proxy:showAstrolabeOkPanel(d,b,e)return end local f=a._selectedDto local h=f and(c==f.astrolabeIds[#f.astrolabeIds])local i=function()g.loadingManager:hideBlankLoading()g.mainData.userdata:updateFc()g.fcChangeMotionItem:show()if not h and d and d.rewards and#d.rewards>0 then g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,{items=d.rewards,closeCb=e})else e()end end if h then a:_playLightenCenterStarMotion(i)else local j=a._selectedIndex local k=a._astrolabeListItemAdapter:getCellByIndex(j)a._isNewLastStar=(f and j==#f.astrolabeIds-1)if k then k:lightenStar(i,a._layout)else i()end end end proxy:lightNodeQuick(a._selectedId,c,nil,a._layout)end _B(_M,"_changeHeroId",
 5343)function _playLightenCenterStarBoomMotion(a,b)g.loadingManager:hideBlankLoading()g.moduleManager.open(g.panelNameConst.astrolabeAllStarLightenPanel,{
 dto=a._selectedDto,closeCb=b})g.util:shader(a._centerStarImg,0,false)if a._centerStarArmature1 then a._centerStarArmature1:setVisible(
 false)end a:_setAllStarLighten(true)end _B(_M,"_playShake",2478,"_playFadeInFazhen2",6430,"_playFadeOutFazhen",5322,
@@ -169,10 +169,10 @@ local c local d=0 local e=0 if type(b)=="number"then c=g.baseNumberImage:new(g.n
 b)else c=ImageView:create()c:setAnchorPoint(ccp(0,0))c:loadTexture(string.format("%sdestinyWord/%s.png",g.resPathConst.GameImage,
 b))end local f=c:getSize()d=f.width e=f.height return c,d,e end _B(_M,"_clearTitleImgMap",3591,"dispose",7921)function
 _createEvents(a)local b={}b.Button_back=function()g.stat.sendStat(g.pointConst.POINT_GUANBITIANMING)a:nextGuide()a:close()
-end b.Button_attribute=function()a:_attrBtnHandler()end b.Button_lighten=function()a:_lightBtnHandler()end b.Button_starSoul
+end b.Button_attribute=function()a:_attrBtnHandler()end b.Button_lighten=function()a:_lightBtnHandler()end b.Button_auto=function()a:_lightBtnAutoHandler()end b.Button_starSoul
 =function()g.moduleManager.open(g.sceneNameConst.starSoulScene,nil,true)end return b end function _createTabSound(a)
 local b={}b.Button_back=g.soundConst.SOUND_UI_NORMAL_BACK b.Button_attribute=g.soundConst.SOUND_UI_NORMAL_CLICK b.Button_lighten
-=58 b.Button_starSoul=g.soundConst.SOUND_UI_NORMAL_CLICK return b end _B(_M,"getName",349)function getGuideName(a)return
+=58 b.Button_auto=58 b.Button_starSoul=g.soundConst.SOUND_UI_NORMAL_CLICK return b end _B(_M,"getName",349)function getGuideName(a)return
 "AstrolabePanel"end _B(_M,"unregGuide",635,"nextGuide",833,"regGuide",634)function guideProcess(a,b)a._guideDto=b if b.subFlag
 ==1 then local c=a._backBtn a:_guideLogic(c,true)elseif b.subFlag==3 then local d=a._selectedDto.astrolabeIds[#a._selectedDto.astrolabeIds]
 if a.proxy:checkLightConditionById(d)~=true then g.guideManager:jump(a._guideDto)return end local e=a._lightBtn a:_guideLogic(
@@ -186,7 +186,7 @@ a._guideDto)return end local h=a._lightBtn a:_guideLogic(h)elseif b.subFlag==5 t
 b)and a:checkCanLightById(b)then local f=g.databaseManager.astrolabeReader:getAstrolabeDto(b)if not f.costStarNum or f.costStarNum
 ==0 or(f.costStarNum>0 and g.spendManager:checkIsEnoughByInfo(g.priceTypeConst.DESTINY_STAR,f.costStarNum,true))then if
 g.spendManager:checkItemIsEnoughByFixTb(f.costItem,true)then g.network:sendMsg(g.netConst.CS_ASTROLABE_ADD_NODE,function(
-b)a:_lightNodeCb(b,f,c,d,e)end,{b})end end end end _B(_M,"_lightNodeCb",6657,"getHeroAttr",6157,"showAstrolabeOkPanel",
+b)a:_lightNodeCb(b,f,c,d,e)end,{b})end end end end function lightNodeQuick(a,b,c,d,e)if not a:checkIsLightenById(b)and a:checkCanLightById(b)then local f=g.databaseManager.astrolabeReader:getAstrolabeDto(b)if not f.costStarNum or f.costStarNum==0 or(f.costStarNum>0 and g.spendManager:checkIsEnoughByInfo(g.priceTypeConst.DESTINY_STAR,f.costStarNum,true))then if g.spendManager:checkItemIsEnoughByFixTb(f.costItem,true)then g.network:sendMsg("destiny.oneKeyAddNode",function(r)a:_lightNodeQuickCb(r,f,c,d,e)end,{b})end end end end function _lightNodeQuickCb(a,b,c,d,e,f)b=tonumber(b)if not b then return end a.lastLightenId=b local h=1 local i=g.databaseManager.astrolabeReader:getAstrolabeDto(c.id)while i do if i.costStarNum and i.costStarNum>0 then g.spendManager:spendByInfo(g.priceTypeConst.DESTINY_STAR,i.costStarNum)end if i.rewards and#i.rewards>0 then g.rewardManager:addRewardsByFixTb(i.rewards,false)end g.mainData.astrolabeData:lightNode(i.id)if i.changeHeroId and#i.changeHeroId>0 then g.mainData.herosData:getMajorHeroInfo():astrolabeChangeHtid(i.changeHeroId)end if i.id==b then break end if not i.backId or i.backId==0 then break end i=g.databaseManager.astrolabeReader:getAstrolabeDto(i.backId)h=h+1 if h>500 then break end end if d then d(b)end end _B(_M,"_lightNodeCb",6657,"getHeroAttr",6157,"showAstrolabeOkPanel",
 6611,"_doCallBack",1266,"getAstrolableStar",925)function essentialData(a)return{g.mainData.astrolabeData}end _B(_M,"ins",
 951)end)_R("game/modules/astrolabe/AstrolabeRewardIcon",function(...)module(...,_SU"BaseUI",_PS)_B(_M,"ctor",2083)
 function setWidth(a,b,c)a._width=b a._iconType=c end _B(_M,"_clearIcon",212,"resetData",5005,"_initRewardType1",6816,
