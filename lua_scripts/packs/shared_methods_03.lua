@@ -37,7 +37,7 @@ a:playNormalEffect()a:addNoter()end S[1560]=function(a)a:initPanel()a:initStartM
 function(a)a:initSmallMap()a:addTiledMapCamera()a:initInfoItem()end S[1562]=function(a)a:refreshRedPoint()a:showTabRankView(
 a.tabEnum.OP_RANK_RESULT)end S[1563]=function(a)a:removeNoter()a:removeIcon()super:dispose()end S[1564]=function(a)a:removeNoter()
 a:removeListView()super:dispose()end S[1565]=function(a)a:setItem()a.uiAdapter:update(a.item)end S[1566]=function(a)a:updateCallback()
-a:updateSlot()a:checkSlots()end S[1567]=function(a)g.bagManager:openBagById(a._id)a:close()end S[1568]=function(a)g.moduleManager.backScene()
+a:updateSlot()a:checkSlots()end S[1567]=function(a)g.bagManager:openBagById(a._id)if a.close then a:close()end end S[1568]=function(a)g.moduleManager.backScene()
 sendNotification(g.noteConst.DOTA_SWEEP_UPDATE)end S[1569]=function(a)super.ctor(a)a._proxy=ChessFormationProxy:ins()end
 S[1570]=function(a)super.ctor(a)a._proxy=ChessProxy:ins()end S[1571]=function(a)super.ctor(a)a.proxy=ActThirtyDayProxy:ins()
 end S[1572]=function(a)super.ctor(a)a.proxy=ActivityVipBenefitProxy:ins()end S[1573]=function(a)if _ins==nil then _ins=a:new()
