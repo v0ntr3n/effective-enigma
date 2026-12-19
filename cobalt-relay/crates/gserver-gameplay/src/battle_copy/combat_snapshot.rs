@@ -7,6 +7,7 @@ fn extract_units_from_squad_and_lookup<'a, F>(
     utid: u32,
     player_level: u32,
     formation: &[u64; 6],
+    battle_positions: &[u32; 6],
     mut squad_in: gserver_data::SquadCalcInput,
     get_hero: F,
 ) -> (Vec<CombatUnit>, u64)
@@ -42,11 +43,12 @@ where
         } else {
             hero.level
         };
+        let bpos = battle_positions[slot].min(5);
         let unit = if let Some(mut st) = squad_out.slot_stats[slot].take() {
             let immune_ids = std::mem::take(&mut st.immune_ids);
-            CombatUnit::from_hero_parts(hero, eff_level, &st, immune_ids, slot as u32)
+            CombatUnit::from_hero_parts(hero, eff_level, &st, immune_ids, bpos)
         } else {
-            CombatUnit::from_hero_with_level_override(hero, eff_level, slot as u32)
+            CombatUnit::from_hero_with_level_override(hero, eff_level, bpos)
         };
         units.push(unit);
     }
@@ -67,6 +69,7 @@ pub(super) fn extract_player_combat_units_with_fc(player: &PlayerState) -> (Vec<
         player.utid,
         player.level,
         &player.roster.formation,
+        &player.roster.battle_positions,
         squad_in,
         |hid| player.roster.heroes.get(&hid),
     )
@@ -95,11 +98,12 @@ pub fn extract_player_combat_units(player: &PlayerState) -> Vec<CombatUnit> {
         } else {
             hero.level
         };
+        let bpos = player.roster.battle_positions[slot].min(5);
         let unit = if let Some(mut st) = squad_out.slot_stats[slot].take() {
             let immune_ids = std::mem::take(&mut st.immune_ids);
-            CombatUnit::from_hero_parts(hero, eff_level, &st, immune_ids, slot as u32)
+            CombatUnit::from_hero_parts(hero, eff_level, &st, immune_ids, bpos)
         } else {
-            CombatUnit::from_hero_with_level_override(hero, eff_level, slot as u32)
+            CombatUnit::from_hero_with_level_override(hero, eff_level, bpos)
         };
         units.push(unit);
     }
@@ -125,6 +129,7 @@ pub(super) struct CombatPlayerSnapshot {
     pub(super) avatar_id: u32,
     pub(super) title_id: u32,
     pub(super) formation: [u64; 6],
+    pub(super) battle_positions: [u32; 6],
     pub(super) formation_heroes: Vec<HeroInstance>,
     pub(super) squad_base: Option<std::sync::Arc<gserver_data::SquadCalcInput>>,
 }
@@ -152,6 +157,7 @@ impl CombatPlayerSnapshot {
             avatar_id: p.avatar_id,
             title_id: p.title_id,
             formation: p.roster.formation,
+            battle_positions: p.roster.battle_positions,
             formation_heroes,
             squad_base: p.roster.squad_base_arc(),
         }
@@ -174,6 +180,7 @@ impl CombatPlayerSnapshot {
         self.title_id = p.title_id;
         self.squad_base = p.roster.squad_base_arc();
         self.formation = p.roster.formation;
+        self.battle_positions = p.roster.battle_positions;
         self.formation_heroes.clear();
         for &hid in &p.roster.formation {
             if hid != 0 && !self.formation_heroes.iter().any(|h| h.hid == hid) {
@@ -265,6 +272,7 @@ impl CombatPlayerSnapshot {
             self.utid,
             self.level,
             &self.formation,
+            &self.battle_positions,
             self.build_squad_calc_input(),
             |hid| self.hero_by_hid(hid),
         )

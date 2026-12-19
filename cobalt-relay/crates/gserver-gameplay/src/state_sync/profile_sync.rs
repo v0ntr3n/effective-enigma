@@ -222,6 +222,30 @@ pub fn profile_to_gameplay_state_with_store(
     if !gp.roster.formation.contains(&profile.protagonist_hid) && gp.roster.formation[0] == 0 {
         gp.roster.formation[0] = profile.protagonist_hid;
     }
+    gp.roster.battle_positions = [0, 1, 2, 3, 4, 5];
+    for (slot, &hid) in gp.roster.formation.iter().enumerate() {
+        if hid == 0 {
+            continue;
+        }
+        if let Some((&cell, _)) = profile
+            .formation
+            .grid_formation
+            .iter()
+            .find(|(_, &h)| h == hid)
+        {
+            if let Some(pos) = match cell {
+                3 => Some(0u32),
+                6 => Some(1u32),
+                9 => Some(2u32),
+                2 => Some(3u32),
+                5 => Some(4u32),
+                8 => Some(5u32),
+                _ => None,
+            } {
+                gp.roster.battle_positions[slot] = pos;
+            }
+        }
+    }
 
     // Sync sub-bag capacities & preserve authentic `item.gid` + `item.item_id` (`B-08`!)
     for (&bag_type, &max_grids) in &profile.inventory.grid_max_num {

@@ -808,6 +808,7 @@ impl Eq for SquadBaseCache {}
 pub struct HeroRoster {
     pub heroes: BTreeMap<u64, HeroInstance>,
     pub formation: [u64; 6],
+    pub battle_positions: [u32; 6],
     next_hid: u64,
     squad_base: SquadBaseCache,
 }
@@ -829,6 +830,7 @@ impl HeroRoster {
         Self {
             heroes,
             formation: [main_hid, 0, 0, 0, 0, 0],
+            battle_positions: [0, 1, 2, 3, 4, 5],
             next_hid: main_hid + 1,
             squad_base: SquadBaseCache::default(),
         }
