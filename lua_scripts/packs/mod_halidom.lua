@@ -775,9 +775,9 @@ ipairs(a["dbItem"]["halidom_gift"])do local d,e=c[1],c[2]a.giftMap_progress[d]=e
 "halidom_system"])do local h,i=g[1],g[2]a.giftMap_sys[h]=i end end function setDBItem(a,b)a.dbItem=b a.reinforce_exp=0 a.reinforce_level
 =1 a.progress_level=0 a.progress_gem_add=0 a.progress_colorgem_add=0 a.halidom_slot_map={}a.washAttr={}a.wash_num=0 a:initGiftMap()
 a:_calculateAttr()a:setWashData()end function setActivate(a,b)a.isActivate=b a:freshActiviteUnion()a:_setCalculateFlag()
-end function setData(a,b)a.isActivate=true a.reinforce_exp=b["reinforceExp"]a.reinforce_level=b["reinforceLevel"]a.progress_level
-=b["progressLevel"]a:_initHalidomSlot(b["va_halidom"])a.wash_num=b["wash_num"]or 0 a.washAttr=a:convertWashAttr(b[
-"va_wash_attr"])a:_calculateAttr()a:setWashData()end function reCalculateAttr(a)a:_calculateAttr()end function
+end function setData(a,b)a.isActivate=true a.reinforce_exp=tonumber(b["reinforceExp"])or 0 a.reinforce_level=tonumber(b["reinforceLevel"])or 0 a.progress_level
+=tonumber(b["progressLevel"])or 0 a:_initHalidomSlot(type(b["va_halidom"])=="table"and b["va_halidom"]or{})a.wash_num=b["wash_num"]or 0 a.washAttr=a:convertWashAttr(type(b[
+"va_wash_attr"])=="table"and b["va_wash_attr"]or{})a:_calculateAttr()a:setWashData()end function reCalculateAttr(a)a:_calculateAttr()end function
 _initHalidomSlot(a,b)a.halidom_slot_map={}for c,d in pairs(b)do local e=tonumber(c)local f=g.itemFactory:creatItem(d)f:setHalidomIdAndPos(
 a.dbItem.id,e)a.halidom_slot_map[e]=f end end function addGem(a,b)a.halidom_slot_map[b.position]=b a:_calculateGemAttr()
 a:_setCalculateFlag()a:_calculateShowAttr()end function removeGemByPos(a,b)a.halidom_slot_map[b]=nil a:_calculateGemAttr()

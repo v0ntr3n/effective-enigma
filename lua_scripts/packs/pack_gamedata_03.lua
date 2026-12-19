@@ -1931,9 +1931,9 @@ _getSystemAttr(12)/10000+p[q]/10000)else r=r*(1+o.progress_gem_add/10000+a:_getS
 addAttr(a.attrMap,q,r)end for s,t in pairs(o["colorGem_attrMap"])do if p[s]then local u=(1+o.progress_colorgem_add/10000
 )t=t*u else local v=(1+o.progress_colorgem_add/10000)t=t*v end g.attrUtil:addAttr(a.attrMap,s,t)end end end a.
 calculateFlag=false end end function setCalculateFlag(a)a.calculateFlag=true g.mainData.heroFormationData:
-clearAllArmInfoHalidomAddAttr()end _B(_M,"getAttr",2767)function _getSystemAttr(a,b)return a.system_attrMap[b]or 0 end
+clearAllArmInfoHalidomAddAttr()end _B(_M,"getAttr",2767)function _getSystemAttr(a,b)return(a.system_attrMap and a.system_attrMap[b])or 0 end
 function getSystemAttr(a,b)if(g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_120)==false)then return 0
-end a:_calculateAttr()return a.system_attrMap[b]or 0 end function checkRedPoint(a)sendNotification(g.menuConst.
+end a:_calculateAttr()return(a.system_attrMap and a.system_attrMap[b])or 0 end function checkRedPoint(a)sendNotification(g.menuConst.
 NOTE_MAIN_MENU_SHOW_RED_POINT,{key=g.menuConst.NOTE_HALIDOM_UPGRADE_STATE,isShow=a:getRedPoint()})end function
 getRedPoint(a)for b,c in pairs(a.halidomMap or{})do if c:checkRedPoint()then return true end end if g.mainData.
 openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_264)then if g.mainData.halidomIdleData:getHalidomIdleRp()then return

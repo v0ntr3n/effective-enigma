@@ -80,8 +80,8 @@ lang"shen_10",d,c)end S[4564]=function(a,b)local c=g.databaseManager.affixReader
 d=c["star_number"]local e=a:getStronghStarNumById(b)if e>=d then return true end end S[4566]=function(a,b)local c={}for
 d,e in ipairs(b)do c[d]={reward=e,type=1,max=#b}end return c end S[4567]=function(a,b)local c={}for d,e in pairs(a:getBagMapByBagType(
 b))do table.insert(c,e)end a:sortBingFuFragmentBagData(c)return c end S[4568]=function(a,b,c)a.id=b.id a.curLevel=c.level
-or 0 a.curExp=c.curExp or 0 a.dbData=b a:initAttrDto()end S[4569]=function(a,b,c)c=tonumber(c)local d=c local e="exp_"..
-d local f=tonumber(a:_getConfigById(b)[e])return f or 0 end S[4570]=function(a,b,c)super.ctor(a)if type(c)~="table"then
+or 0 a.curExp=c.curExp or 0 a.dbData=b a:initAttrDto()end S[4569]=function(a,b,c)c=tonumber(c)or 0 local d=c local e="exp_"..
+d local cfg=a:_getConfigById(b)local f=cfg and tonumber(cfg[e])return f or 0 end S[4570]=function(a,b,c)super.ctor(a)if type(c)~="table"then
 if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.id=c["id"]a.level=c["level"]or 0 a:initLayout()
 a:setOutSideClose(true)end S[4571]=function(a,b,c)super.ctor(a,b)if type(c)~="table"then if a.abortCtor then a:abortCtor()
 else a._closedDuringCtor=true end return end a._proxy=WorldChampionProxy:ins()a._state=c.state a:_initLayout()a:setOutSideClose(
