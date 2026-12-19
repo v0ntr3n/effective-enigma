@@ -309,7 +309,7 @@ sendNotification(g.menuConst.NOTE_MAIN_MENU_SHOW_RED_POINT,{key=f["button"],isSh
 timeId=-1 a:actOverTime()end a.gold_all=g.mainData.userdata.gold_recharge_accum_all g.mainData.userdata:bindSetter(
 "gold_recharge_accum_all",a._goldAllChange,a)end function _goldAllChange(a,b)if a.gold_all<g.mainData.userdata.
 gold_recharge_accum_all then a.recharge_gold=g.mainData.userdata.gold_recharge_accum_all-a.gold_all end for c,d in
-ipairs(a.datas)do local e=a:getDbDataByLv(d["level"])if e["price"]<=a.recharge_gold then d["stat"]=1 sendNotification(g.
+ipairs(a.datas)do local e=a:getDbDataByLv(d["level"])if e and e["price"]<=a.recharge_gold then d["stat"]=1 sendNotification(g.
 menuConst.NOTE_MAIN_MENU_SHOW_RED_POINT,{key=e["button"],isShow=true,isAct=true})end end a.gold_all=g.mainData.userdata.
 gold_recharge_accum_all end function levelChange(a)local b=g.mainData.userdata.level local c=a:getDbDataByLv(b)if c then
 local d={}d["level"]=b d["upgrade_time"]=g.timeManager:getServerTime()d["stat"]=0 table.insert(a.datas,d)

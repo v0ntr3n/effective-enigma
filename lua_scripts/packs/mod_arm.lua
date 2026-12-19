@@ -1003,7 +1003,7 @@ color)self._lb_attr:setColor(color)local cost=self._data["cost"]local img_array=
 label_array={self._lb_cost_1,self._lb_cost_2}local length=2 local index=1 for type,info in pairs(cost)do local cost_type
 =tonumber(type)for key,value in pairs(info)do if index<=length then local label=label_array[index]local img=img_array[
 index]img:setVisible(true)if cost_type==g.priceTypeConst.ITEM then local item_id=tonumber(key)local path=require(
-"game.struct.itemIcon.BaseItemIcon").resolveSmallIconPath(item_id)if type(path)=="string"and path~=""then img:loadTexture(
+"game.struct.itemIcon.BaseItemIcon").resolveSmallIconPath(item_id)if _G.type(path)=="string"and path~=""then img:loadTexture(
 path)end else img:loadTexture(g.priceIconFactory:getPriceIconPath(cost_type))end label:setText(value)index=index+1 end
 end end if index<=length then for i=index,length do local label=label_array[index]local img=img_array[index]img:setVisible(
 false)label:setText(" ")end end end function clickOutSideHandler(self)self:close()end function createEventTable(self)

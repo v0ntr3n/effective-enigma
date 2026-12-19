@@ -626,7 +626,7 @@ teamArrayData.arrTeam1[key].arrHero if(not IS_SERVER and key~=1)then fightResMan
 self:_addGodAnimalSkillRes(key)end for i=1,#teamArray do teamArray[i].isHero=g.heroConst.isHero(teamArray[i].htid)local
 postionIndex=_resolveBattleGridIndex(self,teamArray[i],false)local po=fightPoint(config.position[postionIndex][1]-win_w*
 0.5,config.position[postionIndex][2])local po2=fightPoint(config.position[postionIndex][1],config.position[postionIndex]
-[2])local hero=FightUtils:addSingleRole(self,teamArray[i],g.fightConst.FTT_SELF,po,po2)end end function addEnemyRoles(
+[2])local hero=FightUtils:addSingleRole(self,teamArray[i],g.fightConst.FTT_SELF,po,po2)if release_print then release_print(string.format("[BattleDiag] i=%d hid=%s htid=%s pos=%s grid=%s mot=%s hp=%s/%s stand=(%s,%s) arm=%s",i,tostring(teamArray[i].hid),tostring(teamArray[i].htid),tostring(teamArray[i].position),tostring(postionIndex),tostring(teamArray[i].record and teamArray[i].record.motion_id),tostring(teamArray[i].curHp),tostring(teamArray[i].maxHp),tostring(po2.x),tostring(po2.y),tostring(hero and hero.motionArmature~=nil)))end end end function addEnemyRoles(
 self,key)local teamArray=self.teamArrayData.arrTeam2[key].arrHero if(not IS_SERVER)then local teamAppearanceType=self.
 proxy._fightBaseData.appearance_type and self.proxy._fightBaseData.appearance_type[self.currentEnemyTeam]if(
 teamAppearanceType~=3)then fightResManager:addRoleResAndAudio(teamArray,true)end end for i=1,#teamArray do teamArray[i].
@@ -2320,7 +2320,7 @@ _armatureDelay2:setPosition(ccp(c.width/2,c.height/2))end local d=CCArray:create
 _armatureDelay2:runAction(CCSequence:create(d))end function hideDelayArmature2(a)if a._armatureDelay2 then a.
 _armatureDelay2:setVisible(false)end end function createProgressBar(a,b,c)local d=nil d=CCProgressTimer:create(b)d:
 setType(kCCProgressTimerTypeBar)d:setMidpoint(ccp(0,0))d:setBarChangeRate(ccp(1,0))d:setPercentage(c)d:setAnchorPoint(
-ccp(0.5,0.5))return d end function _initPowerAndhpBar(a)local b=CCSprite:createWithSpriteFrameName("Iconbarbg.png")b:
+ccp(0.5,0.5))return d end function _initPowerAndhpBar(a)local b=CCSprite:createWithSpriteFrameName("Iconbarbg.png")if release_print then release_print(string.format("[BattleDiag] iconHpBar bg=%s role=%s hp=%s/%s",tostring(b~=nil),tostring(a._role and a._role.hid),tostring(a._role and a._role.health),tostring(a._role and a._role.hp_base)))end b:
 setPosition(ccp(50,-15))a:addNode(b)local c=b:getContentSize()local d=CCSprite:createWithSpriteFrameName(
 "rageIconbar.png")local e=CCSprite:createWithSpriteFrameName("rageIconbar.png")e:setShaderWithVertexShaderByteArray(
 DZJShader.DZJ_Shader_vert,DZJShader.DZJ_ChangeColorShader_frag)e:setColor(ccc3(255,0,0))a.skillBar=a:createProgressBar(d
