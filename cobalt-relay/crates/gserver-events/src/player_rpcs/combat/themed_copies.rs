@@ -514,5 +514,142 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
         };
     }
 
+    if let Some(sub) = m.strip_prefix("godarmMonster.") {
+        let state_key = if is_tm {
+            "godarm_monster_state_tm"
+        } else {
+            "godarm_monster_state_main"
+        };
+        let today = gserver_player::utc7_day_index(now_ts);
+        let load_daily = |p: &gserver_player::PlayerProfile| {
+            let mut st = p13_load_state(p, state_key);
+            let saved_day = st
+                .get("day")
+                .and_then(PlayerJson::as_u64)
+                .unwrap_or(u64::MAX);
+            if saved_day != today {
+                st.insert("day".into(), PlayerJson::from(today));
+                st.insert("attack_count".into(), PlayerJson::from(0u64));
+                st.insert("buy_count".into(), PlayerJson::from(0u64));
+            }
+            st
+        };
+        return match sub {
+            "getInfo" => ctx.read_profile(|p| {
+                let st = load_daily(p);
+                let jf = |k: &str| st.get(k).and_then(PlayerJson::as_i64).unwrap_or(0) as i32;
+                vmap!(
+                    "total_count" => jf("total_count"),
+                    "max_layer" => jf("max_layer"),
+                    "buy_count" => jf("buy_count"),
+                    "attack_count" => jf("attack_count"),
+                    "last_layer" => jf("last_layer"),
+                )
+            }),
+            "buyAttackNum" => {
+                let cnt = arg_i64(req, 0).unwrap_or(1).clamp(1, 100) as u64;
+                ctx.mutate_sync_user(
+                    |p| {
+                        p.consume_currency(CurrencyType::Gold, 20 * cnt, now_ts)?;
+                        let mut st = load_daily(p);
+                        let buy = st.get("buy_count").and_then(PlayerJson::as_u64).unwrap_or(0);
+                        st.insert("buy_count".into(), PlayerJson::from(buy + cnt));
+                        p.va_config
+                            .insert(state_key.to_owned(), PlayerJson::Object(st));
+                        Ok(())
+                    },
+                    |_, ()| Value::String("ok".into()),
+                )
+            }
+            "attack" => {
+                let layer_id = arg_i64(req, 0).unwrap_or(1).max(1) as u32;
+                let Some((atk, _)) = p13_prepare_attacker(ctx, state_key) else {
+                    return rpc_err("player_missing");
+                };
+                let PreparedAttacker { team1, u1, .. } = atk;
+                let sid = 960_000 + layer_id;
+                let monster_lv = (layer_id * 3 + 25).min(200);
+                let team2 = gserver_gameplay::battle_copy::build_stage_team2(
+                    sid,
+                    96_000_000 + u64::from(layer_id) * 10,
+                    monster_lv,
+                );
+                let extra_monsters = gserver_gameplay::battle_copy::build_stage_extra_monsters(
+                    sid, &team1, monster_lv,
+                );
+                let u2 = gserver_gameplay::battle_copy::build_user_battle_dto(
+                    0,
+                    "Thần Binh Thủ Vệ",
+                    monster_lv,
+                    0,
+                    u64::from(monster_lv) * 3_500,
+                    0,
+                );
+                let brid = ctx.gameplay.copy.alloc_brid();
+                let sim = gserver_gameplay::battle_copy::simulate_battle_with_extra(
+                    brid,
+                    false,
+                    &team1,
+                    &team2,
+                    u1,
+                    u2,
+                    &[],
+                    extra_monsters,
+                );
+                ctx.gameplay.copy.record_battle(sim.clone());
+                rpc_ok(p13_enrich_attack_amf3(
+                    &sim,
+                    vec![("layer_id", Value::Int(layer_id as i32))],
+                ))
+            }
+            "pass" | "sweep" | "sweepByAssistant" => {
+                let layer_id = arg_i64(req, 0).unwrap_or(1).max(1) as u32;
+                let times = if sub == "pass" {
+                    1u32
+                } else {
+                    arg_i64(req, 1).unwrap_or(1).clamp(1, 100) as u32
+                };
+                ctx.mutate_sync(
+                    |p| {
+                        let mut st = load_daily(p);
+                        let prev_max = st.get("max_layer").and_then(PlayerJson::as_u64).unwrap_or(0)
+                            as u32;
+                        let is_first = sub == "pass" && layer_id > prev_max;
+                        let atk_cnt = st
+                            .get("attack_count")
+                            .and_then(PlayerJson::as_u64)
+                            .unwrap_or(0);
+                        let tot_cnt = st
+                            .get("total_count")
+                            .and_then(PlayerJson::as_u64)
+                            .unwrap_or(0);
+                        st.insert(
+                            "max_layer".into(),
+                            PlayerJson::from(prev_max.max(layer_id)),
+                        );
+                        st.insert("last_layer".into(), PlayerJson::from(layer_id));
+                        st.insert(
+                            "attack_count".into(),
+                            PlayerJson::from(atk_cnt + u64::from(times)),
+                        );
+                        st.insert(
+                            "total_count".into(),
+                            PlayerJson::from(tot_cnt + u64::from(times)),
+                        );
+                        p.va_config
+                            .insert(state_key.to_owned(), PlayerJson::Object(st));
+                        let coin = u64::from(times) * (50 + u64::from(layer_id) * 10)
+                            + if is_first { 100 } else { 0 };
+                        p.grant_currency(CurrencyType::GodarmCoin, coin, now_ts);
+                        let (_, d) = p.add_item_with_delta(10_203, times * 2, now_ts)?;
+                        Ok((d, ()))
+                    },
+                    |_, ()| Value::String("ok".into()),
+                )
+            }
+            _ => None,
+        };
+    }
+
     None
 }

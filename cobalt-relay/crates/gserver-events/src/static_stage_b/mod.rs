@@ -428,9 +428,6 @@ pub fn stage_b_static_reply(method: &str, now_ts: u64, now_i64: i64) -> Option<V
             "score" => 0,
             "hero_max_fight_force" => 100_000,
         },
-        "godarmMonster.getInfo" => {
-            vmap! { "total_count" => 0, "max_layer" => 0, "buy_count" => 0, "attack_count" => 0, "last_layer" => 0 }
-        }
         "contest.getContestInfo" => vmap! { "ret" => "data_empty" },
         "animalCopy.getInfo" => vmap! {
             "reset_num" => 0, "challenge_num" => 0, "pass_layer" => 0, "cur_layer" => 1,
