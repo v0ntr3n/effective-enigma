@@ -1596,13 +1596,21 @@ fn validate_boss_rush_stage_opt(
         if st.cleared_ids.contains(&stage_id) {
             return Err("stage_already_cleared");
         }
-        if stage_id > 1 && !st.cleared_ids.contains(&(stage_id - 1)) {
-            return Err("stage_locked");
+        // Match authentic devil_copy / soaring_copy pre_id dependency graph:
+        // Layer 1: 1 & 2 open -> unlock 3; Layer 2: 4 & 5 open -> unlock 6;
+        // Layer 3: 7 & 8 open -> unlock 9; Layer 4: 10 (boss).
+        let prereqs: &[u32] = match stage_id {
+            3 => &[1, 2],
+            6 => &[4, 5],
+            9 => &[7, 8],
+            _ => &[],
+        };
+        for &req_id in prereqs {
+            if !st.cleared_ids.contains(&req_id) {
+                return Err("stage_locked");
+            }
         }
-        if st.defeat_num >= 3u32.saturating_add(st.buy_num) {
-            return Err("attack_limit_reached");
-        }
-    } else if stage_id > 1 {
+    } else if matches!(stage_id, 3 | 6 | 9) {
         return Err("stage_locked");
     }
     Ok(())
@@ -1698,15 +1706,28 @@ fn settle_boss_rush_outcome(
     st.pending = None;
     st.cleared_ids.insert(stage_id);
     let mut chapter_advanced = false;
-    if stage_id == 10 && st.win_chapter < 4 {
-        st.win_chapter += 1;
-        chapter_advanced = true;
-        if st.win_chapter < 4 {
-            st.cleared_ids.clear();
+    match stage_id {
+        3 if st.win_chapter == 0 => {
+            st.win_chapter = 1;
+            chapter_advanced = true;
         }
+        6 if st.win_chapter <= 1 => {
+            st.win_chapter = 2;
+            chapter_advanced = true;
+        }
+        9 if st.win_chapter <= 2 => {
+            st.win_chapter = 3;
+            chapter_advanced = true;
+        }
+        10 if st.win_chapter < 4 => {
+            // Client already increments win_chapter when d == 10 and curHp == 0,
+            // so keep va_copy empty here to avoid double-incrementing on client.
+            st.win_chapter = 4;
+        }
+        _ => {}
     }
     let va_copy = if chapter_advanced {
-        super::world_mode_ops::build_boss_rush_va_copy(&st.cleared_ids)
+        build_boss_rush_va_copy(&st.cleared_ids, spec.va_label)
     } else {
         DtoValue::Map(BTreeMap::new())
     };
@@ -1783,11 +1804,17 @@ fn boss_rush_copy(stage_id: u32, spec: &BossRushSpec) -> DtoValue {
                 "name",
                 DtoValue::from(format!("{}_{stage_id}", spec.team_prefix)),
             ),
+            ("level", DtoValue::from(stage_id.max(1) * 10 + 50)),
+            ("server_id", DtoValue::from(10_001u32)),
+            ("utid", DtoValue::from(1u32)),
+            ("htid", DtoValue::from(10_001u32)),
             ("quality", DtoValue::from(6u32)),
             (
                 "fight_force",
                 DtoValue::from(u64::from(stage_id.max(1)) * spec.fc_unit),
             ),
+            ("dress", DtoValue::Map(BTreeMap::new())),
+            ("arrHero", DtoValue::Array(Vec::new())),
         ]),
     )])
 }

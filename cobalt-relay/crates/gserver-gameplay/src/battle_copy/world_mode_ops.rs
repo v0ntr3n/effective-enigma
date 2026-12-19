@@ -1,7 +1,6 @@
 //! Extracted Rebel damage reward guards, Discover patrol daily cap, and DevilCopy/SoaringCopy
 //! currency + chapter-advance wire fixes, keeping `world_modes.rs` under the Gate 1 ratchet.
 
-use std::collections::BTreeMap;
 
 use super::*;
 use crate::mail::{grant_rewards_to_player, RewardEntry};
@@ -108,15 +107,4 @@ pub(super) fn grant_boss_rush_currencies(
     if !updated.is_empty() {
         pushes.push(PlayerState::build_user_update_push(updated, now_ts));
     }
-}
-
-pub(super) fn build_boss_rush_va_copy(cleared: &std::collections::BTreeSet<u32>) -> DtoValue {
-    let mut m = BTreeMap::new();
-    for id in 1..=10u32 {
-        m.insert(
-            id.to_string(),
-            DtoValue::map([("is_pass", DtoValue::from(u32::from(cleared.contains(&id))))]),
-        );
-    }
-    DtoValue::Map(m)
 }
