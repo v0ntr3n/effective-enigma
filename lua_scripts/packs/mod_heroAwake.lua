@@ -25,7 +25,7 @@ FormationTipUtil=_RM"heroFormation.FormationTipUtil"UIEffectUtil=_RU"UIEffectUti
 proxy=a.HeroProxy:ins()a:regNote()a:loadRes()a.heroInfo=c a:initLayout()a._effect_util=a.ArmSucessEffectUtil:new()a.
 _effect_util:regPanel(a.panel)a.awake_rank_num=a:getMainData().userdata.currentConfig["awake_rank_level"][1]a:hideUI()end function getMainData(a)return g.mainData end function getPanelConst(a)return g.panelNameConst end function getNoteConst(a)return g.noteConst end function
 hideUI(a)if(a.heroInfo["quality"]==5)then a.panel_item1:setVisible(false)a.panel_item2:setVisible(false)a.panel_item3:
-setVisible(false)a.button_awake:setVisible(false)a.label_awake_condition:setText(lang("translate_981"))end end function
+setVisible(false)a.button_awake:setVisible(false)if a.btn_quickAwake then a.btn_quickAwake:setVisible(false)end a.label_awake_condition:setText(lang("translate_981"))end end function
 dispose(a)a:removeNote()a:removeRes()if a._effect_util then a._effect_util:dispose()a._effect_util=nil end a:
 removeLihuiSprite()if(a.heroInfo["formationPos"]~=nil)then sendNotification(a:getNoteConst().HERO_AWAKE_PANEL_CLOSE)end super.
 dispose(a)end function showFinished(a)super.showFinished(a)a:initRotateList()a:addResourceUI()a:addLihuiSprite()end _B(_M,
@@ -38,7 +38,7 @@ ResourcesUI:new()a:addChild(a._resourcesUI)a._resourcesUI:regInfo({g.priceTypeCo
 priceTypeConst.ITEM,10031}})end end _B(_M,"addLihuiSprite",5923,"removeLihuiSprite",4491)function updateLihuiSprite(a)if(a.heroInfo.is_awakeChange)then local nid=a.heroInfo:getLihuiId()if nid and(not a.armature or a.armature._id~=nid)then a:removeLihuiSprite()a:addLihuiSprite()end end end function initLayout(a)a.panel=g.baseJsonUI
 :new("UI_awake")a:addWidget(a.panel)a.panel:addEvent(a:createEventTable())a.panel:addTouchBeginSoundMap(a:createTabSound())a.
 panel_wujianglihui=a.panel:getUIByName("Panel_wujianglihui")a.label_heroname=a.panel:getUIByName("Label_heroname")a.
-button_awake=a.panel:getUIByName("Button_awake")a.button_awake:enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true)a.label_num1=a.
+button_awake=a.panel:getUIByName("Button_awake")a.button_awake:enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true)if a.button_awake and a.button_awake.clone then local qb=a.button_awake:clone()local px,py=a.button_awake:getPosition()a.button_awake:setPosition(ccp(px-95,py))qb:setName("Button_quickAwake")qb:setPosition(ccp(px+95,py))qb:setTitleText("Tăng nhanh")qb:enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true)qb:addTouchEventListener(function(_,et)if et==TOUCH_EVENT_ENDED then a:onQuickAwake()end end)a.button_awake:getParent():addChild(qb,10)a.btn_quickAwake=qb end a.label_num1=a.
 panel:getUIByName("Label_num1")a.label_num2=a.panel:getUIByName("Label_num2")a.label_num3=a.panel:getUIByName("Label_num3")a.
 panel_item1=a.panel:getUIByName("Panel_item1")a.panel_item2=a.panel:getUIByName("Panel_item2")a.panel_item3=a.panel:
 getUIByName("Panel_item3")a.label_level_before=a.panel:getUIByName("Label_level_before")a.label_level_after=a.panel:
@@ -93,7 +93,7 @@ function updateGift(a)if(a.heroInfo:isAwakeMax())then a.panel_awake_gift:setVisi
 getNextAwakeGift()if(b)then local d=g.databaseManager.herogiftReader:getRowById(b)a.panel_awake_gift:setVisible(true)a.
 label_gift_name:setText(string.format(lang("translate_983"),d["name"],c))a.label_gift_des:setText(d["des"])else a.
 panel_awake_gift:setVisible(false)end end function updateDes(a)if(a.heroInfo:isAwakeMax())then a.label_awake_condition:
-setText(lang("translate_984"))a.label_awake_condition:setColor(ccc3(0xce,0xba,0xad))a.button_awake:setVisible(false)return
+setText(lang("translate_984"))a.label_awake_condition:setColor(ccc3(0xce,0xba,0xad))a.button_awake:setVisible(false)if a.btn_quickAwake then a.btn_quickAwake:setVisible(false)end return
 end local b=a.heroInfo:getAwakeLimit()if(b)then if(a.heroInfo:isAwakeLimit())then a.label_awake_condition:setText(string.
 format(lang("translate_868"),b[2],b[1]))else a.label_awake_condition:setText(" ")end else a.label_awake_condition:setText(" "
 )end end _B(_M,"updateStar",8204)function createTabSound(a)local b={}b["Button_back"]=g.soundConst.SOUND_UI_NORMAL_BACK b[
@@ -111,7 +111,7 @@ moduleManager.open(a:getPanelConst().heroAwakeNewHeroPanel,a.heroInfo)end functi
 heroInfo,true)==false)then return end a.attrMap_before_temp=a.attrMap_before a.attrMap_after_temp=a.attrMap_after local b=nil
 if(a.is_level_up)then b=function()a:showAttrEffect()a:updateStar()end else b=function()a:showRotateItemOK(a.heroInfo[
 "awake_rank"])end end local c=function()a:updateValue()a:updateMaterials()a:updateLihuiSprite()b()end a:setCanOperate(false)a.proxy:sendAwake(a.
-heroInfo,c)end function showAttrEffect(a)local b=a.star_pos_list[a.heroInfo["awake_level"]]if b then local c=UIEffectUtil:
+heroInfo,c)end function onQuickAwake(a)if a._quickAwake then return end if not a.heroInfo then return end a._quickAwake=true a._quickAwakeSteps=0 local function done()local n=a._quickAwakeSteps or 0 a._quickAwake=false if not tolua.isnull(a.panel)then a:updateValue()a:updateMaterials()a:updateStar()a:updateLihuiSprite()if a._astrolabeListItemAdapter and not tolua.isnull(a._astrolabeListItemAdapter)then for d=1,a.awake_rank_num do local e=a._astrolabeListItemAdapter:getCellByIndex(d)if e then e:updateState(a.heroInfo["awake_rank"]>=d)end end a._astrolabeListItemAdapter:jumpToIndex(math.min(a.heroInfo["awake_rank"]+1,a.awake_rank_num))end a:setCanOperate(true)end if n>0 then a.FormationTipUtil:showFcTip()g.alertSuspend:showAlert("Đã giác tỉnh nhanh +"..n.." cấp!")end end local function step()if tolua.isnull(a.panel)or not a.heroInfo or a._quickAwakeSteps>=50 then done()return end local tip=(a._quickAwakeSteps==0)if a.proxy:isCanAwake(a.heroInfo,tip)==false then done()return end a:setCanOperate(false)a.proxy:sendAwake(a.heroInfo,function()a._quickAwakeSteps=(a._quickAwakeSteps or 0)+1 step()end)end step()end function showAttrEffect(a)local b=a.star_pos_list[a.heroInfo["awake_level"]]if b then local c=UIEffectUtil:
 playArmatureOnce("zhanxingTX_bomb",nil,ccp(b[1],b[2]),1,a.panel_levelup)if c then c:setScale(0.8)end end local d=function()a.FormationTipUtil:
 showFcTip()end local e=a.heroInfo["awake_level_attr_index"]local f=a.heroInfo.record["awake_level_up"][e]if f then a._effect_util:
 playSucessEffect("shengji",1,{f},d,nil,nil)end a:setCanOperate(true)end function showRotateItemOK(a,b)a._astrolabeListItemAdapter

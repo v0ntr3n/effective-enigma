@@ -1010,7 +1010,7 @@ impl PlayerProfile {
     }
 
     pub const fn max_hero_capacity(&self) -> u32 {
-        2_000 + 10 * self.hero_bag_buy_times
+        50_000 + 10 * self.hero_bag_buy_times
     }
 
     pub fn is_tm_profile(&self) -> bool {

@@ -82,12 +82,12 @@ d["dota_id"]then j=string.format(lang("translate_1766"),d["dota_id"])elseif d["g
 "progress_level"])elseif d["break_level"]then j=string.format(lang("translate_1769"),d["break_level"])elseif d["jewel_star"]
 then j=string.format(lang("translate_1770"),d["jewel_star"])end if string.len(j)>0 then a.label_condition:setText(j)elseif
 not e then a.label_condition:setText("")end end function updateDes(a)if a.heroInfo:isGoldMax()then a.label_gold_condition:
-setText(lang("translate_1747"))a._btn_accept:setVisible(false)a._btn_complete:setVisible(false)else local b=g.mainData.
+setText(lang("translate_1747"))a._btn_accept:setVisible(false)a._btn_complete:setVisible(false)if a.btn_quickTier then a.btn_quickTier:setVisible(false)end else local b=g.mainData.
 userdata.currentConfig["hero_gold_limit"]if a.heroInfo.awake_rank>=b[1]and a.heroInfo.upgrade_level>=b[2]then if a.
-select_level>a.heroInfo["gold_level"]+1 then a._btn_accept:setVisible(false)a._btn_complete:setVisible(false)else local c=a.
-heroInfo["gold_status"]==0 a._btn_accept:setVisible(c)a._btn_complete:setVisible(not c)end a.label_gold_condition:setText("")
+select_level>a.heroInfo["gold_level"]+1 then a._btn_accept:setVisible(false)a._btn_complete:setVisible(false)if a.btn_quickTier then a.btn_quickTier:setVisible(false)end else local c=a.
+heroInfo["gold_status"]==0 a._btn_accept:setVisible(c)a._btn_complete:setVisible(not c)if a.btn_quickTier then a.btn_quickTier:setVisible(not c)end end a.label_gold_condition:setText("")
 else a.label_gold_condition:setText(string.format(lang("translate_1796"),b[1],b[2]))a._btn_accept:setVisible(false)a.
-_btn_complete:setVisible(false)end end end function updateJieItem(a)if a.heroInfo:isGoldMax()then a.panel_jie:setVisible(
+_btn_complete:setVisible(false)if a.btn_quickTier then a.btn_quickTier:setVisible(false)end end end end function updateJieItem(a)if a.heroInfo:isGoldMax()then a.panel_jie:setVisible(
 false)return end local b=g.mainData.userdata.currentConfig["hero_gold_number"]local c=a.heroInfo["record"]["gold_data_id"]
 local d=a.heroInfo["gold_rank"]*b[2]for e=1,8 do local f=a["item_jie"..e]local h=g.databaseManager.heroGoldUpReader:
 getRowById(c[d+e])if e<=a.heroInfo["gold_level"]then f:setImageBallGray(false)f:setData({},e)elseif e==a.select_level then
