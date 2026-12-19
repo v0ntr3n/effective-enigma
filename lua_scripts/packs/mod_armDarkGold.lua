@@ -128,12 +128,12 @@ _img_copper:setVisible(false)return end local b,c=a:getDarkGoldRankMax()local d=
 a.arm.dbItem local f,h=e["darkGold_cost_item"][1][1],e["darkGold_cost_num"][d][1]local i,j=e["darkGold_cost_item"][1][2],e[
 "darkGold_cost_num"][d][2]a:_applyTwoSlotCosts(f,h,f and g.mainData.bagData:getNumByTempId(f)or 0,i,j,i and g.mainData.
 bagData:getNumByTempId(i)or 0,e["darkGold_cost_coin"],"ui_1763",true)end function _getDarkGoldAttrRowId(a,b)return b end
-function updateJieItem(a)if a.arm:isDarkGoldMax()then if a._amature then a._amature:getAnimation():stop()a._amature:
-removeFromParentAndCleanup(true)end return end local b=a:getDarkGoldUpReader()local c,d=a:getDarkGoldRankMax()local e=a.arm[
+function updateJieItem(a)if a.arm:isDarkGoldMax()then if a._amature and not tolua.isnull(a._amature)then a._amature:getAnimation():stop()a._amature:
+removeFromParentAndCleanup(true)end a._amature=nil return end local b=a:getDarkGoldUpReader()local c,d=a:getDarkGoldRankMax()local e=a.arm[
 "darkGold_rank"]*d for f=1,d do local g=a["item_jie"..(a.arm["darkGold_rank"]+1)]local h=b:getRowById(e+f)if f<=a.arm[
 "darkGold_level"]then g:setImageBallGray(false,f)g:setData({},f)elseif f==a.select_level then local i=h["darkGold_attrs"]
-local j=false if#i<=0 then i=h["darkGold_attrs_all"]j=true end g:setData(i,f,j)g:setImageBallGray(true,f)if a._amature then a
-._amature:getAnimation():stop()a._amature:removeFromParentAndCleanup(true)end a._amature=a.UIEffectUtil:playArmature(
+local j=false if#i<=0 then i=h["darkGold_attrs_all"]j=true end g:setData(i,f,j)g:setImageBallGray(true,f)if a._amature and not tolua.isnull(a._amature)then a
+._amature:getAnimation():stop()a._amature:removeFromParentAndCleanup(true)end a._amature=nil a._amature=a.UIEffectUtil:playArmature(
 "anjinTX_dianliangtishi",nil,POSITION8[f],1,a["panel_rank"..(a.arm["darkGold_rank"]+1)],5)a._amature:setAnchorPoint(ccp(1,1))
 a._amature:setRotation(f*45+90)else g:setData({},f)g:setImageBallGray(true,f)end end end function updateAttrValue(a)if a.arm:
 isDarkGoldMax()then a:updateAttrLayer()a.label_attr_all:setText("")return end local b=a.arm:getNextDarkGoldRankAndLevel()

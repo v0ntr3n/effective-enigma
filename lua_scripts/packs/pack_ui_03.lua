@@ -630,14 +630,14 @@ _checkExtraUpLimit()then a.label_gold_condition:setText("")a:_callSetCanUp(true)
 then if a.select_level>a.arm[a._levelField]+1 then a:_callSetCanUp(false)elseif a.arm[a._fallbackCanUpMethod](a.arm)then
 a.label_gold_condition:setText("")a:_callSetCanUp(true)else a.label_gold_condition:setText(lang(a._condPrereqLangKey))a:
 _callSetCanUp(false)end else a.label_gold_condition:setText(lang(a._condPrereqLangKey))a:_callSetCanUp(false)end end end
-end function updateJieItem(a)if a:_isTierMax()then if a._amature then a._amature:getAnimation():stop()a._amature:
-removeFromParentAndCleanup(true)end return end local b=g.mainData.userdata.currentConfig[a._configNumKey]local c=a.arm[a
+end function updateJieItem(a)if a:_isTierMax()then if a._amature and not tolua.isnull(a._amature)then a._amature:getAnimation():stop()a._amature:
+removeFromParentAndCleanup(true)end a._amature=nil return end local b=g.mainData.userdata.currentConfig[a._configNumKey]local c=a.arm[a
 ._rankField]*b[2]for d=1,8 do local e=a["item_jie"..(a.arm[a._rankField]+1)]local f=a:_getAttrReaderRow(c+d)if d<=a.arm[
 a._levelField]then if e then e:setImageBallGray(false,d)e:setData({},d)end else if d==a.select_level then local h=a.
 _singleAttrsByRoute and((a._singleAttrsPrefix or"purpleGold_atts")..(a.arm.route or 0))or(a._singleAttrsField or
 "purpleGold_atts")local i=f[h]or{}local j=false if#i<=0 then i=a:_getAllAttrsFromRow(f)j=true end if e then e:setData(i,
-d,j)e:setImageBallGray(true,d)end if a._amature then a._amature:getAnimation():stop()a._amature:
-removeFromParentAndCleanup(true)end if a._jieHintEffectName and e then a._amature=a.UIEffectUtil:playArmature(a.
+d,j)e:setImageBallGray(true,d)end if a._amature and not tolua.isnull(a._amature)then a._amature:getAnimation():stop()a._amature:
+removeFromParentAndCleanup(true)end a._amature=nil if a._jieHintEffectName and e then a._amature=a.UIEffectUtil:playArmature(a.
 _jieHintEffectName,nil,POSITION8[d],1,a["panel_rank"..(a.arm[a._rankField]+1)],5)a._amature:setAnchorPoint(ccp(1,1))a.
 _amature:setRotation(d*45+90)elseif e and e.setChosen then e:setChosen(false)e:setChosen(true,d)end elseif e then e:
 setData({},d)e:setImageBallGray(true,d)end end end end function onBagChange(a)a:updateMaterials()if a._tierMode~=
@@ -732,11 +732,11 @@ getUIByName("Image_skill_light_2")a.starOff2=a._panel:getUIByName("Image_skill_d
 function _initJieItem(a)local b=a._tierCfg local c=a[b.jieItemGlobalName]or _G[b.jieItemGlobalName]for d=1,3 do local e=
 c:new()a["panel_rank"..d]:addChild(e,0)local f=a["panel_rank"..d]:getSize()e:setAnchorPoint(ccp(0.5,0.5))e:setPosition(
 ccp(f.width/2,f.height/2))e:setScale(0.8)a["item_jie"..d]=e end end local function _updateJieItem(a)local b=a._tierCfg
-if a.arm[b.isMaxMethod](a.arm)then if a._amature then a._amature:getAnimation():stop()a._amature:
-removeFromParentAndCleanup(true)end return end local c=g.mainData.userdata.currentConfig[b.configNumberKey]local d=a.arm
+if a.arm[b.isMaxMethod](a.arm)then if a._amature and not tolua.isnull(a._amature)then a._amature:getAnimation():stop()a._amature:
+removeFromParentAndCleanup(true)end a._amature=nil return end local c=g.mainData.userdata.currentConfig[b.configNumberKey]local d=a.arm
 [b.rankField]*c[2]local e=g.databaseManager[b.upReaderName]for f=1,b.maxStage do local h=d+f local i=e:getRowById(h)
-local j=i[b.attsField]or{}if#j<=0 then j=i[b.allAttsField]or{}end if a._amature then a._amature:getAnimation():stop()a.
-_amature:removeFromParentAndCleanup(true)end end end local function _updateSuitSkillStar(a)local b=a._tierCfg local c=g.
+local j=i[b.attsField]or{}if#j<=0 then j=i[b.allAttsField]or{}end if a._amature and not tolua.isnull(a._amature)then a._amature:getAnimation():stop()a.
+_amature:removeFromParentAndCleanup(true)end a._amature=nil end end local function _updateSuitSkillStar(a)local b=a._tierCfg local c=g.
 itemFactory:getRecord(a.arm.dbItem[b.afterIdField])local d={}if a.arm.formationPos then local e=g.mainData.
 heroFormationData:getArmInfo(a.arm.formationPos)for f=1,4 do local h=e:getArm(f)if h then table.insert(d,{dbItem=h.
 dbItem})end end end local i=c[b.suitSkillField]local j=0 for k,l in ipairs(d)do if l.dbItem[b.suitSkillField]==i and l.

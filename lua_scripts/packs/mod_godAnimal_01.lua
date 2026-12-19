@@ -1125,13 +1125,13 @@ lang"ui_203")else a._btn_darkGold:setTitleText(lang"ui_1763")end end function on
 local e=a.arm.darkGold_rank*d+a.select_level local f f=a.arm.dbItem.darkGold_cost[e][b]if f and f>0 then g.moduleManager.open(
 g.panelNameConst.bagGuidePanel,{type="item",data=f})end end _B(_M,"getMasterLevel",9)function onPanelAttr(a,b)local c={b,
 a.arm.giftMap_darkGold[b]}g.moduleManager.open(g.panelNameConst.godAnimalDarkGoldAttrPanel,{rank=b,arm=a.arm,
-darkGold_gift=c})end function updateJieItem(a)if a.arm:isDarkGoldMax()then if a._amature then a._amature:getAnimation():stop()
-a._amature:removeFromParentAndCleanup(true)end return end local b=a:getDarkGoldUpReader()local c,d=a:getDarkGoldRankMax()
+darkGold_gift=c})end function updateJieItem(a)if a.arm:isDarkGoldMax()then if a._amature and not tolua.isnull(a._amature)then a._amature:getAnimation():stop()
+a._amature:removeFromParentAndCleanup(true)end a._amature=nil return end local b=a:getDarkGoldUpReader()local c,d=a:getDarkGoldRankMax()
 local e=(a.arm.darkGold_rank)*d for f=1,d do local h=a["item_jie"..a.arm.darkGold_rank+1]local i=e+f local j=b:getRowById(
 i)if f<=a.arm.darkGold_level then h:setImageBallGray(false,f)h:setData({},f)else local k=g.itemFactory:getRecord(a.arm.dbItem.prototype).quality
 local l="darkGold_attrs_all"if k==5 then l="OdarkGold_attrs_all"elseif k==6 then l="RdarkGold_attrs_all"elseif k==7 then
-l="GdarkGold_attrs_all"end if f==a.select_level then local m=j[l]h:setData(m,f,true)h:setImageBallGray(true,f)if a._amature
-then a._amature:getAnimation():stop()a._amature:removeFromParentAndCleanup(true)end a._amature=UIEffectUtil:playArmature(
+l="GdarkGold_attrs_all"end if f==a.select_level then local m=j[l]h:setData(m,f,true)h:setImageBallGray(true,f)if a._amature and not tolua.isnull(a._amature)
+then a._amature:getAnimation():stop()a._amature:removeFromParentAndCleanup(true)end a._amature=nil a._amature=UIEffectUtil:playArmature(
 "anjinTX_dianliangtishi",nil,POSITION8[f],1,a["panel_rank"..a.arm.darkGold_rank+1],5)a._amature:setAnchorPoint(ccp(1,1))
 a._amature:setRotation(f*45+90)else h:setData({},f)h:setImageBallGray(true,f)end end end end function addArmBg(a)a.godArmArmatrueView
 =GodAnimalArmatureView:new()a.panel_arm:addChild(a.godArmArmatrueView,1)if a.arm.dbItem.lh_id then a.godArmArmatrueView:addLihui(
@@ -1559,13 +1559,13 @@ false)a.label_gold_condition:setText(string.format(lang("translate_3105"),b))els
 true)end end else if a.select_level>a.arm["purpleGold_level"]+1 then a:setCanPurpleGoldUp(false)else if a.arm:isCanUpPurpleGold()
 then a.label_gold_condition:setText("")a:setCanPurpleGoldUp(true)else a.label_gold_condition:setText(lang(
 "translate_3033"))a:setCanPurpleGoldUp(false)end end end end end function updateJieItem(a)if(a.arm:isPurpleGoldMax())
-then if a._amature then a._amature:getAnimation():stop()a._amature:removeFromParentAndCleanup(true)end return end local
+then if a._amature and not tolua.isnull(a._amature)then a._amature:getAnimation():stop()a._amature:removeFromParentAndCleanup(true)end a._amature=nil return end local
 b=g.mainData.userdata.currentConfig["godanimal_purpleGold_number"]local c=(a.arm["purpleGold_rank"])*b[2]for d=1,8 do
 local e=a["item_jie"..a.arm["purpleGold_rank"]+1]local f=c+d local h=g.databaseManager.godAnimalPurpleGoldUpReader:getRowById(
 f)if d<=a.arm["purpleGold_level"]then e:setImageBallGray(false,d)e:setData({},d)else local i=g.itemFactory:getRecord(a.arm.dbItem.prototype)[
 "quality"]local j if i==5 then j="OpurpleGold_attrs_all"elseif i==6 then j="RpurpleGold_attrs_all"elseif i==7 then j=
-"GpurpleGold_attrs_all"end if d==a.select_level then local k=h[j]or{}e:setData(k,d,true)e:setImageBallGray(true,d)if a._amature
-then a._amature:getAnimation():stop()a._amature:removeFromParentAndCleanup(true)end a["item_jie"..a.arm[
+"GpurpleGold_attrs_all"end if d==a.select_level then local k=h[j]or{}e:setData(k,d,true)e:setImageBallGray(true,d)if a._amature and not tolua.isnull(a._amature)
+then a._amature:getAnimation():stop()a._amature:removeFromParentAndCleanup(true)end a._amature=nil a["item_jie"..a.arm[
 "purpleGold_rank"]+1]:setChosen(false)a["item_jie"..a.arm["purpleGold_rank"]+1]:setChosen(true,d)else e:setData({},d)e:setImageBallGray(
 true,d)end end end end _B(_M,"onBagChange",1289)function setCanOperate(a,b)if b==nil then return end a.isCanOperate=b a._btn_complete:setTouchEnabled(
 b)a.button_back:setTouchEnabled(b)a.panel_bottle:setTouchEnabled(b)end function playUpLevelEffect(a,b)local c=a.arm.purpleGold_level

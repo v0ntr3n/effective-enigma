@@ -3813,12 +3813,12 @@ true)a.btnType=3 a.Button_recharge:setTitleText(lang("activity_8"))g.util:shader
 true)end end else a.Button_recharge:setVisible(true)if a.proxy:getActOpenDay()<a.day then a.btnType=5 a.Button_recharge:setTitleText(
 lang("activity_9"))g.util:shader(a.Button_recharge,1)a.Button_recharge:setTouchEnabled(false)return else a.btnType=3 a.Button_recharge:setTitleText(
 lang("activity_8"))g.util:shader(a.Button_recharge,0)a.Button_recharge:setTouchEnabled(true)end end end S[8241]=function(
-a)if(a.arm:isDarkGoldMax())then if a._amature then a._amature:getAnimation():stop()a._amature:removeFromParentAndCleanup(
-true)end return end local b=a:getDarkGoldUpReader()local c,d=a:getDarkGoldRankMax()local e=(a.arm["darkGold_rank"])*d
+a)if(a.arm:isDarkGoldMax())then if a._amature and not tolua.isnull(a._amature)then a._amature:getAnimation():stop()a._amature:removeFromParentAndCleanup(
+true)end a._amature=nil return end local b=a:getDarkGoldUpReader()local c,d=a:getDarkGoldRankMax()local e=(a.arm["darkGold_rank"])*d
 for f=1,d do local g=a["item_jie"..a.arm["darkGold_rank"]+1]local h=a.arm.dbItem.darkGold_attrs[e+f]local i=b:getRowById(
 h)if f<=a.arm["darkGold_level"]then g:setImageBallGray(false,f)g:setData({},f)else if f==a.select_level then local j=i[
 "darkGold_attrs"]local k=false if#j<=0 then j=i["darkGold_attrs_all"]k=true end g:setData(j,f,k)g:setImageBallGray(true,
-f)if a._amature then a._amature:getAnimation():stop()a._amature:removeFromParentAndCleanup(true)end a._amature=
+f)if a._amature and not tolua.isnull(a._amature)then a._amature:getAnimation():stop()a._amature:removeFromParentAndCleanup(true)end a._amature=nil a._amature=
 UIEffectUtil:playArmature("anjinTX_dianliangtishi",nil,POSITION8[f],1,a["panel_rank"..a.arm["darkGold_rank"]+1],5)a._amature:setAnchorPoint(
 ccp(1,1))a._amature:setRotation(f*45+90)else g:setData({},f)g:setImageBallGray(true,f)end end end end S[8242]=function(a,
 b,c)if c==TOUCH_EVENT_BEGAN then AudioEngine.playEffectByID(60)a.isTips=false if b.data.formationPos and b.data.formationPos
