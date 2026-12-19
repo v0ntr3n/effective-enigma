@@ -1129,4 +1129,35 @@ mod tests {
         assert!(sched.contains("Lich luan phien official"));
         assert!(db.event_window("discount", base_ts).is_some());
     }
+
+    #[test]
+    fn discount_red_gold_plus_catalog_is_synced_and_buyable() {
+        let client_csv = BASE_OFFICIAL_EVENTS_CATALOG
+            .get("discount")
+            .expect("discount must exist in official_events catalog")
+            .csv_data
+            .trim();
+        assert_eq!(
+            csv_discount().trim(),
+            client_csv,
+            "official_discount.csv.zlib and official_events.tsv.zlib discount CSV must stay in sync"
+        );
+        let total_rows = validate_base_csv_reader(client_csv).unwrap();
+        assert_eq!(total_rows, 389);
+
+        // Verify all 38 added Red/Gold/DarkGold/PurpleGold/ColorGold offers across all 3 days (IDs 276..=389)
+        for id in 276..=389u32 {
+            let offer = lookup_discount_offer(id)
+                .unwrap_or_else(|| panic!("missing discount offer id={id}"));
+            assert_eq!(offer.reward_type, 4);
+            assert!(offer.reward_tid > 0);
+            assert!(offer.reward_qty > 0);
+            assert!((200..=1000).contains(&offer.unit_gold));
+            assert_eq!(offer.buy_limit, 200);
+        }
+        // Spot-check Bảo Ấn-Tinh Hoa (10027), Trang Bị Thái Kim Hồn (19106), Túi Chọn Thái Kim Hồn (20101)
+        assert_eq!(lookup_discount_offer(276).unwrap().reward_tid, 10027);
+        assert_eq!(lookup_discount_offer(290).unwrap().reward_tid, 19106);
+        assert_eq!(lookup_discount_offer(313).unwrap().reward_tid, 20101);
+    }
 }

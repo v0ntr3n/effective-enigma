@@ -36,19 +36,19 @@ function _createStar(a)local b=string.format("%s%s.png",g.resPathConst.PublicSou
 iconH))end return c end _B(_M,"playScaleTo",1514)end)_R("game/modules/armRed/ArmRedUpgradeStarPanel",function(...)module(...,
 _SM"armRed.ArmToRedPanel",_PS)ArmRedStarView=_RM"armRed.ArmRedStarView"ArmConst=_RC"ArmConst"ArmSucessEffectUtil=_RM
 "arm.ArmSucessEffectUtil"function initLayout(a)super.initLayout(a)a.label_name_lv:setText(lang("armRed_3"))a.
-label_name_lvAfter:setText(lang("armRed_3"))a.button_toRed:setTitleText(lang("armRed_6"))a._star1=ArmRedStarView:new()a.
+label_name_lvAfter:setText(lang("armRed_3"))a.button_toRed:setTitleText(lang("armRed_6"))if a.button_toRed and a.button_toRed.clone then local qb=a.button_toRed:clone()local px,py=a.button_toRed:getPosition()a.button_toRed:setPosition(ccp(px-95,py))qb:setName("Button_quickStar")qb:setPosition(ccp(px+95,py))qb:setTitleText("Tăng nhanh")qb:enableTitleStroke(ccc3(0x82,0x3d,0x0f),1,true)qb:addTouchEventListener(function(_,et)if et==TOUCH_EVENT_ENDED then a:onQuickStar()end end)a.button_toRed:getParent():addChild(qb,10)a.btn_quickStar=qb end a._star1=ArmRedStarView:new()a.
 _star1:regUI(a.panel:getUIByName("Panel_star1"),260,nil,0)a._star2=ArmRedStarView:new()a._star2:regUI(a.panel:getUIByName(
 "Panel_star2"),260,nil,0)a.image_yulan:setVisible(false)a["label_name_attr3"]:setVisible(false)a["label_attr_num3"]:
 setVisible(false)a["label_name_attrAfter3"]:setVisible(false)a["label_attrAfter_num3"]:setVisible(false)a._effect_util=
 ArmSucessEffectUtil:new()a._effect_util:regPanel(a.panel)end _B(_M,"regNote",1430,"removeNote",841)function ctor(a,b,c)super.
 ctor(a,b,c)local d=require("game.modules.arm.ArmProxy"):ins()if(d.hide_awakeAdvanceTip==nil)then d.hide_awakeAdvanceTip=false
 end end _B(_M,"clear",4358,"onBagChange",2133,"initData",7510)function update(a)if(a.arm:isStarMax())then a:updateMax()a.
-button_toRed:setVisible(false)return end a:updateMaterial()a:updateGift()a:updateAttr()a.master_level=a:getMasterLevel()end
+button_toRed:setVisible(false)if a.btn_quickStar then a.btn_quickStar:setVisible(false)end return end if a.btn_quickStar then a.btn_quickStar:setVisible(true)end a:updateMaterial()a:updateGift()a:updateAttr()a.master_level=a:getMasterLevel()end
 _B(_M,"updateMax",8381,"onPanelIcon",5426,"updateMaterial",8177,"updateAttr",8425,"updateGift",6338,"getNextGift",5269,
 "onButtonToRed",5643)function showGiftPanel(a,b)local c=nil for d,e in ipairs(a.arm["dbItem"]["star_gift"])do local f,h=e[1],
 e[2]if(a.arm["star_rank"]==f)then c=h break end end if(a.arm["star_level"]==0)then g.moduleManager.open(g.panelNameConst.
 armRedUpgradeStarUnlockGiftPanel,{arm=a.arm,gift_id=c,play_master_fun=b})else a._effect_util:playSucessEffect("shengji",1,a.
-value_add_temp or{})end end _B(_M,"onPanelTouch",2)function createTabSound(a)local b={}b["Button_toRed"]=2 b["Button_exit"]=2
+value_add_temp or{})end end function _canQuickStar(a,b)return a.proxy:isCanUpgradeStar(a.arm,b)end function _sendQuickStar(a,b)a.proxy:sendUpgradeStar(a.arm,b)end function onQuickStar(a)if a._quickStar then return end if not a.arm or a.arm:isStarMax()then return end if not a:_canQuickStar(true)then return end a._quickStar=true a._quickStarSteps=0 local function step()if tolua.isnull(a.panel)or not a.arm or a.arm:isStarMax()or a._quickStarSteps>=50 or not a:_canQuickStar(false)then local n=a._quickStarSteps or 0 a._quickStar=false if n>0 then g.alertSuspend:showAlert("Đã tăng sao nhanh +"..n.." bậc!")end return end a:_sendQuickStar(function()a._quickStarSteps=(a._quickStarSteps or 0)+1 if not tolua.isnull(a.panel)then a:update()end step()end)end step()end _B(_M,"onPanelTouch",2)function createTabSound(a)local b={}b["Button_toRed"]=2 b["Button_exit"]=2
 b["Panel_icon1"]=58 b["Panel_icon2"]=58 return b end _B(_M,"getName",346)end)_R(
 "game/modules/armRed/ArmRedUpgradeStarUnlockGiftPanel",function(...)module(...,_SM"arm.component.AwakeArmAdvanceOkPanel",_PS)
 ArmRedStarView=_RM"armRed.ArmRedStarView"ArmConst=_RC"ArmConst"chongwushengxingTX_bomb="common/chongwushengxingTX_bomb"
@@ -113,7 +113,7 @@ a.label_awake:setVisible(true)end end _B(_M,"createEventTable",6470,"createTabSo
 3165,"addArmBg",6408,"addMaterial",8137,"onButtonExit",143,"onButtonToRed",6110,"getMasterFun",5650,"getMasterLevel",3085,
 "getName",348)end)_R("game/modules/armRed/AwakeRedUpgradeStarPanel",function(...)module(...,_SM
 "armRed.ArmRedUpgradeStarPanel",_PS)_B(_M,"initLayout",3063,"updateMaterial",8165,"updateGift",6437,"getNextGift",5692,
-"onButtonToRed",4488,"onPanelIcon",5940,"showGiftPanel",6832,"getName",355)end)_R("game/modules/armRed/AwakeToRedPanel",
+"onButtonToRed",4488,"onPanelIcon",5940,"showGiftPanel",6832,"getName",355)function _canQuickStar(a,b)local c=a.proxy:isAwakeCanUpgradeStar(a.arm,b)return c end function _sendQuickStar(a,b)local q=require("game.modules.arm.ArmProxy"):ins()local ph=q.hide_awakeAdvanceTip q.hide_awakeAdvanceTip=true a.proxy:sendUpgradeStarAwake(a.arm,b)q.hide_awakeAdvanceTip=ph end end)_R("game/modules/armRed/AwakeToRedPanel",
 function(...)module(...,_SM"armRed.ArmToRedPanel",_PS)_B(_M,"regNote",1430,"removeNote",841,"onBagChange",136)function
 initLayout(a)super.initLayout(a)a.label_name_attr4:setVisible(true)a.label_attr_num4:setVisible(true)a.label_name_attrAfter4:
 setVisible(true)a.label_attrAfter_num4:setVisible(true)a.label_des_1:setText(lang("armRed_14"))a.image_title:loadTexture(
@@ -230,7 +230,7 @@ label_cost_num:setText(a.arm["dbItem"]["red_cost_coin"])local j=g.mainData.userd
 arm,function()a:close()b()end)end function getName(a)return g.panelNameConst.spiritToRedPanel end end)_R(
 "game/modules/armRed/TreasureRedUpgradeStarPanel",function(...)module(...,_SM"armRed.ArmRedUpgradeStarPanel",_PS)_B(_M,
 "initLayout",5268,"updateMaterial",8200,"onButtonToRed",4489,"onPanelIcon",5574,"updateGift",6436,"getNextGift",5692,
-"getMasterLevel",3721,"getPlayMasterFun",6551,"showGiftPanel",7125,"getName",496)end)_R(
+"getMasterLevel",3721,"getPlayMasterFun",6551,"showGiftPanel",7125,"getName",496)function _canQuickStar(a,b)return a.proxy:isTreasureCanUpgradeStar(a.arm,b)end function _sendQuickStar(a,b)a.proxy:sendUpgradeStarTreasure(a.arm,b)end end)_R(
 "game/modules/armRed/TreasureToRedPanel",function(...)module(...,_SM"armRed.ArmToRedPanel",_PS)function initLayout(a)super.
 initLayout(a)a.panel_icon2:setVisible(false)a.panel_icon1:setPositionX(55)a.label_des_1:setText(lang("armRed_10"))a.
 image_title:loadTexture("jsonUI/publicSource/word/public_word_title_baowu.png")end function onButtonToRed(a)local b=function(

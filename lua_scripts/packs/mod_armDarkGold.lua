@@ -81,7 +81,7 @@ function getName(a)return g.panelNameConst.armDarkGoldPanel end function _initDa
 getUIByName("Panel_wujianglihui")a._lb_name=a._panel:getUIByName("Label_heroname")a._lb_class=a._panel:getUIByName(
 "Label_pinji")g.util.addLabelStroke(a._lb_class)g.util.addLabelStroke(a._lb_name)g.util.addLabelStroke(a._panel:getUIByName(
 "Label_pinji_title"))a._btn_darkGold=a._panel:getUIByName("Button_achievement_finish")a._btn_darkGold:enableTitleStroke(ccc3(
-0x5c,0x33,0x20),1,true)a.label_num1=a._panel:getUIByName("Label_num1")a.label_num2=a._panel:getUIByName("Label_num2")a.
+0x5c,0x33,0x20),1,true)if a._btn_darkGold and a._btn_darkGold.clone then local qb=a._btn_darkGold:clone()local px,py=a._btn_darkGold:getPosition()a._btn_darkGold:setPosition(ccp(px-95,py))qb:setName("Button_quickDarkGold")qb:setPosition(ccp(px+95,py))qb:setTitleText("Tăng nhanh")qb:enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true)qb:addTouchEventListener(function(_,et)if et==TOUCH_EVENT_ENDED then a:onQuickDarkGold()end end)a._btn_darkGold:getParent():addChild(qb,10)a.btn_quickDarkGold=qb end a.label_num1=a._panel:getUIByName("Label_num1")a.label_num2=a._panel:getUIByName("Label_num2")a.
 panel_item1=a._panel:getUIByName("Panel_item1")a.panel_item2=a._panel:getUIByName("Panel_item2")a._lb_gold_condition=a._panel
 :getUIByName("Label_tipe")a._lb_copper=a._panel:getUIByName("Label_num3")a._img_copper=a._panel:getUIByName("Image_coin")a.
 panel_gold_gift=a._panel:getUIByName("Panel_awake_gift")a.label_level_before=a._panel:getUIByName("Label_level_before")a.
@@ -100,7 +100,7 @@ setPosition(ccp(e.width/2,e.height/2))a["item_jie"..c]=d end end function initDa
 a:updateDes()a:updateValue()end function updateDes(a)a._lb_name:setText(a.arm["dbItem"]["name"])local b=ccc3(g.
 qualityColourConst.getColourByQualityId(a.arm.dbItem.quality))a._lb_name:setColor(b)a._lb_class:setText(string.format("%s",a.
 arm["dbItem"]["item_class"]))if a.ArmConst.isArm(a.arm.type)then a._star:setStarNum(a.arm["star_rank"])else a._star:
-setStarNum(a.arm["star_level"])end a:updateCondition()end function updateCondition(a)if a.arm:isDarkGoldMax()then a.
+setStarNum(a.arm["star_level"])end a:updateCondition()if a.btn_quickDarkGold then a.btn_quickDarkGold:setVisible(a._btn_darkGold:isVisible())end end function updateCondition(a)if a.arm:isDarkGoldMax()then a.
 _lb_gold_condition:setText(lang("translate_2394"))a._btn_darkGold:setVisible(false)elseif a.arm.dbItem["gold_id_upgread"]then
 a._lb_gold_condition:setText(lang("translate_2556"))a._btn_darkGold:setVisible(false)else a._lb_gold_condition:setText("")a.
 _btn_darkGold:setVisible(true)end end function updateValue(a)if a.arm:isDarkGoldMax()then a.label_level_before:setText(lang(
@@ -116,7 +116,7 @@ then m=ccc3(0xdc,0x37,0x37)k=true end a.label_num2:setText(string.format("%s/%s"
 label_num2:setVisible(true)a.label_num2:setColor(m)else a.panel_item2:setVisible(false)a.label_num2:setVisible(false)end if h
 and h>0 then a._img_copper:setVisible(true)a._lb_copper:setVisible(true)a._lb_copper:setText(h)else a._img_copper:setVisible(
 false)a._lb_copper:setVisible(false)end if j and a.can_up_darkGold then a._btn_darkGold:setVisible(a.select_level<=a.arm[
-"darkGold_level"]+1)end a._btn_darkGold:setTitleText(lang(k and"ui_203"or i))end function updateMaterials(a)if a.ArmConst.
+"darkGold_level"]+1)end a._btn_darkGold:setTitleText(lang(k and"ui_203"or i))if a.btn_quickDarkGold then a.btn_quickDarkGold:setVisible(a._btn_darkGold:isVisible())end end function updateMaterials(a)if a.ArmConst.
 isArm(a.arm.type)then return a:updateMaterialsArm()end if a.arm:isDarkGoldMax()then a.panel_item1:setVisible(false)a.
 panel_item2:setVisible(false)a._lb_copper:setVisible(false)a._img_copper:setVisible(false)return end local b,c=a:
 getDarkGoldRankMax()local d=a.arm.darkGold_rank*c+a.select_level local e=a:getDarkGoldUpReader():getRowById(d)local f,h=e[
@@ -152,7 +152,7 @@ attrMap_after local b=function()a:updateValue()a:updateArmBg()if a.arm:isDarkGol
 _lb_name:setColor(b)a._lb_class:setText(string.format("%s",a.arm["dbItem"]["item_class"]))end end local c if a.is_level_up
 then c=function()a.select_level=a.arm["darkGold_level"]+1 a:playUpLevelEffect(b)end else c=function()a.select_level=a.arm[
 "darkGold_level"]+1 a:playUpRankEffect(function()a:showUpDarkGoldOkPanel()b()end)end end if a:_sendToDarkGoldRpc(c)then a:
-setCanOperate(false)end end _B(_M,"onPanelAttr",5013)function onPanelLevel(a,b)if a.arm["darkGold_level"]>=b then return end
+setCanOperate(false)end end function onQuickDarkGold(a)if a._quickDarkGold then return end if not a.arm or a.arm:isDarkGoldMax()then return end a._quickDarkGold=true a._quickDarkGoldSteps=0 a:setCanOperate(false)local function done()local n=a._quickDarkGoldSteps or 0 a._quickDarkGold=false if not tolua.isnull(a._panel)then a:setCanOperate(true)a:updateValue()a:updateArmBg()if a.btn_quickDarkGold then a.btn_quickDarkGold:setVisible(a._btn_darkGold:isVisible())end if a.arm:isDarkGoldMax()then a._btn_darkGold:setVisible(false)if a.btn_quickDarkGold then a.btn_quickDarkGold:setVisible(false)end a._lb_name:setText(a.arm["dbItem"]["name"])local c=ccc3(g.qualityColourConst.getColourByQualityId(a.arm.dbItem.quality))a._lb_name:setColor(c)a._lb_class:setText(string.format("%s",a.arm["dbItem"]["item_class"]))end end if n>0 then g.alertSuspend:showAlert("Đã tăng Ám Kim nhanh +"..n.." bậc!")end end local function step()if tolua.isnull(a._panel)or not a.arm or a.arm:isDarkGoldMax()or a._quickDarkGoldSteps>=50 then done()return end a.select_level=a.arm["darkGold_level"]+1 local ok=a:_sendToDarkGoldRpc(function()a._quickDarkGoldSteps=(a._quickDarkGoldSteps or 0)+1 if not tolua.isnull(a._panel)then a.select_level=a.arm["darkGold_level"]+1 a:updateValue()a:updateArmBg()end step()end)if not ok then done()end end step()end _B(_M,"onPanelAttr",5013)function onPanelLevel(a,b)if a.arm["darkGold_level"]>=b then return end
 a.select_level=b a:updateMaterials()a:updateAttrValue()a:updateJieItem()a:updateMidLayer()end function onPanelIcon(a,b)if a.
 ArmConst.isArm(a.arm.type)then return a:onPanelIconArm(b)end local c,d=a:getDarkGoldRankMax()local e=a.arm.darkGold_rank*d+a.
 select_level local f=a:getDarkGoldUpReader():getRowById(e)if f then local h=f["cost"..b][1]if h and h[2]then g.moduleManager.
@@ -210,7 +210,7 @@ qualityColourConst.getColourByQualityId(a.arm.dbItem.quality))a._lb_name:setColo
 getQualityNameById(a.arm.dbItem.quality)a._lb_class:setText(string.format("%s",a.arm["dbItem"]["item_class"]))end end local c
 =nil if(a.is_level_up)then c=function()a.select_level=a.arm["darkGold_level"]+1 a:playUpLevelEffect(b)end else c=function()a.
 select_level=a.arm["darkGold_level"]+1 a:playUpRankEffect(function()a:showUpDarkGoldOkPanel()b()end)end end if a._proxy:
-sendAwakeToDarkGold(a.arm,c)then a:setCanOperate(false)end end _B(_M,"getName",351)end)_R(
+sendAwakeToDarkGold(a.arm,c)then a:setCanOperate(false)end end function _sendToDarkGoldRpc(a,b)return a._proxy:sendAwakeToDarkGold(a.arm,b)end _B(_M,"getName",351)end)_R(
 "game/modules/armDarkGold/PetDarkGoldJieItem",function(...)module(...,_SU"BaseUI",_PS)UIEffectUtil=_RU"UIEffectUtil"_B(_M,
 "dispose",224,"ctor",2323)function initLayout(a)a._panel=g.baseJsonUI:new("UI_pet_darkGold_eight_cell")a:setSize(a._panel:
 getSize())a:addChild(a._panel)a._labelAttr={{},{},{},{},{},{},{},{}}a._panelAttr={}a._imageDark={}a._imageLight={}for b=1,8
@@ -222,7 +222,7 @@ _M,"setData",4030,"updateLayout",7829,"setImageBallGray",3414,"createInstance",2
 "itemIcon.BaseItemBigIcon"PetDarkGoldJieItem=_RM"armDarkGold.PetDarkGoldJieItem"arm=nil function getJsonName(a)return
 "UI_pet_darkGold_main"end _B(_M,"getDarkGoldRankMax",2847,"getDarkGoldUpReader",273,"getEffectPos",543,"addArmBg",5949,
 "updateCondition",7675,"onPanelAttr",7342,"onButtonToDarkGold",8034,"getName",456,"updateMaterials",8394,"onPanelIcon",6847,
-"initJieItem",6722,"updateJieItem",8241)function updateAttrValue(a)if a.arm:isDarkGoldMax()then a:updateAttrLayer()a.
+"initJieItem",6722,"updateJieItem",8241)function _sendToDarkGoldRpc(a,b)return a._proxy:sendPetToDarkGold(a.arm,b)end function updateAttrValue(a)if a.arm:isDarkGoldMax()then a:updateAttrLayer()a.
 label_attr_all:setText("")else local b,c=a.arm:getNextDarkGoldRankAndLevel()local d=a:getDarkGoldUpReader()local e,f=a:
 getDarkGoldRankMax()if b>=e then a.label_level_after:setText(lang("ui_3892"))elseif a.select_level==f then a.
 label_level_after:setText(string.format(lang("translate_2307"),a.arm["darkGold_rank"]+1,0))else a.label_level_after:setText(
@@ -351,7 +351,7 @@ qualityColourConst.getQualityNameById(a.arm.dbItem.quality)a._lb_class:setText(s
 "item_class"]))end end local c=nil if(a.is_level_up)then c=function()a.select_level=a.arm["darkGold_level"]+1 a:
 playUpLevelEffect(b)end else c=function()a.select_level=a.arm["darkGold_level"]+1 a:playUpRankEffect(function()a:
 showUpDarkGoldOkPanel()b()end)end end if a._proxy:sendTreasureToDarkGold(a.arm,c)then a:setCanOperate(false)end end _B(_M,
-"getName",492,"updateMaterials",8391,"onPanelIcon",7401)end)_R("game/modules/armDarkGold/component/ArmDarkGoldAttrItemAttr",
+"getName",492,"updateMaterials",8391,"onPanelIcon",7401)function _sendToDarkGoldRpc(a,b)return a._proxy:sendTreasureToDarkGold(a.arm,b)end end)_R("game/modules/armDarkGold/component/ArmDarkGoldAttrItemAttr",
 function(...)module(...,_SU"BaseUI",_PS)ArmDarkGoldUtil=_RM"armDarkGold.ArmDarkGoldUtil"_B(_M,"ctor",152,"initLayout",3894)
 function setData(a,b)local c=a.panel:getSize()a.data=b a.panel:getUIByName("Label_layer_before"):setText(string.format(lang(
 "translate_1776"),b["rank"]-1))a.panel:getUIByName("Label_layer_after"):setText(string.format(lang("translate_1776"),b["rank"

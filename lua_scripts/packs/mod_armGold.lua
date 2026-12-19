@@ -72,7 +72,7 @@ seekWidgetByName(a._panel,"Panel_treasure")a._lb_quality=a._panel:getUIByName("L
 "Label_pinji")a._lb_name=a._panel:getUIByName("Label_name")a._lb_owner=a._panel:getUIByName("Label_equip")g.util.
 addLabelStroke(a._lb_quality)g.util.addLabelStroke(a._lb_class)g.util.addLabelStroke(a._lb_owner)g.util.addLabelStroke(a.
 _lb_name)g.util.addLabelStroke(a._panel:getUIByName("Label_pinji_title"))a._btn_gold=a._panel:getUIByName(
-"Button_achievement_finish")a._btn_gold:enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true)a.label_num1=a._panel:getUIByName(
+"Button_achievement_finish")a._btn_gold:enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true)if a._btn_gold and a._btn_gold.clone then local qb=a._btn_gold:clone()local px,py=a._btn_gold:getPosition()a._btn_gold:setPosition(ccp(px-95,py))qb:setName("Button_quickGold")qb:setPosition(ccp(px+95,py))qb:setTitleText("Tăng nhanh")qb:enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true)qb:addTouchEventListener(function(_,et)if et==TOUCH_EVENT_ENDED then a:onQuickGold()end end)a._btn_gold:getParent():addChild(qb,10)a.btn_quickGold=qb end a.label_num1=a._panel:getUIByName(
 "Label_num1")a.label_num2=a._panel:getUIByName("Label_num2")a.panel_item1=a._panel:getUIByName("Panel_item1")a.panel_item2=a.
 _panel:getUIByName("Panel_item2")a._lb_gold_condition=a._panel:getUIByName("Label_tipe")a._lb_copper=a._panel:getUIByName(
 "Label_cost_coin")a._img_copper=a._panel:getUIByName("Image_cost_coin")a.panel_gold_jiban=a._panel:getUIByName(
@@ -97,7 +97,7 @@ getColourByQualityId(a.arm.dbItem.quality))a._lb_name:setColor(b)a._lb_class:set
 "item_class"]))a._lb_quality:setText(string.format(lang("arm_19"),g.qualityColourConst.getQualityNameById(a.arm.dbItem.
 quality)))a._lb_quality:setColor(b)local c=a.arm:getHeroInfo()a._lb_owner:setText(c and string.format(lang("arm_equiped_hero"
 ),c:getName())or" ")if a.ArmConst.isArm(a.arm.type)then a._star:setStarNum(a.arm["star_rank"])else a._star:setStarNum(a.arm[
-"star_level"])end a:updateCondition()end function updateCondition(a)if a.arm:isGoldMax()then a._lb_gold_condition:setText(
+"star_level"])end a:updateCondition()if a.btn_quickGold then a.btn_quickGold:setVisible(a._btn_gold:isVisible())end end function updateCondition(a)if a.arm:isGoldMax()then a._lb_gold_condition:setText(
 lang("translate_1797"))a._btn_gold:setVisible(false)else local b=g.mainData.userdata.currentConfig["arm_gold_limit"]if a.arm.
 dbItem.quality>=g.itemQualityConst.ITEN_QUALITY_RED and a.arm.reinforce_level>=b[2]and a.arm.progress_level>=b[3]and a.arm.
 star_rank>=b[4]then a.can_up_gold=true a._btn_gold:setVisible(true)a._lb_gold_condition:setText("")else local c=lang(
@@ -117,7 +117,7 @@ updateJiBan()end _B(_M,"updateJiBan",612)function updateMaterials(a)if a.arm:isG
 "panel_item"..n]:setVisible(false)end else a.panel_item1:setVisible(false)a.panel_item2:setVisible(false)end local o=a.arm[
 "dbItem"]["gold_cost_coin_num"]if o and o>0 then a._img_copper:setVisible(true)a._lb_copper:setVisible(true)a._lb_copper:
 setText(o)else a._img_copper:setVisible(false)a._lb_copper:setVisible(false)end if a.can_up_gold then a._btn_gold:setVisible(
-a.select_level<=a.arm["gold_level"]+1)end end function updateJieItem(a)if a.arm:isGoldMax()then a.panel_jie:setVisible(false)
+a.select_level<=a.arm["gold_level"]+1)end if a.btn_quickGold then a.btn_quickGold:setVisible(a._btn_gold:isVisible())end end function updateJieItem(a)if a.arm:isGoldMax()then a.panel_jie:setVisible(false)
 return end local b=a:getGoldUpReader()local c,d=a:getGoldRankMax()local e=a.arm["dbItem"]["gold_attr"]local f=a.arm[
 "gold_rank"]*d for h=1,d do local i=a["item_jie"..h]local j=b:getRowById(e[f+h])if h<=a.arm["gold_level"]then i:
 setImageBallGray(false)i:setData({},h)elseif h==a.select_level then local k=j["attr"]local l=false if#k<=0 then k=j[
@@ -148,7 +148,7 @@ getColourByQualityId(a.arm.dbItem.quality))a._lb_name:setColor(b)local c=g.quali
 .quality)a._lb_class:setText(string.format("%s",a.arm["dbItem"]["item_class"]))a._lb_quality:setText(string.format(lang(
 "arm_19"),c))a._lb_quality:setColor(b)end end local c if a.is_level_up then c=function()a.select_level=a.arm["gold_level"]+1
 a:playUpLevelEffect(b)end else c=function()a.select_level=a.arm["gold_level"]+1 a:playUpRankEffect(function()a:
-showUpGoldOkPanel()b()end)end end if a._proxy:sendArmToGold(a.arm,c)then a:setCanOperate(false)end end function onPanelAttr(a
+showUpGoldOkPanel()b()end)end end if a._proxy:sendArmToGold(a.arm,c)then a:setCanOperate(false)end end function _sendQuickGoldRpc(a,b)return a._proxy:sendArmToGold(a.arm,b)end function onQuickGold(a)if a._quickGold then return end if not a.arm or a.arm:isGoldMax()then return end a._quickGold=true a._quickGoldSteps=0 a:setCanOperate(false)local function done()local n=a._quickGoldSteps or 0 a._quickGold=false if not tolua.isnull(a._panel)then a:setCanOperate(true)a:updateValue()a:updateArmBg()if a.btn_quickGold then a.btn_quickGold:setVisible(a._btn_gold:isVisible())end if a.arm:isGoldMax()then a._btn_gold:setVisible(false)if a.btn_quickGold then a.btn_quickGold:setVisible(false)end a._lb_name:setText(a.arm["dbItem"]["name"])local c=ccc3(g.qualityColourConst.getColourByQualityId(a.arm.dbItem.quality))a._lb_name:setColor(c)local d=g.qualityColourConst.getQualityNameById(a.arm.dbItem.quality)a._lb_class:setText(string.format("%s",a.arm["dbItem"]["item_class"]))a._lb_quality:setText(string.format(lang("arm_19"),d))a._lb_quality:setColor(c)end end if n>0 then g.alertSuspend:showAlert("Đã tăng Kim nhanh +"..n.." bậc!")end end local function step()if tolua.isnull(a._panel)or not a.arm or a.arm:isGoldMax()or a._quickGoldSteps>=50 then done()return end a.select_level=a.arm["gold_level"]+1 local ok=a:_sendQuickGoldRpc(function()a._quickGoldSteps=(a._quickGoldSteps or 0)+1 if not tolua.isnull(a._panel)then a.select_level=a.arm["gold_level"]+1 a:updateValue()a:updateArmBg()end step()end)if not ok then done()end end step()end function onPanelAttr(a
 ,b)local c={b,a.arm.giftMap_gold[b]}g.moduleManager.open(g.panelNameConst.armGoldAttrPanel,{rank=b,arm=a.arm,gold_gift=c})end
 function onPanelLevel(a,b)if a.arm["gold_level"]>=b then return end a.select_level=b a:updateMaterials()a:updateAttrValue()a:
 updateJieItem()a:updateMidLayer()end function onPanelIcon(a,b)local c=a.arm["dbItem"]["gold_cost"]local d,e=a:getGoldRankMax(
@@ -194,7 +194,7 @@ getQualityNameById(a.arm.dbItem.quality)a._lb_class:setText(string.format("%s",a
 setText(string.format(lang("arm_19"),c))a._lb_quality:setColor(b)end end local c=nil if(a.is_level_up)then c=function()a.
 select_level=a.arm["gold_level"]+1 a:playUpLevelEffect(b)end else c=function()a.select_level=a.arm["gold_level"]+1 a:
 playUpRankEffect(function()a:showUpGoldOkPanel()b()end)end end if a._proxy:sendAwakeToGold(a.arm,c)then a:setCanOperate(false
-)end end _B(_M,"getName",352)end)_R("game/modules/armGold/PetGoldAttrPanel",function(...)module(...,_SU"BasePanel",_PS)
+)end end function _sendQuickGoldRpc(a,b)return a._proxy:sendAwakeToGold(a.arm,b)end _B(_M,"getName",352)end)_R("game/modules/armGold/PetGoldAttrPanel",function(...)module(...,_SU"BasePanel",_PS)
 ArmGoldAttrItemGift=_RM"armGold.component.ArmGoldAttrItemGift"ArmGoldAttrItemAttr=_RM"armGold.component.ArmGoldAttrItemAttr"
 PetGoldItemSkill=_RM"armGold.component.PetGoldItemSkill"ArmJiBanPanel=_RU"itemsTipsUI.arm.components.ArmJiBanPanel"ArmConst=
 _RC"ArmConst"_B(_M,"ctor",3757)function initLayout(a)a.panel=g.baseJsonUI:new("UI_jewel_gold_check")a:addWidget(a.panel)a.
@@ -214,7 +214,7 @@ resPathConst.PublicSource.."word/".."public_word_jinengjiesuo.png")local c=a.arm
 skillPetReader:getRowById(c)a.panel_gold_gift:setVisible(true)a.label_gift_name:setText(string.format(lang"translate_1774",d.
 name,b[1]))a.label_gift_des:setText(d.des)else local e,f=a.arm:getNextGoldGift()if e then local h=g.databaseManager.
 herogiftReader:getRowById(e)a.panel_gold_gift:setVisible(true)a.label_gift_name:setText(string.format(lang"translate_1774",h.
-name,f))a.label_gift_des:setText(h.des)else a.panel_gold_gift:setVisible(false)end end end end _B(_M,"updateDes",7888)end)_R(
+name,f))a.label_gift_des:setText(h.des)else a.panel_gold_gift:setVisible(false)end end end end function _sendQuickGoldRpc(a,b)return a._proxy:sendToGoldPet(a.arm,b)end _B(_M,"updateDes",7888)end)_R(
 "game/modules/armGold/SpiritGoldPanel",function(...)module(...,_SU"BasePanel",_PS)BaseItemSlot=_RU"slot.BaseItemSlot"
 BaseItemBigIcon=_RS"itemIcon.BaseItemBigIcon"SpiritProxy=_RM"heroSpirit.SpiritProxy"UIEffectUtil=_RU"UIEffectUtil"
 SpiritItemIcon=_RS"itemIcon.SpiritItemIcon"SpiritUtil=_RM"heroSpirit.SpiritUtil"_B(_M,"ctor",6260,"clear",1679)function
@@ -318,7 +318,7 @@ dbItem.quality))a._lb_name:setColor(b)local c=g.qualityColourConst.getQualityNam
 setText(string.format("%s",a.arm["dbItem"]["item_class"]))a._lb_quality:setText(string.format(lang("arm_19"),c))a._lb_quality
 :setColor(b)end end local c=nil if(a.is_level_up)then c=function()a.select_level=a.arm["gold_level"]+1 a:playUpLevelEffect(b)
 end else c=function()a.select_level=a.arm["gold_level"]+1 a:playUpRankEffect(function()a:showUpGoldOkPanel()b()end)end end if
-a._proxy:sendToGoldTreasure(a.arm,c)then a:setCanOperate(false)end end _B(_M,"getName",493)end)_R(
+a._proxy:sendToGoldTreasure(a.arm,c)then a:setCanOperate(false)end end function _sendQuickGoldRpc(a,b)return a._proxy:sendToGoldTreasure(a.arm,b)end _B(_M,"getName",493)end)_R(
 "game/modules/armGold/component/ArmGoldAttrItemAttr",function(...)module(...,_SU"BaseUI",_PS)ArmGoldUtil=_RM
 "armGold.ArmGoldUtil"_B(_M,"ctor",152,"initLayout",3895)function setData(a,b)local c=a.panel:getSize()a.data=b a.panel:
 getUIByName("Label_layer_before"):setText(string.format(lang("translate_1776"),b["rank"]-1))a.panel:getUIByName(

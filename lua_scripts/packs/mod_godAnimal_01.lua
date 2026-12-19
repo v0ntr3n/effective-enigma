@@ -710,7 +710,7 @@ a:createTabSound())a.pl_star=a.panel:getUIByName("Panel_star")a.pl_starNext=a.pa
 string.format("label_attrName%s",b)]=a.panel:getUIByName(string.format("Label_att_name%s",b))a[string.format(
 "label_att_old%s",b)]=a.panel:getUIByName(string.format("Label_att_old%s",b))a[string.format("label_att_new%s",b)]=a.panel:getUIByName(
 string.format("Label_att_new%s",b))a[string.format("image_point%s",b)]=a.panel:getUIByName(string.format("Image_point%s",
-b))end a.button_starUp=a.panel:getUIByName("Button_starUp")a.button_starUp:enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true)
+b))end a.button_starUp=a.panel:getUIByName("Button_starUp")a.button_starUp:enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true)if a.button_starUp and a.button_starUp.clone then local qb=a.button_starUp:clone()local px,py=a.button_starUp:getPosition()a.button_starUp:setPosition(ccp(px-95,py))qb:setName("Button_quickStarUp")qb:setPosition(ccp(px+95,py))qb:setTitleText("Tăng nhanh")qb:enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true)qb:addTouchEventListener(function(_,et)if et==TOUCH_EVENT_ENDED then a:onQuickStarUp()end end)a.button_starUp:getParent():addChild(qb,10)a.btn_quickStarUp=qb end
 a:initSlot()a.star1=PetAdvanceStarView:new()a.star2=PetAdvanceStarView:new()a.star1:regUI(a.pl_star,180,nil,-12,nil,30,
 30)a.star2:regUI(a.pl_starNext,180,nil,-12,nil,30,30)end function createEventTable(a)local b={}b["Button_starUp"]=
 function()a:onButtonStarUp()end b["Image_frame1"]=function()a:onTouchSlot1()end b["Image_frame2"]=function()a:onTouchSlot2()
@@ -755,8 +755,8 @@ true)q:setVisible(true)local r=l[m]local s=k[m]if r then local t=g.databaseManag
 "star_need_level"][c]))end local v,w=b.angry_atk[a.item.star_level+1],b.angry_atk[a.item.star_level+2]if v~=w then a.image_skill:setVisible(
 true)local x=g.databaseManager.skillReader:getRowById(w)a.label_skillName:setText(x.name)else a.image_skill:setVisible(
 false)end end _B(_M,"updateCopper",5567)function onButtonStarUp(a)if(a.proxy:getCanStarUp(a.item,true)==false)then
-return end a.proxy:starUp(a.item,a.cost_copper)end function onStarUp(a,b)ret=b.data a:updateValue()a.godAnimalMainPanel:updateGodAnimalAdvanceStarView()
-a.godAnimalMainPanel:playFlashEffect()a.godAnimalMainPanel:updateRedPointById(3)g.moduleManager.open(g.panelNameConst.godAnimalStarOkPanel,{
+return end a.proxy:starUp(a.item,a.cost_copper)end function onQuickStarUp(a)if a._quickStarUp then return end if not a.item or a.item.star_level>=a.item:getStarMax()then return end if a.proxy:getCanStarUp(a.item,true)==false then return end a._quickStarUp=true a._quickStarUpSteps=0 a.proxy:starUp(a.item,a.cost_copper)end function onStarUp(a,b)ret=b.data a:updateValue()a.godAnimalMainPanel:updateGodAnimalAdvanceStarView()
+a.godAnimalMainPanel:playFlashEffect()a.godAnimalMainPanel:updateRedPointById(3)if a._quickStarUp then a._quickStarUpSteps=(a._quickStarUpSteps or 0)+1 if not tolua.isnull(a.panel)and a.item and a.item.star_level<a.item:getStarMax()and a._quickStarUpSteps<50 and a.proxy:getCanStarUp(a.item,false)then a.proxy:starUp(a.item,a.cost_copper)return end local n=a._quickStarUpSteps or 0 a._quickStarUp=false if n>0 then g.alertSuspend:showAlert("Đã tăng sao nhanh +"..n.." bậc!")end return end g.moduleManager.open(g.panelNameConst.godAnimalStarOkPanel,{
 item=a.item})end _B(_M,"onTouchSlot1",2928,"onTouchSlot2",2929)function initSlot(a)local b=GodAnimalProgressItemSlot:new()
 local c=a.panel:getUIByName("Image_frame1")b:regUi(c)a["slot_1"]=b local d=GodAnimalProgressItemSlot:new()local e=a.panel:getUIByName(
 "Image_frame2")d:regUi(e)a["slot_2"]=d end _B(_M,"dispose",4428)end)_R(

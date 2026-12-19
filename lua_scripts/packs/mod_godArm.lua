@@ -876,7 +876,7 @@ addTouchBeginSoundMap(a:createTabSound())a.panel:getUIByName("Panel_1"):setTouch
 panel_effect_bg=a.panel:getUIByName("Panel_efect_bg")a.lb_armtype=a.panel:getUIByName("Label_rank")a.panel_red_gold_effect=a.
 panel:getUIByName("Panel_red_gold_effect")a.panel_cost_item1=a.panel:getUIByName("Panel_item1")a.lb_cost_item1=a.panel:
 getUIByName("Label_num1")a.panel_cost_item2=a.panel:getUIByName("Panel_item2")a.panel_cost_item2:setVisible(false)a.
-lb_cost_item2=a.panel:getUIByName("Label_num2")a.button_achievement=a.panel:getUIByName("Button_achievement_finish")a.
+lb_cost_item2=a.panel:getUIByName("Label_num2")a.button_achievement=a.panel:getUIByName("Button_achievement_finish")if a.button_achievement and a.button_achievement.clone then local qb=a.button_achievement:clone()local px,py=a.button_achievement:getPosition()a.button_achievement:setPosition(ccp(px-95,py))qb:setName("Button_quickGold")qb:setPosition(ccp(px+95,py))qb:setTitleText("Tăng nhanh")qb:enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true)qb:addTouchEventListener(function(_,et)if et==TOUCH_EVENT_ENDED then a:onQuickGold()end end)a.button_achievement:getParent():addChild(qb,10)a.btn_quickGold=qb end a.
 image_achievement_finish_red=a.panel:getUIByName("Image_achievement_finish_red")a.button_yulan=a.panel:getUIByName(
 "Button_yulan")a.panel_talent=a.panel:getUIByName("Panel_awake_gift")a.lb_talent_name=a.panel:getUIByName("Label_gift_name")a
 .lb_talent_des=a.panel:getUIByName("Label_gift_des")a.label_level_before=a.panel:getUIByName("Label_level_before")a.
@@ -895,7 +895,7 @@ new()e:addChild(f,0)a.red_jie_list[d]={panel=e,item=f}end a.panel_gold_jie=a.pan
 function createTabSound(a)local b={}b["Button_achievement_finish"]=g.soundConst.SOUND_UI_NORMAL_CLICK b["Button_yulan"]=g.
 soundConst.SOUND_UI_NORMAL_CLICK return b end function onButtonAchievement(a)local b=function(b)if not b then a:
 playRankUpEffect()end a:update(a.item)end if a.item["dbItem"]["quality"]>=6 then if a.proxy:getCanToGold(a.item,true)then a.
-proxy:godArmToGold(a.item,b)end else if a.proxy:getCanToRed(a.item,true)then a.proxy:godArmToRed(a.item,b)end end end
+proxy:godArmToGold(a.item,b)end else if a.proxy:getCanToRed(a.item,true)then a.proxy:godArmToRed(a.item,b)end end end function onQuickGold(a)if a._quickGold then return end if not a.item then return end a._quickGold=true a._quickGoldSteps=0 local function done()local n=a._quickGoldSteps or 0 a._quickGold=false if not tolua.isnull(a.panel)then a:update(a.item)end if n>0 then g.alertSuspend:showAlert("Đã tăng cấp nhanh +"..n.." bậc!")end end local function step()if tolua.isnull(a.panel)or not a.item or a._quickGoldSteps>=50 then done()return end local tip=(a._quickGoldSteps==0)local cb=function()a._quickGoldSteps=(a._quickGoldSteps or 0)+1 if not tolua.isnull(a.panel)then a:update(a.item)end step()end if a.item["dbItem"]["quality"]>=6 then if a.proxy:getCanToGold(a.item,tip)then a.proxy:godArmToGold(a.item,cb)else done()end else if a.proxy:getCanToRed(a.item,tip)then a.proxy:godArmToRed(a.item,cb)else done()end end end step()end
 function onButtonPreview(a)g.moduleManager.open(g.panelNameConst.godArmGoldPreviewPanel,a.item)end function onPanelLevel(a,b)
 if a.item:getGoldRank()+1>=b then return end a.select_level=b a:updateJieItem()end _B(_M,"setItem",708)function update(a,b)a.
 item=b if a.item["dbItem"]["quality"]>=6 then a.select_level=a.item:getGoldRank()+1 else a.select_level=a.item:getRedRank()+1

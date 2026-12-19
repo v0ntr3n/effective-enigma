@@ -286,7 +286,7 @@ addLabelStroke(a.label_attr_all)for d=1,6 do a["panel_rank"..d]=a._panel:getUIBy
 a:_initModeExtraUI()if a._rankEffectName then local e=a._rankEffectPos or ccp(70,70)local f=a._rankEffectScale or 1 for
 h=1,a.heroInfo[a._rankField]do a.UIEffectUtil:playArmature(a._rankEffectName,nil,e,1,a["panel_rank"..h],0,nil,nil,f)end
 end else a.panel_gold_gift=a._panel:getUIByName("Panel_awake_gift")a.label_gift_name=a._panel:getUIByName(
-"Label_gift_name")a.label_gift_des=a._panel:getUIByName("Label_gift_des")a:_initModeExtraUI()end end _B(_M,
+"Label_gift_name")a.label_gift_des=a._panel:getUIByName("Label_gift_des")a:_initModeExtraUI()end local qbSrc=(a._heroMode=="ctg")and a.panel_bottle or a._btn_complete if qbSrc and qbSrc.clone then local qb=qbSrc:clone()local px,py=qbSrc:getPosition()qbSrc:setPosition(ccp(px-95,py))qb:setName("Button_quickTier")qb:setPosition(ccp(px+95,py))qb:setTitleText("Tăng nhanh")qb:enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true)qb:addTouchEventListener(function(_,et)if et==TOUCH_EVENT_ENDED then a:onQuickTierUp()end end)qbSrc:getParent():addChild(qb,10)qb:setVisible(false)a.btn_quickTier=qb end end _B(_M,
 "_initModeExtraUI",2,"initBottle",6960,"setSmokeScale",3731,"updateSmoke",7211)function hideUI(a)a.select_level=a.
 heroInfo[a._levelField]+1 a:initSlot()if a._heroMode~="ctg"then a:initJieItem()end a:updateMaterials()a:updateValue()if
 a._heroMode~="ctg"then a:updateJieItem()end end _B(_M,"reOpen",827)function showFinished(a)super.showFinished(a)if a.
@@ -373,7 +373,7 @@ databaseManager.affixReader:getName(s))local v=e[s]if v then a["label_attr_befor
 affixReader:getShowValue(s,v))else a["label_attr_before"..p]:setText("0")end end r:setVisible(true)else a[
 "label_attr_name"..p]:setText("")a["label_attr_before"..p]:setText("")a["label_attr_after"..p]:setText("")r:setVisible(
 false)end end end function updateDes(a)local b=function(b)if a._setCanUpMethod and a[a._setCanUpMethod]then a[a.
-_setCanUpMethod](a,b)else a._btn_complete:setVisible(b)end end if a:_isTierMax()then a.label_gold_condition:setText(
+_setCanUpMethod](a,b)else a._btn_complete:setVisible(b)end if a.btn_quickTier then a.btn_quickTier:setVisible(b)end end if a:_isTierMax()then a.label_gold_condition:setText(
 lang(a._condMaxLangKey))b(false)if a._img_manjie then a._img_manjie:setVisible(true)end else local c=a._prereqMaxMethod
 or"isDarkGoldMax"if a.heroInfo[c](a.heroInfo)then if a.select_level>a.heroInfo[a._levelField]+1 then b(false)elseif a:
 _checkEvolveLimit(b)then a.label_gold_condition:setText("")b(true)end else a.label_gold_condition:setText(lang(a.
@@ -388,7 +388,7 @@ _amature=nil end if a._jieHintEffectName then a._amature=a.UIEffectUtil:playArma
 d],1,a["panel_rank"..(a.heroInfo[a._rankField]+1)],5)a._amature:setAnchorPoint(ccp(1,1))a._amature:setRotation(d*45+90)
 elseif e.setChosen then e:setChosen(false)e:setChosen(true,d)end else e:setData({},d)e:setImageBallGray(true,d)end end
 end function onBagChange(a)a:updateMaterials()if a._bagChangeSyncOperate then a:setCanOperate(a.isCanOperate)end end
-function setCanOperate(a,b)if a._simpleOperate then a._btn_complete:setTouchEnabled(b)return end if b==nil then return
+function setCanOperate(a,b)if a.btn_quickTier and b~=nil then a.btn_quickTier:setTouchEnabled(b)end if a._simpleOperate then a._btn_complete:setTouchEnabled(b)return end if b==nil then return
 end a.isCanOperate=b if a._hasBottle and a._btn_complete then a._btn_complete:setTouchEnabled(b)end if a.button_back
 then a.button_back:setTouchEnabled(b)end if a.panel_bottle then a.panel_bottle:setTouchEnabled(b)end end function
 playUpLevelEffect(a,b)local c=a.heroInfo[a._levelField]local d=a.heroInfo[a._rankField]local e=(c==0)and a["panel_rank"
@@ -417,7 +417,7 @@ isCanOperate)end end local d if a.is_level_up then d=function()a.select_level=a.
 playUpLevelEffect(c)end else d=function()a.select_level=a.heroInfo[a._levelField]+1 a:playUpRankEffect(function()if a.
 _showOkMethod and a[a._showOkMethod]then a[a._showOkMethod](a)else a:_showUpTierOkPanel()end c(true)end)end end if a.
 _proxy[a._sendUpMethod](a._proxy,a.heroInfo,d)then a:setCanOperate(false)elseif not a._simpleOperate then a:
-setCanOperate(true)end end function _openItemGuideByCostKey(a,b)local c=a:_getCurReaderId()if c then local d=a:
+setCanOperate(true)end end function onQuickTierUp(a)if a._quickTier then return end if not a.heroInfo or a:_isTierMax()then return end a._quickTier=true a._quickTierSteps=0 a:setCanOperate(false)local function done()local n=a._quickTierSteps or 0 a._quickTier=false if not tolua.isnull(a._panel)then a:setCanOperate(true)a.select_level=a.heroInfo[a._levelField]+1 a:updateValue()if a._heroMode~="ctg"then a:updateJieItem()end if a._heroMode=="ctg"then a:updateLihuiSprite(true)else a:updateLihuiSprite()end if a._refreshMaterialsAfterUp~=false then a:updateMaterials()end end if n>0 then g.alertSuspend:showAlert("Đã tăng cấp nhanh +"..n.." bậc!")end end local function step()if tolua.isnull(a._panel)or not a.heroInfo or a:_isTierMax()or a._quickTierSteps>=50 then done()return end a.select_level=a.heroInfo[a._levelField]+1 if a._open2RecordField and a._open3RecordField then local b=a:_getCurReaderId()if a.heroInfo.record[a._open2RecordField]==1 and a.heroInfo.record[a._open3RecordField]<b then if a._quickTierSteps==0 then g.alertSuspend:showAlert(lang("ui_666"))end done()return end end local ok=a._proxy[a._sendUpMethod](a._proxy,a.heroInfo,function()a._quickTierSteps=(a._quickTierSteps or 0)+1 if not tolua.isnull(a._panel)then a.select_level=a.heroInfo[a._levelField]+1 a:updateValue()if a._heroMode~="ctg"then a:updateJieItem()end if a._refreshMaterialsAfterUp~=false then a:updateMaterials()end end step()end)if not ok then done()end end step()end function _openItemGuideByCostKey(a,b)local c=a:_getCurReaderId()if c then local d=a:
 _getUpReaderRow(c)local e=d[b]or{}if e[1]and e[1][2]and(a._heroMode=="ctg"or e[1][1]==g.priceTypeConst.ITEM)then g.
 moduleManager.open(g.panelNameConst.bagGuidePanel,{type="item",data=e[1][2]})end end end function onPanelItem1(a)a:
 _openItemGuideByCostKey("cost1")end function onPanelItem2(a)a:_openItemGuideByCostKey("cost2")end function onPanelAttr(a
@@ -502,7 +502,7 @@ _panel:getUIByName("Image_heartbg3_stone"..f)a["image_rankIcon3"..f]=a._panel:ge
 _floatPanelThree then a.UIEffectUtil:playFloat(a.panelThree,ccp(0,-5),ccp(0,5),2)end end if a._rankEffectName then local
 h=a._rankEffectPos or ccp(70,70)local i=a._rankEffectScale or 1 for j=1,a.arm[a._rankField]do a.UIEffectUtil:
 playArmature(a._rankEffectName,nil,h,1,a["panel_rank"..j],0,nil,nil,i)end end if a._bgEffectName and a.panelBgEffect
-then a.UIEffectUtil:playArmature(a._bgEffectName,nil,ccp(362,247),1,a.panelBgEffect)end end end _B(_M,"_initCtgExtraUI",
+then a.UIEffectUtil:playArmature(a._bgEffectName,nil,ccp(362,247),1,a.panelBgEffect)end end local qbSrc=(a._tierMode=="ctg")and a.panel_bottle or a._btn_complete if qbSrc and qbSrc.clone then local qb=qbSrc:clone()local px,py=qbSrc:getPosition()qbSrc:setPosition(ccp(px-95,py))qb:setName("Button_quickTier")qb:setPosition(ccp(px+95,py))qb:setTitleText("Tăng nhanh")qb:enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true)qb:addTouchEventListener(function(_,et)if et==TOUCH_EVENT_ENDED then a:onQuickTierUp()end end)qbSrc:getParent():addChild(qb,10)qb:setVisible(false)a.btn_quickTier=qb end end _B(_M,"_initCtgExtraUI",
 2,"_initDarkGoldLayout",2,"initBottle",6960)function initSuitStar(a)a.starOn1=a._panel:getUIByName("Image_skill_light_1"
 )a.starOff1=a._panel:getUIByName("Image_skill_dark_1")a.starOn2=a._panel:getUIByName("Image_skill_light_2")a.starOff2=a.
 _panel:getUIByName("Image_skill_dark_2")a:updateSuitSkillStar()end function updateSuitSkillStar(a)local b=a.
@@ -565,7 +565,7 @@ false)a._lb_copper:setVisible(false)end else a.panel_item1:setVisible(false)a.la
 setVisible(false)a.label_num2:setVisible(false)a._img_copper:setVisible(false)a._lb_copper:setVisible(false)end if a.
 select_level==a.arm[a._levelField]+1 then if a.is_less then a._btn_complete:setTitleText(lang("ui_203"))else a.
 _btn_complete:setTitleText(lang(a._upBtnLangKey or"ui_3399"))end end a:_callSetCanUp(true)end function _callSetCanUp(a,b
-)if a._setCanUpMethod and a[a._setCanUpMethod]then a[a._setCanUpMethod](a,b)else a:_setCanTierUp(b)end end function
+)if a._setCanUpMethod and a[a._setCanUpMethod]then a[a._setCanUpMethod](a,b)else a:_setCanTierUp(b)end if a.btn_quickTier then a.btn_quickTier:setVisible(b)end end function
 _setCanTierUp(a,b)if a._tierMode=="purple"then if b then local c=g.mainData.userdata.currentConfig[a._configNumKey]local
 d=a.select_level==c[2]a._btn_complete:setVisible(d)a.panel_item1:setVisible(d)a.panel_item2:setVisible(d)if a.
 panel_item3 then a.panel_item3:setVisible(not d)end a.image_itemBg:setVisible(d)a.panel_bottle:setVisible(not d)a.
@@ -641,7 +641,7 @@ removeFromParentAndCleanup(true)end if a._jieHintEffectName and e then a._amatur
 _jieHintEffectName,nil,POSITION8[d],1,a["panel_rank"..(a.arm[a._rankField]+1)],5)a._amature:setAnchorPoint(ccp(1,1))a.
 _amature:setRotation(d*45+90)elseif e and e.setChosen then e:setChosen(false)e:setChosen(true,d)end elseif e then e:
 setData({},d)e:setImageBallGray(true,d)end end end end function onBagChange(a)a:updateMaterials()if a._tierMode~=
-"dark_gold"then a:setCanOperate(a.isCanOperate)end end function setCanOperate(a,b)if a._tierMode=="dark_gold"then local
+"dark_gold"then a:setCanOperate(a.isCanOperate)end end function setCanOperate(a,b)if a.btn_quickTier and b~=nil then a.btn_quickTier:setTouchEnabled(b)end if a._tierMode=="dark_gold"then local
 c=a._btn_darkGold or a._btn_gold if c then c:setTouchEnabled(b)end return end if b==nil then return end a.isCanOperate=b
 if a._tierMode=="purple"and a._btn_complete then a._btn_complete:setTouchEnabled(b)end if a.button_back then a.
 button_back:setTouchEnabled(b)end if a.panel_bottle then a.panel_bottle:setTouchEnabled(b)end end function
@@ -672,7 +672,7 @@ updateJieItem()end a:updateLihuiSprite(b)a:updateMaterials()a:setCanOperate(a.is
 then c=function()a.select_level=a.arm[a._levelField]+1 a:playUpLevelEffect(b)end else c=function()a.select_level=a.arm[a
 ._levelField]+1 a:playUpRankEffect(function()if a._showOkMethod and a[a._showOkMethod]then a[a._showOkMethod](a)else a:
 _showUpTierOkPanel()end b(true)end)end end if a._proxy[a._sendUpMethod](a._proxy,a.arm,c)then a:setCanOperate(false)else
-a:setCanOperate(true)end end function _getGuideItemId(a,b)local c=g.mainData.userdata.currentConfig[a._configNumKey]
+a:setCanOperate(true)end end function onQuickTierUp(a)if a._quickTier then return end if not a.arm or a:_isTierMax()then return end a._quickTier=true a._quickTierSteps=0 a:setCanOperate(false)local function done()local n=a._quickTierSteps or 0 a._quickTier=false if not tolua.isnull(a._panel)then a:setCanOperate(true)a.select_level=a.arm[a._levelField]+1 a:updateValue()if a._tierMode=="purple"then a:updateJieItem()end a:updateLihuiSprite(true)a:updateMaterials()end if n>0 then g.alertSuspend:showAlert("Đã tăng cấp nhanh +"..n.." bậc!")end end local function step()if tolua.isnull(a._panel)or not a.arm or a:_isTierMax()or a._quickTierSteps>=50 then done()return end a.select_level=a.arm[a._levelField]+1 local ok=a._proxy[a._sendUpMethod](a._proxy,a.arm,function()a._quickTierSteps=(a._quickTierSteps or 0)+1 if not tolua.isnull(a._panel)then a.select_level=a.arm[a._levelField]+1 a:updateValue()if a._tierMode=="purple"then a:updateJieItem()end a:updateMaterials()end step()end)if not ok then done()end end step()end function _getGuideItemId(a,b)local c=g.mainData.userdata.currentConfig[a._configNumKey]
 local d=a.arm[a._rankField]*c[2]+a.select_level local e,f,h=a:_resolveMaterialsSpec(d)return(b==1)and e or h end
 function onPanelItem1(a)local b=a:_getGuideItemId(1)if b then g.moduleManager.open(g.panelNameConst.bagGuidePanel,{type=
 "item",data=b})end end function onPanelItem2(a)local b=a:_getGuideItemId(2)if b then g.moduleManager.open(g.
@@ -711,7 +711,7 @@ setVisible(not e)if c.togglePanelItem4 and a.panel_item4 then a.panel_item4:setV
 setVisible(false)a.panel_item1:setVisible(false)a.panel_item2:setVisible(false)if c.togglePanelItem4 and a.panel_item4
 then a.panel_item4:setVisible(false)end a.image_itemBg:setVisible(false)a.panel_bottle:setVisible(false)a.label_num3:
 setVisible(false)if c.hideCopperOnCannotUp then if a.item2Bg then a.item2Bg:setVisible(false)end a._lb_copper:
-setVisible(false)a._img_copper:setVisible(false)if a.coinBg then a.coinBg:setVisible(false)end end end end local
+setVisible(false)a._img_copper:setVisible(false)if a.coinBg then a.coinBg:setVisible(false)end end end if a.btn_quickTier then a.btn_quickTier:setVisible(b)end end local
 function _showUpTierOkPanel(a)local b=a._tierCfg local c={}c["arm"]=a.arm c["attr_before"]=a.attrMap_before_temp c[
 "attr_after"]=a.attrMap_after_temp c["id_before"]=a.arm["dbItem"][b.beforeIdField]or a.arm["dbItem"]["id"]if b.
 formationMaxCallback and a.arm.formationPos then c["callback"]=function()if a.arm[b.isMaxMethod](a.arm)then local c=a.
@@ -799,7 +799,7 @@ string.format("%sarmColorGold/%s.png",g.resPathConst.Icon,a.arm.dbItem.piece_pic
 playRankEffectOnInit and b.rankEffectName then local f=b.rankEffectPos for h=1,a.arm[b.rankField]do local i=a[
 "panel_rank"..h]c:playArmature(b.rankEffectName,nil,ccp(f[1],f[2]),1,i,0,nil,nil,b.rankEffectScale)end end if b.
 bgEffectName and a.panelBgEffect then local j=b.bgEffectPos c:playArmature(b.bgEffectName,nil,ccp(j[1],j[2]),1,a.
-panelBgEffect)end end function hideUI(a)local b=a._tierCfg a.select_level=a.arm[b.levelField]+1 a:initSlot()a:
+panelBgEffect)end if a.panel_bottle and a.panel_bottle.clone then local qb=a.panel_bottle:clone()local px,py=a.panel_bottle:getPosition()a.panel_bottle:setPosition(ccp(px-95,py))qb:setName("Button_quickTier")qb:setPosition(ccp(px+95,py))qb:setTitleText("Tăng nhanh")qb:enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true)qb:addTouchEventListener(function(_,et)if et==TOUCH_EVENT_ENDED then a:onQuickTierUp()end end)a.panel_bottle:getParent():addChild(qb,10)qb:setVisible(false)a.btn_quickTier=qb end end function onQuickTierUp(a)if a._quickTier then return end local b=a._tierCfg if not a.arm or a.arm[b.isMaxMethod](a.arm)then return end a._quickTier=true a._quickTierSteps=0 a:setCanOperate(false)local function done()local n=a._quickTierSteps or 0 a._quickTier=false if not tolua.isnull(a._panel)then a:setCanOperate(true)a.select_level=a.arm[b.levelField]+1 a:updateValue()a:updateLihuiSprite(true)a:updateMaterials()end if n>0 then g.alertSuspend:showAlert("Đã tăng cấp nhanh +"..n.." bậc!")end end local function step()if tolua.isnull(a._panel)or not a.arm or a.arm[b.isMaxMethod](a.arm)or a._quickTierSteps>=50 then done()return end a.select_level=a.arm[b.levelField]+1 local ok=a._proxy[b.rpcMethodName](a._proxy,a.arm,function()a._quickTierSteps=(a._quickTierSteps or 0)+1 if not tolua.isnull(a._panel)then a.select_level=a.arm[b.levelField]+1 a:updateValue()a:updateMaterials()end step()end)if not ok then done()end end step()end function hideUI(a)local b=a._tierCfg a.select_level=a.arm[b.levelField]+1 a:initSlot()a:
 updateMaterials()a:updateValue()end _B(_M,"reOpen",827,"showFinished",1030,"initSlot",4345)function addArmBg(a)local b=a
 ._tierCfg a.armBg=a.BaseItemBigIcon:new()a.armBg:setItemInfo(a.arm)if b.armBgAnchor then a.armBg:setAnchorPoint(ccp(b.
 armBgAnchor[1],b.armBgAnchor[2]))end if b.armBgPos then a.armBg:setPosition(ccp(b.armBgPos[1],b.armBgPos[2]))end a.
