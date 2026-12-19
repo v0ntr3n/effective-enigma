@@ -71,6 +71,12 @@ pub(crate) fn p13_extract_combat_team_and_dto(
     Vec<gserver_gameplay::battle_copy::CombatUnit>,
     gserver_gameplay::protocol::DtoValue,
 ) {
+    gserver_gameplay::battle_copy::cache_player_battle_companions_from_profile_for_uid(
+        target_uid, prof,
+    );
+    if prof.uid != target_uid {
+        gserver_gameplay::battle_copy::cache_player_battle_companions_from_profile(prof);
+    }
     if let Some(gp) = ctx
         .gameplay
         .players_map(ctx.is_tm)

@@ -1,3 +1,4 @@
+use super::companions::{cached_player_battle_companions, BattleTeamCompanions};
 use super::star_eval::BattleStarTelemetry;
 use std::collections::{BTreeMap, HashMap};
 use std::io::{Read, Write};
@@ -1315,6 +1316,33 @@ pub fn build_attack_server_dto_with_extra(
     drops: &[RewardEntry],
     extra_monsters: BTreeMap<String, DtoValue>,
 ) -> DtoValue {
+    build_attack_server_dto_with_companions(
+        brid,
+        is_pvp,
+        team1_units,
+        team2_units,
+        user1_dto,
+        user2_dto,
+        drops,
+        extra_monsters,
+        None,
+        None,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn build_attack_server_dto_with_companions(
+    brid: u64,
+    is_pvp: bool,
+    team1_units: &[CombatUnit],
+    team2_units: &[CombatUnit],
+    user1_dto: DtoValue,
+    user2_dto: DtoValue,
+    drops: &[RewardEntry],
+    extra_monsters: BTreeMap<String, DtoValue>,
+    team1_companions: Option<&BattleTeamCompanions>,
+    team2_companions: Option<&BattleTeamCompanions>,
+) -> DtoValue {
     if teams_have_disjoint_nonzero_hids(team1_units, team2_units) {
         build_attack_server_dto_sanitized(
             brid,
@@ -1325,6 +1353,8 @@ pub fn build_attack_server_dto_with_extra(
             user2_dto,
             drops,
             extra_monsters,
+            team1_companions,
+            team2_companions,
         )
     } else {
         let safe_team2 = ensure_disjoint_team_hids(team1_units, team2_units);
@@ -1337,8 +1367,17 @@ pub fn build_attack_server_dto_with_extra(
             user2_dto,
             drops,
             extra_monsters,
+            team1_companions,
+            team2_companions,
         )
     }
+}
+
+fn dto_user_uid(dto: &DtoValue) -> u64 {
+    dto.as_map()
+        .and_then(|m| m.get("uid"))
+        .and_then(DtoValue::as_u64)
+        .unwrap_or(0)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1351,43 +1390,76 @@ fn build_attack_server_dto_sanitized(
     user2_dto: DtoValue,
     drops: &[RewardEntry],
     extra_monsters: BTreeMap<String, DtoValue>,
+    team1_companions: Option<&BattleTeamCompanions>,
+    team2_companions: Option<&BattleTeamCompanions>,
 ) -> DtoValue {
-    let build_team_dto = |units: &[CombatUnit]| {
-        let mut arr_hero = BTreeMap::new();
-        for (i, u) in units.iter().enumerate() {
-            arr_hero.insert((i + 1).to_string(), u.to_unit_dto());
-        }
-        let mut m = BTreeMap::new();
-        for (k, v) in [
-            ("curRage", 0u32),
-            ("rageMax", 100u32),
-            ("morale", 0u32),
-            ("purpleGold_morale", 0u32),
-            ("jobLv", 0u32),
-        ] {
-            m.insert(k.to_owned(), DtoValue::from(v));
-        }
-        for k in [
-            "jobAttrs",
-            "arrGodAnimalInfo",
-            "arrGodAnimalSkill",
-            "arrTopAnimalInfo",
-            "arrTopAnimalSkill",
-            "schemeSkill",
-            "militarySkill",
-        ] {
-            m.insert(k.to_owned(), DtoValue::Map(BTreeMap::new()));
-        }
-        m.insert("arrHero".into(), DtoValue::Map(arr_hero));
-        m.insert("beautySkill".into(), DtoValue::Array(Vec::new()));
-        DtoValue::Map(m)
+    let cached_t1 = if team1_companions.is_none() {
+        cached_player_battle_companions(dto_user_uid(&user1_dto))
+    } else {
+        None
     };
+    let cached_t2 = if team2_companions.is_none() && is_pvp {
+        cached_player_battle_companions(dto_user_uid(&user2_dto))
+    } else {
+        None
+    };
+    let eff_t1_comp = team1_companions.or(cached_t1.as_ref());
+    let eff_t2_comp = team2_companions.or(cached_t2.as_ref());
+
+    let mut existing_hids = Vec::with_capacity(team1_units.len() + safe_team2.len());
+    for u in team1_units {
+        existing_hids.push(u.hid);
+    }
+    for u in safe_team2 {
+        existing_hids.push(u.hid);
+    }
+
+    let build_team_dto =
+        |units: &[CombatUnit], companions: Option<&BattleTeamCompanions>, team_idx: u8| {
+            let mut arr_hero = BTreeMap::new();
+            for (i, u) in units.iter().enumerate() {
+                arr_hero.insert((i + 1).to_string(), u.to_unit_dto());
+            }
+            let mut m = BTreeMap::new();
+            for (k, v) in [
+                ("curRage", 0u32),
+                ("rageMax", 100u32),
+                ("morale", 0u32),
+                ("purpleGold_morale", 0u32),
+                ("jobLv", 0u32),
+            ] {
+                m.insert(k.to_owned(), DtoValue::from(v));
+            }
+            for k in [
+                "jobAttrs",
+                "arrGodAnimalInfo",
+                "arrGodAnimalSkill",
+                "arrTopAnimalInfo",
+                "arrTopAnimalSkill",
+                "schemeSkill",
+                "militarySkill",
+            ] {
+                m.insert(k.to_owned(), DtoValue::Map(BTreeMap::new()));
+            }
+            m.insert("arrHero".into(), DtoValue::Map(arr_hero));
+            m.insert("beautySkill".into(), DtoValue::Array(Vec::new()));
+            if let Some(comp) = companions {
+                comp.apply_to_team_dto(&mut m, team_idx, &existing_hids);
+            }
+            DtoValue::Map(m)
+        };
 
     let battle_info = DtoValue::map([
         ("isPVP", DtoValue::from(u32::from(is_pvp))),
         ("replaceInfo", DtoValue::array([DtoValue::from(0u32)])),
-        ("arrTeam1", DtoValue::array([build_team_dto(team1_units)])),
-        ("arrTeam2", DtoValue::array([build_team_dto(safe_team2)])),
+        (
+            "arrTeam1",
+            DtoValue::array([build_team_dto(team1_units, eff_t1_comp, 1)]),
+        ),
+        (
+            "arrTeam2",
+            DtoValue::array([build_team_dto(safe_team2, eff_t2_comp, 2)]),
+        ),
         ("extraMonster", DtoValue::Map(extra_monsters)),
         ("skillRate", DtoValue::Map(BTreeMap::new())),
     ]);
@@ -1701,6 +1773,8 @@ pub fn simulate_battle_with_extra(
         user2_dto,
         drops,
         extra_monsters,
+        None,
+        None,
     );
 
     let mut t1 = Vec::with_capacity(initial_team1.len());

@@ -537,10 +537,10 @@ _titleHeight=50 _B(_M,"createInstance",199,"ctor",1753)function init(a)a.panel=g
 panel_title=a.panel:getUIByName("Panel_title")a.img_title=a.panel:getUIByName("Image_title")a.label_num=a.panel:getUIByName(
 "Label_att_num")a.panel_hunli=a.panel:getUIByName("Panel_hunli")a:addChild(a.panel)a:setSize(a.panel:getSize())a.panel:
 addEvent(a:createEventTable())a.panel:addTouchBeginSoundMap(a:createTabSound())end _B(_M,"setData",8140)function
-getXilianNum(a,b)local c=0 if b then local d=g.databaseManager.hunshiInfoReader:getRowById(b["templateId"]).xilian_value
-local e=g.databaseManager.hunshiInfoReader:getRowById(b["templateId"]).xilian_point local f={}for h,i in pairs(d)do f[i]=e[h]
+getXilianNum(a,b)local c=0 if b then local row=g.databaseManager.hunshiInfoReader:getRowById(b["templateId"])local d=row and row.xilian_value or{}
+local e=row and row.xilian_point or{}local f={}for h,i in pairs(d)do f[i]=e[h]
 end if b.washAttr then local j=g.databaseManager.hunshiInfoReader:getXiLianValue(b["templateId"])for k,l in pairs(b.washAttr)
-do if l then if not g.util:tableIsNil(l)then local m,n=a:getItemQualityAndPer(l.attr_id,l.attr_num,j)c=c+f[m]end end end end
+do if l then if not g.util:tableIsNil(l)then local m,n=a:getItemQualityAndPer(l.attr_id,l.attr_num,j)c=c+(f[m]or 0)end end end end
 end return c end function getItemQualityAndPer(a,b,c,d)local e=1 local f=1 local h=g.databaseManager.hunshiXilianInfoReader:
 getRowById(b)for i,j in ipairs(d)do local k=h["value_"..j]if k then if c>=k[1]and c<=k[2]then e=i break end end end f=c/h.
 max_value*100 return e,f end function createLabel(a,b,c,d)local e=1 local f=CCLabelTTF:create("","",22)f:setColor(ccc3(0xce,

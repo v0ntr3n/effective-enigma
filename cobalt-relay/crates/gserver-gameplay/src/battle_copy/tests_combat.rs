@@ -372,4 +372,248 @@ mod unit_tests_combat {
             arena.build_other_formation_for_target("custom_pid_41002", &p1, &all_players, false);
         assert_eq!(f_dto.get("uid").and_then(DtoValue::as_u64), Some(p2.uid));
     }
+
+    #[test]
+    fn battle_team_dto_empty_companions_preserves_legacy_shape() {
+        let p = make_geared_lv_player(91_001, "EmptyCompUser", 1, 60);
+        let t1 = extract_player_combat_units(&p);
+        let t2 = build_stage_team2(100_101, 90_000_001, 10);
+        let u1 = build_user_battle_dto_with_utid(p.uid, &p.uname, p.utid, p.level, 0, 50_000, 0);
+        let u2 = build_user_battle_dto(0, "NPC", 10, 0, 10_000, 0);
+
+        let dto = build_attack_server_dto_with_companions(
+            888_001,
+            false,
+            &t1,
+            &t2,
+            u1,
+            u2,
+            &[],
+            BTreeMap::new(),
+            Some(&BattleTeamCompanions::default()),
+            None,
+        );
+        let team1 = &dto
+            .get("battleInfo")
+            .unwrap()
+            .get("arrTeam1")
+            .unwrap()
+            .as_array()
+            .unwrap()[0];
+        let t1_map = team1.as_map().unwrap();
+        assert!(t1_map["arrGodAnimalInfo"].as_map().unwrap().is_empty());
+        assert!(t1_map["arrGodAnimalSkill"].as_map().unwrap().is_empty());
+        assert!(t1_map["arrTopAnimalInfo"].as_map().unwrap().is_empty());
+        assert!(t1_map["arrTopAnimalSkill"].as_map().unwrap().is_empty());
+        assert!(!t1_map.contains_key("arrCounsellor"));
+        assert!(!t1_map.contains_key("arrGodAnimalAngerPer"));
+    }
+
+    #[test]
+    fn battle_team_dto_serializes_godanimal_topanimal_and_counsellor_companions() {
+        let p = make_geared_lv_player(91_002, "Uid50001Mirror", 13, 167);
+        let t1 = extract_player_combat_units(&p);
+        let t2 = build_stage_team2(100_101, 90_000_001, 10);
+        let u1 = build_user_battle_dto_with_utid(p.uid, &p.uname, p.utid, p.level, 16, 5_000_000, 1);
+        let u2 = build_user_battle_dto(0, "NPC", 10, 0, 10_000, 0);
+
+        let companions = BattleTeamCompanions {
+            god_animals: vec![
+                GodAnimalCompanion {
+                    slot: 1,
+                    item_template_id: 603_001,
+                    reinforce_level: 120,
+                    star_level: 6,
+                },
+                GodAnimalCompanion {
+                    slot: 2,
+                    item_template_id: 603_003,
+                    reinforce_level: 120,
+                    star_level: 7,
+                },
+                GodAnimalCompanion {
+                    slot: 3,
+                    item_template_id: 604_016,
+                    reinforce_level: 120,
+                    star_level: 0,
+                },
+                GodAnimalCompanion {
+                    slot: 4,
+                    item_template_id: 604_015,
+                    reinforce_level: 120,
+                    star_level: 2,
+                },
+            ],
+            top_animals: vec![
+                TopAnimalCompanion {
+                    slot: 1,
+                    item_template_id: 5_400_001,
+                    reinforce_level: 120,
+                    star_level: 7,
+                },
+                TopAnimalCompanion {
+                    slot: 2,
+                    item_template_id: 5_400_002,
+                    reinforce_level: 120,
+                    star_level: 7,
+                },
+            ],
+            counsellors: vec![CounsellorCompanion {
+                slot: 1,
+                item_id: 90_026_475,
+                item_template_id: 4_300_004,
+                progress_level: 100,
+                star_level: 50,
+                awake_level: 0,
+            }],
+        };
+
+        let dto = build_attack_server_dto_with_companions(
+            888_002,
+            false,
+            &t1,
+            &t2,
+            u1,
+            u2,
+            &[],
+            BTreeMap::new(),
+            Some(&companions),
+            None,
+        );
+        let team1 = dto
+            .get("battleInfo")
+            .unwrap()
+            .get("arrTeam1")
+            .unwrap()
+            .as_array()
+            .unwrap()[0]
+            .as_map()
+            .unwrap();
+
+        // 4 GodAnimals with matching info & skill keys ("1".."4")
+        let ga_info = team1["arrGodAnimalInfo"].as_map().unwrap();
+        let ga_skill = team1["arrGodAnimalSkill"].as_map().unwrap();
+        assert_eq!(ga_info.len(), 4);
+        assert_eq!(ga_skill.len(), 4);
+        assert_eq!(
+            ga_info["1"].get("item_template_id").and_then(DtoValue::as_u64),
+            Some(603_001)
+        );
+        assert!(ga_info["1"].get("finalAtk").and_then(DtoValue::as_i64).unwrap_or(0) > 0);
+        let ga1_skills = ga_skill["1"].as_array().unwrap();
+        assert_eq!(ga1_skills.len(), 2);
+        assert_eq!(ga1_skills[0].as_array().unwrap()[0].as_u64(), Some(10_030_101));
+        assert_eq!(ga1_skills[1].as_array().unwrap()[0].as_u64(), Some(10_030_108));
+        let ga3_skills = ga_skill["3"].as_array().unwrap();
+        assert_eq!(ga3_skills[0].as_array().unwrap()[0].as_u64(), Some(10_084_101));
+        assert_eq!(ga3_skills[1].as_array().unwrap()[0].as_u64(), Some(10_084_102));
+
+        // 2 TopAnimals + anger suppression
+        let ta_info = team1["arrTopAnimalInfo"].as_map().unwrap();
+        let ta_skill = team1["arrTopAnimalSkill"].as_map().unwrap();
+        let anger_per = team1["arrGodAnimalAngerPer"].as_map().unwrap();
+        assert_eq!(ta_info.len(), 2);
+        assert_eq!(ta_skill.len(), 2);
+        assert_eq!(
+            ta_info["1"].get("item_template_id").and_then(DtoValue::as_u64),
+            Some(5_400_001)
+        );
+        assert_eq!(
+            ta_skill["1"].as_array().unwrap()[0].as_array().unwrap()[0].as_u64(),
+            Some(23_003_001)
+        );
+        assert_eq!(
+            ta_skill["1"].as_array().unwrap()[1].as_array().unwrap()[0].as_u64(),
+            Some(23_003_009)
+        );
+        assert_eq!(anger_per["1"].as_u64(), Some(9_000));
+        assert_eq!(anger_per["2"].as_u64(), Some(9_000));
+
+        // 1 Counsellor (4300004 -> hero_id 10106, pos 17, skills 5910402 / 5910401)
+        let couns_map = team1["arrCounsellor"].as_map().unwrap();
+        assert_eq!(couns_map.len(), 1);
+        let c1 = couns_map["1"].as_map().unwrap();
+        assert_eq!(c1["htid"].as_u64(), Some(10_106));
+        assert_eq!(c1["position"].as_u64(), Some(17));
+        assert!(c1["maxHp"].as_i64().unwrap_or(0) > 0);
+        assert_eq!(c1["curHp"], c1["maxHp"]);
+        let c_hid = c1["hid"].as_u64().unwrap();
+        assert!(c_hid > 0);
+        assert!(!t1.iter().any(|u| u.hid == c_hid));
+        assert!(!t2.iter().any(|u| u.hid == c_hid));
+        let c_skills = c1["arrSkill"].as_array().unwrap();
+        assert_eq!(c_skills[0].as_array().unwrap()[0].as_u64(), Some(5_910_402));
+        assert_eq!(c_skills[1].as_array().unwrap()[0].as_u64(), Some(5_910_401));
+    }
+
+    #[test]
+    fn battle_companions_cache_populated_and_cleared_on_unequip() {
+        let uid = 91_003u64;
+        let comp = BattleTeamCompanions {
+            god_animals: vec![GodAnimalCompanion {
+                slot: 1,
+                item_template_id: 603_001,
+                reinforce_level: 50,
+                star_level: 3,
+            }],
+            top_animals: Vec::new(),
+            counsellors: Vec::new(),
+        };
+        cache_player_battle_companions(uid, comp.clone());
+        assert_eq!(cached_player_battle_companions(uid), Some(comp));
+
+        // build_attack_server_dto picks up cached companions automatically via user1_dto["uid"]
+        let p = make_geared_lv_player(uid, "CachedCompUser", 1, 60);
+        let t1 = extract_player_combat_units(&p);
+        let t2 = build_stage_team2(100_101, 90_000_001, 10);
+        let u1 = build_user_battle_dto_with_utid(uid, &p.uname, p.utid, p.level, 0, 50_000, 0);
+        let u2 = build_user_battle_dto(0, "NPC", 10, 0, 10_000, 0);
+        let dto = build_attack_server_dto(888_003, false, &t1, &t2, u1, u2, &[]);
+        let team1 = dto
+            .get("battleInfo")
+            .unwrap()
+            .get("arrTeam1")
+            .unwrap()
+            .as_array()
+            .unwrap()[0]
+            .as_map()
+            .unwrap();
+        assert_eq!(
+            team1["arrGodAnimalInfo"].as_map().unwrap()["1"]
+                .get("item_template_id")
+                .and_then(DtoValue::as_u64),
+            Some(603_001)
+        );
+
+        // Clearing with empty companions removes the cache entry
+        cache_player_battle_companions(uid, BattleTeamCompanions::default());
+        assert_eq!(cached_player_battle_companions(uid), None);
+    }
+
+    #[test]
+    fn slot0_protagonist_htid13_unit_dto_fields_valid() {
+        let mut p = make_geared_lv_player(91_004, "ProtagAudit", 13, 167);
+        let lead_hid = p.roster.formation[0];
+        if let Some(hero) = p.roster.heroes.get_mut(&lead_hid) {
+            hero.htid = 13;
+            hero.level = 167;
+            hero.evolve_level = 25;
+            hero.awake_rank = 6;
+            hero.awake_level = 0;
+            hero.dress_id = 0;
+        }
+        let units = extract_player_combat_units(&p);
+        let slot0 = units
+            .iter()
+            .find(|u| u.hid == lead_hid)
+            .expect("slot 0 protagonist present");
+        let dto = slot0.to_unit_dto();
+        assert_eq!(dto.get("position").and_then(DtoValue::as_u64), Some(0));
+        assert_eq!(dto.get("htid").and_then(DtoValue::as_u64), Some(13));
+        assert_eq!(dto.get("dress_id").and_then(DtoValue::as_u64), Some(0));
+        let max_hp = dto.get("maxHp").and_then(DtoValue::as_i64).unwrap_or(0);
+        let cur_hp = dto.get("curHp").and_then(DtoValue::as_i64).unwrap_or(0);
+        assert!(max_hp > 0);
+        assert_eq!(cur_hp, max_hp);
+    }
 }

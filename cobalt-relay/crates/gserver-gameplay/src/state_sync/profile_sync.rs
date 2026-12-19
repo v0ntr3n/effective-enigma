@@ -271,6 +271,7 @@ pub fn profile_to_gameplay_state_with_store(
         gp.is_tm,
         squad_in,
     );
+    crate::battle_copy::cache_player_battle_companions_from_profile(profile);
 
     gp
 }

@@ -274,9 +274,7 @@ local d=g.databaseManager.currentConfigReader:getHeroTypeByUtid(b)local e={}if 1
 table.insert(e,"PROCESS_male")elseif 2==d then table.insert(e,"EFFECT_female")table.insert(e,"PROCESS_female")end local
 f=g.databaseManager.effectReader local h=g.databaseManager.fashionReader:getRowById(tonumber(c))for i,j in pairs(e)do
 local k=h[j]for l,m in pairs(k)do for n,o in pairs(m)do if o and o>0 then local p=f:getRowById(o)local q=p.effect table.insert(
-a._effect_path,q)end end end end end function loadSpriteFrames(a)local function b(a)local b=table.concat{
-"gameImage/fightImage/",a}if CCTextureCache:sharedTextureCache():textureForKey(table.concat{b,".pvr.ccz"})then return
-end CCSpriteFrameCache:sharedSpriteFrameCache():addSpriteFramesWithFile(table.concat{b,".plist"})end b"fightChar"end
+a._effect_path,q)end end end end end function loadSpriteFrames(a)local sfc=CCSpriteFrameCache:sharedSpriteFrameCache()local fu=CCFileUtils:sharedFileUtils()local function b(n,probe)if probe and sfc:spriteFrameByName(probe)then return end local p="gameImage/fightImage/"..n local plist=p..".plist"local png=p..".png"if fu and fu:isFileExist(png)then sfc:addSpriteFramesWithFile(plist,png)else sfc:addSpriteFramesWithFile(plist)end end b("fightChar","baojitotal.png")end
 function init(a)a:normal()end _B(_M,"normal",816)function playHurt(a)a:playArmature(g.fightConst.HURT_)end function
 playDeath(a)a:playArmature(g.fightConst.DEATH_)end function playMove(a)a:playArmature"MOVE"end function playMoveAttack(a)
 a:playArmature"ATTACK"end function playAttack(a)a:playArmature(g.fightConst.SKILL_ATTACK_)end function playSkillAttack(a)
@@ -328,7 +326,7 @@ self:addChild(self.sprite)local size=self.sprite:getContentSize()self:setContent
 local label=CCLabelTTF:create(self.data.text,"",25)label:setColor(ccc3(255,0,0));self:setContentSize(label:getContentSize())
 label:ignoreAnchorPointForPosition(false)label:setAnchorPoint(ccp(0.5,0.5))label:setPosition(ccp(self:getContentSize().width
 /2,self:getContentSize().height/2))local size=label:getContentSize()self:setContentSize(size)self:addChild(label)end end
-function createMotionArmature(self)local armatureName=self.motion_id self.motionArmature=self:createArmatureByName(
+function createMotionArmature(self)local armatureName=self.motion_id if self.isRoleModel and not IS_SERVER and armatureName and armatureName~=""then local fu=CCFileUtils:sharedFileUtils()local tc=CCTextureCache:sharedTextureCache()local png=g.util:getArmatureResPath("hero/"..armatureName..".png")if fu and fu:isFileExist(png)and not tc:textureForKey(png)then local plist=g.util:getArmatureResPath("hero/"..armatureName..".plist")local xml=g.util:getArmatureResPath("hero/"..armatureName..".xml")CCArmatureDataManager:sharedArmatureDataManager():addArmatureFileInfo(png,plist,xml)CCSpriteFrameCache:sharedSpriteFrameCache():addSpriteFramesWithFile(plist,png)end end self.motionArmature=self:createArmatureByName(
 armatureName)if(self.isRoleModel)then self.scale=640/720 if(self.data.is_scale)then self.scale=640/720/1.38 end self.motionArmature:setScale(
 self.scale)end local size=self.motionArmature:getContentSize()size.height=size.height*self.motionArmature:getScale()size.width
 =size.width*self.motionArmature:getScale()self:setContentSize(size)self.anchorPoint=self.motionArmature:getAnchorPoint()
@@ -593,8 +591,8 @@ b.size.height,kCCTexture2DPixelFormat_RGBA4444);c:begin();a.motionArmature:visit
 c:getSprite():getTexture())d:setFlipY(true)d:setPosition(ccp(a:getPosition()))d:setZOrder(a:getZOrder()-1)d:setShaderWithVertexShaderByteArray(
 DZJShader.DZJ_Shader_vert,DZJShader.DZJ_GrayShader_frag)d:setColor(ccc3(120,120,240))a:getParent():addChild(d)d.sprite=d
 d:setAnchorPoint(a.anchorPoint)d:setScaleX(a:getScaleX())d:setScaleY(a:getScaleY())a.fadeOutAndRemove(d,1)end),
-CCDelayTime:create(1/60)))b:setTag(12)a:runAction(b)end function addSkillAndLifeBar(a)local b=nil b=CCSprite:createWithSpriteFrameName(
-"bar1.png")a.lifeProgressBar=a:createProgressBar(b,100)a.lifeProgressBar2=a:createProgressBar(b,100)a.lifeProgressBar2:setShaderWithVertexShaderByteArray(
+CCDelayTime:create(1/60)))b:setTag(12)a:runAction(b)end function addSkillAndLifeBar(a)local sfc=CCSpriteFrameCache:sharedSpriteFrameCache()if not sfc:spriteFrameByName("bar1.png")then local p="gameImage/fightImage/careerInfoIcon"local fu=CCFileUtils:sharedFileUtils()if fu and fu:isFileExist(p..".png")then sfc:addSpriteFramesWithFile(p..".plist",p..".png")else sfc:addSpriteFramesWithFile(p..".plist")end end local b=CCSprite:createWithSpriteFrameName(
+"bar1.png")local b2=CCSprite:createWithSpriteFrameName("bar1.png")a.lifeProgressBar=a:createProgressBar(b,100)a.lifeProgressBar2=a:createProgressBar(b2,100)a.lifeProgressBar2:setShaderWithVertexShaderByteArray(
 DZJShader.DZJ_Shader_vert,DZJShader.DZJ_WhiteColorShader_frag)a.barBg=CCSprite:createWithSpriteFrameName("barBg.png")a.barBg:setAnchorPoint(
 0.5,0.5)local c=CCSpriteBatchNode:create("gameImage/fightImage/careerInfoIcon.pvr.ccz")local d=a.barBg:getContentSize()c:setContentSize(
 d)c:addChild(a.barBg)local e=ccp(d.width*0.5,d.height*0.5+7)a.barBg:setPosition(e)c:setAnchorPoint(0,0)a.barNode=CCNode:create()

@@ -626,7 +626,7 @@ teamArrayData.arrTeam1[key].arrHero if(not IS_SERVER and key~=1)then fightResMan
 self:_addGodAnimalSkillRes(key)end for i=1,#teamArray do teamArray[i].isHero=g.heroConst.isHero(teamArray[i].htid)local
 postionIndex=_resolveBattleGridIndex(self,teamArray[i],false)local po=fightPoint(config.position[postionIndex][1]-win_w*
 0.5,config.position[postionIndex][2])local po2=fightPoint(config.position[postionIndex][1],config.position[postionIndex]
-[2])local hero=FightUtils:addSingleRole(self,teamArray[i],g.fightConst.FTT_SELF,po,po2)if release_print then release_print(string.format("[BattleDiag] i=%d hid=%s htid=%s pos=%s grid=%s mot=%s hp=%s/%s stand=(%s,%s) arm=%s",i,tostring(teamArray[i].hid),tostring(teamArray[i].htid),tostring(teamArray[i].position),tostring(postionIndex),tostring(teamArray[i].record and teamArray[i].record.motion_id),tostring(teamArray[i].curHp),tostring(teamArray[i].maxHp),tostring(po2.x),tostring(po2.y),tostring(hero and hero.motionArmature~=nil)))end end end function addEnemyRoles(
+[2])local hero=FightUtils:addSingleRole(self,teamArray[i],g.fightConst.FTT_SELF,po,po2)end end function addEnemyRoles(
 self,key)local teamArray=self.teamArrayData.arrTeam2[key].arrHero if(not IS_SERVER)then local teamAppearanceType=self.
 proxy._fightBaseData.appearance_type and self.proxy._fightBaseData.appearance_type[self.currentEnemyTeam]if(
 teamAppearanceType~=3)then fightResManager:addRoleResAndAudio(teamArray,true)end end for i=1,#teamArray do teamArray[i].
@@ -1287,10 +1287,7 @@ color_power_effect1)a:loadCommonArmature(config.color_power_effect2)a:loadCommon
 loadCommonArmature({1000,324,325,333,334,346,359})a:loadAllTeamEffect()a:initLayer()a:initBg()g.loadingManager:
 hideSwitchLoading()a:addLogicNotification()a:showRedHeroEffect(false)a.isShowBarrage=FightProxy._fightBaseData.
 isShowBarrage if(a.isShowBarrage)then BarrageProxy:enterRoom(1,function()end)end end a.fightlogic:start()end _B(_M,
-"restart",2)function loadSpriteFrames(a)local function b(a)local b=table.concat({"gameImage/fightImage/",a})if(
-CCTextureCache:sharedTextureCache():textureForKey(table.concat({b,".pvr.ccz"})))then return end CCSpriteFrameCache:
-sharedSpriteFrameCache():addSpriteFramesWithFile(table.concat({b,".plist"}))end b("fightChar")b("careerInfoIcon")b(
-"fightDefPic")end function loadCommonArmature(a,b)local c=g.databaseManager.effectReader for d,e in pairs(b)do local f=c
+"restart",2)function loadSpriteFrames(a)local sfc=CCSpriteFrameCache:sharedSpriteFrameCache()local fu=CCFileUtils:sharedFileUtils()local function b(n,probe)if probe and sfc:spriteFrameByName(probe)then return end local p="gameImage/fightImage/"..n local plist=p..".plist"local png=p..".png"if fu and fu:isFileExist(png)then sfc:addSpriteFramesWithFile(plist,png)else sfc:addSpriteFramesWithFile(plist)end end b("fightChar","baojitotal.png")b("careerInfoIcon","bar1.png")b("fightDefPic","Iconbarbg.png")end function loadCommonArmature(a,b)local c=g.databaseManager.effectReader for d,e in pairs(b)do local f=c
 :getRowById(e)g.assetManager:loadRes("MagicEffect/"..f.effect)end end function removeAllNotification(a)
 removeAllNotificationByKey(g.fightNote.FN_CREATEROLE)removeAllNotificationByKey(g.fightNote.FN_CREATEBUFF)
 removeAllNotificationByKey(g.fightNote.FN_SETBLACKVISIBLE)removeAllNotificationByKey(g.fightNote.FN_FIGHTOVER)
@@ -1987,7 +1984,7 @@ arrange_priority)then return a.position>b.position end return a.record.arrange_p
 for f,h in pairs(a.skillBtnArray or{})do h:setTouchEnabled(false)if(b.data.callback)then a:transitionAction(h,c,function
 ()h:removeFromParentAndCleanup(true)end)else h:removeFromParentAndCleanup(true)end end a.skillBtnArray={}
 HeroFightSkillIcon.clearStaticStencil()if(not a.heroIconNode)then a.heroIconNode=Layout:create()a:addChild(a.
-heroIconNode)a.heroIconNodeBg=g.util:createScale9Sprite("gameImage/fightImage/heroIconbg.png",26,20,2,2,1,1)a.
+heroIconNode)a.heroIconNodeBg=CCSpriteFrameCache:sharedSpriteFrameCache():spriteFrameByName("heroIconbg.png")and CCScale9Sprite:createWithSpriteFrameName("heroIconbg.png",CCRectMake(26,20,2,2))or g.util:createScale9Sprite("gameImage/fightImage/heroIconbg.png",26,20,2,2,1,1)a.
 heroIconNodeBg:setPosition(ccp(win_w*0.5,0))a.heroIconNodeBg:setAnchorPoint(0.5,0)a.heroIconNode:addNode(a.
 heroIconNodeBg)g.util:adapterNodePosition(a.heroIconNodeBg,false)if not FightProxy._fight_ui_visible then a.heroIconNode
 :setVisible(false)end end a.heroIconNodeBg:setContentSize(CCSizeMake(#a.heroInFoTable*120,140))for i=#a.heroInFoTable,1,
@@ -2121,7 +2118,7 @@ a.hurtNumTag==c)then return end a.hurtNumTag=c if(not a.demageResultLabel)then a
 numberImageConst.BATTLE_BIG_TYPE)a.demageResultLabel:setText(0)a.demageResultLabel:setPosition(ccp(win_w*0.5,win_h*0.5-
 150))a.demageResultLabel:setAnchorPoint(ccp(0,0.5))a.demageResultIcon=CCSprite:createWithSpriteFrameName(
 "baojitotal.png")a.demageResultIcon:setPosition(ccp(win_w*0.5,win_h*0.5-150))a.demageResultIcon:setAnchorPoint(ccp(1,0.5
-))a:addNode(a.demageResultIcon)a:addChild(a.demageResultLabel)local d=CCSprite:create(imagePath.."totaldamage_bg.png")
+))a:addNode(a.demageResultIcon)a:addChild(a.demageResultLabel)local d=CCSpriteFrameCache:sharedSpriteFrameCache():spriteFrameByName("totaldamage_bg.png")and CCSprite:createWithSpriteFrameName("totaldamage_bg.png")or CCSprite:create(imagePath.."totaldamage_bg.png")
 local e=a.demageResultIcon:getContentSize()d:setPosition(ccp(e.width*1.6,e.height*0.5))d:setZOrder(-1)a.demageResultIcon
 :addChild(d)end a.demageResultLabel:setText(-1*b)a.demageResultLabel:stopAllActions()a.demageResultLabel:setVisible(true
 )a.demageResultIcon:setVisible(true)a.demageResultLabel:setScale(0.5)local f=CCArray:create()f:addObject(CCScaleTo:
@@ -2320,7 +2317,7 @@ _armatureDelay2:setPosition(ccp(c.width/2,c.height/2))end local d=CCArray:create
 _armatureDelay2:runAction(CCSequence:create(d))end function hideDelayArmature2(a)if a._armatureDelay2 then a.
 _armatureDelay2:setVisible(false)end end function createProgressBar(a,b,c)local d=nil d=CCProgressTimer:create(b)d:
 setType(kCCProgressTimerTypeBar)d:setMidpoint(ccp(0,0))d:setBarChangeRate(ccp(1,0))d:setPercentage(c)d:setAnchorPoint(
-ccp(0.5,0.5))return d end function _initPowerAndhpBar(a)local b=CCSprite:createWithSpriteFrameName("Iconbarbg.png")if release_print then release_print(string.format("[BattleDiag] iconHpBar bg=%s role=%s hp=%s/%s",tostring(b~=nil),tostring(a._role and a._role.hid),tostring(a._role and a._role.health),tostring(a._role and a._role.hp_base)))end b:
+ccp(0.5,0.5))return d end function _initPowerAndhpBar(a)local sfc=CCSpriteFrameCache:sharedSpriteFrameCache()local fu=CCFileUtils:sharedFileUtils()if not sfc:spriteFrameByName("Iconbarbg.png")then local p="gameImage/fightImage/fightDefPic"if fu and fu:isFileExist(p..".png")then sfc:addSpriteFramesWithFile(p..".plist",p..".png")else sfc:addSpriteFramesWithFile(p..".plist")end end if not sfc:spriteFrameByName("power_bg.png")then local p="gameImage/fightImage/careerInfoIcon"if fu and fu:isFileExist(p..".png")then sfc:addSpriteFramesWithFile(p..".plist",p..".png")else sfc:addSpriteFramesWithFile(p..".plist")end end local b=CCSprite:createWithSpriteFrameName("Iconbarbg.png")b:
 setPosition(ccp(50,-15))a:addNode(b)local c=b:getContentSize()local d=CCSprite:createWithSpriteFrameName(
 "rageIconbar.png")local e=CCSprite:createWithSpriteFrameName("rageIconbar.png")e:setShaderWithVertexShaderByteArray(
 DZJShader.DZJ_Shader_vert,DZJShader.DZJ_ChangeColorShader_frag)e:setColor(ccc3(255,0,0))a.skillBar=a:createProgressBar(d
@@ -2437,7 +2434,7 @@ getEffectList(nil,{},b)a:removeRoleRes(e)g.assetManager:loadResFromList(a[c])e=a
 getRoleSkillAudioPathList(nil,{},b)a:removeRoleAudio(e)g.assetManager:loadAudioFromList(a[d])end function
 addRoleResAndAudio(a,b,c,d)a:addRoleResOnly(b,c,d)a:addRoleSkillResOnly(b,c,d,function()end)end function addRoleRes(a,b,
 c,d,e,f)if(not b)then return end for h=1,#b do local i=b[h].arrSkill local j=(e==1 and g.assetManager.getHeroResList or
-g.assetManager.getEffectList)j(g.assetManager,b[h].record,d,i)end g.assetManager:loadResFromList(d,c,f)return d end
+g.assetManager.getEffectList)j(g.assetManager,b[h].record,d,i)end g.assetManager:loadResFromList(d,c,f)if e==1 and not IS_SERVER then local tc=CCTextureCache:sharedTextureCache()local fu=CCFileUtils:sharedFileUtils()for h=1,#d do local p=d[h]if p then local png=g.util:getArmatureResPath(p..".png")if fu and fu:isFileExist(png)and not tc:textureForKey(png)then g.assetManager:syncLoad(p)end end end end return d end
 function addRoleAudio(a,b,c,d,e)if(not b)then return end for f=1,#b do local h=b[f].arrSkill g.assetManager:
 getRoleAudioPathList(b[f].record,d)g.assetManager:getRoleSkillAudioPathList(b[f].record,d,h)end g.assetManager:
 loadAudioFromList(d,c,e)return d end _B(_M,"removeRoleRes",2174)function removeRoleAudio(a,b)if(not b)then return end g.
@@ -3380,9 +3377,9 @@ passive_skills,f)end end end end function initPetSkill(a,b)if(b)then for c,d in 
 ]=tonumber(d)local f=SkillFactory:ins():creatSkill(e)a:updateArrSkill(f)local g=f.record["type"]f["is_pet_skill"]=true
 if(g==3)then table.insert(a.trigger_skills,f)elseif(g==5)then table.insert(a.passive_skills,f)end end end end function
 updateArrSkill(a,b)table.insert(a.arrSkill,b)for c,d in ipairs(b["child_skills"])do table.insert(a.arrSkill,d)end end
-function dressReplaceSkillKeys(a)if(IS_SERVER)then return end if(a.dress_id and a.dress_id>0)then local b=g.
-databaseManager.heroDressReader:getRowById(a.dress_id)local c=g.databaseManager.heroModelReader:getRowById(b["motion_id"
-])a.realAngry_atk:replaceRecordKeyBySkillDisplay(c["angry_atk_display"])a.realCom_atk:replaceRecordKeyBySkillDisplay(c[
+function dressReplaceSkillKeys(a)if(IS_SERVER)then return end if(a.record["isProtagonist"]~=1 and a.dress_id and a.dress_id>0)then local b=g.
+databaseManager.heroDressReader:getRowById(a.dress_id)if not b then return end local c=g.databaseManager.heroModelReader:getRowById(b["motion_id"
+])if not c then return end a.realAngry_atk:replaceRecordKeyBySkillDisplay(c["angry_atk_display"])a.realCom_atk:replaceRecordKeyBySkillDisplay(c[
 "com_atk_display"])end end function fashionReplaceSkillKeys(a,b)if(IS_SERVER)then return end local c=g.databaseManager.
 heroModelReader:getRowById(b)a.realAngry_atk:replaceRecordKeyBySkillDisplay(c["angry_atk_display"])a.realCom_atk:
 replaceRecordKeyBySkillDisplay(c["com_atk_display"])end function triggerSkillsBorrowKeys(a)local b=g.databaseManager.
@@ -3412,10 +3409,10 @@ function setDressId(a,b)if(IS_SERVER)then return end if(b and b~=0)then local c=
 local d=g.databaseManager.fashionReader:getRowById(b)a.record["motion_id"]=d["model"][a.record.sex]a.record["head_pic"]=
 d["head_pic"][a.record.sex]local e=g.databaseManager.heroModelReader:getRowById(a.record["motion_id"])if e and e[
 "motion_effect"]then a.record["motion_effect"]=e["motion_effect"]end a:fashionReplaceSkillKeys(d["model"][a.record.sex])
-end end end function changeHeroModel(a,b)if(IS_SERVER)then return end if(a.dress_id and a.dress_id>0)then local c=g.
-databaseManager.heroDressReader:getRowById(a.dress_id)a.record["motion_id"]=c["motion_id"]a.record["head_pic"]=c[
-"head_pic"]local d=g.databaseManager.heroModelReader:getRowById(c["motion_id"])a.record["motion_effect"]=d[
-"motion_effect"]return end local e,f=b["gold_rank"],b["gold_level"]if e and f then local h=g.mainData.userdata.
+end end end function changeHeroModel(a,b)if(IS_SERVER)then return end if(a.record["isProtagonist"]~=1 and a.dress_id and a.dress_id>0)then local c=g.
+databaseManager.heroDressReader:getRowById(a.dress_id)if c then a.record["motion_id"]=c["motion_id"]a.record["head_pic"]=c[
+"head_pic"]local d=g.databaseManager.heroModelReader:getRowById(c["motion_id"])if d then a.record["motion_effect"]=d[
+"motion_effect"]end end return end local e,f=b["gold_rank"],b["gold_level"]if e and f then local h=g.mainData.userdata.
 currentConfig["hero_gold_number"]local i=(e>=h[1])if i then a.record["motion_id"]=a.record["motion_id"]a.record[
 "head_pic"]=a.record["head_pic"]return end end local j,k=b["awake_rank"],b["awake_level"]if(j and k)then local l=j>=g.
 mainData.userdata.currentConfig["awake_change_level"]if(l)then if a.record["awake_motion_id"]and a.record["awake_motion_id"]~=""then a.record["motion_id"]=a.record["awake_motion_id"]end if a.record["awake_head_pic"]and a.record["awake_head_pic"]~=""then a.record["head_pic"]=a.record["awake_head_pic"]end end end end function checkNH(a)local b=(a.record["isProtagonist"]==1)local c=a.
