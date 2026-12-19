@@ -62,9 +62,8 @@ pub fn try_handle_player_rpc(
             "ironGold" | "gildGold" | "nirvanaGold" | "trayGold" | "colorGold" | "purpleGold"
             | "darkGold" | "heroRed" | "heroGold" => handle_quality_promotion(&mut ctx, req, m),
 
-            "passcity" | "pillCopy" | "statueCopy" | "darkGoldCopy" | "animalCopy" => {
-                try_handle_pve_combat_modes_rpc(&mut ctx, req, m)
-            }
+            "passcity" | "pillCopy" | "statueCopy" | "darkGoldCopy" | "animalCopy"
+            | "godarmMonster" => try_handle_pve_combat_modes_rpc(&mut ctx, req, m),
 
             "trialRoad"
             | "fragseize"
