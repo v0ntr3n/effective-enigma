@@ -39,6 +39,8 @@ pub(super) fn try_handle(
                 |p| {
                     let mut ey = get_sub_obj(p, "eight_years");
                     let mut wheel_positions = Vec::with_capacity(count as usize);
+                    let mut lucky_rolls: Vec<Value> = Vec::with_capacity(count as usize);
+                    let mut rewards: Vec<Triplet> = Vec::new();
                     let need = u64::from(count);
                     if m == "activity8Years.wheelLottery" {
                         let cur_ticket = obj_u64(&ey, "wheel_ticket", 2);
@@ -53,27 +55,58 @@ pub(super) fn try_handle(
                                 .wrapping_mul(6_364_136_223_846_793_005)
                                 .wrapping_add(uid.wrapping_mul(1_442_695_040_888_963_407))
                                 .wrapping_add((cur_num + i + 1).wrapping_mul(2_654_435_761));
-                            wheel_positions.push(Value::Int(((mix >> 16) % 8) as i32 + 1));
+                            let pos = pick_weighted_1based(&EIGHT_YEARS_TURNTABLE_WEIGHTS, mix);
+                            wheel_positions.push(Value::Int(pos as i32));
+                            rewards.push(EIGHT_YEARS_TURNTABLE_JACKPOT[pos - 1]);
                         }
                     } else {
-                        let cur_ticket = obj_u64(&ey, "lucky_ticket", 2);
+                        let cur_ticket = obj_u64(&ey, "lucky_ticket", 5);
                         if cur_ticket < need {
                             return Err(PlayerError::InvalidParameter("insufficient_ticket".into()));
                         }
+                        let cur_total = obj_u64(&ey, "lucky_ticket_total", 0);
+                        let cur_num = obj_u64(&ey, "lucky_num", 0);
                         ey.insert("lucky_ticket".into(), PlayerJson::from(cur_ticket - need));
+                        ey.insert(
+                            "lucky_ticket_total".into(),
+                            PlayerJson::from(cur_total.saturating_add(need)),
+                        );
+                        ey.insert(
+                            "lucky_num".into(),
+                            PlayerJson::from(cur_num.saturating_add(need * 3)),
+                        );
+                        for i in 0..need {
+                            let mut row = Vec::with_capacity(3);
+                            for reel in 0..3u64 {
+                                let mix = now_ts
+                                    .wrapping_mul(6_364_136_223_846_793_005)
+                                    .wrapping_add(uid.wrapping_mul(1_442_695_040_888_963_407))
+                                    .wrapping_add(
+                                        (cur_total + i + 1)
+                                            .wrapping_mul(3)
+                                            .wrapping_add(reel + 1)
+                                            .wrapping_mul(2_654_435_761),
+                                    );
+                                let idx =
+                                    pick_weighted_1based(&EIGHT_YEARS_LUCKDRAW_WEIGHTS, mix);
+                                row.push(Value::Int(idx as i32));
+                                rewards.push(EIGHT_YEARS_LUCKDRAW_POOL[idx - 1]);
+                            }
+                            lucky_rolls.push(Value::dense_array(row));
+                        }
                     }
                     set_sub_obj(p, "eight_years", ey);
-                    let (d, _) = grant_triplets(p, &[(4, 16_012, need), (4, 22_102, need * 2)], now_ts)?;
-                    Ok((d, wheel_positions))
+                    let (d, _) = grant_triplets(p, &rewards, now_ts)?;
+                    Ok((d, (wheel_positions, lucky_rolls, rewards)))
                 },
-                |_, wheel_positions| {
+                |_, (wheel_positions, lucky_rolls, rewards)| {
                     if m == "activity8Years.luckyLottery" {
-                        Value::dense_array((0..count).map(|_| Value::dense_array(vec![Value::Int(1), Value::Int(2), Value::Int(3)])).collect())
+                        Value::dense_array(lucky_rolls)
                     } else {
                         vmap!(
                             "ret" => "ok",
                             "pos_id" => Value::dense_array(wheel_positions),
-                            "reward" => triplets_to_amf3(&[(4, 16_012, u64::from(count)), (4, 22_102, u64::from(count) * 2)]),
+                            "reward" => triplets_to_amf3(&rewards),
                         )
                     }
                 },
@@ -221,7 +254,10 @@ pub(super) fn try_handle(
                     st.insert("lucky_score".into(), PlayerJson::from(obj_u64(&st, "lucky_score", 0).saturating_add(10 * times)));
                     st.insert("lucky_item".into(), PlayerJson::from(new_item));
                     set_sub_obj(p, "act_nine_years", st);
-                    Ok((grant_triplets(p, &[(2, 0, 100 * times)], now_ts)?.0, new_item))
+                    Ok((
+                        grant_triplets(p, &[(2, 0, 100 * times), (4, 19_220, times)], now_ts)?.0,
+                        new_item,
+                    ))
                 },
                 |_, new_item| {
                     Value::dense_array(vec![vmap!(

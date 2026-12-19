@@ -289,13 +289,17 @@ pub(super) fn try_handle(
                         {
                             return Err(PlayerError::InvalidParameter("have received".into()));
                         }
+                        if !obj_bool(&cell, "sign", false) {
+                            rewards.extend_from_slice(eight_years_sign_reward(arg_id, false));
+                        }
                         cell.insert("sign".into(), PlayerJson::Bool(true));
                         if has_high_sign {
+                            if !obj_bool(&cell, "rare", false) {
+                                rewards.extend_from_slice(eight_years_sign_reward(arg_id, true));
+                            }
                             cell.insert("rare".into(), PlayerJson::Bool(true));
-                            rewards.extend_from_slice(&[(95, 0, 11), (4, 24_992, 8)]);
                         } else {
                             cell.entry("rare".into()).or_insert(PlayerJson::Bool(false));
-                            rewards.push((95, 0, 3));
                         }
                         si.insert(k, PlayerJson::Object(cell));
                         ey.insert("sign_info".into(), PlayerJson::Object(si));
@@ -310,7 +314,7 @@ pub(super) fn try_handle(
                         cell.insert("rare".into(), PlayerJson::Bool(true));
                         si.insert(k, PlayerJson::Object(cell));
                         ey.insert("sign_info".into(), PlayerJson::Object(si));
-                        rewards.extend_from_slice(&[(95, 0, 8), (4, 24_992, 8)]);
+                        rewards.extend_from_slice(eight_years_sign_reward(arg_id, true));
                     }
                     "activity8Years.recvEdictReward" => {
                         let mut ei = obj_nested(&ey, "edict_info");
@@ -379,16 +383,23 @@ pub(super) fn try_handle(
                         }
                         ey.insert("lucky_daily_day".into(), PlayerJson::from(day_bucket));
                         ey.insert("lucky_daily_reward".into(), PlayerJson::Bool(true));
-                        rewards.extend_from_slice(&[(2, 0, 100), (4, 22_102, 2)]);
+                        rewards.push((96, 0, 25));
                     }
                     "activity8Years.exchangeYearShop" => {
+                        let qty = u64::from(arg1);
+                        let (unit_cost, (pt, tid, unit_qty)) = eight_years_exchange_row(arg_id);
+                        let cur_score = obj_u64(&ey, "year_score", 100);
+                        ey.insert(
+                            "year_score".into(),
+                            PlayerJson::from(cur_score.saturating_sub(unit_cost.saturating_mul(qty))),
+                        );
                         let mut ye = obj_nested(&ey, "year_exchange_info");
                         ye.insert(
                             k.clone(),
-                            PlayerJson::from(obj_u64(&ye, &k, 0).saturating_add(u64::from(arg1))),
+                            PlayerJson::from(obj_u64(&ye, &k, 0).saturating_add(qty)),
                         );
                         ey.insert("year_exchange_info".into(), PlayerJson::Object(ye));
-                        rewards.extend_from_slice(&[(2, 0, 100), (4, 22_102, 2)]);
+                        rewards.push((pt, tid, unit_qty.saturating_mul(qty)));
                     }
                     "activity8Years.commitDinnerScore" => {
                         ey.insert(
@@ -398,7 +409,7 @@ pub(super) fn try_handle(
                                     .saturating_add(10 * u64::from(arg_id)),
                             ),
                         );
-                        rewards.extend_from_slice(&[(2, 0, 100), (4, 22_102, 2)]);
+                        rewards.extend_from_slice(&[(4, 19_007, u64::from(arg_id)), (4, 10_010, 10 * u64::from(arg_id))]);
                     }
                     "activity8Years.recvDinnerReward" => {
                         let mut di = obj_nested(&ey, "dinner_info");
@@ -407,7 +418,7 @@ pub(super) fn try_handle(
                         }
                         di.insert(k, PlayerJson::Bool(true));
                         ey.insert("dinner_info".into(), PlayerJson::Object(di));
-                        rewards.extend_from_slice(&[(2, 0, 100), (4, 22_102, 2)]);
+                        rewards.extend_from_slice(eight_years_banquet_reward(arg_id));
                     }
                     "activity8Years.recvLuckyReward" => {
                         let mut lr = obj_nested(&ey, "lucky_reward");
@@ -416,7 +427,7 @@ pub(super) fn try_handle(
                         }
                         lr.insert(k, PlayerJson::Bool(true));
                         ey.insert("lucky_reward".into(), PlayerJson::Object(lr));
-                        rewards.extend_from_slice(&[(2, 0, 100), (4, 22_102, 2)]);
+                        rewards.extend_from_slice(eight_years_lucky_gift_reward(arg_id));
                     }
                     "activity8Years.recvWheelReward" => {
                         let mut wr = obj_nested(&ey, "wheel_reward");
@@ -425,7 +436,8 @@ pub(super) fn try_handle(
                         }
                         wr.insert(k, PlayerJson::Bool(true));
                         ey.insert("wheel_reward".into(), PlayerJson::Object(wr));
-                        rewards.extend_from_slice(&[(2, 0, 100), (4, 22_102, 2)]);
+                        let idx = (arg_id as usize).saturating_sub(1).min(EIGHT_YEARS_TURNTABLE_MILESTONES.len() - 1);
+                        rewards.push(EIGHT_YEARS_TURNTABLE_MILESTONES[idx]);
                     }
                     "activity8Years.recvTaskReward" => {
                         let day_bucket = gserver_player::utc7_day_index(now_ts);
@@ -440,7 +452,7 @@ pub(super) fn try_handle(
                         tc.insert(k, PlayerJson::Bool(true));
                         ey.insert("task_day_bucket".into(), PlayerJson::from(day_bucket));
                         ey.insert("task_claimed".into(), PlayerJson::Object(tc));
-                        rewards.extend_from_slice(&[(94, 0, 30), (95, 0, 1), (2, 0, 88)]);
+                        rewards.extend_from_slice(eight_years_task_reward(arg_id));
                     }
                     _ => {
                         rewards.extend_from_slice(&[(2, 0, 100), (4, 22_102, 2)]);
