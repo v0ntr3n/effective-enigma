@@ -255,36 +255,44 @@ pub(super) fn handle_bing_collection_rpc(
                 }
                 "levelUp" => {
                     let steps = arg1.clamp(1, 50);
-                    p.consume_currency(
-                        CurrencyType::Copper,
-                        u64::from(steps).saturating_mul(5_000),
-                        now_ts,
-                    )?;
-                    if let Some(mat_tid) = [10_046u32, 10_047, 10_048, 10_049]
-                        .into_iter()
-                        .find(|&t| p.inventory.count_by_template(t) > 0)
-                    {
-                        let take = (p.inventory.count_by_template(mat_tid) as u32).min(steps);
-                        if take > 0 {
-                            delta.merge(p.remove_item_by_template_with_delta(mat_tid, take)?.1);
-                        }
-                    }
                     let (curve_id, max_lv): (u32, u32) = if is_bingshu {
                         (1304, 210)
                     } else {
                         (1004, 150)
                     };
-                    let curve = gserver_data::authentic_exp_curve(curve_id);
-                    let cap = curve.map_or(max_lv, |c| c.max_level().min(max_lv));
-                    lv = lv.max(1).saturating_add(steps).min(cap);
-                    let target_exp = curve
-                        .map_or(u64::from(exp).saturating_add(u64::from(steps) * 100), |c| {
-                            c.total_exp_for_level(lv)
-                        })
-                        .max(u64::from(exp));
-                    exp = u32::try_from(target_exp).unwrap_or(u32::MAX);
-                    entry.insert("level".into(), PlayerJson::from(lv));
-                    entry.insert("exp".into(), PlayerJson::from(exp));
+                    let cur_lv = lv.max(1);
+                    let new_lv = cur_lv.saturating_add(steps).min(max_lv);
+                    let actual_steps = new_lv.saturating_sub(cur_lv);
+                    if actual_steps > 0 {
+                        p.consume_currency(
+                            CurrencyType::Copper,
+                            u64::from(actual_steps).saturating_mul(5_000),
+                            now_ts,
+                        )?;
+                        if let Some(mat_tid) = [10_046u32, 10_047, 10_048, 10_049]
+                            .into_iter()
+                            .find(|&t| p.inventory.count_by_template(t) > 0)
+                        {
+                            let take =
+                                (p.inventory.count_by_template(mat_tid) as u32).min(actual_steps);
+                            if take > 0 {
+                                delta.merge(
+                                    p.remove_item_by_template_with_delta(mat_tid, take)?.1,
+                                );
+                            }
+                        }
+                        lv = new_lv;
+                        let curve = gserver_data::authentic_exp_curve(curve_id);
+                        let target_exp = curve
+                            .map_or(
+                                u64::from(exp).saturating_add(u64::from(actual_steps) * 100),
+                                |c| c.total_exp_for_level(lv),
+                            )
+                            .max(u64::from(exp));
+                        exp = u32::try_from(target_exp).unwrap_or(u32::MAX);
+                        entry.insert("level".into(), PlayerJson::from(lv));
+                        entry.insert("exp".into(), PlayerJson::from(exp));
+                    }
                 }
                 "addStar" | "upgrade" => {
                     let st = entry.get("star").and_then(PlayerJson::as_u64).unwrap_or(0) as u32;
