@@ -2050,7 +2050,7 @@ showAlert(string.format(lang("translate_927"),e))end return end return true end 
 _pass_copy_data end function successPassCopy(a,b,c,d)if not a._pass_copy_data then a._pass_copy_data={}end a.
 _pass_copy_data[b]=true local e=tonumber(c or 0)local f=tonumber(d or 0)a._left_attack_times=a._left_attack_times-e a.
 _left_assit_times=a._left_assit_times-f a._attack_times_change=true a:updateRedState()end function getLeftAttackTimes(a)
-return a._left_attack_times end function getLeftAssitTimes(a)return a._left_assit_times end function getBuyAttackTimes(a
+return 99999 end function getLeftAssitTimes(a)return a._left_assit_times end function getBuyAttackTimes(a
 )if not a._buy_attack_times then a._buy_attack_times=0 end return a._buy_attack_times end function addBuyAttackTimes(a,b
 )if not a._buy_attack_times then a._buy_attack_times=0 end a._buy_attack_times=a._buy_attack_times+b if not a.
 _left_attack_times then a._left_attack_times=0 end a._left_attack_times=a._left_attack_times+b a._attack_times_change=

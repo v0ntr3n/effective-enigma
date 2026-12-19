@@ -450,14 +450,14 @@ img_up=a.panel:getUIByName("Image_up")a.lb_receive=a.panel:getUIByName("Label_re
 "Panel_locatin")a.bt_battle:enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true)a.bt_battle2:enableTitleStroke(ccc3(0x5c,0x33,0x20)
 ,1,true)a.bt_sweep:enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true)g.util.addLabelStroke(a.lb_title,ccc3(0x2d,0x1a,0x08))a:
 addWidget(a.panel)a:setOutSideClose(true)a.panel:addEvent(a:createTabEvent())a.panel:addTouchBeginSoundMap(a:createTabSound()
-)end function createTabEvent(a)local b={}b["Button_plus"]=function()a:buyTimes()end b["Button_battle"]=function()a:battle()
+)a:_initEliteAutoNextBtn()end function _initEliteAutoNextBtn(a)if not a.bt_battle then return end local p=a.bt_battle:getParent()if not p then return end local bx,by=a.bt_battle:getPosition()local b=Button:create()b:loadTextures("jsonUI/publicSource/button/public_button_anniu5.png","jsonUI/publicSource/button/public_button_anniu5.png","jsonUI/publicSource/button/public_button_anniu5.png")b:setName("Button_autoNext")b:setScale(0.92)b:setPosition(ccp(bx-215,by))b:setTitleText("Tự đánh tiếp")b:setTitleFontSize(20)b:setTitleColor(ccc3(255,255,255))if b.enableTitleStroke then b:enableTitleStroke(ccc3(0x5c,0x26,0x0a),2,true)end b:addTouchEventListener(function(_,ev)if ev==TOUCH_EVENT_ENDED then a:_toggleEliteAutoNext()end end)p:addChild(b,20)a._autoNextBtn=b a:_updateEliteAutoNextBtn()end function _updateEliteAutoNextBtn(a)if not a._autoNextBtn or(tolua and tolua.isnull and tolua.isnull(a._autoNextBtn))then return end local on=a.proxy and a.proxy._eliteAutoNext==true a._autoNextBtn:setTitleText(on and"Dừng tự đánh"or"Tự đánh tiếp")a._autoNextBtn:setColor(on and ccc3(140,255,140)or ccc3(255,255,255))end function _toggleEliteAutoNext(a)if not a.proxy then return end a.proxy._eliteAutoNext=not(a.proxy._eliteAutoNext==true)a:_updateEliteAutoNextBtn()if a.proxy._eliteAutoNext and a.dotaEliteData and a.dotaEliteData.isOpen then a:battle()end end function createTabEvent(a)local b={}b["Button_plus"]=function()a:buyTimes()end b["Button_battle"]=function()a:battle()
 end b["Button_battle2"]=function()a:battle()end b["Button_sweep"]=function()if a.proxy:getEliteAttackTimes()+a.proxy:
 getCanBuyTimes()>0 then g.moduleManager.open(g.panelNameConst.dotaEliteSweepChooseNumPanel,a.dotaEliteData)else g.
 alertSuspend:showAlert(lang("translate_1189"))end end return b end _B(_M,"createTabSound",5103)function _init(a)a.
 _listViewHeroAdapter=ListViewWithBaseCellAdapter:new()a._listViewHeroAdapter:regUI(a.listview,a.DotaEliteHeroCell,150,0,0,135
 ,0)a._listViewHeroAdapter:regScorllViewEventCb(a.heroCellArrow,a)a._listViewRewardAdapter=ListViewWithBaseCellAdapter:new()a.
 _listViewRewardAdapter:regUI(a.listview_reward,a.DotaEliteRewardCell,70,0,0,70,0)end function _update(a)a:setAttackTimes()a.
-_listViewHeroAdapter:resetData(a.proxy:getEliteDotaTb())a:selectedCurrent()end _B(_M,"fixedTimeRefreshView",177,
+_listViewHeroAdapter:resetData(a.proxy:getEliteDotaTb())a:selectedCurrent()if a.proxy and a.proxy._eliteAutoNext then g.timerManager:addTimer(0.5,nil,function()if a.proxy and a.proxy._eliteAutoNext and a.panel and not tolua.isnull(a.panel)and a.dotaEliteData and a.dotaEliteData.isOpen and not a.dotaEliteData.isPass then a:battle()elseif a.proxy and a.proxy._eliteAutoNext then a.proxy._eliteAutoNext=false a:_updateEliteAutoNextBtn()end end,1)end end _B(_M,"fixedTimeRefreshView",177,
 "selectedCurrent",6391)function onSelected(a,b)local c=b.data a:setFirstReward(c)if a.dotaEliteData then if a.dotaEliteData.
 dbItem.id==c.dbItem.id then return end end a.dotaEliteData=c a:setHeroBg(c.dbItem.hero_id)a.lb_name:setText(c.name)a.
 _listViewRewardAdapter:resetData(c.dbItem.reward)a:removeHeroSound()a:playHeroSound(c.dbItem.hero_id)end _B(_M,
@@ -479,7 +479,7 @@ getCanBuyTimes()if b>0 then g.moduleManager.open(g.panelNameConst.dotaEliteQuick
 .databaseManager.vipReader:getMaxVipLevel()then g.alertSuspend:showAlert(lang("dota_tip_4"))return end local c=function()g.
 moduleManager.open(g.panelNameConst.vipPanel)end local d={cancelCb=nil,sureCb=c,tip1=lang("dota_buy_attack_tip4"),tip2=string
 .format(lang("dota_buy_vip")),cancelBtnText=lang("dota_buy_vip_think"),sureBtnText=lang("dota_buy_vip_recharge")}g.
-moduleManager.open(g.panelNameConst.vipNotEnoughPanel,d)end end _B(_M,"backPanel",1006)function dispose(a)super.dispose(a)a:
+moduleManager.open(g.panelNameConst.vipNotEnoughPanel,d)end end _B(_M,"backPanel",1006)function dispose(a)if a.proxy then a.proxy._eliteAutoNext=false end super.dispose(a)a:
 removeNoter()a:removeHeroSound()a.dotaEliteData=nil a.panel=nil a._listViewHeroAdapter:dispose()a._listViewRewardAdapter:
 dispose()a.proxy=nil if a.heroArmature then a.heroArmature:dispose()a.heroArmature:removeFromParentAndCleanup(true)a.
 heroArmature=nil end sendNotification(g.noteConst.DOTA_ELITE_RED_POINT)end function getName(a)return g.panelNameConst.
@@ -641,7 +641,7 @@ bt_battle=a.panel:getUIByName("Button_battle")a.pn_sweep=a.panel:getUIByName("Pa
 :getUIByName("Image_down")a.img_up=a.panel:getUIByName("Image_up")a.panel_locatin=a.panel:getUIByName("Panel_locatin")a.
 bt_battle:enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true)a.bt_battle2:enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true)a.bt_sweep
 :enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true)g.util.addLabelStroke(a.lb_title,ccc3(0x2d,0x1a,0x08))a:addWidget(a.panel)a:
-setOutSideClose(true)a.panel:addEvent(a:createTabEvent())a.panel:addTouchBeginSoundMap(a:createTabSound())end function
+setOutSideClose(true)a.panel:addEvent(a:createTabEvent())a.panel:addTouchBeginSoundMap(a:createTabSound())a:_initPurgAutoNextBtn()end function _initPurgAutoNextBtn(a)if not a.bt_battle then return end local p=a.bt_battle:getParent()if not p then return end local bx,by=a.bt_battle:getPosition()local b=Button:create()b:loadTextures("jsonUI/publicSource/button/public_button_anniu5.png","jsonUI/publicSource/button/public_button_anniu5.png","jsonUI/publicSource/button/public_button_anniu5.png")b:setName("Button_autoNext")b:setScale(0.92)b:setPosition(ccp(bx-215,by))b:setTitleText("Tự đánh tiếp")b:setTitleFontSize(20)b:setTitleColor(ccc3(255,255,255))if b.enableTitleStroke then b:enableTitleStroke(ccc3(0x5c,0x26,0x0a),2,true)end b:addTouchEventListener(function(_,ev)if ev==TOUCH_EVENT_ENDED then a:_togglePurgAutoNext()end end)p:addChild(b,20)a._autoNextBtn=b a:_updatePurgAutoNextBtn()end function _updatePurgAutoNextBtn(a)if not a._autoNextBtn or(tolua and tolua.isnull and tolua.isnull(a._autoNextBtn))then return end local on=a.proxy and a.proxy._purgAutoNext==true a._autoNextBtn:setTitleText(on and"Dừng tự đánh"or"Tự đánh tiếp")a._autoNextBtn:setColor(on and ccc3(140,255,140)or ccc3(255,255,255))end function _togglePurgAutoNext(a)if not a.proxy then return end a.proxy._purgAutoNext=not(a.proxy._purgAutoNext==true)a:_updatePurgAutoNextBtn()if a.proxy._purgAutoNext and a.dotaPurgatoryData and a.dotaPurgatoryData.isOpen then a:battle()end end function
 createTabEvent(a)local b={}b["Button_plus"]=function()a:buyTimes()end b["Button_battle"]=function()a:battle()end b[
 "Button_battle2"]=function()a:battle()end b["Button_sweep"]=function()if a.proxy:getPurgatoryAttackTimes()+a.proxy:
 getPurgatoryCanBuyTimes()>0 then g.moduleManager.open(g.panelNameConst.dotaPurgatorySweepChooseNumPanel,a.dotaPurgatoryData)
@@ -649,7 +649,7 @@ else g.alertSuspend:showAlert(lang("translate_1189"))end end return b end _B(_M,
 _listViewHeroAdapter=ListViewWithBaseCellAdapter:new()a._listViewHeroAdapter:regUI(a.listview,a.DotaPurgatoryHeroCell,150,0,0
 ,135,0)a._listViewHeroAdapter:regScorllViewEventCb(a.heroCellArrow,a)a._listViewRewardAdapter=ListViewWithBaseCellAdapter:
 new()a._listViewRewardAdapter:regUI(a.listview_reward,a.DotaPurgatoryRewardCell,70,0,0,70,0)end function _update(a)a:
-setAttackTimes()a._listViewHeroAdapter:resetData(a.proxy:getDotaPurgatoryData())a:selectedCurrent()end _B(_M,
+setAttackTimes()a._listViewHeroAdapter:resetData(a.proxy:getDotaPurgatoryData())a:selectedCurrent()if a.proxy and a.proxy._purgAutoNext then g.timerManager:addTimer(0.5,nil,function()if a.proxy and a.proxy._purgAutoNext and a.panel and not tolua.isnull(a.panel)and a.dotaPurgatoryData and a.dotaPurgatoryData.isOpen and not a.dotaPurgatoryData.isPass then a:battle()elseif a.proxy and a.proxy._purgAutoNext then a.proxy._purgAutoNext=false a:_updatePurgAutoNextBtn()end end,1)end end _B(_M,
 "fixedTimeRefreshView",177)function selectedCurrent(a)local b=a.proxy:getPurgatoryCurrent()local c=a.proxy:
 getPurgatoryCurrentData()if c==-1 then a._listViewHeroAdapter:selectedIndex(b-1)else if c.isOpen then a._listViewHeroAdapter:
 selectedIndex(b)else local d=b-1 if d==0 then d=1 end a._listViewHeroAdapter:selectedIndex(d)end end end function onSelected(
@@ -674,7 +674,7 @@ b>0 then g.moduleManager.open(g.panelNameConst.dotaPurgatoryQuickBuyPanel,b)else
 databaseManager.vipReader:getMaxVipLevel()then g.alertSuspend:showAlert(lang("dota_tip_4"))return end local c=function()g.
 moduleManager.open(g.panelNameConst.vipPanel)end local d={cancelCb=nil,sureCb=c,tip1=lang("dota_buy_attack_tip4"),tip2=string
 .format(lang("dota_buy_vip")),cancelBtnText=lang("dota_buy_vip_think"),sureBtnText=lang("dota_buy_vip_recharge")}g.
-moduleManager.open(g.panelNameConst.vipNotEnoughPanel,d)end end _B(_M,"backPanel",1006)function dispose(a)super.dispose(a)a:
+moduleManager.open(g.panelNameConst.vipNotEnoughPanel,d)end end _B(_M,"backPanel",1006)function dispose(a)if a.proxy then a.proxy._purgAutoNext=false end super.dispose(a)a:
 removeNoter()a:removeHeroSound()a.dotaPurgatoryData=nil a.panel=nil a._listViewHeroAdapter:dispose()a._listViewRewardAdapter:
 dispose()a.proxy=nil if a.heroArmature then a.heroArmature:dispose()a.heroArmature:removeFromParentAndCleanup(true)a.
 heroArmature=nil end sendNotification(g.noteConst.NOTE_DOTA_PURGATORY_RED_POINT)end function getName(a)return g.

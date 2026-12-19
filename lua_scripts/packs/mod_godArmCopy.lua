@@ -35,8 +35,8 @@ getBackPrivilegeDesById(g.activityBackConst.ACTIVITY_BACK_7)a.label_backDes:setT
 activityBackData:isBackOpen())a._containerPanel=a._layout:getUIByName("Panel_locatin")a._fightBtn:enableTitleStroke(ccc3(0x82
 ,0x24,0x0f),1,true)g.util.addLabelStroke(a._rewardLbl,ccc3(0x42,0x1f,0x1b))g.util.addLabelStroke(a._layout:getUIByName(
 "Label_word2"),ccc3(0x42,0x1f,0x1b))g.util.addLabelStroke(a._layout:getUIByName("Label_word1"),ccc3(0x42,0x1f,0x1b))a:
-_initListView()a:_initPriceDataInfo()a._layout:addEvent(a:_createEvents())a._layout:addTouchBeginSoundMap(a:createTabSound())
-end function _initPriceDataInfo(a)a._resourcesUI=ResourcesFreeCombineUI:new()a:addWidget(a._resourcesUI)a._resourcesUI:
+_initListView()a:_initPriceDataInfo()a:_initAutoNextBtn()a._layout:addEvent(a:_createEvents())a._layout:addTouchBeginSoundMap(a:createTabSound())
+end function _initAutoNextBtn(a)if not a._fightBtn then return end local p=a._fightBtn:getParent()if not p then return end local bx,by=a._fightBtn:getPosition()local b=Button:create()b:loadTextures("jsonUI/publicSource/button/public_button_anniu5.png","jsonUI/publicSource/button/public_button_anniu5.png","jsonUI/publicSource/button/public_button_anniu5.png")b:setName("Button_autoNext")b:setScale(0.92)b:setPosition(ccp(bx-215,by))b:setTitleText("Tự đánh tiếp")b:setTitleFontSize(20)b:setTitleColor(ccc3(255,255,255))if b.enableTitleStroke then b:enableTitleStroke(ccc3(0x5c,0x26,0x0a),2,true)end b:addTouchEventListener(function(_,ev)if ev==TOUCH_EVENT_ENDED then if AudioEngine and g.soundConst and g.soundConst.SOUND_UI_NORMAL_CLICK then pcall(AudioEngine.playEffectByID,g.soundConst.SOUND_UI_NORMAL_CLICK)end a:_toggleAutoNext()end end)p:addChild(b,20)a._autoNextBtn=b a:_updateAutoNextBtn()end function _updateAutoNextBtn(a)if not a._autoNextBtn or(tolua and tolua.isnull and tolua.isnull(a._autoNextBtn))then return end local on=a._proxy and a._proxy._autoNext==true a._autoNextBtn:setTitleText(on and"Dừng tự đánh"or"Tự đánh tiếp")a._autoNextBtn:setColor(on and ccc3(140,255,140)or ccc3(255,255,255))end function _toggleAutoNext(a)if not a._proxy then return end a._proxy._autoNext=not(a._proxy._autoNext==true)a:_updateAutoNextBtn()if a._proxy._autoNext then if not a._selectData or not a._proxy:checkLayerIsOpen(a._selectData.id)then a:_selectDefaultHero()end a:_fight()end end function _initPriceDataInfo(a)a._resourcesUI=ResourcesFreeCombineUI:new()a:addWidget(a._resourcesUI)a._resourcesUI:
 regInfo({g.priceTypeConst.GODARM_COIN,g.priceTypeConst.COPPER,g.priceTypeConst.GOLD})end function _initListView(a)a.
 _listViewHeroAdapter=ListViewWithBaseCellAdapter:new()a._listViewHeroAdapter:regUI(a._layout:getUIByName("ListView_3"),
 GodArmCopyHeroCell,150,0,0,135,0)a._listViewHeroAdapter:regScorllViewEventCb(a._heroCellArrow,a)a._listViewRewardAdapter=
@@ -73,7 +73,7 @@ return b end function addNoter(a)if not hasNotification(g.noteConst.GOD_ARM_COPY
 GOD_ARM_COPY_SELECTED,a._onSelected,a)end end function removeNoter(a)if hasNotification(g.noteConst.GOD_ARM_COPY_SELECTED,a)
 then removeNotification(g.noteConst.GOD_ARM_COPY_SELECTED,a)end end _B(_M,"_getDefaultSound",5428)function _playHeroSound(a,b
 )a:_removeHeroSound()local c=a:_getDefaultSound(b)if(c)then a._heroSoundId=AudioEngine.playEffectByID(c)end end function
-_removeHeroSound(a)if(a._heroSoundId)then AudioEngine.stopEffect(a._heroSoundId)a._heroSoundId=nil end end function clear(a)g
+_removeHeroSound(a)if(a._heroSoundId)then AudioEngine.stopEffect(a._heroSoundId)a._heroSoundId=nil end end function clear(a)if a._proxy then a._proxy._autoNext=false end g
 .mainData.godArmCopyData:unbindSetter("isLessNumChange",a)a:_removeHeroSound()a:removeNoter()a:_clearHeroArmature()if a.
 _listViewHeroAdapter then a._listViewHeroAdapter:dispose()a._listViewHeroAdapter=nil end if a._listViewRewardAdapter then a.
 _listViewRewardAdapter:dispose()a._listViewRewardAdapter=nil end super.clear(a)end function getName(a)return g.panelNameConst
@@ -84,13 +84,13 @@ ipairs(e)do table.insert(h,j)end if not d then for k,l in ipairs(f)do table.inse
 checkBagsFullByRewards(h)then return end g.network:sendMsg(g.netConst.CS_GODARM_COPY_ATTACK,function(c)a:_onNormalAttack(c,b)
 end,{b.id})end function _onNormalAttack(a,b,c)local d=g.databaseManager.copyReader:getCopyInfoById(c.copyId)FightProxy:
 clearData()local e=a:checkLayerIsPass(c.id)FightProxy:setFightBaseData{bgPic=d.pic,isHidePauseBtn=false,isShowBarrage=true,
-isJump=e}FightProxy:setFightData(b)g.battleManager:creatFight(g.fightConst.GOD_ARM_COPY_FIGHT,{isJump=e,successCb=function(b)
-a:_fightEnd(c,b)end,failCb=function()a:_fightFail(c)end})end function _fightFail(a,b)local c=CopyAccountDto:new()c.type=
+isJump=true}FightProxy:setFightData(b)g.battleManager:creatFight(g.fightConst.GOD_ARM_COPY_FIGHT,{isJump=true,successCb=function(b)
+a:_fightEnd(c,b)end,failCb=function()a:_fightFail(c)end})end function _fightFail(a,b)a._autoNext=false local c=CopyAccountDto:new()c.type=
 CopyAccountDto.TYPE_COPY c.backCb=function()g.moduleManager.backScene()end g.moduleManager.open(g.panelNameConst.
 copyFailPanel,{dto=c})end function _fightSuccess(a,b)local c=not a:checkLayerIsPass(b.id)g.mainData.godArmCopyData:
 fightSuccess(b.id)local d=CopyAccountDto:new()d.type=CopyAccountDto.TYPE_TOWER_ELITE d.backType="godArm"local e=b.
 normalRewards local f=b.firstRewards if c then d.resource=f d.isFirstReward=true g.rewardManager:addRewardsByFixTb(f,false)
-end d.drop=e g.rewardManager:addRewardsByFixTb(e,false)local h=function()d.backCb=function()g.moduleManager.backScene()if c
+end d.drop=e g.rewardManager:addRewardsByFixTb(e,false)if a._autoNext then g.moduleManager.backScene()if a._firstSuccessCb then a._firstSuccessCb()end local nextId=b.id+1 local maxId=g.databaseManager.godArmCopyReader:getMaxLayer()if nextId<=maxId then local nextData=g.databaseManager.godArmCopyReader:getInfoById(nextId)if nextData then g.timerManager:addTimer(0.3,nil,function()if a._autoNext then a:fightAttack(nextData,a._firstSuccessCb)end end,1)return end end a._autoNext=false g.alertSuspend:showAlert("Đã vượt hết ải Thần Binh Chủng!")return end local h=function()d.backCb=function()g.moduleManager.backScene()if c
 and a._firstSuccessCb then a._firstSuccessCb()end end g.moduleManager.open(g.panelNameConst.copySuccessPanel,{dto=d})end if c
 then g.moduleManager.open(g.panelNameConst.dotaEliteFirstRewardPanel,{data=d.resource[1],cb=h})else h()end end function
 _fightEnd(a,b,c)g.network:sendMsg(g.netConst.CS_GODARM_COPY_FIGHTPASS,function(c)if c=="ok"then a:_fightSuccess(b)else a:

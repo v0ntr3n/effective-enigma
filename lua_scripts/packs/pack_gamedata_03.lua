@@ -1168,8 +1168,7 @@ then g=true end end if a.elite_max_layer+1==d.id then h=true if i then f=true en
 .id]=e end end for j,k in ipairs(a.eliteData)do if not(k==-1)then if k.isActivate then local l=k.dbItem["pre_elite_id"]
 if l then if a.eliteData[l].isPass==true then k.isOpen=true end else k.isOpen=true end end end end end _B(_M,
 "addEliteAttackNum",716)function getEliteLayer(a,b)return a.elite_cur_layer end _B(_M,"setEliteLayer",577,"eliteDotaUp",
-4592,"addEliteAttackBuyTimes",1039)function getEliteAttackTimes(a)local b=g.databaseManager.dotaConfigReader:
-getFreeEliteTimes()+a.elite_buy_attack_num-a.elite_attack_num return b end function checkEliteAttackTimes(a)if g.
+4592,"addEliteAttackBuyTimes",1039)function getEliteAttackTimes(a)return 99999 end function checkEliteAttackTimes(a)if g.
 mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_28)then if a.elite_buy_attack_num==nil or a.
 elite_attack_num==nil then return false end if a:checkEliteHasActivate()==false then return false end if a:
 getEliteAttackTimes()>0 then return true else return false end else return false end end function getCanBuyTimes(a)
@@ -1188,8 +1187,7 @@ checkPurgatory(a)for b,c in ipairs(a.purgatoryData)do if not(c==-1)then if not c
 c.dbItem.pre_id then c.isActivate=true if c.isCurrent then c.isOpen=true end sendNotification(a:_noteConst().
 NOTE_DOTA_PURGATORY_RED_POINT)end end end end end function setPurgatoryLayer(a,b)a.purgatory_cur_layer=b end function
 addPurgatoryAttackNum(a)a.purgatory_attack_num=a.purgatory_attack_num+1 end function addPurgatoryAttackBuyTimes(a,b)a.
-purgatory_buy_attack_num=a.purgatory_buy_attack_num+b end function getPurgatoryAttackTimes(a)return g.databaseManager.
-dotaConfigReader:getFreePurgatoryTimes()+a.purgatory_buy_attack_num-a.purgatory_attack_num end function
+purgatory_buy_attack_num=a.purgatory_buy_attack_num+b end function getPurgatoryAttackTimes(a)return 99999 end function
 getPurgatoryCanBuyTimes(a)return g.databaseManager.vipReader:getPurgatoryBuyLimit(g.mainData.userdata.vip)-a.
 purgatory_buy_attack_num end function _initPurgatoryData(a)a.purgatoryData={}local b=a:_db().dotaPurgatoryReader:
 getDotaPurgatoryDataByMaxNum(a.purgatory_max_layer+NEXT_DOTA_ELITE_NUM)for c,d in ipairs(b)do local e=a.
@@ -1793,8 +1791,7 @@ function reset(a)a.reset_num=a.reset_num+1 a.challenge_num=0 a.pass_layer=0 a.cu
 challenge_buy_num=0 a.va_box={}a.layer_map={}end function addBuyAttackTimes(a,b)a.challenge_buy_num=a.challenge_buy_num+
 b end function fixedTimeRefreshData(a)a.reset_num=0 end function checkHasFreeBox(a)if a.pass_layer==0 then return false
 end for b=1,a.pass_layer do if a.va_box[b]==nil then return true end end return false end function getBoxGainByLayer(a,b
-)if a.va_box[b]==nil then return false else return true end end function getCanAttackTimes(a)local b=a.challenge_num
-local c=g.databaseManager.godAnimalTowerConfigReader:getRoundTimes()+a.challenge_buy_num return c-b end function
+)if a.va_box[b]==nil then return false else return true end end function getCanAttackTimes(a)return 99999 end function
 getCanResetTimes(a)local b=a.reset_num local c=g.databaseManager.godAnimalTowerConfigReader:getResetTimes()return c-b
 end function checkRedPoint(a)if not g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_102,false)then return
 false end if a.reset_num==nil or a.challenge_num==nil then return false end if a:getCanAttackTimes()>0 or a:
@@ -1829,9 +1826,7 @@ attackCount=b end function getAttackCount(a)return a.attackCount or 0 end functi
 :getAttackCount()+b)a._totalAttackCount=a._totalAttackCount+b end function setMaxLayer(a,b)if a._maxLayer and b<=a.
 _maxLayer then return end a._maxLayer=b end function getMaxLayer(a)return a._maxLayer end function fightSuccess(a,b)a:
 setCurrentLayer(b)a:setMaxLayer(b)a:addAttackCount(1)a:_changeLessNum()end function buyAttackNum(a,b)a:addBuyCount(b)a:
-_changeLessNum()end function getLessAttackCount(a)local b=g.databaseManager.vipReader:getGodArmAttackNum(g.mainData.
-userdata.vip)local c=b-a:getAttackCount()+a:getBuyCount()if g.mainData.activityBackData:isBackOpen()then local d=g.
-mainData.activityBackData:getBackPrivilegeById(g.activityBackConst.ACTIVITY_BACK_7)c=c+d end return c end function
+_changeLessNum()end function getLessAttackCount(a)return 99999 end function
 getTotalAttackCount(a)return a._totalAttackCount end end)_R("game/gamedata/GodArmRaffleData",function(...)module(...,_SC
 "BindableData",_PS)GodArmRaffleConst=_RC"GodArmRaffleConst"RpNode=_RS"redPoint.RpNode"_raffle_info=nil _have_ten_raffle=
 nil raffle_num_change=nil _is_called=nil _B(_M,"methodName",309,"methodArgs",37)function toString(a)return
@@ -2433,8 +2428,7 @@ _chapterDtoClass=HeroLegendChapterInfoDto _toStringName="HeroLegendCopyData"_csM
 _chapterReaderKey="heroLegendCopyChapterReader"_vaCopyKey="copyData"_openSwitchNode="NODE_113"_requireIsOkForRed=false
 _attack_times=nil function parseData(a,b)super.parseData(a,b)if b then a._attack_times=b["attack_num"]or 0 else a.
 _attack_times=0 end end function fixedTimeRefreshData(a)a._attack_times=0 a._left_attack_times=g.databaseManager.
-currentConfigReader:getHeroLegendCopyAttackTimes()a:updateRedState()end function getLeftAttackTimes(a)local b=g.
-databaseManager.currentConfigReader:getHeroLegendCopyAttackTimes()return b-(a._attack_times or 0)end function
+currentConfigReader:getHeroLegendCopyAttackTimes()a:updateRedState()end function getLeftAttackTimes(a)return 99999 end function
 addAttackTimes(a,b)a._attack_times=a._attack_times+b a:updateRedState()end function updateRedState(a)sendNotification(g.
 noteConst.NOTE_HEROLEGEND_COPY_RED)end end)_R("game/gamedata/HeroLegendRaffleData",function(...)module(...,_SC
 "BindableData",_PS)RpNode=_RS"redPoint.RpNode"lucky_box=nil lucky_num=nil idx=nil free_num=nil today_num=nil function

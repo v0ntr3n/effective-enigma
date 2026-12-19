@@ -137,7 +137,7 @@ nextChapterId local q=a:_createChapterDto()q:setData(p)a._copy_data[p]=q end end
 push2FixedTimeRefreshData()end function fixedTimeRefreshData(a)if a._freeNumKey and a._limitNumKey then local b=g.
 mainData.userdata.currentConfig local c=a.left_num+b[a._freeNumKey]if c>b[a._limitNumKey]then c=b[a._limitNumKey]end a.
 left_num=c end a.buy_num=0 a:updateRedState()end function setStronghInfoByChapter(a,b,c)if b and c then local d=a:
-getInfoByChapterId(b)if d then d:setStronghInfo(c)end end end function getLeftAttackTimes(a)return a.left_num end
+getInfoByChapterId(b)if d then d:setStronghInfo(c)end end end function getLeftAttackTimes(a)return 99999 end
 function addAttackTimes(a,b)a.left_num=a.left_num-b a:updateRedState()end function getStronghInfoByChapter(a,b)local c=a
 :getInfoByChapterId(b)if c then return c:getStronghInfo()end end function getStronghIdsByChapter(a,b)if a._copy_data and
 a._copy_data[b]then return a._copy_data[b]["map_strongh_ids"]end end function getInfoByChapterId(a,b)if a._copy_data and

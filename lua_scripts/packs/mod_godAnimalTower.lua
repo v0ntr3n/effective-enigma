@@ -136,9 +136,7 @@ end)return end end a:setAutoClimb(false)g.alertSuspend:showAlert"Đã hoàn thà
 g.noteConst.NOTE_GOD_ANIMAL_TOWER_FIGHT_END,{layer=b})end do local function b()local a=g and g.mainData and g.mainData.godAnimalTowerData
 if type(a)=="table"then a.layer_map=a.layer_map or{}a.va_box=a.va_box or{}a.cur_layer=tonumber(a.cur_layer)or 1 a.cur_pos
 =tonumber(a.cur_pos)or 0 a.pass_layer=tonumber(a.pass_layer)or 0 a.challenge_num=tonumber(a.challenge_num)or 0 a.challenge_buy_num
-=tonumber(a.challenge_buy_num)or 0 end return a end function getCanAttackTimes(a)local c=b()local d=tonumber(g and g.databaseManager
-and g.databaseManager.godAnimalTowerConfigReader and g.databaseManager.godAnimalTowerConfigReader:getRoundTimes())or 0
-return d+(tonumber(c and c.challenge_buy_num)or 0)-(tonumber(c and c.challenge_num)or 0)end function getCurrentLayer(a)
+=tonumber(a.challenge_buy_num)or 0 end return a end function getCanAttackTimes(a)b()return 99999 end function getCurrentLayer(a)
 local c=b()return tonumber(c and c.cur_layer)or 1 end end end end,true)_R(
 "game/modules/godAnimalTower/GodAnimalTowerScene",function()return function(...)module(...,_SU"BaseScene",_PS)
 GodAnimalTowerProxy=_RM"godAnimalTower.GodAnimalTowerProxy"GodAnimalTowerLayer=_RM
