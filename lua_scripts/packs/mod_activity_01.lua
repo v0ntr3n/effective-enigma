@@ -56,7 +56,7 @@ require("game.modules.activity.actGrowUp.ActivityGrowUpItem")a.allActivity[g.act
 "game.modules.activity.actLimit.ActLimitCopyItem")a.allActivity[g.activityConst.ACTIVITY_15]=require(
 "game.modules.activity.actLimit.ActLimitCopyItem")a.allActivity[g.activityConst.ACTIVITY_17]=require(
 "game.modules.activity.actLimit.ActLimitTavernItem")a.allActivity[g.activityConst.ACTIVITY_16]=require(
-"game.modules.activity.actDiscount.ActivityDiscountItem")a.allActivity[g.activityConst.ACTIVITY_18]=require(
+"game.modules.activity.actDiscount.ActivityDiscountItem")a.allActivity[916]=a.allActivity[g.activityConst.ACTIVITY_16]a.allActivity[g.activityConst.ACTIVITY_18]=require(
 "game.modules.activity.actCode.ActivityCodeItem")a.allActivity[g.activityConst.ACTIVITY_19]=require(
 "game.modules.activity.actSignInRecharge.ActivitySignInRechargeItem")a.allActivity[g.activityConst.ACTIVITY_20]=require(
 "game.modules.activity.actMonthCard.ActivityMonthCardItem")a.allActivity[g.activityConst.ACTIVITY_21]=require(
@@ -322,7 +322,7 @@ function getAllActivityConfigData(a)a.actTab={}local b=g.databaseManager.activit
 do local e=g.databaseManager.activityReader:getInfoById(d)if g.mainData.openSwitchData:isAlreadyOpen(e[
 "function_node_id"])then if a:festivalActIsOpenByAid(e["id"])then local _okRp,_rpVal=pcall(g.actRedPointManager.getActBtnStateBykey,
 g.actRedPointManager,e["id"])e["isRedShow"]=_okRp and _rpVal or false e["isNew"]=a:getConfig(e["id"])e["isOpenTime"]=a:getActOpenTimeByAid(
-e["id"])table.insert(a.actTab,e)end end end a:sortByPriority(a.actTab)Logger.showInfo("====活动开启数据 = %s",a.actTab)return
+e["id"])table.insert(a.actTab,e)if e["id"]==g.activityConst.ACTIVITY_16 then local r=clone(e,true)r.id=916 r.name="Shop Đồ Đỏ"r.arrange_priority=(tonumber(e.arrange_priority)or 10)-0.5 r.isRedShow=false r.isNew=false table.insert(a.actTab,r)end end end end a:sortByPriority(a.actTab)Logger.showInfo("====活动开启数据 = %s",a.actTab)return
 a.actTab end _B(_M,"festivalActIsOpenByAid",2777)function checkFirstChargeBtnIsShow(a)local b=a.actFirstGiftProxy:getDbLen()
 local c=a.actFirstGiftProxy:getResetBeginTime()for d=1,b do local e=a.actFirstGiftProxy:checkIsReceieved(d,c)if e~=1
 then return true end end return false end _B(_M,"checkFightForceBtnIsShow",7438)function getConfig(a,b)return g.mainData.configData:getConfig(
