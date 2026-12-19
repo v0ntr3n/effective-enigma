@@ -239,8 +239,37 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                                 .and_then(PlayerJson::as_u64)
                                 .or_else(|| k.parse::<u64>().ok())
                                 .unwrap_or(1) as u32;
+                            let r_lv = obj
+                                .get("reinforceLevel")
+                                .or_else(|| obj.get("level"))
+                                .and_then(PlayerJson::as_u64)
+                                .unwrap_or(1)
+                                .max(1) as u32;
+                            let r_exp = obj
+                                .get("reinforceExp")
+                                .and_then(PlayerJson::as_u64)
+                                .unwrap_or(0);
+                            let p_lv = obj
+                                .get("progressLevel")
+                                .or_else(|| obj.get("progress"))
+                                .and_then(PlayerJson::as_u64)
+                                .unwrap_or(0) as u32;
+                            let w_num = obj
+                                .get("wash_num")
+                                .and_then(PlayerJson::as_u64)
+                                .unwrap_or(0) as u32;
                             obj.insert("halidomId".into(), PlayerJson::from(hid));
                             obj.insert("id".into(), PlayerJson::from(hid));
+                            obj.insert("reinforceLevel".into(), PlayerJson::from(r_lv));
+                            obj.insert("reinforceExp".into(), PlayerJson::from(r_exp));
+                            obj.insert("progressLevel".into(), PlayerJson::from(p_lv));
+                            obj.insert("wash_num".into(), PlayerJson::from(w_num));
+                            if !obj.contains_key("va_halidom") {
+                                obj.insert("va_halidom".into(), PlayerJson::empty_object());
+                            }
+                            if !obj.contains_key("va_wash_attr") {
+                                obj.insert("va_wash_attr".into(), PlayerJson::Array(Vec::new()));
+                            }
                             player_json_to_amf3(&PlayerJson::Object(obj))
                         })
                         .collect()
@@ -264,7 +293,14 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                         st.insert("current".into(), PlayerJson::from(hid));
                     } else {
                         let frag_tid = 900_000 + hid.min(999);
-                        deduct_item_copper(p, frag_tid, 20, 0, now_ts, &mut delta)?;
+                        let frag_qty = match hid {
+                            1..=2 => 20,
+                            3..=8 => 40,
+                            9..=14 => 60,
+                            15..=22 => 80,
+                            _ => 100,
+                        };
+                        deduct_item_copper(p, frag_tid, frag_qty, 0, now_ts, &mut delta)?;
                         let mut info = st
                             .get("halidomInfo")
                             .and_then(PlayerJson::as_object)
@@ -274,10 +310,12 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                             PlayerJson::Object(BTreeMap::from([
                                 ("halidomId".into(), PlayerJson::from(hid)),
                                 ("id".into(), PlayerJson::from(hid)),
-                                ("level".into(), PlayerJson::from(1u32)),
-                                ("progress".into(), PlayerJson::from(0u32)),
-                                ("va_gem".into(), PlayerJson::empty_object()),
-                                ("wash_attr".into(), PlayerJson::empty_object()),
+                                ("reinforceLevel".into(), PlayerJson::from(1u32)),
+                                ("reinforceExp".into(), PlayerJson::from(0u32)),
+                                ("progressLevel".into(), PlayerJson::from(0u32)),
+                                ("wash_num".into(), PlayerJson::from(0u32)),
+                                ("va_halidom".into(), PlayerJson::empty_object()),
+                                ("va_wash_attr".into(), PlayerJson::Array(Vec::new())),
                             ]))
                         });
                         st.insert("halidomInfo".into(), PlayerJson::Object(info));

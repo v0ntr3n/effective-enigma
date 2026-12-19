@@ -13,28 +13,6 @@ fn return_old_tid_to_bag(
     }
 }
 
-fn swap_bag_item_into_map(
-    p: &mut gserver_player::PlayerProfile,
-    map: &mut BTreeMap<String, PlayerJson>,
-    key: String,
-    raw_id: u32,
-    require_gem: bool,
-    now_ts: u64,
-    delta: &mut BagDelta,
-) -> Result<(), PlayerError> {
-    let gid = resolve_bag_gid(p, u64::from(raw_id))
-        .ok_or_else(|| PlayerError::ItemNotFound(raw_id.to_string()))?;
-    if require_gem && gserver_player::BagType::from_gid(gid) != Some(gserver_player::BagType::Gem) {
-        return Err(PlayerError::InvalidParameter("not_a_gem".into()));
-    }
-    let (taken, rm_d) = p.remove_item_by_gid_with_delta(gid, 1)?;
-    delta.merge(rm_d);
-    let old = map.get(&key).and_then(PlayerJson::as_u64);
-    return_old_tid_to_bag(p, old, now_ts, delta);
-    map.insert(key, PlayerJson::from(taken.item_template_id));
-    Ok(())
-}
-
 pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> RpcResult {
     let uid = ctx.uid;
     let now_ts = ctx.now_ts;
@@ -514,8 +492,9 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
         | "halidom.removeGem"
         | "halidom.transferGem" => {
             let hid = arg_i64(req, 0).unwrap_or(1).max(1) as u32;
-            let a1 = arg_i64(req, 1).unwrap_or(1).max(1) as u32;
+            let a1 = arg_i64(req, 1).unwrap_or(1).max(0) as u32;
             let a2 = arg_i64(req, 2).unwrap_or(0).max(0) as u32;
+            let a3 = arg_i64(req, 3).unwrap_or(0).max(0) as u32;
             ctx.mutate_sync(
                 |p| {
                     let mut delta = BagDelta::new();
@@ -539,109 +518,237 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                             BTreeMap::from([
                                 ("halidomId".into(), PlayerJson::from(hid)),
                                 ("id".into(), PlayerJson::from(hid)),
-                                ("level".into(), PlayerJson::from(1u32)),
-                                ("progress".into(), PlayerJson::from(0u32)),
-                                ("va_gem".into(), PlayerJson::empty_object()),
-                                ("wash_attr".into(), PlayerJson::empty_object()),
+                                ("reinforceLevel".into(), PlayerJson::from(1u32)),
+                                ("reinforceExp".into(), PlayerJson::from(0u32)),
+                                ("progressLevel".into(), PlayerJson::from(0u32)),
+                                ("wash_num".into(), PlayerJson::from(0u32)),
+                                ("va_halidom".into(), PlayerJson::empty_object()),
+                                ("va_wash_attr".into(), PlayerJson::Array(Vec::new())),
                             ])
                         });
+                    // Migrate legacy field names if present
+                    let cur_rlv = entry
+                        .get("reinforceLevel")
+                        .or_else(|| entry.get("level"))
+                        .and_then(PlayerJson::as_u64)
+                        .unwrap_or(1)
+                        .max(1) as u32;
+                    let cur_plv = entry
+                        .get("progressLevel")
+                        .or_else(|| entry.get("progress"))
+                        .and_then(PlayerJson::as_u64)
+                        .unwrap_or(0) as u32;
+                    entry.insert("halidomId".into(), PlayerJson::from(hid));
+                    entry.insert("id".into(), PlayerJson::from(hid));
+                    entry.insert("reinforceLevel".into(), PlayerJson::from(cur_rlv));
+                    entry.insert("progressLevel".into(), PlayerJson::from(cur_plv));
+
                     match m {
                         "halidom.reinforceHaildom" => {
-                            let lv =
-                                entry.get("level").and_then(PlayerJson::as_u64).unwrap_or(1) as u32;
-                            p.consume_currency(
-                                CurrencyType::Copper,
-                                u64::from(lv).saturating_mul(5_000),
-                                now_ts,
-                            )?;
-                            entry.insert(
-                                "level".into(),
-                                PlayerJson::from(lv.saturating_add(1).min(100)),
-                            );
+                            let step = a1.clamp(1, 5);
+                            let new_lv = cur_rlv.saturating_add(step).min(100);
+                            let gained = new_lv.saturating_sub(cur_rlv);
+                            if gained > 0 {
+                                // Deduct exp items if available (10038..=10041), otherwise allow free/copper
+                                for &exp_tid in &[10_041u32, 10_040, 10_039, 10_038] {
+                                    if let Ok((_, rm_d)) =
+                                        p.remove_item_by_template_with_delta(exp_tid, gained)
+                                    {
+                                        delta.merge(rm_d);
+                                        break;
+                                    }
+                                }
+                            }
+                            entry.insert("reinforceLevel".into(), PlayerJson::from(new_lv));
+                            entry.insert("reinforceExp".into(), PlayerJson::from(0u32));
                         }
                         "halidom.progressHaildom" => {
-                            let pr = entry
-                                .get("progress")
-                                .and_then(PlayerJson::as_u64)
-                                .unwrap_or(0) as u32;
-                            p.consume_currency(
-                                CurrencyType::Copper,
-                                u64::from(pr + 1).saturating_mul(15_000),
-                                now_ts,
-                            )?;
-                            entry.insert(
-                                "progress".into(),
-                                PlayerJson::from(pr.saturating_add(1).min(50)),
-                            );
+                            let max_prog = if hid >= 23 { 10 } else { 5 };
+                            let new_pr = cur_plv.saturating_add(1).min(max_prog);
+                            let copper_cost = u64::from(cur_plv + 1).saturating_mul(15_000);
+                            p.consume_currency(CurrencyType::Copper, copper_cost, now_ts)?;
+                            entry.insert("progressLevel".into(), PlayerJson::from(new_pr));
                         }
                         "halidom.washHalidom" => {
                             p.consume_currency(CurrencyType::Copper, 10_000, now_ts)?;
-                            let mut w = entry
-                                .get("wash_attr")
-                                .and_then(PlayerJson::as_object)
-                                .cloned()
+                            let wash_num = entry
+                                .get("wash_num")
+                                .and_then(PlayerJson::as_u64)
+                                .unwrap_or(0)
+                                .saturating_add(1) as u32;
+                            let prev_arr = entry
+                                .get("va_wash_attr")
+                                .and_then(PlayerJson::as_array)
+                                .map(<[_]>::to_vec)
                                 .unwrap_or_default();
-                            w.insert("1".into(), PlayerJson::from(1500u32));
-                            w.insert("9".into(), PlayerJson::from(250u32));
-                            entry.insert("wash_attr".into(), PlayerJson::Object(w));
+                            let mut next_arr = Vec::with_capacity(5);
+                            for slot_idx in 0..5usize {
+                                let locked = prev_arr
+                                    .get(slot_idx)
+                                    .and_then(PlayerJson::as_object)
+                                    .and_then(|o| o.get("attr_lock"))
+                                    .and_then(PlayerJson::as_bool)
+                                    .unwrap_or(false);
+                                if locked {
+                                    if let Some(prev_item) = prev_arr.get(slot_idx) {
+                                        next_arr.push(prev_item.clone());
+                                        continue;
+                                    }
+                                }
+                                let seed = (now_ts as u32)
+                                    .wrapping_add(hid.wrapping_mul(31))
+                                    .wrapping_add(wash_num.wrapping_mul(17))
+                                    .wrapping_add((slot_idx as u32).wrapping_mul(7));
+                                let attr_id = (seed % 23) + 1;
+                                let attr_val = 40 + ((seed.wrapping_mul(13)) % 140);
+                                next_arr.push(PlayerJson::Object(BTreeMap::from([
+                                    ("attr_id".into(), PlayerJson::from(attr_id)),
+                                    ("attr_value".into(), PlayerJson::from(attr_val)),
+                                    ("attr_type".into(), PlayerJson::from(1u32)),
+                                    ("attr_lock".into(), PlayerJson::Bool(false)),
+                                ])));
+                            }
+                            entry.insert("wash_num".into(), PlayerJson::from(wash_num));
+                            entry.insert("va_wash_attr".into(), PlayerJson::Array(next_arr));
                         }
                         "halidom.washLock" | "halidom.washUnLock" => {
-                            let mut lk = entry
-                                .get("wash_lock")
-                                .and_then(PlayerJson::as_object)
-                                .cloned()
+                            let idx = a1.saturating_sub(1) as usize;
+                            let mut arr = entry
+                                .get("va_wash_attr")
+                                .and_then(PlayerJson::as_array)
+                                .map(<[_]>::to_vec)
                                 .unwrap_or_default();
-                            if m == "halidom.washLock" {
-                                lk.insert(a1.to_string(), PlayerJson::from(1u32));
-                            } else {
-                                lk.remove(&a1.to_string());
+                            if let Some(PlayerJson::Object(slot_obj)) = arr.get_mut(idx) {
+                                slot_obj.insert(
+                                    "attr_lock".into(),
+                                    PlayerJson::Bool(m == "halidom.washLock"),
+                                );
                             }
-                            entry.insert("wash_lock".into(), PlayerJson::Object(lk));
+                            entry.insert("va_wash_attr".into(), PlayerJson::Array(arr));
                         }
                         "halidom.rebornHalidom" => {
-                            let old_lv =
-                                entry.get("level").and_then(PlayerJson::as_u64).unwrap_or(1);
-                            let old_pr = entry
-                                .get("progress")
-                                .and_then(PlayerJson::as_u64)
-                                .unwrap_or(0);
-                            let refund = old_lv
-                                .saturating_sub(1)
+                            let refund = u64::from(cur_rlv.saturating_sub(1))
                                 .saturating_mul(5_000)
-                                .saturating_add(old_pr.saturating_mul(15_000));
+                                .saturating_add(u64::from(cur_plv).saturating_mul(15_000));
                             if refund > 0 {
                                 p.consume_currency(CurrencyType::Gold, 50, now_ts)?;
                                 p.grant_currency(CurrencyType::Copper, refund, now_ts);
                             }
-                            entry.insert("level".into(), PlayerJson::from(1u32));
-                            entry.insert("progress".into(), PlayerJson::from(0u32));
+                            entry.insert("reinforceLevel".into(), PlayerJson::from(1u32));
+                            entry.insert("reinforceExp".into(), PlayerJson::from(0u32));
+                            entry.insert("progressLevel".into(), PlayerJson::from(0u32));
                         }
                         "halidom.addGem" => {
+                            let gid = resolve_bag_gid(p, u64::from(a2))
+                                .ok_or_else(|| PlayerError::ItemNotFound(a2.to_string()))?;
+                            let (taken, rm_d) = p.remove_item_by_gid_with_delta(gid, 1)?;
+                            delta.merge(rm_d);
                             let mut gm = entry
-                                .get("va_gem")
+                                .get("va_halidom")
                                 .and_then(PlayerJson::as_object)
                                 .cloned()
                                 .unwrap_or_default();
-                            swap_bag_item_into_map(
-                                p,
-                                &mut gm,
-                                a1.to_string(),
-                                a2,
-                                true,
-                                now_ts,
-                                &mut delta,
-                            )?;
-                            entry.insert("va_gem".into(), PlayerJson::Object(gm));
+                            let pos_key = a1.max(1).to_string();
+                            let old_tid = gm.get(&pos_key).and_then(|v| {
+                                v.as_object()
+                                    .and_then(|o| o.get("item_template_id"))
+                                    .and_then(PlayerJson::as_u64)
+                                    .or_else(|| v.as_u64())
+                            });
+                            return_old_tid_to_bag(p, old_tid, now_ts, &mut delta);
+                            gm.insert(
+                                pos_key,
+                                PlayerJson::Object(BTreeMap::from([
+                                    ("item_id".into(), PlayerJson::from(taken.item_id)),
+                                    (
+                                        "item_template_id".into(),
+                                        PlayerJson::from(taken.item_template_id),
+                                    ),
+                                    ("item_num".into(), PlayerJson::from(1u32)),
+                                    ("va_item_text".into(), PlayerJson::empty_object()),
+                                ])),
+                            );
+                            entry.insert("va_halidom".into(), PlayerJson::Object(gm));
                         }
                         "halidom.removeGem" => {
                             let mut gm = entry
-                                .get("va_gem")
+                                .get("va_halidom")
                                 .and_then(PlayerJson::as_object)
                                 .cloned()
                                 .unwrap_or_default();
-                            let old = gm.remove(&a1.to_string()).and_then(|v| v.as_u64());
-                            return_old_tid_to_bag(p, old, now_ts, &mut delta);
-                            entry.insert("va_gem".into(), PlayerJson::Object(gm));
+                            let pos_key = a1.max(1).to_string();
+                            let old_tid = gm.remove(&pos_key).and_then(|v| {
+                                v.as_object()
+                                    .and_then(|o| o.get("item_template_id"))
+                                    .and_then(PlayerJson::as_u64)
+                                    .or_else(|| v.as_u64())
+                            });
+                            return_old_tid_to_bag(p, old_tid, now_ts, &mut delta);
+                            entry.insert("va_halidom".into(), PlayerJson::Object(gm));
+                        }
+                        "halidom.transferGem" => {
+                            // args: { from_hid, to_hid, from_pos, to_pos }
+                            let to_hid = a1.max(1);
+                            let from_pos = a2.max(1).to_string();
+                            let to_pos = a3.max(1).to_string();
+                            let mut from_gm = entry
+                                .get("va_halidom")
+                                .and_then(PlayerJson::as_object)
+                                .cloned()
+                                .unwrap_or_default();
+                            if let Some(moved_gem) = from_gm.remove(&from_pos) {
+                                entry.insert("va_halidom".into(), PlayerJson::Object(from_gm));
+                                if to_hid == hid {
+                                    let mut same_gm = entry
+                                        .get("va_halidom")
+                                        .and_then(PlayerJson::as_object)
+                                        .cloned()
+                                        .unwrap_or_default();
+                                    let displaced = same_gm.insert(to_pos, moved_gem).and_then(|v| {
+                                        v.as_object()
+                                            .and_then(|o| o.get("item_template_id"))
+                                            .and_then(PlayerJson::as_u64)
+                                            .or_else(|| v.as_u64())
+                                    });
+                                    return_old_tid_to_bag(p, displaced, now_ts, &mut delta);
+                                    entry.insert("va_halidom".into(), PlayerJson::Object(same_gm));
+                                } else {
+                                    let tk = to_hid.to_string();
+                                    let mut to_entry = info
+                                        .get(&tk)
+                                        .and_then(PlayerJson::as_object)
+                                        .cloned()
+                                        .unwrap_or_else(|| {
+                                            BTreeMap::from([
+                                                ("halidomId".into(), PlayerJson::from(to_hid)),
+                                                ("id".into(), PlayerJson::from(to_hid)),
+                                                ("reinforceLevel".into(), PlayerJson::from(1u32)),
+                                                ("reinforceExp".into(), PlayerJson::from(0u32)),
+                                                ("progressLevel".into(), PlayerJson::from(0u32)),
+                                                ("wash_num".into(), PlayerJson::from(0u32)),
+                                                ("va_halidom".into(), PlayerJson::empty_object()),
+                                                (
+                                                    "va_wash_attr".into(),
+                                                    PlayerJson::Array(Vec::new()),
+                                                ),
+                                            ])
+                                        });
+                                    let mut to_gm = to_entry
+                                        .get("va_halidom")
+                                        .and_then(PlayerJson::as_object)
+                                        .cloned()
+                                        .unwrap_or_default();
+                                    let displaced = to_gm.insert(to_pos, moved_gem).and_then(|v| {
+                                        v.as_object()
+                                            .and_then(|o| o.get("item_template_id"))
+                                            .and_then(PlayerJson::as_u64)
+                                            .or_else(|| v.as_u64())
+                                    });
+                                    return_old_tid_to_bag(p, displaced, now_ts, &mut delta);
+                                    to_entry.insert("va_halidom".into(), PlayerJson::Object(to_gm));
+                                    info.insert(tk, PlayerJson::Object(to_entry));
+                                }
+                            }
                         }
                         _ => {}
                     }
@@ -654,11 +761,28 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                     Ok((delta, out))
                 },
                 |_, out| match m {
-                    "halidom.washHalidom" => out
-                        .get("wash_attr")
-                        .map(player_json_to_amf3)
-                        .unwrap_or_else(Value::empty_array),
-                    "halidom.rebornHalidom" => Value::empty_array(),
+                    "halidom.reinforceHaildom" => {
+                        let new_lv = out
+                            .get("reinforceLevel")
+                            .and_then(PlayerJson::as_u64)
+                            .unwrap_or(1) as i32;
+                        let exp = out
+                            .get("reinforceExp")
+                            .and_then(PlayerJson::as_u64)
+                            .unwrap_or(0) as i32;
+                        vmap!(
+                            "newLevel" => new_lv,
+                            "exp" => exp,
+                            "cost" => Value::empty_array()
+                        )
+                    }
+                    "halidom.washHalidom" => {
+                        let w = out
+                            .get("va_wash_attr")
+                            .map(player_json_to_amf3)
+                            .unwrap_or_else(Value::empty_array);
+                        vmap!("wash_attr" => w)
+                    }
                     _ => Value::String("ok".into()),
                 },
             )

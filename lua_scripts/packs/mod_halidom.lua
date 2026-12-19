@@ -784,8 +784,8 @@ a:_setCalculateFlag()a:_calculateShowAttr()end function removeGemByPos(a,b)a.hal
 a:_setCalculateFlag()a:_calculateShowAttr()end function getGemByPos(a,b)return a.halidom_slot_map[b]end function
 getGemSlotStatusByPos(a,b)local c=a.dbItem.hole_open[b]local d=a.progress_level>=c local e=a:getGemByPos(b)local f=a.dbItem.hole_type[
 b]return d,f,e end function getReinforceExp(a)local b=a.reinforce_level local c=g.databaseManager.levelUpExpReader:getNextLevelNeedExpById(
-a["dbItem"]["halidom_levelUp_id"],b)local d=a.reinforce_exp-g.databaseManager.levelUpExpReader:getTotalExpByIdAndLevel(a[
-"dbItem"]["halidom_levelUp_id"],b)return b,d,c end _B(_M,"getReinforceMax",663,"isReinforceLimit",880)function
+a["dbItem"]["halidom_levelUp_id"],b)local d=math.max(0,(tonumber(a.reinforce_exp)or 0)-g.databaseManager.levelUpExpReader:getTotalExpByIdAndLevel(a[
+"dbItem"]["halidom_levelUp_id"],b))return b,d,c end _B(_M,"getReinforceMax",663,"isReinforceLimit",880)function
 getLevelTotalExp(a,b)local c=g.databaseManager.levelUpExpReader:getNextLevelNeedExpById(a["dbItem"]["halidom_levelUp_id"],
 b)return c end _B(_M,"getReinforceAdd",5621,"setReinforceLevel",3526,"getProgressMax",536,"setProgressLevel",2291,
 "getProgressAdd",5622,"getNextProgressGift",3619)function getAllGiftData(a)local b={}for c,d in pairs(a.giftMap_sys)do
