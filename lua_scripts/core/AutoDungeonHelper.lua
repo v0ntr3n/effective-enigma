@@ -104,7 +104,7 @@ function M.simulateBattleInPlace(fp, serverData, baseData, opType)
         rep = frc:getReport()
         if type(rep) == "table" then
             rep.isUserJump = true
-            if type(serverData) == "table" and tonumber(serverData.appraisal) ~= nil then
+            if tonumber(rep.appraisal) == nil and type(serverData) == "table" and tonumber(serverData.appraisal) ~= nil then
                 rep.appraisal = tonumber(serverData.appraisal)
             end
         end
@@ -128,9 +128,6 @@ function M.simulateBattleInPlace(fp, serverData, baseData, opType)
     end)
 
     local isWin = (tonumber(rep.appraisal) == 50)
-    if type(serverData) == "table" and tonumber(serverData.appraisal) ~= nil then
-        isWin = (tonumber(serverData.appraisal) == 50)
-    end
     return ok and zipBytes ~= nil, rep, zipBytes, isWin
 end
 
