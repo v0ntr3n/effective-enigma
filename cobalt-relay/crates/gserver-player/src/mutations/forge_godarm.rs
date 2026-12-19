@@ -19,16 +19,20 @@ impl PlayerProfile {
         let godarm_snap =
             self.require_item_class(item_id, ItemClass::GodArm, "godarm_attach_gem")?;
         let gem_gid = self.resolve_bag_gid_by_id_or_gid(gem_id_or_gid)?;
-        if BagType::from_gid(gem_gid) != Some(BagType::Gem) {
-            return Err(PlayerError::InvalidParameter(format!(
-                "item gid={gem_gid} is not a Gem"
-            )));
-        }
         let gem_snap = self
             .inventory
             .get_by_gid(gem_gid)
             .cloned()
             .ok_or_else(|| PlayerError::ItemNotFound(format!("gem gid={gem_gid} missing")))?;
+        let gem_class = crate::bag::classify_template_id(gem_snap.item_template_id)
+            .map(|(c, _)| c)
+            .ok();
+        if !matches!(gem_class, Some(ItemClass::Gem | ItemClass::GodArmGem)) {
+            return Err(PlayerError::InvalidParameter(format!(
+                "item gid={gem_gid} (tid={}) is not a Gem",
+                gem_snap.item_template_id
+            )));
+        }
         if gem_snap.is_locked() || self.formation.is_item_equipped(gem_snap.item_id) {
             return Err(PlayerError::ResourceLockedOrDeployed(format!(
                 "gem item_id={} is locked or equipped",
