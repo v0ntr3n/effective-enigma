@@ -23,15 +23,14 @@ ipairs(a["dbItem"]["star_gift"])do local d,e=c[1],c[2]a.giftMap_star[d]=e end en
 baseAttr[d[1]]=0 end a.lastWashValues=clone(a.baseAttr)a:initStarAttrs()a:initGiftMap()a:_calculateAttr()end function
 getMaxAttrById(a,b)local c=a.level+1 if c>MAX_LEVEL then return-1 end local d=a.dbItem.wash_max_value[c]return d[a:
 getBaseAttrIndex()[b]]end function isWashMax(a)local b=a.level+1 if b>MAX_LEVEL then b=MAX_LEVEL end local c=a.dbItem.
-wash_max_value[b]for d,e in ipairs(c)do if a.baseAttr[a:getBaseAttrId()[d]]<e then return false end end return true end
+wash_max_value[b]for d,e in ipairs(c)do if(a.baseAttr[a:getBaseAttrId()[d]]or 0)<e then return false end end return true end
 function canWash(a)if a.level>=MAX_LEVEL then return false end return not a:isWashMax()end function canBreak(a)return a.level
 <MAX_LEVEL and a:isWashMax()end function getLevelCost(a)if a:canBreak()then local b=a.dbItem.break_cost local c=a.level+1
 return b[c][1],b[c][2]elseif a:canWash()then local d=a.dbItem.level_cost local e=a.level+1 return d[e][1],d[e][2]else return
 nil,nil end end function saveCurrentWashValue(a)a.lastWashValues=clone(a.baseAttr)end function clearWashHistoryRecord(a)a.
 lastWashValues={}end function initStarAttrs(a)local b={[0]={}}for c=1,a:getMaxStar()do b[c]=clone(b[c-1])for d,e in ipairs(a.
 dbItem["star_attrs"..c])do b[c][e[1]]=(b[c][e[1]]or 0)+e[2]end end a.itemStarAttrs=b end function getStarAttrsByStar(a,b)
-return a.itemStarAttrs[b]end function setData(a,b)a.level=b["level"]or a.level a.star=b["star"]or a.star a.baseAttr=toarray(b
-["attr"])or{}if not next(a.baseAttr)then for c,d in ipairs(a.dbItem.wash_base)do a.baseAttr[d[1]]=0 end end a:_calculateAttr(
+return a.itemStarAttrs[b]end function setData(a,b)a.level=b["level"]or a.level a.star=b["star"]or a.star local raw=type(b["attr"])=="table"and toarray(b["attr"])or{}a.baseAttr={}for k,v in pairs(raw)do local nk=tonumber(k)if nk then a.baseAttr[nk]=tonumber(v)or 0 end end for c,d in ipairs(a.dbItem.wash_base)do if a.baseAttr[d[1]]==nil then a.baseAttr[d[1]]=0 end end a:_calculateAttr(
 )g.mainData.statueData:setCalculateFlag()end function getMaxStar(a)local b=0 for c,d in ipairs(a.dbItem.progress_need_lv)do
 if b<d[1]then b=d[1]end end return b end function canStarUp(a,b)if a.star>=a:getMaxStar()then if b~=false then g.alertSuspend
 :showAlert(lang("translate_2652"))end return false end local c=a.dbItem.progress_need_lv for d,e in ipairs(c)do if e[1]==a.
