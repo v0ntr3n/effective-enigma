@@ -304,8 +304,8 @@ getIndexByUid(a._member_list,b),a:getIndexByUid(a._member_list,g.mainData.userda
 module(...,_SC"BindableData",_PS)_ins=nil _B(_M,"ins",951,"ctor",223)function methodName(a)return g.netConst.
 CS_LEVEL_RECHARGE_GETINFO end function parseData(a,b)a.datas=b a.ids=g.databaseManager.activityLevelGiftReader:
 getAllIds()regNotification(g.noteConst.LEVEL_CHANGE_NOTE,a.levelChange,a)local c=false for d,e in ipairs(type(a.datas)==
-"table"and a.datas or{})do local f=a:getDbDataByLv(e["level"])if f then c=true end if e["stat"]==1 then
-sendNotification(g.menuConst.NOTE_MAIN_MENU_SHOW_RED_POINT,{key=f["button"],isShow=true,isAct=true})end end if c then a.
+"table"and a.datas or{})do local f=a:getDbDataByLv(e["level"])if f then c=true if e["stat"]==1 then
+sendNotification(g.menuConst.NOTE_MAIN_MENU_SHOW_RED_POINT,{key=f["button"],isShow=true,isAct=true})end end end if c then a.
 timeId=-1 a:actOverTime()end a.gold_all=g.mainData.userdata.gold_recharge_accum_all g.mainData.userdata:bindSetter(
 "gold_recharge_accum_all",a._goldAllChange,a)end function _goldAllChange(a,b)if a.gold_all<g.mainData.userdata.
 gold_recharge_accum_all then a.recharge_gold=g.mainData.userdata.gold_recharge_accum_all-a.gold_all end for c,d in

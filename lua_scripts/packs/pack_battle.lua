@@ -3418,8 +3418,7 @@ databaseManager.heroDressReader:getRowById(a.dress_id)a.record["motion_id"]=c["m
 "motion_effect"]return end local e,f=b["gold_rank"],b["gold_level"]if e and f then local h=g.mainData.userdata.
 currentConfig["hero_gold_number"]local i=(e>=h[1])if i then a.record["motion_id"]=a.record["motion_id"]a.record[
 "head_pic"]=a.record["head_pic"]return end end local j,k=b["awake_rank"],b["awake_level"]if(j and k)then local l=j>=g.
-mainData.userdata.currentConfig["awake_change_level"]if(l)then a.record["motion_id"]=a.record["awake_motion_id"]a.record
-["head_pic"]=a.record["awake_head_pic"]end end end function checkNH(a)local b=(a.record["isProtagonist"]==1)local c=a.
+mainData.userdata.currentConfig["awake_change_level"]if(l)then if a.record["awake_motion_id"]and a.record["awake_motion_id"]~=""then a.record["motion_id"]=a.record["awake_motion_id"]end if a.record["awake_head_pic"]and a.record["awake_head_pic"]~=""then a.record["head_pic"]=a.record["awake_head_pic"]end end end end function checkNH(a)local b=(a.record["isProtagonist"]==1)local c=a.
 dress_id and a.dress_id or 0 if(not b)and c>0 then return true,c end return false end function setMorale(a,b)if(b)then a
 ["morale"]=b end end function getMoraleAttrs(a)return a["morale_attrs"]end function getPurpleGoldMoraleAttrs(a)return a[
 "purpleGold_morale_attrs"]end function getSoulStonePowAttrs(a)return a["soul_stone_power_attr"]end function
