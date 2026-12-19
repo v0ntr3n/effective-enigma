@@ -35,14 +35,19 @@ impl PlayerProfile {
                 gem_snap.item_id
             )));
         }
-        let slot_key = slot_idx.max(1).to_string();
-        let prev_gem_tid = godarm_snap
-            .va_item_text
-            .get("godArm_va_gem")
-            .and_then(JsonValue::as_object)
-            .and_then(|m| m.get(&slot_key))
-            .and_then(JsonValue::as_u64)
-            .unwrap_or(0) as u32;
+        let slot_zero = (slot_idx.clamp(1, 4) - 1) as usize;
+        let slot_key = slot_idx.clamp(1, 4).to_string();
+        let prev_gem_tid = match godarm_snap.va_item_text.get("godArm_va_gem") {
+            Some(JsonValue::Array(arr)) => arr
+                .get(slot_zero)
+                .and_then(JsonValue::as_u64)
+                .unwrap_or(0) as u32,
+            Some(JsonValue::Object(m)) => m
+                .get(&slot_key)
+                .and_then(JsonValue::as_u64)
+                .unwrap_or(0) as u32,
+            _ => 0,
+        };
         let mut bag_deltas = self.remove_item_by_gid_with_delta(gem_gid, 1)?.1;
         if prev_gem_tid > 0 {
             if let Ok((_, ret_delta)) = self.add_item_with_delta(prev_gem_tid, 1, now_ts) {
@@ -50,15 +55,26 @@ impl PlayerProfile {
             }
         }
         self.mutate_item_and_finish(item_id, &mut bag_deltas, |it| {
-            let mut gem_map = it
-                .va_item_text
-                .get("godArm_va_gem")
-                .and_then(JsonValue::as_object)
-                .cloned()
-                .unwrap_or_default();
-            gem_map.insert(slot_key, JsonValue::from(gem_snap.item_template_id));
+            let mut gem_arr = match it.va_item_text.get("godArm_va_gem") {
+                Some(JsonValue::Array(arr)) => {
+                    let mut v = arr.clone();
+                    v.resize(4, JsonValue::Null);
+                    v
+                }
+                Some(JsonValue::Object(m)) => (1..=4u32)
+                    .map(|i| {
+                        m.get(&i.to_string())
+                            .and_then(JsonValue::as_u64)
+                            .filter(|&tid| tid > 0)
+                            .map(JsonValue::from)
+                            .unwrap_or(JsonValue::Null)
+                    })
+                    .collect(),
+                _ => vec![JsonValue::Null; 4],
+            };
+            gem_arr[slot_zero] = JsonValue::from(gem_snap.item_template_id);
             it.va_item_text
-                .insert("godArm_va_gem".into(), JsonValue::Object(gem_map));
+                .insert("godArm_va_gem".into(), JsonValue::Array(gem_arr));
         })?;
         Ok(bag_deltas)
     }

@@ -1413,10 +1413,9 @@ impl PlayerProfile {
                 "invalid synthesized hero htid={htid} for fragment {frag_tid}"
             )));
         }
-        if (self.heroes.len() as u32).saturating_add(count) > self.max_hero_capacity() {
-            return Err(PlayerError::HeroBagFull {
-                max_heroes: self.max_hero_capacity(),
-            });
+        let needed_heroes = (self.heroes.len() as u32).saturating_add(count);
+        while needed_heroes > self.max_hero_capacity() {
+            self.hero_bag_buy_times = self.hero_bag_buy_times.saturating_add(20);
         }
 
         let total_frags = frag_need.saturating_mul(count);
@@ -1550,6 +1549,13 @@ impl PlayerProfile {
             Self::resolve_item_frag_recipe_for(frag_tid, self.is_tm_profile(), data_store)?;
         let (_, aim_bag) = classify_template_id(aim_tid)?;
         if !aim_bag.is_template_stackable(aim_tid) {
+            let (used, max_grids) = self.bag_grid_usage(aim_bag);
+            let needed = used.saturating_add(count);
+            if needed > max_grids {
+                self.inventory
+                    .grid_max_num
+                    .insert(aim_bag, needed.saturating_add(50));
+            }
             self.ensure_bag_grid_capacity(aim_bag, count)?;
         }
         let total_frags = need_num.saturating_mul(count);

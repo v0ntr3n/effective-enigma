@@ -117,6 +117,8 @@ pub struct FormationState {
     pub soul_skill: BTreeMap<u8, BTreeMap<u8, BagItem>>,
     pub soul_stone: BTreeMap<u8, BagItem>,
     pub soul_jade: BTreeMap<u8, BagItem>,
+    pub counsellor: BTreeMap<u8, BagItem>,
+    pub counsellor_equips: BTreeMap<u8, BTreeMap<u8, BagItem>>,
     pub bingfu: BTreeMap<u8, u32>,
     pub bingshu: BTreeMap<u8, u32>,
     pub godanimal: BTreeMap<u8, Option<BagItem>>,
@@ -160,6 +162,8 @@ impl FormationState {
             soul_skill: empty_6_submaps(),
             soul_stone: BTreeMap::new(),
             soul_jade: BTreeMap::new(),
+            counsellor: BTreeMap::new(),
+            counsellor_equips: BTreeMap::new(),
             bingfu: BTreeMap::new(),
             bingshu: BTreeMap::new(),
             godanimal: BTreeMap::new(),
@@ -208,6 +212,12 @@ impl FormationState {
         .flat_map(|outer| outer.values().flat_map(|m| m.values()))
         .chain(self.soul_stone.values())
         .chain(self.soul_jade.values())
+        .chain(self.counsellor.values())
+        .chain(
+            self.counsellor_equips
+                .values()
+                .flat_map(|m| m.values()),
+        )
         .chain(
             [&self.godanimal, &self.topanimal, &self.protection]
                 .into_iter()
@@ -215,7 +225,7 @@ impl FormationState {
         )
     }
 
-    /// Mutable iterator across all 10 equipped-item maps.
+    /// Mutable iterator across all equipped-item maps.
     pub fn iter_equipped_items_mut(&mut self) -> impl Iterator<Item = &mut BagItem> {
         [
             &mut self.arming,
@@ -228,6 +238,12 @@ impl FormationState {
         .flat_map(|outer| outer.values_mut().flat_map(|m| m.values_mut()))
         .chain(self.soul_stone.values_mut())
         .chain(self.soul_jade.values_mut())
+        .chain(self.counsellor.values_mut())
+        .chain(
+            self.counsellor_equips
+                .values_mut()
+                .flat_map(|m| m.values_mut()),
+        )
         .chain(
             [
                 &mut self.godanimal,
@@ -237,6 +253,24 @@ impl FormationState {
             .into_iter()
             .flat_map(|m| m.values_mut().flatten()),
         )
+    }
+
+    fn serialize_counsellors(&self) -> JsonValue {
+        let mut out = BTreeMap::new();
+        for (&pos, c_item) in &self.counsellor {
+            let mut item_copy = c_item.clone();
+            let mut eq_map = BTreeMap::new();
+            if let Some(equips) = self.counsellor_equips.get(&pos) {
+                for (&slot, eq) in equips {
+                    eq_map.insert(slot.to_string(), eq.to_wire_json());
+                }
+            }
+            item_copy
+                .va_item_text
+                .insert("counsellor_equip_items".into(), JsonValue::Object(eq_map));
+            out.insert(pos.to_string(), item_copy.to_wire_json());
+        }
+        JsonValue::Object(out)
     }
 
     pub fn is_item_equipped(&self, item_id: u64) -> bool {
@@ -485,7 +519,7 @@ impl FormationState {
             "bingfu" => bounded_u32(&self.bingfu),
             "bingshu" => bounded_u32(&self.bingshu),
             "jobSkill" => JsonValue::empty_object(),
-            "arrCounsellor" => JsonValue::empty_object(),
+            "arrCounsellor" => self.serialize_counsellors(),
             "attrSkins" => JsonValue::Object(attr_skins_obj),
             "godanimal" => Self::serialize_animal_map(&self.godanimal, true),
             "topanimal" => Self::serialize_animal_map(&self.topanimal, true),
@@ -712,7 +746,7 @@ impl FormationState {
             "bingfu" => JsonValue::Object(bingfu_obj),
             "bingshu" => JsonValue::Object(bingshu_obj),
             "jobSkill" => JsonValue::empty_object(),
-            "arrCounsellor" => JsonValue::empty_object(),
+            "arrCounsellor" => self.serialize_counsellors(),
             "morePowerOpenCount" => self.more_power_open_count,
             "morale" => 0u32,
             "job" => jobj! { "level" => 0u32, "name" => "" },
@@ -758,6 +792,8 @@ impl FormationState {
             "soul_skill" => nested(&self.soul_skill),
             "soul_stone" => single(&self.soul_stone),
             "soul_jade" => single(&self.soul_jade),
+            "counsellor" => single(&self.counsellor),
+            "counsellor_equips" => nested(&self.counsellor_equips),
             "bingfu" => map_to_obj(&self.bingfu),
             "bingshu" => map_to_obj(&self.bingshu),
             "attr_skins" => map_to_obj(&self.attr_skins),
@@ -889,6 +925,8 @@ impl FormationState {
         }
         state.soul_stone = read_single(r.opt_obj("soul_stone")?)?;
         state.soul_jade = read_single(r.opt_obj("soul_jade")?)?;
+        state.counsellor = read_single(r.opt_obj("counsellor")?)?;
+        read_nested(r.opt_obj("counsellor_equips")?, &mut state.counsellor_equips)?;
 
         if let Some(js) = r.opt_arr("joint_skill")? {
             state.joint_skill.extend(

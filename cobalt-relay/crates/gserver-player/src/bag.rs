@@ -564,7 +564,17 @@ pub fn default_va_item_text(class: ItemClass) -> BTreeMap<String, JsonValue> {
                     ("counsellor_awake", 0),
                 ],
             );
-            set_obj(&mut m, &["counsellor_wash"]);
+            let mut wash_slots = Vec::with_capacity(6);
+            for slot in 1..=6u32 {
+                let mut cell = BTreeMap::new();
+                cell.insert("is_lock".into(), JsonValue::Bool(slot > 2));
+                cell.insert("is_lock_attr".into(), JsonValue::Bool(false));
+                wash_slots.push(JsonValue::Object(cell));
+            }
+            m.insert("counsellor_wash".into(), JsonValue::Array(wash_slots));
+            m.insert("wash_tmp".into(), JsonValue::empty_object());
+            m.insert("counsellor_wash_return".into(), JsonValue::Array(Vec::new()));
+            m.insert("counsellor_equip_items".into(), JsonValue::empty_object());
         }
         ItemClass::CounsellorEquip => set_u32(&mut m, &[("progress_level", 0), ("star_level", 0)]),
         ItemClass::SoulStone | ItemClass::SoulJade => {

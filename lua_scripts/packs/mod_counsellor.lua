@@ -1177,8 +1177,8 @@ getUIByName("Label_attr")a.Image_attr=a.panel:getUIByName("Image_attr")a.Panel_a
 Image_up=a.panel:getUIByName("Image_up")UIEffectUtil:playFloat(a.Image_up,ccp(0,-5),ccp(0,5),0.85)a.Label_des:setText(" ")a.
 Label_attr:setText(" ")a.Image_lock=a.panel:getUIByName("Image_lock")g.util.addLabelStrokeHex(a.Label_des,"432e27")g.util.
 addLabelStrokeHex(a.Label_attr,"432e27")a.panel:addEvent(a:createEventTable())a.panel:addTouchBeginSoundMap(a:createTabSound(
-))end function setData(a,b,c)a.heroInfo=b a.index=c local d=nil if c<=0 then d=b.washTmp else d=b.washMap[c]end a.is_lock=d.
-is_lock a.is_lock_attr=d.is_lock_attr a.attr_id=d.attr_id a.attr_num=d.attr_num a.attr_type=d.attr_type a.attr_quality=d.
+))end function setData(a,b,c)a.heroInfo=b a.index=c local d=nil if c<=0 then d=b.washTmp else d=b.washMap and b.washMap[c]end d=d or{}a.is_lock=d.
+is_lock or false a.is_lock_attr=d.is_lock_attr or false a.attr_id=d.attr_id a.attr_num=d.attr_num a.attr_type=d.attr_type a.attr_quality=d.
 attr_quality a:setAttrShow()a:setState()end function setAttrShow(a)if a.attr_id then a.Image_attr:setVisible(true)local b=g.
 databaseManager.counsellorWashReader:getRowById(a.attr_id)local c=b.affix_id a.Label_des:setText(b.des)a.Label_attr:setText(
 "+"..g.databaseManager.affixReader:getShowValue(c,a.attr_num))local d=string.format("%scounsellor_hero/%s.png",g.resPathConst

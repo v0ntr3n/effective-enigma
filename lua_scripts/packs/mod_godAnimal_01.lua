@@ -933,7 +933,7 @@ removeNotification(g.noteConst.BAG_DATA_CHANGE,a)removeNotification(g.noteConst.
 onLvUp(a,b)local c=b.data a.isBtnAvailable=true local d=c.newlv-a.v1 local e=c.itemCost local f={}local g=a.item:getReinforceExp()
 local h=a.item:getReinforceAdd(g)local i=a.item:getReinforceAdd(g-d)for j,k in ipairs(a.item.attrMap)do h[j][2]=h[j][2]-
 i[j][2]table.insert(f,h[j])end local l if c.newlv-a.oldLv>0 then l=function()a.godAnimalMainPanel:onLevelUp(d,f)end else
-l=function()a:showAddExpArm(c.addExp)end end if a._quickLv then a._quickLvSteps=(a._quickLvSteps or 0)+1 a:updateValue(false)a.godAnimalMainPanel:updateRedPointById(2)local can=a.proxy:getCanTouchLevelUp(a.item)if can and a._quickLvSteps<60 and not tolua.isnull(a.panel)then a:onButtonLvUp(5)return end a._quickLv=false g.alertSuspend:showAlert("Đã tăng cấp nhanh Thần Thú!")return end a:playEffect(l,e)a:updateValue(true)a.godAnimalMainPanel:updateRedPointById(
+l=function()a:showAddExpArm(c.addExp)end end if a._quickLv then a._quickLvSteps=(a._quickLvSteps or 0)+1 a:updateValue(false)a.godAnimalMainPanel:updateRedPointById(2)local can=a.proxy:getCanTouchLevelUp(a.item)if can and a._quickLvSteps<60 and not tolua.isnull(a.panel)then a:onButtonLvUp(5)return end a._quickLv=false _G.g.alertSuspend:showAlert("Đã tăng cấp nhanh Thần Thú!")return end a:playEffect(l,e)a:updateValue(true)a.godAnimalMainPanel:updateRedPointById(
 2)end _B(_M,"onTouchSlot",4017,"setItem",2762,"update",3615,"setHistoryExpInfo",2204,"getHistoryExpInfo",1221)function
 updateValue(a,b)if false and b then local c,d,e=a:getHistoryExpInfo()local f,h,i=a.item:getReinforceExp()local j=a:getStrengthExpMap(
 c,f)local k={lv=c,exp=d,total_exp=e}local l={lv=f,exp=h,total_exp=i}a.progressBarAdapter:play(k,l,j)a.label_exp:setText(

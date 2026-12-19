@@ -671,79 +671,140 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
         | "counsellor.removeEquip"
         | "counsellor.transferEquip"
         | "counsellor.receiveReturn" => {
-            let a0 = arg_i64(req, 0).unwrap_or(1).max(0) as u32;
-            let a1 = arg_i64(req, 1).unwrap_or(0).max(0) as u32;
-            let a2 = arg_i64(req, 2).unwrap_or(0).max(0) as u32;
+            let a0 = arg_i64(req, 0).unwrap_or(1).max(0) as u64;
+            let a1 = arg_i64(req, 1).unwrap_or(0).max(0) as u64;
+            let a2 = arg_i64(req, 2).unwrap_or(0).max(0) as u64;
             ctx.mutate_sync(
                 |p| {
                     let mut delta = BagDelta::new();
-                    let mut st = p
-                        .va_config
-                        .get("counsellor_state")
-                        .and_then(PlayerJson::as_object)
-                        .cloned()
-                        .unwrap_or_default();
-                    let mut slots = st
-                        .get("slots")
-                        .and_then(PlayerJson::as_object)
-                        .cloned()
-                        .unwrap_or_default();
-                    let mut equips = st
-                        .get("equips")
-                        .and_then(PlayerJson::as_object)
-                        .cloned()
-                        .unwrap_or_default();
                     match m {
                         "counsellor.add" => {
-                            swap_bag_item_into_map(
-                                p,
-                                &mut slots,
-                                a0.to_string(),
-                                a1,
-                                false,
-                                now_ts,
-                                &mut delta,
-                            )?;
+                            let pos = (a0 as u8).max(1);
+                            let item_id = resolve_any_item_id(p, a1)
+                                .ok_or_else(|| PlayerError::ItemNotFound(a1.to_string()))?;
+                            let gid = resolve_bag_gid(p, item_id)
+                                .ok_or_else(|| PlayerError::ItemNotFound(item_id.to_string()))?;
+                            let (mut taken, rm_d) = p.remove_item_by_gid_with_delta(gid, 1)?;
+                            delta.merge(rm_d);
+                            taken.gid = 0;
+                            taken.item_num = 1;
+                            if let Some(old_c) = p.formation.counsellor.insert(pos, taken) {
+                                if let Ok(add_d) = return_item_instance_to_bag(p, old_c) {
+                                    delta.merge(add_d);
+                                }
+                            }
                         }
                         "counsellor.remove" => {
-                            let old = slots.remove(&a0.to_string()).and_then(|v| v.as_u64());
-                            return_old_tid_to_bag(p, old, now_ts, &mut delta);
+                            let pos = (a0 as u8).max(1);
+                            if let Some(old_c) = p.formation.counsellor.remove(&pos) {
+                                if let Ok(add_d) = return_item_instance_to_bag(p, old_c) {
+                                    delta.merge(add_d);
+                                }
+                            }
+                            if let Some(old_eqs) = p.formation.counsellor_equips.remove(&pos) {
+                                for (_, eq) in old_eqs {
+                                    if let Ok(add_d) = return_item_instance_to_bag(p, eq) {
+                                        delta.merge(add_d);
+                                    }
+                                }
+                            }
                         }
                         "counsellor.addEquip" => {
-                            swap_bag_item_into_map(
-                                p,
-                                &mut equips,
-                                format!("{a0}_{a1}"),
-                                a2,
-                                false,
-                                now_ts,
-                                &mut delta,
-                            )?;
+                            // Lua sends {counsellor_item_id, equip_type, equip_item_id}
+                            let pos = p
+                                .formation
+                                .counsellor
+                                .iter()
+                                .find_map(|(&pos, it)| (it.item_id == a0).then_some(pos))
+                                .unwrap_or((a0 as u8).max(1));
+                            let eq_slot = (a1 as u8).max(1);
+                            let eq_id = resolve_any_item_id(p, a2)
+                                .ok_or_else(|| PlayerError::ItemNotFound(a2.to_string()))?;
+                            let gid = resolve_bag_gid(p, eq_id)
+                                .ok_or_else(|| PlayerError::ItemNotFound(eq_id.to_string()))?;
+                            let (mut taken, rm_d) = p.remove_item_by_gid_with_delta(gid, 1)?;
+                            delta.merge(rm_d);
+                            taken.gid = 0;
+                            taken.item_num = 1;
+                            if let Some(old_eq) = p
+                                .formation
+                                .counsellor_equips
+                                .entry(pos)
+                                .or_default()
+                                .insert(eq_slot, taken)
+                            {
+                                if let Ok(add_d) = return_item_instance_to_bag(p, old_eq) {
+                                    delta.merge(add_d);
+                                }
+                            }
                         }
                         "counsellor.removeEquip" => {
-                            let old = equips
-                                .remove(&format!("{a0}_{a1}"))
-                                .and_then(|v| v.as_u64());
-                            return_old_tid_to_bag(p, old, now_ts, &mut delta);
+                            // Lua sends {counsellor_item_id, equip_type}
+                            let pos = p
+                                .formation
+                                .counsellor
+                                .iter()
+                                .find_map(|(&pos, it)| (it.item_id == a0).then_some(pos))
+                                .unwrap_or((a0 as u8).max(1));
+                            let eq_slot = (a1 as u8).max(1);
+                            if let Some(old_eq) = p
+                                .formation
+                                .counsellor_equips
+                                .get_mut(&pos)
+                                .and_then(|m| m.remove(&eq_slot))
+                            {
+                                if let Ok(add_d) = return_item_instance_to_bag(p, old_eq) {
+                                    delta.merge(add_d);
+                                }
+                            }
                         }
                         "counsellor.transferEquip" => {
-                            let k0 = format!("{a0}_{a1}");
-                            let k1 = format!("{a2}_{a1}");
-                            let v0 = equips.remove(&k0);
-                            let v1 = equips.remove(&k1);
-                            if let Some(v) = v0 {
-                                equips.insert(k1, v);
+                            // Lua sends {dst_counsellor_id, src_counsellor_id, equip_type}
+                            let dst_pos = p
+                                .formation
+                                .counsellor
+                                .iter()
+                                .find_map(|(&pos, it)| (it.item_id == a0).then_some(pos))
+                                .unwrap_or((a0 as u8).max(1));
+                            let src_pos = p
+                                .formation
+                                .counsellor
+                                .iter()
+                                .find_map(|(&pos, it)| (it.item_id == a1).then_some(pos))
+                                .unwrap_or((a1 as u8).max(1));
+                            let eq_slot = (a2 as u8).max(1);
+                            let moved = p
+                                .formation
+                                .counsellor_equips
+                                .get_mut(&src_pos)
+                                .and_then(|m| m.remove(&eq_slot));
+                            if let Some(eq) = moved {
+                                if let Some(old_dst) = p
+                                    .formation
+                                    .counsellor_equips
+                                    .entry(dst_pos)
+                                    .or_default()
+                                    .insert(eq_slot, eq)
+                                {
+                                    if let Ok(add_d) = return_item_instance_to_bag(p, old_dst) {
+                                        delta.merge(add_d);
+                                    }
+                                }
                             }
-                            if let Some(v) = v1 {
-                                equips.insert(k0, v);
+                        }
+                        "counsellor.receiveReturn" => {
+                            if let Some(cid) = resolve_any_item_id(p, a0) {
+                                let (_, d) = mutate_item_anywhere(p, cid, |it| {
+                                    it.va_item_text.insert(
+                                        "counsellor_wash_return".into(),
+                                        PlayerJson::Array(Vec::new()),
+                                    );
+                                })?;
+                                delta.merge(d);
                             }
                         }
                         _ => {}
                     }
-                    st.insert("slots".into(), PlayerJson::Object(slots));
-                    st.insert("equips".into(), PlayerJson::Object(equips));
-                    p.va_config
-                        .insert("counsellor_state".into(), PlayerJson::Object(st));
                     p.recalculate_fight_force();
                     Ok((delta, ()))
                 },
@@ -764,37 +825,200 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 Ok(id) => id,
                 Err(code) => return rpc_err(code),
             };
+            let arg1 = arg_i64(req, 1).unwrap_or(1).max(1) as u32;
+            let arg2 = arg_i64(req, 2).unwrap_or(1).max(1) as u32;
             ctx.mutate_sync(
                 |p| {
-                    p.consume_currency(CurrencyType::Copper, 5_000, now_ts)?;
-                    let ((lv, exp), d) = mutate_item_anywhere(p, item_id, |it| {
-                        let key = if m.contains("Star") {
-                            "star_level"
-                        } else if m.contains("awake") {
-                            "awake_level"
-                        } else {
-                            "reinforce_level"
-                        };
-                        let next_lv =
-                            va_u32_p(it, key, if key == "reinforce_level" { 1 } else { 0 })
-                                .saturating_add(1)
-                                .min(100);
-                        let next_exp = va_u32_p(it, "reinforce_exp", 0).saturating_add(100);
-                        it.va_item_text
-                            .insert(key.into(), PlayerJson::from(next_lv));
-                        it.va_item_text
-                            .insert("reinforce_exp".into(), PlayerJson::from(next_exp));
-                        (next_lv, next_exp)
+                    let ensure_wash_slots = |it: &mut gserver_player::BagItem| -> Vec<PlayerJson> {
+                        let existing = it
+                            .va_item_text
+                            .get("counsellor_wash")
+                            .and_then(PlayerJson::as_array)
+                            .map(<[PlayerJson]>::to_vec)
+                            .unwrap_or_default();
+                        let mut slots = Vec::with_capacity(6);
+                        for idx in 0..6usize {
+                            if let Some(obj) = existing.get(idx).filter(|v| v.as_object().is_some())
+                            {
+                                slots.push(obj.clone());
+                            } else {
+                                let mut cell = BTreeMap::new();
+                                cell.insert("is_lock".into(), PlayerJson::Bool(idx >= 2));
+                                cell.insert("is_lock_attr".into(), PlayerJson::Bool(false));
+                                slots.push(PlayerJson::Object(cell));
+                            }
+                        }
+                        slots
+                    };
+                    let (out_val, d) = mutate_item_anywhere(p, item_id, |it| match m {
+                        "forge.upgradeCounsellor" => {
+                            let cur_lv = va_u32_p(it, "progress_level", 1);
+                            let step = arg1.clamp(1, 50);
+                            let next_lv = cur_lv.saturating_add(step).min(100);
+                            let next_exp = va_u32_p(it, "total_exp", 0)
+                                .saturating_add(step.saturating_mul(100));
+                            it.va_item_text
+                                .insert("progress_level".into(), PlayerJson::from(next_lv));
+                            it.va_item_text
+                                .insert("total_exp".into(), PlayerJson::from(next_exp));
+                            Value::dense_array(vec![
+                                Value::Bool(true),
+                                vmap!("level" => next_lv as i32, "exp" => next_exp as i32),
+                            ])
+                        }
+                        "forge.upgradeCounsellorEquip" => {
+                            let cur_lv = va_u32_p(it, "progress_level", 0)
+                                .max(va_u32_p(it, "reinforce_level", 0));
+                            let step = arg1.clamp(1, 50);
+                            let next_lv = cur_lv.saturating_add(step).min(100);
+                            it.va_item_text
+                                .insert("progress_level".into(), PlayerJson::from(next_lv));
+                            it.va_item_text
+                                .insert("reinforce_level".into(), PlayerJson::from(next_lv));
+                            vmap!("level" => next_lv as i32)
+                        }
+                        "forge.upgradeCounsellorStar" | "forge.upgradeCounsellorEquipStar" => {
+                            let max_star = if m == "forge.upgradeCounsellorEquipStar" {
+                                25
+                            } else {
+                                50
+                            };
+                            let next_star =
+                                va_u32_p(it, "star_level", 0).saturating_add(1).min(max_star);
+                            it.va_item_text
+                                .insert("star_level".into(), PlayerJson::from(next_star));
+                            Value::String("ok".into())
+                        }
+                        "forge.awakeCounsellor" => {
+                            let cur_aw = va_u32_p(it, "counsellor_awake", 0);
+                            let next_aw = cur_aw.saturating_add(1).min(120);
+                            it.va_item_text
+                                .insert("counsellor_awake".into(), PlayerJson::from(next_aw));
+                            Value::String("ok".into())
+                        }
+                        "forge.unlockCounsellorWashPos" => {
+                            let mut slots = ensure_wash_slots(it);
+                            let idx = (arg1 as usize).saturating_sub(1).min(5);
+                            if let Some(obj) = slots[idx].as_object_mut() {
+                                obj.insert("is_lock".into(), PlayerJson::Bool(false));
+                            }
+                            it.va_item_text
+                                .insert("counsellor_wash".into(), PlayerJson::Array(slots));
+                            Value::String("ok".into())
+                        }
+                        "forge.washCounsellor" => {
+                            let slots = ensure_wash_slots(it);
+                            it.va_item_text
+                                .insert("counsellor_wash".into(), PlayerJson::Array(slots));
+                            let mix = now_ts
+                                .wrapping_mul(6_364_136_223_846_793_005)
+                                .wrapping_add(item_id.wrapping_mul(2_654_435_761));
+                            let attr_id = ((mix >> 16) % 9 + 1) as u32;
+                            let attr_quality = ((mix >> 24) % 5 + 3) as u32; // 3..=7
+                            let base_val = if attr_id <= 5 { 90u32 } else { 180u32 };
+                            let attr_num = base_val.saturating_mul(attr_quality);
+                            let mut tmp = BTreeMap::new();
+                            tmp.insert("is_lock".into(), PlayerJson::Bool(false));
+                            tmp.insert("is_lock_attr".into(), PlayerJson::Bool(false));
+                            tmp.insert("attr_id".into(), PlayerJson::from(attr_id));
+                            tmp.insert("attr_num".into(), PlayerJson::from(attr_num));
+                            tmp.insert("attr_type".into(), PlayerJson::from(1u32));
+                            tmp.insert("attr_quality".into(), PlayerJson::from(attr_quality));
+                            let tmp_json = PlayerJson::Object(tmp);
+                            it.va_item_text
+                                .insert("wash_tmp".into(), tmp_json.clone());
+                            vmap!(
+                                "washTmp" => player_json_to_amf3(&tmp_json),
+                                "addReturn" => Value::empty_array(),
+                            )
+                        }
+                        "forge.equipAttrToCounsellor" => {
+                            let mut slots = ensure_wash_slots(it);
+                            if let Some(tmp_obj) = it
+                                .va_item_text
+                                .get("wash_tmp")
+                                .and_then(PlayerJson::as_object)
+                                .cloned()
+                            {
+                                if let Some(tmp_attr_id) =
+                                    tmp_obj.get("attr_id").and_then(PlayerJson::as_u64)
+                                {
+                                    let target_idx = slots
+                                        .iter()
+                                        .position(|s| {
+                                            s.as_object().is_some_and(|o| {
+                                                !o.get("is_lock")
+                                                    .and_then(PlayerJson::as_bool)
+                                                    .unwrap_or(false)
+                                                    && o.get("attr_id")
+                                                        .and_then(PlayerJson::as_u64)
+                                                        == Some(tmp_attr_id)
+                                            })
+                                        })
+                                        .or_else(|| {
+                                            slots.iter().position(|s| {
+                                                s.as_object().is_some_and(|o| {
+                                                    !o.get("is_lock")
+                                                        .and_then(PlayerJson::as_bool)
+                                                        .unwrap_or(false)
+                                                        && o.get("attr_id").is_none()
+                                                })
+                                            })
+                                        })
+                                        .unwrap_or(0);
+                                    let mut placed = tmp_obj;
+                                    placed.insert("is_lock".into(), PlayerJson::Bool(false));
+                                    placed.insert("is_lock_attr".into(), PlayerJson::Bool(false));
+                                    slots[target_idx] = PlayerJson::Object(placed);
+                                }
+                            }
+                            it.va_item_text
+                                .insert("wash_tmp".into(), PlayerJson::empty_object());
+                            let wash_json = PlayerJson::Array(slots);
+                            it.va_item_text
+                                .insert("counsellor_wash".into(), wash_json.clone());
+                            vmap!(
+                                "wash" => player_json_to_amf3(&wash_json),
+                                "addReturn" => Value::empty_array(),
+                            )
+                        }
+                        "forge.directionalWashCounsellor" => {
+                            let mut slots = ensure_wash_slots(it);
+                            let target_idx = slots
+                                .iter()
+                                .position(|s| {
+                                    s.as_object().is_some_and(|o| {
+                                        !o.get("is_lock")
+                                            .and_then(PlayerJson::as_bool)
+                                            .unwrap_or(false)
+                                            && o.get("attr_id").is_none()
+                                    })
+                                })
+                                .unwrap_or(0);
+                            let attr_id = arg2.clamp(1, 9);
+                            let attr_quality = 6u32;
+                            let attr_num = if attr_id <= 5 { 540u32 } else { 1080u32 };
+                            let mut cell = BTreeMap::new();
+                            cell.insert("is_lock".into(), PlayerJson::Bool(false));
+                            cell.insert("is_lock_attr".into(), PlayerJson::Bool(false));
+                            cell.insert("attr_id".into(), PlayerJson::from(attr_id));
+                            cell.insert("attr_num".into(), PlayerJson::from(attr_num));
+                            cell.insert("attr_type".into(), PlayerJson::from(1u32));
+                            cell.insert("attr_quality".into(), PlayerJson::from(attr_quality));
+                            slots[target_idx] = PlayerJson::Object(cell);
+                            let wash_json = PlayerJson::Array(slots);
+                            it.va_item_text
+                                .insert("counsellor_wash".into(), wash_json.clone());
+                            vmap!(
+                                "wash" => player_json_to_amf3(&wash_json),
+                                "addReturn" => Value::empty_array(),
+                            )
+                        }
+                        _ => Value::String("ok".into()),
                     })?;
-                    Ok((d, (lv, exp)))
+                    Ok((d, out_val))
                 },
-                |_, (lv, exp)| {
-                    if m == "forge.upgradeCounsellorEquip" || m == "forge.upgradeCounsellor" {
-                        vmap!("level" => lv as i32, "exp" => exp as i32)
-                    } else {
-                        Value::String("ok".into())
-                    }
-                },
+                |_, out_val| out_val,
             )
         }
 

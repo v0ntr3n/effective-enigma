@@ -31,7 +31,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
             let count = match arg_val(req, 1) {
                 Some(Value::Array { .. } | Value::Object(_)) => 1,
                 other => match parse_optional_positive_u32(other, "invalid_compose_count") {
-                    Ok(Some(n)) => n.min(50),
+                    Ok(Some(n)) => n.min(10_000),
                     Ok(None) => 1,
                     Err(code) => return rpc_err(code),
                 },
@@ -174,7 +174,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
             let count = match arg_val(req, 1) {
                 Some(Value::Array { .. } | Value::Object(_)) => 1,
                 other => match parse_optional_positive_u32(other, "invalid_compose_count") {
-                    Ok(Some(n)) => n.min(50),
+                    Ok(Some(n)) => n.min(10_000),
                     Ok(None) => 1,
                     Err(code) => return rpc_err(code),
                 },
@@ -438,7 +438,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                             PlayerProfile::resolve_item_frag_recipe_for(tid, is_tm, Some(ds))
                         {
                             let avail = p.inventory.count_by_template(tid);
-                            let times = (avail / u64::from(need.max(1))).min(50) as u32;
+                            let times = (avail / u64::from(need.max(1))).min(10_000) as u32;
                             if times > 0 {
                                 if let Ok(out) =
                                     p.compose_item_from_frag(tid, times, Some(ds), now_ts)

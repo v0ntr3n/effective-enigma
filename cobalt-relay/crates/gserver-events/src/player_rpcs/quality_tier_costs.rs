@@ -285,7 +285,7 @@ fn apply_item_tier_promotion(
 
     if category == "GodArm" && matches!(spec.forge_tag, "Red" | "Gold") {
         it.va_item_text
-            .insert("godArm_va_gem".into(), PlayerJson::empty_object());
+            .insert("godArm_va_gem".into(), PlayerJson::Array(Vec::new()));
     }
 
     match spec.forge_tag {

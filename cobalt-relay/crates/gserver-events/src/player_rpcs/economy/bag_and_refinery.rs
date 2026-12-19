@@ -509,7 +509,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 return rpc_err("invalid_fragment_id");
             }
             let count = match parse_optional_positive_u32(arg_val(req, 1), "invalid_compose_count") {
-                Ok(Some(n)) => n.min(20),
+                Ok(Some(n)) => n.min(10_000),
                 Ok(None) => 1,
                 Err(code) => return rpc_err(code),
             };

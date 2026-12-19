@@ -595,7 +595,7 @@ recharge)and g.actTreasureBowlConst.ALREADY_BUY or g.actTreasureBowlConst.NOT_BU
 rewardAlreadyGet(a,b,c)local d=a:getInfo().va_reward[tostring(b)]if not d then return false end for e,f in pairs(d)do if
 tonumber(f)==c then return true end end return false end function dayPassInRewardStage(a)local b=g.timeManager:
 getServerTime()-g.timeUtil:getToday0AmTimeStamp(a:getActRechargeEndTime())return math.ceil(b/86400)end function
-dayPassByRequireRecharge(a,b)local c=a:getInfo().va_time[tostring(b)]local d=g.timeManager:getServerTime()-g.timeUtil:
+dayPassByRequireRecharge(a,b)local vt=a:getInfo().va_time local c=(type(vt)=="table"and vt[tostring(b)])or g.timeManager:getServerTime()local d=g.timeManager:getServerTime()-g.timeUtil:
 getToday0AmTimeStamp(c)return math.ceil(d/86400)end function checkActTreasureBowlRP(a)if not a:actTreasureBowlIsOpen()
 then return false end local b=g.mainData.configData:getConfig("open_treasure_bowl_time")if not b or not g.timeUtil:
 checkTimeIsToday(b)then return true end for c,d in ipairs(a:rechargeTypeInfo())do if d==g.actTreasureBowlConst.
