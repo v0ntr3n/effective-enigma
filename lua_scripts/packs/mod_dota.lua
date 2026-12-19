@@ -84,8 +84,8 @@ setEliteLayer(d.dbItem.id)c.id=b.index c.type=1 c.reward=e sendNotification(g.no
 )sendNotification(g.noteConst.DOTA_ELITE_ATTACK_TIMES_CHG)b.index=b.index+1 if not b.canEliteSweep then sendNotification(g.
 noteConst.DOTA_ELITE_SWEEP_STATE,{type=3})elseif b.index>b.allNum then sendNotification(g.noteConst.DOTA_ELITE_SWEEP_STATE,{
 type=3})else a:eliteSweep(a)end end function stopSweep(a)if a.tmpData then a.tmpData.canEliteSweep=false end end _B(_M,"eliteAttack",4712)function
-onEliteAttack(a,b,c)local d local e=g.databaseManager.copyReader:getCopyInfoById(a:getEliteDotaData()[a.index].dbItem.
-strongh_id)FightProxy:clearData()local f=a:getEliteDotaData()[a.index].dbItem.id<a:getEliteMaxLayer()FightProxy:
+onEliteAttack(a,b,c)if a._eliteAutoNext then if type(b)=="table"and b.is_win==false then a._eliteAutoNext=false g.alertSuspend:showAlert("Tự đánh dừng do thất bại!")return end a:eliteAttackSuccess(function()a:eliteStatusUpdate()sendNotification(g.noteConst.DOTA_ELITE_ATTACK_TIMES_CHG)end,(type(b)=="table"and b.fightRet)or"")return end local d local e=g.databaseManager.copyReader:getCopyInfoById(a:getEliteDotaData()[a.index].dbItem.
+strongh_id)FightProxy:clearData()local f=true FightProxy:
 setFightBaseData({bgPic=e.pic,isShowBarrage=true,isJump=f})b["isJump"]=f g.battleManager:creatFight(g.fightConst.
 COPY_DOTA_ELITE,b)end function eliteAttackMethodName(a)return g.netConst.CS_DOTA_ATTACK_ELITE end _B(_M,"eliteAttackSuccess",
 4810,"onEliteAttackSuccess",2699)function eliteAttackResultMethodName(a)return g.netConst.CS_DOTA_PASS_ELITE end function
@@ -107,9 +107,9 @@ spendByInfo(g.priceTypeConst.GOLD,d)g.mainData.dotaData:addPurgatoryAttackBuyTim
 NOTE_DOTA_PURGATORY_ATTACK_TIMES_CHG)g.moduleManager.close(g.panelNameConst.dotaPurgatoryQuickBuyPanel)g.tipsManager:
 showTextTips(lang("arenaCs_41"))AudioEngine.playEffectByID(428)else g.tipsManager:showTextTips(lang("translate_893"))end end
 function purgatoryAttack(a,b)a.index=b g.network:sendMsg(a:purgatoryAttackMethodName(),function(b,c)a:onPurgatoryAttack(b,c)
-end,{a.index})end function onPurgatoryAttack(a,b,c)if b=="not_open"then g.alertSuspend:showAlert(lang("translate_2876"))
-return end local d=g.mainData.dotaData.purgatoryData[a.index]local e=g.databaseManager.copyReader:getCopyInfoById(d.dbItem.
-strongh_id)FightProxy:clearData()local f=e._fightInfo local h=d.dbItem.id<a:getPurgatoryMaxLayer()FightProxy:
+end,{a.index})end function onPurgatoryAttack(a,b,c)if b=="not_open"then a._purgAutoNext=false g.alertSuspend:showAlert(lang("translate_2876"))
+return end if a._purgAutoNext then if type(b)=="table"and b.is_win==false then a._purgAutoNext=false g.alertSuspend:showAlert("Tự đánh dừng do thất bại!")return end a:purgatoryAttackSuccess(function()a:purgatoryStatusUpdate()sendNotification(g.noteConst.NOTE_DOTA_PURGATORY_ATTACK_TIMES_CHG)end,(type(b)=="table"and b.fightRet)or"")return end local d=g.mainData.dotaData.purgatoryData[a.index]local e=g.databaseManager.copyReader:getCopyInfoById(d.dbItem.
+strongh_id)FightProxy:clearData()local f=e._fightInfo local h=true FightProxy:
 setFightBaseData({bgPic=e.pic,isShowBarrage=true,isJump=h,fightCondition=f.judge})b["isJump"]=h g.battleManager:creatFight(g.
 fightConst.COPY_DOTA_PURGATORY,b)end function purgatoryAttackMethodName(a)return"purgatory.attackPurgatory"end function
 purgatoryAttackSuccess(a,b,c)g.network:sendMsg(a:purgatoryAttackResultMethodName(),function(c,d)a:onPurgatoryAttackSuccess(c,

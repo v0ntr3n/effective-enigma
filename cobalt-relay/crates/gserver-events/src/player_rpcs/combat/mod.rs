@@ -5,6 +5,7 @@ use gserver_protocol::{RpcRequest, Value};
 use std::collections::BTreeMap;
 
 mod animal_copy;
+mod godarm_monster_table;
 mod helpers;
 mod passcity_1;
 mod passcity_2;

@@ -82,15 +82,15 @@ require"game.battle.fight.FightProxy":ins()CopyAccountDto=_RS"copy.CopyAccountDt
 a._firstSuccessCb=c local d=a:checkLayerIsPass(b.id)local e=b.normalRewards local f=b.firstRewards local h={}for i,j in
 ipairs(e)do table.insert(h,j)end if not d then for k,l in ipairs(f)do table.insert(h,l)end end if g.util:
 checkBagsFullByRewards(h)then return end g.network:sendMsg(g.netConst.CS_GODARM_COPY_ATTACK,function(c)a:_onNormalAttack(c,b)
-end,{b.id})end function _onNormalAttack(a,b,c)local d=g.databaseManager.copyReader:getCopyInfoById(c.copyId)FightProxy:
+end,{b.id})end function _onNormalAttack(a,b,c)if a._autoNext then if type(b)=="table"and b.is_win==false then a:_fightFail(c)return end a:_fightEnd(c,(type(b)=="table"and b.fightRet)or"")return end local d=g.databaseManager.copyReader:getCopyInfoById(c.copyId)FightProxy:
 clearData()local e=a:checkLayerIsPass(c.id)FightProxy:setFightBaseData{bgPic=d.pic,isHidePauseBtn=false,isShowBarrage=true,
 isJump=true}FightProxy:setFightData(b)g.battleManager:creatFight(g.fightConst.GOD_ARM_COPY_FIGHT,{isJump=true,successCb=function(b)
-a:_fightEnd(c,b)end,failCb=function()a:_fightFail(c)end})end function _fightFail(a,b)a._autoNext=false local c=CopyAccountDto:new()c.type=
+a:_fightEnd(c,b)end,failCb=function()a:_fightFail(c)end})end function _fightFail(a,b)local wasAuto=a._autoNext a._autoNext=false if wasAuto then g.alertSuspend:showAlert("Tự đánh dừng do thất bại!")return end local c=CopyAccountDto:new()c.type=
 CopyAccountDto.TYPE_COPY c.backCb=function()g.moduleManager.backScene()end g.moduleManager.open(g.panelNameConst.
 copyFailPanel,{dto=c})end function _fightSuccess(a,b)local c=not a:checkLayerIsPass(b.id)g.mainData.godArmCopyData:
 fightSuccess(b.id)local d=CopyAccountDto:new()d.type=CopyAccountDto.TYPE_TOWER_ELITE d.backType="godArm"local e=b.
 normalRewards local f=b.firstRewards if c then d.resource=f d.isFirstReward=true g.rewardManager:addRewardsByFixTb(f,false)
-end d.drop=e g.rewardManager:addRewardsByFixTb(e,false)if a._autoNext then g.moduleManager.backScene()if a._firstSuccessCb then a._firstSuccessCb()end local nextId=b.id+1 local maxId=g.databaseManager.godArmCopyReader:getMaxLayer()if nextId<=maxId then local nextData=g.databaseManager.godArmCopyReader:getInfoById(nextId)if nextData then g.timerManager:addTimer(0.3,nil,function()if a._autoNext then a:fightAttack(nextData,a._firstSuccessCb)end end,1)return end end a._autoNext=false g.alertSuspend:showAlert("Đã vượt hết ải Thần Binh Chủng!")return end local h=function()d.backCb=function()g.moduleManager.backScene()if c
+end d.drop=e g.rewardManager:addRewardsByFixTb(e,false)if a._autoNext then if a._firstSuccessCb then a._firstSuccessCb()end local nextId=b.id+1 local maxId=g.databaseManager.godArmCopyReader:getMaxLayer()if nextId<=maxId then local nextData=g.databaseManager.godArmCopyReader:getInfoById(nextId)if nextData then g.timerManager:addTimer(0.15,nil,function()if a._autoNext then a:fightAttack(nextData,a._firstSuccessCb)end end,1)return end end a._autoNext=false g.alertSuspend:showAlert("Đã vượt hết ải Thần Binh Chủng!")return end local h=function()d.backCb=function()g.moduleManager.backScene()if c
 and a._firstSuccessCb then a._firstSuccessCb()end end g.moduleManager.open(g.panelNameConst.copySuccessPanel,{dto=d})end if c
 then g.moduleManager.open(g.panelNameConst.dotaEliteFirstRewardPanel,{data=d.resource[1],cb=h})else h()end end function
 _fightEnd(a,b,c)g.network:sendMsg(g.netConst.CS_GODARM_COPY_FIGHTPASS,function(c)if c=="ok"then a:_fightSuccess(b)else a:

@@ -567,7 +567,13 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                     return rpc_err("player_missing");
                 };
                 let PreparedAttacker { team1, u1, .. } = atk;
-                let sid = 960_000 + layer_id;
+                let layer_cfg = super::godarm_monster_table::godarm_monster_layer(layer_id);
+                let sid = layer_cfg
+                    .map(|c| c.strongh_id)
+                    .unwrap_or(500_000 + layer_id);
+                let boss_name = layer_cfg
+                    .map(|c| c.boss_name)
+                    .unwrap_or("Thần Binh Thủ Vệ");
                 let monster_lv = (layer_id * 3 + 25).min(200);
                 let team2 = gserver_gameplay::battle_copy::build_stage_team2(
                     sid,
@@ -579,7 +585,7 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 );
                 let u2 = gserver_gameplay::battle_copy::build_user_battle_dto(
                     0,
-                    "Thần Binh Thủ Vệ",
+                    boss_name,
                     monster_lv,
                     0,
                     u64::from(monster_lv) * 3_500,
@@ -607,8 +613,9 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                 let times = if sub == "pass" {
                     1u32
                 } else {
-                    arg_i64(req, 1).unwrap_or(1).clamp(1, 100) as u32
+                    arg_i64(req, 1).unwrap_or(1).clamp(1, 10_000) as u32
                 };
+                let layer_cfg = super::godarm_monster_table::godarm_monster_layer(layer_id);
                 ctx.mutate_sync(
                     |p| {
                         let mut st = load_daily(p);
@@ -638,11 +645,47 @@ pub(super) fn try_handle(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> Rpc
                         );
                         p.va_config
                             .insert(state_key.to_owned(), PlayerJson::Object(st));
-                        let coin = u64::from(times) * (50 + u64::from(layer_id) * 10)
-                            + if is_first { 100 } else { 0 };
-                        p.grant_currency(CurrencyType::GodarmCoin, coin, now_ts);
-                        let (_, d) = p.add_item_with_delta(10_203, times * 2, now_ts)?;
-                        Ok((d, ()))
+                        let mut delta = BagDelta::new();
+                        if let Some(cfg) = layer_cfg {
+                            if is_first {
+                                for &(rtype, tid, qty) in cfg.first_rewards {
+                                    if rtype == 33 {
+                                        p.grant_currency(
+                                            CurrencyType::GodarmCoin,
+                                            u64::from(qty),
+                                            now_ts,
+                                        );
+                                    } else if rtype == 4 && tid > 0 && qty > 0 {
+                                        if let Ok((_, d)) = p.add_item_with_delta(tid, qty, now_ts) {
+                                            delta.merge(d);
+                                        }
+                                    }
+                                }
+                            }
+                            for &(rtype, tid, qty) in cfg.normal_rewards {
+                                let total_qty = qty.saturating_mul(times);
+                                if rtype == 33 {
+                                    p.grant_currency(
+                                        CurrencyType::GodarmCoin,
+                                        u64::from(total_qty),
+                                        now_ts,
+                                    );
+                                } else if rtype == 4 && tid > 0 && total_qty > 0 {
+                                    if let Ok((_, d)) =
+                                        p.add_item_with_delta(tid, total_qty, now_ts)
+                                    {
+                                        delta.merge(d);
+                                    }
+                                }
+                            }
+                        } else {
+                            let coin = u64::from(times) * (50 + u64::from(layer_id) * 10)
+                                + if is_first { 100 } else { 0 };
+                            p.grant_currency(CurrencyType::GodarmCoin, coin, now_ts);
+                            let (_, d) = p.add_item_with_delta(19_007, times, now_ts)?;
+                            delta.merge(d);
+                        }
+                        Ok((delta, ()))
                     },
                     |_, ()| Value::String("ok".into()),
                 )
