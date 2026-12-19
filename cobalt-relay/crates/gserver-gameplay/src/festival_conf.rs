@@ -1143,10 +1143,10 @@ mod tests {
             "official_discount.csv.zlib and official_events.tsv.zlib discount CSV must stay in sync"
         );
         let total_rows = validate_base_csv_reader(client_csv).unwrap();
-        assert_eq!(total_rows, 389);
+        assert_eq!(total_rows, 455);
 
-        // Verify all 38 added Red/Gold/DarkGold/PurpleGold/ColorGold offers across all 3 days (IDs 276..=389)
-        for id in 276..=389u32 {
+        // Verify all 60 added Red/Gold+/Pet/GodAnimal/Counsellor offers across all 3 days (IDs 276..=455)
+        for id in 276..=455u32 {
             let offer = lookup_discount_offer(id)
                 .unwrap_or_else(|| panic!("missing discount offer id={id}"));
             assert_eq!(offer.reward_type, 4);
