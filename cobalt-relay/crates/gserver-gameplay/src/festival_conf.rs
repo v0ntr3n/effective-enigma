@@ -62,7 +62,7 @@ fn core_festival_specs() -> [(&'static str, &'static str); 15] {
 
 fn build_festival_entry(csv_data: &str, start_time: u64, end_time: u64) -> DtoValue {
     DtoValue::map([
-        ("version", DtoValue::from(1u32)),
+        ("version", DtoValue::from(2u32)),
         ("start_time", DtoValue::from(start_time)),
         ("end_time", DtoValue::from(end_time)),
         ("need_open_time", DtoValue::from(2_147_483_647u64)),
@@ -156,7 +156,7 @@ pub fn build_activity_conf_dto(now_ts: u64) -> DtoValue {
         })
         .collect();
     DtoValue::map([
-        ("version", DtoValue::from(1u32)),
+        ("version", DtoValue::from(2u32)),
         ("arrData", DtoValue::Map(arr_data)),
     ])
 }
@@ -380,7 +380,7 @@ impl EventScheduleDb {
             rotation_seed: Self::DEFAULT_SEED,
             day_offset: 0,
             auto_rotate: true,
-            conf_version: 1,
+            conf_version: 2,
             pinned_open: BTreeSet::new(),
             pinned_closed: BTreeSet::new(),
             conf_cache: ActivityConfCache::default(),
@@ -930,7 +930,7 @@ mod tests {
     fn all_active_festival_csvs_pass_base_csv_reader_and_exclude_nil_proxies() {
         let now = 1_795_500_000u64;
         let dto = build_activity_conf_dto(now);
-        assert_eq!(dto.get("version").and_then(DtoValue::as_u32), Some(1));
+        assert_eq!(dto.get("version").and_then(DtoValue::as_u32), Some(2));
         let arr = dto.get("arrData").and_then(DtoValue::as_map).unwrap();
         assert!(!arr.contains_key("activity_recharge_double"));
         assert_eq!(arr.len(), ACTIVE_FESTIVAL_KEYS.len());
